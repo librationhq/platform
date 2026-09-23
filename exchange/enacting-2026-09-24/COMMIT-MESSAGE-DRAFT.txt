@@ -1,0 +1,25 @@
+the founder's enactment of 2026-09-24: the buildout addenda, the build-phase amendments, the 6 s seed, the first lock's words, the five files, the co-keeper's seat
+
+Enacted by my own hand, on drafts the accountable hand prepared from my selections in
+session on 2026-09-24 (exchange/RULINGS_2026-09-24.md, rulings 63–90), each read and
+amended by me before this commit.
+
+- CAMPAIGN_CONTRACT.md: Amendment 2, the software buildout sequence (answer 30 of
+  2026-09-14; ruling 66). CONTRACT_SHA256 re-seated; post-act digests appended to D-078.
+- exchange/STANDING_AUTHORITY.md: §AMENDMENT amended (ruling 66); R2 enacted with the
+  door-identity sentence struck for ruling 13's rule (ruling 67); the 2026-09-24 entries
+  (63, 64, 68, 87, 88, 89) recorded against this file.
+- ARCHITECTURE.md: the first-progress seed reads 6.0 s as ratified (ruling 72; ruling 26
+  item 4 of 2026-09-03 discharged); §5.6 lock 1 names the symbols the tree carries
+  (ruling 77), the replaced words kept in the AS BUILT note.
+- 3_Engineering.md: §22's bootstrap sentence says five files, which is what it
+  materializes (FORK_SECTION22_2026-09-05; ruling 87). Mirrored to the vault master by
+  my hand after this lands.
+- 1_Vision.md: the fourth amendment, the co-keeper's seat (answer 36; ruling 87).
+  VISION_SHA256 re-seated. Declarations placed in the vault by my hand after this lands.
+
+Nothing here is live. No real person or real data is touched.
+
+Landing-Basis: founder 2026-09-24 · rulings 66 67 72 77 87 · exchange/RULINGS_2026-09-24.md
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc

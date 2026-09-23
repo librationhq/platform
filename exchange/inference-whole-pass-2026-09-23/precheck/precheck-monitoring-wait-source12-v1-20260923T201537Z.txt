@@ -1,0 +1,25 @@
+precheck monitoring-wait-source12-v1 20260923T201537Z — NOT CLEAN — 23/24 checks
+PASS  runner sha
+PASS  selection sha
+PASS  run01 absent (the run has not happened)
+PASS  parent-pycache-absent absent
+FAIL  execution enabled with exactly three reviews
+PASS  no tracked file differs from HEAD
+PASS  selection + preparation references: 622 items present and exact
+PASS  helper sha
+PASS  manifest sha
+PASS  interpreter sha
+PASS  RUNTIME-v2 closure (files + wheels + installation and host evidence): 598 items present and exact
+PASS  pyvenv.cfg and required natives are bound
+PASS  macOS version file sha
+PASS  macOS product/build identity
+PASS  kernel identity
+PASS  cache-backed host images have no standalone origin
+PASS  prerequisite passed: parent-results.json
+PASS  prerequisite passed: child-results.json
+PASS  docker CLI sha
+PASS  exact image cached (arm64/linux)
+PASS  public default CA inputs as selected
+PASS  no oracle or rehearsal container running
+PASS  no oracle process running
+PASS  ports [9878, 9890, 9891] free
