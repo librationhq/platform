@@ -526,6 +526,15 @@ class LivingLoop(unittest.TestCase):
                         (T1, card_id, prefix + "%"))
             return [lit for (lit,) in cur.fetchall()]
 
+    def _routed_tasks(self, card_id):
+        """Organ 7's FOURTH arm on one card: each task's open flag."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT resolved_at IS NULL FROM "
+                        "spine.escalation_tasks WHERE tenant_id = %s AND "
+                        "card_id = %s AND kind = "
+                        "'card_waiting_owner_assigned'", (T1, card_id))
+            return [o for (o,) in cur.fetchall()]
+
     def setUp(self):
         """**EVERY TEST STARTS FROM A STATED BREAKER, NOT AN INHERITED ONE.**
 
@@ -680,6 +689,19 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._staged(card, "workorder."),
                          ["workorder.drafted", "workorder.pushed",
                           "workorder.linked"])
+        # ORGAN 7's FOURTH ARM, WITNESSED ON PURPOSE (door 4426's A1): the
+        # SAME beat tells a named human that nobody has assigned the card
+        # it just routed. This witness's clock is MIXED, and the arm is
+        # right on the facts it is given: `route_card` seals `ack_deadline`
+        # from the BEAT's `now` — `NOW`, fixed in the real past for 0051
+        # (its comment above) — while `sweep_stale` measures by the
+        # DATABASE's `now()` (its own docstring). The sealed deadline is
+        # still ahead of the story's clock and weeks behind the database's,
+        # which is the only clock the sweep reads. (In production the
+        # beat's `now` is the wall clock — `run_forever` passes none — not
+        # a fixed past.)
+        self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
+        self.assertEqual(self._routed_tasks(card), [True])
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft",
                          "THE MACHINE APPROVED ITS OWN DRAFT — the one "
@@ -695,6 +717,24 @@ class LivingLoop(unittest.TestCase):
             (0, 0),
             f"the second beat re-entered a drafted card — the pre-filter, "
             f"not the lease, keeps a healthy beat off it: {again['workorder']}")
+        self.assertEqual(again["stale"]["routed_tasks"], 0,
+                         "the second beat re-opened the routed clock")
+        # Beat 1 staged the arm's seal AFTER its own fold (organ 7 runs
+        # after the chain organ); beat 2 folded it, so it is read from the
+        # sealed chain, like every payload this file reads.
+        [routed] = self._payloads(card, "route.resolved")
+        [escalated] = self._payloads(card, "report.stale_escalated")
+        self.assertEqual(
+            (escalated["kind"], escalated["clock"]),
+            ("card_waiting_owner_assigned", "ack_deadline"), escalated)
+        deadline = datetime.fromisoformat(escalated["deadline"])
+        self.assertEqual(deadline,
+                         datetime.fromisoformat(routed["ack_deadline"]),
+                         "the arm clocked the card by something other than "
+                         "the deadline its routing sealed")
+        self.assertTrue(NOW < deadline < datetime.now(timezone.utc),
+                        f"the mixed clock named above is not the one that "
+                        f"ran: story {NOW}, sealed {deadline}")
 
         # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
         self.client.cookies.clear()
@@ -1066,6 +1106,13 @@ class LivingLoop(unittest.TestCase):
              "page"],
             "a stopping worker started organs anyway")
         self.assertEqual(stopped["errors"], {})
+        # …and no beat since beat 1 told it twice: ONE task of the kind was
+        # ever opened, and it is still open (0115's one-open-per-kind index,
+        # through `_open`, which seals only when it opens a task), and the
+        # chain carries ONE seal of it.
+        self.assertEqual(self._routed_tasks(card), [True])
+        self.assertEqual(self._payloads(card, "report.stale_escalated"),
+                         [escalated])
 
     def test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it(self):
         """**THE ARC-δ DOOR'S P1, REPRODUCED — a defect the heartbeat made

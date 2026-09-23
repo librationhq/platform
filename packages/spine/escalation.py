@@ -248,10 +248,11 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # node (§5.2: "acknowledgment clocks start at assignment") — and this
     # arm is that sealed value's FIRST READER. An OVERRIDE-routed card
     # carries no sealed deadline (`route/apply.py::override` seals
-    # `owner_ref`, `override_reason`, `_actor` and nothing else) and falls
-    # to the ratified `waiting_card_escalation` row (0115, 240 min) by the
-    # card's BIRTH age (W14-4's no-re-zero law); the payload names WHICH
-    # clock ran. No ratified number is widened and no policy key is added.
+    # `owner_ref`, `override_reason`, `overrides` and `_actor` — never an
+    # `ack_deadline`) and falls to the ratified `waiting_card_escalation`
+    # row (0115, 240 min) by the card's BIRTH age (W14-4's no-re-zero
+    # law); the payload names WHICH clock ran. No ratified number is
+    # widened and no policy key is added.
     # NOT a sixth entry in `_CARD_WAITING_BASES`: that arm clocks a BASE by
     # birth age and would time every `active` card, including ones being
     # worked; this predicate is the TUPLE. `resolve = 'owner_assigned'`
