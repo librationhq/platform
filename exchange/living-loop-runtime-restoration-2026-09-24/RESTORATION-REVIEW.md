@@ -13,9 +13,11 @@ Findings are appended below in the order found. Severity: P0 = could destroy dat
 
 ## 0. Packet hashes at review start
 
-a964046e7ff156124727e133322358b10c10e4bf578dfb69f93a0bd06d84b9d4  restore.py
-3b17417a332300264531ff6a97c5831302166e14bf608aa2aeccc7dba42ff3ca  RESTORATION-PLAN.json
-10e6c0f8e97b25c4c4b5bd9d6a43bff0680a86572930b80d0ca440da5d304033  README.md
+a964046e7ff156124727e133322358b10c10e4bf578dfb69f93a0bd06d84b9d4  exchange/living-loop-runtime-restoration-2026-09-24/restore.py
+3b17417a332300264531ff6a97c5831302166e14bf608aa2aeccc7dba42ff3ca  exchange/living-loop-runtime-restoration-2026-09-24/RESTORATION-PLAN.json
+10e6c0f8e97b25c4c4b5bd9d6a43bff0680a86572930b80d0ca440da5d304033  exchange/living-loop-runtime-restoration-2026-09-24/README.md
+
+*Paths in the three lines above made repository-relative on 2026-09-24 by the build hand (values unchanged): the deterministic checker resolves a `shasum` line's path against the repository root, and the bare `README.md` named the wrong file there.*
 
 All three packet hashes equal the values the brief pinned. `RESTORATION-PLAN.json` pins `restore.py` at `a964046e…`/7503 bytes, which is the file's measured hash and size (self-consistent pin).
 
