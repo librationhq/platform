@@ -40,8 +40,11 @@
 # claiming it in a test name.
 import ast
 import hashlib
+import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -74,9 +77,17 @@ from packages.spine.pii import (  # noqa: E402
 #: Driven with a control, one string, one run: `specs/_PLANT.md` → RED on
 #: both legs; `scripts/_PLANT.md` → `Ran 6 tests · OK`.
 #:
-#: **THE SUBJECT IS NOW THE REPO'S OWN TOP-LEVEL DIRECTORIES.** Nothing
+#: ~~**THE SUBJECT IS NOW THE REPO'S OWN TOP-LEVEL DIRECTORIES.** Nothing
 #: below names a tree; a tree created tomorrow is scanned the day it
-#: exists, and `_VENDOR` is the exemption list rather than the subject.
+#: exists, and `_VENDOR` is the exemption list rather than the subject.~~
+#: — SUPERSEDED 2026-09-24 by the founder's ruling 88 (SR-2(ii)): **THE
+#: SUBJECT IS THE TRACKED TREE OF THE COMMIT UNDER TEST**, read from the
+#: index by `git ls-files` in `_files` below, never the filesystem. Still
+#: no tree is named; a tree born tomorrow is scanned the day it is staged;
+#: `_VENDOR` is still an exemption list and not the subject. What changed:
+#: an untracked or ignored file — another hand's worktree under the
+#: checkout, `.claude/`, a scratch clone, `.env` — is out of scope BY
+#: DEFINITION, because no commit carries it and no gate ships it.
 #:
 #: **THE WIDENING, MEASURED AT ONE TIP — and the first version of this
 #: line was a MIS-DATED PAIR.** It read *"7 trees / ~100 files → 16 trees
@@ -232,12 +243,11 @@ _VERBATIM_RECORD = {
 }
 
 
-def _trees():
-    """The subject, DERIVED: every top-level directory the repo has, minus
-    `_VENDOR`. This is the whole cure — there is no name to forget."""
-    return sorted((p for p in ROOT.iterdir()
-                   if p.is_dir() and p.name not in _VENDOR),
-                  key=lambda p: p.name)
+#: ~~`def _trees(): … ROOT.iterdir() … p.is_dir() and p.name not in _VENDOR`~~
+#: — RETIRED 2026-09-24 (ruling 88, SR-2(ii)). It read every directory that
+#: happened to sit under the checkout, and RED a sibling session on a
+#: worktree no commit carried. Its one virtue — *"there is no name to
+#: forget"* — survives in `_files`: `git ls-files` names nothing either.
 
 
 def _scannable(path) -> bool:
@@ -277,17 +287,30 @@ def _scannable(path) -> bool:
             and path.resolve() != pathlib.Path(__file__).resolve())
 
 
-def _files():
-    for top in _trees():
-        for path in top.rglob("*"):
-            if _scannable(path):
-                yield path
-    # **THE ROOT HALF WAS `ROOT.glob("*.md")` AND THAT WAS A SUFFIX
-    # CENSUS.** `.env`, `Dockerfile`, `.dockerignore`, `.gitignore` and
-    # `loop.sh` were invisible — a door planted a violation in a root `.md`
-    # and it was caught, planted the identical one in `.env` and it was
-    # not. The root is a directory like any other and is read like one.
-    for path in sorted(ROOT.iterdir()):
+def _files(root=ROOT):
+    """THE SUBJECT IS THE TRACKED TREE — ruling 88 of 2026-09-24, SR-2(ii):
+    *"the scanner's subject is the tracked tree of the commit under test,
+    never the filesystem."* `git ls-files` reads the INDEX, which is what
+    `scripts/land.sh` binds to the tree twice per gate and what CI checks
+    out, so the bytes scanned are the bytes a commit carries and no others.
+    The vendor and suffix exclusions and the self-exclusion still apply,
+    through `_scannable`, so no tooth moved. `root` is a parameter only so
+    the witness can be driven against a throwaway repo; it defaults to this
+    one, and a `root` that is not a repository REFUSES (`check=True`) rather
+    than scanning nothing.
+
+    ~~**THE ROOT HALF WAS `ROOT.glob("*.md")` AND THAT WAS A SUFFIX
+    CENSUS.** `.env`, `Dockerfile`, `.dockerignore`, `.gitignore` and
+    `loop.sh` were invisible — a door planted a violation in a root `.md`
+    and it was caught, planted the identical one in `.env` and it was
+    not. The root is a directory like any other and is read like one.~~
+    — history, kept: under `git ls-files` the root is not a half at all,
+    just more tracked paths; `.env` is ignored and therefore out of scope,
+    which is the ruling and not a regression."""
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
+                            capture_output=True, check=True).stdout
+    for rel in filter(None, listed.split(b"\0")):
+        path = root / os.fsdecode(rel)
         if _scannable(path):
             yield path
 
@@ -365,7 +388,7 @@ _WITNESS_VENDOR = frozenset({"node_modules", ".next", "dist", "build",
 _WITNESS_SKIP = (".pyc", ".sha256")
 
 
-def _everything() -> set[str]:
+def _everything(root=_WITNESS_ROOT) -> set[str]:
     """**THE WITNESS'S OWN WALK — it does NOT go through `_trees()`, and
     since 2026-08-30 it does NOT go through `_scannable()` either.**
 
@@ -398,16 +421,27 @@ def _everything() -> set[str]:
     So every name this function reads is its own. It shares NOTHING with the
     subject — derived, not asserted: see
     `test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT`.
+
+    **AND SINCE 2026-09-24 IT DOES NOT WALK THE FILESYSTEM EITHER** (ruling
+    88, SR-2(ii)). ~~`for top in _WITNESS_ROOT.iterdir(): … top.rglob("*")`~~
+    — it asks `git ls-files` for the tracked tree, ON ITS OWN ACCOUNT: its
+    own `git` call from its own `_WITNESS_ROOT`, its own vendor and suffix
+    lists, `samefile()` for itself. A subject NARROWED — a pathspec added to
+    its `git` call, a moved `ROOT`, a widened `_VENDOR` — still reds on the
+    set difference below; a subject that quietly WIDENS back to
+    `iterdir()` reds the other way, on the untracked files only it can
+    see. Both driven in a throwaway repo by
+    `test_the_SUBJECT_is_the_TRACKED_tree_and_NOT_the_FILESYSTEM`.
     """
     out = set()
-    for top in _WITNESS_ROOT.iterdir():
-        if top.name in _WITNESS_VENDOR:
-            continue
-        for path in ([top] if top.is_file() else top.rglob("*")):
-            if (path.is_file() and not path.name.endswith(_WITNESS_SKIP)
-                    and not _WITNESS_VENDOR & set(path.parts)
-                    and not path.samefile(__file__)):
-                out.add(path.relative_to(_WITNESS_ROOT).as_posix())
+    listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
+                            capture_output=True, check=True).stdout
+    for rel in filter(None, listed.split(b"\0")):
+        path = root / os.fsdecode(rel)
+        if (path.is_file() and not path.name.endswith(_WITNESS_SKIP)
+                and not _WITNESS_VENDOR & set(path.parts)
+                and not path.samefile(__file__)):
+            out.add(path.relative_to(root).as_posix())
     return out
 
 
@@ -502,6 +536,16 @@ _CLOSES = (
     ("a binding TWO compounds deep — `proof/tsa.py` ships THREE",
      "ROOT = _BASE\nif True:\n    if True:\n        _WITNESS_ROOT = ROOT",
      ["ROOT", "_BASE"]),
+    # THE IMPORT PAIR, 2026-09-24. An import both walks read is not a knob —
+    # the shipped file reads `subprocess` and `os` on both sides — until this
+    # module REBINDS it, at which point it is an alias like any other. The
+    # first row is the control; the second dies on a closure that subtracts
+    # every import unconditionally, which is what stood here before.
+    ("an IMPORT read by both walks and never rebound — NOT a knob",
+     "import subprocess\nROOT = subprocess\n_WITNESS_ROOT = subprocess", []),
+    ("an IMPORT REBOUND at module scope — a knob from that line on",
+     "import subprocess\nsubprocess = _BASE\nROOT = subprocess\n"
+     "_WITNESS_ROOT = subprocess", ["_BASE", "subprocess"]),
 )
 
 
@@ -695,6 +739,14 @@ def _name_closure(root: str, src: str | None = None) -> set[str]:
         elif isinstance(n, (ast.Import, ast.ImportFrom)):
             imported |= {(a.asname or a.name).split(".")[0] for a in n.names}
     defined |= imported
+    # AN IMPORT IS A KNOB ONLY ONCE THIS MODULE REBINDS IT (2026-09-24). Both
+    # walks read `subprocess` and `os` since the subject became the tracked
+    # tree, exactly as both read `pathlib` and `__file__` before: bound by
+    # another module or by the interpreter, never aimable from here without
+    # a module-scope assignment — and an assignment puts the name in
+    # `alias`, so it re-enters `knobs` and is shared again. ONE predicate for
+    # both branches below; driven by the two import rows of `_CLOSES`.
+    knobs = defined - (imported - set(alias))
     # KeyError here is the RED: an entry point this test names has been
     # renamed away, and the derivation must not quietly walk nothing.
     fns[root]
@@ -708,12 +760,15 @@ def _name_closure(root: str, src: str | None = None) -> set[str]:
         # X reaches Y. `& defined` is THE SAME PREDICATE `_reads` applies, and
         # it is load-bearing: without it `__file__` and `frozenset` — read by
         # both sides, bound by neither — RED THE SHIPPED FILE. `- imported` is
-        # the other half: both walks legitimately read `pathlib`. Both were
-        # false REDs on a clean tree before this line was driven.
-        linked = (alias.get(f, set()) & defined) - imported
+        # the other half: both walks legitimately read `pathlib` — and, since
+        # 2026-09-24, `subprocess` and `os` from inside their bodies, which
+        # is why the subtraction now lives in `knobs` and applies to
+        # `_reads` too. Both were false REDs on a clean tree before this
+        # line was driven.
+        linked = alias.get(f, set()) & knobs
         out |= linked
         todo += linked
-        for name in (_reads(fns[f], defined) if f in fns else ()):
+        for name in (_reads(fns[f], knobs) if f in fns else ()):
             out.add(name)
             if name in fns or name in alias:
                 todo.append(name)
@@ -818,7 +873,8 @@ class FictionalRegisterTest(unittest.TestCase):
         vector by name while being unable to see it.
 
         So the witness now shares NO expression with the subject: it walks
-        `ROOT.iterdir()` on its own account and applies its OWN
+        ~~`ROOT.iterdir()`~~ — since 2026-09-24, `git ls-files` (ruling 88)
+        — on its own account and applies its OWN
         `_WITNESS_VENDOR` and `_WITNESS_SKIP`. Re-driven at this tip, one
         runtime mutation each, one run: `_trees()` cut to three trees RED
         (198 files) · `_VENDOR |= {'research'}` RED (5) · `_VENDOR |=
@@ -846,20 +902,20 @@ class FictionalRegisterTest(unittest.TestCase):
         self.assertTrue(
             [f for f in scanned if "/" not in f and not f.endswith(".md")],
             "the root half of the walk reaches only `.md` files again — "
-            "`.env`, `Dockerfile` and `loop.sh` are back outside the scan")
+            "`Dockerfile` and `loop.sh` are back outside the scan")
         # **NO NUMBER. THE WITNESS IS A SET DIFFERENCE, AND ITS OTHER SIDE
         # IS NOT `_trees()`.** Every count floor this witness has worn has
         # failed the same way: `> 20` let half the tree vanish, `> 90` let
         # SEVEN WHOLE TREES vanish, and `> 400` — 33% of slack against 597
         # — was the same species one size up. A hand-typed number with
         # slack in it is a declared census wearing a comparison operator,
-        # and it decays every day the tree grows. `_everything()` walks
-        # `ROOT.iterdir()` on its own account, so there is nothing for a
-        # narrowed `_trees()` to take with it.
+        # and it decays every day the tree grows. `_everything()` asks
+        # `git ls-files` on its own account, so there is nothing for a
+        # narrowed subject to take with it.
         self.assertEqual(
             sorted(_everything() - scanned), [],
             "files this repo HAS are not being scanned for person-data. "
-            "The subject has been narrowed — a tree dropped from `_trees()`, "
+            "The subject has been narrowed — a pathspec on its `git ls-files`, "
             "a suffix added to `_SKIP_SUFFIX`, a name added to `_VENDOR` — "
             "and every register assertion above is now silent about the "
             "files listed here")
@@ -873,6 +929,55 @@ class FictionalRegisterTest(unittest.TestCase):
             "it. If the widening is what you meant, make it twice, in this "
             "commit: the second spelling is what lets this test say anything "
             "at all about the first")
+
+    def test_the_SUBJECT_is_the_TRACKED_tree_and_NOT_the_FILESYSTEM(self):
+        """RULING 88 OF 2026-09-24 (SR-2(ii)), DRIVEN IN A THROWAWAY REPO —
+        never in this tree, because the proof needs a planted violation.
+
+        Four legs, and the two that could pass on the old file are named:
+        (1) a stray UNTRACKED directory and an untracked root file beside a
+        tracked one are NOT scanned — RED on the `iterdir()` walk this
+        replaces; (2) a TRACKED file carrying a violation IS still caught,
+        by the same shared patterns — the tooth that must survive the cure;
+        (3) the witness sees exactly what the subject sees — true of the old
+        pair too, and here so that (4) means something; (4) a subject aimed
+        at a subtree is caught by the witness as a non-empty difference.
+        The planted bytes are the ones `test_a_PLANTED_violation_is_caught`
+        already carries; no new number enters this file."""
+        planted = b"contact j.smith@realuniversity.edu or 415-555-2671\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp).resolve()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            (repo / "kept").mkdir()
+            (repo / "kept" / "note.md").write_bytes(planted)
+            (repo / "README.md").write_bytes(b"fictional only\n")
+            subprocess.run(["git", "-C", str(repo), "add", "kept/note.md",
+                            "README.md"], check=True)
+            (repo / "stray").mkdir()                     # untracked directory
+            (repo / "stray" / "note.md").write_bytes(planted)
+            (repo / "stray.md").write_bytes(planted)      # untracked root file
+            scanned = {p.relative_to(repo).as_posix() for p in _files(repo)}
+            self.assertEqual(
+                scanned, {"README.md", "kept/note.md"},
+                "the subject is reading the FILESYSTEM again: an untracked "
+                "directory or file beside a tracked one entered the scan")
+            caught = [p.relative_to(repo).as_posix() for p in _files(repo)
+                      if [h for h in _EMAIL.findall(p.read_bytes())
+                          if not _registered_email(h)]
+                      or [h for h in _PHONE.findall(p.read_bytes())
+                          if not _ALLOWED_PHONE.search(h)]]
+            self.assertEqual(caught, ["kept/note.md"],
+                             "a TRACKED violation is no longer caught")
+            self.assertEqual(_everything(repo), scanned,
+                             "the witness and the subject disagree on a "
+                             "clean throwaway repo, so the difference below "
+                             "cannot be read")
+            narrowed = {p.relative_to(repo).as_posix()
+                        for p in _files(repo / "kept")}
+            self.assertEqual(
+                sorted(_everything(repo) - narrowed), ["README.md"],
+                "the witness certified a subject aimed at ONE subtree — a "
+                "narrowed subject is exactly what it exists to catch")
 
     def test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT(self):
         """**THE ENUMERATION, DERIVED — and it exists because three
