@@ -71,12 +71,22 @@ function seatLabel(seat: SeatState): string {
     case 'in':
       return seat.who.seat
     case 'out':
+      // COPY seat:out · D10-REVIEW
       return 'no operator signed in'
     case 'error':
+      // COPY seat:unavailable · D10-REVIEW
       return 'the seat could not be read'
     case 'loading':
       return ''
   }
+}
+
+function isWhoAmI(value: unknown): value is WhoAmI {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const row = value as Record<string, unknown>
+  return ['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'].every(
+    (key) => typeof row[key] === 'string' && hasVisibleCharacter(row[key] as string),
+  )
 }
 
 function useSeat(): { seat: SeatState; refresh: () => void } {
@@ -85,17 +95,16 @@ function useSeat(): { seat: SeatState; refresh: () => void } {
     setSeat({ at: 'loading' })
     let live = true
     fetch('/api/console/session/whoami')
-      .then((r) => {
-        // 401 is the acting-plane guard's flat refusal — no session. It is the
-        // ordinary SIGNED-OUT state, not a failure: the masthead shows no name
-        // and the room shows the sign-in. Any other non-ok IS a failure.
-        if (r.status === 401) return null
-        if (!r.ok) throw new Error(r.statusText)
-        return r.json()
+      .then(async (r): Promise<SeatState> => {
+        // Only the explicit unauthenticated response establishes signed out.
+        // A missing or malformed successful body is an unavailable seat read.
+        if (r.status === 401) return { at: 'out' }
+        if (!r.ok) return { at: 'error' }
+        const who: unknown = await r.json()
+        return isWhoAmI(who) ? { at: 'in', who } : { at: 'error' }
       })
-      .then((w) => {
-        if (!live) return
-        setSeat(w ? { at: 'in', who: w as WhoAmI } : { at: 'out' })
+      .then((next) => {
+        if (live) setSeat(next)
       })
       .catch(() => {
         if (live) setSeat({ at: 'error' })
@@ -149,6 +158,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       }
       if (r.status === 410) {
         const body = (await r.json().catch(() => ({}))) as { detail?: unknown }
+        // COPY signin:retired · D10-REVIEW
         setRetired(
           typeof body.detail === 'string'
             ? body.detail
@@ -264,9 +274,12 @@ function since(iso: string | null): string {
   const at = new Date(iso).getTime()
   if (Number.isNaN(at)) return ''
   const mins = Math.max(0, Math.floor((Date.now() - at) / 60000))
+  // COPY posture:minutes · D10-REVIEW
   if (mins < 60) return `${mins}m ago`
   const hours = Math.floor(mins / 60)
+  // COPY posture:hours · D10-REVIEW
   if (hours < 24) return `${hours}h ago`
+  // COPY posture:days · D10-REVIEW
   return `${Math.floor(hours / 24)}d ago`
 }
 
@@ -358,7 +371,8 @@ function FreezeSwitch(
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that a colleague already stopped the
         // campus, and why, is the most useful thing this surface can say.
-        throw new Error(body?.detail || `the switch was refused (${r.status})`)
+        // COPY posture:error · D10-REVIEW
+        throw new Error(body?.detail || `The switch returned an error response (${r.status}).`)
       }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the

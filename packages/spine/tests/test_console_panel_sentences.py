@@ -1,132 +1,21 @@
-# A43 + A44 — THE PANELS' SENTENCES ARE HIS, AND THE GUARD SAYS SO IN FOUR
-# TEETH.
-#
-# **FOUNDER RULING `A43-RAT 2026-08-15`** (the sheet `A43_PANEL_SENTENCES.md`,
-# under P-6's *"ONE SHEET, BOTH PANELS"*): 23 rows ruled in three rounds,
-# nothing struck. Rows 1–4 were ruled AS CLASSES over all five ceremonies —
-# the sign panel, the last inch's resolve act, the refusal, the re-admission
-# and the freeze switch — so this file reaches four surfaces, not two.
-#
-# **FOUNDER RULING `A44-RAT 2026-08-16`** (the sheet
-# `A44_PANEL_SENTENCES_2.md`, under A43's own F2 — *"the sign panel + last
-# inch get their own short sheet on the same law"*): 24 further rows ruled in
-# three rounds, nothing struck. Two moved a rendered thing and both were
-# declared before he ruled — **row 2**, the act card's kicker, which stopped
-# hard-coding a state and now asks the lexicon like its sibling (on a `draft`
-# notice that kicker changed from *AWAITING SIGNATURE* to *DRAFTED, UNSIGNED*,
-# closing a two-voices split that was live ten pixels apart), and **row 12**,
-# the delivery panel's heading, which got his drawn word back (*Delivery* →
-# **`Delivery honesty`**, L399). **THE BOUND MOVED WITH IT:** `CaseRoom.tsx`
-# was scanned at `RefusePanel` alone precisely so this sheet could come later;
-# both surfaces now enter the scan WHOLE. **`ConsoleShell.tsx` JOINED THEM AT
-# THE RE-DOOR'S WAVE 4 (F-5):** it was a FILE-shaped exemption, so build prose
-# appended to any of its sentences was invisible to tooth 4 — the exemption is
-# now a LIST of the exact strings his queue has not reached (`SHELL_DOCKET`),
-# and a twenty-seventh sentence on that surface reds.
-#
-# **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
-# That guard's power is a DERIVED domain: it reads the migrations, computes
-# every `<axis>:<literal>` the six registries admit, and holds the map's keys
-# exactly equal to it. **Panel chrome has no registry.** There is nothing to
-# derive a domain from, and a chrome sentence put into `lexicon.ts` would go
-# red immediately on that guard's own `extra` assertion — *"THE MAP CARRIES A
-# WORD NO REGISTRY ADMITS"*. So the map is not the home. What DOES transplant
-# is the half that matters: the **cite discipline**, `_CITE` and the two
-# checks behind it — an `L<n>` verified against the locked candidate's actual
-# line, a ratification cite verified against §11's own register row.
-#
-# **THE FOUR TEETH, AND EACH ONE IS A DIFFERENT FAILURE:**
-#
-#   1. PRESENCE — every ratified sentence is really in its file, and carries
-#      its marker there. A sentence silently reworded goes red naming itself.
-#      **Read against the file with its COMMENTS STRUCK**, because that is
-#      what the surface says: a sentence a comment happens to quote is not a
-#      sentence the surface renders, and a marker comment landing between two
-#      halves of one JSX region must not be able to hide the region from its
-#      own row (it does, on the confession line, which is how this was
-#      measured rather than assumed).
-#   2. CITE SHAPE — every marker carries `L<n>`, `A43-RAT <date>` or
-#      `A44-RAT <date>` and NOTHING ELSE, so no hand invents an authority by
-#      typing one.
-#   3. AUTHORITY — the `L` cites are read against the DRAWN HTML (the words
-#      are really on that line); the ratification cites are read against
-#      DESIGN.md's own register row FOR THAT SITTING — §11-A43 or §11-A44 —
-#      so a cite is checked against the sitting it actually names. A cite
-#      nobody can check is decoration whichever authority it names.
-#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over ALL FOUR ruled
-#      surfaces, whole, failing on any human-readable string that does not
-#      EQUAL a fragment RATIFIED FOR THAT SURFACE, with a count control so a
-#      regex gone deaf reds instead of passing over nothing. **PER SURFACE
-#      AND BY EQUALITY SINCE bc8f690's P2-1:** the old flat join of all 87
-#      fragments, tested with `assertIn`, admitted a delivery claim planted
-#      on any panel. The shell's un-ruled sentences are exempt BY NAME
-#      (`SHELL_DOCKET`), never by being in an unscanned file.
-#
-# **TOOTH 4 IS THE WHOLE POINT AND ITS CEILING IS DECLARED RATHER THAN
-# CLAIMED CLOSED.** Teeth 1–3 make a list that is CORRECT; only tooth 4 makes
-# it COMPLETE — without it the next build-authored sentence lands on these
-# panels and nothing notices, which is exactly how the fate row's orphan tail
-# survived R8's whole sweep and sat on a live surface, unmarked and
-# uncitable, until A35 row 12 retired it.
-#
-# **THE RESIDUAL, NAMED (what the scan CANNOT see) — RE-MEASURED AT A44:**
-#
-#   * a sentence assembled from a VARIABLE, or concatenated across a BRANCH
-#     into a name this file never reads. **AND IT HAS ITS FIRST LIVE
-#     INSTANCE**: `Escalations.tsx`'s 401 is two adjacent string literals,
-#     and `new Error\(\s*(['"`])(.+?)\1` captures the FIRST chunk only — *no
-#     operator is signed in — the last inch names* is scanned, *an unreached
-#     person, so it answers only to a witnessed seat* is not. The row
-#     `esc:401` carries BOTH chunks, so tooth 1 holds the half tooth 4 cannot
-#     see; the arm was left un-folded and the instance named instead, which
-#     is the sheet's own §5.2 choice.
-#   * the same shape, one level over: a `new Error(body?.detail || …)`
-#     FALLBACK is invisible to the Error arm, because what follows `Error(`
-#     is an identifier and not a quote. **This was already true on the A43
-#     bound and nobody had said so** — three of its own rows sat in it.
-#     **MEASURED at this tip: exactly NINE ratified rows on the scanned
-#     surfaces are invisible to tooth 4, and they are two shapes and no
-#     others.** Seven are that fallback (`refuse:fallback` · `sign:fallback`
-#     · `case:readfail` · `readmit:fallback` · `quarantine:readfail` ·
-#     `close:fallback` · `esc:readfail`); two carry no WORD at all and so
-#     fail the scan's own three-letter test — the delivery ladder's join
-#     `on` and the fates' `◦` / `✕`. **Every one of the nine is held by
-#     tooth 1 and its marker**, which is why a row invisible to the scan is
-#     a stated cost and not a hole: a hand re-wording any of them still goes
-#     red, by name.
-#   * prose in an attribute other than `aria-label`, `said` and `tier` (a
-#     `title`, a `placeholder`, an `alt`) — none exist on these surfaces
-#     today, and one added tomorrow is invisible here. `said`/`tier` were
-#     added at A44 because `<Entry>`'s props are where row 1's whole sentence
-#     lives, and without the arm the most careful row on that sheet would
-#     have ratified UNGUARDED.
-#   * `web/src/console/Entry.tsx`, a third file no bound opens. Two of its
-#     three minted strings are DRAWN L382 verbatim and minted by the
-#     component so no caller can drop a signal; the `withheld · ` prefix
-#     (`Entry.tsx:50`) is BUILD-AUTHORED and in no register at all. It is
-#     A44's flag F-A, docketed rather than smuggled into a row — stated here
-#     so the exception is a decision and not a discovery.
-#   * `ConsoleShell.tsx`'s 26 UN-RULED strings — §11-A32's flagged
-#     sentences (*Lift the cover* · *Lift the cover to thaw* · the throw's
-#     and the lift's consequence lines), the sign-in ceremony's chrome, the
-#     posture rail's labels and the sandbox banner. A guard demanding cites
-#     for sentences nobody has ruled on would be a red gate against his own
-#     queue, so they stay exempt — but the exemption is now `SHELL_DOCKET`,
-#     26 exact strings, each re-checked for still being on the surface, and
-#     four of them named as MACHINERY the region splitter reports rather
-#     than as prose. **An exemption is not a cite and this file does not
-#     pretend otherwise;** what changed is that the hole is exactly the size
-#     of the queue instead of the size of a file.
-#
-# The residual is the reason tooth 4 is *bounded totality* and not
-# *totality*. Named, not claimed closed.
-#
-# No container, no network, stdlib only — it costs its shard nothing and
-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
-# with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
+# D10 v2: conservative authored-source census, not a partial JS interpreter.
+# Every runtime literal/JSX fragment is inventoried regardless of where or how
+# it is used. Existing authority/cite/surface teeth remain. Exact code/machine
+# classifications and current source bytes require two independent reviews.
+# Per-entry source instances are derived; no entry can borrow another count.
+# Missing toolchains/invalid TSX/missing or ambiguous evidence refuse.
+import hashlib
+import os
+import stat
+import unicodedata
+import json
+import subprocess
 import pathlib
 import re
 import unittest
+import copy
+import tempfile
+from unittest.mock import patch
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 CONSOLE = REPO / "web" / "src" / "console"
@@ -375,7 +264,7 @@ TABLE: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     "sign:kicker": (
         CASEROOM, ("{sentence(`notice_state:${n.state}`) ?? n.state} "
                    "{n.urgency ? ` · ${n.urgency}` : ''} "
-                   "{n.harm_correction ? ' · harm correction' : ''}",),
+                   "{n.harm_correction ? ' · harm correction' : ''}", "parts.push('harm correction')"),
         "Awaiting signature"),
     # ── ROWS 3–8 · THE SIGN PANEL'S REMAINDER ─────────────────────────
     "sign:title": (CASEROOM, ("Approve this notice",), None),
@@ -561,7 +450,7 @@ def flat(text: str) -> str:
 
 
 def source(name: str) -> str:
-    return (CONSOLE / name).read_text()
+    return (CONSOLE / name).read_bytes().decode("utf-8")
 
 
 def rendered_source(name: str) -> str:
@@ -573,7 +462,7 @@ def rendered_source(name: str) -> str:
     row (the confession line is exactly that shape), and a sentence a comment
     happens to quote is not a sentence the surface renders.
     """
-    return _COMMENTS.sub(" ", source(name))
+    return _syntax(source(name), "comments")
 
 
 def markers(name: str) -> list[tuple[str, str, int]]:
@@ -662,193 +551,119 @@ def design_row(tag: str) -> str:
 # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
 # the `ConsoleShell.tsx` exception named in the module docstring.
 
-_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
-#: A JSX text region: everything between a `>` and the next `<`. Deliberately
-#: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
-#: containers (a ternary, a template literal), and a scan that skipped braces
-#: would be blind to exactly the shapes a new sentence is likeliest to arrive
-#: in. **`(?<!=)` is load-bearing and it was MEASURED, not guessed:** without
-#: it an arrow function's `=>` opens a "text region" that runs to the next
-#: generic, and the scan reports `useState` calls as prose — a guard crying
-#: about the machinery is one whose next reader loosens it.
-_JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
-#: The literal forms the sheets named, plus `aria-label` — the first of the
-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
-#: joined it at A44, through `_PROP` below).
-_LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
-                      r"""|aria-label=(")(.+?)\5""", re.S)
-#: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
-#: `tier` props — a plain string on the withheld variant, template literals
-#: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
-#: A44 sheet lives entirely in these two props, so without this arm the most
-#: carefully measured row on that sheet would have ratified UNGUARDED, which
-#: is the exact failure tooth 4 exists to prevent. The value region tolerates
-#: one level of brace nesting, because `${…}` interpolations are exactly that.
-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
-                   re.S)
-#: Every string or template literal inside such a region.
-_PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
-#: An expression container with no string in it is machinery, never prose:
-#: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
 _MACHINERY = re.compile(r"\{[^{}'\"`]*\}")
-#: A literal with no WORD in it is punctuation the JSX is JOINING with, never
-#: prose — `{parts.join(' · ')}`, `{held ? '◦' : '✕'}`, `{' '}`. Struck before
-#: the machinery test so the container behind it can be seen for what it is.
-#: **Measured, not guessed:** widening the bound to `CaseRoom.tsx` whole put
-#: two such containers in front of the scan, and a guard that reds on
-#: `parts.join` is one the next reader loosens rather than obeys.
 _PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
-#: The LEXICON's one home, reached through `sentence(…)`. Those words are
-#: `lexicon.ts`'s, each carrying its own cite there under
-#: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
-#: would be this file claiming a sentence that does not live on its surface
-#: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
 _LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
-#: The two ends of a text region that are not text at all: the CLOSE of the
-#: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
-#: && (`). Both are quote-free by construction — a `{` that holds a string is
-#: a sentence in an expression container, which is precisely what three of
-#: the ratified rows are, so the classes exclude quotes and those survive.
-_TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
-_LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
+_SCANNER = REPO / "tools" / "console_strings.cjs"
+_CATALOG = REPO / "design" / "console" / "COPY_CATALOG.json"
 
 
-#: **THE SECOND PLACE JSX RENDERS, AND THE SCAN WAS BLIND TO IT** (the
-#: re-door's WAVE-4 F-4). `rendered()` found `return ( … )` and nothing
-#: else, so `const Aside = () => <p>a sentence nobody ruled</p>` — an
-#: arrow component, or any paren-less `return <…>` — put words on a ruled
-#: surface INVISIBLY. This matches the `=>` or `return` that is followed
-#: directly by a JSX tag; `_arrow_block` below finds where that expression
-#: ends. Nothing on this tree renders that way today (measured: zero new
-#: strings across all four surfaces), which is precisely why the arm has
-#: to exist before something does.
-_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+LEGACY_SOURCE_UNITS = 175  # Measured existing A43/A44/docket source pieces; catalog entries cannot change it.
+_SYNTAX_RESULTS = {}
 
 
-def _arrow_block(body: str, at: int) -> str:
-    """From `at` (a `<` opening a JSX expression) to where that expression
-    ends: the closer of whatever construct holds it, or a `;` at its own
-    nesting level. String literals are skipped, so a bracket inside a
-    sentence cannot end the block early. Bounded by construction — an
-    unbalanced closer or a statement end always arrives — so this can
-    never swallow the file the way an unbounded `>`…`<` scan does.
+def _syntax_many(requests):
+    missing = list(dict.fromkeys((text, mode) for text, mode in requests
+                                 if (text, mode) not in _SYNTAX_RESULTS))
+    if not missing:
+        return
+    try:
+        proc = subprocess.run(
+            ["node", str(_SCANNER)], cwd=REPO,
+            input=json.dumps([{"text": text, "mode": mode} for text, mode in missing]),
+            capture_output=True, text=True, timeout=30,
+        )
+    except FileNotFoundError:
+        # A NAMED REFUSAL, never a skip or a stack trace: without `node` the
+        # copy census cannot run, and a guard that cannot see is red. The
+        # oracle shard installs no Node and no `web/node_modules` until the
+        # §22 workflow change lands (ruling 70 of 2026-09-24; the package's
+        # `section22-preparation/`). A missing `typescript` refuses one line
+        # down, by the extractor's own stderr.
+        raise AssertionError(
+            "console syntax extraction refused: `node` is not on PATH. The D10 "
+            "guard needs Node 22 and the locked web toolchain (`npm --prefix "
+            "web ci`); the oracle shard installs neither until the sealed "
+            "workflow change lands") from None
+    if proc.returncode:
+        raise AssertionError("console syntax extraction refused: " + proc.stderr)
+    data = json.loads(proc.stdout)
+    assert isinstance(data, list) and len(data) == len(missing), "invalid parser response"
+    for key, result in zip(missing, data):
+        if key[1] == "comments":
+            assert isinstance(result, str), "invalid uncommented source"
+        elif key[1] == "records":
+            assert isinstance(result, list)
+            for row in result:
+                assert set(row) == {"text", "start", "end", "line", "column", "kind"}
+                assert isinstance(row["text"], str) and row["kind"] in {"literal", "template", "jsx", "regex"}
+                assert all(type(row[k]) is int for k in ("start", "end", "line", "column"))
+                assert 0 <= row["start"] < row["end"] and row["line"] > 0 and row["column"] > 0
+        else:
+            assert isinstance(result, list) and all(isinstance(v, str) for v in result), "invalid copy census"
+        _SYNTAX_RESULTS[key] = result
+
+
+def _syntax(text: str, mode: str = "source"):
+    _syntax_many([(text, mode)])
+    return _SYNTAX_RESULTS[(text, mode)]
+
+
+def human_records(text: str):
+    """All authored runtime literals and fixed JSX regions; no flow guessing.
+
+    Unicode letters, including one-letter labels, count. Punctuation remains
+    held by the existing exact-presence rows. Dynamic interpolations alone
+    introduce no authored words. Types/import paths/comments do not emit copy.
     """
-    j, depth, quote = at, 0, ""
-    while j < len(body):
-        ch = body[j]
-        if quote:
-            if ch == "\\":
-                j += 1
-            elif ch == quote:
-                quote = ""
-        elif ch in "'\"`":
-            quote = ch
-        elif ch in "({[":
-            depth += 1
-        elif ch in ")}]":
-            if not depth:
-                break
-            depth -= 1
-        elif ch == ";" and not depth:
-            break
-        j += 1
-    return body[at:j]
-
-
-def rendered(body: str) -> list[str]:
-    """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
-    places JSX renders.
-
-    **THE BOUND IS ON THE SCAN'S DOMAIN AND IT COSTS NOTHING IT WANTED.** A
-    `>`…`<` scan over a whole `.tsx` reads TypeScript as prose: `useState<T>`
-    and `) => void` between them open a region that swallows the file's
-    machinery, and a guard that reds on `const [reason, setReason]` is one
-    the next reader loosens rather than obeys. Parens are counted with string
-    literals skipped, so a `(` inside a sentence cannot end the block early.
-    """
-    out, i = [], 0
-    while (at := body.find("return (", i)) != -1:
-        j, depth, quote = at + len("return ("), 1, ""
-        while j < len(body) and depth:
-            ch = body[j]
-            if quote:
-                if ch == "\\":
-                    j += 1
-                elif ch == quote:
-                    quote = ""
-            elif ch in "'\"`":
-                quote = ch
-            elif ch == "(":
-                depth += 1
-            elif ch == ")":
-                depth -= 1
-            j += 1
-        out.append(body[at:j])
-        i = j
-    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
-    return out
+    rows = []
+    for raw in _syntax(text, "records"):
+        row = {**raw, "text": flat(raw["text"])}
+        bare = row["text"] if row["kind"] in {"literal", "regex"} else _MACHINERY.sub("", _PUNCT_LITERAL.sub("", row["text"]))
+        if any(unicodedata.category(ch).startswith("L") for ch in bare) or re.search(r"&#(?:[0-9]+|x[0-9a-f]+);", bare, re.I):
+            rows.append(row)
+    return rows
 
 
 def human_strings(text: str) -> list[str]:
-    """Every human-readable string a reader could meet in `text`."""
-    body = _COMMENTS.sub(" ", text)
-    found = [m.group(1) for block in rendered(body)
-             for m in _JSX_TEXT.finditer(block)]
-    # The literal forms are read over the WHOLE body: `new Error(…)` and
-    # `setRefused(…)` live in the async handlers, never inside a render.
-    found += [m.group(2) or m.group(4) or m.group(6)
-              for m in _LITERAL.finditer(body)]
-    # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
-    found += [lit.group(2) for prop in _PROP.finditer(body)
-              for lit in _PROP_LITERAL.finditer(prop.group(0))]
-    out = []
-    for raw in found:
-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
-        if not said:
-            continue
-        # Strike the joining punctuation, then the lexicon's own words, then
-        # the machinery — and ask whether any WORD is left. `{' '}` answers
-        # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
-        # yes. The strikes are for the QUESTION only: what is stored is the
-        # string as the file writes it, so the row it is checked against is
-        # the row a reader would go and find.
-        bare = _MACHINERY.sub(
-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
-        if re.search(r"[A-Za-z]{3,}", bare):
-            out.append(said)
-    return out
+    return [row["text"] for row in human_records(text)]
+
+
+def source_digest(name):
+    return hashlib.sha256(source(name).encode("utf-8")).hexdigest()
+
+
+def actual_instances(entry):
+    _syntax_many([(f, "fragment") for f in entry["fragments"]])
+    permitted = set().union(*(_scan_pieces(f) for f in entry["fragments"]))
+    return [row for row in human_records(source(entry["surface"])) if row["text"] in permitted]
+
+
+def validate_instances(entry):
+    actual = actual_instances(entry)
+    assert entry["source_sha256"] == source_digest(entry["surface"]), "copy classification is not bound to current surface bytes"
+    assert entry["instances"] == actual, "source instances changed or were charged to another entry"
+    assert entry["scan_units"] == len(actual), "per-entry occurrence count is not derived from its actual source"
+    if entry["authority"] == "founder-adopted":
+        assert len(actual) == 1, "W1-W6 adopted one occurrence each; expansion is reserved"
+    return actual
 
 
 def _scan_pieces(fragment: str) -> set[str]:
-    """Everything TOOTH 4 could see of one ratified fragment.
-
-    A fragment is the sentence AS THE SOURCE WRITES IT — several carry
-    their markup (`<span className="k">Owner</span>`), several are one
-    half of a JSX-split sentence — while `human_strings` sees the text
-    REGION (`Owner`) or the literal inside a prop. Comparing the two by
-    equality needs one normaliser, and this is it: the same `_JSX_TEXT`,
-    `_LEADING_OPEN`, `_TRAILING_CLOSE` and `_PROP_LITERAL` the scan runs,
-    applied to the ratified side. Measured at this tip: every one of the
-    110 scanned strings equals a piece of a fragment of a row belonging to
-    the surface it was read from.
-    """
-    out = {flat(fragment)}
-    for text in _JSX_TEXT.findall(">" + fragment + "<"):
-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("",
-                                                         flat(text))).strip()
-        if said:
-            out.add(said)
-    out |= {flat(lit.group(2)) for lit in _PROP_LITERAL.finditer(fragment)}
-    return out
+    return {flat(s) for s in _syntax(fragment, "fragment")}
 
 
 def surface_fragments() -> dict[str, set[str]]:
     """`file -> every string tooth 4 may lawfully meet on THAT surface`."""
+    _syntax_many([(f, "fragment") for _, fragments, _ in TABLE.values() for f in fragments]
+                 + [(f, "fragment") for entry in catalog() for f in entry["fragments"]])
     out: dict[str, set[str]] = {}
     for name, fragments, _ in TABLE.values():
         for fragment in fragments:
             out.setdefault(name, set()).update(_scan_pieces(fragment))
+    for entry in catalog():
+        for fragment in entry["fragments"]:
+            out.setdefault(entry["surface"], set()).update(_scan_pieces(fragment))
     return out
 
 
@@ -909,6 +724,162 @@ SHELL_DOCKET: set[str] = {
 }
 
 
+_D10_MARK = re.compile(r"COPY (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>(?:(?!\*/)[^\n])*)")
+_CLASSES = frozenset({"navigation-or-field-label", "loading-empty-retry",
+    "existing-interface-instruction", "existing-implementation-limit", "equivalent-accessibility-text"})
+_FOUNDER_D10 = frozenset({"review:summary", "review:attribution", "review:limit",
+    "review:reload", "review:invalid", "review:unavailable"})
+
+
+def catalog():
+    data = json.loads(_CATALOG.read_text())
+    assert set(data) == {"version", "entries"} and data["version"] == 2
+    assert isinstance(data["entries"], list)
+    return data["entries"]
+
+
+def entry_digest(entry):
+    return hashlib.sha256(json.dumps({k: v for k, v in entry.items() if k != "reviews"},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def shell_pieces():
+    _syntax_many([(s, "fragment") for s in SHELL_DOCKET])
+    return set().union(*(_scan_pieces(s) for s in SHELL_DOCKET))
+
+
+def identity(value):
+    assert isinstance(value, str) and value.strip() and "\n" not in value and "\r" not in value
+    assert not any(unicodedata.category(ch).startswith("C") for ch in value), "control/format characters are not reviewer identity"
+    return " ".join(unicodedata.normalize("NFKC", value).split()).casefold()
+
+
+def read_review(relative):
+    """Open only the permitted literal path, without following any symlink.
+
+    Directory descriptors prevent a checked intermediate directory being
+    swapped for a symlink before the read. Device/inode identity also catches
+    hard links. No forbidden-name target is opened just to discover its name.
+    """
+    assert isinstance(relative, str)
+    rel = pathlib.PurePosixPath(relative)
+    assert relative == rel.as_posix(), "review path must use its canonical spelling"
+    assert not rel.is_absolute() and rel.parts[:2] == ("evidence", "doors")
+    assert len(rel.parts) >= 3 and ".." not in rel.parts
+    forbidden = ("dossier", ".env", "answers", "sealed-lane", "founder-lane", "vault", "sheets")
+    assert not any(word in part.casefold() for part in rel.parts for word in forbidden), "protected review path"
+    root = REPO.resolve(strict=True)
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in rel.parts[:-1]:
+            nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory); directory = nxt
+        fd = os.open(rel.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        with os.fdopen(fd, "rb") as file:
+            meta = os.fstat(file.fileno())
+            assert stat.S_ISREG(meta.st_mode), "review evidence must be a regular file"
+            body = file.read()
+        return body, (meta.st_dev, meta.st_ino), str(root.joinpath(*rel.parts))
+    finally:
+        os.close(directory)
+
+
+def validate_reviews(entry, purpose):
+    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
+    people, paths, physical = set(), set(), set()
+    for review in entry["reviews"]:
+        assert set(review) == {"reviewer", "path", "sha256"}
+        who = identity(review["reviewer"])
+        assert who != identity(entry["maker"]), "maker identity cannot review its own classification"
+        body, inode, canonical = read_review(review["path"])
+        assert hashlib.sha256(body).hexdigest() == review["sha256"], "review bytes changed"
+        lines = body.decode("utf-8").splitlines()
+        headers = [line[len("D10-REVIEWER "):] for line in lines if line.startswith("D10-REVIEWER ")]
+        assert len(headers) == 1 and identity(headers[0]) == who, "review must declare exactly one matching identity"
+        scope = (entry["key"], entry_digest(entry), purpose)
+        applicable = []
+        for line in lines:
+            fields = line.split()
+            if not fields or fields[0] != "D10-COPY-REVIEW":
+                continue # Ordinary prose, including an overall guard refusal, is not a scoped disposition.
+            assert len(fields) == 5, "malformed scoped review disposition"
+            _, key, digest, disposition, reviewed_purpose = fields
+            assert re.fullmatch(r"[a-z][a-z0-9.]*:[a-z0-9.]+", key) and re.fullmatch(r"[0-9a-f]{64}", digest), "malformed scoped review identity"
+            assert reviewed_purpose in {"classification-and-truthfulness", "machine-classification-and-source-context"}, "unknown scoped review purpose"
+            assert disposition in {"APPROVE", "REFUSE"}, "unknown scoped review disposition"
+            if (key, digest, reviewed_purpose) == scope:
+                applicable.append(disposition)
+        assert applicable == ["APPROVE"], "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
+        people.add(who); paths.add(canonical); physical.add(inode)
+    assert len(people) >= 2 and len(paths) >= 2 and len(physical) >= 2, "two distinct reviewer identities and physical records are required"
+
+
+def validate_entry(entry):
+    expected = {"key", "surface", "fragments", "scan_units", "authority", "classification",
+                "maker", "behavioral_basis", "reviews", "source_sha256", "instances"}
+    assert set(entry) == expected, "catalog entry fields differ from D10 contract"
+    assert re.fullmatch(r"[a-z][a-z0-9.]*:[a-z0-9.]+", entry["key"])
+    assert entry["surface"] in ruled_surfaces(), "catalog does not widen surface exemptions"
+    assert isinstance(entry["fragments"], list) and all(isinstance(f, str) and flat(f) for f in entry["fragments"])
+    assert len(entry["fragments"]) == len(set(entry["fragments"])), "duplicate fragment"
+    assert type(entry["scan_units"]) is int and entry["scan_units"] >= 0
+    assert isinstance(entry["maker"], str) and entry["maker"].strip()
+    assert isinstance(entry["behavioral_basis"], str) and entry["behavioral_basis"].strip()
+    assert isinstance(entry["reviews"], list) and isinstance(entry["instances"], list)
+    assert re.fullmatch(r"[0-9a-f]{64}", entry["source_sha256"])
+    validate_instances(entry)
+    if entry["authority"] == "reviewed-machine":
+        assert entry["key"] == "machine:" + entry["surface"][:-4].lower()
+        assert entry["classification"] == "code-and-existing-machine-values"
+        validate_reviews(entry, "machine-classification-and-source-context")
+        return
+    assert entry["fragments"] and entry["scan_units"] > 0
+    assert entry["classification"] in _CLASSES, "unapproved routine-copy class"
+    if entry["authority"] == "founder-adopted":
+        assert entry["key"] in _FOUNDER_D10 and entry["surface"] == CASEROOM
+        assert entry["reviews"] == [], "do not disguise feature review as the founder's adoption"
+        record = (REPO / "A43_PANEL_SENTENCES.md").read_text()
+        for fragment in entry["fragments"]:
+            row = f"| `{entry['key']}` | `{fragment}` |"
+            assert record.splitlines().count(row) == 1, "founder exact wording not in the adopted record"
+        assert "D10 — bounded routine interface wording, adopted 2026-09-14" in record
+    else:
+        assert entry["authority"] == "reviewed-routine", "invented authority"
+        validate_reviews(entry, "classification-and-truthfulness")
+
+
+class TheD10CatalogHasAuthority(unittest.TestCase):
+    def test_every_catalog_entry_has_a_real_authority_and_local_marker(self):
+        entries = catalog()
+        keys = [e["key"] for e in entries]
+        self.assertEqual(len(keys), len(set(keys)), "duplicate catalog key")
+        self.assertEqual(_FOUNDER_D10, {e["key"] for e in entries if e["authority"] == "founder-adopted"})
+        self.assertEqual(set(ruled_surfaces()), {e["surface"] for e in entries if e["authority"] == "reviewed-machine"})
+        for entry in entries:
+            with self.subTest(key=entry["key"]):
+                validate_entry(entry)
+                if entry["authority"] == "reviewed-machine":
+                    continue # Exact instances plus the whole source hash replace prose markers for code data.
+                body = source(entry["surface"])
+                visible = flat(rendered_source(entry["surface"]))
+                for fragment in entry["fragments"]:
+                    self.assertIn(flat(fragment), visible)
+                marks = [m for m in _D10_MARK.finditer(body) if m.group("key") == entry["key"]]
+                self.assertTrue(marks, "catalog row lacks its marker at the source")
+                for instance in actual_instances(entry):
+                    self.assertTrue(any(abs(body[:mark.start()].count("\n") + 1 - instance["line"]) <= _NEAR for mark in marks), "an authored copy occurrence lacks its local authority marker")
+                for mark in marks:
+                    cite = "D10-RAT 2026-09-14" if entry["authority"] == "founder-adopted" else "D10-REVIEW"
+                    self.assertEqual(cite, mark.group("cites").strip().strip("·").strip())
+                    line = body[:mark.start()].count("\n")
+                    window = flat("\n".join(_syntax(body, "comments").splitlines()[max(0, line-_NEAR):line+_NEAR+1]))
+                    self.assertTrue(any(flat(f) in window for f in entry["fragments"]), "marker not at its copy")
+        for where in ruled_surfaces():
+            for mark in _D10_MARK.finditer(source(where)):
+                self.assertIn(mark.group("key"), keys, "invented catalog marker")
+                self.assertEqual(where, next(e["surface"] for e in entries if e["key"] == mark.group("key")))
+
+
 class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
 
@@ -960,9 +931,9 @@ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
         """
         for key, _cites, line, where in every_marker():
             with self.subTest(key=key, at=f"{where}:{line}"):
-                lines = source(where).splitlines()
-                window = flat(_COMMENTS.sub(" ", "\n".join(
-                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
+                lines = rendered_source(where).splitlines()
+                window = flat("\n".join(
+                    lines[max(0, line - 1 - _NEAR):line + _NEAR]))
                 self.assertTrue(
                     any(flat(f) in window for f in TABLE[key][1]),
                     f"{where}:{line} carries the `{key}` cite and the "
@@ -1126,7 +1097,7 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         for where, body in self.panels():
             for said in human_strings(body):
                 found += 1
-                if where == SHELL and said in SHELL_DOCKET:
+                if where == SHELL and said in shell_pieces():
                     continue
                 # `self.fail` and not `assertIn`: the haystack is a hundred
                 # ratified strings, and a refusal that prints all of them is
@@ -1144,26 +1115,22 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
                         "fate row's orphan tail survived R8's whole sweep on "
                         "a live surface, unmarked and uncitable. Put it on "
                         "the next sheet, or cite the row it belongs to")
-        # A scan that matched nothing passes exactly like one that scanned.
-        # **RE-MEASURED AT THIS TIP, NEVER ESTIMATED** — that is the whole
-        # point of a count control, and the A44 sheet's §5.2 says so in as
-        # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
-        # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
-        # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
-        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
-        self.assertEqual(
-            110, found, f"the JSX-text scan found {found} human-readable "
-            "strings across the ruled surfaces — it reads 110, so the regex "
-            "has gone deaf or a panel has lost its words")
-        # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
-        # entry that stops matching is a sentence that moved — the exemption
-        # must not outlive the string it was written for.
-        shell_said = set(human_strings(source(SHELL)))
-        self.assertEqual(
-            [], sorted(SHELL_DOCKET - shell_said),
-            "the shell docket names strings the shell no longer renders: "
-            f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
-            "a sentence that is gone is a hole waiting for the next one")
+        # The baseline counts the existing governed source units after the
+        # parser correction, excluding the catalog's exact occurrence units.
+        # Each catalog record contributes its measured units; adding routine
+        # copy does not require changing the safeguard. Neither units nor a
+        # review record can authorize an unlisted string.
+        owned = set()
+        for entry in catalog():
+            for row in validate_instances(entry):
+                token = (entry["surface"], row["start"], row["end"], row["kind"])
+                self.assertNotIn(token, owned, "one source instance was charged to multiple entries")
+                owned.add(token)
+        expected = LEGACY_SOURCE_UNITS + sum(e["scan_units"] for e in catalog())
+        self.assertEqual(expected, found, f"copy census changed: expected {expected}, found {found}")
+        shell_body = flat(rendered_source(SHELL))
+        for historical in SHELL_DOCKET:
+            self.assertIn(flat(historical), shell_body, "historical shell docket no longer present")
 
     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
         """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
@@ -1209,10 +1176,11 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         passes on a panel that has grown a sentence, and nothing says so.
         Driven here rather than by hand: a new paragraph in the quarantine
         card's own grammar is seen, and named."""
+        # A span preserves valid TSX even when the paragraph is a root return.
+        # The previous pair of sibling paragraphs was syntactically invalid.
         planted = source(QUARANTINE).replace(
             '<p className="esccalm">',
-            '<p className="esccalm">Everything is fine, we think.</p>'
-            '<p className="esccalm">', 1)
+            '<p className="esccalm"><span>Everything is fine, we think.</span>', 1)
         self.assertIn("Everything is fine, we think.", human_strings(planted))
 
     def test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE(self):
@@ -1285,6 +1253,201 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
         self.assertRegex(_CITE.sub("", hidden), r"[A-Za-z]",
                          "the smuggled authority must survive the cite "
                          "strike, which is what makes tooth 2 red on it")
+
+
+class TheSyntaxBoundaryIsHeld(unittest.TestCase):
+    def test_runtime_type_argument_expressions_are_seen_but_types_are_not(self):
+        fixtures = [
+            "class Message extends makeLabel('Unreviewed words.') {}",
+            "const Message = class extends makeLabel('Unreviewed words.') {}",
+            "class Message extends (makeLabel('Unreviewed words.') as typeof Component) {}",
+            "class Message extends makeLabel('Unreviewed words.')<'Invisible type words'> {}",
+            "const message = makeLabel('Unreviewed words.')<'Invisible type words'>;",
+        ]
+        for body in fixtures:
+            with self.subTest(body=body):
+                self.assertEqual(['Unreviewed words.'], human_strings(body))
+        types = ("interface Shape<T>{}; interface Named extends Shape<'Invisible interface words'> {}"
+            "class Base<T>{}; class Child extends Base<'Invisible argument words'>"
+            " implements Shape<'Invisible implements words'> {}"
+            "type Value = ReturnType<typeof makeLabel<'Invisible query words'>>;")
+        self.assertEqual([], human_strings(types))
+
+    def test_types_comments_and_projection_do_not_become_prose(self):
+        text = "type State = 'Invisible prose'; // hidden words\n" + (
+            "function View(){if (!seat) return <p/>\n"
+            "const review: Projection | null = record ? {...record} : null;"
+            "return <p>Visible words</p>}")
+        self.assertEqual(["Visible words"], human_strings(text))
+        self.assertEqual("const x = 1;", _syntax("const x = 1; // x", "comments").rstrip())
+        self.assertNotIn("comment only", _syntax("function V(){return <p>{/* comment only */}Words here</p>}", "comments"))
+        self.assertIn("Read https://example.edu/help", human_strings("function V(){return <p>Read https://example.edu/help</p>}"))
+
+    def test_fallback_local_helper_state_and_assignment_are_seen(self):
+        bodies = [
+            "function V(){throw new Error(body?.detail || 'Unreviewed words.')}",
+            "const missing='Unreviewed words.';function V(){throw new Error(missing)}",
+            "function words(){return 'Unreviewed words.'};function V(){return <p>{words()}</p>}",
+            "function V(){return <p>{format('Unreviewed words.')}</p>}",
+            "function V(){const [words,setWords]=useState('');setWords('Unreviewed words.');return <p>{words}</p>}",
+            "let words='';words='Unreviewed words.';function V(){return <p>{words}</p>}",
+            "function V(){const words=[];words.push('Unreviewed words.');return <p>{words.join(' ')}</p>}",
+        ]
+        for body in bodies:
+            with self.subTest(body=body):
+                self.assertIn('Unreviewed words.', human_strings(body))
+
+    def test_prose_attributes_and_both_branches_are_seen(self):
+        for attr in ('aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'said', 'tier', 'label', 'onLabel', 'data-guidance'):
+            self.assertIn('Unreviewed words.', human_strings(f'function V(){{return <p {attr}="Unreviewed words."/>}}'))
+        self.assertIn('unreviewed second clause.', human_strings("function V(){throw new Error('First clause ' + 'unreviewed second clause.')}"))
+        self.assertIn('Unreviewed words.', human_strings("function V(){setRefused(ok ? detail : 'Unreviewed words.')}"))
+
+    def test_invalid_production_tsx_refuses(self):
+        with self.assertRaisesRegex(AssertionError, 'invalid TSX'):
+            human_strings('function V(){return <p>Unclosed')
+
+    def test_missing_node_refuses_by_name(self):
+        _SYNTAX_RESULTS.clear()
+        with patch('subprocess.run', side_effect=FileNotFoundError('node')):
+            with self.assertRaisesRegex(AssertionError, 'extraction refused: `node` is not on PATH'):
+                human_strings('function V(){return <p>Words</p>}')
+
+
+class TheSourceAndReviewBindingsAreHeld(unittest.TestCase):
+    def test_scoped_dispositions_require_one_unambiguous_approval(self):
+        entry = {'key':'fixture:copy', 'maker':'Fixture Maker', 'source_sha256':'0'*64, 'reviews':[]}
+        purposes = ('classification-and-truthfulness', 'machine-classification-and-source-context')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp); folder = root/'evidence'/'doors'; folder.mkdir(parents=True)
+            def record(name, who, claims):
+                data = ('SYNTHETIC ADVERSARIAL FIXTURE; NOT REVIEW AUTHORITY\n'
+                    + f'D10-REVIEWER {who}\n' + claims).encode()
+                (folder/name).write_bytes(data)
+                return {'reviewer':who, 'path':'evidence/doors/'+name, 'sha256':hashlib.sha256(data).hexdigest()}
+            with patch.dict(globals(), {'REPO':root}):
+                for purpose in purposes:
+                    prefix = f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)}"
+                    approve = f'{prefix} APPROVE {purpose}\n'
+                    refuse = f'{prefix} REFUSE {purpose}\n'
+                    def check(second):
+                        entry['reviews'] = [record('one.md', 'Fixture One', approve), record('two.md', 'Fixture Two', second)]
+                        validate_reviews(entry, purpose)
+                    # Overall guard refusal and other exact scopes cannot withdraw this approval.
+                    check(approve + 'Mechanism REFUSED — NOT SAFE TO LAND. Separate copy approval remains.\n')
+                    check(approve + f'D10-COPY-REVIEW other:copy {entry_digest(entry)} REFUSE {purpose}\n')
+                    check(approve + f"D10-COPY-REVIEW {entry['key']} {'1'*64} REFUSE {purpose}\n")
+                    check(approve + f'{prefix} REFUSE {next(p for p in purposes if p != purpose)}\n')
+                    for claims in (refuse, approve+refuse, refuse+approve, approve+approve,
+                                   approve+f'{prefix} WITHDRAW {purpose}\n',
+                                   approve+f'{prefix} UNKNOWN {purpose}\n',
+                                   approve+f'{prefix} REFUSE {purpose} unexplained\n',
+                                   approve+f'{prefix} REFUSE\n',
+                                   approve+f'{prefix} APPROVE unknown-purpose\n'):
+                        with self.subTest(purpose=purpose, claims=claims):
+                            with self.assertRaises(AssertionError):
+                                check(claims)
+
+    def test_every_reported_local_syntax_attack_is_seen(self):
+        fixtures = [
+            "const words='Unreviewed words.';function V(){return <p>{`${words}`}</p>}",
+            "function words(){return 'Unreviewed words.'};function V(){return <p>{`${words()}`}</p>}",
+            "const copy={message:'Unreviewed words.'};function V(){return <p>{copy['message']}</p>}",
+            "const {msg}={msg:'Unreviewed words.'};function V(){return <p>{msg}</p>}",
+            "const copy=['Unreviewed words.'];function V(){return <p>{copy[0]}</p>}",
+            "const props={title:'Unreviewed words.'};function V(){return <p {...props}/>}",
+            "const msg='Unreviewed words.';function V(){return <p {...{'aria-label':msg}}/>}",
+            "function sentence(){return 'Unreviewed words.'};function V(){return <p>{sentence()}</p>}",
+            "const copy={nested:{msg:'Unreviewed words.'}};function V(){return <p>{copy.nested.msg}</p>}",
+            "const copy={'Unreviewed words.':1};function V(){return <p>{Object.keys(copy)}</p>}",
+            "enum Copy { message='Unreviewed words.' };function V(){return <p>{Copy.message}</p>}",
+        ]
+        _syntax_many([(body, "records") for body in fixtures])
+        for body in fixtures:
+            with self.subTest(body=body):
+                self.assertIn('Unreviewed words.', human_strings(body))
+        self.assertIn('चेतावनी', human_strings("function V(){return <p>चेतावनी</p>}"))
+        self.assertIn('I', human_strings("function V(){return <p>I</p>}"))
+        self.assertIn('&#85;&#110;', human_strings("function V(){return <p>&#85;&#110;</p>}"))
+
+    def test_global_census_cannot_borrow_an_unrelated_entry(self):
+        original = source
+        appended = original(SHELL) + "\nfunction ExtraSeat(){return <p>no operator signed in</p>}\n"
+        seat = copy.deepcopy(next(e for e in catalog() if e['key']=='seat:out'))
+        unrelated = copy.deepcopy(next(e for e in catalog() if e['key']=='review:summary'))
+        with patch.dict(globals(), {'source':lambda name: appended if name==SHELL else original(name)}):
+            # Update this claim so the failure proves per-entry instances,
+            # not merely the earlier whole-source digest check.
+            seat['source_sha256'] = source_digest(SHELL)
+            with self.assertRaisesRegex(AssertionError, 'source instances changed'):
+                validate_instances(seat)
+            unrelated['scan_units'] += 1
+            with self.assertRaisesRegex(AssertionError, 'per-entry occurrence'):
+                validate_instances(unrelated)
+
+    def test_reusing_a_machine_value_requires_new_source_context_review(self):
+        original = source
+        entry = copy.deepcopy(next(e for e in catalog() if e['key']=='machine:consoleshell'))
+        changed = original(SHELL) + "\nfunction AddedUse(){return <p>{OIDC_START}</p>}\n"
+        # No new literal: the authored-literal count alone is insufficient.
+        self.assertEqual(human_strings(original(SHELL)), human_strings(changed))
+        with patch.dict(globals(), {'source':lambda name: changed if name==SHELL else original(name)}):
+            with self.assertRaisesRegex(AssertionError, 'current surface bytes'):
+                validate_instances(entry)
+
+    def test_physical_review_identity_and_source_binding(self):
+        entry={'key':'fixture:copy','maker':'Fixture Maker','surface':'Fixture.tsx',
+               'source_sha256':'0'*64,'instances':[], 'reviews':[]}
+        purpose='classification-and-truthfulness'
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp); folder=root/'evidence'/'doors';folder.mkdir(parents=True)
+            def body(who, extra=''):
+                return ('SYNTHETIC ADVERSARIAL FIXTURE; NOT REVIEW AUTHORITY\n'
+                    + f'D10-REVIEWER {who}\n' + extra
+                    + f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)} APPROVE {purpose}\n").encode()
+            def ref(name, who, data):
+                (folder/name).write_bytes(data)
+                return {'reviewer':who,'path':'evidence/doors/'+name,'sha256':hashlib.sha256(data).hexdigest()}
+            with patch.dict(globals(),{'REPO':root}):
+                entry['reviews']=[ref('one.md','Fixture One',body('Fixture One')),ref('two.md','Fixture Two',body('Fixture Two'))]
+                validate_reviews(entry,purpose) # control: two actual files and identities
+                original=copy.deepcopy(entry['reviews'])
+                entry['reviews'][1]['path']='evidence/doors/./one.md'
+                with self.assertRaisesRegex(AssertionError,'canonical spelling'):
+                    validate_reviews(entry,purpose)
+                entry['reviews']=copy.deepcopy(original)
+                (folder/'alias.md').symlink_to(folder/'one.md')
+                entry['reviews'][1]['path']='evidence/doors/alias.md'
+                with self.assertRaises(OSError):validate_reviews(entry,purpose)
+                entry['reviews']=copy.deepcopy(original)
+                entry['reviews'][0]=ref('one.md','Fixture One',body('Fixture One','D10-REVIEWER Fixture Two\n'))
+                with self.assertRaisesRegex(AssertionError,'exactly one'):
+                    validate_reviews(entry,purpose)
+                # Same file, same identity under normalized spelling.
+                entry['reviews']=[ref('one.md','Fixture One',body('Fixture One')),ref('two.md',' fixture ONE ',body('fixture ONE'))]
+                with self.assertRaisesRegex(AssertionError,'two distinct'):
+                    validate_reviews(entry,purpose)
+                entry['reviews']=[ref('one.md','  FIXTURE MAKER  ',body('FIXTURE MAKER')),original[1]]
+                with self.assertRaisesRegex(AssertionError,'maker identity'):
+                    validate_reviews(entry,purpose)
+                entry['reviews']=[ref('one.md','Fixture One',body('Fixture One')),ref('two.md','Fixture Two',body('Fixture Two'))]
+                entry['source_sha256']='1'*64
+                with self.assertRaisesRegex(AssertionError,'exact entry and source context'):
+                    validate_reviews(entry,purpose)
+                with patch('os.open') as opened:
+                    for path in ('evidence/doors/DoSsIeR-copy.md','evidence/doors/test.ENV.local','evidence/doors/ANSWERS.md'):
+                        with self.assertRaisesRegex(AssertionError,'protected review path'):read_review(path)
+                    opened.assert_not_called()
+                # A symlinked trusted subdirectory is refused before a read.
+                alias=root/'linked';alias.mkdir();(alias/'evidence').symlink_to(root/'evidence')
+                with patch.dict(globals(),{'REPO':alias}):
+                    with self.assertRaises(OSError):read_review('evidence/doors/one.md')
+                os.mkfifo(folder/'pipe.md')
+                with self.assertRaisesRegex(AssertionError,'regular file'):
+                    read_review('evidence/doors/pipe.md')
+                # The physical identity returned for hardlinks is identical.
+                os.link(folder/'one.md',folder/'hard.md')
+                self.assertEqual(read_review('evidence/doors/one.md')[1],read_review('evidence/doors/hard.md')[1])
 
 
 if __name__ == "__main__":

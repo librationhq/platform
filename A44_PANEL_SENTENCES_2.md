@@ -701,3 +701,16 @@ the shortest sitting of the three.**
 surfaces that behave correctly. What is unfinished is whose voice they are in
 — and on the panel where a named human says YES, and on the queue that exists
 so a real person is not lost, that is worth one short sitting.
+
+
+---
+
+## D10 authority addendum, adopted 2026-09-14
+
+A43's appended “D10 — bounded routine interface wording” section applies to
+this sheet's exclusive-authorship rule within its stated bounds. Existing
+A44 rows, dates and citations remain their original record. Exact newly
+adopted W1–W6 and independently reviewed routine entries use the D10 catalog;
+this pointer neither ratifies other historical copy nor applies the separate
+untimed-confirmation amendment. Initial authority/safeguard merge remains
+founder-reserved.
