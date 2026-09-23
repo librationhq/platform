@@ -24,7 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.assign.store import acknowledge, assign_card  # noqa: E402
-from packages.spine.route.apply import route_card  # noqa: E402
+from packages.spine.route.apply import override, route_card  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
     CONFLICT_MATRIX, Created, CreateRequest, DIVERGENT_STATUS,
@@ -2359,6 +2359,74 @@ class WorkOrderTest(unittest.TestCase):
         self.assertEqual(RedactedPacketView(**ok).received_at,
                          "2026-08-04T04:00:00Z",
                          "the composer's own rendering is refused")
+
+    # ── ORGAN 9 (2026-09-24): the beat drafts; ruling 75 withholds ──────
+    def _organ(self):
+        from packages.spine.worker import _draft_work_orders
+        return _draft_work_orders(self.conn, tenant_id=T1)
+
+    def test_the_BEAT_WITHHOLDS_an_ELEVATED_card_a_human_placed(self):
+        """**Founder ruling 75 (2026-09-24): the work-order organ withholds
+        every elevated card and counts it.** On the machine path an
+        elevated card never reaches `active` (`route_card` refuses it into
+        `routing_exception`); a named human's override places it at
+        `(active, owner_assigned)`, and there the organ drafts NOTHING —
+        no cadence value and no shield-officer seat exist for §5.0(iii)'s
+        timing rule — and says so in the beat's record, every beat."""
+        card = self._routed_card(shield="elevated",
+                                 content="my supervisor at 555-0177 did it")
+        self.assertEqual(self._card_tracks(card)[0], "routing_exception")
+        override(self.conn, tenant_id=T1, card_id=card,
+                 owner_ref="seat-locksmith-day", actor_ref="dispatch.rivera",
+                 reason="placed by the shield officer's own hand")
+        self.assertEqual(self._card_tracks(card)[:2],
+                         ("active", "owner_assigned"))
+        out = self._organ()
+        self.assertEqual(out["elevated_withheld"], 1, out)
+        self.assertEqual(out["failures"], [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the organ drafted for an elevated card")
+        self.assertEqual(self._seals(card), [],
+                         "a workorder.* seal for a withheld card")
+        # withheld on EVERY beat, never eventually drafted — the count is
+        # not a queue the card can fall out of
+        self.assertEqual(self._organ()["elevated_withheld"], 1)
+
+    def test_a_STRANDED_pre_crossing_row_is_COUNTED_and_never_REDRAFTED(self):
+        """A crash between the store's own transactions leaves a row at
+        `draft` holding 0040's lease. The organ's pre-filter mirrors the
+        lease (`state <> 'closed'`), so the next beat neither re-drafts nor
+        errors; it COUNTS the row as `stranded` so the beat log shows it,
+        and the exit stays `abandon_draft` by a named human."""
+        card = self._routed_card()
+
+        class _Dies:
+            def create(self, request):
+                raise RuntimeError("the process died between transactions")
+
+        with self.assertRaises(RuntimeError):
+            draft_work_order(self.conn, tenant_id=T1, card_id=card,
+                             port=_Dies())
+        out = self._organ()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND state IN ('draft', 'pushed')",
+                        (T1,))
+            self.assertEqual(out["stranded"], cur.fetchone()[0],
+                             "the count is not the pre-crossing rows")
+        self.assertGreaterEqual(out["stranded"], 1)
+        self.assertNotIn(card, [f["card_id"] for f in out["failures"]],
+                         f"the organ ERRORED on a stranded card: {out}")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.work_orders WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchall(), [("draft",)],
+                             "the stranded row was re-drafted or moved")
+        self.assertEqual([lit for lit, _ in self._seals(card)],
+                         ["workorder.drafted"])
 
 
 if __name__ == "__main__":

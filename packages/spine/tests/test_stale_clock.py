@@ -11,10 +11,12 @@ sat in `draft` forever, and no one was told that no one was told.
 
 AN ISOLATED CAMPUS (the house law): this file sweeps, folds and beats.
 """
+import json
 import os
 import pathlib
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -382,6 +384,119 @@ class StaleClock(unittest.TestCase):
                          "clock ran past the ack that stopped it")
         self.assertEqual(self._tasks(card), [])
 
+    # ── RULING 74 (2026-09-24): the ROUTED card nobody ASSIGNS — arm 4 ──
+    def _sealed_route(self, card, *, ack_deadline=None):
+        """Hand-stage the `route.resolved` seal `route_card` leaves — with
+        the sealed `ack_deadline` (the machine path) or without one (the
+        shape a human's `manual_route` seals). The same fixture class as
+        `_card`'s own hand-INSERT: this campus carries no graph."""
+        payload = {"owner_ref": "seat-locksmith-day",
+                   "_actor": {"type": "system_job", "ref": "route.resolve"}}
+        if ack_deadline is not None:
+            payload["ack_deadline"] = ack_deadline.isoformat()
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'route.resolved', %s)",
+                (TENANT, card, json.dumps(payload)))
+
+    def _routed_payloads(self, card):
+        return [p for lit, p in self._staged(card)
+                if lit == "report.stale_escalated"]
+
+    def test_a_ROUTED_card_nobody_ASSIGNS_escalates_on_its_SEALED_ack_deadline(
+            self):
+        """**Founder ruling 74 (2026-09-24): the clock of a routed card
+        nobody assigns is the `ack_deadline` `route_card` seals in
+        `route.resolved`** — that sealed value's first reader. RED-first:
+        pre-arm `(active, owner_assigned)` sat on no clock at all."""
+        now = datetime.now(timezone.utc)
+        overdue = self._card(base="active")
+        self._sealed_route(overdue, ack_deadline=now - timedelta(minutes=30))
+        fresh = self._card(base="active")
+        self._sealed_route(fresh, ack_deadline=now + timedelta(minutes=30))
+        out = self._sweep()
+        self.assertEqual(out.get("routed_tasks"), 1, out)
+        self.assertIn(("card_waiting_owner_assigned", True),
+                      self._tasks(overdue))
+        self.assertTrue(self._stale(overdue))
+        self.assertEqual(self._tasks(fresh), [],
+                         "a card INSIDE its sealed deadline escalated — "
+                         "the clock, not the tuple, is the law")
+        [payload] = self._routed_payloads(overdue)
+        self.assertEqual(payload["clock"], "ack_deadline", payload)
+        self.assertEqual(datetime.fromisoformat(payload["deadline"]),
+                         now - timedelta(minutes=30),
+                         "the payload's deadline is not the sealed value")
+        self.assertEqual(payload["card_id"], overdue)
+        self.assertEqual(payload["_actor"]["type"], "system_job")
+        self.assertNotIn("clock_minutes", payload,
+                         "a sealed clock ran and the payload claims the "
+                         "240-minute row")
+
+    def test_an_OVERRIDE_routed_card_falls_to_the_RATIFIED_240_minute_row(self):
+        """Ruling 74's second clause: a human's override seals
+        `route.resolved` with NO deadline (`route/apply.py::override`), so
+        the card falls to 0115's ratified `waiting_card_escalation` row by
+        BIRTH age (W14-4: no re-zero) — and the payload says which."""
+        from packages.spine.route.apply import override
+        old = self._card(base="routing_exception", age_minutes=300)
+        young = self._card(base="routing_exception", age_minutes=5)
+        for card in (old, young):
+            override(self.conn, tenant_id=TENANT, card_id=card,
+                     owner_ref="seat-locksmith-day", actor_ref=SEAT,
+                     reason="placed by hand during the drill")
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                            "tenant_id = %s AND card_id = %s", (TENANT, card))
+                self.assertEqual(cur.fetchone(), ("active", "owner_assigned"))
+        out = self._sweep()
+        self.assertEqual(out["routed_tasks"], 1, out)
+        self.assertIn(("card_waiting_owner_assigned", True), self._tasks(old))
+        self.assertTrue(self._stale(old))
+        self.assertEqual(self._tasks(young), [],
+                         "a card inside the 240-minute row escalated")
+        [payload] = self._routed_payloads(old)
+        self.assertEqual(payload["clock"], "waiting_card_escalation", payload)
+        self.assertEqual(payload["clock_minutes"], 240)
+        self.assertEqual(payload["card_id"], old)
+        self.assertEqual(
+            datetime.fromisoformat(payload["deadline"]),
+            datetime.fromisoformat(payload["card_created_at"])
+            + timedelta(minutes=240),
+            "the row's deadline is not birth age plus the ratified number")
+
+    def test_an_ASSIGNED_card_is_the_ACK_arms_and_never_the_routed_clocks(self):
+        """`resolve = 'owner_assigned'` plus NOT EXISTS an open assignment:
+        an assigned-but-unacked card stays on the ack arm alone, an
+        acknowledged one on neither — with a sealed deadline long past on
+        both, so the routed arm had every reason but the law to fire."""
+        past = datetime.now(timezone.utc) - timedelta(hours=2)
+        assigned = self._assigned(minutes_overdue=0)
+        self._sealed_route(assigned, ack_deadline=past)
+        acked = self._assigned(minutes_overdue=0, acked=True)
+        self._sealed_route(acked, ack_deadline=past)
+        self._sweep()
+        self.assertNotIn("card_waiting_owner_assigned",
+                         [k for k, _open in self._tasks(assigned)],
+                         "an ASSIGNED card was clocked by the routed arm")
+        self.assertEqual(self._tasks(acked), [])
+
+    def test_the_routed_clock_is_IDEMPOTENT_across_beats(self):
+        card = self._card(base="active")
+        self._sealed_route(card, ack_deadline=datetime.now(timezone.utc)
+                           - timedelta(minutes=1))
+        first = self._sweep()
+        second = self._sweep()
+        self.assertEqual(first["routed_tasks"], 1)
+        self.assertEqual(second["routed_tasks"], 0,
+                         "the second sweep re-opened an open clock")
+        self.assertEqual([k for k, _open in self._tasks(card)],
+                         ["card_waiting_owner_assigned"],
+                         "a second sweep duplicated the task")
+        self.assertEqual(len(self._routed_payloads(card)), 1,
+                         "the second sweep re-sealed an open clock")
+
     # ── THE WALL: stale_pending BLOCKS terminals, at the STORE ────────
     def test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409(self):
         """**0115's `stale_blocks_terminals`, FIRED FOR THE FIRST TIME
@@ -488,6 +603,12 @@ class StaleClock(unittest.TestCase):
         self.assertNotIn("stale", out["errors"],
                          f"the clock organ raised: {out['errors']}")
         self.assertIn("notice_tasks", out["stale"])
+        self.assertIn("routed_tasks", out["stale"])
+        # organ 9 (2026-09-24) rides the same bare beat: no seam, our
+        # own store is the port, and it must not raise on this campus.
+        self.assertIn("workorder", out)
+        self.assertNotIn("workorder", out["errors"],
+                         f"the work-order organ raised: {out['errors']}")
 
 
 if __name__ == "__main__":
