@@ -335,3 +335,5 @@ imported or executed. No canon, product, test, git state, sealed file or configu
 changed. Walls held throughout.
 
 *End of map.*
+
+*Note appended 2026-09-24 by the build hand: P0 merged as `555d21e4` (#177) after this map was written at `50e5fd61`; every line above that reads 0124 as absent or U0 (P0) as pending is true of `50e5fd61` and stale on `main`; the next regeneration at the weekly sitting re-derives them. Nothing else in the map is affected by P0.*

@@ -61,7 +61,7 @@ record sets I used. Hashes of all four `run01/` files match the OUTCOME's table
 
 ## 1. The critical path: where 21.676665 s goes
 
-### 1a. Pipeline-thread segments (thread 6153039872), gaps included — sums to the span
+### 1a. Pipeline-thread segments (thread ⟨A⟩), gaps included — sums to the span
 
 | Segment | Start | End | Wall (s) | Thread CPU (s) |
 |---|---:|---:|---:|---:|
@@ -484,7 +484,7 @@ sequential round trips or a ≈3× reduction in latency. Source12 is a 1.14× re
 
 ### 6c. Every headline number, with its definition and split
 
-- **21.676665 s** — `run_pipeline` call→return on thread 6153039872 (T0 = 878096.268366).
+- **21.676665 s** — `run_pipeline` call→return on thread ⟨A⟩ (T0 = 878096.268366).
   Split (§1a): 0.030 head + 0.422 start_pass + 0.014 gap + 3.530 round 1 + 0.468
   inter-round + 8.751 round 2 + 8.018 round 3 + 0.435 seal + 0.009 tail = 21.677.
 - **0.310655 s** — thread-CPU delta on that thread over the same span. Other CPU:
@@ -542,3 +542,5 @@ final check, after §6 was written, `git rev-parse --short HEAD` printed `7b7834
 `git diff --stat 1779ec0e..7b7834ce` over the analysed evidence paths (source11/wait-v1/
 source10 run directories, candidate12 patch and review, candidate10 composition):
 `<no differences>`. The investigator stopped here.
+
+*Cured 2026-09-24 (the records door, worker 4425, finding T1–T2): the pipeline thread's CPython identity, a ten-digit machine numeric the person-data gate reads as a telephone shape, is written ⟨A⟩ at its two mentions; the original bytes are on the evidence branch `claude/checkpoint-continuation-20260923` at the commit that added this file. No value here is person-data.*

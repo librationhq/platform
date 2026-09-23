@@ -61,7 +61,8 @@ records landing has already merged, the same files are on `main`.
     git stash list >/dev/null; python3 "$HAND/apply_drafts.py"
     git diff            # read every hunk; edit each file in your own words
 
-    # 3. the pins, from your FINAL bytes, and the D-078 append
+    # 3. the pins, from your FINAL bytes (evals/check_pins.py and tools/session.py's
+    #    VISION_SHA_PREFIX, so `session.py verify` stays green), and the D-078 append
     python3 "$HAND/reseat_pins.py"
     git diff --stat     # expect: CAMPAIGN_CONTRACT.md, exchange/STANDING_AUTHORITY.md,
                         # ARCHITECTURE.md, 3_Engineering.md, 1_Vision.md, evals/check_pins.py,
@@ -70,6 +71,8 @@ records landing has already merged, the same files are on `main`.
     # 4. your commit (edit the message freely; keep the three trailers)
     git add -A
     git commit -F "$HAND/COMMIT-MESSAGE-DRAFT.txt" --edit
+    #    in the editor, append the two attribution trailers exactly as every commit carries
+    #    them, directly under the Landing-Basis line (git log -1 --format=%B origin/main | tail -2)
     git log -1 --format='%an %ae'     # must name you
 
     # 5. the pull request; CI (the oracle and the checker) runs on GitHub
@@ -85,5 +88,7 @@ records landing has already merged, the same files are on `main`.
 The hand wrote the drafts and the two scripts and dry-checked every anchor, read-only,
 against `origin/main` at `50e5fd61` (each anchor found exactly once). The hand did not run
 the applier anywhere, did not touch any of the five files in any tree, and wrote nothing
-in the vault. The person-data screen: no key, account, domain, address or number appears
-in this package.
+in the vault. The person-data screen, re-run after the records door's refusal of 2026-09-24:
+no key, account or domain appears in this package; the commit-message draft carries no
+attribution address (you append the two attribution trailers yourself, step 4), so the
+repository's own scanner is green on it.

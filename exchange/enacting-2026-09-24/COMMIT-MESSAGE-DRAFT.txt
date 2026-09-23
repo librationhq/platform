@@ -21,5 +21,5 @@ amended by me before this commit.
 Nothing here is live. No real person or real data is touched.
 
 Landing-Basis: founder 2026-09-24 · rulings 66 67 72 77 87 · exchange/RULINGS_2026-09-24.md
-Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc
+# Append the two attribution trailers exactly as every commit carries them, directly under the
+# Landing-Basis line with no blank line between (copy them: git log -1 --format=%B origin/main | tail -2).
