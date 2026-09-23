@@ -42,7 +42,9 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     `run_pipeline` returns the sealed claims AND the route signal it
     already computed (`_needs_an_operator`/`_gated`, §5.1). For
     `route == "continue"` this advances the card understanding→triaged
-    and hands `route_card` the three routing inputs the claims carry;
+    and hands `route_card` the three routing inputs the claims carry
+    — plus, since F-010 (A), the `ai_runs` id of the U2 run those inputs
+    came from, which `run_pipeline` now returns as `runs` —;
     the result adds `issue_class`, `entities`, `urgency`, and `outcome`
     (`Assignment | RoutingException`). For `triage_review` the pipeline
     has ALREADY parked the card for a named human — the machine stops,
@@ -110,10 +112,29 @@ def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
     # choice made here.
     ranked = sorted(u3.candidates, key=lambda c: c.rank)
     entities = [ranked[0].entity_ref]
+    # **THE RUN THAT CHOSE THE LEAF RIDES WITH THE LEAF (F-010 (A), the
+    # founder's ruling of 2026-09-02: the routing seal carries the run's
+    # reference so a backfill is provable).** THIS IS THE SEAM THAT MAKES
+    # IT POSSIBLE, and it is the only one: `route_card` has no run to
+    # name, `run_pipeline` had one per step and threw all eight away
+    # (`_seal`'s `_run_id`), and 1b is the orchestrator that holds both
+    # halves — exactly the division this module's own header draws
+    # ("`run_pipeline` and `route_card` do not know about each other").
+    #
+    # `runs["u2"]` IS SUBSCRIPTED, NOT `.get`, and the invariant is the
+    # one `claims["u2"]` above already relies on: `route == "continue"`
+    # means no step abstained but a structural skip, and `u5` is the only
+    # structural skip there is (`STEPS_WITHOUT_AN_INPUT`); a U1 gate
+    # breaks the round loop before u2 but routes `triage_review`, which
+    # returns above. So a missing key here is a broken invariant and must
+    # RAISE — sealing `None` would put "no run chose this leaf" into a
+    # table that forbids repair, which is a lie about provenance rather
+    # than the absence of one.
     outcome = route_card(
         conn, tenant_id=tenant_id, card_id=card_id, issue_class=u2.leaf,
         entities=entities, urgency=u4.urgency,
-        calendar_window=calendar_window, now=now)
+        calendar_window=calendar_window, now=now,
+        issue_class_run=result["runs"]["u2"])
     # **`safety_adjacent` RIDES OUT WITH `urgency`, AND IT WAS MISSING —
     # measured by ARC-δ's worker, which is the first thing that ever
     # carried this return on to §5.6's composition.** U4 answers TWO

@@ -1541,6 +1541,15 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
     re-indent."""
     health = health or ProviderHealth()
     claims: dict[str, Any] = {}
+    #: The `spine.ai_runs` row id each step sealed, BY STEP — the same
+    #: keys `claims` carries, so a reader who has `claims["u2"]` has
+    #: `runs["u2"]` beside it. `_seal` always had this value and threw it
+    #: away (`_run_id, out = record_step(...)`); F-010 (A) needs U2's,
+    #: because the founder ruled that routing seals the run that chose
+    #: the leaf so a backfill is provable, and a value recovered by a
+    #: later SELECT would be a second source of truth about a row this
+    #: pass already holds in its hand.
+    runs: dict[str, str] = {}
     degraded: list[str] = []
     #: Q-40 (D-094, 0108): steps whose provider answered under a DIFFERENT
     #: model id than the route asked for. A FACT, kept apart from `degraded`
@@ -1643,15 +1652,16 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
         # step had a card so far.
         built = _round_prompts(prompts, [s for r in ROUNDS for s in r], {})
         for step in (s for r in ROUNDS for s in r):
-            claims[step] = _seal(conn, tenant_id, card_id, step,
-                                 Abstained(cause="spend_ceiling"),
-                                 built, input_refs, model_for, None,
-                                 leaves, taxonomy_release, provider=provider)
+            runs[step], claims[step] = _seal(
+                conn, tenant_id, card_id, step,
+                Abstained(cause="spend_ceiling"),
+                built, input_refs, model_for, None,
+                leaves, taxonomy_release, provider=provider)
             degraded.append(step)
         _seal_pipeline(conn, tenant_id, card_id,
                        "understand.pipeline_degraded", degraded,
                        ["spend_ceiling"], gated=False, route="triage_review")
-        return {"claims": claims, "route": "triage_review",
+        return {"claims": claims, "runs": runs, "route": "triage_review",
                 "degraded": degraded, "causes": ["spend_ceiling"]}
 
     # THE CARD'S OWN CLOCK (D-135; TWO-PHASE since D-137): one deadline
@@ -1810,7 +1820,7 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                 tin = max(1, slot.prompt_chars // 4)
                 tout = slot.out_chars // 4
                 testim = True
-            claims[step] = _seal(
+            runs[step], claims[step] = _seal(
                 conn, tenant_id, card_id, step, output, built, input_refs,
                 model_for, latency, leaves, taxonomy_release,
                 tokens_in=tin, tokens_out=tout,
@@ -1866,15 +1876,21 @@ def _run_pass(conn, *, tenant_id: str, card_id: str, call,
                    clarify_responder_only=(
                        _no_question_when_they_may_be_in_danger(claims)),
                    served_mismatch=served_mismatch)
-    return {"claims": claims, "route": route, "landed": landed,
-            "degraded": degraded, "causes": causes}
+    return {"claims": claims, "runs": runs, "route": route,
+            "landed": landed, "degraded": degraded, "causes": causes}
 
 
 def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
           model_for, latency, leaves, taxonomy_release,
           tokens_in=None, tokens_out=None, tokens_estimated=False,
           provider=None, model_served=None):
-    """`built` is the prompt this pass ACTUALLY sent (or would have) —
+    """Seal one step. Returns `(run_id, claim)` — the `spine.ai_runs`
+    row id beside the parsed claim. ~~It returned the claim alone and
+    named the id `_run_id`~~ — AMENDED 2026-09-13 for F-010 (A): the
+    caller now keeps the id, because the founder's ruling seals the run
+    that chose U2's leaf beside the leaf itself.
+
+    `built` is the prompt this pass ACTUALLY sent (or would have) —
     never the caller's source, which may be a callable that has to be
     asked. The hash sealed into an unerasable row must be of the string
     the model saw. `provider` (0105) is the allowlist key the pass's call
@@ -1893,7 +1909,7 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
     # reason the distinction could go unnoticed.
     step_inputs = (input_refs + [f"taxonomy:{taxonomy_release}"]
                    if step == "u2" else input_refs)
-    _run_id, out = record_step(
+    run_id, out = record_step(
         conn, tenant_id=tenant_id, card_id=card_id, step=step,
         model_id=model_id, model_version=model_version,
         prompt=built[step], input_refs=step_inputs,
@@ -1901,7 +1917,7 @@ def _seal(conn, tenant_id, card_id, step, response, built, input_refs,
         tokens_in=tokens_in, tokens_out=tokens_out,
         tokens_estimated=tokens_estimated, leaves=leaves,
         provider=provider, model_served=model_served)
-    return out
+    return run_id, out
 
 
 #: §5.9's `u_pipeline_start` — received → understanding. The model lists
