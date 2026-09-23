@@ -1,0 +1,6 @@
+test_worker_commits_capture_before_provider_and_drafts_exactly_once (inference_whole_pass_contracts.WholePassContracts.test_worker_commits_capture_before_provider_and_drafts_exactly_once) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 3.816s
+
+OK

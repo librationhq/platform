@@ -1,0 +1,11 @@
+# LAUNCH NOTE — the one enabled source12 worker run (conditions C-1, C-4 of ENABLING-REVIEW.md ec9724391cd68a956d07a962914a17f9e692cceb2d6aeee4ecd475e501783235)
+written 2026-09-23T21:21:49Z at tip 1b90fe8f by the accountable hand
+## C-1 re-hash immediately before invocation
+b493a67ea6bf6ba306b0d861edf43ceb901f4a8a61256f2e77ca549efbd54fc1  exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/launch-enabled.sh
+71511a803914d5d4c80404adbc6fcd8028d0ed653825bd6142a2fcbfaf8810af  exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/latency_probe.py
+833c050edcaed9c4e336d71770b14562b99de6ae1fe14c1ebf0571a86d5281bf  exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/run_db-enabled.py
+bd68aa8c5f1864df7e237e3303a9142ce8ad391b7e3c2b1fa48e24f3ed140778  exchange/inference-whole-pass-2026-09-23/monitoring-wait-source12-v1/SELECTION-enabled.json
+710499bed126c8185849895ff115ddc99a9814a44b11ba4b5eaa8f65886461dc  exchange/inference-whole-pass-2026-09-23/whole-rehearsal-v1/parent-480.py
+## C-4 docker version
+{"Client":{"Version":"29.8.0","ApiVersion":"1.56","DefaultAPIVersion":"1.56","GitCommit":"88096ef","GoVersion":"go1.26.8","Os":"darwin","Arch":"arm64","BuildTime":"Thu Sep  3 21:49:43 2026","Context":"desktop-linux"},"Server":{"Platform":{"Name":"Docker Desktop 4.91.0 (239619)"},"Version":"29.8.0","ApiVersion":"1.56","MinAPIVersion":"1.40","Os":"linux","Arch":"arm64","Components":[{"Name":"Engine","Version":"29.8.0","Details":{"ApiVersion":"1.56","Arch":"arm64","BuildTime":"Thu Sep  3 21:49:37 2026","Experimental":"false","GitCommit":"3ce5872","GoVersion":"go1.26.8","KernelVersion":"7.0.12-lin
+## C-2 every attempt appended to launch-terminal.txt; C-3 launched detached with no supervisor timeout; C-7 a FAIL gets a diagnosis, never a retry
