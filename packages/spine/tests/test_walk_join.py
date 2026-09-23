@@ -32,7 +32,11 @@ Assignment's `owner_ref` IS the notice's owner, and every staged event
 binds THIS card, so the tenant chain folds genesis-rooted and COVERAGE
 holds.
 
-**NOT DONE HERE (named):** no production glue function — the human
+**NOT DONE HERE (named):** ~~no production glue function~~ **— STRUCK FOR
+THE WORK-ORDER HOP, 2026-09-24 (Journey 2 G1; old words kept):**
+`worker._draft_work_orders` (organ 9) now drafts the §5.3 order in
+production through the same `draft_work_order` + `OwnStore` this witness
+calls by hand at ②b; the rest of the sentence still holds — the human
 approval gate in the middle is the point, so production runs these seams
 at different moments; a future api caller of the walk must land with its
 `walk_known` enumeration + its own fires-pattern witness (the piece-3

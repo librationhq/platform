@@ -239,8 +239,71 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             payload={"assignment_id": str(assignment_id),
                      "assignee": assignee,
                      "ack_deadline": deadline.isoformat()})
+    # ── the ROUTED-UNASSIGNED clock: a card at (active, owner_assigned)
+    # that no dispatcher assigns — Journey 2's G2, FOUNDER RULING 74 of
+    # 2026-09-24 (`exchange/RULINGS_2026-09-24.md`; design
+    # `exchange/journey2-wiring-2026-09-24/DESIGN-INVESTIGATION.md` §3.2).
+    # THE CLOCK IS THE SEALED `ack_deadline` — the value `route_card` seals
+    # into `route.resolved` at routing, per urgency from the graph's policy
+    # node (§5.2: "acknowledgment clocks start at assignment") — and this
+    # arm is that sealed value's FIRST READER. An OVERRIDE-routed card
+    # carries no sealed deadline (`route/apply.py::override` seals
+    # `owner_ref`, `override_reason`, `_actor` and nothing else) and falls
+    # to the ratified `waiting_card_escalation` row (0115, 240 min) by the
+    # card's BIRTH age (W14-4's no-re-zero law); the payload names WHICH
+    # clock ran. No ratified number is widened and no policy key is added.
+    # NOT a sixth entry in `_CARD_WAITING_BASES`: that arm clocks a BASE by
+    # birth age and would time every `active` card, including ones being
+    # worked; this predicate is the TUPLE. `resolve = 'owner_assigned'`
+    # already excludes an acknowledged card (`assign/store.py::acknowledge`
+    # fires `resolve_ack`); the NOT EXISTS keeps an assigned-but-unacked
+    # card on the ack arm above and nowhere else. The seal is read from
+    # `event_staging`, newest `route.resolved` first: the fold marks a
+    # staged row `folded` and never removes it. Literal
+    # `report.stale_escalated` (0002): the statespec's `stale_escalate`
+    # guard admits `Base.ACTIVE`, and this sweep bypasses `commit_action`
+    # by this module's own header; `assign.stale_escalated` is §5.4's word
+    # for "`assigned` without ack", and no assignment exists here.
+    opened_routed = 0
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT c.card_id, r.ack_deadline, c.created_at, "
+            "       c.created_at + make_interval(mins => %s) "
+            "FROM spine.cards c "
+            "LEFT JOIN LATERAL ("
+            "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
+            "  FROM spine.event_staging s "
+            "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+            "    AND s.literal = 'route.resolved' "
+            "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
+            "  ON true "
+            "WHERE c.tenant_id = %s AND c.base = 'active' "
+            "  AND c.resolve = 'owner_assigned' "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
+            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+            "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
+            "  AND CASE WHEN r.ack_deadline IS NOT NULL "
+            "           THEN r.ack_deadline < now() "
+            "           ELSE now() - c.created_at > make_interval(mins => %s) "
+            "      END",
+            (waiting["minutes"], tenant_id, waiting["minutes"]))
+        unassigned = cur.fetchall()
+    for card_id, sealed, born, by_row in unassigned:
+        if sealed is not None:
+            clock = {"clock": "ack_deadline", "deadline": sealed.isoformat()}
+        else:
+            clock = {"clock": "waiting_card_escalation",
+                     "clock_minutes": waiting["minutes"],
+                     "card_created_at": born.isoformat(),
+                     "deadline": by_row.isoformat()}
+        opened_routed += _open(
+            conn, tenant_id=tenant_id, card_id=str(card_id),
+            kind="card_waiting_owner_assigned",
+            literal="report.stale_escalated",
+            payload={"resolve": "owner_assigned", "card_id": str(card_id),
+                     **clock})
     return {"notice_tasks": opened_notices, "card_tasks": opened_cards,
-            "ack_tasks": opened_acks}
+            "ack_tasks": opened_acks, "routed_tasks": opened_routed}
 
 
 def _open(conn, *, tenant_id, card_id, kind, literal, payload) -> int:

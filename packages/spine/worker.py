@@ -37,6 +37,11 @@ replaced by this one; the two are siblings.
   5. **THE CHAIN** — `fold_staging` folds this beat's staged events into
      the hash chain, and (only when a TSA signer is configured) anchors
      the cards whose folded events are not yet under a Merkle leaf.
+  9. **THE WORK ORDER** (organ 9, 2026-09-24; organs 6–8 are named at
+     their `organ()` calls in `beat`) — §5.3's projection is drafted
+     through `workorder.draft_work_order` + `OwnStore` for every routed
+     card with no live one, idempotent under 0040's lease; elevated
+     cards are WITHHELD and counted (founder ruling 75 of 2026-09-24).
 
 Fold is LAST on purpose: everything the beat sealed lands in the chain
 before the process sleeps, and a correction a human staged through the
@@ -225,7 +230,7 @@ from packages.spine.notify.lifecycle import expire_due_notices
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import route_card
+from packages.spine.route.apply import _card_is_elevated, route_card
 from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import checkpoint_card
 from packages.spine.store.fold import fold_staging
@@ -242,6 +247,8 @@ from packages.spine.understand.router import (NoRatifiedRoute, PROVIDERS,
 from packages.spine.window import assemble_window
 from packages.spine.walk import (_advance_to_triaged,
                                 understand_and_route)
+from packages.spine.workorder.contract import Refused
+from packages.spine.workorder.store import OwnStore, draft_work_order
 
 log = logging.getLogger(__name__)
 
@@ -948,6 +955,103 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             "failures": failures}
 
 
+# ── organ 9: the work order (§5.3) ───────────────────────────────────────
+def _draft_work_orders(conn, *, tenant_id: str) -> dict:
+    """Draft §5.3's projection for every routed card that has no live one
+    (Journey 2 G1, 2026-09-24; design: `exchange/journey2-wiring-2026-09-24/
+    DESIGN-INVESTIGATION.md` §3.1).
+
+    **A SET READ, NOT A CALL SITE, AND IDEMPOTENT BY THE SCHEMA.** A card
+    reaches `(active, owner_assigned)` through organ 1, organ 6, a named
+    human's override, or a crash before this organ ran; a set over "active
+    cards with no live work order" drafts for all four, where a call beside
+    `assess_and_draft` would cover two — and would inherit that function's
+    non-idempotence (its own F4) for nothing. `draft_work_order` is
+    idempotent under 0040's per-card lease (`WHERE state <> 'closed'`); the
+    pre-filter below mirrors the lease's own predicate, so a healthy beat
+    never re-enters a drafted card, and a racing second writer gets the
+    typed `Refused(in_flight)` — counted, never an error.
+
+    **THE PORT IS `OwnStore`, FOR EVERY TENANT.** GROUNDWORK §6 Phase 1:
+    "work order in our own store (CMMS adapter built to the contract,
+    stubbed at the wire)". `OwnStore.create` is a SELECT on our own lease
+    row — no external side effect, so §5.7's rail does not bind it; the
+    rail's `workorder.push` belongs to the live adapter.
+
+    **ELEVATED CARDS ARE WITHHELD AND COUNTED, NEVER DRAFTED HERE — founder
+    ruling 75 of 2026-09-24** (`exchange/RULINGS_2026-09-24.md`). §5.0(iii)
+    batches a non-urgent elevated push to the campus's work-order cadence
+    and sends an urgent one to shield-officer judgment; neither the cadence
+    value nor the seat exists in any migration, and `elevated` sits on the
+    routine branch (D-136) — so the machine may not choose the push's
+    timing. The wait is visible: the count rides every beat, and the
+    routed-unassigned clock (`escalation.py`'s fourth arm) tells a named
+    human. **The split is made in the SET READ, not only per card:** the
+    design's per-card `_card_is_elevated` alone would leave withheld cards
+    in the window forever, oldest first, until ten of them starved every
+    younger card — the exact shape organ 6 was refused for. The SQL restates
+    that reader's aggregation (`bool_or` over ALL the card's reports, i.e.
+    EXISTS), and the reader itself stays as the belt inside the loop.
+
+    Returns counts and card ids, never a person: `drafted`, `in_flight`,
+    `push_failed` (unreachable through `OwnStore`; reachable the day a live
+    adapter is the port), `elevated_withheld`, `stranded` (rows at
+    `draft`/`pushed` — a crash between the store's own transactions; the
+    exit is `abandon_draft` by a named human, never a sweeper, by that
+    function's own words), `failures`.
+    """
+    owed = (
+        "c.tenant_id = %s AND c.base = 'active' "
+        "AND c.resolve IN ('owner_assigned', 'acknowledged', 'in_progress') "
+        "AND NOT EXISTS (SELECT 1 FROM spine.work_orders w "
+        "  WHERE w.tenant_id = c.tenant_id AND w.card_id = c.card_id "
+        "    AND w.state <> 'closed')")
+    elevated = (
+        "EXISTS (SELECT 1 FROM spine.reports r "
+        "  WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+        "    AND r.shield_level = 'elevated')")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(f"SELECT count(*) FROM spine.cards c WHERE {owed} "
+                    f"AND {elevated}", (tenant_id,))
+        withheld = int(cur.fetchone()[0])
+        # OLDEST FIRST with the sibling organs' own tiebreak (organ 1's P2-1).
+        cur.execute(f"SELECT c.card_id FROM spine.cards c WHERE {owed} "
+                    f"AND NOT {elevated} "
+                    "ORDER BY c.created_at, c.card_id LIMIT %s",
+                    (tenant_id, CARDS_PER_BEAT))
+        cards = [str(r[0]) for r in cur.fetchall()]
+        cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
+                    "tenant_id = %s AND state IN ('draft', 'pushed')",
+                    (tenant_id,))
+        stranded = int(cur.fetchone()[0])
+    # ponytail: one port for every campus; a per-tenant port column is a
+    # migration and lands with the live adapter.
+    port = OwnStore(conn, tenant_id)
+    drafted = in_flight = push_failed = 0
+    failures: list[dict] = []
+    for card_id in cards:
+        try:
+            if _card_is_elevated(conn, tenant_id, card_id):
+                withheld += 1  # elevated since the set read: the belt
+                continue
+            out = draft_work_order(conn, tenant_id=tenant_id,
+                                   card_id=card_id, port=port)
+            if isinstance(out, Refused):
+                in_flight += 1
+            elif isinstance(out[1], Refused):
+                push_failed += 1
+            else:
+                drafted += 1
+        except Exception as exc:  # noqa: BLE001 — one card, never the campus
+            # IDS AND COUNTS IN A LOG, NEVER THE PEOPLE (C3-4).
+            failures.append({"card_id": card_id,
+                             "error": f"{type(exc).__name__}: {exc}"})
+    return {"drafted": drafted, "in_flight": in_flight,
+            "push_failed": push_failed, "elevated_withheld": withheld,
+            "stranded": stranded, "failures": failures}
+
+
 # ── organ 5: the chain ───────────────────────────────────────────────────
 def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
     """Cards carrying folded events that no Merkle leaf covers yet.
@@ -1077,6 +1181,14 @@ def beat(conn, *, tenant_id: str, adapter=None,
           lambda: _route_ratified(conn, tenant_id=tenant_id,
                                   window_at=window_at, now=now),
           window_at, "calendar_window (which seat answers now)")
+    # ── organ 9: the work order (§5.3; Journey 2 G1, 2026-09-24) ──
+    # AFTER `ratified`, BEFORE `stale`: it drafts for what organs 1 and 6
+    # routed on THIS beat, and it moves no card — so organ 7 stays the
+    # last of the card-moving organs and organ 8 still pages only what
+    # organ 7 left. No seam: the port is our own store (ruling 75 holds
+    # the elevated cards back; the organ counts them).
+    organ("workorder",
+          lambda: _draft_work_orders(conn, tenant_id=tenant_id))
     # ── organ 7: the clock over waiting (E5.3 floor 4) ── ~~LAST~~ LAST
     # OF THE CARD-MOVING ORGANS (the page organ below, added 2026-08-28,
     # only READS what this one left), deliberately: it measures what this
