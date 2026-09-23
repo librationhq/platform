@@ -44,6 +44,7 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.criteria.expand import expansion_rules
 from packages.spine.workorder.contract import is_name_shaped
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.approval_lock import lock_lineage
 
 
 @dataclass(frozen=True)
@@ -1190,6 +1191,11 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, audience.tenant_id)
+            # Approval derives newest while holding this same lineage lock.
+            # Row-locking an existing snapshot cannot exclude a new INSERT.
+            lock_lineage(cur, tenant_id=audience.tenant_id,
+                         card_id=audience.card_id,
+                         harm_correction=harm_correction)
             # **THE THIRD RECURRENCE OF THE SAME DEFECT, IN THE ONLY
             # IRREVERSIBLE STEP.** `assert_active_card` exists because I
             # wrote this check twice and got it wrong the second time —

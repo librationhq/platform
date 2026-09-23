@@ -6,6 +6,9 @@ No provider sends occur. The first test reproduces the reason-only bypass
 without depending on the proposed review endpoint existing.
 """
 import os
+import base64
+import json
+import tempfile
 import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +20,8 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from packages.spine.api.app import app
+from packages.spine.api.session import _secret
+from packages.spine.notify.approval_review import safe_view, opened_commitment
 from packages.spine.tests import test_console_instruction as fixtures
 from packages.spine.tests import db_util
 from packages.spine.notify import compose
@@ -177,7 +182,7 @@ class ApprovalReview(unittest.TestCase):
         self.assertEqual(self._sign_in().status_code, 200)
         self.assertEqual(self._type(notice, line=fixtures.LINE).status_code, 200)
         review = self._review(notice)
-        self.assertIn(fixtures.LINE, review["artifact"]["rendered_body"])
+        self.assertIn(fixtures.LINE, review["view"]["rendered_body"])
         other = TestClient(app)
         self.assertEqual(other.post(
             "/api/console/session/login",
@@ -205,7 +210,9 @@ class ApprovalReview(unittest.TestCase):
                         "WHERE tenant_id=%s AND card_id=%s",
                         (fixtures.T1, card))
             rows = cur.fetchall()
-            self.assertEqual(rows, [(fixtures.SEAT, review["artifact"])])
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0][0], fixtures.SEAT)
+            self.assertEqual(safe_view(rows[0][1]), review["view"])
             cur.execute("SELECT payload FROM spine.event_staging "
                         "WHERE tenant_id=%s AND card_id=%s "
                         "AND literal='notice.approved'", (fixtures.T1, card))
@@ -219,6 +226,96 @@ class ApprovalReview(unittest.TestCase):
         refused = self._approve(second, self._review(first))
         self.assertEqual(refused.status_code, 409, refused.text)
         self._assert_unsigned(second_card, second)
+
+    def test_hidden_rendering_change_requires_a_new_review(self):
+        card, notice = self._drafted()
+        self._sign_in()
+        review = self._review(notice)
+        with patch.object(compose, "K_THRESHOLD", compose.K_THRESHOLD + 1):
+            # The visible projection is identical; the complete retained
+            # artifact changes. Snapshot identity alone would miss this.
+            changed = self._review(notice)
+            self.assertEqual(changed["view"], review["view"])
+            self.assertNotEqual(changed["commitment"], review["commitment"])
+            self.assertEqual(self._approve(notice, review).status_code, 409)
+        self._assert_unsigned(card, notice)
+
+    def test_key_rotation_stales_review_without_changing_visible_content(self):
+        card, notice = self._drafted()
+        self._sign_in()
+        review = self._review(notice)
+        with patch.dict(os.environ, {"SPINE_SESSION_SECRET": "rotated-fictional-key"}):
+            self._sign_in()  # A valid session under the newly seated key.
+            self.assertEqual(self._approve(notice, review).status_code, 409)
+            fresh = self._review(notice)
+            self.assertEqual(fresh["view"], review["view"])
+            self.assertEqual(self._approve(notice, fresh).status_code, 200)
+
+    def test_opening_is_private_immutable_and_reconstructs_without_live_key(self):
+        from packages.spine.store.fold import fold_staging
+        from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
+        from packages.spine.tests.test_proof_export import _generate_local_tsa
+
+        card, notice = self._drafted()
+        self._sign_in()
+        review = self._review(notice)
+        response = self._approve(notice, review)
+        self.assertEqual(response.status_code, 200, response.text)
+        artifact, digest, opening = self.conn.execute(
+            "SELECT artifact, snapshot_digest, review_opening FROM spine.approvals "
+            "WHERE tenant_id=%s AND card_id=%s", (fixtures.T1, card)).fetchone()
+        self.assertEqual(len(opening), 32)
+        self.assertEqual(self.conn.execute(
+            "SELECT count(*) FROM spine.schema_migrations WHERE version='0125'"
+        ).fetchone()[0], 1)
+        payload = self.conn.execute(
+            "SELECT payload FROM spine.event_staging WHERE tenant_id=%s AND "
+            "card_id=%s AND literal='notice.approved'", (fixtures.T1, card)).fetchone()[0]
+        # Uses retained values only; no current key, live renderer or database
+        # lookup is involved in this reconstruction.
+        private_review = {**payload["review_terms"], "artifact": artifact,
+                          "snapshot_digest": bytes(digest).hex()}
+        self.assertEqual(opened_commitment(private_review, bytes(opening)),
+                         review["commitment"])
+        with self.assertRaises(psycopg.Error):
+            self.conn.execute("UPDATE spine.approvals SET review_opening=%s "
+                              "WHERE tenant_id=%s AND card_id=%s",
+                              (b"x" * 32, fixtures.T1, card))
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            self.conn.execute(
+                "INSERT INTO spine.approvals (tenant_id,card_id,approver_ref,"
+                "reason,rendering_hash,artifact,snapshot_digest,review_opening) "
+                "SELECT tenant_id,card_id,approver_ref,reason,rendering_hash,"
+                "artifact,snapshot_digest,%s FROM spine.approvals WHERE "
+                "tenant_id=%s AND card_id=%s", (b"bad", fixtures.T1, card))
+        fold_staging(self.conn, tenant_id=fixtures.T1)
+        with tempfile.TemporaryDirectory(prefix="approval-review-tsa-") as tsa:
+            _generate_local_tsa(tsa)
+            checkpoint_card(self.conn, tenant_id=fixtures.T1, card_id=card,
+                            sign=local_tsa_signer(tsa))
+        export = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(export.status_code, 200, export.text)
+        reads = [json.dumps(review), response.text, export.text,
+                 self.client.get(f"/api/console/cards/{card}/ledger").text,
+                 self.client.get(f"/api/console/cards/{card}/notices").text]
+        reads.extend(base64.b64decode(event["canonical_bytes"]).decode()
+                     for event in export.json()["events"])
+        for read in reads:
+            for private_value in ("review_opening", '"opening"',
+                                  bytes(opening).hex(),
+                                  base64.b64encode(opening).decode(),
+                                  bytes(digest).hex()):
+                self.assertNotIn(private_value, read)
+
+    def test_existing_internal_approval_has_no_review_opening(self):
+        card, notice = self._drafted()
+        compose.record_approval(self.conn, tenant_id=fixtures.T1,
+                                notice_id=notice, approver_ref=fixtures.SEAT,
+                                reason="Existing internal authority.")
+        opening = self.conn.execute(
+            "SELECT review_opening FROM spine.approvals WHERE tenant_id=%s "
+            "AND card_id=%s", (fixtures.T1, card)).fetchone()[0]
+        self.assertIsNone(opening)
 
     def test_session_change_requires_the_new_operator_to_review(self):
         card, notice = self._drafted()
@@ -254,7 +351,7 @@ class ApprovalReview(unittest.TestCase):
         return compose.record_approval(
             connection, tenant_id=fixtures.T1, notice_id=notice,
             approver_ref=fixtures.SEAT, reason="Reviewed the exact evidence.",
-            review_commitment=review["commitment"])
+            review_commitment=review["commitment"], review_key=_secret())
 
     def test_concurrent_snapshot_winner_refuses_old_same_count_review(self):
         card, notice = self._drafted()
@@ -265,7 +362,7 @@ class ApprovalReview(unittest.TestCase):
                 with writer.transaction():
                     newer = self._seal(writer, card)
                     self.assertEqual(newer["recipient_count"],
-                                     review["artifact"]["recipient_count"])
+                                     review["view"]["recipient_count"])
                     signing = pool.submit(self._sign, signer, notice, review)
                     self._wait_for_blocker(signer, writer)
                 with self.assertRaisesRegex(ValueError, "Nothing was approved"):
@@ -298,11 +395,11 @@ class ApprovalReview(unittest.TestCase):
                         release.set()
                     signing.result(timeout=5)
                     newer = inserting.result(timeout=5)
-        self.assertNotEqual(newer["snapshot_id"], review["artifact"]["snapshot_id"])
+        self.assertNotEqual(newer["snapshot_id"], review["view"]["snapshot_id"])
         artifact = self.conn.execute(
             "SELECT artifact FROM spine.approvals WHERE tenant_id=%s AND card_id=%s",
             (fixtures.T1, card)).fetchone()[0]
-        self.assertEqual(artifact, review["artifact"])
+        self.assertEqual(safe_view(artifact), review["view"])
 
     def test_approval_winner_blocks_instruction_change_and_seals_coherent_words(self):
         card, notice = self._drafted()
@@ -339,7 +436,7 @@ class ApprovalReview(unittest.TestCase):
         artifact = self.conn.execute(
             "SELECT artifact FROM spine.approvals WHERE tenant_id=%s AND card_id=%s",
             (fixtures.T1, card)).fetchone()[0]
-        self.assertEqual(artifact, review["artifact"])
+        self.assertEqual(safe_view(artifact), review["view"])
         self.assertEqual(artifact["instruction"], fixtures.LINE)
 
     def test_failed_event_write_rolls_back_approval_and_notice_together(self):

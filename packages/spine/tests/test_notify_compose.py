@@ -573,33 +573,46 @@ class Composition(unittest.TestCase):
         not happen — which `record_approval`'s own refusal names as the
         thing it prevents, and which `0006`'s trigger makes undeletable.
 
-        The interleaving is forced deterministically here: the notice is
-        moved out of draft by another connection at the seam between the
-        state read and the write."""
+        The original witness moved the notice at the artifact hook. Since
+        approval now locks the notice before rendering, that hook cannot
+        synchronously wait for another writer. The competing transaction
+        below wins first; PostgreSQL's blocking-pid evidence proves the
+        approval really waited and then refused the committed withdrawal.
+        """
         card, snapshot = self._card_with_snapshot()
         notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
                                 audience_idx=0, owner_ref="ops-lead",
                                 entities=[PLACE])
         other = psycopg.connect(db_util.DSN, autocommit=True)
-        real = compose_mod.rendering_artifact
-
-        def steal(conn, **kw):
-            art = real(conn, **kw)
-            with other.cursor() as cur:      # the racing worker wins
-                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
-                            (T1,))
-                cur.execute("UPDATE spine.notices SET state = 'withdrawn' "
-                            "WHERE notice_id = %s", (notice,))
-            return art
-
-        compose_mod.rendering_artifact = steal
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from time import monotonic
         try:
-            with self.assertRaises(ValueError) as caught:
-                record_approval(self.conn, tenant_id=T1, notice_id=notice,
-                                approver_ref=APPROVER, reason="a reason")
-            self.assertIn("moved out of draft", str(caught.exception))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                with other.transaction(), other.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                                (T1,))
+                    cur.execute("UPDATE spine.notices SET state='withdrawn' "
+                                "WHERE tenant_id=%s AND notice_id=%s",
+                                (T1, notice))
+                    competing = pool.submit(
+                        record_approval, self.conn, tenant_id=T1, notice_id=notice,
+                        approver_ref=APPROVER, reason="a reason")
+                    deadline = monotonic() + 5
+                    blockers = []
+                    while monotonic() < deadline:
+                        cur.execute("SELECT pg_blocking_pids(%s)",
+                                    (self.conn.info.backend_pid,))
+                        blockers = cur.fetchone()[0]
+                        if other.info.backend_pid in blockers:
+                            break
+                        Event().wait(0.01)
+                    self.assertIn(other.info.backend_pid, blockers,
+                                  "the approval did not wait for the winning writer")
+                with self.assertRaises(ValueError) as caught:
+                    competing.result(timeout=5)
+                self.assertIn("withdrawn", str(caught.exception))
         finally:
-            compose_mod.rendering_artifact = real
             other.close()
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.approvals WHERE "

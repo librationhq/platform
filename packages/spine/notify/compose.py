@@ -61,11 +61,24 @@ writes one yet. It is a gap in the schema, not a slip in this module.
 byte-derivability oracle has nothing to assert against; and SEC-14's
 `access.audience_viewed{by, card, approval_context}` seal fires at
 FULL-LIST RENDER, a surface this repo does not yet have.
+
+**2026-09-14 correction to that historical console claim:** the console now
+exists. Its approval-review response shows a uniform safe projection of the
+artifact; restricted criteria flags and samples require authority not yet
+implemented by this reader. The submitted blinded commitment, through
+`notify/approval_review.py`, binds the complete artifact inserted here. Its
+private opening is retained beside that artifact, never in the exported event.
+The supporting regressions are `test_approval_review.py` and
+`web/src/console/ApprovalReview.test.tsx`. This does not build a full-list
+audience reader or its access-event protocol.
 """
 from __future__ import annotations
 
 import json
+import hmac
 from collections import Counter
+
+from packages.spine.approval_lock import NoticeNotFound, locked_notice
 
 from packages.spine.notify.freeze import _refuse_under_freeze
 # **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
@@ -556,20 +569,14 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
 
 
 def record_approval(conn, *, tenant_id: str, notice_id: str,
-                    approver_ref: str, reason: str) -> str:
-    """A named human's approval, and the notice's only lawful way to fly.
+                    approver_ref: str, reason: str,
+                    review_commitment: str | None = None,
+                    review_key: bytes | None = None) -> str:
+    """Seal one atomic approval over stable content and a derived audience.
 
-    §5.6's schema lock: the approval row carries *"the approver's
-    identity ref (a named human in the tenant registry), the recorded
-    reason, the timestamp, and the hash of the evidence view as
-    approved"* — and `notices.approval_id` plus `0004`'s CHECK is what
-    makes a notice unable to reach `approved` without one.
-
-    **`snapshot_digest` IS BOUND HERE, AND THAT IS THIS PIECE'S POINT.**
-    `snapshot_commitment` computed the four-column composite and had NO
-    CALLER; `approvals.snapshot_digest` was written by NOTHING. A door
-    called that out, the claim "the debt is paid" was struck, and this
-    is where it is actually discharged.
+    The console requires review_commitment. Existing internal confession
+    authority retains its separate exact-audience postcondition and correcting
+    human; its call does not claim a new console review took place.
     """
     if not has_visible_character(approver_ref):
         # §5.6 names *"the approver's identity ref (a named human in the
@@ -586,6 +593,37 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         raise ValueError(
             "§5.6 has the approval carry a RECORDED REASON; an approval "
             "with no reason is a signature with nothing above it")
+    try:
+        with locked_notice(conn, tenant_id=tenant_id, notice_id=notice_id) as terms:
+            return _record_approval(
+                conn, tenant_id=tenant_id, notice_id=notice_id,
+                approver_ref=approver_ref, reason=reason,
+                review_commitment=review_commitment, review_terms=terms,
+                review_key=review_key)
+    except NoticeNotFound:
+        # Preserve this primitive's established ValueError contract. The HTTP
+        # read/act handlers keep their tenant-scoped flat missing response.
+        raise ValueError(f"no notice {notice_id!r} in this tenant") from None
+
+
+def _record_approval(conn, *, tenant_id: str, notice_id: str,
+                     approver_ref: str, reason: str,
+                     review_commitment: str | None, review_terms: dict,
+                     review_key: bytes | None) -> str:
+    """A named human's approval, and the notice's only lawful way to fly.
+
+    §5.6's schema lock: the approval row carries *"the approver's
+    identity ref (a named human in the tenant registry), the recorded
+    reason, the timestamp, and the hash of the evidence view as
+    approved"* — and `notices.approval_id` plus `0004`'s CHECK is what
+    makes a notice unable to reach `approved` without one.
+
+    **`snapshot_digest` IS BOUND HERE, AND THAT IS THIS PIECE'S POINT.**
+    `snapshot_commitment` computed the four-column composite and had NO
+    CALLER; `approvals.snapshot_digest` was written by NOTHING. A door
+    called that out, the claim "the debt is paid" was struck, and this
+    is where it is actually discharged.
+    """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT card_id, audience_idx, state, harm_correction "
@@ -719,6 +757,19 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     artifact = rendering_artifact(conn, tenant_id=tenant_id,
                                   snapshot_id=snapshot_id,
                                   notice_id=notice_id)
+    # The outer locked_notice transaction now covers every read above, this
+    # comparison, and all writes below. Shared SQL alone did not make the
+    # earlier displayed and signed requests agree (the historical claim above).
+    reviewed = None
+    if review_commitment is not None:
+        from packages.spine.notify.approval_review import review_for_artifact
+        reviewed = review_for_artifact(conn, terms=review_terms,
+                                       approver_ref=approver_ref, artifact=artifact,
+                                       review_key=review_key)
+        if not hmac.compare_digest(review_commitment, reviewed["commitment"]):
+            raise ValueError("The notice or its audience changed after your "
+                             "review. Nothing was approved. Review it again "
+                             "before confirming.")
     # **MY CONCESSION WAS SMALLER THAN THE TRUTH, AND A DOOR MEASURED
     # THE DIFFERENCE.** I wrote that the CAS was defensive and its
     # sabotage survived — naming the WITNESS gap and concealing the
@@ -733,12 +784,13 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
-            "reason, rendering_hash, artifact, snapshot_digest) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING approval_id",
+            "reason, rendering_hash, artifact, snapshot_digest, review_opening) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING approval_id",
             (tenant_id, card_id, approver_ref, reason,
              artifact_hash(artifact), json.dumps(artifact),
              snapshot_commitment(conn, tenant_id=tenant_id,
-                                 snapshot_id=snapshot_id)))
+                                 snapshot_id=snapshot_id),
+             reviewed["opening"] if reviewed is not None else None))
         approval_id = str(cur.fetchone()[0])
         cur.execute(
             "UPDATE spine.notices SET state = 'approved', approval_id = %s "
@@ -772,10 +824,24 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         # chain, a verifier sees a PERSON, not the machine, authorized the
         # reach. §5.6's "a named human decides who a machine may reach",
         # made provable rather than asserted.
+        review_evidence = {}
+        if reviewed is not None:
+            # The event seals context beside its approval pointer. The artifact
+            # and snapshot digest already live in that immutable approval row;
+            # retain only safe action context here. This event is exportable;
+            # the private opening stays with the approval artifact, and its
+            # snapshot digest is read from that row for reconstruction.
+            review_evidence = {
+                "review_commitment": reviewed["commitment"],
+                "review_terms": {k: v for k, v in reviewed.items()
+                                 if k not in ("artifact", "commitment",
+                                              "snapshot_digest", "opening")},
+            }
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s,%s,'notice.approved',%s)",
             (tenant_id, card_id, json.dumps({
                 "notice_id": notice_id, "approval_id": approval_id,
+                **review_evidence,
                 "_actor": {"type": "human", "ref": approver_ref}})))
     return approval_id

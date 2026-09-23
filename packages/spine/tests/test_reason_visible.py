@@ -1301,7 +1301,7 @@ class Routes(unittest.TestCase):
             "withdraw": (f"/api/console/notices/{u}/withdraw",
                          {"reason": reason}),
             "approve": (f"/api/console/notices/{u}/approve",
-                        {"reason": reason}),
+                        {"reason": reason, "review_commitment": "0" * 64}),
             "reject": (f"/api/console/notices/{u}/reject",
                        {"reason": reason}),
             "resolve": (f"/api/console/escalations/{u}/resolve",
@@ -1547,6 +1547,8 @@ class TheEdgeRefusesControlCharactersWithWords(unittest.TestCase):
         body = {"reason": reason}
         if cls.__name__ == "CorrectionIn":
             body["corrects_event_id"] = "00000000-0000-4000-8000-0000000000aa"
+        if cls.__name__ == "ApproveIn":
+            body["review_commitment"] = "0" * 64
         return body
 
     def _models(self):

@@ -19,12 +19,11 @@ function review(commitment: string, body: string, count: number) {
     tenant_id: 'campus-review', card_id: 'card-review', audience_idx: 0,
     state: 'draft', owner_ref: 'ops-lead', approver_ref: seat.handle,
     urgency: 'urgent', harm_correction: false, safety_adjacent: true,
-    expiry: null, correction_event_id: null, snapshot_digest: 'b'.repeat(64),
+    expiry: null, correction_event_id: null,
     commitment,
-    artifact: {
+    view: {
       rendered_body: body, instruction: null, recipient_count: count,
-      criteria_version: 'criteria-review/v1', criteria_trace: [],
-      sample: [], sample_suppressed: 'below_k', k_threshold: 5,
+      criteria_version: 'criteria-review/v1',
       snapshot_id: 'snapshot-review', template_id: 'access-outage',
       template_release: 'review/v1', template_slots: {}, link_rule: 'link rule',
     },

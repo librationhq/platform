@@ -174,6 +174,12 @@ class RejectRoute(unittest.TestCase):
                                 json=body)
 
     def _approve(self, notice, **body):
+        review = self.client.get(
+            f"/api/console/notices/{notice}/approval-review")
+        # Valid reviews drive success cases. A well-shaped dummy precondition
+        # lets existing missing/session/state/extra-field negatives reach the
+        # guard they test; it cannot authorize an existing draft.
+        body.setdefault("review_commitment", review.json().get("commitment", "0" * 64))
         return self.client.post(f"/api/console/notices/{notice}/approve",
                                 json=body)
 

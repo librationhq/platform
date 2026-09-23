@@ -184,7 +184,8 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from packages.spine.api.session import WitnessedOperator, require_operator
+from packages.spine.api.session import (
+    WitnessedOperator, require_operator, _secret as _session_secret)
 from packages.spine.assign.store import (
     acknowledge_on_behalf, assign_card, reassign)
 from packages.spine.assign.store import acknowledge as acknowledge_assignment
@@ -199,6 +200,8 @@ from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
+from packages.spine.notify.approval_review import read_approval_review
+from packages.spine.approval_lock import NoticeNotFound
 from packages.spine.notify.confession import authorize_confession_send
 from packages.spine.notify.correction import issue_correction
 from packages.spine.notify.freeze import set_freeze
@@ -1635,8 +1638,27 @@ def console_resolve_notice(
 
 
 # ── THE COVENANT-CENTRAL ACT — hold-to-sign (the approval's named human) ─────
+@router.get("/notices/{notice_id}/approval-review")
+def console_approval_review(
+    notice_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """An authenticated, coherent review; no approval or preview row written."""
+    with _conn() as conn:
+        try:
+            return read_approval_review(
+                conn, tenant_id=os.environ["SPINE_TENANT_ID"],
+                notice_id=str(notice_id), approver_ref=operator.handle,
+                review_key=_session_secret())
+        except NoticeNotFound:
+            raise HTTPException(status_code=404,
+                                detail=_FLAT_MISS_NOTICE) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
+
+
 class ApproveIn(BaseModel):
-    """The approve body — a REASON, and only a reason.
+    """The approve body — a reason and the exact review's commitment.
 
     **THE APPROVER IS NOT HERE AND CANNOT BE.** That is the whole point of
     this route: `record_approval` has always taken `approver_ref` as an
@@ -1650,6 +1672,7 @@ class ApproveIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+    review_commitment: str = Field(pattern=r"^[0-9a-f]{64}$")
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
@@ -1665,7 +1688,9 @@ def console_approve_notice(
     trust-the-arg boundary in the acting plane. `approver_ref` is now
     `operator.handle`, resolved from the SIGNED COOKIE against the directory,
     so the human sealed into `notice.approved` is one the system WITNESSED.
-    `record_approval` is unchanged; what feeds it is not.
+    The authenticated review supplies a notice- and operator-scoped commitment.
+    `record_approval` compares it while holding the notice and lineage locks,
+    then seals the exact reviewed artifact and records the review context.
 
     **ONLY A NAMED HUMAN — there is no machine path.** `Depends(require_operator)`
     has no parameter a body, query or path could bind to, so this route cannot
@@ -1677,6 +1702,8 @@ def console_approve_notice(
       * a body naming an approver → 422 (`extra="forbid"`, never a silent
         re-attribution);
       * a blank/whitespace reason → 422 (a signature with nothing above it);
+      * a missing or malformed review commitment → 422;
+      * a stale or differently scoped review → 409, with no approval recorded;
       * a notice this seat cannot see (absent / cross-campus) → 404, the FLAT
         miss the sibling reads use, so the route is not an enumeration oracle
         for which notice ids exist;
@@ -1719,7 +1746,9 @@ def console_approve_notice(
         try:
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                approver_ref=operator.handle, reason=body.reason)
+                approver_ref=operator.handle, reason=body.reason,
+                review_commitment=body.review_commitment,
+                review_key=_session_secret())
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without

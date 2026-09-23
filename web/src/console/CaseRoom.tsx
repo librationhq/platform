@@ -6,9 +6,10 @@ import { hasVisibleCharacter } from './reason'
 
 // THE CASE-ROOM — SCREEN 3, the notice/case READ half (DESIGN.md §5.6).
 //
-// PILOT ARC A · phase 2b. Every claim here arrives on the wire from
-// `GET /api/console/cards/{id}/notices`; nothing is a fixture and nothing is
-// guessed. This is the READ half plus the ONE act that belongs to a card —
+// PILOT ARC A · phase 2b. The case read arrives from
+// `GET /api/console/cards/{id}/notices`; the sign panel now uses one separate
+// authenticated approval-review response and submits that response's commitment.
+// This is the READ half plus the ONE act that belongs to a card —
 // the hold-to-sign approval below. The grave acts are still owed here, and
 // the FREEZE SWITCH is not owed here at all: it was built at R2 and it lives
 // on the RAIL (`ConsoleShell.tsx`), because stopping every send on a campus
@@ -98,6 +99,24 @@ export type CardNotice = {
   words: NoticeWords
 }
 export type CardNotices = { card_id: string; notices: CardNotice[] }
+
+type ApprovalReview = {
+  format: 'notice-approval-review/v1'
+  notice_id: string
+  approver_ref: string
+  state: string
+  owner_ref: string
+  urgency: string | null
+  harm_correction: boolean
+  expiry: string | null
+  commitment: string
+  view: {
+    rendered_body: string
+    instruction: string | null
+    recipient_count: number
+    criteria_version: string
+  }
+}
 
 /** WHO IS AT THE SEAT — the server's own answer (`session/whoami`), passed
  *  down rather than re-fetched: the masthead already asked. */
@@ -388,13 +407,84 @@ const APPROVABLE = ['draft', 'pending_approval']
  *  server binds (one derivation, `compose.NEWEST_SNAPSHOT`).
  *
  *  **THE NAMED HUMAN IS THE SESSION'S.** The panel shows who will sign and
- *  sends only a reason; the approver rides the signed cookie and there is no
+ *  sends a reason plus the review commitment; the approver rides the signed
+ *  cookie and there is no
  *  field here that could name one. Signed out, there is no button — DON'T 11,
  *  and §5.9's law in the founder's own caption: *"asking is free; acting signs
- *  your name."* */
+ *  your name."* The earlier shared-query explanation above did not close the
+ *  gap between display and approval. The wrapper below now supplies the exact
+ *  authenticated review to a keyed sign panel; replacing it cancels the old
+ *  hold and clears the reason. The untimed confirmation amendment is separate
+ *  from this bounded content-binding cure; the existing hold remains here. */
 function SignPanel(
   { n, seat, onSigned }:
   { n: CardNotice; seat: Seat | null; onSigned: () => void },
+) {
+  const [review, setReview] = useState<ApprovalReview | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [generation, setGeneration] = useState(0)
+  const refresh = useCallback((message: string) => {
+    setNotice(message)
+    setReview(null)
+    setGeneration((value) => value + 1)
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setReview(null)
+    setFailure(null)
+    if (!seat) return () => controller.abort()
+    fetch(`/api/console/notices/${n.notice_id}/approval-review`, {
+      signal: controller.signal,
+    }).then(async (response) => {
+      const body = await response.json()
+      if (!response.ok) throw new Error(body?.detail || 'The review is unavailable.')
+      if (body?.format !== 'notice-approval-review/v1'
+          || body.notice_id !== n.notice_id || body.approver_ref !== seat.handle
+          || !/^[0-9a-f]{64}$/.test(body.commitment)
+          || typeof body.view?.rendered_body !== 'string'
+          || !Number.isSafeInteger(body.view?.recipient_count)
+          || body.view.recipient_count < 0) {
+        throw new Error('The review could not be verified. Reload it before approving.')
+      }
+      if (!controller.signal.aborted) setReview(body)
+    }).catch((error: Error) => {
+      if (!controller.signal.aborted) setFailure(error.message)
+    })
+    return () => controller.abort()
+  }, [n.notice_id, n.words.instruction, n.recipient_count, seat?.handle, generation])
+
+  // Signed-out reading retains its existing restrained surface. The acting
+  // panel is built wholly from one authenticated response, never old n.words
+  // stitched to a commitment obtained from a newer response.
+  if (!seat) return <ReviewSignPanel n={n} seat={null} review={null}
+    onSigned={onSigned} onStale={refresh} />
+  const reviewedNotice: CardNotice | null = review ? {
+    ...n, state: review.state, owner_ref: review.owner_ref,
+    urgency: review.urgency, harm_correction: review.harm_correction,
+    expiry: review.expiry, recipient_count: review.view.recipient_count,
+    words: { source: 'notice_columns', body: review.view.rendered_body,
+             instruction: review.view.instruction, refusal: null },
+  } : null
+  return <>
+    {notice && <p className="terms approval-review-status" role="status">{notice}</p>}
+    {failure && <div className="theact approval-review-error">
+      <p className="terms" role="alert"><b className="warn">{failure}</b></p>
+      <button type="button" onClick={() => setGeneration((value) => value + 1)}>
+        Reload review
+      </button>
+    </div>}
+    {review && reviewedNotice && <ReviewSignPanel key={review.commitment}
+      n={reviewedNotice} seat={seat} review={review}
+      onSigned={onSigned} onStale={refresh} />}
+  </>
+}
+
+function ReviewSignPanel(
+  { n, seat, review, onSigned, onStale }:
+  { n: CardNotice; seat: Seat | null; review: ApprovalReview | null
+    onSigned: () => void; onStale: (message: string) => void },
 ) {
   const [reason, setReason] = useState('')
   const [holding, setHolding] = useState(false)
@@ -402,7 +492,7 @@ function SignPanel(
   const [refused, setRefused] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const ready = hasVisibleCharacter(reason) && !sending
+  const ready = review !== null && hasVisibleCharacter(reason) && !sending
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
@@ -412,16 +502,16 @@ function SignPanel(
 
   async function commit() {
     stop()
+    if (!review) return
     setSending(true)
     setRefused(null)
     try {
       const r = await fetch(`/api/console/notices/${n.notice_id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // THE BODY CARRIES A REASON AND NOTHING ELSE. There is no approver
-        // field here and the server FORBIDS one (`ApproveIn`, extra=forbid) —
-        // the name comes from the session or the request is refused.
-        body: JSON.stringify({ reason }),
+        // Identity still comes only from the session. The commitment belongs
+        // to the exact review rendered by this keyed component.
+        body: JSON.stringify({ reason, review_commitment: review.commitment }),
       })
       if (!r.ok) {
         const body = await r.json().catch(() => null)
@@ -430,7 +520,12 @@ function SignPanel(
         // all. A43 §2.4 ruled the family as ONE CLASS; this instance owed
         // only its cite, and the A44 seating pays it.
         // A44 sign:fallback · A44-RAT 2026-08-16
-        throw new Error(body?.detail || `the approval was refused (${r.status})`)
+        const message = body?.detail || `the approval was refused (${r.status})`
+        if (r.status === 409) {
+          onStale(message)
+          return
+        }
+        throw new Error(message)
       }
       onSigned()
     } catch (e) {
@@ -518,6 +613,8 @@ function SignPanel(
         <p className="terms"><b className="warn">{n.words.refusal}</b></p>
       )}
 
+
+
       {/* §5.3's TERMS — the send's truth before the button, and an explicit
           statement of the parts this seat cannot state rather than a silently
           abbreviated row (§5.6's withheld law; flagged §11). */}
@@ -551,6 +648,12 @@ function SignPanel(
       <p className="termsmeta">
         cap · channel order withheld from this read — not yet on the wire
       </p>
+
+      {review && <details className="terms">
+        <summary>Audience evidence for this approval</summary>
+        <p>Owner: {review.owner_ref}. Criteria: {review.view.criteria_version}.</p>
+        <p>Restricted audience evidence is not available in this view.</p>
+      </details>}
 
       {people !== null && (seat ? (
         <>
