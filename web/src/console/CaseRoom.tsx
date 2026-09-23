@@ -439,6 +439,7 @@ function SignPanel(
       signal: controller.signal,
     }).then(async (response) => {
       const body = await response.json()
+      // COPY review:unavailable · D10-RAT 2026-09-14
       if (!response.ok) throw new Error(body?.detail || 'The review is unavailable.')
       if (body?.format !== 'notice-approval-review/v1'
           || body.notice_id !== n.notice_id || body.approver_ref !== seat.handle
@@ -446,6 +447,7 @@ function SignPanel(
           || typeof body.view?.rendered_body !== 'string'
           || !Number.isSafeInteger(body.view?.recipient_count)
           || body.view.recipient_count < 0) {
+        // COPY review:invalid · D10-RAT 2026-09-14
         throw new Error('The review could not be verified. Reload it before approving.')
       }
       if (!controller.signal.aborted) setReview(body)
@@ -472,6 +474,7 @@ function SignPanel(
     {failure && <div className="theact approval-review-error">
       <p className="terms" role="alert"><b className="warn">{failure}</b></p>
       <button type="button" onClick={() => setGeneration((value) => value + 1)}>
+        {/* COPY review:reload · D10-RAT 2026-09-14 */}
         Reload review
       </button>
     </div>}
@@ -650,9 +653,12 @@ function ReviewSignPanel(
       </p>
 
       {review && <details className="terms">
-        <summary>Audience evidence for this approval</summary>
-        <p>Owner: {review.owner_ref}. Criteria: {review.view.criteria_version}.</p>
-        <p>Restricted audience evidence is not available in this view.</p>
+        {/* COPY review:summary · D10-RAT 2026-09-14 */}
+        <summary>Audience summary</summary>
+        {/* COPY review:attribution · D10-RAT 2026-09-14 */}
+        <p>Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}.</p>
+        {/* COPY review:limit · D10-RAT 2026-09-14 */}
+        <p>This view does not show restricted audience details.</p>
       </details>}
 
       {people !== null && (seat ? (
