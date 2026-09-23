@@ -45,12 +45,17 @@
 # 2026-08-14; §3 below refuses one structurally, because a pattern cannot
 # appear in the residue set and therefore can never satisfy the equality.
 #
-# THE ORDER IS THE LAW. Derive → stage → BIND → NAME THE BRANCH → verify →
-# BIND again → commit → push → open the pull request → STOP.
+# THE ORDER IS THE LAW. READ THE DECLARED BASIS → derive → stage → BIND →
+# NAME THE BRANCH → verify → BIND again → commit → push → open the pull
+# request → STOP.
+# THE BASIS IS READ FIRST, BEFORE A SINGLE PATH IS STAGED, and that position is
+# not cosmetic: a refusal after §2 would leave the whole staging set IN THE
+# INDEX — a refusal that mutates the tree it refuses. Here it leaves the
+# index exactly as it found it.
 # The first binding runs BEFORE verification, so a run whose staging is
 # narrower than its tree spends zero seconds pretending to prove something.
-# The branch is NAMED there too, and every refusal its name can earn is spent
-# in the same zero seconds — a landing that cannot end must not run a gate.
+# The branch is NAMED there too, and every refusal it can earn is spent in the
+# same zero seconds — a landing that cannot end must not run a gate.
 # And the binding is a POST-CONDITION ON THE INDEX, not a restatement of the
 # derivation: it holds no matter how staging was narrowed — by a hand list, a
 # bad parse, a decoy, a concurrent writer. That independence is the office's
@@ -112,8 +117,8 @@
 #   repository setting that would apply to every pull request forever, and it
 #   is the founder's switch, not this script's to flip on its way past.
 #
-#   That leaves exactly one way to make this control end-to-end: poll CI for
-#   the 9–32 minutes this repo's runs have actually measured, then call
+#   That leaves exactly one way to make this control end-to-end: poll CI until
+#   it finishes, then call
 #   `gh pr merge`. That is an unattended shell process holding the merge key
 #   to the branch the founder protected THIS MORNING to keep unattended hands
 #   off it. The protection carries NO required review, so nothing whatsoever
@@ -149,6 +154,14 @@
 #   Paths are spelled EXACTLY as `git status --porcelain` prints them — an
 #   untracked directory is `crucible/`, not its members. A refusal prints
 #   git's own spelling so it can be copied verbatim.
+#
+#   THE MESSAGE MUST DECLARE ITS BASIS. Its last paragraph carries
+#   `Landing-Basis:` — `founder <YYYY-MM-DD> · …` or `unattended · …` —
+#   contiguous with the session and attribution trailers, no blank line
+#   between them. §0a refuses without one, before anything is staged. Ruling 13
+#   of 2026-09-12 replaced the door's approving review with three conditions
+#   together — a green suite, a checker that did not build the change, and this
+#   declaration; this is the third (rulings 12 and 13 of 2026-09-12).
 #
 #   THE BRANCH NAME IS DERIVED FROM THE MESSAGE, never typed. Measured over
 #   this repo's last 40 subjects: 40 distinct slugs at a 60-character cap,
@@ -220,6 +233,136 @@ contains() {
   for item in "$@"; do [ "$item" = "$needle" ] && return 0; done
   return 1
 }
+
+# ── 0a · THE DECLARED BASIS — the landing's first refusal ────────────────────
+#
+# NOT "before anything is read", which this file contradicts:
+# two `die`s precede it (a missing or absent message file) and three
+# repository reads precede it — `git rev-parse --show-toplevel`, `--abbrev-ref
+# HEAD` and `--short HEAD`, whose values are printed. What is exactly true is the
+# wording of §4.9 of `exchange/THE_HANDOFF.md`: before a path is staged, before
+# the tree is derived, and before the gate runs.
+#
+# The founder lifted the door's APPROVAL requirement on 2026-09-12 (ruling 12).
+# What a refusal is instead is ruling 28 of 2026-09-13, recorded at
+# `exchange/STANDING_AUTHORITY.md`: a checker that judges and refuses "always
+# blocks, with no override below him". That binds the hands that merge;
+# it says nothing about what GitHub enforces at the merge. The required
+# approving review on `main` went from 1 to 0, and a landing stopped merging on
+# an identity's APPROVE. Ruling 13 named what replaces it — *"A landing merges
+# when the suite is green, a checker that did not build it has signed, and the
+# landing declares its basis in its own commit."* This is the third of those
+# three, and it is refused HERE, in the same zero seconds as the branch name,
+# because a landing that cannot end must not run a gate.
+#
+# IT IS A GIT TRAILER, AND THAT IS THE WHOLE DESIGN DECISION. `git
+# interpret-trailers --parse` is the parser every checker downstream uses, and
+# it reads ONLY the message's LAST PARAGRAPH. Measured on the five commits
+# landed before this control changed, that parser returned exactly ONE trailer
+# on each — `Co-authored-by:` — because `Claude-Session:` sat above a blank
+# line and fell outside git's trailer block, while `exchange/THE_HANDOFF.md`
+# §4.9 claimed two. A declaration git cannot parse is not machine-checkable, so
+# the declaration, the session and the attribution go in one unbroken final
+# paragraph or this refuses.
+#
+# TWO BASES AND NO OTHERS. `founder <YYYY-MM-DD>` is his live word with the date
+# he gave it. `unattended` is the hand acting alone under ruling 19 of
+# 2026-09-13 — a green oracle, a checker that did not build it signed, and this
+# declaration. A third word is not a basis; it is a sentence, and this control
+# does not read sentences.
+# WHAT THIS BLOCK REACHES, counted over every command substitution and pipeline
+# between here and `-- 0a · basis declared`: five external programs — `git`,
+# `python3`, `tr`, `head` and `sed`. It runs before the `gh` precondition, and
+# the witness drives that step on a minimal PATH symlinking nine names — `bash`,
+# `git`, `dirname`, `basename`, `head`, `tr`, `sed`, `cut` and `python3`; the
+# three beyond `bash` and the five are external files, not builtins. So the
+# thing testing this block knows its dependency set.
+#
+# This block does not parse the trailer block. `evals/check_landing.py --message`
+# does, and check 1 and check 3 read the same function.
+READER="evals/check_landing.py"
+
+# The first bytes of the reader's stderr when it refuses a message. Held equal to
+# `MESSAGE_REFUSAL_MARKER` in evals/check_landing.py by a witness.
+READER_REFUSED="check_landing --message: REFUSED"
+
+# TWO ANSWERS ARE ACCEPTED BY SHAPE; EVERYTHING ELSE IS AN INABILITY.
+#
+#   exit 0, exactly one non-empty line on stdout        -> the declaration
+#   exit 1, stderr whose FIRST LINE IS $READER_REFUSED  -> the message was refused
+#   anything else                                       -> COULD NOT RUN
+#
+# The third arm is not a list of statuses. Exit 1 is reached by a named refusal
+# and by every way a Python program can die, so a list of the ways to die can
+# never be complete; the two accepted answers are recognised positively and the
+# rest is the complement.
+# stderr goes to a fixed path under the repository's own `.git/`, which git
+# never stages. The redirection below truncates it, so each run overwrites the
+# last and nothing has to delete it.
+_0A_ERR="$(git rev-parse --absolute-git-dir)/land-0a-stderr.txt"
+
+_0A_OUT=""
+_0A_RC=0
+_0A_OUT="$(python3 "$READER" --message "$MSGFILE" 2>"$_0A_ERR")" || _0A_RC=$?
+
+# ONE NON-EMPTY LINE, decided with builtins and `tr`. `$( )` strips trailing
+# newlines, so stdout holds one line exactly when it carries no newline and is
+# not all whitespace.
+_0A_ONELINE=no
+case "$_0A_OUT" in
+  *"
+"*) : ;;
+  *) [ -n "$(printf '%s' "$_0A_OUT" | tr -d '[:space:]')" ] && _0A_ONELINE=yes ;;
+esac
+_0A_FIRST="$(head -n 1 "$_0A_ERR" 2>/dev/null || true)"
+
+if [ "$_0A_RC" = 0 ] && [ "$_0A_ONELINE" = yes ]; then
+  DECL="$_0A_OUT"
+elif [ "$_0A_RC" = 1 ] && [ "$_0A_FIRST" = "$READER_REFUSED" ]; then
+  die \
+"land: ✗ REFUSED — the message does not declare one basis this campaign can read.
+
+$(sed 's/^/     /' "$_0A_ERR")
+
+     Every landing declares whose word it acts under, in its own commit, as a
+     GIT TRAILER — a key in the message's LAST PARAGRAPH, with no blank line
+     between it and the trailers beneath it:
+
+       Landing-Basis: founder <YYYY-MM-DD> · <what he said, and where>
+       Claude-Session: https://claude.ai/code/session_...
+       Co-Authored-By: <the hand>
+
+     or, for a landing the hand makes alone under ruling 19 of 2026-09-13:
+
+       Landing-Basis: unattended · green oracle; <checker> signed; <what>
+
+     A key above a BLANK LINE is not in git's trailer block and is not parsed,
+     however much it looks like one. That is the shape five named commits had:
+     the parser returned exactly one trailer on each of
+     0358020, 5cfa88f, 08dd625, 1990365 and 6bcfb75. It is NOT a universal over
+     the repository: measured at main = eb18e29, 51 commits parse zero, 173
+     parse one and 515 parse two or more, which sums to the 739 that
+     \`git rev-list --count HEAD\` reports there. The tree is named because the
+     number moves with it — this landing's own commit parses three and joins the
+     last bucket."
+else
+  die \
+"land: ⚠ COULD NOT RUN — the reader gave neither of the two answers this control
+     accepts. Exit status $_0A_RC, one non-empty line on stdout: $_0A_ONELINE,
+     stderr $([ -s "$_0A_ERR" ] && echo "opening:" || echo "empty.")
+
+$(sed 's/^/     /' "$_0A_ERR")
+
+     This is NOT a judgement on your message. A declaration is exit 0 with one
+     line on stdout; a refusal is exit 1 whose stderr has
+     \"$READER_REFUSED\" as its whole first line. Nothing was staged.
+
+     \`$READER\` lands in the same commit as this file; python3 must be on
+     PATH. Restore whichever is missing
+     and run again."
+fi
+
+say "-- 0a · basis declared: $DECL"
 
 # ── 0 · the held list: NAMES, never a pattern ────────────────────────────────
 HELD=()
@@ -370,6 +513,25 @@ if [ -n "${LAND_VERIFY:-}" ]; then
   printf '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n\n'
   sh -c "$LAND_VERIFY" || die "land: ✗ RED — verification failed. Nothing committed."
 else
+  # A FRESH CLONE COULD NOT GATE AT ALL UNTIL THIS LINE EXISTED. Measured on a
+  # clone of this repository with no `web/node_modules`: `npm --prefix web test`
+  # exits 127, `sh: vitest: command not found`, and the gate died before the
+  # oracle ever ran. `web/package-lock.json` is tracked, so `ci` — not
+  # `install` — is the command: it installs the LOCKED set and fails rather
+  # than silently resolving a newer one.
+  #
+  # UNCONDITIONAL WITHIN THE REAL GATE — this is the `else` of the LAND_VERIFY
+  # branch, so a run with LAND_VERIFY set installs nothing and runs that command
+  # instead, dying RED if it fails; the override disables every remote act and is
+  # disclosed loudly.
+  # Unconditional here, not `[ -d web/node_modules ] ||`, and the reason is this
+  # file's own subject. A warm `node_modules` that has drifted from the
+  # lockfile makes the thing verified and the thing committed two different
+  # states — the 2026-08-14 shape arriving through a dependency instead of
+  # through a staging filter. It costs one install against the whole gate.
+  npm --prefix web ci || die "land: ✗ RED — \`npm --prefix web ci\` failed; the web
+     dependencies are not installed, so nothing below this line was verified.
+     Nothing committed."
   npm --prefix web test  || die "land: ✗ RED — web tests failed. Nothing committed."
   npm --prefix web run build || die "land: ✗ RED — web build failed. Nothing committed."
   python3 evals/run_evals.py  || die "land: ✗ RED — the oracle failed. Nothing committed."
