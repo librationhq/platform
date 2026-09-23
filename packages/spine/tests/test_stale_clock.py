@@ -466,6 +466,20 @@ class StaleClock(unittest.TestCase):
             + timedelta(minutes=240),
             "the row's deadline is not birth age plus the ratified number")
 
+    def test_a_FUTURE_sealed_deadline_keeps_an_OLD_card_off_the_row(self):
+        """Door 4426's A4(a): the sealed clock REPLACES the 240-minute row;
+        the two are never OR-ed. A card 300 minutes old — past the row —
+        whose sealed deadline is still ahead is NOT escalated: the row is
+        the clock only of a card that carries no seal."""
+        card = self._card(base="active", age_minutes=300)
+        self._sealed_route(card, ack_deadline=datetime.now(timezone.utc)
+                           + timedelta(minutes=30))
+        self._sweep()
+        self.assertEqual(self._tasks(card), [],
+                         "the row fired over a sealed deadline still ahead "
+                         "— the two clocks were OR-ed, not chosen")
+        self.assertFalse(self._stale(card))
+
     def test_an_ASSIGNED_card_is_the_ACK_arms_and_never_the_routed_clocks(self):
         """`resolve = 'owner_assigned'` plus NOT EXISTS an open assignment:
         an assigned-but-unacked card stays on the ack arm alone, an
