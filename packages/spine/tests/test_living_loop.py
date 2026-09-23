@@ -511,6 +511,21 @@ class LivingLoop(unittest.TestCase):
                         "WHERE card_id = %s", (card_id,))
             return cur.fetchone()
 
+    def _work_orders_of(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT wo_id, state, their_ref FROM "
+                        "spine.work_orders WHERE tenant_id = %s AND "
+                        "card_id = %s ORDER BY created_at", (T1, card_id))
+            return [(str(w), s, t) for w, s, t in cur.fetchall()]
+
+    def _staged(self, card_id, prefix):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal "
+                        "LIKE %s ORDER BY created_at, staging_seq",
+                        (T1, card_id, prefix + "%"))
+            return [lit for (lit,) in cur.fetchall()]
+
     def setUp(self):
         """**EVERY TEST STARTS FROM A STATED BREAKER, NOT AN INHERITED ONE.**
 
@@ -648,15 +663,38 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._card_state(card), ("active", "owner_assigned"),
                          "the card did not walk §5.9 under its own beat — "
                          "these moves are nobody's to make by hand")
+        # ORGAN 9 (2026-09-24): the SAME beat drafted §5.3's work order for
+        # the card it just routed — through the store, under the lease,
+        # no hand on it — and the projection stands `linked` in our own
+        # store with its three seals staged in order.
+        self.assertEqual(b1["workorder"]["drafted"], 1,
+                         f"the beat routed a card and drafted no work "
+                         f"order — Journey 2's first hop is still a "
+                         f"test's: {b1['workorder']}")
+        self.assertEqual(b1["workorder"]["elevated_withheld"], 0)
+        [(wo_id, wo_state, their_ref)] = self._work_orders_of(card)
+        self.assertEqual(wo_state, "linked")
+        self.assertEqual(their_ref, wo_id,
+                         "for the own store, our row's id IS their "
+                         "record of record")
+        self.assertEqual(self._staged(card, "workorder."),
+                         ["workorder.drafted", "workorder.pushed",
+                          "workorder.linked"])
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft",
                          "THE MACHINE APPROVED ITS OWN DRAFT — the one "
                          "invariant the whole product turns on")
+        again = self._beat(wire=FakeWire())
         self.assertEqual(
-            self._beat(wire=FakeWire())["understanding"]["understood"], 0,
+            again["understanding"]["understood"], 0,
             "the second beat re-understood a card that had already moved — "
             "a beat that re-walks its own work would seal a second "
             "assessment and draft a second notice to the same people")
+        self.assertEqual(
+            (again["workorder"]["drafted"], again["workorder"]["in_flight"]),
+            (0, 0),
+            f"the second beat re-entered a drafted card — the pre-filter, "
+            f"not the lease, keeps a healthy beat off it: {again['workorder']}")
 
         # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
         self.client.cookies.clear()
@@ -719,7 +757,8 @@ class LivingLoop(unittest.TestCase):
                          "the beat claimed to anchor with no TSA configured")
         chain = self._chain(card)
         for literal in ("report.received", "understand.pipeline_completed",
-                        "route.resolved", "notice.approved",
+                        "route.resolved", "workorder.linked",
+                        "notice.approved",
                         "notice.dispatched", "restore_reach.opened"):
             self.assertIn(literal, chain,
                           f"the folded chain does not carry {literal!r} — "
@@ -1014,6 +1053,10 @@ class LivingLoop(unittest.TestCase):
              # an organ added without landing here would be an organ a
              # stopping worker could still start.
              "ratified",
+             # organ 9 (2026-09-24): the work order — after `ratified`,
+             # before `stale`, because it drafts for what this beat
+             # routed and moves no card.
+             "workorder",
              # organ 7 (2026-08-27): floor 4's clock over waiting — last
              # of the card-moving organs, because it measures what the
              # beat's own organs left waiting.
