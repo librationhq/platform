@@ -1,0 +1,1391 @@
+#!/usr/bin/env python3
+"""test_check_landing.py — the witness for `evals/check_landing.py`.
+
+**WHAT THE FOUNDER ASKED FOR**, ruling 16 of 2026-09-12 in the option text he
+selected: *"A script in CI enforces the mechanical invariants the door was
+actually reliable at: no sealed path touched, append-only files really
+append-only, trailers present, every digest a text claims matches the file it
+names, the person-data guard clean. Free, instant, deterministic, and it works
+when your subscription does not."*
+
+Five invariants, so this file drives five checks IN BOTH DIRECTIONS — a clean
+pass and a real refusal for each — plus the disposition that decides whether a
+checker is worth having at all: what it does when it cannot read its subject.
+
+**THE ONE THAT THE DESIGN RESTS ON.** `Landing-Basis` is a GIT TRAILER, and a
+trailer is a key in the commit message's LAST PARAGRAPH. Measured on the five
+commits `0358020`, `5cfa88f`, `08dd625`, `1990365` and `6bcfb75`,
+`git interpret-trailers --parse` returned exactly ONE trailer on each —
+`Co-authored-by:` — because `Claude-Session:`
+sat above a blank line and fell outside git's trailer block, while
+`exchange/THE_HANDOFF.md` §4.9 claimed two were there. A declaration written
+in that shape is not machine-checkable, and a checker that accepted it would
+be reading a line that looks like a trailer rather than one git parses.
+`test_THE_HISTORICAL_SHAPE_a_blank_line_above_the_session_is_REFUSED` and its
+pair `test_the_SAME_THREE_KEYS_CONTIGUOUS_are_CLEAN` are that fact, driven.
+
+**HOW THIS DRIVES IT — the real script, in throwaway repos, reading the
+repository's REAL definitions.** `check_landing.py` loads `tools/session.py`
+(for `SEALED`, `NEVER_OPEN`, `NEVER_OPEN_SUBSTR`) and `packages/spine/pii.py`
+(for `non_fictional_pii`) by path, relative to its own location. So each bench
+copies real files into a `tempfile.mkdtemp` tree and makes it a git repo — three
+by default, four with `carry=WITH_REGISTER`, and two where copying only two is
+the point — and most tests then run the real program as a subprocess; three load
+it in process instead. A bench that faked the sealed list or the person-data
+register would prove only that this file agrees with itself, which is the mirror
+`evals/check_pins.py` records five green runs of.
+
+**NO CONTAINER, NO NETWORK, NO DATABASE.** Every repo here is a `mkdtemp`
+seeded by hand and torn down by `addCleanup`, with a git that cannot see the
+developer's config, identity or signing key.
+
+**THIS FILE CARRIES NO LITERAL PERSON-DATA**, because the repo-wide register
+guard scans it. The real-looking fixtures are ASSEMBLED at run time from
+fragments, the convention `packages/spine/tests/test_pii.py` sets: the runtime
+VALUE matches the register's patterns, the SOURCE text does not.
+
+**AND IT CARRIES ITS OWN CAN-IT-FAIL PROOFS**:
+`test_the_SAME_REMOVAL_UNDECLARED_is_not_checked` proves the append-only
+refusal came from the declaration and not from something incidental, and
+`test_the_same_SEALED_path_under_HIS_DATED_WORD_is_CLEAN` proves the sealed
+refusal came from the basis and not from the path being sealed at all.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+CHECKER = REPO / "evals" / "check_landing.py"
+
+#: The three real files a bench must carry, because the checker reads its
+#: definitions out of the tree and refuses to guess them.
+CARRIED = ("evals/check_landing.py", "tools/session.py", "packages/spine/pii.py")
+
+#: Fixture dates only: `PRE` seeds the baseline and back-dates the
+#: historical-shape commits; `POST` is the default date of the commit under test.
+#: The landed checker compares no date to anything — its exemption is ancestry
+#: from `BASIS_EPOCH_COMMIT`, a sha.
+POST = "2026-09-13T10:00:00+05:30"
+PRE = "2026-09-12T10:00:00+05:30"
+
+SESSION_URL = "https://claude.ai/code/session_EXAMPLE"
+#: SYNTHETIC. Nothing here asserts anything about the
+#: VALUE: the checker matches the session trailer by SHAPE
+#: (`^[a-z0-9]+-session$`), so any value serves the fixture.
+
+
+def _asm(*parts: str) -> str:
+    """Join fragments so this source file carries no literal person-data (it
+    is scanned by the repo-wide register guard). The value is real-looking at
+    run time; the source is clean. The convention is `test_pii.py`'s."""
+    return "".join(parts)
+
+
+#: THE ATTRIBUTION TRAILER, ASSEMBLED — and the reason is a finding, not
+#: tidiness. `packages/spine/pii.py` classes the address in this trailer as
+#: `email` outside the fictional register, and `test_fictional_register.py`
+#: scans the working tree for it. So the trailer every
+#: landing ends with may not appear as a literal in this file, and a
+#: landing whose diff ADDS such a line outside `evidence/` is refused by the
+#: checker's own fifth check. Commit messages are not diffed, so the trailer
+#: itself is unaffected.
+ATTRIB = "Co-Authored-By: Claude Opus 5 <%s>" % _asm("noreply", "@", "anthropic", ".com")
+
+
+#: Outside the fictional register — a non-fiction domain, and a number outside
+#: 555-01xx. Assembled, so no literal in this file matches.
+_REAL_EMAIL = _asm("j.doe", "@", "realu", ".edu")
+_REAL_PHONE = _asm("415", "-", "867", "-", "5309")
+#: Inside the register — CLEAN, and therefore allowed to be literal.
+_FICTIONAL = "reach the RA at ra@example.edu or 212-555-0134"
+
+
+def _git_env(home: str) -> dict:
+    """A git that cannot see the developer's config, identity or signing key.
+
+    Without this the throwaway repos inherit `commit.gpgsign`, a global
+    `core.excludesFile`, or hooks — and a witness whose result depends on
+    whose laptop it runs on is not a witness.
+    """
+    return {
+        **os.environ,
+        "HOME": home,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_AUTHOR_NAME": "witness", "GIT_AUTHOR_EMAIL": "hand@example.edu",
+        "GIT_COMMITTER_NAME": "witness",
+        "GIT_COMMITTER_EMAIL": "hand@example.edu",
+    }
+
+
+def msg(subject: str, basis: str | None = "unattended · ruling 19 of 2026-09-13",
+        session: bool = True, attrib: bool = True, append_only: str | None = None,
+        blank_before_session: bool = False, second_basis: str | None = None) -> str:
+    """A commit message whose LAST PARAGRAPH is the trailer block.
+
+    `blank_before_session` reproduces the shape of the five commits `0358020`,
+    `5cfa88f`, `08dd625`, `1990365` and `6bcfb75`: a blank line that pushes the
+    session key out of the block
+    git parses, leaving `Co-authored-by:` alone inside it.
+    """
+    head = "%s\n\nA body paragraph, so the trailer block is its own.\n\n" % subject
+    block = []
+    if basis is not None:
+        block.append("Landing-Basis: %s" % basis)
+    if second_basis is not None:
+        # A SECOND declaration, which is a shape a pull request can write and
+        # the law does not admit. git parses both lines; the program refuses.
+        block.append("Landing-Basis: %s" % second_basis)
+    if append_only is not None:
+        block.append("Landing-Append-Only: %s" % append_only)
+    if session:
+        block.append("Claude-Session: %s" % SESSION_URL)
+    if attrib:
+        block.append(ATTRIB)
+    if blank_before_session and session:
+        # Split the block exactly where the landed commits split it.
+        i = next(i for i, ln in enumerate(block) if ln.startswith("Claude-Session"))
+        return head + "\n".join(block[:i + 1]) + "\n\n" + "\n".join(block[i + 1:]) + "\n"
+    return head + "\n".join(block) + "\n"
+
+
+class _Bench:
+    """One throwaway repo carrying the real checker.
+
+    Not a TestCase and not nested in one: a helper class earns none of the risk
+    that a `test_*` def the loader can never reach carries. Built by `_bench`,
+    torn down by cleanup.
+    """
+
+    def __init__(self, root: pathlib.Path):
+        self.root = root
+        self.repo = root / "repo"
+        self.env = _git_env(str(root))
+
+    def git(self, *args: str, check: bool = True) -> str:
+        return subprocess.run(["git", "-C", str(self.repo), *args],
+                              capture_output=True, text=True, check=check,
+                              env=self.env).stdout
+
+    def write(self, rel: str, text: str) -> None:
+        p = self.repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def commit(self, message: str, date: str = POST, add_all: bool = True) -> str:
+        """`add_all=False` keeps whatever is already staged. A GITLINK staged by
+        `update-index --cacheinfo` names no path in the worktree, so `add -A`
+        would stage its deletion and undo the fixture."""
+        mf = self.root / "msg.txt"
+        mf.write_text(message, encoding="utf-8")
+        env = dict(self.env)
+        env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = date
+        if add_all:
+            subprocess.run(["git", "-C", str(self.repo), "add", "-A"],
+                           check=True, env=env, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-q", "-F", str(mf)],
+                       check=True, env=env, capture_output=True)
+        return self.git("rev-parse", "HEAD").strip()
+
+    def check(self, base: str = "HEAD~1", head: str = "HEAD",
+              env: dict | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(self.repo / "evals" / "check_landing.py"),
+             "--base", base, "--head", head],
+            capture_output=True, text=True, cwd=str(self.repo),
+            env={**self.env, **(env or {})})
+
+    def breaking_git(self, subcommand: str) -> dict:
+        """A `git` ON THE PATH that answers an error for ONE argument and
+        passes everything else through — the environment failing, not absent.
+
+        A shim that failed EVERYTHING would never reach `git()`: `run()` asks
+        `is_commit()` first and would report the shas unreadable instead, which
+        is a different could-not-judge. This one lets the program start and
+        then lose its answer: `ls-tree` dies in `run()`'s own derivation before
+        check 1 prints, `--numstat` dies inside check 2.
+        """
+        real = shutil.which("git")
+        assert real, "no git on PATH"
+        shim = self.root / "shim"
+        shim.mkdir(exist_ok=True)
+        (shim / "git").write_text(
+            '#!/bin/sh\nfor a in "$@"; do case "$a" in %s) '
+            'echo "fatal: the object store did not answer" >&2; exit 128;; esac; done\n'
+            'exec %s "$@"\n' % (subcommand, real), encoding="utf-8")
+        (shim / "git").chmod(0o755)
+        return {"PATH": "%s:%s" % (shim, os.environ.get("PATH", ""))}
+
+
+def _bench(case: unittest.TestCase, carry: tuple = CARRIED) -> _Bench:
+    """A committed baseline: the files `carry` names (the checker among them),
+    the two standing append-only files, a sealed file, `ARCHITECTURE.md`, and an
+    ordinary code file."""
+    root = pathlib.Path(tempfile.mkdtemp(prefix="checkland-"))
+    case.addCleanup(shutil.rmtree, root, ignore_errors=True)
+    b = _Bench(root)
+    b.repo.mkdir()
+    for rel in carry:
+        dst = b.repo / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / rel, dst)
+    b.write("fix_plan.md", "# fix_plan\n\n## Now\n\nthe first line\n")
+    b.write("session/HANDOFF_LOG.md", "# log\n\n## an entry\n")
+    b.write("AGENTS.md", "the sealed mirror\n")          # in tools/session.py SEALED
+    b.write("ARCHITECTURE.md", "one\ntwo\nthree\n")
+    b.write("code.py", "x = 1\n")
+    subprocess.run(["git", "-C", str(b.repo), "-c", "init.defaultBranch=main",
+                    "init", "-q"], check=True, env=b.env)
+    b.commit("baseline\n", date=PRE)
+    return b
+
+
+class TheCheckerIsReachable(unittest.TestCase):
+    """The thing under test exists and is runnable."""
+
+    def test_the_checker_is_versioned_in_the_repo_and_compiles(self):
+        self.assertTrue(CHECKER.is_file(),
+                        f"{CHECKER} — ruling 16's script must be IN the repo, "
+                        "versioned and reviewable, not a scratchpad program")
+        self.assertEqual(0, subprocess.run(
+            [sys.executable, "-m", "py_compile", str(CHECKER)]).returncode,
+            "evals/check_landing.py does not compile")
+
+    def test_it_reads_the_repositorys_OWN_sealed_list_not_a_copy(self):
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertIn("tools/session.py", text,
+                      "the sealed set must be READ from tools/session.py; a list "
+                      "re-typed in the checker is a mirror, and a mirror cannot refuse")
+        self.assertIn("packages/spine/pii.py", text,
+                      "the person-data register must be the repository's own")
+
+    def test_a_CLEAN_landing_passes_every_check(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.write("fix_plan.md", "# fix_plan\n\n## Now\n\nthe first line\nappended\n")
+        b.commit(msg("a lawful landing"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("all five checks clean", r.stdout)
+
+
+class TheSealedSet(unittest.TestCase):
+    """Check 1. His by seal (§2.1), and his in the stronger sense (§2.2)."""
+
+    def test_a_diff_touching_nothing_sealed_is_CLEAN(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("an ordinary change"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("none of the 12 sealed paths touched", r.stdout)
+
+    def test_a_SEALED_path_under_an_UNATTENDED_basis_is_REFUSED(self):
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("move a sealed file unattended"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("SEALED, THE FOUNDER'S HAND ONLY", r.stdout)
+        self.assertIn("AGENTS.md", r.stdout)
+        self.assertIn("`unattended` is not a basis for a sealed path", r.stdout)
+
+    def test_the_same_SEALED_path_under_HIS_DATED_WORD_is_CLEAN(self):
+        """CAN-IT-FAIL PAIR for the test above: the refusal came from the
+        BASIS, not from the path being sealed. Same file, same diff, his word
+        instead of the hand's, and it lands — which is what ruling 2 of
+        2026-09-12 actually did with this very file."""
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("move a sealed file on his word",
+                     basis="founder 2026-09-12 · ruling 2, START_HERE first"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("every commit in range declares the founder's own dated word",
+                      r.stdout)
+
+    def test_a_NEVER_OPEN_lane_is_REFUSED_EVEN_under_his_word(self):
+        """§2.2 is *do not even read*, which no declaration can license. This
+        half has no lawful motion by a machine at all."""
+        b = _bench(self)
+        b.write("sheets/A99_SHEET.md", "words a frightened person will read\n")
+        b.commit(msg("open his lane", basis="founder 2026-09-13 · he said so"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("HIS LANE, NEVER OPENED", r.stdout)
+        self.assertIn("sheets/A99_SHEET.md", r.stdout)
+
+    def test_a_DOSSIER_name_anywhere_in_the_path_is_REFUSED(self):
+        b = _bench(self)
+        b.write("notes/THE_DOSSIER_2026.md", "his\n")
+        b.commit(msg("a dossier", basis="founder 2026-09-13 · he said so"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("HIS LANE, NEVER OPENED", r.stdout)
+
+    def test_AN_OLD_AUTHOR_DATE_CANNOT_WAIVE_THE_SEALED_CHECK(self):
+        """THE BYPASS THIS FIXTURE HAS THE SHAPE OF.
+
+        An exemption for any commit whose AUTHOR DATE sorts below a constant is
+        claimed with one environment variable: `--format=%ad` is written from
+        `GIT_AUTHOR_DATE` by whoever makes the commit, so a commit that edits
+        the sealed `AGENTS.md`, declares no basis at all and back-dates itself
+        clears BOTH flagship controls at once.
+
+        The fixture keeps that shape and asserts a refusal. The exemption is
+        ancestry
+        from a pinned sha now, and a throwaway repo carries no such ancestor,
+        so nothing here is exempt — which is the fail-closed direction.
+        """
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("the historical shape", basis=None, blank_before_session=True),
+                 date=PRE)
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("✗ SEALED, THE FOUNDER'S HAND ONLY (§2.1): AGENTS.md", r.stdout)
+        self.assertNotIn("NOT CHECKABLE", r.stdout)
+
+    def test_a_REVERSED_range_is_REFUSED_not_five_clean_checks(self):
+        """`--base <newer> --head <older>` yields no commits — though
+        a reversed range does diff, so paths are reported — which a
+        program whose whole disposition is to
+        fail closed must not read as clean. The same guard closes a `git replace --graft` defeat,
+        which works by making head unreachable from base.
+
+        EXIT 1, AND THE REASON IS RULING 28 OF 2026-09-13.
+        Both shas are in this checkout — `run()` established that before asking
+        about reachability — so what this program read is the pull request's own
+        graph and what it did was JUDGE it. A judgement that refuses blocks."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("one real commit"))
+        r = b.check(base="HEAD", head="HEAD~1")
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("as an ancestor of head", r.stdout)
+        self.assertIn("REFUSED", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_an_EMPTY_range_is_REFUSED(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("one real commit"))
+        r = b.check(base="HEAD", head="HEAD")
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("is EMPTY", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_AN_OLD_AUTHOR_DATE_CANNOT_WAIVE_THE_TRAILER_CHECK(self):
+        """The other half of the same bypass, on an ordinary file so the
+        sealed refusal cannot be what produces the exit code."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("back-dated, undeclared", basis=None), date=PRE)
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no landing-basis trailer", r.stdout)
+
+    def test_the_EXEMPTION_IS_ANCESTRY_not_a_date(self):
+        """A tripwire on the mechanism itself: the deciding question must be
+        `merge-base --is-ancestor`, and the author date must not be read at
+        all. This asserts the absence of the literal `"--format=%ad"` as the
+        source spells it; a differently spelled call would pass it."""
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertIn("merge-base", text)
+        self.assertIn("--is-ancestor", text)
+        flat = " ".join(text.split())
+        self.assertNotIn('"--format=%ad"', flat,
+                         "the author date is committer-written and must not "
+                         "decide any exemption")
+
+    def test_THE_HISTORICAL_LANDING_IS_NAMED_BY_SHA(self):
+        """The legitimate case, kept and keyed on something unforgeable:
+        `6bcfb75` touched the sealed `AGENTS.md` under his ruling 2 of
+        2026-09-12. It is named in `SEALED_BY_HIS_WORD` by full sha, which a
+        pull request cannot write itself into."""
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertIn("SEALED_BY_HIS_WORD", text)
+        self.assertIn("6bcfb751a8ffd0bd950128a688f688070ad64a04", text)
+
+
+class AppendOnly(unittest.TestCase):
+    """Check 2. §4.7's first check: *zero deletions, every base line present in
+    order* — which a diff that removes no line satisfies both halves of, because
+    a rewrite is a deletion plus an add."""
+
+    def test_a_PURE_APPEND_to_fix_plan_is_CLEAN(self):
+        b = _bench(self)
+        b.write("fix_plan.md", "# fix_plan\n\n## Now\n\nthe first line\na banner\n")
+        b.commit(msg("append a banner"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("fix_plan.md +1 -0", r.stdout)
+
+    def test_a_REMOVED_line_from_fix_plan_is_REFUSED(self):
+        b = _bench(self)
+        b.write("fix_plan.md", "# fix_plan\n\n## Now\n\n")
+        b.commit(msg("rewrite history in the plan"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("fix_plan.md REMOVED 1 line(s)", r.stdout)
+
+    def test_a_REMOVED_line_from_the_HANDOFF_LOG_is_REFUSED(self):
+        b = _bench(self)
+        b.write("session/HANDOFF_LOG.md", "# log\n\n")   # drops "## an entry"
+        b.commit(msg("drop an entry"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("session/HANDOFF_LOG.md REMOVED 1 line(s)", r.stdout)
+
+    def test_a_path_the_LANDING_DECLARES_append_only_is_ENFORCED_TOO(self):
+        b = _bench(self)
+        b.write("ARCHITECTURE.md", "one\nthree\n")
+        b.commit(msg("edit a declared file", append_only="ARCHITECTURE.md"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("ARCHITECTURE.md REMOVED 1 line(s)", r.stdout)
+        self.assertIn("1 declared by this landing's landing-append-only trailer",
+                      r.stdout)
+
+    def test_the_SAME_REMOVAL_UNDECLARED_is_not_checked(self):
+        """CAN-IT-FAIL PAIR: the refusal above came from the DECLARATION. The
+        identical diff without the trailer is not an append-only question at
+        all, and lands."""
+        b = _bench(self)
+        b.write("ARCHITECTURE.md", "one\nthree\n")
+        b.commit(msg("edit an undeclared file"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("0 declared by this landing's landing-append-only trailer",
+                      r.stdout)
+
+
+class Trailers(unittest.TestCase):
+    """Check 3. The declaration ruling 13 of 2026-09-12 put in the place of the
+    door's approving review — read as GIT parses it, never as prose."""
+
+    def test_THE_HISTORICAL_SHAPE_a_blank_line_above_the_session_is_REFUSED(self):
+        """THE MEASUREMENT THIS LANDING RESTS ON. On each of `0358020`,
+        `5cfa88f`, `08dd625`, `1990365` and `6bcfb75`, `Claude-Session:` sat
+        above a blank line, so
+        `git interpret-trailers --parse` returned exactly one trailer —
+        `Co-authored-by:` — while §4.9 claimed two were there. A declaration
+        written in that shape is not machine-checkable."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("the landed shape", blank_before_session=True))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no <hand>-Session trailer", r.stdout)
+        self.assertIn("A blank line above a key puts it OUTSIDE the trailer block",
+                      r.stdout)
+
+    def test_the_SAME_THREE_KEYS_CONTIGUOUS_are_CLEAN(self):
+        """CAN-IT-FAIL PAIR: the refusal above is about the BLANK LINE and
+        nothing else. Identical keys, identical values, one paragraph."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("the checkable shape", blank_before_session=False))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+
+    def test_a_post_epoch_commit_with_NO_BASIS_is_REFUSED(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("no declaration at all", basis=None))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no landing-basis trailer", r.stdout)
+
+    def test_a_basis_in_NEITHER_LAWFUL_FORM_is_REFUSED(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("a vague basis", basis="because it seemed fine"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("it must begin `founder <YYYY-MM-DD>`", r.stdout)
+
+    def test_a_FOUNDER_basis_WITHOUT_A_DATE_is_REFUSED(self):
+        """His word is only checkable against the record if it says WHEN."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("undated", basis="founder said so"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("it must begin `founder <YYYY-MM-DD>`", r.stdout)
+
+    # ── TWO DECLARATIONS ARE NOT A DECLARATION ───────────────────────────────
+    # Both orders below. Check 1, check 3 and `scripts/land.sh` §0a all read the
+    # declaration through `read_basis`, which refuses a second `Landing-Basis:`
+    # by name.
+
+    def test_TWO_BASES_cannot_move_a_SEALED_path__UNATTENDED_FIRST(self):
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("two declarations, the hand's first",
+                     basis="unattended · ruling 19 of 2026-09-13",
+                     second_basis="founder 2026-09-13 · he said so"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("landing-basis declared 2 times", r.stdout)
+        # AND check 1 must not have printed its affirmative sentence about a
+        # declaration check 3 is refusing.
+        self.assertNotIn("declares the founder's own dated word", r.stdout)
+
+    def test_TWO_BASES_cannot_move_a_SEALED_path__FOUNDER_FIRST(self):
+        """THE ORDER REVERSED: his word first, the hand's second."""
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("two declarations, his first",
+                     basis="founder 2026-09-13 · he said so",
+                     second_basis="unattended · ruling 19 of 2026-09-13"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("landing-basis declared 2 times", r.stdout)
+        self.assertNotIn("declares the founder's own dated word", r.stdout)
+
+    def test_TWO_BASES_are_REFUSED_with_NO_SEALED_PATH_AT_ALL(self):
+        """The form is refused because it is outside the form, not because a
+        sealed path happened to make it profitable."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("two declarations, nothing sealed",
+                     basis="unattended · ruling 19 of 2026-09-13",
+                     second_basis="unattended · and again"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("a landing declares ONE", r.stdout)
+
+    def test_ONE_BASIS_with_THE_SAME_SEALED_EDIT_LANDS(self):
+        """CAN-IT-FAIL PAIR for `test_TWO_BASES_cannot_move_a_SEALED_path__FOUNDER_FIRST`:
+        identical diff, identical sealed path, identical first declaration —
+        only the duplicate line removed — and it lands. The refusal there is the
+        second declaration and nothing else."""
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("one declaration, his word",
+                     basis="founder 2026-09-13 · he said so"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("declares the founder's own dated word", r.stdout)
+
+    def test_an_IMPOSSIBLE_DATE_cannot_move_a_SEALED_path(self):
+        """A shape is not a day. `founder 2026-99-99` matches `BASIS_FORMS`, so
+        a shape check alone lets it move the sealed `AGENTS.md`."""
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("a date that does not exist",
+                     basis="founder 2026-99-99 · he said so"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("on a date that exists", r.stdout)
+        self.assertNotIn("declares the founder's own dated word", r.stdout)
+
+    def test_CHECK_1_AND_CHECK_3_READ_THE_SAME_DECLARATION(self):
+        """`founder banana` is not a dated word. A check 1 that printed its ✓
+        sentence over it would leave the program exiting 1 only because check 3
+        refused — a hole closed by COMPOSITION, which is an accident, not a
+        design. Check 1 cannot see a declaration check 3 rejects."""
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror, edited\n")
+        b.commit(msg("a basis that is not dated", basis="founder banana"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertNotIn("declares the founder's own dated word", r.stdout)
+        self.assertIn("SEALED, THE FOUNDER'S HAND ONLY", r.stdout)
+
+    def test_a_MISSING_ATTRIBUTION_trailer_is_REFUSED(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("no co-author", attrib=False))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no co-authored-by trailer", r.stdout)
+
+    def test_a_CODEX_session_trailer_SATISFIES_the_shape(self):
+        """§4.9: *Codex runs carry Codex's own attribution; keep the shape,
+        change the name.* The check is on the SHAPE, so it does not privilege
+        one harness — which is the founder's own architecture rule."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit("codex lands one\n\nbody\n\n"
+                 "Landing-Basis: founder 2026-09-13 · his live word\n"
+                 "Codex-Session: https://example.edu/s/1\n"
+                 "Co-authored-by: Codex <noreply@example.edu>\n")
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+
+    def test_a_BACK_DATED_commit_is_NOT_exempt(self):
+        """A date-keyed exemption would let a back-dated, undeclared commit
+        exit 0.
+        The exemption is ancestry, a throwaway repo has no ancestor of the
+        pinned sha, and nothing here is exempt. Fail-closed is the direction:
+        a checker that cannot establish a commit is history treats it as new.
+        """
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("history", basis=None, blank_before_session=True), date=PRE)
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no landing-basis trailer", r.stdout)
+        self.assertNotIn("epoch", r.stdout)
+
+
+class Digests(unittest.TestCase):
+    """Check 4. Every digest a landed text claims matches the file it names."""
+
+    def test_a_digest_claim_that_MATCHES_is_CLEAN(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        want = hashlib.sha256(b"x = 2\n").hexdigest()
+        b.write("report.md", "the maker's report\n\n%s  code.py\n" % want)
+        b.commit(msg("a true digest"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("1 claim(s) added, 1 checkable", r.stdout)
+
+    def test_a_digest_claim_that_DISAGREES_is_REFUSED(self):
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        stale = hashlib.sha256(b"x = 1\n").hexdigest()      # the OLD bytes
+        b.write("report.md", "the maker's report\n\n%s  code.py\n" % stale)
+        b.commit(msg("a stale digest"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("code.py CLAIMS", r.stdout)
+        self.assertIn("BUT IS", r.stdout)
+
+    def test_a_digest_naming_a_path_ABSENT_at_head_is_NOT_CHECKABLE(self):
+        """Landed reports legitimately carry digests of files outside this
+        repository. Named, not failed — check 4's one deliberate exception to
+        fail closed, and the reason it is safe is that it cannot hide a MISMATCH,
+        only an absence."""
+        b = _bench(self)
+        want = hashlib.sha256(b"anything\n").hexdigest()
+        b.write("report.md", "%s  build/arch/tools/session.py\n" % want)
+        b.commit(msg("a digest of something elsewhere"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("NOT CHECKABLE (no such path at head)", r.stdout)
+        self.assertIn("1 claim(s) added, 0 checkable", r.stdout)
+
+
+class PersonData(unittest.TestCase):
+    """Check 5. The repository's OWN register, never a regex written twice."""
+
+    def test_the_FICTIONAL_register_is_CLEAN(self):
+        b = _bench(self)
+        b.write("notice.md", _FICTIONAL + "\n")
+        b.commit(msg("fictional contact details"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✓ clean", r.stdout)
+
+    def test_a_NON_FICTIONAL_email_is_REFUSED(self):
+        b = _bench(self)
+        b.write("notice.md", "write to %s today\n" % _REAL_EMAIL)
+        b.commit(msg("a real-looking address"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✗ REFUSED", r.stdout)
+        # THE PATH AND THE KIND TOGETHER. A refusal naming the kind but not
+        # the file would leave a hand grepping a whole landing for a value the
+        # report deliberately does not print.
+        self.assertIn("✗ notice.md: email", r.stdout)
+
+    def test_a_NON_FICTIONAL_phone_is_REFUSED(self):
+        b = _bench(self)
+        b.write("notice.md", "call %s today\n" % _REAL_PHONE)
+        b.commit(msg("a real-looking number"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✗ REFUSED", r.stdout)
+        self.assertIn("✗ notice.md: phone", r.stdout)
+
+    def test_the_REFUSAL_NAMES_THE_KIND_AND_NEVER_PRINTS_THE_VALUE(self):
+        """This output reaches the job log. The register
+        returns KINDS by construction; this witness holds the program to it."""
+        b = _bench(self)
+        b.write("notice.md", "write to %s or call %s\n" % (_REAL_EMAIL, _REAL_PHONE))
+        b.commit(msg("both kinds"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        whole = r.stdout + r.stderr
+        self.assertIn("email", whole)
+        self.assertIn("phone", whole)
+        self.assertNotIn(_REAL_EMAIL, whole,
+                         "the checker printed the address it found; its output "
+                         "must carry the KIND only")
+        self.assertNotIn(_REAL_PHONE, whole,
+                         "the checker printed the number it found")
+
+
+class CannotJudgeIsNotRefused(unittest.TestCase):
+    """RULING 28 OF 2026-09-13, DRIVEN ON BOTH SIDES OF ITS ONE QUESTION.
+
+    *"A checker that **cannot** judge is recorded as could-not-judge and does
+    not block, provided the oracle is green and at least two checkers that built
+    none of it signed. A checker that **does** judge and refuses **always
+    blocks**, with no override below him. The two must never be conflated, and a
+    could-not-judge may never be written as an approval."*
+
+    The question every case here asks is the same one: CAN THE PULL REQUEST
+    UNDER TEST CAUSE THIS CONDITION? Only the environment can — exit 0 and the
+    record. The pull request can — exit 1, because a checker that exits 0 when
+    the pull request deletes its definitions file is not recording an inability,
+    it is a bypass. The pair is asserted here so it stays
+    visible in one place.
+    """
+
+    # ── only the environment can cause it: exit 0, recorded ──────────────────
+
+    def test_a_base_sha_NOT_IN_THIS_CHECKOUT_is_COULD_NOT_JUDGE_and_exit_0(self):
+        """A shallow clone or a short `fetch-depth` does this; no diff can. The
+        checker never read its subject, so it judged nothing."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("fine"))
+        r = b.check(base="0" * 40)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("COULD NOT JUDGE", r.stdout)
+        self.assertIn("not a commit this checkout carries", r.stdout)
+
+    def test_a_COULD_NOT_JUDGE_IS_NEVER_WRITTEN_AS_AN_APPROVAL(self):
+        """The half of ruling 28 that a green exit makes fragile. Exit 0
+        carries two meanings, and the only thing keeping them apart is what the
+        program SAYS — so what it says is asserted, not assumed."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("fine"))
+        r = b.check(base="0" * 40)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertNotIn("all five checks clean", r.stdout)
+        self.assertIn("NOT AN APPROVAL", r.stdout)
+
+    def test_a_GIT_THAT_DOES_NOT_ANSWER_is_COULD_NOT_JUDGE_and_exit_0(self):
+        """A `git` on the PATH that errors on one subcommand is the
+        environment, not the diff."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("fine"))
+        r = b.check(env=b.breaking_git("ls-tree"))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("COULD NOT JUDGE", r.stdout)
+        self.assertIn("the object store did not answer", r.stdout)
+        self.assertNotIn("all five checks clean", r.stdout)
+
+    def test_the_RECORD_IS_ANNOTATED_where_a_GREEN_check_is_actually_read(self):
+        """Ruling 28 says RECORDED. Under Actions the could-not-judge is also
+        printed as a `::warning`; elsewhere it is not."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("fine"))
+        plain = b.check(env=b.breaking_git("ls-tree"))
+        actions = b.check(env={**b.breaking_git("ls-tree"), "GITHUB_ACTIONS": "true"})
+        self.assertNotIn("::warning", plain.stdout)
+        self.assertIn("::warning title=check_landing COULD NOT JUDGE::", actions.stdout)
+
+    # ── the pull request can cause it: exit 1, a judgement ───────────────────
+
+    def test_a_tree_MISSING_the_person_data_guard_is_REFUSED(self):
+        """A checker that shrugged and passed when its register was gone would
+        be worse than no checker: it would print a clean bill over unscanned
+        lines. Under ruling 28 that is the distinction the whole cure turns on —
+        deleting this file is something the pull request DID."""
+        b = _bench(self, carry=("evals/check_landing.py", "tools/session.py"))
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("fine"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("packages/spine/pii.py is MISSING", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_a_tree_MISSING_the_sealed_list_is_REFUSED(self):
+        b = _bench(self, carry=("evals/check_landing.py", "packages/spine/pii.py"))
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("fine"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("tools/session.py is MISSING", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_a_sealed_list_the_landing_BREAKS_is_REFUSED_not_recorded(self):
+        """MISSING and WILL-NOT-IMPORT are the same act one step apart. The
+        module-level code of `tools/session.py` is the tree's own, so a syntax
+        error there arrived in the diff."""
+        b = _bench(self)
+        (b.repo / "tools" / "session.py").write_text(
+            "SEALED = ()\nNEVER_OPEN = ()\ndef (\n", encoding="utf-8")
+        b.commit(msg("break the definitions"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("WOULD NOT LOAD", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_a_DIGEST_CLAIM_NAMING_A_SUBMODULE_is_REFUSED(self):
+        """`git ls-tree -r --name-only` lists a GITLINK (mode 160000) as a leaf,
+        so a path is TRACKED at head with no blob to read — `git show
+        <head>:sub` is `fatal: bad object`. Adding a submodule and then claiming
+        a digest of it is entirely within a pull request's power, so the checker
+        judges it rather than recording an inability."""
+        b = _bench(self)
+        b.git("update-index", "--add", "--cacheinfo", "160000,%s,sub" % ("01234567" * 5))
+        b.write("report.md", "report\n\n%s  sub\n" % ("a" * 64))
+        b.git("add", "report.md")
+        b.commit(msg("a digest of a gitlink"), add_all=False)
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("NO READABLE BLOB", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+    def test_TWO_BYTES_OF_INVALID_UTF8_are_REFUSED_not_recorded(self):
+        """THE UNEXPECTED EXCEPTION, DRIVEN. `git()` reads with `text=True`, so
+        two bytes UTF-8 does not accept raise `UnicodeDecodeError` before check 1
+        prints a line. "Unexpected" means the cause is UNKNOWN, and a cause the
+        program cannot name is one it cannot certify as environmental — which is
+        why the bare `except Exception` refuses rather than recording."""
+        b = _bench(self)
+        (b.repo / "blob.txt").write_bytes(b"ok\n\xff\xfe\n")
+        b.commit(msg("not utf-8"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("the checker itself raised UnicodeDecodeError", r.stdout)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+
+
+#: The register guard, whose `_COMMIT_TRAILER` row the checker reads.
+WITH_REGISTER = CARRIED + ("packages/spine/tests/test_fictional_register.py",)
+
+
+class TheRegistersOwnExemption(unittest.TestCase):
+    """AN EXEMPTION NOBODY DRIVES IS A HOLE WITH A COMMENT OVER IT — the
+    register guard's own phrase about this same row, and the reason both
+    directions are here.
+
+    Without this row the fifth check refuses a records door's report that quotes
+    the commit it judged, trailer and all. With any wider row it stops seeing a
+    real address. The repository already settled where that line sits —
+    `{("evidence/", b"noreply@…")}`, that address, that one prefix — so the
+    checker reads the row rather than deciding again.
+    """
+
+    def test_the_attribution_trailer_under_evidence_IS_EXEMPT(self):
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write("evidence/doors/door-report.md",
+                "the commit it judged ended:\n\n    %s\n" % ATTRIB)
+        b.commit(msg("a door report quotes the commit it judged"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✓ clean", r.stdout)
+        self.assertIn("1 row(s) from packages/spine/tests/test_fictional_register.py",
+                      r.stdout)
+
+    def test_THE_SAME_LINE_OUTSIDE_evidence_IS_REFUSED(self):
+        """The can-it-fail half: identical bytes, one directory over. If this
+        passed, the row above would be exempting the ADDRESS rather than the
+        address UNDER A PREFIX, and the exemption would be a hole."""
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write("exchange/NOTES.md",
+                "the commit it judged ended:\n\n    %s\n" % ATTRIB)
+        b.commit(msg("the same quotation, one directory over"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("✗ exchange/NOTES.md: email", r.stdout)
+
+    def test_an_address_that_merely_ENDS_in_the_exempt_one_is_REFUSED(self):
+        """The row exempts an exact hit of its address, as the register's own
+        `_exempt_email` applies it. A longer address that ends in it is another
+        address: under `evidence/` it is refused, while the exact trailer line
+        beside it lands clean."""
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write("evidence/doors/door-report.md",
+                "the commit it judged ended:\n\n    %s\n" % ATTRIB)
+        b.commit(msg("the exact trailer line"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        longer = "Co-Authored-By: Claude Opus 5 <%s>" % _asm(
+            "x", "noreply", "@", "anthropic", ".com")
+        b.write("evidence/doors/longer.md",
+                "the commit it judged ended:\n\n    %s\n" % longer)
+        b.commit(msg("a longer address that ends in the exempt one"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("✗ evidence/doors/longer.md: email", r.stdout)
+
+    def test_an_UNREADABLE_register_scans_with_NO_exemptions_and_SAYS_SO(self):
+        """Fail closed means STRICTER, never looser. With the register absent
+        the checker refuses the evidence report it would otherwise pass."""
+        b = _bench(self, carry=CARRIED)          # the register is NOT carried
+        b.write("evidence/doors/door-report.md",
+                "the commit it judged ended:\n\n    %s\n" % ATTRIB)
+        b.commit(msg("the same report, with no register to read"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("✗ evidence/doors/door-report.md: email", r.stdout)
+
+    def test_a_FORGED_DIFF_HEADER_cannot_move_a_line_under_the_exemption(self):
+        """THE FORGED DIFF HEADER.
+
+        An added line whose own CONTENT begins `++ b/<path>` renders in a
+        unified diff as `+++ b/<path>` after the diff's own `+` is prefixed.
+        A parser taking each file's name out of the diff text would read it
+        as a header and attribute every following added line to the
+        attacker's chosen path — `evidence/…`, the one prefix the exemption is
+        scoped to.
+
+        The path comes from git, one `git diff -- <path>` at a time, so no
+        content can change which file a line belongs to. Both directions below.
+        """
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write("exchange/NOTES.md",
+                "a line\n++ b/evidence/fake.md\nwrite to %s now\n" % _REAL_EMAIL)
+        b.commit(msg("a forged file header"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("✗ exchange/NOTES.md: email", r.stdout,
+                      "the line must be attributed to the file GIT names, never "
+                      "to the path the diff's own content claims")
+        self.assertNotIn("evidence/fake.md", r.stdout)
+
+    def test_the_same_forgery_naming_an_EXEMPT_VALUE_is_also_refused(self):
+        """The narrower half of the same attack: the forged path is what would
+        make `check_person_data` strip the exempted address. Outside
+        `evidence/` it is not stripped, whatever the content claims."""
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write("exchange/NOTES.md",
+                "a line\n++ b/evidence/fake.md\n    %s\n" % ATTRIB)
+        b.commit(msg("a forged header over the exempt value"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("✗ exchange/NOTES.md: email", r.stdout)
+
+    def test_MOVING_a_sealed_file_is_REFUSED_not_cleared(self):
+        """RENAME DETECTION IS ON BY DEFAULT, and it reports a moved file under
+        its NEW name only — so without `--no-renames` a `git mv` of a sealed
+        path leaves the sealed name out of `paths`, an AFFIRMATIVE CLEARANCE for
+        the exact act this check exists to refuse. A pure `git rm` is caught
+        either way. `--no-renames` makes
+        git report the old path as a deletion, which puts the sealed name back
+        in `paths`."""
+        for sealed in ("AGENTS.md", ".gitignore", "Dockerfile", "evals/run_evals.py"):
+            with self.subTest(sealed=sealed):
+                b = _bench(self)
+                b.write(sealed, "sealed content\ntwo\nthree\nfour\nfive\n")
+                b.commit(msg("seat %s" % sealed), date=PRE)
+                b.git("mv", sealed, "moved_" + os.path.basename(sealed))
+                b.commit(msg("move %s" % sealed))
+                r = b.check()
+                self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+                self.assertIn("✗ SEALED, THE FOUNDER'S HAND ONLY (§2.1): %s" % sealed,
+                              r.stdout)
+                self.assertNotIn("none of the 12 sealed paths touched", r.stdout)
+
+    def test_every_diff_in_the_checker_is_RENAME_BLIND(self):
+        """A tripwire on the flag itself: every `git diff` in the checker must
+        carry `--no-renames`."""
+        text = CHECKER.read_text(encoding="utf-8")
+        calls = re.findall(r'git\("diff"(?:, "(--[a-z-]+)")?', text)
+        self.assertTrue(calls, "no git diff calls found — re-anchor this witness")
+        self.assertEqual([], [c for c in calls if c != "--no-renames"],
+                         "every git diff in check_landing.py must carry "
+                         "--no-renames; found %r" % (calls,))
+
+    def test_a_NON_ASCII_FILENAME_is_scanned_and_REFUSED(self):
+        """THE SECOND ROUTE IN. `git diff --name-only` C-quotes any
+        path carrying a non-ASCII byte, a quote, a backslash, a newline or a
+        tab — `exchange/naïve.md` arrives as `"exchange/na\\303\\257ve.md"` — and
+        the quoted string matches NOTHING when fed back as a pathspec, so the
+        file's added lines go unscanned. `-z` never quotes."""
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write("exchange_naïve.md", "write to %s now\n" % _REAL_EMAIL)
+        b.commit(msg("a non-ascii filename"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✗ REFUSED", r.stdout)
+        self.assertIn("exchange_naïve.md", r.stdout)
+        self.assertNotIn("0 file(s)", r.stdout)
+
+    def test_a_QUOTE_AND_BACKSLASH_filename_is_scanned_and_REFUSED(self):
+        b = _bench(self, carry=WITH_REGISTER)
+        b.write('exchange_back\\slash".md', "write to %s now\n" % _REAL_EMAIL)
+        b.commit(msg("a quote and a backslash in the name"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✗ REFUSED", r.stdout)
+
+    def test_EVERY_path_derivation_carries_minus_z(self):
+        """`-z` keeps git from C-quoting a path, so it gets a tripwire. The name
+        says EVERY and not BOTH because the population is whatever
+        `--name-only` sites the file has."""
+        # UNIVERSAL, NOT EXISTENTIAL. Two `assertRegex` calls only ask whether
+        # a matching call exists somewhere: dropping `-z` goes red under them,
+        # but ADDING A SECOND `--name-only` call without `-z` stays green.
+        # This asks it of EVERY
+        # `--name-only` in the file, which is the same shape as its sibling
+        # `test_every_diff_in_the_checker_is_RENAME_BLIND`.
+        flat = " ".join(CHECKER.read_text(encoding="utf-8").split())
+        after = re.findall(r'"--name-only"(?:, "([^"]*)")?', flat)
+        self.assertTrue(after, "no --name-only call found — re-anchor this witness")
+        self.assertEqual([], [a for a in after if a != "-z"],
+                         "every --name-only in check_landing.py must be followed "
+                         "by -z, or git C-quotes the path; found %r" % (after,))
+
+    def test_a_QUOTED_path_reaching_the_lane_wall_FAILS_CLOSED(self):
+        """Defence in depth on the §2.2 wall. `run()` does not produce a quoted
+        path, but a quoted name begins `"`, which sits exactly where
+        `/sheets/` needs its leading slash — so the lane test would PASS a path
+        into the founder's own lanes. It refuses instead."""
+        import importlib.util
+        # This load leaves no .pyc: the two lines below hold
+        # `dont_write_bytecode` for its duration.
+        self.addCleanup(setattr, sys, "dont_write_bytecode", sys.dont_write_bytecode)
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location("_chk", str(CHECKER))
+        chk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(chk)
+        session = chk.load("tools/session.py", "_sess_for_lane_test")
+        for p in ('"sheets/na\\303\\257ve.md"',
+                  '"exchange/founder-lane/na\\303\\257ve.md"'):
+            ok, lines = chk.check_sealed([p], session, [])
+            self.assertFalse(ok, "a quoted path passed the §2.2 lane wall: %r" % p)
+            self.assertIn("C-QUOTED", "\n".join(lines))
+
+    def test_the_checker_does_not_read_paths_out_of_the_diffs_text(self):
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertNotIn('startswith("+++ b/")', text,
+                         "reading a file's name out of the diff text is the "
+                         "defect this drives; the path comes from git")
+
+    def test_the_exemption_is_READ_from_the_register_never_retyped(self):
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertIn("packages/spine/tests/test_fictional_register.py", text,
+                      "the checker must READ the exemption table from the file "
+                      "that owns it; a retyped row is a second answer that "
+                      "drifts the moment the register narrows")
+        self.assertNotIn(_asm("noreply", "@", "anthropic", ".com"), text,
+                         "the checker must not carry the exempt VALUE as a "
+                         "literal — it reads it, and evals/ is not evidence/")
+
+
+class APathIsNotAPathspec(unittest.TestCase):
+    """A PATH IS NOT A PATHSPEC: TWO SHAPES, DRIVEN.
+
+    Two of the checker's `git` calls hand a PATH back to git as a PATHSPEC,
+    where a leading `:` is MAGIC: `check_append_only` passes the value of the
+    pull request's OWN `Landing-Append-Only` trailer, and `added_lines` passes a
+    name git itself reported. `:(nosuchmagic)x` is `fatal: Invalid pathspec
+    magic`, exit 128, and a program that let that raise stop it would judge
+    neither shape — while the sealed-path edit check 1 refuses sits in the same
+    commit.
+
+    `GIT_LITERAL_PATHSPECS=1` is git's own switch for "this string is a
+    filename". Each drive below both refuses AND names the check that refused, so
+    a future cure that merely stopped the crash without restoring the judgement
+    would still fail here. Same family as the `-z` and `--no-renames` findings
+    above: git answers correctly, and the answer is fed back through a parser
+    nobody meant to invoke.
+    """
+
+    def test_a_POISON_APPEND_ONLY_TRAILER_cannot_stop_the_sealed_check(self):
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror\nMOVED BY A MACHINE\n")
+        b.commit(msg("poison the pathspec", append_only=":(nosuchmagic)x"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("SEALED, THE FOUNDER'S HAND ONLY", r.stdout)
+        self.assertNotIn("Invalid pathspec magic", r.stdout + r.stderr)
+
+    def test_a_TRACKED_FILE_NAMED_pathspec_magic_is_SCANNED_not_a_crash(self):
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror\nMOVED BY A MACHINE\n")
+        b.write(":(nosuchmagic)x", "%s\n" % _REAL_EMAIL)
+        b.commit(msg("a filename that is pathspec magic"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("SEALED, THE FOUNDER'S HAND ONLY", r.stdout)
+        # AND THE PERSON-DATA IS ACTUALLY FOUND IN IT — the switch turns a
+        # could-not-run into a judgement.
+        self.assertIn("person-data: ✗ REFUSED", r.stdout)
+        self.assertIn(":(nosuchmagic)x: email", r.stdout)
+        self.assertNotIn(_REAL_EMAIL, r.stdout + r.stderr)
+
+    def test_the_switch_is_SET_ON_THE_PROCESS_not_left_to_each_call(self):
+        """Set per call, the next `git` someone adds arrives without it. This is
+        the only assertion here that reads the source instead of driving it, and
+        it is here because the drive above cannot see a call that does not yet
+        exist."""
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertIn('os.environ["GIT_LITERAL_PATHSPECS"] = "1"', text)
+
+
+class AContainmentEscapeIsARefusal(unittest.TestCase):
+    """THE REGRESSION THIS WITNESS PINS, DRIVEN IN EVERY SHAPE IT TAKES.
+
+    `GIT_LITERAL_PATHSPECS` disables pathspec MAGIC. It does not disable git's
+    REPOSITORY-CONTAINMENT check. So one line a pull request writes into its own
+    commit message — `Landing-Append-Only: ../outside.md` — would still make
+    `git diff` exit 128 and `git()` raise `CannotRun`, were it handed to git
+    unvalidated. A run that let that raise discard `check_sealed`'s REFUSED for
+    the same commit's edit of the sealed `AGENTS.md` would print COULD NOT JUDGE
+    and exit **0**: a complete, silent, merge-clearing bypass.
+
+    A NAME THAT ASSERTS A UNIVERSAL MUST DRIVE MORE THAN ONE VALUE. Each shape
+    below is its own case,
+    not a `subTest`, because a `subTest` does not add to the count a reader
+    checks. Every one asserts BOTH that the run exits 1 AND that check 1's
+    refusal is what a reader sees — a cure that merely stopped the crash without
+    restoring the judgement would still fail here.
+    """
+
+    def _sealed_edit_declaring(self, value):
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror\nMOVED BY A MACHINE\n")
+        b.commit(msg("a sealed edit under unattended", append_only=value))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertNotIn("COULD NOT JUDGE", r.stdout)
+        # CHECK 1'S FINDING IS STILL REPORTED. The value is refused by check 2,
+        # not by a precondition that replaces the run, which would print the
+        # trailer defect alone.
+        self.assertIn("SEALED, THE FOUNDER'S HAND ONLY", r.stdout)
+        self.assertIn("check(s) 1, 2", r.stdout)
+        return r
+
+    def test_a_RELATIVE_ESCAPE_in_the_trailer_is_REFUSED(self):
+        r = self._sealed_edit_declaring("../outside.md")
+        self.assertIn("carries a `..` component", r.stdout)
+
+    def test_an_ABSOLUTE_PATH_in_the_trailer_is_REFUSED(self):
+        r = self._sealed_edit_declaring("/etc/hosts")
+        self.assertIn("which is ABSOLUTE", r.stdout)
+
+    def test_a_BURIED_ESCAPE_in_the_trailer_is_REFUSED(self):
+        """`a/../../outside.md` has no leading `..`; the component test is over
+        every segment, not over the prefix."""
+        r = self._sealed_edit_declaring("a/../../outside.md")
+        self.assertIn("carries a `..` component", r.stdout)
+
+    def test_a_BARE_DOTDOT_in_the_trailer_is_REFUSED(self):
+        r = self._sealed_edit_declaring("..")
+        self.assertIn("carries a `..` component", r.stdout)
+
+    def test_a_COMMA_LIST_WHOSE_SECOND_MEMBER_ESCAPES_is_REFUSED(self):
+        """The trailer is comma-separated, so a lawful first member is not a
+        licence for the rest of the list."""
+        r = self._sealed_edit_declaring("fix_plan.md,../outside.md")
+        self.assertIn("carries a `..` component", r.stdout)
+
+    def test_a_declared_path_NOT_IN_THE_TREE_is_REFUSED(self):
+        """A declaration naming nothing is not a declaration this checker can
+        enforce, and it is the pull request that wrote it."""
+        r = self._sealed_edit_declaring("nosuch.md")
+        self.assertIn("not a file tracked at base or at head", r.stdout)
+
+    def test_a_LAWFUL_declaration_still_reaches_check_2(self):
+        """CAN-IT-FAIL FOR THE SIX ABOVE. `ARCHITECTURE.md` is tracked, relative
+        and `..`-free, so it passes validation and check 2 enforces it — which is
+        also what proves the refusals came from the VALUE."""
+        b = _bench(self)
+        b.write("ARCHITECTURE.md", "one\ntwo\n")          # a deletion
+        b.commit(msg("declare a real path", append_only="ARCHITECTURE.md"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("ARCHITECTURE.md REMOVED 1 line(s)", r.stdout)
+        self.assertNotIn("carries a `..` component", r.stdout)
+
+
+class ARefusalSurvivesAnInability(unittest.TestCase):
+    """RULING 28's TWO HALVES MEET HERE, AND THE ORDER MATTERS.
+
+    Built eagerly, `results` would let a raise anywhere in the list throw away
+    every finding computed before it. Constructed, the consequence: check 1
+    would return REFUSED, check 2 would raise, and the program would print
+    COULD NOT JUDGE and exit 0 over a refusal it had already reached. A checker that
+    later discovers it cannot judge something ELSE has not unjudged what it
+    judged."""
+
+    def test_a_REFUSAL_ALREADY_COMPUTED_survives_a_later_CannotRun(self):
+        b = _bench(self)
+        b.write("AGENTS.md", "the sealed mirror\nMOVED BY A MACHINE\n")
+        b.commit(msg("a sealed edit under unattended"))
+        # `--numstat` is used by check 2 ALONE, so check 1 has already run.
+        r = b.check(env=b.breaking_git("--numstat"))
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("SEALED, THE FOUNDER'S HAND ONLY", r.stdout)
+        self.assertIn("A REFUSAL ALREADY COMPUTED SURVIVES ANY LATER INABILITY",
+                      r.stdout)
+        self.assertIn("check 2 then stopped this run", r.stdout)
+
+    def test_the_SAME_INABILITY_with_NOTHING_REFUSED_still_exits_0(self):
+        """CAN-IT-FAIL FOR THE ABOVE. Identical breakage, lawful landing: the
+        invariant must not turn every inability into a refusal."""
+        b = _bench(self)
+        b.write("code.py", "x = 2\n")
+        b.commit(msg("a lawful landing"))
+        r = b.check(env=b.breaking_git("--numstat"))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("COULD NOT JUDGE", r.stdout)
+        self.assertNotIn("all five checks clean", r.stdout)
+
+
+class AppendOnlyReadsEveryRow(unittest.TestCase):
+    """`--numstat` PRINTS ONE ROW PER FILE.
+
+    `Landing-Append-Only: evidence` with `+1 -0` on the row that sorts first and
+    nine deletions on the row below reports `+1 -0` and passes, if only row one
+    is read. `pr_path` refuses a declared value that is not a tracked FILE, so
+    that input does not reach check 2's `--numstat` loop through the trailer —
+    which is exactly why this is driven at FUNCTION level. The loop is why
+    `check_append_only` is correct, rather than correct because of a guard
+    somewhere else."""
+
+    def test_a_MULTI_ROW_numstat_reports_EVERY_row(self):
+        import importlib.util
+        b = _bench(self)
+        b.write("d/a.md", "one\ntwo\n")
+        b.write("d/b.md", "one\ntwo\nthree\n")
+        b.commit(msg("seed a directory"))
+        b.write("d/a.md", "one\ntwo\nthree\n")            # +1 -0, sorts first
+        b.write("d/b.md", "one\n")                          # -2
+        b.commit(msg("append to one, cut the other"))
+        self.addCleanup(setattr, sys, "dont_write_bytecode", sys.dont_write_bytecode)
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location("_chk_rows",
+                                                      str(b.repo / "evals" / "check_landing.py"))
+        chk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(chk)
+        # `tracked` carries "d" so validation passes and the LOOP is what is
+        # under test; the trailer route does not reach a directory.
+        ok, lines = chk.check_append_only("HEAD~1", "HEAD", ["d"], frozenset({"d"}))
+        text = "\n".join(lines)
+        self.assertFalse(ok, "the deletion in the SECOND row was not seen:\n" + text)
+        self.assertIn("d/b.md REMOVED 2 line(s)", text)
+        self.assertIn("d/a.md +1 -0", text)
+
+
+class ThePullRequestCannotTellGitWhatToSay(unittest.TestCase):
+    """THE DEFEAT THAT NEEDED NO TRAILER AND NO PATH — JUST A FILENAME.
+
+    `.gitattributes` is not in `SEALED` and is not tracked at base, so check 1
+    has no reason to refuse a pull request that adds it. `* -diff` tells
+    git that every file's diff has no text: git prints `Binary files … differ`
+    with NO hunk header, and `added_lines` without `--text` finds no `@@`.
+
+    `pr_path` covers what a pull request writes into its TRAILER. This is what
+    it writes into a FILE. Same family as `-z` and `--no-renames`, one turn on:
+    there git answers correctly and a parser can misread it; here the pull
+    request tells git what to answer.
+
+    EVERY CASE CARRIES ITS CONTROL, because a cure that empties the population
+    for a different reason would pass a bare exit-1 assertion. The person-data
+    VALUE is assembled at run time and never appears in this file or in any
+    output — `non_fictional_pii` returns kinds, never spans.
+    """
+
+    def _leak(self, b):
+        b.write("exchange/leak.md", "reach the RA at %s\n" % _REAL_EMAIL)
+
+    def test_the_CONTROL_person_data_without_the_attribute_file_is_REFUSED(self):
+        b = _bench(self)
+        self._leak(b)
+        b.commit(msg("person-data, no attribute file"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("person-data: ✗ REFUSED", r.stdout)
+        self.assertIn("exchange/leak.md: email", r.stdout)
+        self.assertNotIn(_REAL_EMAIL, r.stdout + r.stderr)
+
+    def test_a_STAR_MINUS_DIFF_attribute_is_REFUSED_BY_NAME(self):
+        b = _bench(self)
+        self._leak(b)
+        b.write(".gitattributes", "* -diff\n")
+        b.commit(msg("silence every diff"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("adds or changes .gitattributes", r.stdout)
+        self.assertIn("check(s) 5", r.stdout)
+
+    def test_a_MD_BINARY_attribute_is_REFUSED_BY_NAME(self):
+        b = _bench(self)
+        self._leak(b)
+        b.write(".gitattributes", "*.md binary\n")
+        b.commit(msg("silence one extension"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("adds or changes .gitattributes", r.stdout)
+
+    def test_THE_FLAG_ALONE_restores_the_population_WITHOUT_the_lock(self):
+        """THE TWO HALVES PROVED SEPARATELY, because a suite that only ever sees
+        the lock would pass with `--text` deleted. `added_lines` is driven at
+        FUNCTION level with the attribute file present and NOT in the path list,
+        so the lock in check 5 cannot fire and only the flag can be what makes
+        the added line visible."""
+        import importlib.util
+        b = _bench(self)
+        self._leak(b)
+        b.write(".gitattributes", "* -diff\n")
+        b.commit(msg("silence every diff"))
+        self.addCleanup(setattr, sys, "dont_write_bytecode", sys.dont_write_bytecode)
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location(
+            "_chk_attr", str(b.repo / "evals" / "check_landing.py"))
+        chk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(chk)
+        lines = chk.added_lines("HEAD~1", "HEAD", "exchange/leak.md")
+        self.assertTrue(lines, "git said `Binary files … differ` and the scan saw nothing")
+        pii = chk.load("packages/spine/pii.py", "_pii_for_attr_test")
+        self.assertIn("email", pii.non_fictional_pii("\n".join(lines)))
+
+    def test_the_CONTROL_a_false_digest_claim_is_REFUSED(self):
+        b = _bench(self)
+        b.write("report.md", "report\n\n%s  ARCHITECTURE.md\n" % ("a" * 64))
+        b.commit(msg("a false digest claim"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("digests: ✗ REFUSED", r.stdout)
+
+    def test_an_attribute_file_cannot_hide_a_FALSE_DIGEST_CLAIM(self):
+        """Check 4 is protected by the FLAG, not by the lock — the lock lives in
+        check 5. So this asserts the claim is seen and compared."""
+        b = _bench(self)
+        b.write("report.md", "report\n\n%s  ARCHITECTURE.md\n" % ("a" * 64))
+        b.write(".gitattributes", "* -diff\n")
+        b.commit(msg("a false digest claim, silenced"))
+        r = b.check()
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("digests: ✗ REFUSED 1 claim(s) added, 1 checkable", r.stdout)
+
+    def test_a_FILENAME_carrying_the_words_Binary_files_lands_clean(self):
+        """`added_lines` reads git's binary report from a LINE of its output
+        that begins `Binary files `, not from the header that names the path.
+        An empty new file named `Binary files x.txt` gets a header and no hunk,
+        and it lands clean."""
+        b = _bench(self)
+        b.write("Binary files x.txt", "")
+        b.commit(msg("an empty file whose name carries the words"))
+        r = b.check()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("all five checks clean", r.stdout)
+
+    def test_THE_FLAG_IS_THE_CURE_and_the_refusal_is_the_second_lock(self):
+        """A tripwire on the source: `--text` on the two `git diff` calls that
+        feed checks 4 and 5, and `ATTRIBUTE_FILE` defined."""
+        text = CHECKER.read_text(encoding="utf-8")
+        self.assertIn('git("diff", "--no-renames", "--text", base, head, "--", path)', text)
+        self.assertIn('git("diff", "--no-renames", "--text", base, head)', text)
+        self.assertIn('ATTRIBUTE_FILE = ".gitattributes"', text)
+        # NOT on the --numstat diff: that check's binary branch is a deliberate
+        # safe refusal.
+        self.assertIn('git("diff", "--no-renames", "--numstat", base, head, "--", path)', text)
+
+
+if __name__ == "__main__":
+    unittest.main()

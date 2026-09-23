@@ -3229,11 +3229,108 @@ def cmd_pause(w, args):
                 % (cp["ref"], cp["commit"][:12], " and ".join(cp["paths"])), 74):
             print("  %s" % line)
         print("")
+    # WHAT STAYS ON THIS MACHINE — the founder's ruling 22 of 2026-09-13.
+    # A pause is not a transfer of the work, only of the record. Said here,
+    # at the moment of handing over, because the hand reading the paste on the
+    # other machine cannot see any of it and will assume it has everything.
+    rows, _perr = w.porcelain
+    dirty = len(rows or [])
+    unpushed = _unpushed_branches(w)
+    if dirty or unpushed:
+        # EACH HALF SPEAKS ONLY WHEN IT FIRED. The two guards below are
+        # independent, so a tree that is merely dirty is never told about a
+        # branch that does not exist — a false sentence inside the one warning
+        # whose entire job is to be accurate about what is lost.
+        says, why = [], []
+        if dirty:
+            says.append("the working tree is DIRTY — %d path(s) in no commit at all"
+                        % dirty)
+            why.append("the checkpoint this pause just wrote carries the three record "
+                       "files and nothing else, so uncommitted work reaches no other "
+                       "machine")
+        if unpushed:
+            says.append("%d branch(es) carry commits no remote has (%s)"
+                        % (len(unpushed), ", ".join(unpushed[:5])))
+            why.append("a branch that was never pushed lives on this disk alone, and a "
+                       "disk failure erases it")
+        print("")
+        for line in _wrap(
+                "WHAT DOES NOT TRAVEL, AND IS THEREFORE A DECISION YOU ARE MAKING RIGHT "
+                "NOW: %s. Because %s. SO HANDING OVER IS A DECISION TO FINISH THAT WORK "
+                "HERE OR TO ABANDON IT. There is no third outcome, and nobody on the "
+                "other machine will be told it existed. Land it, push the branch, or say "
+                "in the note above, in words, that you are leaving it and what it was."
+                % ("; and ".join(says), "; and ".join(why)), 74):
+            print("  %s" % line)
+    print("")
     print("  WHAT THE NEXT HAND NEEDS, in one paste. `resume` PRINTS THE ENTRY ABOVE —")
     print("  it reads %s, it does not walk past it:" % HANDOFF_LOG)
-    print("    cd %s" % w.repo)
+    # THE CLONE URL AND THE COMMIT, NEVER THIS MACHINE'S PATH. A paste opening
+    # with `cd` and somebody's home directory can be run on exactly one machine
+    # — the one that printed it, which is the one machine that does not need it.
+    # The remote and the tip are read from this repository instead.
+    # (This comment may not carry an example of the shape it forbids:
+    # `test_session_tool.py::test_no_absolute_machine_path_survives_in_the_tool`
+    # scans this whole file, comments included.)
+    print("    git clone %s platform && cd platform" % _origin_url(w))
+    print("    git checkout %s    # the tip this pause was taken at"
+          % w.head["short"])
     print("    python3 tools/session.py resume --harness <their harness>")
+    print("")
+    for line in _wrap(
+            "That commit is what the other machine can actually reach. If it is not on "
+            "origin yet, push it first — a paste naming a commit nobody else has is the "
+            "same dead end as a paste naming a path nobody else has.", 74):
+        print("  %s" % line)
     return 0 if wrote else 2
+
+
+def _origin_url(w):
+    """`origin`'s fetch URL, or a plain statement that there is none.
+
+    ponytail: `git remote get-url` and no parsing. A URL this program rewrote
+    into some canonical form would be a second answer to a question git already
+    answers, and the paste is meant to be run verbatim."""
+    rc, out, _err = w.git("remote", "get-url", "origin")
+    if rc or not out.strip():
+        return "<THIS MACHINE HAS NO `origin` REMOTE — nothing here can be cloned>"
+    return out.strip()
+
+
+def _unpushed_branches(w):
+    """Local branches carrying a commit no remote-tracking ref has.
+
+    THE READING IS THE FOUNDER'S OWN, from ruling 17 of 2026-09-12: *"`git log
+    --branches --not --remotes` is now empty: no commit in this repository
+    exists only on one machine."* Asked per branch, so the warning can name
+    which ones.
+
+    NOT `%(upstream:track)`, which is wrong twice in one line: it prints EMPTY
+    both for a branch in sync and for a branch with no upstream at all, so
+    reading it alone reports every healthy branch as unpushed; and a branch
+    pushed by explicit refspec — which is how `travel_checkpoint` pushes a
+    checkpoint — gets
+    no upstream set, so reading it alone names that branch as stranded.
+
+    ponytail: one `rev-list -1` per local branch. Branch counts here are tens,
+    and this reads only refs already on disk — no fetch, so a pause stays cheap
+    and works offline. The ceiling that buys: a branch pushed from ANOTHER
+    machine since this one last fetched still reads as unpushed. Over-warning
+    is the safe direction for a sentence whose job is to stop work being
+    abandoned.
+    """
+    rc, out, _err = w.git("for-each-ref", "--format=%(refname:short)", "refs/heads")
+    if rc:
+        return []
+    names = []
+    for name in (out or "").split("\n"):
+        name = name.strip()
+        if not name:
+            continue
+        rc2, only, _e = w.git("rev-list", "-1", name, "--not", "--remotes")
+        if rc2 == 0 and only.strip():
+            names.append(name)
+    return names
 
 
 def entry_kinds(entries):

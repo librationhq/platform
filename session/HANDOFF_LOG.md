@@ -1088,3 +1088,76 @@ you are writing a plan, and a plan does not go in this file.
   presumed ruling PR-6, a read of these texts that refused or disclosed a defect lands
   under `evidence/doors/` in the evidence landing that follows, and a routine clean read
   stays in the campaign directory under `build/rulings/`.
+
+---
+
+## 2026-09-23T18:20:18+0530 · claude-code · landing
+
+- **commit** `92c1933` on `main`, tree clean when this landing opened.
+
+- **what changed**
+  - Every commit declares whose word it acts under, as a git trailer in its own final
+    paragraph — `Landing-Basis: founder <YYYY-MM-DD> · …` for his live word with its
+    date, `Landing-Basis: unattended · …` for the hand alone under ruling 19 of
+    2026-09-13. `scripts/land.sh` reads it before it stages a path.
+  - `evals/check_landing.py` is added, with no model and no credential: no sealed path
+    touched, the declared append-only files really append-only, the required trailers
+    present as `git interpret-trailers --parse` sees them, every `<sha256>  <path>` a
+    landed text claims matching the file it names, and the repository's own person-data
+    guard clean over the added lines. A `checker` job in `.github/workflows/door.yml`
+    runs it on every pull request that is not a draft, naming no secret of its own.
+  - A LANDING DECLARES ONE BASIS, AND THERE IS ONE READER OF IT. Two `Landing-Basis`
+    trailers are refused by name, as is `founder` with a date that does not exist.
+    `scripts/land.sh` does not match that field itself: it calls `evals/check_landing.py
+    --message`, which is the same function checks 1 and 3 read. A witness feeds
+    seventeen hostile shapes, among them both orders of two declarations, three
+    declarations, a folded continuation, upper, mixed and lower case keys, impossible
+    dates, trailing whitespace and a blank line inside the block — each fed twice, once
+    with LF and once with CRLF — to the reader and to the control, and asserts their
+    verdicts are identical. It fails if a caller is given a pattern of its own.
+  - A sealed path (§2.1) moves only under his dated word, never under `unattended`. The
+    exemption for history is ancestry from a pinned sha and never a date, because an
+    author date is written by whoever makes the commit.
+  - `tools/door.py`'s judge is told what it now is — a reader whose findings are
+    evidence, not a gate. `.github/workflows/door.yml` verifies the harness installer
+    against a pinned sha256 instead of piping it to `bash`. A fresh clone could not gate
+    at all until `scripts/land.sh` installed the locked web dependencies; it does now.
+    §4.7 of `exchange/THE_HANDOFF.md` gains an eighth fact, and §4.9 is rewritten to say
+    what git actually parses.
+
+- **why** Ruling 13 of 2026-09-12, RULED: *“A landing merges when the suite is green, a
+  checker that did not build it has signed, and the landing declares its basis in its
+  own commit.”* Ruling 16 of the same day, RULED: *“A script in CI enforces the
+  mechanical invariants the door was actually reliable at … Free, instant,
+  deterministic, and it works when your subscription does not.”* Ruling 12 of the same
+  day, RULED, is what they replace: *“Set required approving reviews to zero. The door
+  still runs on every PR and posts its verdict publicly.”* What a refusal is instead is
+  ruling 28 of 2026-09-13, recorded at `exchange/STANDING_AUTHORITY.md`: a checker that
+  judges and refuses *“always blocks, with no override below him”*. That binds the hands
+  that merge; it says nothing about what GitHub enforces at the merge.
+
+- **what it cites** Cited from `exchange/RULINGS_2026-09-12.md`, and rulings 22, 23, 24
+  and 26 from `exchange/STANDING_AUTHORITY.md` where the hand recorded them, both at
+  base `92c1933`. `exchange/RULINGS_2026-09-13.md` is ADDED here and is therefore
+  recorded, not cited. Ruling 27 of 2026-09-13, RULED, reserves this merge to him: *“any
+  landing that adds or changes a checker is merged by him.”* This adds one.
+
+- **the checker's report** `evidence/doors/records-door-165.md`, the CI door's own
+  review of pull request 165, carried under rule 38 because this landing rests on it —
+  it is where the date bypass was found. It is the review body verbatim, re-fetchable
+  with `gh api repos/librationhq/platform/pulls/165/reviews`. The reads that refused
+  nothing stay in the campaign directory, where ruling 18 of 2026-09-12 puts them. The
+  `checker` job ran once on GitHub's own runner, on pull request 165, in an earlier
+  version of the checker, and passed; the version this landing carries has not run
+  there. The pinned installer digest was compared on the runner in that same run, in the
+  step `Install the harness, verified by hash`, and matched; an honest change upstream
+  reds the job by design. The first is readable with `gh api
+  repos/librationhq/platform/commits/d66bc3cc1c6157b40a18b14f291290f4e255f237/check-runs`;
+  the second in the steps of that run's `door` job, and the digest it compared in
+  `.github/workflows/door.yml` at that head.
+
+- **not established** the served-model family guard has never fired anywhere, and is
+  silent on a mixed serve that includes the requested family.
+
+- **recorded, not applied** Recorded and not applied, per §4.8b: `BASIS_EPOCH_COMMIT` is
+  not re-pinned forward. Re-pinning widens an exemption, and that is his act.

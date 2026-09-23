@@ -1166,6 +1166,35 @@ A read-only agent that made none of it, given the PR and the evidence, verifying
    the meta line is what makes a substitution visible, and a substitution
    recorded is not a refusal. If the artifacts cannot establish that the
    served model was the most capable available, say so — do not assert it.
+   When `DOOR_MODEL` names a family from `MODEL_FAMILIES`, the harness names at
+   least one family it served, and the requested one is not among them,
+   `tools/door.py` raises could-not-judge rather than returning an answer. It is
+   silent in the other cases, and its own comment enumerates them.
+8. **The declared basis** — the commit declares whose word this landing acts
+   under, as a git trailer, and the claim is true. `Landing-Basis: founder
+   <YYYY-MM-DD> · …` is the founder's live word: verify it against his own
+   review, comment or dated ruling, and if you cannot retrieve one, say NOT
+   ESTABLISHED rather than assuming it. `Landing-Basis: unattended · …` is the
+   hand acting alone under his ruling 19 of 2026-09-13, which requires a green
+   oracle, a checker that did not build the change, and this declaration —
+   check that the landing names which checker signed. A sealed path (§2.1) may
+   move under `founder`, never under `unattended`.
+
+   **Read the trailers as git reads them, never by eye.** `git
+   interpret-trailers --parse` sees only the message's LAST PARAGRAPH; a key
+   above a blank line is not a trailer, whatever it looks like. That is the
+   check, and it is the same one `evals/check_landing.py` makes.
+
+   This is ruling 4 of 2026-09-12 — *"Every landing declares its basis, your
+   word by date or unattended under the door; land.sh refuses a gate without
+   one; §4.7 gains an eighth fact and the records door verifies a claim of
+   your word against your own review, comment or dated ruling"* — and it is
+   what ruling 13 of the same day put in place of the door's approving review
+   when ruling 12 lifted the approval requirement. What a refusal is instead is
+   ruling 28 of 2026-09-13, recorded at `exchange/STANDING_AUTHORITY.md`: a
+   checker that judges and refuses "always blocks, with no override below him",
+   and a could-not-judge "may never be written as an approval". That binds the
+   hands that merge; it says nothing about what GitHub enforces at the merge.
 
 ### 4.8 The banner door, before the window opens
 
@@ -1195,11 +1224,49 @@ That is the whole reason the door sits where it does.
   retry-quietly.** He ordered the thing to land; he is entitled to know it
   did not, and why, the same day.
 
-### 4.9 Attribution
+### 4.9 Attribution, and what git actually parses
 
-Every commit ends with the two trailers naming the hand and its session. Codex
-runs carry Codex's own attribution; keep the shape, change the name. The founder
-reads these to know which hand made which record.
+Every commit ends with **three** trailers in **one unbroken final paragraph**:
+
+```
+Landing-Basis: founder 2026-09-13 · <his word, and where to retrieve it>
+Claude-Session: https://claude.ai/code/session_...
+Co-Authored-By: <the hand's model> <the hand's no-reply address>
+```
+
+`packages/spine/pii.py` reads the attribution address as non-fictional
+person-data — measured, it returns `['email']` — and
+`packages/spine/tests/test_fictional_register.py` scans the working tree,
+markdown included, excluding `.pyc` and `.sha256` files, a vendor directory set,
+and itself. The exemption that admits this address is the single row
+`("evidence/", b"noreply@…")` in that file's `_COMMIT_TRAILER` table: that exact
+address, under that one prefix, deliberately not the domain and not any other
+address. So a door report under `evidence/` may quote a commit trailer whole;
+this file, `fix_plan.md` and `session/HANDOFF_LOG.md` may not, and a landing that
+adds the literal address outside `evidence/` and outside that exemption reds the
+gate.
+Use the commit's own sha and let a reader run `git log`.
+
+Codex runs carry Codex's own attribution; keep the shape, change the name — the
+checker reads the session trailer by shape (`<hand>-Session`), not by name. The
+founder reads these to know which hand made which record.
+
+**NO BLANK LINE ANYWHERE INSIDE THAT BLOCK.** A git trailer is a key in the
+message's LAST PARAGRAPH; a blank line above a key puts it outside the trailer
+block and git does not parse it. This section previously said a commit ends with
+*"the two trailers"*, and that was not what the repository contained. Measured
+2026-09-13 with `git log -1 --format=%B <sha> | git interpret-trailers --parse`
+over five named commits — `0358020`, `5cfa88f`, `08dd625`,
+`1990365`, `6bcfb75` — the parser returned **exactly one trailer on each**,
+`Co-authored-by:`, because `Claude-Session:` sat above a blank line in every one
+of them. The file claimed two; git could see one.
+
+That mattered the moment a machine started reading the declaration: a
+declaration git cannot parse is not machine-checkable, which is the whole of
+§4.7's eighth fact. `scripts/land.sh` §0a refuses a message whose
+`Landing-Basis` git does not parse, and it does so before a path is staged,
+before the tree is derived, and before the gate runs — so a refusal costs zero
+seconds and leaves the index exactly as it found it.
 
 ### 4.10 How to brief a maker, and how to brief a door
 

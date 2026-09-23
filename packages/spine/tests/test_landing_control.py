@@ -49,6 +49,14 @@ import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 LAND_SH = REPO / "scripts" / "land.sh"
+#: §0a reads the declaration through THE ONE READER rather than a pattern of
+#: its own, so every bench carries the checker beside the control.
+CHECKER = REPO / "evals" / "check_landing.py"
+#: The reader's refusal marker, read from the reader rather than retyped.
+MARKER_FOR_TESTS = next(
+    line.split("=", 1)[1].strip().strip('"')
+    for line in CHECKER.read_text(encoding="utf-8").splitlines()
+    if line.startswith("MESSAGE_REFUSAL_MARKER"))
 
 #: The decoy. It lies to ONE call — the derivation's — and tells the truth to
 #: every other, which is exactly the shape of a hand-written staging filter.
@@ -72,6 +80,38 @@ os.execv(REAL, [REAL] + a)
 #: The ONE-TOKEN MUTATION that removes the binding without touching anything
 #: else in the file — the shape of "somebody deleted the guard".
 BINDING_IF = 'if [ ${#BAD[@]} -gt 0 ] || [ ${#MISSING[@]} -gt 0 ]; then'
+
+#: THE TRAILER BLOCK, and the reason `_msg` carries one by default: §0a of the
+#: control refuses a message that declares no basis, and it refuses BEFORE
+#: anything is staged or derived. Without a default, a test that runs the control
+#: for some other reason would be proving the basis refusal by accident instead
+#: of proving its own subject. Fixtures that mean to be refused set their own.
+#:
+#: A SYNTHETIC SESSION IDENTIFIER. Nothing here asserts anything about the
+#: value: `evals/check_landing.py` matches the session trailer by SHAPE
+#: (`^[a-z0-9]+-session$`), so any value serves the fixture.
+SESSION_URL = "https://claude.ai/code/session_EXAMPLE"
+#: ASSEMBLED, NOT LITERAL. `packages/spine/pii.py` classes the address in the
+#: attribution trailer as non-fictional `email`, and the repo-wide register
+#: guard scans this file; the exemption that admits it is `_COMMIT_TRAILER`'s
+#: single row, that address under `evidence/`, which this path is not. §4.9 of
+#: `exchange/THE_HANDOFF.md` states that rule of the address and of nothing
+#: else. The convention is `test_pii.py`'s.
+ATTRIB = "Co-Authored-By: Claude Opus 5 <%s>" % (
+    "noreply" + "@" + "anthropic" + ".com")
+
+
+def _msg(subject: str, basis: str = "unattended · a witness, not a landing") -> str:
+    """A lawful message: a subject, a body, and ONE final paragraph of trailers.
+
+    No blank line inside the block — that is the whole point. `git
+    interpret-trailers --parse` reads only the last paragraph, so a blank line
+    above a key puts it outside what git sees, which is the shape of the five
+    commits `0358020`, `5cfa88f`, `08dd625`, `1990365` and `6bcfb75`.
+    """
+    return ("%s\n\nA body paragraph, so the trailer block is its own.\n\n"
+            "Landing-Basis: %s\nClaude-Session: %s\n%s\n"
+            % (subject, basis, SESSION_URL, ATTRIB))
 
 
 def _git_env(home: str) -> dict:
@@ -97,7 +137,7 @@ class _Bench:
 
     Not a TestCase and not nested in one: `test_suite_integrity` refuses a
     `test_*` def the loader can never reach, and a helper class earns none of
-    that risk. Built by a function each test calls, torn down by cleanup.
+    that risk. Built by `_bench`, torn down by cleanup.
     """
 
     def __init__(self, root: pathlib.Path):
@@ -150,7 +190,7 @@ def _bench(case: unittest.TestCase) -> _Bench:
     b.bin.mkdir()
     (b.bin / "git").write_text(SHIM)
     (b.bin / "git").chmod(0o755)
-    b.msg.write_text("C5-7 the minted word\n")
+    b.msg.write_text(_msg("C5-7 the minted word"))
 
     (b.repo / "ARCHITECTURE.md").write_text(
         "### 5.7 THE CLOSED LITERAL TABLE\n`quarantine.` reconciled\n")
@@ -174,6 +214,8 @@ def _bench(case: unittest.TestCase) -> _Bench:
     (b.repo / "code.py").write_text("x = 2\n")
     (b.repo / "A45_SHEET.md").write_text("the sheet awaiting his marks\n")
     shutil.copy(LAND_SH, b.repo / "scripts" / "land.sh")
+    (b.repo / "evals").mkdir(parents=True, exist_ok=True)
+    shutil.copy(CHECKER, b.repo / "evals" / "check_landing.py")
     return b
 
 
@@ -511,7 +553,11 @@ def _path_without_gh(b: _Bench) -> str:
     d = b.root / "minbin"
     d.mkdir(exist_ok=True)
     for name in ("bash", "git", "dirname", "basename",
-                 "head", "tr", "sed", "cut"):
+                 "head", "tr", "sed", "cut",
+                 # §0a reads the declaration through `evals/check_landing.py
+                 # --message` rather than a glob of its own, so the control
+                 # reaches python3 before it reaches `gh`.
+                 "python3"):
         (d / name).symlink_to(shutil.which(name, path=os.environ["PATH"]))
     return str(d)
 
@@ -571,7 +617,7 @@ class TheEndingIsAPullRequest(unittest.TestCase):
         b = _bench(self)
         before = b.head()
         msg = b.root / "trunk.txt"
-        msg.write_text("MAIN —\n")
+        msg.write_text(_msg("MAIN —"))
         self.assertEqual("main", _land(b, held="A45_SHEET.md", msg=msg).stdout
                          .split("branch derived from the message: ")[1]
                          .splitlines()[0],
@@ -591,7 +637,7 @@ class TheEndingIsAPullRequest(unittest.TestCase):
         — refused at the door instead."""
         b = _bench(self)
         msg = b.root / "punct.txt"
-        msg.write_text("— · —\n")
+        msg.write_text(_msg("— · —"))
         r = _land(b, held="A45_SHEET.md", msg=msg)
         self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("no letter or digit", r.stderr)
@@ -749,6 +795,438 @@ class TheRemoteHalf(unittest.TestCase):
         self.assertIn("`gh` is not on PATH", r.stderr)
         self.assertIn("after the gate", r.stderr)
         self.assertEqual({"main"}, _branches(b))
+
+
+class TheDeclaredBasis(unittest.TestCase):
+    """§0a — the thing that makes a landing lawful since the founder retired
+    the door's approval requirement (rulings 12 and 13 of 2026-09-12).
+
+    EVERY REFUSAL HERE COSTS ZERO SECONDS OF GATE. Where a test asserts that,
+    it does so by name: `b.ran` is the file the overridden verifier touches, so
+    an unset `b.ran` is the proof that nothing was verified before the refusal.
+    """
+
+    def _refused(self, subject_and_msg: str):
+        b = _bench(self)
+        b.msg.write_text(subject_and_msg)
+        r = _land(b, held="A45_SHEET.md")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual({"main"}, _branches(b))
+        self.assertFalse(b.ran.exists(),
+                         "the gate RAN before the basis was read — a landing "
+                         "that cannot end must not spend a second verifying")
+        return r
+
+    def test_a_message_with_NO_DECLARATION_does_not_open_a_gate(self):
+        r = self._refused("C5-7 the minted word\n")
+        self.assertIn("declares no basis", r.stderr)
+
+    def test_the_refusal_STAGES_NOTHING_and_leaves_the_index_untouched(self):
+        """WHY §0a IS FIRST AND NOT AFTER §2. A refusal after the staging step
+        would leave the whole staging set IN THE INDEX, and a refusal that
+        mutates the tree it is refusing is a defect, not a wording problem, so
+        §0a hoists above everything."""
+        b = _bench(self)
+        before = b.git("status", "--porcelain")
+        b.msg.write_text("C5-7 the minted word\n")          # no declaration
+        r = _land(b, held="A45_SHEET.md")
+        self.assertNotEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual("", b.git("diff", "--cached", "--name-only"),
+                         "a §0a refusal staged something; it must leave the "
+                         "index exactly as it found it")
+        self.assertEqual(before, b.git("status", "--porcelain"),
+                         "the tree is not byte-identical after a refusal")
+
+    def test_a_BASIS_GIT_CANNOT_PARSE_is_REFUSED(self):
+        """THE SHAPE OF `0358020`, `5cfa88f`, `08dd625`, `1990365` AND
+        `6bcfb75`. The keys are all
+        present and a human reads them as trailers; the blank line puts the
+        first two OUTSIDE the last paragraph, and `git interpret-trailers
+        --parse` returns only what follows it. A declaration git cannot parse
+        is not machine-checkable, which is the whole design decision."""
+        r = self._refused(
+            "C5-7 the minted word\n\nA body.\n\n"
+            "Landing-Basis: founder 2026-09-13 · his word\n"
+            "Claude-Session: %s\n\n%s\n" % (SESSION_URL, ATTRIB))
+        self.assertIn("declares no basis", r.stderr)
+        self.assertIn("blank line", r.stderr)
+
+    def test_a_basis_that_is_NEITHER_FORM_is_REFUSED(self):
+        r = self._refused(_msg("C5-7", basis="because I decided to"))
+        self.assertIn("does not declare one basis this campaign can read", r.stderr)
+        # THE READER'S OWN WORDS, not a second copy of them in this script.
+        self.assertIn("it must begin `founder <YYYY-MM-DD>`", r.stderr)
+
+    def test_founder_WITHOUT_A_DATE_is_REFUSED(self):
+        """The date is what his word is checked against. `founder`
+        alone is a claim with nothing to retrieve."""
+        r = self._refused(_msg("C5-7", basis="founder · he said so"))
+        self.assertIn("does not declare one basis this campaign can read", r.stderr)
+        self.assertIn("it must begin `founder <YYYY-MM-DD>`", r.stderr)
+
+    def test_HIS_WORD_WITH_A_DATE_lands(self):
+        b = _bench(self)
+        b.msg.write_text(_msg("C5-7 the minted word",
+                              basis="founder 2026-09-13 · ruling 23"))
+        r = _land(b, held="A45_SHEET.md")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("basis declared: founder 2026-09-13", r.stdout)
+
+    def test_UNATTENDED_lands(self):
+        """Ruling 19 of 2026-09-13. The hand acting alone is a lawful basis;
+        it is not a lesser one, and this control does not rank them."""
+        b = _bench(self)
+        b.msg.write_text(_msg("C5-7 the minted word",
+                              basis="unattended · green oracle; checker signed"))
+        r = _land(b, held="A45_SHEET.md")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("basis declared: unattended", r.stdout)
+
+    def test_the_BASIS_IS_READ_BEFORE_THE_BRANCH_IS_NAMED(self):
+        """Ordering, asserted rather than read off the file: a message that
+        would ALSO fail the branch guard fails the basis guard first, so the
+        refusal a hand sees is the fundamental one."""
+        b = _bench(self)
+        b.msg.write_text("MAIN —\n")          # derives the trunk's own name
+        r = _land(b, held="A45_SHEET.md")
+        self.assertIn("declares no basis", r.stderr)
+        self.assertNotIn("the protected trunk", r.stderr)
+
+    def test_THE_COMMIT_CARRIES_THE_DECLARATION_AS_GIT_PARSES_IT(self):
+        """The end-to-end fact the checker in CI depends on: after a green
+        run, `git interpret-trailers --parse` on the COMMIT returns all three
+        keys. Measured at `main` = `92c19335` over the 740 commits reachable
+        there: 51 parse zero, 174 exactly one and 515 two or more, so the count
+        this landing changes is its own, not the repository's."""
+        b = _bench(self)
+        b.msg.write_text(_msg("C5-7 the minted word",
+                              basis="founder 2026-09-13 · ruling 23"))
+        self.assertEqual(0, _land(b, held="A45_SHEET.md").returncode)
+        body = b.git("log", "-1", "--format=%B")
+        parsed = subprocess.run(["git", "-C", str(b.repo), "interpret-trailers",
+                                 "--parse"], input=body, capture_output=True,
+                                text=True, env=b.env).stdout
+        keys = [ln.split(":", 1)[0].lower() for ln in parsed.splitlines() if ":" in ln]
+        self.assertIn("landing-basis", keys)
+        self.assertIn("claude-session", keys)
+        self.assertIn("co-authored-by", keys)
+        self.assertEqual(3, len(keys), "git parsed %r" % (keys,))
+
+
+# ── THERE IS ONE READER, AND THIS WITNESSES THE PROPERTY, NOT ITS INSTANCES ──
+#
+# Several readers of the declaration, each with its own idea of which instance
+# counted, disagree by construction: a shell glob in `scripts/land.sh` that knew
+# four spellings and no calendar would make one message "no basis at all" to the
+# control and his dated word to the checker, and an impossible day would walk
+# through §0a into the gate.
+#
+# Curing each difference as it is found is a race nobody wins — the next one is a
+# folded continuation, a CRLF, a trailing space, a look-alike in the key. What is
+# witnessed here is that THERE IS NOTHING LEFT TO DIFFER: for every hostile shape
+# below, the reader's verdict and §0a's verdict are IDENTICAL, and where both
+# accept, the VALUE is identical too. A row can be added to the table without a
+# new assertion being written.
+
+#: Each row: (name, the trailer block as the message carries it).
+#: Every shape driven against the two readers.
+HOSTILE = [
+    ("lawful founder",      "Landing-Basis: founder 2026-09-13 · his word"),
+    ("lawful unattended",   "Landing-Basis: unattended · ruling 19 of 2026-09-13"),
+    ("two, hand first",     "Landing-Basis: unattended · a\n"
+                            "Landing-Basis: founder 2026-09-13 · b"),
+    ("two, his first",      "Landing-Basis: founder 2026-09-13 · b\n"
+                            "Landing-Basis: unattended · a"),
+    ("three declarations",  "Landing-Basis: unattended · a\n"
+                            "Landing-Basis: unattended · b\n"
+                            "Landing-Basis: founder 2026-09-13 · c"),
+    ("upper-case key",      "LANDING-BASIS: founder 2026-09-13 · his word"),
+    ("mixed-case key",      "LaNdInG-bAsIs: founder 2026-09-13 · his word"),
+    ("lower-case key",      "landing-basis: founder 2026-09-13 · his word"),
+    ("folded continuation", "Landing-Basis: founder 2026-09-13 · his word\n"
+                            "  continued on a folded line"),
+    ("impossible date",     "Landing-Basis: founder 2026-99-99 · his word"),
+    ("february 30",         "Landing-Basis: founder 2026-02-30 · his word"),
+    ("not a leap year",     "Landing-Basis: founder 2026-02-29 · his word"),
+    ("founder banana",      "Landing-Basis: founder banana"),
+    ("undated founder",     "Landing-Basis: founder"),
+    ("trailing whitespace", "Landing-Basis: founder 2026-09-13 · his word   "),
+    ("no basis at all",     "Landing-Note: nothing to declare"),
+    ("blank line inside",   "Landing-Basis: founder 2026-09-13 · his word\n"),
+]
+
+
+def _hostile_message(block: str, crlf: bool = False) -> str:
+    """A message whose LAST PARAGRAPH is `block` plus the session and
+    attribution trailers. `blank line inside` is the one row that deliberately
+    breaks that: its own trailing newline pushes the rest out of git's block."""
+    body = ("a hostile shape\n\nA body paragraph, so the trailer block is its "
+            "own.\n\n%s\nClaude-Session: %s\n%s\n" % (block, SESSION_URL, ATTRIB))
+    return body.replace("\n", "\r\n") if crlf else body
+
+
+def _reader_says(repo: pathlib.Path, msg: pathlib.Path, env: dict):
+    """(accepted, value) from THE ONE READER."""
+    r = subprocess.run(["python3", str(repo / "evals" / "check_landing.py"),
+                        "--message", str(msg)],
+                       capture_output=True, text=True, cwd=str(repo), env=env)
+    return r.returncode == 0, r.stdout.strip()
+
+
+def _zero_a_says(b: "_Bench", msg: pathlib.Path):
+    """(accepted, value) from `scripts/land.sh` §0a, read off its own line."""
+    r = _land(b, held="A45_SHEET.md", msg=msg)
+    for line in r.stdout.splitlines():
+        if line.startswith("-- 0a · basis declared: "):
+            return True, line[len("-- 0a · basis declared: "):].strip()
+    return False, ""
+
+
+class ThereIsOneReader(unittest.TestCase):
+    """The property, over a table. Add a row, not an assertion."""
+
+    def test_the_reader_and_land_sh_agree_on_EVERY_hostile_shape(self):
+        b = _bench(self)
+        disagreed = []
+        for name, block in HOSTILE:
+            for crlf in (False, True):
+                m = b.root / ("hostile.txt")
+                m.write_bytes(_hostile_message(block, crlf).encode("utf-8"))
+                r_ok, r_val = _reader_says(b.repo, m, b.env)
+                l_ok, l_val = _zero_a_says(b, m)
+                label = "%s%s" % (name, " (CRLF)" if crlf else "")
+                if (r_ok, r_val) != (l_ok, l_val):
+                    disagreed.append("%-26s reader=(%s, %r)  land.sh=(%s, %r)"
+                                     % (label, r_ok, r_val, l_ok, l_val))
+        self.assertEqual([], disagreed,
+                         "the one-reader property is broken on %d row(s):\n%s"
+                         % (len(disagreed), "\n".join(disagreed)))
+
+    def test_the_table_exercises_BOTH_verdicts(self):
+        """CAN-IT-FAIL GUARD FOR THE TABLE ITSELF. A table every row of which
+        refuses would pass the agreement test with two readers that both always
+        say no, so the table must contain accepted rows and refused ones."""
+        b = _bench(self)
+        ok = ref = 0
+        for _, block in HOSTILE:
+            m = b.root / "t.txt"
+            m.write_text(_hostile_message(block), encoding="utf-8")
+            accepted, _ = _reader_says(b.repo, m, b.env)
+            ok += accepted
+            ref += not accepted
+        self.assertGreaterEqual(ok, 3, "fewer than three accepted rows — the table is one-sided")
+        self.assertGreaterEqual(ref, 6, "fewer than six refused rows — the table is one-sided")
+
+    def test_A_PRIVATE_GLOB_BREAKS_THE_AGREEMENT(self):
+        """CAN-IT-FAIL. Put a private glob into §0a — a copy of the
+        control that reads the field itself instead of calling the reader — and
+        the table must catch it. If this test ever passes with an empty
+        `disagreed`, the agreement test above has stopped being able to fail."""
+        b = _bench(self)
+        glob_sh = b.repo / "scripts" / "land_glob.sh"
+        src = (b.repo / "scripts" / "land.sh").read_text(encoding="utf-8")
+        # ANCHORED ON THE TWO STABLE MARKERS, not on the body between them,
+        # which is the part a cure moves. If either anchor ever goes missing
+        # this errors loudly rather than quietly testing nothing.
+        self.assertIn('READER="evals/check_landing.py"', src)
+        start = src.index('READER="evals/check_landing.py"')
+        end = src.index('say "-- 0a · basis declared: $DECL"')
+        # A private reader: four spellings of the key, a shape for the value.
+        old = (
+            'DECL=""\n'
+            'PARSED="$(git interpret-trailers --parse < "$MSGFILE" 2>/dev/null)" || PARSED=""\n'
+            'while IFS= read -r _line; do\n'
+            '  case "$_line" in\n'
+            '    [Ll]anding-[Bb]asis:*)\n'
+            '      [ -z "$DECL" ] || continue\n'
+            '      DECL="${_line#*:}"\n'
+            '      while [ "${DECL# }" != "$DECL" ]; do DECL="${DECL# }"; done ;;\n'
+            '  esac\n'
+            'done <<< "$PARSED"\n'
+            '[ -n "$DECL" ] || die "land: ✗ REFUSED — the message declares no basis."\n'
+            'case "$DECL" in\n'
+            '  founder\\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*) : ;;\n'
+            '  unattended|unattended\\ *) : ;;\n'
+            '  *) die "land: ✗ REFUSED — the declared basis is not one this control can read." ;;\n'
+            'esac\n')
+        glob_sh.write_text(src[:start] + old + src[end:], encoding="utf-8")
+
+        disagreed = []
+        for name, block in HOSTILE:
+            m = b.root / "cif.txt"
+            m.write_text(_hostile_message(block), encoding="utf-8")
+            r_ok, r_val = _reader_says(b.repo, m, b.env)
+            r = _land(b, held="A45_SHEET.md", msg=m, script="land_glob.sh")
+            l_ok, l_val = False, ""
+            for line in r.stdout.splitlines():
+                if line.startswith("-- 0a · basis declared: "):
+                    l_ok, l_val = True, line[len("-- 0a · basis declared: "):].strip()
+            if (r_ok, r_val) != (l_ok, l_val):
+                disagreed.append(name)
+        self.assertTrue(disagreed,
+                        "the private glob agreed with the reader on every row, "
+                        "so this table cannot detect a second parser at all")
+        for expected in ("upper-case key", "impossible date"):
+            self.assertIn(expected, disagreed)
+
+
+class TheReaderItselfIsMissing(unittest.TestCase):
+    """A condition the message's author cannot cause."""
+
+    def test_land_sh_RECORDS_a_could_not_run_and_REFUSES(self):
+        b = _bench(self)
+        (b.repo / "evals" / "check_landing.py").unlink()
+        r = _land(b, held="A45_SHEET.md")
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("COULD NOT RUN", r.stderr)
+        self.assertIn("evals/check_landing.py", r.stderr)
+        # It must NOT be written as an approval, and it must NOT stage.
+        self.assertNotIn("0a · basis declared", r.stdout)
+        self.assertNotIn("staged", r.stdout)
+
+    def test_the_SAME_message_lands_when_the_reader_is_there(self):
+        """CAN-IT-FAIL PAIR: identical message, identical tree, the reader
+        restored — §0a reads it and the control goes on."""
+        b = _bench(self)
+        r = _land(b, held="A45_SHEET.md")
+        self.assertIn("0a · basis declared: unattended", r.stdout)
+
+
+# ── §0a ACCEPTS TWO SHAPES AND CLASSIFIES EVERYTHING ELSE AS AN INABILITY ────
+#
+#   exit 0, exactly one non-empty line on stdout   -> the declaration
+#   exit 1, whose whole first line is the marker   -> the message was refused
+#   anything else                                  -> COULD NOT RUN
+#
+# The third arm is the complement of the first two, not a list of statuses: a
+# Python program exits 1 both when this reader refuses and when it dies.
+
+#: Readers that answer in neither accepted shape. Each is a whole program.
+STUB_READERS = [
+    ("traceback, exit 1",
+     'import sys\n'
+     'sys.stderr.write("Traceback (most recent call last):\\n  boom\\n")\n'
+     'sys.exit(1)\n'),
+    ("silent exit 1", 'import sys\nsys.exit(1)\n'),
+    ("exit 0, empty stdout", 'import sys\nsys.exit(0)\n'),
+    ("exit 0, two lines", 'print("founder 2026-09-13")\nprint("and another")\n'),
+    ("exit 2", 'import sys\nsys.stderr.write("something else\\n")\nsys.exit(2)\n'),
+    ("killed by a signal",
+     'import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n'),
+    ("marker on stdout, not stderr",
+     'print("check_landing --message: REFUSED")\nimport sys\nsys.exit(1)\n'),
+    ("marker not first on stderr",
+     'import sys\n'
+     'sys.stderr.write("noise\\ncheck_landing --message: REFUSED\\n")\n'
+     'sys.exit(1)\n'),
+]
+
+
+def _with_reader(b: "_Bench", source: str) -> None:
+    (b.repo / "evals").mkdir(parents=True, exist_ok=True)
+    (b.repo / "evals" / "check_landing.py").write_text(source, encoding="utf-8")
+
+
+class TheControlAcceptsTwoShapes(unittest.TestCase):
+
+    def test_EVERY_other_answer_is_COULD_NOT_RUN(self):
+        wrong = []
+        for name, source in STUB_READERS:
+            b = _bench(self)
+            _with_reader(b, source)
+            r = _land(b, held="A45_SHEET.md")
+            said = ("COULD NOT RUN" in r.stderr)
+            judged = ("REFUSED — the message" in r.stderr)
+            landed = ("0a · basis declared" in r.stdout)
+            if not said or judged or landed:
+                wrong.append("%-28s could_not_run=%s judged=%s landed=%s"
+                             % (name, said, judged, landed))
+            self.assertEqual(1, r.returncode, name)
+        self.assertEqual([], wrong, "\n".join(wrong))
+
+    def test_THE_MARKER_IS_ONE_STRING(self):
+        """The control's copy against the reader's constant. If either moves
+        alone, exit 1 stops being readable as a refusal."""
+        control = (REPO / "scripts" / "land.sh").read_text(encoding="utf-8")
+        checker = CHECKER.read_text(encoding="utf-8")
+        ns = {}
+        for line in checker.splitlines():
+            if line.startswith("MESSAGE_REFUSAL_MARKER"):
+                exec(line, ns)                                  # noqa: S102
+        self.assertIn("MESSAGE_REFUSAL_MARKER", ns,
+                      "the reader no longer defines the marker")
+        self.assertIn('READER_REFUSED="%s"' % ns["MESSAGE_REFUSAL_MARKER"], control)
+
+    def test_the_REAL_reader_gives_a_NAMED_line_on_every_bad_input(self):
+        """Never a traceback, and the right band: a message the reader cannot
+        read at all is an inability, not a verdict on a declaration."""
+        b = _bench(self)
+        bad = b.root / "bad.txt"
+        bad.write_bytes(b"s \xc3(\n\nb.\n\nLanding-Basis: founder 2026-09-13\n"
+                        b"Claude-Session: x\nCo-Authored-By: y\n")
+        adir = b.root / "adir"; adir.mkdir()
+        cases = [
+            ("invalid UTF-8 byte", bad, 0),
+            ("a missing file", b.root / "nope.txt", 3),
+            ("a directory", adir, 3),
+        ]
+        for name, path, want in cases:
+            r = subprocess.run(
+                ["python3", str(b.repo / "evals" / "check_landing.py"),
+                 "--message", str(path)],
+                capture_output=True, text=True, cwd=str(b.repo), env=b.env)
+            self.assertEqual(want, r.returncode, "%s: %s%s" % (name, r.stdout, r.stderr))
+            self.assertNotIn("Traceback", r.stderr, name)
+            if want != 0:
+                self.assertTrue(r.stderr.startswith("check_landing --message:"), name)
+                self.assertNotIn(MARKER_FOR_TESTS, r.stderr.splitlines()[0], name)
+
+    def test_an_UNREADABLE_file_is_an_inability_not_a_refusal(self):
+        b = _bench(self)
+        locked = b.root / "locked.txt"
+        locked.write_text("x\n", encoding="utf-8")
+        locked.chmod(0o000)
+        self.addCleanup(locked.chmod, 0o600)
+        if os.geteuid() == 0:
+            self.skipTest("root reads anything; this witness needs a real refusal")
+        r = subprocess.run(
+            ["python3", str(b.repo / "evals" / "check_landing.py"),
+             "--message", str(locked)],
+            capture_output=True, text=True, cwd=str(b.repo), env=b.env)
+        self.assertEqual(3, r.returncode, r.stdout + r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_a_CLASSIFICATION_THAT_IGNORES_STDERR_FAILS_THIS_TABLE(self):
+        """CAN-IT-FAIL. A control that accepted exit 1 as a refusal without
+        looking at stderr, and enumerated the inabilities, passes messages this
+        table refuses. Put that shape into the copy and the table must go red."""
+        b = _bench(self)
+        src = (b.repo / "scripts" / "land.sh").read_text(encoding="utf-8")
+        # Anchored on `_0A_ERR=` and the `say` line either side, not on the
+        # body between them, which is the part a cure moves; the `assertIn`
+        # below is a separate guard that the marker constant is still there.
+        self.assertIn('READER_REFUSED=', src)
+        start = src.index('_0A_ERR=')
+        end = src.index('say "-- 0a · basis declared: $DECL"')
+        old = ('DECL=""\n'
+               '_RC=0\n'
+               'DECL="$(python3 "$READER" --message "$MSGFILE" 2>&1)" || _RC=$?\n'
+               '[ "$_RC" -le 1 ] || die "land: ⚠ COULD NOT RUN — exited $_RC"\n'
+               'if [ "$_RC" = 1 ]; then\n'
+               '  die "land: ✗ REFUSED — the message does not declare one basis."\n'
+               'fi\n')
+        (b.repo / "scripts" / "land_ignores_stderr.sh").write_text(
+            src[:start] + old + src[end:], encoding="utf-8")
+        mis = []
+        for name, source in STUB_READERS:
+            _with_reader(b, source)
+            r = _land(b, held="A45_SHEET.md", script="land_ignores_stderr.sh")
+            if "REFUSED — the message" in r.stderr:
+                mis.append(name)
+        self.assertTrue(mis, "the old classification passed every stub, so this "
+                             "table cannot detect it")
+        for expected in ("traceback, exit 1", "silent exit 1"):
+            self.assertIn(expected, mis)
 
 
 if __name__ == "__main__":
