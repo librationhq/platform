@@ -70,9 +70,11 @@ async function at(path: string) {
 function mockConsole({
   posture,
   session = OPERATOR as Record<string, unknown> | null,
+  whoami,
 }: {
   posture: unknown
   session?: Record<string, unknown> | null
+  whoami?: () => Promise<Response>
 }) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     const url =
@@ -82,6 +84,7 @@ function mockConsole({
           ? input.href
           : input.url
     if (url.includes('/session/whoami')) {
+      if (whoami) return whoami()
       return Promise.resolve(
         session ? jsonResponse(session) : jsonResponse({ detail: 'no' }, 401),
       )
@@ -892,4 +895,56 @@ describe('axe — the freeze switch', () => {
     const result = await axe.run(container, { resultTypes: ['violations'] })
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
+})
+
+// D10 product cure: successful HTTP is not proof of a valid operator seat.
+// These use the production router and preserve 401 as a separate positive
+// signed-out case in the masthead tests above.
+describe('D10 — malformed seat reads remain unavailable', () => {
+  const invalid: [string, unknown][] = [
+    ['null', null], ['empty object', {}], ['array', []],
+    ['text', 'not a seat'], ['false', false], ['zero', 0],
+    ...['operator_id', 'handle', 'display_name', 'tenant_id', 'seat'].flatMap(
+      (key): [string, unknown][] => [
+        [`missing ${key}`, Object.fromEntries(Object.entries(OPERATOR).filter(([name]) => name !== key))],
+        [`non-string ${key}`, { ...OPERATOR, [key]: 17 }],
+        [`invisible ${key}`, { ...OPERATOR, [key]: '\u200b' }],
+      ],
+    ),
+  ]
+  it.each(invalid)('does not turn 200/%s into signed out or authenticated', async (_name, body) => {
+    mockConsole({ posture: { sends_open: true, thrown_by: null, reason: null },
+      whoami: () => Promise.resolve(jsonResponse(body)) })
+    const { container } = await at('/console')
+    await waitFor(() => expect(container.querySelector('.console .mast .meta')?.textContent)
+      .toBe('the seat could not be read'))
+    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+    expect(container.querySelector('.console .mast .meta')?.textContent).not.toBe(OPERATOR.seat)
+  })
+  it.each([
+    ['server error', () => Promise.resolve(jsonResponse({}, 503))],
+    ['invalid JSON', () => Promise.resolve(new Response('{', { status: 200 }))],
+    ['network failure', () => Promise.reject(new TypeError('fictional unavailable transport'))],
+  ] as const)('preserves unavailable on %s', async (_name, whoami) => {
+    mockConsole({ posture: { sends_open: true, thrown_by: null, reason: null }, whoami })
+    const { container } = await at('/console')
+    await waitFor(() => expect(container.querySelector('.console .mast .meta')?.textContent)
+      .toBe('the seat could not be read'))
+    expect(screen.queryByRole('region', { name: 'Operator sign-in' })).toBeNull()
+  })
+})
+
+describe('D10 — outcome-limited switch error', () => {
+  it('does not claim refusal from a 503 response without detail', async () => {
+    const { container, calls } = await withFreeze({ answer: [{}, 503] })
+    const btn = uncover(container)
+    fireEvent.change(container.querySelector('.reasonin')!,
+      { target: { value: 'fictional rehearsal stop' } })
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(container.querySelector('.freezebox .refused')?.textContent)
+      .toBe('The switch returned an error response (503).'),
+      { timeout: FREEZE_HOLD_MS * 3 })
+    expect(sendsValue()?.textContent).toBe('open') // unchanged last-known read
+    expect(throws(calls)).toHaveLength(1) // no automatic retry
+  }, 20000)
 })
