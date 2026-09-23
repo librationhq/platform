@@ -278,3 +278,27 @@ mechanical depends on them.
 
 **How to undo it.** He rules that a banner carries the diff and its pointers only; the
 provenance paragraph then lives in the log entry and the commit message alone.
+
+---
+
+## PR-9 · A third refusal that collides with a ruling holds behind the landing that cures the collision — 2026-09-19
+
+**The question.** Ruling 50 parks a landing behind the ceremony amendment at its third
+refusal and owes him a page only when a refusal collides with a ruling; doctrine-min's
+third refusal (R11 banner, R12 banner, #172) collides with rulings 12 and 13 because the
+refusing door's charter predates them, and the landing that replaces that charter is
+restraint, not the amendment.
+
+**What the hand assumed.** Doctrine-min holds behind RESTRAINT and returns unchanged in
+substance after it merges; no page, because no act of his resolves it that he does not
+already owe (restraint's merge).
+
+**Its reasoning.** The park's purpose is to stop hand-patched resends until the generator
+exists; doctrine-min's texts are already generated from one source and were not the
+ground; parking it behind the amendment would leave `AGENTS.md` teaching the retired rule
+through two more landings for no gain.
+
+**The reversal cost.** None on `main`; he can order it parked behind the amendment at any
+time.
+
+**How to undo it.** Do not re-gate doctrine-min until the amendment has merged.

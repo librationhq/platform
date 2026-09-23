@@ -1188,3 +1188,41 @@ you are writing a plan, and a plan does not go in this file.
 
 - **recorded, not applied** Recorded and not applied, per §4.8b: `BASIS_EPOCH_COMMIT` is
   not re-pinned forward. Re-pinning widens an exemption, and that is his act.
+
+---
+
+## 2026-09-24T03:19:43+0530 · claude-code · landing
+
+- **commit** `187deac` on `main`, tree clean when this landing opened.
+
+- **what changed** `exchange/RULINGS_2026-09-23.md` is added: his rulings 53 to 62, each
+  with the question put to him, the option he selected and the options he did not.
+  Presumed ruling PR-9, dated 2026-09-19, is appended to `exchange/PRESUMED_RULINGS.md`,
+  which loses no line. Nothing else moves but this landing's banner in `fix_plan.md` and
+  its entry in `session/HANDOFF_LOG.md`.
+
+- **basis** The basis is rulings 19, 27 and 33 of 2026-09-13 in
+  `exchange/STANDING_AUTHORITY.md`: the authority to land, the merge, and the ledger PR-9
+  is appended to under ruling 33. Beside them is presumed ruling PR-2 of
+  `exchange/PRESUMED_RULINGS.md`, that a rulings record lands by the hand's ceremony. Both
+  files are at base `187deac`. Under rule 36 it rests on none of rulings 53 to 62, which
+  it only records. PR-9 declined a page that ruling 50 of 2026-09-15 owes when a refusal
+  collides with a ruling, so it is his to confirm or overturn.
+
+- **not established** NOT ESTABLISHED from this repository: that he gave these rulings, or
+  the one-time permission the file records with them, which nothing at the base records
+  and whose session transcript is outside it; PR-9's account of doctrine-min's refusals,
+  whose door reports this repository does not carry; and the model and effort that served
+  this landing's maker — Claude Opus 5.5 at maximum effort was requested, and neither was
+  measured.
+
+- **not applied** Under §4.8b of `exchange/THE_HANDOFF.md`, lesser findings of its banner
+  door are not applied, as wording points that change no ruling's text: that pull request
+  172's review, the third refusal PR-9 names, is retrievable with `gh api`; that the
+  evidence-landing ruling this landing records displaces PR-6 only for reports whose
+  judged bytes never landed; that the 2026-09-15 record's closing section files checker
+  merges under ruling 20; that VERIFICATION's trailer reading holds on `main` only after a
+  `--rebase` merge; and that PR-9's question field states no question.
+
+- **reports** Those of its door reports that ruling 18 of 2026-09-12 lands go to the
+  evidence landing that follows, under PR-6 of `exchange/PRESUMED_RULINGS.md`.
