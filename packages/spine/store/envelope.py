@@ -12,6 +12,8 @@
 import hashlib
 import secrets
 
+from packages.spine.tenancy import assert_session_tenant
+
 
 def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
                     data_class: str, card_id: str) -> tuple[str, bytes]:
@@ -63,44 +65,125 @@ _CONTENT_OF_CLASS = {
         "WHERE tenant_id = %s AND card_id = %s "
         "AND (reporter_ref = %s "
         "     OR (%s = 'anonymous' AND reporter_ref IS NULL))"),
+    # §5.0's W5-1: "a model's paraphrase is new bytes." Until 0124 those
+    # bytes landed in `spine.ai_runs.output` — immutable at rest (0007
+    # R4), so a shred could not reach them, and a door watched a member's
+    # erasure report SUCCESS while the paraphrase sat there permanently.
+    # 0124's `spine.ai_prose` is the shreddable home; its `person_ref` is
+    # `spine.reports.reporter_ref` VERBATIM and nullable like its source,
+    # so the sentinel branch below is the SAME rule as the one above and
+    # not a second one that could drift from it.
+    "ai_prose": (
+        "UPDATE spine.ai_prose SET prose = '{}'::jsonb "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "AND (person_ref = %s "
+        "     OR (%s = 'anonymous' AND person_ref IS NULL))"),
 }
 
 
 def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
-    """Destroy the envelope's key material AND the content it covers.
+    """Destroy the key material of this person's SLICE, and its content.
 
     Content gone, proof intact (E10.3): the sealed chain keeps its
     salted commitments — verifiable forever — while the salt and the
     plaintext both cease to exist. The `retention.shredded` SEAL and the
     effective-clock lawfulness checks land at the retention slice; this
     is the destruction primitive only.
+
+    **THE SLICE, NOT THE ONE ENVELOPE — AND THAT IS WHAT MAKES ONE ACT
+    ERASE THE PARAPHRASE WITH THE WORDS IT PARAPHRASED.** The registry is
+    "per person × class × card" (D-022), but a member's erasure is about
+    the PERSON's content on the card, never about one CLASS of it. While
+    `report_content` was the only class the difference was invisible;
+    0124 adds `ai_prose`, and had this function kept shredding the single
+    envelope it was handed, erasing a report would have left the model's
+    retelling of that report untouched — the P0 again, one degree turned,
+    and resting on every future caller remembering a second call. So the
+    whole (tenant × person_ref × card_id) slice is resolved here, each
+    envelope is erased through its OWN registered scrub, and every one of
+    them is marked shredded.
+
+    The two refusals are unchanged in rule and now reach further: a class
+    in the slice with no registered content location, and a scrub that
+    erased nothing, each RAISE. If the whole slice cannot be erased, no
+    shred is reported — a partial erasure announced as a complete one is
+    the harm this primitive exists to prevent.
     """
     with conn.transaction():
         with conn.cursor() as cur:
+            # `assert_session_tenant`, the COMPARING half, because this
+            # seam CARRIES the tenant: the caller hands `tenant_id` in
+            # and every statement below scopes by that parameter. The
+            # slice read is NEW here — 0124 turned one envelope's
+            # `fetchone` into a `fetchall` over the person's whole slice
+            # — and on a BYPASSING connection that read resolves against
+            # whatever campus it was handed, which this primitive then
+            # DESTROYS. `session_tenant`, the sourcing half, would SOURCE
+            # a campus instead of checking the one the caller named: the
+            # wrong half for a destructive seam.
+            assert_session_tenant(cur, tenant_id)
             cur.execute(
-                "SELECT person_ref, data_class, card_id "
-                "FROM spine.dek_registry "
+                "SELECT person_ref, card_id FROM spine.dek_registry "
                 "WHERE tenant_id = %s AND dek_id = %s FOR UPDATE",
                 (tenant_id, dek_id))
             row = cur.fetchone()
             if row is None:
                 raise ValueError(f"no envelope {dek_id!r} in this tenant")
-            person_ref, data_class, card_id = row
-            scrub = _CONTENT_OF_CLASS.get(data_class)
-            if scrub is None:
-                raise ValueError(
-                    f"data class {data_class!r} has no registered content "
-                    "location — refusing to claim a shred it cannot make")
-            cur.execute(scrub, (tenant_id, card_id, person_ref, person_ref))
-            if cur.rowcount == 0:
-                # The same rule one step further: refuse rather than
-                # report a shred that erased nothing. A silent no-op here
-                # is indistinguishable from erasure to every caller.
-                raise ValueError(
-                    f"shred erased no content for envelope {dek_id!r} "
-                    f"(class {data_class!r}) — refusing to report a shred "
-                    "that did not happen")
+            person_ref, card_id = row
+            # `IS NOT DISTINCT FROM` for the card, as `ensure_envelope`
+            # has always used: S7-1's card-less slice (an un-anchored
+            # appeal) is architecture-real and `= NULL` would match none
+            # of it. Ordered so a failure is reproducible rather than
+            # whichever class the planner reached first.
+            #
+            # **AND THAT IS TRUE OF THIS QUERY ONLY — SAID HERE BECAUSE A
+            # READER WOULD OTHERWISE TAKE IT FOR THE WHOLE FUNCTION.**
+            # The SCRUBS this loop then runs both match the card with a
+            # plain `card_id = %s` (see `_CONTENT_OF_CLASS` above), which
+            # is never true of NULL. So a card-less slice is RESOLVED
+            # here and then REFUSED below at the rowcount: it erases
+            # nothing and raises, rather than reporting a shred it did
+            # not make. `report_content`'s `=` is byte-identical at
+            # `eb18e29` — this landing did not cause it and does not cure
+            # it — and `ai_prose`'s is NEW HERE, written to that same
+            # shape on purpose so the two stay ONE rule rather than two
+            # that can drift; saying "both are pre-existing" would be
+            # true of one of them. It fails in the safe direction, and no
+            # path reaches it today, because both registry writers pass a
+            # real card (`intake.py`'s `report_content`, `runs.py`'s
+            # `ai_prose`) and `spine.ai_prose.card_id` is NOT NULL by
+            # 0124. The card-less scrub is DEFERRED, not built — and
+            # deferred is the word, because NO DOCKET ROW EXISTS FOR IT:
+            # the deferral is disclosed in this landing's banner, land
+            # message and handoff entry. Moving these statements to
+            # `IS NOT DISTINCT FROM` is a behaviour change to a
+            # destructive primitive and is the founder's to rule.
+            cur.execute(
+                "SELECT dek_id, data_class FROM spine.dek_registry "
+                "WHERE tenant_id = %s AND person_ref = %s "
+                "AND card_id IS NOT DISTINCT FROM %s "
+                "ORDER BY data_class FOR UPDATE",
+                (tenant_id, person_ref, card_id))
+            slice_ = cur.fetchall()
+            for envelope_id, data_class in slice_:
+                scrub = _CONTENT_OF_CLASS.get(data_class)
+                if scrub is None:
+                    raise ValueError(
+                        f"data class {data_class!r} has no registered content "
+                        "location — refusing to claim a shred it cannot make")
+                cur.execute(scrub,
+                            (tenant_id, card_id, person_ref, person_ref))
+                if cur.rowcount == 0:
+                    # The same rule one step further: refuse rather than
+                    # report a shred that erased nothing. A silent no-op
+                    # here is indistinguishable from erasure to every
+                    # caller.
+                    raise ValueError(
+                        f"shred erased no content for envelope "
+                        f"{envelope_id!r} (class {data_class!r}) — refusing "
+                        "to report a shred that did not happen")
             cur.execute(
                 "UPDATE spine.dek_registry SET wrapped_dek = %s, "
-                "shredded_at = now() WHERE tenant_id = %s AND dek_id = %s",
-                (b"", tenant_id, dek_id))
+                "shredded_at = now() "
+                "WHERE tenant_id = %s AND dek_id = ANY(%s::uuid[])",
+                (b"", tenant_id, [str(e) for e, _ in slice_]))

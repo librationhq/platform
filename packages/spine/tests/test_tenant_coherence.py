@@ -282,9 +282,21 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 33,
-            f"the governed foreign-key count moved to {governed} (32 → 33 "
-            "on 2026-08-28: 0120's pages→cards edge, composite (tenant_id, "
+            governed, 35,
+            f"the governed foreign-key count moved to {governed} (33 → 35 "
+            "on 2026-09-15: 0124's `spine.ai_prose` added TWO tenancy-carrying "
+            "edges — composite (tenant_id, card_id) into `spine.cards`, the "
+            "ANCESTOR report's card rather than the run's, and composite "
+            "(tenant_id, run_id) into `spine.ai_runs`, the run whose paraphrase "
+            "the row holds. The second is composite BECAUSE THIS FILE REFUSED "
+            "IT SINGLE-COLUMN: 0124 first shipped `run_id uuid PRIMARY KEY "
+            "REFERENCES spine.ai_runs (run_id)` — the exact shape 0004 was "
+            "written to destroy — and no derived test set reached this census, "
+            "so the whole oracle is what caught it. The cure is in the "
+            "migration, not in this number: `ai_runs_tenant_run_key UNIQUE "
+            "(tenant_id, run_id)` is added for the composite edge to resolve "
+            "against, and `run_id` stays the primary key. Was 33 since "
+            "2026-08-28: 0120's pages→cards edge, composite (tenant_id, "
             "card_id) per the law — the page lane's tenancy-carrying FK; an "
             "escalation-task page seals beside its card, a fold-quarantine "
             "page carries NULL and the composite edge ignores it. Was "
@@ -350,9 +362,17 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 336,
+            len(triggers), 348,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(324 → 336 on 2026-08-28: 0120's page lane added THREE FKs ×4 "
+            "(336 → 348 on 2026-09-15: 0124's `spine.ai_prose` added THREE "
+            "FKs ×4 — tenant_id→tenants, the composite (tenant_id, card_id)"
+            "→cards, and the composite (tenant_id, run_id)→ai_runs, each RI "
+            "ENABLE ALWAYS like all. The third is composite because "
+            "`test_EVERY_FK_INTO_A_TENANT_SCOPED_TABLE_CARRIES_TENANCY` above "
+            "refused the single-column edge 0124 first shipped, and the "
+            "migration carries the matching parent key it resolves against. "
+            "Was 336 since "
+            "2026-08-28: 0120's page lane added THREE FKs ×4 "
             "— oncall_contacts→tenants, pages→tenants, and the composite "
             "pages→(tenant,card)s governed edge, each RI ENABLE ALWAYS "
             "like all. Before: "
