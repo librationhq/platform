@@ -742,6 +742,95 @@ class RouteSealAndStateTest(unittest.TestCase):
         self.assertEqual(_literal("manual_route"), "route.resolved")
         self.assertEqual(_literal("routing_exception"), "route.exception")
 
+    # ── F-010 (A) · THE ROUTING SEAL CARRIES WHAT IT ROUTED ON ───────────
+    def test_ALL_THREE_branches_SEAL_the_leaf_and_the_run_OVERRIDE_NEITHER(
+            self):
+        """**F-010 (A), the founder's ruling of 2026-09-02: routing seals
+        the leaf.** All THREE of this act's sealing branches carry it,
+        because the leaf is a fact of the ROUTING ACT and not of its
+        outcome: a card that excepted was still routed on a leaf, and a
+        record that forgets which one cannot be repaired.
+
+        The run reference rides beside it (his ruling 22 the same day —
+        *"the routing seal also carries the run's reference so a backfill
+        is provable"*), and the two absences below are as load-bearing as
+        the presences: `override` seals NEITHER, because an operator
+        naming an OWNER has not named a CLASS; and a caller that carries
+        no run seals a NULL rather than a guess, the discipline
+        `ai_runs.provider` already has."""
+        run = "3f6c1e28-0000-4000-8000-0000000000aa"
+
+        # (1) the Assignment branch → route.resolved
+        won = self._triaged_card()
+        out = route_card(self.conn, tenant_id=T1, card_id=won,
+                         issue_class="access.entrance",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours", now=NOW,
+                         issue_class_run=run)
+        self.assertIsInstance(out, Assignment)
+        lit, payload = self._events(won)[0]
+        self.assertEqual(lit, "route.resolved")
+        self.assertEqual(payload["issue_class"], "access.entrance")
+        self.assertEqual(payload["issue_class_run"], run)
+
+        # (2) the ELEVATED refusal branch → route.exception
+        shielded = self._triaged_card()
+        self._elevate(shielded)
+        route_card(self.conn, tenant_id=T1, card_id=shielded,
+                   issue_class="access.entrance",
+                   entities=["asset-opener-aspen-w"], urgency="urgent",
+                   calendar_window="business_hours", now=NOW,
+                   issue_class_run=run)
+        lit, payload = self._events(shielded)[0]
+        self.assertEqual(lit, "route.exception")
+        self.assertEqual(payload["issue_class"], "access.entrance",
+                         "the elevated refusal forgot the leaf it refused "
+                         "ON — the card was still routed on one")
+        self.assertEqual(payload["issue_class_run"], run)
+
+        # (3) the unresolved branch → route.exception
+        lost = self._triaged_card()
+        out = route_card(self.conn, tenant_id=T1, card_id=lost,
+                         issue_class="condition.security_hardware",
+                         entities=["asset-opener-aspen-w"], urgency="urgent",
+                         calendar_window="business_hours", now=NOW,
+                         issue_class_run=run)
+        self.assertIsInstance(out, RoutingException)
+        lit, payload = self._events(lost)[0]
+        self.assertEqual(lit, "route.exception")
+        self.assertEqual(payload["issue_class"],
+                         "condition.security_hardware")
+        self.assertEqual(payload["issue_class_run"], run)
+
+        # (4) §5.2's OVERRIDE seals NEITHER — and it seals the SAME
+        #     literal a success does, which is why every reader of these
+        #     payloads must select on the KEY and never on the literal.
+        override(self.conn, tenant_id=T1, card_id=lost,
+                 owner_ref="seat-locksmith-day", actor_ref="dean-rivera",
+                 reason="placed by hand after the machine excepted")
+        lit, payload = self._events(lost)[-1]
+        self.assertEqual(lit, "route.resolved")
+        self.assertNotIn("issue_class", payload,
+                         "an operator naming an OWNER sealed an issue "
+                         "CLASS the human never gave")
+        self.assertNotIn("issue_class_run", payload)
+
+        # (5) THE LEGACY SHAPE: no run named → a NULL, never a guess.
+        #     `worker.py::_route_ratified` routes on a leaf a NAMED HUMAN
+        #     ratified; there is no run to name and the record says so.
+        plain = self._triaged_card()
+        route_card(self.conn, tenant_id=T1, card_id=plain,
+                   issue_class="access.entrance",
+                   entities=["asset-opener-aspen-w"], urgency="urgent",
+                   calendar_window="business_hours", now=NOW)
+        lit, payload = self._events(plain)[0]
+        self.assertIn("issue_class_run", payload,
+                      "the key must be PRESENT and null — an absent key "
+                      "cannot be told from a pre-arc seal")
+        self.assertIsNone(payload["issue_class_run"])
+        self.assertEqual(payload["issue_class"], "access.entrance",
+                         "the leaf is sealed whoever chose it")
+
 
 if __name__ == "__main__":
     unittest.main()

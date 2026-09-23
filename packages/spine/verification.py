@@ -84,7 +84,7 @@ OFF THE CHAIN, by `worker.py::_ratified_claims`'s rule — the newest
 `claim.ratified`/`claim.reratified` wins — from `event_staging`, arc 3b's
 reasoning: the fold marks staged rows `folded` and never removes them,
 so staging is the one store the seal is guaranteed to be in NOW, before
-or after a fold. **A card with no ratification on its chain is refused
+or after a fold. ~~**A card with no ratification on its chain is refused
 the same way.** That is a real residue, named: the machine-confident path
 (`walk.py`) routes with U2's leaf and seals it nowhere on the card's
 chain (`understand.pipeline_completed` carries `steps_degraded` and
@@ -92,7 +92,45 @@ chain (`understand.pipeline_completed` carries `steps_degraded` and
 human ratifies its leaf — and `ratify` admits only `triage_review` and
 `triaged`. Since D-137's two-phase landing very nearly every production
 card is operator-ratified, so the residue is narrow; it is the founder's
-to widen, not this act's to guess past by reading `ai_runs`.
+to widen, not this act's to guess past by reading `ai_runs`.~~
+**— RULED 2026-09-02, F-010 (A), and the words above are kept because
+they are the reasoning that raised the fork.** The last sentence asked
+the founder to widen this, and he did: *"routing seals the leaf."*
+`route/apply.py::route_card` now seals the `issue_class` it routed on
+into `route.resolved`/`route.exception`, so the leaf is on the card's
+chain where a card reader can see it, and the clause *"seals it nowhere
+on the card's chain"* is false at this tip. **THE MAKER'S HEDGE ON
+REACH IS CARRIED VERBATIM AND IS STILL UNMEASURED** — *"Since D-137's
+two-phase landing very nearly every production card is operator-
+ratified, so the residue is narrow; it is the founder's to widen, not
+this act's to guess past by reading `ai_runs`"* — the #91 records door
+of 2026-09-02 could not re-derive *"very nearly every"*: no production
+ratio exists in the repo, and none exists at this tip either. The
+ruling did not depend on the ratio.
+
+**THE READ ORDER, AND A RATIFICATION ALWAYS WINS.** Newest
+`claim.ratified`/`claim.reratified` first; only when the card carries
+none does this act fall back to the newest ROUTING seal that carries an
+`issue_class`, and `verification.class_selected` records which it was in
+`leaf_source` (`"ratified"` | `"machine"`). The order is the whole
+ruling: a human's verdict is never overridden by the machine's, whatever
+their order in time — a card routed by the machine and ratified
+afterwards attests on the ratification, and so does one ratified first
+and routed after. The fallback selects on the PRESENCE OF THE KEY, not
+on the literal: `manual_route` (§5.2's override) refines to
+`route.resolved` too and seals NO leaf, so an excepted-then-overridden
+card has a newer leafless `route.resolved` standing in front of the
+`route.exception` that holds its leaf.
+
+**AND A CARD WITH NEITHER IS STILL REFUSED — his ruling, same day.**
+A card routed BEFORE the leaf was sealed carries the leaf only in
+`ai_runs`, and this act does not read that table: the founder ruled the
+residue the same day he ruled (A) — neither a backfill from `ai_runs`
+nor a human door is built now (*"a set the loop cannot count from the
+repo"*), the run reference sealed beside the leaf is what makes a
+future backfill provable, and if such a card ever appears the backfill
+is the cure, as its own doored arc. The refusal below names that gap and
+names the remedy as his.
 
 **AN IN-FLIGHT NOTICE DOES NOT BLOCK THIS EDGE.** §5.9's hold — *an
 in-flight notice blocks `closed_unverified`* — sits on that terminal and
@@ -116,13 +154,25 @@ from __future__ import annotations
 import json
 
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import commit_action
+from packages.spine.route.apply import _literal, commit_action
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 
 #: The floor class, as 0005's CHECK spells it. The only class this act
 #: can select — the person-facing two are the sends' (arcs 4b/4c).
 FLOOR_CLASS = "operator_attestation"
+
+#: The literals a ROUTING ACT seals, F-010 (A)'s fallback source — READ
+#: FROM THE STATESPEC'S `REFINEMENT`, never retyped here, so a release
+#: that renames either word moves this act with no edit (the same
+#: discipline the reason codes get from `verification_params`, one layer
+#: down: this module restates no vocabulary it can read).
+#: `manual_route` refines to `route.resolved` as well and is deliberately
+#: NOT a third entry — it would be the same string, and it is the KEY's
+#: presence, not the literal, that tells a routed leaf from an override
+#: that never named one.
+ROUTING_LITERALS: tuple[str, ...] = (
+    _literal("routing_success"), _literal("routing_exception"))
 
 
 def attest_verification(conn, *, tenant_id: str, card_id: str,
@@ -135,8 +185,9 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     Raises `LookupError` when no such card is readable in this tenant (the
     acting route answers its flat 404), `ValueError` for every refusal
     with its own sentence: a blank name or evidence; a card not at
-    `('active', 'work_done')`; a reason code outside the six rows; no
-    ratified leaf, or a leaf the map has no row for (`unknown`); a
+    `('active', 'work_done')`; a reason code outside the six rows; ~~no
+    ratified leaf~~ — AMENDED for F-010 (A) — no leaf AT ALL, neither
+    ratified nor routed, or a leaf the map has no row for (`unknown`); a
     weakening with no override reason, or an override reason where the
     map's class is already the floor.
     """
@@ -198,13 +249,51 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                 "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
                 (tenant_id, card_id, list(RATIFICATION_LITERALS)))
             found = cur.fetchone()
+            # **A RATIFICATION ALWAYS WINS — F-010 (A), and the ORDER OF
+            # THESE TWO READS IS THE RULING.** The fallback is reached
+            # only when the first read came back empty, so no ordering by
+            # time, no `created_at` comparison and no "newest of both"
+            # can put a machine's leaf over a human's: the human's read
+            # runs first and returns, or it found nothing at all.
+            leaf_source = "ratified"
+            if found is None or not found[0]:
+                # **ON THE KEY, NOT ON THE LITERAL.** `manual_route`
+                # (§5.2's override) refines to `route.resolved` — the
+                # same word `routing_success` seals — and seals no leaf,
+                # because an operator naming an OWNER has not named a
+                # CLASS. Selecting the newest row of these two literals
+                # would find that leafless payload on every
+                # excepted-then-overridden card and refuse a card whose
+                # leaf is sealed one row behind it. `->> IS NOT NULL`
+                # rather than `payload ? 'issue_class'` on purpose: a key
+                # sealed with a JSON null is not a leaf either, and the
+                # two spellings disagree on exactly that row.
+                cur.execute(
+                    "SELECT payload->>'issue_class' FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND literal = ANY(%s) "
+                    "AND payload->>'issue_class' IS NOT NULL "
+                    "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
+                    (tenant_id, card_id, list(ROUTING_LITERALS)))
+                found = cur.fetchone()
+                leaf_source = "machine"
             if found is None or not found[0]:
                 raise ValueError(
-                    "this card carries no ratified issue class on its chain, "
-                    "and a verification class is per issue type (§5.4): the "
-                    "machine-confident path seals U2's leaf nowhere a card "
-                    "reader can see, so a named human ratifies the leaf "
-                    "first — this act will not guess one")
+                    "this card carries neither a ratified issue class nor a "
+                    "routed one on its chain, and a verification class is "
+                    "per issue type (§5.4): it was routed before routing "
+                    "sealed the leaf it routed on (F-010 (A), 2026-09-02), "
+                    "so the only record of the class it was routed on is in "
+                    "`ai_runs` — and this act does not read that table or "
+                    "guess a leaf. THE REMEDY IS THE FOUNDER'S, and he "
+                    "ruled it the same day he ruled the seal: neither a "
+                    "backfill from `ai_runs` nor a human door is built now, "
+                    "and if such a card appears the backfill is the cure, "
+                    "as its own doored arc. A named human re-ratifying this "
+                    "card's leaf is not that cure and `ratify` would refuse "
+                    "it here anyway — §5.9 admits ratification from "
+                    "`triage_review` and `triaged`, and this card is "
+                    "`active`")
             leaf = found[0]
             cur.execute(
                 "SELECT default_class FROM spine.verification_map WHERE "
@@ -222,6 +311,15 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             payload = {
                 "class": FLOOR_CLASS,
                 "leaf": leaf,
+                # **WHO CHOSE THE CLASS, IN THE RECORD — the second half
+                # of F-010 (A).** The founder's weight was never on
+                # withholding the end of the loop until a second human
+                # repeats the machine; it was on the record being honest
+                # about who chose. `"machine"` here means no human ever
+                # named this card's issue class: the leaf is U2's, routed
+                # on, and `route.resolved` names the `ai_runs` row that
+                # produced it.
+                "leaf_source": leaf_source,
                 "reason_code": reason_code,
                 # AS TYPED — `triage/ratify.py`'s law: refuse or accept,
                 # never silently mutate a line about to be sealed.
