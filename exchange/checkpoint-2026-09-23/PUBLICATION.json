@@ -1,0 +1,68 @@
+{
+  "at_utc": "2026-09-23T17:07:53.450252+00:00",
+  "base_head": "7b2f5f7a5f1c230373f133936f296d798b8226d1",
+  "ref": "refs/heads/codex/checkpoint-platform-20260923",
+  "head": "dab1b29a8cf35bcf5a406d7f4541735c26599883",
+  "commits": [
+    {
+      "commit": "eed41a665bb6b8fdd8297f0c75356288616a930c",
+      "tree": "6b797ae293e0c7e9359ec77b0563cc611f2b6206",
+      "title": "snapshot: preserve unfinished approval integrity cure",
+      "paths": 16,
+      "trailers": [
+        "Landing-Basis: founder checkpoint-and-park request 2026-09-23; exchange/checkpoint-2026-09-23/FOUNDER-INSTRUCTIONS.md; preservation only, not a landing",
+        "Co-Authored-By: Codex <noreply@openai.com>",
+        "Codex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a"
+      ]
+    },
+    {
+      "commit": "303018d28a753c5d2f4b9b07a1988670fb3553f1",
+      "tree": "884e03e3d920092d1bb37c652798b4f2f2e8069e",
+      "title": "snapshot: preserve buildout candidates and verification history",
+      "paths": 24550,
+      "trailers": [
+        "Landing-Basis: founder checkpoint-and-park request 2026-09-23; exchange/checkpoint-2026-09-23/FOUNDER-INSTRUCTIONS.md; preservation only, not a landing",
+        "Co-Authored-By: Codex <noreply@openai.com>",
+        "Codex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a"
+      ]
+    },
+    {
+      "commit": "dab1b29a8cf35bcf5a406d7f4541735c26599883",
+      "tree": "3b3eda33a121053ab2afb50d534a27bb81419ae6",
+      "title": "checkpoint: record verified handoff and founder-requested park",
+      "paths": 18,
+      "trailers": [
+        "Landing-Basis: founder checkpoint-and-park request 2026-09-23; exchange/checkpoint-2026-09-23/FOUNDER-INSTRUCTIONS.md; preservation only, not a landing",
+        "Co-Authored-By: Codex <noreply@openai.com>",
+        "Codex-Session: codex://threads/01a09ccd-a436-7882-bc8e-b126f3faf16a"
+      ]
+    }
+  ],
+  "preserved_paths": 24584,
+  "manifest_sha256": "94d76b5885468d1eb0b171b75822a6a83c74efef2463343d212ca0ed623e2def",
+  "every_index_blob_matches_source": true,
+  "real_index_fingerprint": "7719b80909747db71dbe3853df99e5f0aff95453b7341c7ec3828ed8883d835a",
+  "source_branch_head_unchanged": true,
+  "remote_persistence": {
+    "push_exit": 0,
+    "remote_ref": "refs/heads/codex/checkpoint-platform-20260923",
+    "verified_head": "dab1b29a8cf35bcf5a406d7f4541735c26599883",
+    "verification": "separate git ls-remote origin read after completed push",
+    "observed_main": "92c19335ccf7de54af46fecd016e62138631d1cd",
+    "readback_at_utc": "2026-09-23T17:10:18.924016+00:00",
+    "network_observation_by": "root; independent reader audits local tree/receipt but does not make its own network request"
+  },
+  "snapshot_status": "Published preservation snapshot; no PR, merge, full oracle, deployment, amendment enactment or product completion claim.",
+  "remaining_receipt_step": "This file and the final fresh-reader addendum will be committed and pushed in one follow-up receipt commit. That commit is necessarily later than the snapshot recorded here; resolve the exact remote ref for its final tip.",
+  "outside_git": {
+    "installed_runtime_and_native_dependencies": "Remain local; exact reconstruction/qualification inputs are retained. Different host/path requires reviewed requalification.",
+    "parked_campaign_packages": "Untouched and excluded; authority and real dependencies remain in HANDOFF.",
+    "related_decision_worktree": "Untouched; all11 changed paths independently reconstructed from retained01-public-selections.patch and base.",
+    "historical_missing_raw_scratch": "Two limited missing-raw cases described in TRACKED-WORK-REVIEW.md; not manufactured from summaries.",
+    "temporary_snapshot_index": "Local disposable Git-index scratch; all selected source is in commits and manifest."
+  },
+  "privacy_review_sha256": "cb17f46d2a0f46ae584ec8366e9fd9b9f64e1dc778d79cd25a2cce953985eb67",
+  "resource_observation_sha256": "69729a09be26ff8ab70517192b72ce158c785526041cb8f283b2a99462589f90",
+  "paused_goal": "tools.update_goal(status=paused) confirmed paused during final checkpoint closure; build objective remains incomplete.",
+  "comparison_caution": "The original index intentionally remains at7b2f5f7a. git diff against the separate snapshot can label its newly saved files absent because they remain untracked here; compare actual file bytes/modes against the snapshot manifest/tree. The three new product/schema files were directly checked byte-identical."
+}
