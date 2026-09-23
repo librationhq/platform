@@ -24,7 +24,11 @@ whole (20): no sealed edit, no freeze or stamp, no branch-protection change, no 
 write, no fork ruled, nothing to a real person or real data, no history rewritten, no push
 to `main` outside a merge. Maker ≠ checker by agent: every door is a fresh agent that built
 none of what it judges; the Codex CLI is available as a second-vendor door where a different
-vantage is worth its cost.
+vantage is worth its cost. Every landing branch is cut from the CURRENT `main` and carries the
+maker's commits by cherry-pick (the deterministic checker refuses a base that is not an
+ancestor of the head, and the never-line forbids the force-push that a rebase-in-place
+would need; a stale branch is re-cut under a new name, never force-pushed). The maker's
+own branch stays as evidence.
 
 ## 1. Lanes, owners, what each lands, and the evidence that closes it
 
