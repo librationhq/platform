@@ -93,12 +93,17 @@ command; a scheduled or auto-resumed run with no human in it is not his command;
 a sub-agent is never the accountable hand. **When in doubt, you are report-only —
 stop and ask.**
 
-**Amended 2026-09-08, ratified in text 2026-09-09** — `exchange/RULINGS_2026-09-08.md`,
-ruling 4, the founder's substitution rule: a delegated, scheduled or unattended
-session is the accountable hand **only when its landing carries an approving
-review posted by the door identity `libration-door`**, an identity the maker
-cannot wear; absent that review it stays report-only, exactly as above. The
-closing sentence survives unchanged.
+**Superseded 2026-09-12** — `exchange/RULINGS_2026-09-12.md`, rulings 12 and 13.
+Ruling 12, in the words of the option he selected: *"Set required approving reviews to
+zero. The door still runs on every PR and posts its verdict publicly."* Ruling 13, in
+the words of the option he selected: *"A landing merges when the suite is green, a
+checker that did not build it has signed, and the landing declares its basis in its
+own commit."* A delegated, scheduled or unattended session is the accountable hand
+**only when its landing declares its basis in its own commit** — his word by date, or
+unattended under the door — the suite is green, and a checker that did not build it
+has signed. Absent that declaration it stays report-only, exactly as above. The
+mechanism of 2026-09-08 is retired; its principle is not, and the closing sentence
+survives unchanged.
 
 *(When the founder or an agent says **"initiate"**, execute the INITIATE
 section below, fully — then STOP and await the founder's manual command

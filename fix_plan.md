@@ -16,6 +16,24 @@ sorted; checked items are pruned once their proof is in the record.*
 
 ## Now (top unchecked item = next pass's work)
 
+> **⟢ 2026-09-24 · THE SEALED PAIR STOPS TEACHING A RETIRED RULE.**
+> `AGENTS.md` and `CLAUDE.md` each carried one stanza saying a delegated,
+> scheduled or unattended session is the accountable hand only when its
+> landing carries an approving review posted by the door identity
+> `libration-door`. Rulings 12 and 13 of `exchange/RULINGS_2026-09-12.md`
+> retired that mechanism and put a declared basis plus a checker in its place;
+> the stanza taught it anyway. One stanza in each file is replaced and the
+> replacement is byte-identical in both. The diff of this commit is the whole
+> of what changed, and is the evidence for it. **BASIS.** Ruling 43 of
+> `exchange/RULINGS_2026-09-15.md`, his word of 2026-09-15 for this sealed
+> edit: "Sealed pair only, under ruling 21." and "This narrows ruling 21's
+> grant of fourteen to two; it does not widen it." Ruling 21, which it
+> narrows, is recorded in `exchange/STANDING_AUTHORITY.md`. Both files are in
+> the tree at `a7faaee`, this commit's base. **NOT ESTABLISHED HERE.** That
+> the replacement is the best available wording. What the other files ruling
+> 21's grant names now say — this landing reads none of them. What model or
+> effort served any hand that touched this: no harness answer was read back.
+
 > **⟢ 2026-09-24 · HIS RULINGS 53 TO 62 OF 2026-09-23 AND PRESUMED RULING PR-9
 > ENTER THE RECORD.** `exchange/RULINGS_2026-09-23.md` is added: his rulings
 > 53 to 62, each with the question put to him, the option he selected and the
