@@ -15,22 +15,29 @@ import pathlib, subprocess, sys
 ROOT = pathlib.Path.cwd()
 def die(msg): print("REFUSED:", msg); sys.exit(2)
 
-dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-if dirty: die("the tree is not clean; start from a fresh branch of origin/main")
+st = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
+if st.returncode != 0: die("not inside a git repository (git status failed)")
+if st.stdout.strip(): die("the tree is not clean; start from a fresh branch of origin/main")
 
-def edit(path, old, new, count=1):
-    p = ROOT / path
-    t = p.read_text(encoding="utf-8")
-    if t.count(old) != count: die(f"{path}: expected the anchor exactly {count}× and found {t.count(old)}×:\n{old[:120]!r}")
-    p.write_text(t.replace(old, new), encoding="utf-8")
-    print("drafted:", path)
+EDITS = []  # every edit is queued; every anchor is verified before the first byte is written
+def edit(path, old, new, count=1): EDITS.append(("edit", path, old, new, count))
+def append(path, text): EDITS.append(("append", path, text, None, None))
 
-def append(path, text):
-    p = ROOT / path
-    t = p.read_text(encoding="utf-8")
-    if not t.endswith("\n"): t += "\n"
-    p.write_text(t + text, encoding="utf-8")
-    print("appended:", path)
+def run():
+    for kind, path, old, new, count in EDITS:
+        p = ROOT / path
+        if not p.is_file(): die(f"{path}: not a file here")
+        if kind == "edit":
+            t = p.read_text(encoding="utf-8")
+            if t.count(old) != count: die(f"{path}: expected the anchor exactly {count}× and found {t.count(old)}×:\n{old[:120]!r}")
+    for kind, path, old, new, count in EDITS:
+        p = ROOT / path
+        t = p.read_text(encoding="utf-8")
+        if kind == "edit":
+            p.write_text(t.replace(old, new), encoding="utf-8"); print("drafted:", path)
+        else:
+            if not t.endswith("\n"): t += "\n"
+            p.write_text(t + old, encoding="utf-8"); print("appended:", path)
 
 # ── 1. CAMPAIGN_CONTRACT.md — R1, the buildout addendum (answer 30; rulings 66) ───────────
 R1 = """
@@ -209,4 +216,5 @@ edit("1_Vision.md",
 *Amended 24 September 2026 — the fourth amendment: the co-keeper's seat named before it is filled, and the day plural hands become permanent fixed to the earlier of a second keeper's acceptance or the first authorization of real reports or real data. A restraint added, nothing loosened. Chosen by the founder in session (answer 36 of 14 September 2026; ruling 87 of 24 September 2026) and enacted by his own hand; declarations: `1_Truth/decisions/2026-09-24-vision-amendment-4.md`.*
 """)
 
+run()
 print("\nDrafts applied. Now: git diff — read every hunk and edit it in your own words; then run reseat_pins.py.")
