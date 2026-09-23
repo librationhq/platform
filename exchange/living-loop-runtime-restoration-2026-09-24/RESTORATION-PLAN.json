@@ -1,0 +1,183 @@
+{
+  "format": "living-loop-runtime-restoration-v1",
+  "status": "DISABLED until an independent review exists and its sha256 is passed at invocation",
+  "purpose": "Restore the purged runtime at its original path, byte-identical to RUNTIME-v2, from local verified wheels; no download.",
+  "executor": {
+    "path": "restore.py",
+    "bytes": 7503,
+    "sha256": "a964046e7ff156124727e133322358b10c10e4bf578dfb69f93a0bd06d84b9d4"
+  },
+  "review_file": "RESTORATION-REVIEW.md",
+  "target": "/private/tmp/libration-living-loop-runtime-a616srbn",
+  "remnant_destination": "/private/tmp/libration-living-loop-runtime-a616srbn.purged-remnant-2026-09-24",
+  "runtime_manifest": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/RUNTIME-v2.json",
+    "bytes": 156198,
+    "sha256": "9b9aca92d762c05e6369c65dd216ddf651d332a959f81ff6dffe011a87e60946"
+  },
+  "install_plan": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/INSTALL-PLAN.json",
+    "bytes": 37483,
+    "sha256": "8d90867c35a53867f87e739ebaa7f6de01e82cbb551f6801739262af494c0273"
+  },
+  "staged_manifest": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/STAGED-WHEELS.json",
+    "bytes": 6245,
+    "sha256": "e27ac0dfc2579f92625e5820458ce8290cb1af1cbe55ee94eac6e9fa10d2ac8c"
+  },
+  "requirements": {
+    "path": "exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt",
+    "bytes": 1563,
+    "sha256": "49e62c6a2b10282788d8b51646ba8d001b81eb8c1a37de3615a07551a0191941"
+  },
+  "interpreter": {
+    "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
+    "bytes": 34640,
+    "sha256": "30b2a6bf9706029b609327ca5db722cd458239df96efc87e1f8e37beed49db2e"
+  },
+  "pip_seed": {
+    "path": "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ensurepip/_bundled/pip-26.2.1-py3-none-any.whl",
+    "bytes": 1816719,
+    "sha256": "9ef9898329868a857525b58ebbd6d197b6fde86551be43d9de06d6d069459b97"
+  },
+  "wheel_sources": [
+    {
+      "filename": "annotated_types-0.8.0-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/2/c/6/6/7/2c667a763e0bc93c709e83228dd85ed16ae24e13705712670c4e4e72.body",
+      "bytes": 13427,
+      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+    },
+    {
+      "filename": "psycopg-3.3.4-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/0/a/c/5/0/0ac50d7e73526b01b71b36f9b391c97fbda2ca6b123b508fa9a61308.body",
+      "bytes": 213001,
+      "sha256": "b6bbc25ccf05c8fad3b061d9db2ef0909a555171b84b07f29458a447253d679a"
+    },
+    {
+      "filename": "psycopg_binary-3.3.4-cp312-cp312-macosx_11_0_arm64.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/6/3/2/c/4/632c48b8e4419996777a763faa4901eded2b0b5f84f556f46514aaec.body",
+      "bytes": 4669943,
+      "sha256": "6402a9d8146cf4b3974ded3fd28a971e83dc6a0333eb7822524a3aa20b546578"
+    },
+    {
+      "filename": "pydantic-2.13.5-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/4/2/c/9/f/42c9f53fbd71ff1692e35f1e12590f68c2e1edddcfcce7902d51d6ce.body",
+      "bytes": 472589,
+      "sha256": "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+    },
+    {
+      "filename": "pydantic_core-2.46.5-cp312-cp312-macosx_11_0_arm64.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/0/b/4/5/2/0b452176e47b7fc05e6a0dfbad04fc086a00f77065c9c15a4ee7e62e.body",
+      "bytes": 1922874,
+      "sha256": "a39ac25a9a2fa4072efdb429833c4a4c8009a51ff9eea3eeae131713cd27991e"
+    },
+    {
+      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/5/d/e/7/4/5de74aa606aaf8588141cbe765382839ecb0982f091a947770ca6fa8.body",
+      "bytes": 45571,
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+    },
+    {
+      "filename": "typing_inspection-0.4.4-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/c/8/1/b/1/c81b19d2e95a7cb8ff8fe4cbb70d2fa0360f2380759c981c54e80322.body",
+      "bytes": 14750,
+      "sha256": "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+    },
+    {
+      "filename": "fastapi-0.141.1-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/f/2/a/f/1f2af80dc47fb4606790dee011cb90d98f4b9fdb43ec6e9f2bfa3084.body",
+      "bytes": 131954,
+      "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3"
+    },
+    {
+      "filename": "starlette-1.6.0-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/2/e/d/8/d/2ed8d49f76596599eb0a971c1ffd07310c76c677d7194a31a272961c.body",
+      "bytes": 75969,
+      "sha256": "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c"
+    },
+    {
+      "filename": "httpx-0.28.1-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/4/a/a/f/14aaf7643dce3f389cfaa2f24beba9e2d02071e4624c02c288b2a440.body",
+      "bytes": 73517,
+      "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad"
+    },
+    {
+      "filename": "httpcore-1.0.9-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/1/6/0/d/3/160d3e8f69a7eca4743b16bea3eecb80155f94e8435ce6481997004c.body",
+      "bytes": 78784,
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+    },
+    {
+      "filename": "h11-0.16.0-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/3/0/e/f/1/30ef132248ab98ab0a92d2d15ee6957bdad5542ffbb630d3a32f7721.body",
+      "bytes": 37515,
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+    },
+    {
+      "filename": "anyio-4.15.1-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/b/7/d/9/a/b7d9a230086177660ab1ad8f7fa1dc27b263e590ff025ddb48285323.body",
+      "bytes": 132079,
+      "sha256": "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101"
+    },
+    {
+      "filename": "idna-3.19-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/f/7/2/2/9/f7229a960ae0f3c85284fc889fb6766d97711617a975a2ece72f9a7d.body",
+      "bytes": 68550,
+      "sha256": "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4"
+    },
+    {
+      "filename": "annotated_doc-0.0.5-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/5/9/5/3/1/595319f8561b81c05ef5a907d76cc8e99f1a38b2242cfe83146d4d4a.body",
+      "bytes": 5302,
+      "sha256": "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101"
+    },
+    {
+      "filename": "certifi-2026.7.22-py3-none-any.whl",
+      "source": "/Users/deepankerseth/Library/Caches/pip/http-v2/4/1/9/6/f/4196fb32cd5477509fa68e914f1472976a27100798a6d4a646f26472.body",
+      "bytes": 136983,
+      "sha256": "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775"
+    }
+  ],
+  "create_venv_argv": [
+    "/opt/homebrew/Cellar/python@3.12/3.12.14/Frameworks/Python.framework/Versions/3.12/bin/python3.12",
+    "-I",
+    "-B",
+    "-m",
+    "venv",
+    "--copies",
+    "/private/tmp/libration-living-loop-runtime-a616srbn/venv"
+  ],
+  "install_argv": [
+    "/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/python",
+    "-I",
+    "-B",
+    "-m",
+    "pip",
+    "--isolated",
+    "--disable-pip-version-check",
+    "--no-cache-dir",
+    "install",
+    "--no-index",
+    "--find-links",
+    "/private/tmp/libration-living-loop-runtime-a616srbn/wheels",
+    "--no-deps",
+    "--require-hashes",
+    "--only-binary=:all:",
+    "--no-compile",
+    "--no-input",
+    "--report",
+    "/private/tmp/libration-living-loop-runtime-a616srbn/install-report.json",
+    "-r",
+    "/Users/deepankerseth/Work/Libration AI Platform/.claude/worktrees/new-session-10d07a/exchange/living-loop-runtime-qualification-2026-09-19/requirements.proposed.txt"
+  ],
+  "environment": {
+    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    "TMPDIR": "/private/tmp/libration-living-loop-runtime-a616srbn/tmp",
+    "PIP_CONFIG_FILE": "/dev/null",
+    "LANG": "C.UTF-8"
+  },
+  "timeouts_seconds": {
+    "create_venv": 60,
+    "install": 60
+  }
+}

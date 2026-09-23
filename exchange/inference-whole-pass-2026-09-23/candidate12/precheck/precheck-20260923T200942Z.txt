@@ -1,0 +1,27 @@
+precheck 20260923T200942Z — CLEAN — 26/26 checks
+PASS  v2 runner sha
+PASS  v2 selection sha
+PASS  v2 run01 absent (the run has not happened)
+PASS  v2 parent-pycache-absent absent
+PASS  v2 run01/child-pycache-absent absent
+PASS  execution enabled with exactly three reviews
+PASS  bindings() references (368 unique paths): 674 bound items present and exact
+PASS  helper sha
+PASS  manifest sha
+PASS  interpreter sha
+PASS  RUNTIME-v2 closure (files + wheels + installation and host evidence): 598 bound items present and exact
+PASS  pyvenv.cfg is in the bound files
+PASS  required_native is bound
+PASS  required_pydantic_native is bound
+PASS  macOS version file sha
+PASS  macOS product/build identity
+PASS  kernel identity
+PASS  cache-backed host images have no standalone origin
+PASS  prerequisite passed: parent-results.json
+PASS  prerequisite passed: child-results.json
+PASS  docker CLI sha
+PASS  exact image cached (arm64/linux)
+PASS  public default CA inputs as selected
+PASS  no oracle or rehearsal container running
+PASS  no oracle process running
+PASS  ports 9878/9890/9891 free

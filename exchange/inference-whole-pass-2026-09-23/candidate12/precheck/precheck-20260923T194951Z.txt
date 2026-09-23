@@ -1,0 +1,27 @@
+precheck 20260923T194951Z — NOT CLEAN — 25/26 checks
+PASS  v2 runner sha
+PASS  v2 selection sha
+PASS  v2 run01 absent (the run has not happened)
+PASS  v2 parent-pycache-absent absent
+PASS  v2 run01/child-pycache-absent absent
+PASS  execution enabled with exactly three reviews
+PASS  bindings() references (368 unique paths): 674 bound items present and exact
+PASS  helper sha
+PASS  manifest sha
+PASS  interpreter sha
+FAIL  RUNTIME-v2 closure (files + wheels + installation and host evidence): 598 bound items present and exact  [/private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/fastapi: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/httpx: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/bin/idna: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/annotated_doc-0.0.5.dist-info/INSTALLER: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/annotated_doc-0.0.5.dist-info/METADATA: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/annotated_doc-0.0.5.dist-info/RECORD: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/annotated_doc-0.0.5.dist-info/REQUESTED: FileNotFoundErro; /private/tmp/libration-living-loop-runtime-a616srbn/venv/lib/python3.12/site-packages/annotated_doc-0.0.5.dist-info/WHEEL: FileNotFoundErro]
+PASS  pyvenv.cfg is in the bound files
+PASS  required_native is bound
+PASS  required_pydantic_native is bound
+PASS  macOS version file sha
+PASS  macOS product/build identity
+PASS  kernel identity
+PASS  cache-backed host images have no standalone origin
+PASS  prerequisite passed: parent-results.json
+PASS  prerequisite passed: child-results.json
+PASS  docker CLI sha
+PASS  exact image cached (arm64/linux)
+PASS  public default CA inputs as selected
+PASS  no oracle or rehearsal container running
+PASS  no oracle process running
+PASS  ports 9878/9890/9891 free
