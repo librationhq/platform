@@ -94,3 +94,5 @@ driver; this one now has both.
 **Spent 2026-09-24 14:23 IST by the same session, appended:** **4480** (door: W-1 the console's refusal readers). **Next free id for a new agent here: 4481.**
 
 **Spent 2026-09-24 14:49 IST by the same session, appended:** **4481** (door: U11e-b terminal anchoring and the pin). **Next free id for a new agent here: 4482.**
+
+**Spent 2026-09-24 14:51 IST by the same session, appended:** **4482** (door: U11h off-span draft refusal). **Next free id for a new agent here: 4483.**
