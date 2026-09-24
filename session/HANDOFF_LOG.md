@@ -1444,3 +1444,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 22:11 IST — landing L6: R-1 (64b004d7) — the engine unit: commit_action moves every axis under the lock; the four hand-rolled movers migrate onto it; _arm_approved never arms on OFF_SPAN (door 4522 SAFE); cut from main 74c5ea62 after W-1b; ruling 89's one line
 
 ## 2026-09-25 03:23 IST — landing M-3: the architecture map generated from the tree (tools/archmap.py, ARCHITECTURE_MAP.md, test_archmap.py; maker 4529; door 4531 SAFE, bypass door 4532 NO; register entry 3) — cut from main 2a52b6a9; rulings 64 and 89
+
+## 2026-09-25 04:04 IST — landing M-2: the capability ledger v1 (exchange/CAPABILITY_LEDGER.md, 200 rows; GREEN 54 · AMBER 58 · RED 58 · WAITS-FOUNDER 13 · SCOPE 17) and its oracle test (maker 4528; door 4533 SAFE on 245b27a6); the doctrine's four dated appends §8.4–§8.7 land with it (§8.4 G0's two carve-out corrections of 2026-09-24 22:19 IST; §8.5 ruling 110; §8.6 PR-17; §8.7 the loop-ends test admitted to E*, with its correction); re-cut after the CI records door refused #225 on two records grounds; ruling 89's one line — cut from main 7cebfb2d
