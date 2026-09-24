@@ -25,7 +25,6 @@ from typing import Literal
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -44,17 +43,54 @@ from packages.spine.understand.health_store import (
 app = FastAPI(title="Libration spine", version="0.1.0")
 
 
+class Refusal(BaseModel):
+    """A fixed refusal's whole body: one sentence, no piece of the input."""
+    detail: str
+
+
 @app.exception_handler(RequestValidationError)
-async def report_validation_error(request: Request, exc: RequestValidationError):
-    # The default error may echo an invalid string that cannot itself be encoded.
-    # Keep report content out of this response; unrelated routes retain their API.
-    if request.method == "POST" and request.url.path == "/api/reports":
+async def validation_refused(request: Request, exc: RequestValidationError):
+    """Every validation refusal, on every route, gives back nothing the caller
+    sent (U2f). FastAPI's default echoed `input` and `ctx` on every route
+    (door 4449 A4), and an input UTF-8 cannot encode made that echo a 500
+    (door 4455 A5).
+
+    U2b's and U2e's routes keep their fixed sentences. They are matched by
+    the routed endpoint, not the raw path, which a root_path or a mount
+    prefixes (doors 4447 A6, 4455 A1).
+
+    Every other route keeps FastAPI's list, because readers need its shape:
+    the console's `post()` helpers read a list `detail` as "no sentence",
+    the OpenAPI document declares the list, and `test_console_dispatch`
+    reads one of our validators' sentences out of it. Every field is still
+    ours: `type` is a constant error name, `loc` keeps only its source
+    (the rest can be a key the caller chose), and `msg` is our own
+    validator's sentence or a fixed one (a pydantic message can quote the
+    input; `uuid_parsing` names the character it failed on).
+    """
+    endpoint = request.scope.get("endpoint")
+    if endpoint is create_report:
         return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
-    # U2e (door 4447 advisory 7): the same fixed refusal for the SMS webhook, as a
-    # 400 — the fault is in the caller's input, and a 5xx would say it was ours.
-    if request.method == "POST" and request.url.path == "/webhooks/sms/inbound":
+    if endpoint is sms_inbound:
+        # U2e (door 4447 advisory 7): a 400 — the fault is in the caller's
+        # input, and a 5xx would say it was ours.
         return JSONResponse(status_code=400, content={"detail": "Invalid inbound message."})
-    return await request_validation_exception_handler(request, exc)
+    return JSONResponse(status_code=422, content={"detail": [
+        {"type": e["type"], "loc": e["loc"][:1],
+         "msg": e["msg"] if e["type"] == "value_error" else "Invalid input."}
+        for e in exc.errors()]})
+
+
+def _openapi() -> dict:
+    """The SMS webhook declares its 400 on its decorator, but FastAPI still
+    generates a 422 for a route with a body unless the route declares one,
+    and this route never answers 422 (doors 4447 A5, 4455 A4)."""
+    doc = FastAPI.openapi(app)
+    doc["paths"]["/webhooks/sms/inbound"]["post"]["responses"].pop("422", None)
+    return doc
+
+
+app.openapi = _openapi
 
 # PILOT ARC A — the operator console's read edge lives in its OWN module, so
 # every console route from here on costs this shared file nothing. Imported
@@ -176,6 +212,15 @@ class ReportIn(BaseModel):
     def storable_text(cls, value: str | None) -> str | None:
         if value is not None and '\x00' in value:
             raise ValueError('Text contains an unsupported null character.')
+        # A lone surrogate, the one thing a str can hold that UTF-8 cannot
+        # encode. pydantic-core refuses one on these length-bounded fields,
+        # but a bare `str` accepts it, so the refusal is made here rather
+        # than left to that (door 4455 A3).
+        if value is not None:
+            try:
+                value.encode('utf-8')
+            except UnicodeEncodeError:
+                raise ValueError('Text is not encodable as UTF-8.') from None
         return value
 
 
@@ -241,10 +286,8 @@ class SmsInboundIn(BaseModel):
     @field_validator('from_number', 'body')
     @classmethod
     def storable_text(cls, value: str) -> str:
-        # U2b's NUL rule, one source; refused here, before `_conn()` opens.
-        # ponytail: a lone surrogate never gets this far — pydantic's own
-        # `string_unicode` refuses it, but only on a length-bounded str; drop
-        # a bound and test_sms_inbound's surrogate witness goes red.
+        # U2b's text rule, one source: a NUL or a lone surrogate is refused
+        # here, before `_conn()` opens, whatever bounds the fields carry.
         return ReportIn.storable_text(value)
 
 
@@ -293,6 +336,14 @@ class EmailEventIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider_ref: str = Field(min_length=1, max_length=256)
     event: str = Field(min_length=1, max_length=64)
+
+    @field_validator('provider_ref', 'event')
+    @classmethod
+    def storable_text(cls, value: str) -> str:
+        # U2b's text rule, one source (U2f): a NUL in `provider_ref` opened a
+        # connection and answered 500 (psycopg refuses a NUL), and one in
+        # `event` came back quoted in the unknown-word refusal below.
+        return ReportIn.storable_text(value)
 
 
 class EmailEventOut(BaseModel):
@@ -491,7 +542,8 @@ def console_card_evidence(card_id: uuid.UUID) -> list[EvidenceRow]:
                              card_id=str(card_id))
 
 
-@app.post("/api/reports", response_model=ReportOut)
+@app.post("/api/reports", response_model=ReportOut, responses={
+    422: {"model": Refusal, "description": "Invalid report input."}})
 def create_report(body: ReportIn) -> ReportOut:
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
@@ -572,7 +624,8 @@ UNKNOWN_STATE = ("The status of this notice could not be determined, so "
                  "this page does not say whether it is still in effect.")
 
 
-@app.post("/webhooks/sms/inbound", response_model=SmsInboundOut)
+@app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
+    400: {"model": Refusal, "description": "Invalid inbound message."}})
 def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
@@ -595,12 +648,17 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     Nothing here SENDS: the reply is returned text; the outbound seam
     carries it at the wire gate.
 
-    **A BODY THAT IS NOT STORABLE TEXT NEVER REACHES THIS FUNCTION (U2e).**
-    A NUL or a lone surrogate in `from_number` or `body` fails
-    `SmsInboundIn`, and the handler at the top of this file answers the
-    fixed 400 `{"detail": "Invalid inbound message."}`: the input is
-    neither echoed nor logged, no connection is opened, no row is written
-    and no reply is returned. So a malformed message that carried a STOP is NOT recorded —
+    **A BODY THAT FAILS VALIDATION NEVER REACHES THIS FUNCTION (U2e; U2f).**
+    The handler at the top of this file answers the fixed 400
+    `{"detail": "Invalid inbound message."}` for every validation refusal
+    on this route: a NUL or a lone surrogate in `from_number` or `body`, a
+    missing or extra field, malformed JSON, or a missing or non-JSON content
+    type. A body that does not decode as UTF-8 at all (a bare 0xFF byte)
+    is refused earlier, by FastAPI's own constant 400, `{"detail": "There
+    was an error parsing the body"}`. (Door 4455 A2/A8: this paragraph first
+    named only the NUL and the surrogate.) Either way the input is neither
+    echoed nor logged, no connection is opened, no row is written and no
+    reply is returned. So a malformed message that carried a STOP is NOT recorded —
     and this route is the only place a texted STOP is recorded. Nothing in
     this repository witnesses the provider's own opt-out handling either:
     there is no provider adapter yet (`notify/sms.py`: the real Twilio

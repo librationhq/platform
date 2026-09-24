@@ -2,10 +2,12 @@
 # exercises the REAL FastAPI app against the REAL migration-zero DB —
 # the same Docker protocol as test_intake, run SEQUENTIALLY (each class
 # owns the container for its lifetime; start_db force-removes any prior).
+import logging
 import pathlib
 import sys
 import unittest
 import uuid
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -365,6 +367,142 @@ class ApiSliceTest(unittest.TestCase):
         schema = r.json()
         self.assertIn("ReportIn", schema["components"]["schemas"],
                       "the D-003 seam: generated TS types consume this")
+
+    # ── U2f: THE VALIDATION HANDLER, CURED AT THE ROOT ───────────────────────
+    # Doors 4455 A1–A5/A8, 4447 A5–A6, 4449 A4. One handler answers every
+    # validation refusal on the app. The report route keeps U2b's fixed 422,
+    # which landed with no test until this one. Every other route's list
+    # carries nothing the caller sent. Both hold under a root_path, where
+    # the raw path carries the prefix and the old literal match missed.
+
+    def _intake_rows(self):
+        """Every row the report route can write, counted for this tenant."""
+        import psycopg
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (db_util.TENANT,))
+                cur.execute(
+                    "SELECT (SELECT count(*) FROM spine.reports WHERE "
+                    "tenant_id = %s), (SELECT count(*) FROM spine.cards "
+                    "WHERE tenant_id = %s), (SELECT count(*) FROM "
+                    "spine.event_staging WHERE tenant_id = %s), (SELECT "
+                    "count(*) FROM spine.intake_overflow WHERE tenant_id = %s)",
+                    (db_util.TENANT,) * 4)
+                return cur.fetchone()
+
+    def test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too(
+            self):
+        """A NUL, a lone surrogate (as raw invalid UTF-8 and as a `\\ud800`
+        escape) in each text field, an extra field and malformed JSON. Each
+        one gets exactly U2b's body, with no piece of the input in the
+        answer or in any log line, no connection opened and no row written.
+        Under `root_path="/spine"` with the prefixed URL, the literal
+        `request.url.path` match missed: the NUL came back echoed in
+        FastAPI's list and the surrogate answered 500."""
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        probes = (
+            (b'{"content_text":"x\\u0000u2f-r-nul"}', "u2f-r-nul"),
+            (b'{"content_text":"ok","reporter_ref":"u2f-r-nulref\\u0000"}',
+             "u2f-r-nulref"),
+            (b'{"content_text":"x\xed\xa0\x80u2f-r-raw"}', "u2f-r-raw"),
+            (b'{"content_text":"ok","reporter_ref":"\xed\xa0\x80u2f-r-rawref"}',
+             "u2f-r-rawref"),
+            (b'{"content_text":"x\\ud800u2f-r-esc"}', "u2f-r-esc"),
+            (b'{"content_text":"ok","reporter_ref":"\\ud800u2f-r-escref"}',
+             "u2f-r-escref"),
+            (b'{"content_text":"ok","u2f-r-extra":"\\ud800u2f-r-extraval"}',
+             "u2f-r-extra"),
+            (b'{"content_text":"u2f-r-json",', "u2f-r-json"),
+        )
+        for root_path in ("", "/spine"):
+            client = TestClient(api.app, raise_server_exceptions=False,
+                                root_path=root_path)
+            for raw, mark in probes:
+                with self.subTest(root_path=root_path, mark=mark):
+                    before = self._intake_rows()
+                    with mock.patch.object(api, "_conn",
+                                           wraps=api._conn) as opened, \
+                            self.assertLogs(level="DEBUG") as logs:
+                        logging.getLogger(__name__).debug("probe")
+                        r = client.post(
+                            root_path + "/api/reports", content=raw,
+                            headers={"content-type": "application/json"})
+                    self.assertEqual(r.status_code, 422, r.text)
+                    self.assertEqual(r.json(),
+                                     {"detail": "Invalid report input."})
+                    self.assertNotIn(mark, r.text,
+                                     "the refusal echoed the input")
+                    self.assertNotIn(mark, "\n".join(logs.output),
+                                     "a log line echoed the input")
+                    self.assertFalse(opened.called, "a refused body opened "
+                                     "a database connection")
+                    self.assertEqual(self._intake_rows(), before,
+                                     "a refused body wrote a row")
+
+    def test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent(self):
+        """Door 4449 A4: every route but the two fixed ones answered FastAPI's
+        default, pydantic's `input` included. The console routes inherit the
+        app's handler. `GET /api/console/cards/{card_id}/notices` echoed a
+        malformed id (as `input`, and one character of it in `uuid_parsing`'s
+        `msg`). The sign-in route echoed the whole body, password included,
+        when the handle was missing, and the password alone when it was too
+        long. That route's docstring says the plaintext "never leaves this
+        request"."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        probes = (
+            ("GET", "/api/console/cards/u2f-console-card/notices", None,
+             "u2f-console-card"),
+            ("POST", "/api/console/session/login",
+             {"password": "u2f-console-secret"}, "u2f-console-secret"),
+            ("POST", "/api/console/session/login",
+             {"handle": "u2f-seat", "password": "u2f-long" + "x" * 300},
+             "u2f-long"),
+        )
+        for root_path in ("", "/spine"):
+            client = TestClient(app, raise_server_exceptions=False,
+                                root_path=root_path)
+            for method, path, body, mark in probes:
+                with self.subTest(root_path=root_path, path=path, mark=mark):
+                    r = client.request(method, root_path + path, json=body)
+                    self.assertEqual(r.status_code, 422, r.text)
+                    self.assertNotIn(mark, r.text,
+                                     "the refusal echoed the input")
+                    detail = r.json()["detail"]
+                    self.assertTrue(detail, r.text)
+                    for err in detail:
+                        self.assertEqual(set(err), {"type", "loc", "msg"},
+                                         f"not only the server's own: {err}")
+                    # no validator of ours refused these, so no message is
+                    # pydantic's (uuid_parsing's quotes a character of the id)
+                    self.assertEqual({e["msg"] for e in detail},
+                                     {"Invalid input."}, r.text)
+
+    def test_the_OPENAPI_document_declares_the_answers_the_wire_gives(self):
+        """Doors 4447 A5, 4455 A4: both fixed-body routes advertised FastAPI's
+        `422 HTTPValidationError`. The report route's 422 and the webhook's
+        400 are now declared as `Refusal`, and the webhook no longer
+        advertises the 422 it never answers. Every other route's generated
+        422 is the list whose required keys are exactly the three the
+        handler sends."""
+        from packages.spine.api.app import app
+        doc = app.openapi()
+        refusal = {"$ref": "#/components/schemas/Refusal"}
+        report = doc["paths"]["/api/reports"]["post"]["responses"]
+        sms = doc["paths"]["/webhooks/sms/inbound"]["post"]["responses"]
+        self.assertEqual(
+            report["422"]["content"]["application/json"]["schema"], refusal)
+        self.assertEqual(
+            sms["400"]["content"]["application/json"]["schema"], refusal)
+        self.assertNotIn("422", sms, "the webhook still advertises a 422 it "
+                                     "never answers")
+        schemas = doc["components"]["schemas"]
+        self.assertEqual(schemas["Refusal"]["properties"],
+                         {"detail": {"type": "string", "title": "Detail"}})
+        self.assertEqual(sorted(schemas["ValidationError"]["required"]),
+                         ["loc", "msg", "type"])
 
 
 class ApiEvidenceTest(unittest.TestCase):

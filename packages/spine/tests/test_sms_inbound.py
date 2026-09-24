@@ -284,25 +284,30 @@ class SmsInbound(unittest.TestCase):
                 (T1, T1, T1))
             return cur.fetchone()
 
-    def _refused(self, raw: bytes, mark: str):
+    def _refused(self, raw: bytes, mark: str, root_path: str = "",
+                 content_type: str | None = "application/json",
+                 detail: str = "Invalid inbound message."):
         """The fixed 400; `mark` (a piece of the input) in neither the
         answer nor any log line; no connection opened; nothing written. A
         server error is ANSWERED here, not raised, because a 500 is what
-        the provider would read."""
+        the provider would read. (U2f: also under a `root_path`, with the
+        prefixed URL, and with any content type or none.)"""
         from fastapi.testclient import TestClient
         import packages.spine.api.app as api
-        client = TestClient(api.app, raise_server_exceptions=False)
+        client = TestClient(api.app, raise_server_exceptions=False,
+                            root_path=root_path)
         before = self._rows()
         with mock.patch.object(api, "_conn", wraps=api._conn) as opened, \
                 self.assertLogs(level="DEBUG") as logs:
             logging.getLogger(__name__).debug("probe")  # assertLogs needs one
-            r = client.post("/webhooks/sms/inbound", content=raw,
-                            headers={"content-type": "application/json"})
+            r = client.post(root_path + "/webhooks/sms/inbound", content=raw,
+                            headers={"content-type": content_type}
+                            if content_type else {})
         self.assertEqual(r.status_code, 400, r.text)
         self.assertNotIn(mark, r.text, "the refusal echoed the input")
         self.assertNotIn(mark, "\n".join(logs.output),
                          "a log line echoed the input")
-        self.assertEqual(r.json(), {"detail": "Invalid inbound message."})
+        self.assertEqual(r.json(), {"detail": detail})
         self.assertFalse(opened.called,
                          "a refused body opened a database connection")
         self.assertEqual(self._rows(), before, "a refused body wrote a row")
@@ -353,6 +358,52 @@ class SmsInbound(unittest.TestCase):
                  "+15550142")):
             with self.subTest(mark=mark):
                 self._refused(raw, mark)
+
+    def test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too(
+            self):
+        """U2f (doors 4447 A6, 4455 A1/A2/A8). The handler matched this route
+        by its literal path. Under `root_path="/spine"` with the prefixed
+        URL, where the raw path carries the prefix, the branch missed:
+        FastAPI's default answered 422 with the input echoed, or 500 on a
+        surrogate. It now matches the routed endpoint, and the 400 covers
+        every validation refusal on the route: each text field's NUL and
+        lone surrogate (raw and escaped), an extra field, malformed JSON,
+        and a missing or non-JSON content type. A body that is not UTF-8 at
+        all gets FastAPI's own constant 400 before validation. Nothing is
+        echoed or written either way."""
+        probes = (
+            (b'{"from_number":"+15550142","body":"STOP\\u0000u2f-nul"}',
+             "u2f-nul"),
+            (b'{"from_number":"+1555\\u0000u2f-nulfrom","body":"STOP"}',
+             "u2f-nulfrom"),
+            (b'{"from_number":"+15550142","body":"STOP\xed\xa0\x80u2f-raw"}',
+             "u2f-raw"),
+            (b'{"from_number":"+1555\xed\xa0\x80u2f-rawfrom","body":"STOP"}',
+             "u2f-rawfrom"),
+            (b'{"from_number":"+15550142","body":"STOP\\ud800u2f-esc"}',
+             "u2f-esc"),
+            (b'{"from_number":"+1555\\ud800u2f-escfrom","body":"STOP"}',
+             "u2f-escfrom"),
+            (b'{"from_number":"+15550142","body":"STOP",'
+             b'"u2f-extra":"\\ud800u2f-extraval"}', "u2f-extra"),
+            (b'{"from_number":"+15550142","body":"STOP u2f-json",',
+             "u2f-json"),
+        )
+        well_formed = b'{"from_number":"+15550142","body":"STOP u2f-ct"}'
+        for root_path in ("", "/spine"):
+            for raw, mark in probes:
+                with self.subTest(root_path=root_path, mark=mark):
+                    self._refused(raw, mark, root_path=root_path)
+            for content_type in (None, "text/plain"):
+                with self.subTest(root_path=root_path,
+                                  content_type=content_type):
+                    self._refused(well_formed, "u2f-ct", root_path=root_path,
+                                  content_type=content_type)
+            with self.subTest(root_path=root_path, undecodable=True):
+                self._refused(
+                    b'{"from_number":"+15550142","body":"STOP\xffu2f-ff"}',
+                    "u2f-ff", root_path=root_path,
+                    detail="There was an error parsing the body")
 
 
 if __name__ == "__main__":
