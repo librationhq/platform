@@ -1362,3 +1362,5 @@ you are writing a plan, and a plan does not go in this file.
   `exchange/STANDING_AUTHORITY.md` records.
 - **what is unfinished** Each residual disclosed above stays open until a later landing
   cures it.
+
+## 2026-09-24 18:34 IST — landing T-1: the session-tool test template stops git's maintenance daemon before its first commit (door 4500 SAFE), cut from main cc207fd5; ruling 89's one line; moved ahead of L3 because the race it cures failed shard 6 on #203 twice and #208 twice
