@@ -34,3 +34,5 @@ driver; this one now has both.
 **Spent 2026-09-24 10:0x IST by the same session, appended:** **4447** (door: U2/U2b/U2c on main) · **4448** (door: N2, both fake wires). **Next free id for a new agent here: 4449.**
 
 **Spent 2026-09-24 10:2x IST by the same session, appended:** **4449** (door: U11c typed close cause). **Next free id for a new agent here: 4450.**
+
+**Spent 2026-09-24 10:4x IST by the same session, appended:** **4450** (door: U11d protect track). **Next free id for a new agent here: 4451.**
