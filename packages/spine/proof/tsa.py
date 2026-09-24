@@ -91,9 +91,15 @@ def verify(tsr: Path, digest_hex: str) -> str:
     read from the VERIFIED token's own TSTInfo — never from the reply's
     `-text`, whose UNSIGNED status prints first (P-2, 2026-09-24: a status
     hexdump planted there verified a fabricated digest — door 4483 B1's
-    sibling, measured by maker 4474). Either path returns a transcript naming
-    itself; BOTH failing raises — a tampered token, a wrong digest, a
-    broken chain all refuse loudly on both paths (witnessed RED-first)."""
+    sibling, measured by maker 4474). EQUAL, and its algorithm sha256,
+    since P-2b the same day (door 4494 A1): the check had been our
+    digest's hex CONTAINED in the dump, and a longer signed stamp holding
+    it verified here where path one refused. (Path one, as invoked with
+    `-digest`, compares the imprint's bytes, not its algorithm: a sha3-256
+    stamp over our digest passes it — measured by maker 4499.) Either path
+    returns a transcript naming itself; BOTH failing raises — a tampered
+    token, a wrong digest, a broken chain all refuse loudly on both paths
+    (witnessed RED-first)."""
     try:
         r = subprocess.run(
             [OPENSSL, "ts", "-verify", "-digest", digest_hex, "-sha256",
@@ -122,18 +128,30 @@ def verify(tsr: Path, digest_hex: str) -> str:
             [OPENSSL, "ts", "-reply", "-in", str(token), "-token_in",
              "-token_out", "-text"],
             check=True, capture_output=True, text=True).stdout
-        # the two imprint dump lines and nothing else: openssl renders
-        # them as indent + a 4-hex-digit offset + " - ". Matched by that
-        # exact shape — not by `.strip()`, which the corpus census (D-105)
-        # bans as an emptiness spelling blind to zero-width characters.
-        hexdump = "".join(
-            ln[11:59].replace(" ", "").replace("-", "")
-            for ln in text.splitlines()
-            if re.match(r"\s*[0-9a-fA-F]{4} - ", ln))
-        if digest_hex.lower() not in hexdump.lower():
+        # the imprint's own lines and nothing else: the `Hash Algorithm:`
+        # line right before the FIRST `Message data:` (only fixed-form
+        # lines, version and policy OID, precede it) and the dump lines
+        # right after it, which openssl renders as indent + a 4-hex-digit
+        # offset + " - ". Matched by that exact shape — not by `.strip()`,
+        # which the corpus census (D-105) bans as an emptiness spelling
+        # blind to zero-width characters.
+        head, _, rest = text.partition("\nMessage data:\n")
+        rows = []
+        for ln in rest.splitlines():
+            if not re.match(r"\s*[0-9a-fA-F]{4} - ", ln):
+                break
+            rows.append(ln[11:59].replace(" ", "").replace("-", ""))
+        # sha256 is the only algorithm this platform ever asks a stamp for
+        # (`make_query` above, `store/anchor.py`'s too), and the imprint
+        # must EQUAL our digest. P-2b (door 4494 A1): this was containment
+        # of our digest's hex anywhere in the dump, algorithm unread — a
+        # sha512 stamp over D‖pad, pad‖D or D at a nibble offset verified.
+        if not head.endswith("\nHash Algorithm: sha256"):
             raise subprocess.CalledProcessError(
-                1, "imprint-check",
-                stderr="messageImprint does not equal our digest")
+                1, "imprint-check", stderr="imprint algorithm not sha256")
+        if "".join(rows).lower() != digest_hex.lower():
+            raise subprocess.CalledProcessError(
+                1, "imprint-check", stderr="imprint does not equal the digest")
         return ("path: cms-verify + imprint-bytes (the ESS-id wrinkle, "
                 "documented above)\n" + r.stdout + r.stderr +
                 "imprint == digest: OK\n")
