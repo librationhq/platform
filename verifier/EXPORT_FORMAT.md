@@ -415,3 +415,10 @@ printed, whichever defect its row is named for: the row is `row #<position>`
 in its `malformed:` line and `#<position>` in an `unverified:` line. And the
 UNUSABLE line names the first three malformed rows, then `and <n> more`, so
 it stays one line however many rows the bundle carries.
+
+**2026-09-24, P-2d (door 4506 A4) — the verifier asks its openssl's version
+first.** The two paths above need OpenSSL 3.x (LibreSSL's `ts -verify`
+refuses genuine tokens and its `cms` has no `-no-CAstore`), so the verifier
+asks `openssl version` before it reads the bundle and answers anything else
+with one `UNUSABLE:` line naming what it found, exit 2, where it read as
+`RED [timestamp]` and blamed the bundle; `--openssl PATH` names a 3.x binary.
