@@ -61,7 +61,13 @@ clauses and every one of them had a performer somewhere and a button nowhere:
      unserved audience and a live notice reaches `closed_not_campus` with a
      200, and the holds read still reports both against the closed card.
      Disclosed, not fixed — the brief ruled it so, and the CHECKs are a
-     migration with a ruling attached.
+     migration with a ruling attached;
+  10. **THE PROTECT AXIS MOVES (D-6, 2026-09-24)** — when the LAST owed
+     audience ends through its console door (one discharged, one served by
+     a resolve, no notice left in flight), the card's `protect` column reads
+     `protect_complete`, and two last endings at the same moment still get
+     there; a REJECTED draft ends only the draft, and the column still reads
+     `guiding` over an audience still owed.
 
 **WHAT THIS FILE DELIBERATELY DOES NOT CLAIM, and the report says it
 louder.** Releasing every hold on an `active` card still leaves it with no
@@ -91,7 +97,8 @@ has no caller either, so the CONCLUSION survives; the count did not.
 AND protect = 'protect_complete')` — which makes `resolved`
 **CONDITIONALLY** reachable, not unreachable. What actually makes it
 unreachable is that **~~no production writer ever advances `cards.resolve` or
-`cards.protect`~~ no production writer advances `cards.protect`, and ~~exactly
+`cards.protect`~~ ~~no production writer advances `cards.protect`~~ (struck
+2026-09-24, D-6 — see the paragraph below), and ~~exactly
 ONE advances `cards.resolve`, by exactly ONE edge~~ **two advance
 `cards.resolve`, by two edges** (amended 2026-09-01, the
 G-18 ③ arc, per this header's own F8/F9 convention — old words kept:
@@ -109,8 +116,9 @@ by `acknowledge` when their close came first (arc 3b, the same day);
 4a: `resolve_verified` (`work_done → verified_resolved`) is fired by
 `verification.py::attest_verification`, a named operator's attestation
 — §5.4's floor class — through the same one-axis `expect_resolve=`**, so
-the CONCLUSION survives on the PROTECT leg alone — `resolved` stays
-unreachable because nothing advances `cards.protect`): the
+~~the CONCLUSION survives on the PROTECT leg alone — `resolved` stays
+unreachable because nothing advances `cards.protect`~~ (struck 2026-09-24,
+D-6)): the
 ~~only two writers of those columns~~ **writers of those columns — still
 those two** (`route/apply.py::commit_action` and `walk.py`) both write
 `after.resolve.value` / `after.protect.value` recomputed from
@@ -124,6 +132,20 @@ caller-less effect would**. The CHECK is the THIRD line of
 defence, and crediting it was crediting the wrong layer, which is the exact
 mistake `console_api.py` and `triage/ratify.py` each already have a
 struck-through paragraph about.
+
+**Re-amended 2026-09-24, D-6 (U11d), by this header's own convention —
+`cards.protect` MOVES now.** `notify/draft.py::assess_and_draft` advances
+`impact_assessing → impact_estimated → guiding` by the statespec's own
+`impact_estimated_{k}aud` and `guide` effects, a compare-and-swap riding the
+assessment's already-staged `impact.assessed`; `notify/lifecycle.py::
+complete_protect` commits `protect_complete` under THE PROTECT-DISCHARGE
+LAW, the clauses read from the real `spine.audiences` / `spine.notices` rows
+inside its compare-and-swap, and `_end_notice` runs it whenever a notice's
+honest end serves an audience (leg 10). Those are two writers of
+`cards.protect` besides the two named above, whose "still those two" now
+holds of `cards.resolve` alone. So both tracks can now reach what 0003's
+CHECK asks, and `resolved` stays unreachable for a narrower reason: no
+production caller commits `resolve_pending_proof` or `seal_proof`.
 
 Leg 8 therefore closes the loop for a TRIAGE-stage card — which is exactly
 the card the finding named — and the rest is the founder's ruling, not this
@@ -203,13 +225,22 @@ class Holds(unittest.TestCase):
 
     # ── fixtures ─────────────────────────────────────────────────────────
     def _card(self, *, conn=None, tenant=TENANT, base="triaged",
-              overlay="none", stale=False):
+              overlay="none", stale=False, protect="none"):
         with (conn or self.conn).cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, overlay, "
-                "stale_pending) VALUES (%s,%s,%s,%s) RETURNING card_id",
-                (tenant, base, overlay, stale))
+                "stale_pending, protect) VALUES (%s,%s,%s,%s,%s) "
+                "RETURNING card_id",
+                (tenant, base, overlay, stale, protect))
             return str(cur.fetchone()[0])
+
+    def _protect(self, card_id):
+        """The moved axis itself — `spine.cards.protect`, which the holds
+        read does not carry (its four clauses are facts, never a verdict)."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT protect FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (TENANT, card_id))
+            return cur.fetchone()[0]
 
     def _audience(self, card_id, idx=0, *, conn=None, tenant=TENANT):
         with (conn or self.conn).cursor() as cur:
@@ -817,6 +848,138 @@ class Holds(unittest.TestCase):
                              json={"reason": "not ours"})
         self.assertEqual(r.status_code, 409, r.text)
         self.assertIn("escalation", r.json()["detail"])
+
+    # ── 6 · THE PROTECT AXIS MOVES (D-6) ─────────────────────────────────
+    def test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete(
+            self):
+        """Leg 10's positive half, through the console's own doors, one
+        clause of the law at a time. A guiding card owes two audiences, and
+        slot 1 has TWO live notices. Slot 0 is DISCHARGED by the named human:
+        the axis holds. Slot 1's first notice is RESOLVED, which serves it —
+        every audience has now ended — but its sibling is still in flight, and
+        the axis still holds. The sibling resolves: `protect_complete`. The
+        law read a human's discharge, a notice's honest end and a live
+        notice, and sealed nothing of its own — `protect_complete` is
+        INTERNAL, the acts are its record."""
+        self._sign_in()
+        card = self._card(base="active", protect="guiding")
+        self._audience(card, 0)
+        self._audience(card, 1)
+        first = self._live_notice(card, 1)
+        sibling = self._live_notice(card, 1)
+        r = self.client.post(
+            f"/api/console/cards/{card}/audiences/0/discharge",
+            json={"reason": "the east wing was empty the whole week"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._protect(card), "guiding",
+                         "the track completed while slot 1 was still owed")
+        r = self.client.post(f"/api/console/notices/{first}/resolve",
+                             json={"reason": "the east lift is back"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._audience_row(card, 1)[0], "served")
+        self.assertEqual(self._protect(card), "guiding",
+                         "the track completed with a notice still in flight "
+                         "— §5.9: guiding holds while any notice is live")
+        r = self.client.post(f"/api/console/notices/{sibling}/resolve",
+                             json={"reason": "the west lift is back"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._protect(card), "protect_complete",
+                         "every obligation ended — one discharged, one "
+                         "served — nothing is in flight, and the protect "
+                         "track did not move")
+        got = self._holds(card)
+        self.assertEqual((got["unserved"], got["in_flight"]), ([], []))
+        self.assertEqual(
+            sorted(self._staged(card)),
+            sorted([DISCHARGE, "notice.resolved", "notice.resolved"]),
+            "completion sealed a word of its own")
+
+    def test_the_LAST_TWO_obligations_ending_AT_ONCE_still_complete_the_track(
+            self):
+        """The race `complete_protect`'s card lock closes. Two named humans
+        resolve the notices on a card's two owed slots at the same moment.
+        Each act serves its own slot and evaluates the law before either
+        commits — each sees the OTHER's notice still live, so neither may
+        complete. Unserialized, both commit and the card rests at `guiding`
+        with every obligation ended and nothing left to re-run the law: a
+        strand. The wrapper below makes that interleaving certain (each act
+        evaluates, then waits for the other before committing); the lock
+        makes the second evaluation wait for the first commit instead, and
+        the wait is released by the barrier's timeout."""
+        import threading
+
+        from packages.spine.notify import lifecycle
+        card = self._card(base="active", protect="guiding")
+        self._audience(card, 0)
+        self._audience(card, 1)
+        notices = [self._live_notice(card, 0), self._live_notice(card, 1)]
+        real = lifecycle.complete_protect
+        gate = threading.Barrier(2, timeout=3)
+
+        def evaluate_then_meet(cur, **kw):
+            moved = real(cur, **kw)
+            try:
+                gate.wait()
+            except threading.BrokenBarrierError:
+                pass  # the lock held the other act out: the serialized case
+            return moved
+
+        errors = []
+
+        def end(notice_id):
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True) as c:
+                    with c.cursor() as cur:
+                        cur.execute("SELECT set_config('app.tenant_id',%s,"
+                                    "false)", (TENANT,))
+                    lifecycle.resolve_notice(
+                        c, tenant_id=TENANT, notice_id=notice_id,
+                        actor_ref=HANDLE, reason="the outage is over")
+            except Exception as e:  # noqa: BLE001 — surfaced below
+                errors.append(e)
+
+        lifecycle.complete_protect = evaluate_then_meet
+        try:
+            threads = [threading.Thread(target=end, args=(n,))
+                       for n in notices]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(30)
+        finally:
+            lifecycle.complete_protect = real
+        self.assertEqual(errors, [])
+        self.assertEqual([self._audience_row(card, i)[0] for i in (0, 1)],
+                         ["served", "served"])
+        self.assertEqual(self._protect(card), "protect_complete",
+                         "two acts ended the last two obligations at once "
+                         "and the track stranded at guiding, law met")
+
+    def test_a_REJECTED_draft_leaves_the_obligation_OWED_and_the_axis_GUIDING(
+            self):
+        """Leg 10's other half, FX-1's shape through the console: the
+        approver refuses the only draft. That ends the DRAFT (§5.9 B-4) and
+        nothing else — the audience is still owed, the holds read still names
+        it, and the protect axis still reads `guiding`."""
+        self._sign_in()
+        card = self._card(base="active", protect="guiding")
+        self._audience(card)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, "
+                "audience_idx, state, owner_ref) VALUES "
+                "(%s,%s,0,'draft','facilities-day') RETURNING notice_id",
+                (TENANT, card))
+            draft = str(cur.fetchone()[0])
+        r = self.client.post(f"/api/console/notices/{draft}/reject",
+                             json={"reason": "the draft names the wrong wing"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._protect(card), "guiding",
+                         "FX-1 RE-MINTED: a refused draft completed the "
+                         "protect track over people nobody told")
+        self.assertEqual(self._audience_row(card)[0], "unserved")
+        self.assertEqual([a["audience_idx"] for a in
+                          self._holds(card)["unserved"]], [0])
 
 
 if __name__ == "__main__":
