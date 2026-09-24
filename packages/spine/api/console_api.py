@@ -1709,9 +1709,11 @@ def console_approve_notice(
         CAS — an approval MOVES a `draft` or a re-touched `pending_approval`,
         and re-signing what already flew would record a ceremony that did not
         happen), a lineage with no sealed assessment to bind, a confession
-        under a live send-freeze, or a draft on a card whose protect track has
+        under a live send-freeze, a draft on a card whose protect track has
         COMPLETED (U11f's `_prog` — that draft may be withdrawn or rejected,
-        never approved toward dispatch).
+        never approved toward dispatch), or a draft on a card that has LEFT
+        the live span (U11h — `resolved_pending_proof` or a terminal, where
+        nothing approves or dispatches).
 
     **WHY THE MISS IS READ HERE AND NOT INFERRED FROM THE ERROR.**
     `record_approval` raises `ValueError` for every refusal including the

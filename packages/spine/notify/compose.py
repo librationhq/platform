@@ -81,7 +81,7 @@ from packages.spine.notify.templates import (
     as_json, render_body, select_and_fill)
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.reasons import has_visible_character
-from packages.spine.statespec.model import Base, Protect
+from packages.spine.statespec.model import Base, Protect, TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
@@ -110,6 +110,12 @@ NEWEST_SNAPSHOT = (
     "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
     "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1")
+
+#: The bases a card reaches only by LEAVING `active` — the proof wait and the
+#: four terminals, read off the model. `record_approval` refuses a draft on
+#: any of them (U11h, door 4471 O1; its docstring names the ceiling).
+OFF_SPAN = frozenset(
+    b.value for b in TERMINALS | {Base.RESOLVED_PENDING_PROOF})
 
 
 #: F-A45-7 FORK (a), AS THE ARTIFACT RECORDS IT: the signed body is
@@ -571,6 +577,21 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     CALLER; `approvals.snapshot_digest` was written by NOTHING. A door
     called that out, the claim "the debt is paid" was struck, and this
     is where it is actually discharged.
+
+    **A DRAFT ON A CARD THAT HAS LEFT THE LIVE SPAN IS REFUSED (U11h, door
+    4471 O1).** The statespec runs the notice machinery only on `active |
+    reopened_for_correction` (`_has`); the store refused only `(active,
+    protect_complete)` (U11f). A draft resting on a card that U11e's organ
+    moves on — `resolve_pending_proof` does not wait on a draft, which is
+    not in flight — was approved here in the door's drive and armed by
+    `worker._arm_approved` (which reads no card) for an audience a named
+    human had discharged; on `resolved` it broke I5. Refused now by name on
+    `OFF_SPAN`, under the same two locks.
+    ponytail: `OFF_SPAN` is the ceiling, not the model's full set — the
+    literal "unless base ∈ {active, reopened_for_correction}" turns 83 tests
+    red (door 4471 W1: their fixtures approve on `triaged` cards, where
+    production never drafts). Adopt the full set once those fixtures route
+    their cards.
     """
     if not has_visible_character(approver_ref):
         # §5.6 names *"the approver's identity ref (a named human in the
@@ -747,8 +768,19 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         cur.execute("SELECT base, protect FROM spine.cards WHERE "
                     "tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
                     (tenant_id, card_id))
-        if cur.fetchone() == (Base.ACTIVE.value,
-                              Protect.PROTECT_COMPLETE.value):
+        base, protect = cur.fetchone()
+        if base in OFF_SPAN:
+            # U11h (door 4471 O1): its own cause, so its own sentence — the
+            # track is not what refuses here, the card's place is.
+            raise ValueError(
+                f"card {card_id!r} is {base!r}: it has left the live span, "
+                f"and nothing approves or dispatches a notice there (§5.9/"
+                f"§5.6: the notice machinery runs only while a card is "
+                f"active or reopened for correction), so notice "
+                f"{notice_id!r} rests as it is and is never approved toward "
+                f"dispatch")
+        if (base, protect) == (Base.ACTIVE.value,
+                               Protect.PROTECT_COMPLETE.value):
             raise ValueError(
                 f"card {card_id!r} has completed its protect track — every "
                 f"audience it owes was served or discharged and nothing is "
