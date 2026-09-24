@@ -3,16 +3,23 @@
 `worker.assemble_signer` reads `SPINE_LOCAL_TSA_DIR`. Unset is an honest
 `unconfigured` that names the variable; a directory holding `tsa.cnf` is a
 LOCAL test authority whose token its own CA verifies; a named directory
-without one, or whose authority fails a TRIAL SIGN (no key; a token its own
-`ca.crt` refuses), REFUSES the boot — before `main()` opens any connection.
+without one, or whose authority fails a TRIAL SIGN (no key; a token the pin
+— its own `ca.crt` unless `SPINE_TSA_CA` names another — refuses; no pin to
+read), REFUSES the boot — before `main()` opens any connection.
 Then `main()` itself, over a real database, twice on one card: unset,
 the beat folds and the boot says `anchoring unconfigured`; set, the same
 card is anchored with a token the local CA verifies. And AFTER a good
-boot, another authority's signer or CA swapped into the directory (door
-4460): every token is verified before it is stored, so the next beat
-stores NOTHING and says so in `errors["chain"]`, and once the files are
-restored the following beat anchors the same card. No network and no
-real authority is touched — which one is trusted is his configuration
+boot, another authority's signer — or a WHOLE other authority, its signer
+and its `ca.crt` together (door 4465 A2) — swapped into the directory:
+every token is verified against the PIN read at boot before it is stored,
+so the next beat stores NOTHING and says so in `errors["chain"]`, and once
+the files are restored the following beat anchors the same card. A
+`ca.crt` swapped in ALONE changes nothing, because the directory is never
+consulted for trust after boot. THE PIN (door 4470 A5): `SPINE_TSA_CA`
+that is not a certificate, is another authority's, or cannot be read
+refuses the boot in a pinned sentence; set without a signer, the boot
+names the terminal `unconfigured`. No network and no real authority is
+touched — which one is trusted is his configuration
 (`proof/TSA_CHARTER.md`), never a test's.
 """
 import base64
@@ -43,6 +50,7 @@ from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 
 VAR = "SPINE_LOCAL_TSA_DIR"
+PIN = "SPINE_TSA_CA"
 TENANT = "00000000-0000-4000-8000-0000000000a5"
 
 
@@ -146,12 +154,52 @@ class AssembleSigner(unittest.TestCase):
             f.writelines(kept)
         os.remove(os.path.join(caless, "ca.crt"))
         for named, failure in ((keyless, "CalledProcessError"),
-                               (foreign, "ca.crt refused the token"),
-                               (caless, "has no ca.crt")):
+                               (foreign, "the pinned authority refused the "
+                                         "token"),
+                               (caless, "cannot be read (FileNotFoundError)")):
             with self.assertRaises(SystemExit, msg=named) as refused:
                 worker.assemble_signer({VAR: named})
             self.assertIn(named, str(refused.exception))
             self.assertIn(failure, str(refused.exception))
+
+    def test_the_PIN_is_read_at_boot_and_REFUSES_what_it_does_not_verify(
+            self):
+        """Door 4470 A5: `SPINE_TSA_CA` that was not a certificate, or was
+        another authority's, booted and then held every pending card at
+        `timestamp` on every beat. It is THE PIN now — its bytes read once,
+        the trial sign verified against them — so both refuse the boot, in
+        these sentences exactly, and so does one that cannot be read."""
+        root = tempfile.mkdtemp(prefix="libration-seams-pin-")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        garbage = os.path.join(root, "not-a-certificate.pem")
+        with open(garbage, "wb") as f:
+            f.write(b"a fictional campus note, not a certificate\n")
+        foreign = os.path.join(self.other_tsa, "ca.crt")
+        for pin in (garbage, foreign):
+            with self.assertRaises(SystemExit, msg=pin) as refused:
+                worker.assemble_signer({VAR: self.tsa_dir, PIN: pin})
+            self.assertEqual(
+                str(refused.exception),
+                f"worker: SPINE_LOCAL_TSA_DIR names {self.tsa_dir!r}, whose "
+                "trial sign failed (the pinned authority refused the token; "
+                f"the pin is {pin!r}) — a worker told to anchor refuses to "
+                "run on a broken authority")
+        absent = os.path.join(root, "absent.crt")
+        with self.assertRaises(SystemExit) as refused:
+            worker.assemble_signer({VAR: self.tsa_dir, PIN: absent})
+        self.assertEqual(
+            str(refused.exception),
+            f"worker: the pin {absent!r} cannot be read (FileNotFoundError) "
+            "— a worker told to anchor refuses to run without the authority "
+            "it verifies against")
+        # The control: THIS authority's CA, pinned from elsewhere, is the
+        # bytes the signer carries — the ones `main` hands the terminal.
+        copy = os.path.join(root, "pinned-ca.crt")
+        shutil.copy(os.path.join(self.tsa_dir, "ca.crt"), copy)
+        sign, reason = worker.assemble_signer({VAR: self.tsa_dir, PIN: copy})
+        self.assertIsNone(reason)
+        with open(copy, "rb") as f:
+            self.assertEqual(sign.pin, f.read())
 
     def test_a_BROKEN_authority_refuses_BEFORE_any_connection(self):
         # `_connect` is a tripwire here, not a database: the signer is
@@ -160,16 +208,27 @@ class AssembleSigner(unittest.TestCase):
         self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
         tripwire = AssertionError("main() connected before the broken "
                                   "authority refused the boot")
-        with mock.patch.dict(os.environ, {
-                "SPINE_DATABASE_URL": "postgresql://fictional.invalid/none",
-                "SPINE_TENANT_ID": TENANT, VAR: empty}), \
-                mock.patch.object(worker, "_install_signal_handlers"), \
-                mock.patch.object(worker, "_connect", side_effect=tripwire), \
-                self.assertRaises(SystemExit) as refused:
-            worker.main(["--once"])
-        # PINNED (door 4460 A4): argparse's own SystemExit would satisfy a
-        # bare `assertRaises` — the exit must be the authority's refusal.
-        self.assertIn("holds no tsa.cnf", str(refused.exception))
+        # The second leg is a good directory under ANOTHER authority's pin
+        # (door 4470 A5): it must end the boot before a connection too.
+        for env, said in (({VAR: empty}, "holds no tsa.cnf"),
+                          ({VAR: self.tsa_dir,
+                            PIN: os.path.join(self.other_tsa, "ca.crt")},
+                           "the pinned authority refused the token")):
+            with mock.patch.dict(os.environ, {
+                    "SPINE_DATABASE_URL":
+                        "postgresql://fictional.invalid/none",
+                    "SPINE_TENANT_ID": TENANT}), \
+                    mock.patch.object(worker, "_install_signal_handlers"), \
+                    mock.patch.object(worker, "_connect",
+                                      side_effect=tripwire), \
+                    self.assertRaises(SystemExit) as refused:
+                os.environ.pop(PIN, None)  # a developer shell's, not ours
+                os.environ.update(env)
+                worker.main(["--once"])
+            # PINNED (door 4460 A4): argparse's own SystemExit would satisfy
+            # a bare `assertRaises` — the exit must be the authority's
+            # refusal.
+            self.assertIn(said, str(refused.exception))
 
     def test_a_REPLY_verifies_against_ITS_OWN_query_only(self):
         # `-queryfile` binds the nonce, which a digest alone cannot: the
@@ -208,6 +267,7 @@ class ProcessEntryAnchors(unittest.TestCase):
                 mock.patch.object(worker, "run_forever", spy), \
                 contextlib.redirect_stdout(io.StringIO()) as boot:
             os.environ.pop(VAR, None)
+            os.environ.pop(PIN, None)  # door 4470 A8: a shell's pin too
             os.environ.update(env)
             self.assertEqual(worker.main(["--once"]), 0)
         return boot.getvalue(), beats[0]
@@ -243,10 +303,9 @@ class ProcessEntryAnchors(unittest.TestCase):
                 checkpoint_digest(bytes(root), seq_from, seq_to),
                 os.path.join(self.tsa_dir, "ca.crt")))
 
-    def _swapped_after_boot(self, tenant, slug, swapped):
-        """A GOOD boot, then `swapped` replaced by ANOTHER authority's (door
-        4460): the next beat stores NO checkpoint and says so in
-        `errors["chain"]`; restored, the following beat anchors the card."""
+    def _booted(self, tenant, slug):
+        """A campus of its own and a GOOD boot over a private copy of the
+        authority — the directory a later swap is made in."""
         conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(conn.close)
         _campus(conn, tenant, slug, "Worker Seams Swap College")
@@ -257,23 +316,31 @@ class ProcessEntryAnchors(unittest.TestCase):
         shutil.copytree(self.tsa_dir, tsa)
         sign, reason = worker.assemble_signer({VAR: tsa})  # the good boot
         self.assertIsNone(reason)
+        return conn, tsa, sign
 
-        def stored():
-            with conn.cursor() as cur:
-                cur.execute("SELECT root_hash, seq_from, seq_to, tsa1_ref "
-                            "FROM spine.checkpoints WHERE tenant_id = %s",
-                            (tenant,))
-                return cur.fetchall()
+    @staticmethod
+    def _stored(conn, tenant):
+        with conn.cursor() as cur:
+            cur.execute("SELECT root_hash, seq_from, seq_to, tsa1_ref "
+                        "FROM spine.checkpoints WHERE tenant_id = %s",
+                        (tenant,))
+            return cur.fetchall()
 
+    def _swapped_after_boot(self, tenant, slug, swapped):
+        """A GOOD boot, then `swapped` replaced by ANOTHER authority's (door
+        4460; door 4465 A2): the next beat stores NO checkpoint and says so
+        in `errors["chain"]`; restored, the following beat anchors the
+        card."""
+        conn, tsa, sign = self._booted(tenant, slug)
         for name in swapped:
             shutil.copy(os.path.join(self.other_tsa, name), tsa)
         out = worker.beat(conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {
-            "chain": "ValueError: the authority's ca.crt refused the token"})
+            "chain": "ValueError: the pinned authority refused the token"})
         # `_seal` is untouched and raised, so `beat` carries no `chain`
         # report at all — no count claims an anchor that is not there.
         self.assertNotIn("chain", out)
-        self.assertEqual(stored(), [])
+        self.assertEqual(self._stored(conn, tenant), [])
         for name in swapped:  # restored: the same card, the next beat
             shutil.copy(os.path.join(self.tsa_dir, name), tsa)
         out = worker.beat(conn, tenant_id=tenant, sign=sign)
@@ -282,7 +349,7 @@ class ProcessEntryAnchors(unittest.TestCase):
         # Nothing new was folded: the card was RETRIED, not re-triggered.
         self.assertEqual(out["chain"]["sealed"], 0)
         self.assertEqual(out["chain"]["anchored"], 1)
-        rows = stored()
+        rows = self._stored(conn, tenant)
         self.assertEqual(len(rows), 1)
         root, seq_from, seq_to, token = rows[0]
         self.assertTrue(verify_token(
@@ -294,9 +361,69 @@ class ProcessEntryAnchors(unittest.TestCase):
         self._swapped_after_boot("00000000-0000-4000-8000-0000000000a6",
                                  "worker-seams-signer", ("tsa.crt", "tsa.key"))
 
-    def test_ANOTHER_ca_after_boot_stores_NOTHING_until_restored(self):
-        self._swapped_after_boot("00000000-0000-4000-8000-0000000000a7",
-                                 "worker-seams-ca", ("ca.crt",))
+    def test_a_WHOLE_other_authority_after_boot_stores_NOTHING_until_restored(
+            self):
+        """Door 4465 A2: a signer and its OWN `ca.crt`, swapped in
+        together, vouch for each other — the first cut verified each token
+        against the directory's current `ca.crt` and stored them. Against
+        the pin read at boot they are strangers."""
+        self._swapped_after_boot("00000000-0000-4000-8000-0000000000a8",
+                                 "worker-seams-authority",
+                                 ("tsa.crt", "tsa.key", "ca.crt"))
+
+    def test_ANOTHER_ca_alone_after_boot_is_NOT_trusted_the_PIN_is(self):
+        """~~"another CA after boot stores NOTHING until restored"~~ — true
+        while the directory's `ca.crt` was what each token answered to (door
+        4460 A1). It is not, since the pin (door 4465 A2): swapped in alone
+        after boot, `ca.crt` changes nothing. The unchanged signer's token
+        is stored, verifies against the PIN, and does NOT verify against
+        the file that now sits in the directory."""
+        tenant = "00000000-0000-4000-8000-0000000000a7"
+        conn, tsa, sign = self._booted(tenant, "worker-seams-ca")
+        shutil.copy(os.path.join(self.other_tsa, "ca.crt"), tsa)
+        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["chain"]["anchored"], 1)
+        [(root, seq_from, seq_to, token)] = self._stored(conn, tenant)
+        token = base64.b64decode(token)
+        digest = checkpoint_digest(bytes(root), seq_from, seq_to)
+        self.assertTrue(verify_token(token, digest,
+                                     os.path.join(self.tsa_dir, "ca.crt")))
+        self.assertFalse(verify_token(token, digest,
+                                      os.path.join(tsa, "ca.crt")))
+
+    def test_the_BOOT_says_WHICH_authority_is_PINNED(self):
+        """Door 4470 A5: the pin, said aloud in these lines exactly — on a
+        campus of its own, because a beat here must not anchor the class
+        campus before the process-entry leg above counts its anchors."""
+        old = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in old.items()])
+        tenant = "00000000-0000-4000-8000-0000000000a9"
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        _campus(conn, tenant, "worker-seams-pin", "Worker Seams Pin College")
+        ca = os.path.join(self.tsa_dir, "ca.crt")
+        here = {"SPINE_TENANT_ID": tenant}
+
+        # A PIN WITHOUT A SIGNER: nothing anchors, so nothing can verify.
+        boot, out = self._main({**here, PIN: ca})
+        self.assertIn("worker: terminal unconfigured — SPINE_TSA_CA is set, "
+                      "but nothing anchors without SPINE_LOCAL_TSA_DIR, and "
+                      "an unanchored export cannot verify\n", boot)
+        self.assertEqual(set(out["terminal"]), {"unconfigured"})
+
+        # A SIGNER WITHOUT A PIN: the local authority's own, said aloud —
+        # and the terminal is handed it (`main` wires `sign.pin` through).
+        boot, out = self._main({**here, VAR: self.tsa_dir})
+        self.assertIn(f"worker: SPINE_TSA_CA unset — the pin is the local "
+                      f"authority's own {ca}, read once at boot\n", boot)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 0, "held": []})
+
+        # BOTH: the pin named is the pin used, and nothing more is said.
+        boot, out = self._main({**here, VAR: self.tsa_dir, PIN: ca})
+        self.assertNotIn("SPINE_TSA_CA", boot)
+        self.assertEqual(out["terminal"], {"resolved": 0, "held": []})
 
 
 if __name__ == "__main__":
