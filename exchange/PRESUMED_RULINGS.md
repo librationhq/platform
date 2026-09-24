@@ -338,3 +338,11 @@ things ride with this entry for his eye (door 4463 A4): canon gives `impact.expa
 "beyond the rules", while a confession's harmed are usually people the notice already reached;
 and `web/src/console/lexicon.ts` maps `event:impact.expanded` to null, so the ledger shows the
 raw word until he seats a sentence.
+
+*Dated note under PR-10, 2026-09-24 (records door 4473, A1 and A2; the hand's own correction, append-only):*
+
+*(i) The basis.* PR-10 says "under SR-7 (ruling 88) the hand presumed". That is not right, and the records door caught it. SR-7 reads: on a collision the hand files the fork and takes the CONSERVATIVE reading; only after 72 hours from the digest that names it, and only where a revert restores the prior state, nothing reaches a person, no anchor moves and no never-line item is touched, does the hand proceed under its first recommendation as a presumed ruling. The reopen edge landed (pull request 194, 13:11 IST) BEFORE any digest named the fork, and its reversal is not a bare revert. So SR-7's clock and its revert test were not met. The honest basis is ruling 33 (2026-09-13: the hand never blocks on the founder) with this ledger as its record — a written assumption the founder may overturn — and the hand's engineering judgment that the model's shape, not the covenant's obligation, was in question. The 2026-09-25 digest says this plainly.
+
+*(ii) The reversal field.* PR-10's "the smaller alternative" misstates door 4463's words. The door's alternative KEEPS the reopen edge and changes only the word sealed: the confession rides the mint's own `impact.assessed` instead of sealing `impact.expanded` (DOOR-4463 :71, :381, :394). "The completed track stays complete" names the broken state door 4450 drove; with the completed-track refusal in place, that state is simply refused (S4a). A reversal, if he wants one, is therefore: keep the edge, seal `impact.assessed`, no new seal word — one doored unit.
+
+*(iii) The 72-hour figure in "How to undo it" stands as the hand's own commitment to act on his word within that window; it is not SR-7's clock.*

@@ -59,3 +59,12 @@
 | 4467 | maker: U11e the terminal organ, D-7 (701a7d00; twelve modules OK; the standalone verifier GREEN as a subprocess; three sabotages) | Opus 5.5 xhigh | 456,925 | 141 | 43.7 min |
 | 4468 | maker: U11g the off-span guard, the reopen performer and its console act, reassess evaluates (92bed13b; sixteen modules OK; four sabotages) | Opus 5.5 xhigh | 451,597 | 149 | 36.9 min |
 | 4469 | maker: U2g the console text boundary (2964a05c; 24 modules OK; three sabotages; 17 tests red against U2f's own code) | Opus 5.5 xhigh | 319,471 | 111 | 36.4 min |
+| 4470 | door: U11e the terminal organ — SAFE | Opus 5.5 xhigh | 361,544 | 121 | 33.7 min |
+| 4472 | door: U2g the console text boundary — SAFE, A1–A7 | Opus 5.5 xhigh | 312,395 | 123 | 29.1 min |
+| 4471 | door: U11g the reopen performer and the off-span guard — SAFE; O1 gates U11e | Opus 5.5 xhigh | 471,441 | 152 | 56.5 min |
+| 4473 | door: the third records landing — SAFE; PR-10's basis and reversal field to be corrected before the digest | Opus 5.5 xhigh | 247,798 | 77 | 23.6 min |
+| 4477 | maker: U2h the last two quoting refusals, the ref rule at the edge (a2acd700; twelve modules OK; four sabotages) | Opus 5.5 xhigh | 188,465 | 83 | 26.4 min |
+| 4476 | maker: W-1 the console's refusal readers (6f0b39a6; vitest 281/281; build green; 24 witnesses red-first) | Opus 5.5 xhigh | 196,994 | 67 | 30.0 min |
+| 4475 | maker: U11e-b the terminal verifies first and anchors only through _seal; the authority pinned at boot (ec659138; ten modules OK; S1–S3 + four clause sabotages; resumed after the network drop) | Opus 5.5 xhigh | 373,965 (+ the pre-drop run) | 19 | 11.1 min after resume |
+| 4478 | maker: U11h a resting draft off the live span refused; the confession refuses before it mints (8f821b5d; twelve modules OK; three sabotages) | Opus 5.5 xhigh | 284,781 | 98 | 40.1 min |
+| 4474 | maker: P-1 the export ordered; any verifying checkpoint anchors; failed checkpoints named; the earliest genTime (f0f6d09a; ten modules OK; S1–S3 + S2b; resumed after the network drop) | Opus 5.5 xhigh | 356,780 (+ the pre-drop run) | 39 | 13.7 min after resume |
