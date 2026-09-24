@@ -309,10 +309,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
 
     **AND IT REOPENS A COMPLETED PROTECT TRACK (U11f, door 4450 A1 — a
     presumed ruling under SR-7).** The fresh slot is an audience owed a
-    notice AFTER the estimate — the statespec's `impact_expanded` edge. On
+    notice AFTER the estimate — the statespec's `audience_added` edge. On
     (active, guiding | protect_complete) the card's protect axis moves to
-    `guiding` in this transaction, under the card lock, and
-    `impact.expanded` seals the human's claim beside the slot. Without it a
+    `guiding` in this transaction, under the card lock, ~~and
+    `impact.expanded` seals the human's claim beside the slot~~ **sealing
+    nothing of its own (U11f-b, 2026-09-24): it rides C1a's
+    `impact.assessed`, staged with the snapshot the approval below must
+    bind, until the founder rules which word the reopen carries**. Without it a
     completed card carried an `unserved` slot and an approved confession
     under `protect_complete` — I1 and I6 broken in stored state — and
     `record_approval` now refuses to advance a draft on a completed track,
@@ -466,7 +469,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 # settled by the hand on canon's letter). §5.9's reopen row
                 # opens "a fresh notice lifecycle on the (frozen) sealed
                 # audience-of-record", and the statespec agrees: on this
-                # base `impact_expanded` is disabled and `notice_draft_aud{i}`
+                # base `audience_added` is disabled and `notice_draft_aud{i}`
                 # drafts on an EXISTING slot whatever its status. So the
                 # paragraph above does not hold HERE — no slot is seated, no
                 # `impact.expanded` is sealed, and `protect` stays where the
@@ -498,22 +501,29 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     "INSERT INTO spine.audiences (tenant_id, card_id, "
                     "audience_idx) VALUES (%s, %s, %s)",
                     (tenant_id, card_id, audience_idx))
-                # ── THE STATESPEC'S `impact_expanded` (U11f, door 4450 A1;
-                # a PRESUMED RULING under SR-7): a named human's claim that
-                # people beyond the rules' set are owed. On the track's live
+                # ── THE STATESPEC'S `audience_added` (U11f, door 4450 A1;
+                # a PRESUMED RULING under SR-7): ~~a named human's claim that
+                # people beyond the rules' set are owed~~ **U11f-b: the
+                # confession's harmed are owed**. On the track's live
                 # span — (active, guiding | protect_complete), read off the
                 # action's own guard — the protect axis moves to the
                 # action's effect: a completed track REOPENS to guiding, so
                 # it never reads `protect_complete` over this owed slot (I1)
                 # or over the notice approved below (I6); `guiding` stays
                 # `guiding`. Elsewhere the compare-and-swap misses and moves
-                # nothing, as `draft.py::_estimate_and_guide`'s does. The
+                # nothing, as `draft.py::_estimate_and_guide`'s does. ~~The
                 # seal is the ACT's and lands with every slot this seats —
-                # the model maps the edge to `impact.expanded`, ~~and canon
+                # the model maps the edge to `impact.expanded`,~~ ~~and canon
                 # (§5.9 G-4) runs that word in the reopened state too~~
                 # **(struck U11g: the reopened card no longer reaches here —
-                # it rides its frozen audience above).** Actor: the human
-                # the approval names.
+                # it rides its frozen audience above).** ~~Actor: the human
+                # the approval names.~~ **U11f-b, 2026-09-24 (doors 4463 A4,
+                # 4484 A2): no seal here — the edge rides C1a's
+                # `impact.assessed`, exactly as that function's move rides
+                # the assessment's. `seal_assessment` stages it in the one
+                # transaction that writes the snapshot, and the bind guard
+                # below commits this move only with an approval bound to
+                # exactly that snapshot. The human is the approval's.**
                 # ponytail: the guard is probed per protect value on an
                 # otherwise-default card, and the effect read once off
                 # protect_complete — right only while the effect's protect
@@ -522,7 +532,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 # default). If either changes, hydrate the real card into
                 # the CardState and evaluate guard and effect on it.
                 expand = next(a for a in actions()
-                              if a.name == "impact_expanded")
+                              if a.name == "audience_added")
                 live = [p.value for p in Protect if expand.guard(
                     CardState(base=Base.ACTIVE, protect=p))]
                 reopened = expand.effect(CardState(
@@ -537,7 +547,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     # has LEFT `active` with its track complete —
                     # `resolved_pending_proof` (0003's I3 forces the
                     # completion) or a terminal. The statespec enables
-                    # `impact_expanded` on neither, so the slot above would
+                    # `audience_added` on neither, so the slot above would
                     # sit owed under `protect_complete` (I1 broken), and no
                     # notice advances off `active` or the reopened state.
                     # Raising rolls the whole act back: no slot, no seal,
@@ -546,18 +556,11 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     # refusal above C1a's mint (A1), and this locked read
                     # stays the belt.
                     _refuse_off_span(card_id, base, protect)
-                cur.execute(
-                    "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                    "literal, payload) VALUES (%s, %s, 'impact.expanded', %s)",
-                    (tenant_id, card_id, json.dumps({
-                        # §5.5's `{by, reason}`; `audience_ref` is the slot
-                        # (`protect.py`'s disclosed reading) and
-                        # `snapshot_id` the sealed audience of the people
-                        # named.
-                        "audience_ref": str(audience_idx),
-                        "snapshot_id": str(confession_snapshot_id),
-                        "by": approver_ref, "reason": reason,
-                        "_actor": {"type": "human", "ref": approver_ref}})))
+                # ~~cur.execute("INSERT INTO spine.event_staging … VALUES
+                # (%s, %s, 'impact.expanded', %s)", {audience_ref,
+                # snapshot_id, by, reason, _actor: the approver as human})~~
+                # — RETIRED 2026-09-24 (U11f-b): the move above rides C1a's
+                # `impact.assessed` (see its note); the word is his to rule.
 
         notice_id = compose_notice(
             conn, tenant_id=tenant_id, card_id=card_id,

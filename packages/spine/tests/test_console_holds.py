@@ -157,7 +157,9 @@ honest end serves an audience~~ **after EVERY notice ending, and
 whose "still those two" now holds of `cards.resolve` alone. **A third since
 U11f: `notify/confession.py::compose_and_approve_confession` reopens a
 completed track to `guiding` as it seats the confession's owed slot (the
-statespec's `impact_expanded`; a presumed ruling, SR-7).** So both tracks
+statespec's ~~`impact_expanded`~~ `audience_added`, renamed 2026-09-24 by
+U11f-b, which seals no word of its own and rides the mint's
+`impact.assessed`; a presumed ruling, SR-7).** So both tracks
 can now reach what 0003's CHECK asks, and `resolved` stays unreachable for
 a narrower reason: no production caller commits `resolve_pending_proof` or
 `seal_proof`.
