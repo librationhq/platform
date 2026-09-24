@@ -1362,3 +1362,5 @@ you are writing a plan, and a plan does not go in this file.
   `exchange/STANDING_AUTHORITY.md` records.
 - **what is unfinished** Each residual disclosed above stays open until a later landing
   cures it.
+
+## 2026-09-24 18:03 IST — landing L2 (re-cut): U11h + U11e + U11e-b + U11e-c (doors 4482, 4470, 4481, 4493, all SAFE), cut from main cc207fd5 after #207's refusal (the doors' advisory counts restated as their texts have them); ruling 89's one line
