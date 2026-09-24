@@ -148,3 +148,5 @@ driver; this one now has both.
 **Spent 2026-09-24 19:29 IST by the same session, appended:** **4510** (door: P-2d 435a85d9, base f143af81). **Next free id for a new agent here: 4511.**
 
 **Spent 2026-09-24 19:31 IST by the same session, appended:** **4511** (maker: W-1b — the console readers' class guard, the stale comments, the old literal; base origin/main). **Next free id for a new agent here: 4512.**
+
+**Spent 2026-09-24 19:47 IST by the same session, appended:** **4512** (door: N1d 9968470e) and **4513** (maker: R-1 — the engine unit, `commit_action` hydrates the real card under the lock and writes every axis the effect moves; the four movers migrate; base claude/base-r1-2026-09-24 = main 6a4ff229 + N1d). **Next free id for a new agent here: 4514.**
