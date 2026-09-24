@@ -1,0 +1,4707 @@
+--- a/.github/workflows/ai-code-gates.yml
++++ b/.github/workflows/ai-code-gates.yml
+@@ -60,6 +60,18 @@
+           python -m pip install --quiet "psycopg[binary]==3.3.4" \
+             "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+             "httpx==0.28.1"
++
++      # D10 keeps the copy tooth in the standalone Python oracle and gives
++      # its single syntax extractor the same locked toolchain as web-tests.
++      # Missing Node/TypeScript refuses; no skip or second copy definition.
++      - uses: actions/setup-node@v4
++        with:
++          node-version: "22"
++          cache: npm
++          cache-dependency-path: web/package-lock.json
++      - name: Install the console syntax toolchain for the oracle
++        run: npm ci
++        working-directory: web
+ 
+       # THE MATRIX AND THE PARTITION WIDTH MUST BE THE SAME NUMBER, and one
+       # of the two ways they can disagree is SILENT. A matrix LARGER than
+--- a/A43_PANEL_SENTENCES.md
++++ b/A43_PANEL_SENTENCES.md
+@@ -592,3 +592,92 @@
+ on two surfaces that behave correctly. What is unfinished is whose voice they
+ are in — and on the panel where a named human says NO, that is worth one
+ short sitting.
++
++---
++
++## D10 — bounded routine interface wording, adopted 2026-09-14
++
++This addendum changes the exclusive-authorship rule above and the same rule in
++A44 only within the bounds below. The founder selected **“Approve bounded
++delegation and W1–W6 (Recommended)”** in the buildout decision session
++(consolidated Q2, recorded as answer31). The source packet was
++`BUILDOUT-WORDING-DECISION-2026-09-14.md`, SHA-256
++`2ec9dda0a3a1a5e6c3e52f0b84558a6fdf78e1ed9ba7547acb6973dc8ce8bff9`.
++The candidate was drafted by Codex and adopted by the founder; this is not a
++claim of original founder authorship. Initial authority/guard enactment and
++merge remain reserved. Existing A43/A44 words keep their actual citations.
++
++Delegated wording is limited to neutral navigation/field labels, loading,
++empty and retry states, instructions for an already-authorized interface,
++truthful explanations of an existing implementation limit, and accessibility
++text with the same meaning. Preserve the design grammar, correct attribution,
++plain language and useful recovery. Do not imply attention, delivery, safety,
++access, anonymity or completeness that the evidence does not establish.
++
++Covenant/policy meaning, emergency or protective instructions, outward notices,
++who decides/approves/receives/reads, approval consequences, legal assurances,
++retention/deletion/privacy guarantees, thresholds/calibrated meanings, and
++material changes to existing wording about these remain founder-reserved.
++Moving a sentence to a server response does not change its authority class.
++Uncertain consequential classification returns to the founder while independent
++work continues.
++
++`design/console/COPY_CATALOG.json` records each exact source fragment, surface,
++authority class, maker, behavioral basis, derived source instances and the
++SHA-256 of the complete UTF-8 source. Instances use TypeScript UTF-16 source
++coordinates; those coordinates have meaning only with the bound source hash. For delegated entries, the same
++two independent feature/cure reviewers explicitly approve classification and
++truthfulness. Their ordinary review records bind the entry's exact content
++without its review-reference fields; this avoids circular hashes. This adds no
++new reviewer role. A catalog or marker never supplies its own review authority.
++
++The safeguard, accepted classes, required evidence, exemptions and acceptance
++behavior remain reserved. Compliant routine catalog entries may accompany
++ordinary reviewed features after this boundary is enacted. No file-wide
++exemption is added. Counts and every authored-source occurrence are derived
++per entry and surface; a count cannot be charged to another entry. W1–W6 each
++retain their one adopted authored-source occurrence. A changed source hash
++invalidates the prior classification evidence, including a new use of a value
++whose original declaration did not change.
++
++The proposed v2 safeguard conservatively inventories runtime string/template
++literals, regex source and fixed JSX text, wherever declared. It does not try
++to interpret JavaScript. Exact code/data/metadata tokens are separately
++classified by the same two feature reviewers against every instance and the
++entire source context. Existing visible age() machine spans remain described
++as machine values under A43 §1, not as invisible code or newly ratified copy.
++These technical records grant no authority to introduce, move, hide or alter
++user-facing wording. Existing unratified shell/surface dockets remain debts;
++review of machine classifications does not ratify them. All new/changed
++machine classifications require fresh source-bound semantic evidence. A
++maker cannot supply that evidence or count itself as either reviewer.
++
++Runtime/imported behavior and computed output remain feature-review and
++behavior-test obligations. The census proves authored-source coverage on its
++named files, not whole-program behavior or truth. A new unsupported fixed-copy
++mechanism must be made explicit and governed before it can be accepted; a
++machine classification cannot be used to excuse hidden copy. Initial v2
++safeguard/authority/workflow enactment remains founder-reserved.
++
++### Exact founder-adopted initial copy
++
++The brace expressions below are the existing source bindings for the two
++placeholders in the adopted W2; they grant no new data access. All six belong
++to `CaseRoom.tsx` and use the marker cite `D10-RAT 2026-09-14`.
++
++| Key | Exact source fragment |
++|---|---|
++| `review:summary` | `Audience summary` |
++| `review:attribution` | `Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}.` |
++| `review:limit` | `This view does not show restricted audience details.` |
++| `review:reload` | `Reload review` |
++| `review:invalid` | `The review could not be verified. Reload it before approving.` |
++| `review:unavailable` | `The review is unavailable.` |
++
++The switch/seat/elapsed-time/sign-in entries newly exposed by the syntax scan have no
++founder-exact-wording cite from this sitting. They use the delegated lane and
++remain unaccepted until both independent semantic reviews exist. The seat-read
++product cure preserves authenticated, explicitly unauthenticated, and invalid
++or unavailable states. The switch-error correction claims only an error
++response, preserving uncertainty about effects. Neither change activates a send
++or alters the separate untimed-confirmation amendment.
+--- a/A44_PANEL_SENTENCES_2.md
++++ b/A44_PANEL_SENTENCES_2.md
+@@ -701,3 +701,16 @@
+ surfaces that behave correctly. What is unfinished is whose voice they are in
+ — and on the panel where a named human says YES, and on the queue that exists
+ so a real person is not lost, that is worth one short sitting.
++
++
++---
++
++## D10 authority addendum, adopted 2026-09-14
++
++A43's appended “D10 — bounded routine interface wording” section applies to
++this sheet's exclusive-authorship rule within its stated bounds. Existing
++A44 rows, dates and citations remain their original record. Exact newly
++adopted W1–W6 and independently reviewed routine entries use the D10 catalog;
++this pointer neither ratifies other historical copy nor applies the separate
++untimed-confirmation amendment. Initial authority/safeguard merge remains
++founder-reserved.
+--- /dev/null
++++ b/design/console/COPY_CATALOG.json
+@@ -0,0 +1,3187 @@
++{
++  "version": 2,
++  "entries": [
++    {
++      "key": "review:summary",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "Audience summary"
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "ReviewSignPanel details presents a safe summary of the authenticated approval review.",
++      "reviews": [],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "Audience summary",
++          "start": 32236,
++          "end": 32252,
++          "line": 657,
++          "column": 18,
++          "kind": "jsx"
++        }
++      ]
++    },
++    {
++      "key": "review:attribution",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Both values come from the same authenticated approval-review response; owner_ref is notice ownership and criteria_version is a version.",
++      "reviews": [],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "Notice owner: {review.owner_ref}. Criteria version: {review.view.criteria_version}.",
++          "start": 32335,
++          "end": 32418,
++          "line": 659,
++          "column": 12,
++          "kind": "jsx"
++        }
++      ]
++    },
++    {
++      "key": "review:limit",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "This view does not show restricted audience details."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "existing-implementation-limit",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The reduced projection omits private audience basis for every case; the statement is unconditional and reveals no protected-case branch.",
++      "reviews": [],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "This view does not show restricted audience details.",
++          "start": 32489,
++          "end": 32541,
++          "line": 661,
++          "column": 12,
++          "kind": "jsx"
++        }
++      ]
++    },
++    {
++      "key": "review:reload",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "Reload review"
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The button increments generation and re-reads the approval review; it does not approve or send.",
++      "reviews": [],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "Reload review",
++          "start": 23866,
++          "end": 23951,
++          "line": 476,
++          "column": 81,
++          "kind": "jsx"
++        }
++      ]
++    },
++    {
++      "key": "review:invalid",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "The review could not be verified. Reload it before approving."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The response format, notice, acting seat, commitment and view checks failed; the panel withholds an approvable review.",
++      "reviews": [],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "The review could not be verified. Reload it before approving.",
++          "start": 22453,
++          "end": 22516,
++          "line": 451,
++          "column": 25,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "review:unavailable",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "The review is unavailable."
++      ],
++      "scan_units": 1,
++      "authority": "founder-adopted",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The approval-review HTTP read failed without usable server detail; no cause or outcome is invented.",
++      "reviews": [],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "The review is unavailable.",
++          "start": 21991,
++          "end": 22019,
++          "line": 443,
++          "column": 57,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "seat:out",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "no operator signed in"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Only the explicit HTTP401 branch sets out after the separate session-read cure; 200/null or malformed bodies set error. This is the console session, not a claim that no campus operators exist.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "no operator signed in",
++          "start": 3358,
++          "end": 3381,
++          "line": 75,
++          "column": 14,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "seat:unavailable",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "the seat could not be read"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The error branch covers non-OK responses other than401, invalid or empty successful bodies, JSON failures and transport failures; none is relabeled as signed out.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "the seat could not be read",
++          "start": 3457,
++          "end": 3485,
++          "line": 78,
++          "column": 14,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "posture:minutes",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${mins}m ago"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "since() labels the computed nonnegative elapsed minutes from the supplied recorded timestamp; invalid/missing timestamps remain blank. This is formatting, not a claim of checked clock synchronization.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "${mins}m ago",
++          "start": 11419,
++          "end": 11433,
++          "line": 278,
++          "column": 25,
++          "kind": "template"
++        }
++      ]
++    },
++    {
++      "key": "posture:hours",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${hours}h ago"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "since() labels whole elapsed hours after60minutes and before24hours from the supplied timestamp. No activation deadline is introduced.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "${hours}h ago",
++          "start": 11534,
++          "end": 11549,
++          "line": 281,
++          "column": 26,
++          "kind": "template"
++        }
++      ]
++    },
++    {
++      "key": "posture:days",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${Math.floor(hours / 24)}d ago"
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "navigation-or-field-label",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "since() labels whole elapsed days after24hours from the supplied timestamp. No activation deadline is introduced.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "${Math.floor(hours / 24)}d ago",
++          "start": 11595,
++          "end": 11627,
++          "line": 283,
++          "column": 10,
++          "kind": "template"
++        }
++      ]
++    },
++    {
++      "key": "posture:error",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "The switch returned an error response (${r.status})."
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "loading-empty-retry",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "The fetch returned a non-OK HTTP response without usable detail. This sentence does not claim that the switch had no effect or that retrying is safe.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "The switch returned an error response (${r.status}).",
++          "start": 15993,
++          "end": 16047,
++          "line": 375,
++          "column": 41,
++          "kind": "template"
++        }
++      ]
++    },
++    {
++      "key": "signin:retired",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "This campus signs in through its identity provider."
++      ],
++      "scan_units": 1,
++      "authority": "reviewed-routine",
++      "classification": "existing-interface-instruction",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Only the login HTTP 410 branch without string detail uses this fallback. packages/spine/api/session.py raises _PASSWORD_RETIRED when oidc.provider() is present. The existing campus-account link is separately docketed; this entry changes neither access nor the sign-in flow.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "This campus signs in through its identity provider.",
++          "start": 6970,
++          "end": 7023,
++          "line": 165,
++          "column": 15,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "machine:caseroom",
++      "surface": "CaseRoom.tsx",
++      "fragments": [
++        "/^[0-9a-f]{64}$/",
++        "/api/console/cards/${cardId}/notices",
++        "/api/console/notices/${n.notice_id}/approval-review",
++        "/api/console/notices/${n.notice_id}/approve",
++        "/api/console/notices/${n.notice_id}/reject",
++        "Content-Type",
++        "Enter",
++        "POST",
++        "actrow",
++        "alert",
++        "application/json",
++        "attn",
++        "button",
++        "card casenote",
++        "caseroom",
++        "channel:${channel}",
++        "confession",
++        "confirmed",
++        "critical",
++        "delivery:${d.state}",
++        "deliverypanel",
++        "did_not_go",
++        "draft",
++        "endpoint_suppressed",
++        "fate ${held ? 'held' : 'gone'}",
++        "fill signhold${holding ? ' holding' : ''}",
++        "gone",
++        "held",
++        "holding",
++        "holdring",
++        "kicker notekick attn",
++        "kicker notekick${attn ? ' attn' : ''}",
++        "kv",
++        "no-${n.notice_id}",
++        "nodeliv",
++        "notice-approval-review/v1",
++        "notice_columns",
++        "pending_approval",
++        "presumed",
++        "reasonin",
++        "reasonlabel",
++        "refused",
++        "status",
++        "string",
++        "terms",
++        "terms approval-review-status",
++        "termsmeta",
++        "theact",
++        "theact approval-review-error",
++        "theact refuseact",
++        "true",
++        "unsigned",
++        "urgency:${n.urgency}",
++        "urgent",
++        "v",
++        "v mono",
++        "v warn",
++        "warn",
++        "weight-${n.notice_id}",
++        "weight-no-${n.notice_id}",
++        "well draftwell",
++        "who",
++        "why-${n.notice_id}",
++        "withheld",
++        "wmeta",
++        "wnote"
++      ],
++      "scan_units": 107,
++      "authority": "reviewed-machine",
++      "classification": "code-and-existing-machine-values",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39",
++      "instances": [
++        {
++          "text": "urgent",
++          "start": 7100,
++          "end": 7108,
++          "line": 155,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "critical",
++          "start": 7126,
++          "end": 7136,
++          "line": 155,
++          "column": 48,
++          "kind": "literal"
++        },
++        {
++          "text": "urgency:${n.urgency}",
++          "start": 7239,
++          "end": 7261,
++          "line": 157,
++          "column": 38,
++          "kind": "template"
++        },
++        {
++          "text": "kicker notekick${attn ? ' attn' : ''}",
++          "start": 7363,
++          "end": 7402,
++          "line": 160,
++          "column": 21,
++          "kind": "template"
++        },
++        {
++          "text": "attn",
++          "start": 7388,
++          "end": 7395,
++          "line": 160,
++          "column": 46,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 7958,
++          "end": 7962,
++          "line": 176,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "v mono",
++          "start": 8140,
++          "end": 8148,
++          "line": 180,
++          "column": 25,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 8241,
++          "end": 8245,
++          "line": 184,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "v",
++          "start": 8576,
++          "end": 8579,
++          "line": 190,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 8655,
++          "end": 8659,
++          "line": 192,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "v",
++          "start": 8793,
++          "end": 8796,
++          "line": 195,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 8866,
++          "end": 8870,
++          "line": 197,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "v mono",
++          "start": 9008,
++          "end": 9016,
++          "line": 200,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 9267,
++          "end": 9271,
++          "line": 206,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "v warn",
++          "start": 9464,
++          "end": 9472,
++          "line": 210,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 9567,
++          "end": 9571,
++          "line": 213,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "v mono",
++          "start": 9915,
++          "end": 9923,
++          "line": 219,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "v",
++          "start": 9926,
++          "end": 9929,
++          "line": 219,
++          "column": 48,
++          "kind": "literal"
++        },
++        {
++          "text": "channel:${channel}",
++          "start": 10307,
++          "end": 10327,
++          "line": 231,
++          "column": 19,
++          "kind": "template"
++        },
++        {
++          "text": "did_not_go",
++          "start": 10548,
++          "end": 10560,
++          "line": 237,
++          "column": 58,
++          "kind": "literal"
++        },
++        {
++          "text": "did_not_go",
++          "start": 10619,
++          "end": 10631,
++          "line": 238,
++          "column": 58,
++          "kind": "literal"
++        },
++        {
++          "text": "deliverypanel",
++          "start": 10663,
++          "end": 10678,
++          "line": 240,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "nodeliv",
++          "start": 11885,
++          "end": 11894,
++          "line": 258,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "confirmed",
++          "start": 12382,
++          "end": 12393,
++          "line": 267,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "presumed",
++          "start": 12396,
++          "end": 12406,
++          "line": 267,
++          "column": 50,
++          "kind": "literal"
++        },
++        {
++          "text": "endpoint_suppressed",
++          "start": 14070,
++          "end": 14091,
++          "line": 295,
++          "column": 34,
++          "kind": "literal"
++        },
++        {
++          "text": "delivery:${d.state}",
++          "start": 14929,
++          "end": 14950,
++          "line": 308,
++          "column": 31,
++          "kind": "template"
++        },
++        {
++          "text": "fate ${held ? 'held' : 'gone'}",
++          "start": 14995,
++          "end": 15027,
++          "line": 310,
++          "column": 27,
++          "kind": "template"
++        },
++        {
++          "text": "held",
++          "start": 15010,
++          "end": 15016,
++          "line": 310,
++          "column": 42,
++          "kind": "literal"
++        },
++        {
++          "text": "gone",
++          "start": 15019,
++          "end": 15025,
++          "line": 310,
++          "column": 51,
++          "kind": "literal"
++        },
++        {
++          "text": "withheld",
++          "start": 17060,
++          "end": 17070,
++          "line": 344,
++          "column": 17,
++          "kind": "literal"
++        },
++        {
++          "text": "confession",
++          "start": 17472,
++          "end": 17484,
++          "line": 357,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "draft",
++          "start": 19441,
++          "end": 19448,
++          "line": 393,
++          "column": 21,
++          "kind": "literal"
++        },
++        {
++          "text": "pending_approval",
++          "start": 19450,
++          "end": 19468,
++          "line": 393,
++          "column": 30,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/notices/${n.notice_id}/approval-review",
++          "start": 21716,
++          "end": 21769,
++          "line": 438,
++          "column": 11,
++          "kind": "template"
++        },
++        {
++          "text": "notice-approval-review/v1",
++          "start": 22048,
++          "end": 22075,
++          "line": 444,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "/^[0-9a-f]{64}$/",
++          "start": 22171,
++          "end": 22187,
++          "line": 446,
++          "column": 15,
++          "kind": "regex"
++        },
++        {
++          "text": "string",
++          "start": 22259,
++          "end": 22267,
++          "line": 447,
++          "column": 50,
++          "kind": "literal"
++        },
++        {
++          "text": "notice_columns",
++          "start": 23416,
++          "end": 23432,
++          "line": 469,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "terms approval-review-status",
++          "start": 23586,
++          "end": 23616,
++          "line": 473,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 23622,
++          "end": 23630,
++          "line": 473,
++          "column": 65,
++          "kind": "literal"
++        },
++        {
++          "text": "theact approval-review-error",
++          "start": 23676,
++          "end": 23706,
++          "line": 474,
++          "column": 32,
++          "kind": "literal"
++        },
++        {
++          "text": "terms",
++          "start": 23727,
++          "end": 23734,
++          "line": 475,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "alert",
++          "start": 23740,
++          "end": 23747,
++          "line": 475,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "warn",
++          "start": 23761,
++          "end": 23767,
++          "line": 475,
++          "column": 54,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 23805,
++          "end": 23813,
++          "line": 476,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/notices/${n.notice_id}/approve",
++          "start": 25032,
++          "end": 25077,
++          "line": 512,
++          "column": 29,
++          "kind": "template"
++        },
++        {
++          "text": "POST",
++          "start": 25097,
++          "end": 25103,
++          "line": 513,
++          "column": 17,
++          "kind": "literal"
++        },
++        {
++          "text": "Content-Type",
++          "start": 25124,
++          "end": 25138,
++          "line": 514,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "application/json",
++          "start": 25140,
++          "end": 25158,
++          "line": 514,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "theact",
++          "start": 26572,
++          "end": 26580,
++          "line": 553,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "kicker notekick attn",
++          "start": 28160,
++          "end": 28182,
++          "line": 577,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "well draftwell",
++          "start": 29820,
++          "end": 29836,
++          "line": 607,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "terms",
++          "start": 30379,
++          "end": 30386,
++          "line": 616,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "warn",
++          "start": 30400,
++          "end": 30406,
++          "line": 616,
++          "column": 43,
++          "kind": "literal"
++        },
++        {
++          "text": "terms",
++          "start": 30686,
++          "end": 30693,
++          "line": 624,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "warn",
++          "start": 30933,
++          "end": 30939,
++          "line": 629,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "termsmeta",
++          "start": 32018,
++          "end": 32029,
++          "line": 651,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "terms",
++          "start": 32153,
++          "end": 32160,
++          "line": 655,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "reasonlabel",
++          "start": 32691,
++          "end": 32704,
++          "line": 667,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "why-${n.notice_id}",
++          "start": 32714,
++          "end": 32734,
++          "line": 667,
++          "column": 51,
++          "kind": "template"
++        },
++        {
++          "text": "why-${n.notice_id}",
++          "start": 32832,
++          "end": 32852,
++          "line": 671,
++          "column": 17,
++          "kind": "template"
++        },
++        {
++          "text": "reasonin",
++          "start": 32876,
++          "end": 32886,
++          "line": 672,
++          "column": 23,
++          "kind": "literal"
++        },
++        {
++          "text": "actrow",
++          "start": 33039,
++          "end": 33047,
++          "line": 677,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 33088,
++          "end": 33096,
++          "line": 679,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "fill signhold${holding ? ' holding' : ''}",
++          "start": 33122,
++          "end": 33165,
++          "line": 680,
++          "column": 26,
++          "kind": "template"
++        },
++        {
++          "text": "holding",
++          "start": 33148,
++          "end": 33158,
++          "line": 680,
++          "column": 52,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-${n.notice_id}",
++          "start": 33231,
++          "end": 33254,
++          "line": 682,
++          "column": 33,
++          "kind": "template"
++        },
++        {
++          "text": "Enter",
++          "start": 33687,
++          "end": 33694,
++          "line": 691,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "holdring",
++          "start": 34779,
++          "end": 34789,
++          "line": 711,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "true",
++          "start": 34821,
++          "end": 34827,
++          "line": 711,
++          "column": 73,
++          "kind": "literal"
++        },
++        {
++          "text": "wnote",
++          "start": 35356,
++          "end": 35363,
++          "line": 720,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-${n.notice_id}",
++          "start": 35368,
++          "end": 35391,
++          "line": 720,
++          "column": 38,
++          "kind": "template"
++        },
++        {
++          "text": "wmeta",
++          "start": 35803,
++          "end": 35810,
++          "line": 727,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 36025,
++          "end": 36034,
++          "line": 734,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 36040,
++          "end": 36048,
++          "line": 734,
++          "column": 41,
++          "kind": "literal"
++        },
++        {
++          "text": "unsigned",
++          "start": 36319,
++          "end": 36329,
++          "line": 741,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "draft",
++          "start": 37581,
++          "end": 37588,
++          "line": 767,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "pending_approval",
++          "start": 37590,
++          "end": 37608,
++          "line": 767,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/notices/${n.notice_id}/reject",
++          "start": 40020,
++          "end": 40064,
++          "line": 820,
++          "column": 29,
++          "kind": "template"
++        },
++        {
++          "text": "POST",
++          "start": 40084,
++          "end": 40090,
++          "line": 821,
++          "column": 17,
++          "kind": "literal"
++        },
++        {
++          "text": "Content-Type",
++          "start": 40111,
++          "end": 40125,
++          "line": 822,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "application/json",
++          "start": 40127,
++          "end": 40145,
++          "line": 822,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "theact refuseact",
++          "start": 41298,
++          "end": 41316,
++          "line": 853,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "terms",
++          "start": 42040,
++          "end": 42047,
++          "line": 865,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "reasonlabel",
++          "start": 42247,
++          "end": 42260,
++          "line": 871,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "no-${n.notice_id}",
++          "start": 42270,
++          "end": 42289,
++          "line": 871,
++          "column": 51,
++          "kind": "template"
++        },
++        {
++          "text": "no-${n.notice_id}",
++          "start": 42392,
++          "end": 42411,
++          "line": 875,
++          "column": 17,
++          "kind": "template"
++        },
++        {
++          "text": "reasonin",
++          "start": 42435,
++          "end": 42445,
++          "line": 876,
++          "column": 23,
++          "kind": "literal"
++        },
++        {
++          "text": "actrow",
++          "start": 42598,
++          "end": 42606,
++          "line": 881,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 42647,
++          "end": 42655,
++          "line": 883,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "fill signhold${holding ? ' holding' : ''}",
++          "start": 42681,
++          "end": 42724,
++          "line": 884,
++          "column": 26,
++          "kind": "template"
++        },
++        {
++          "text": "holding",
++          "start": 42707,
++          "end": 42717,
++          "line": 884,
++          "column": 52,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-no-${n.notice_id}",
++          "start": 42790,
++          "end": 42816,
++          "line": 886,
++          "column": 33,
++          "kind": "template"
++        },
++        {
++          "text": "Enter",
++          "start": 43306,
++          "end": 43313,
++          "line": 896,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "holdring",
++          "start": 44515,
++          "end": 44525,
++          "line": 917,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "true",
++          "start": 44557,
++          "end": 44563,
++          "line": 917,
++          "column": 73,
++          "kind": "literal"
++        },
++        {
++          "text": "wnote",
++          "start": 44811,
++          "end": 44818,
++          "line": 922,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-no-${n.notice_id}",
++          "start": 44823,
++          "end": 44849,
++          "line": 922,
++          "column": 38,
++          "kind": "template"
++        },
++        {
++          "text": "wmeta",
++          "start": 45052,
++          "end": 45059,
++          "line": 926,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 45509,
++          "end": 45518,
++          "line": 936,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 45524,
++          "end": 45532,
++          "line": 936,
++          "column": 41,
++          "kind": "literal"
++        },
++        {
++          "text": "unsigned",
++          "start": 45784,
++          "end": 45794,
++          "line": 943,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/cards/${cardId}/notices",
++          "start": 46647,
++          "end": 46685,
++          "line": 968,
++          "column": 11,
++          "kind": "template"
++        },
++        {
++          "text": "caseroom",
++          "start": 47858,
++          "end": 47868,
++          "line": 995,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "who",
++          "start": 48490,
++          "end": 48495,
++          "line": 1005,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "card casenote",
++          "start": 49196,
++          "end": 49211,
++          "line": 1023,
++          "column": 28,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "machine:consoleshell",
++      "surface": "ConsoleShell.tsx",
++      "fragments": [
++        "${holding ? ' holding' : ''}",
++        "/api/console/send-posture",
++        "/api/console/send-posture/freeze",
++        "/api/console/send-posture/freeze/lift",
++        "/api/console/session/login",
++        "/api/console/session/oidc/start",
++        "/api/console/session/whoami",
++        "Content-Type",
++        "Enter",
++        "POST",
++        "actrow",
++        "application/json",
++        "button",
++        "card",
++        "card railcard",
++        "card signin",
++        "console",
++        "current-password",
++        "display_name",
++        "error",
++        "failed",
++        "fill",
++        "fill signhold${throwing ? ' freezethrow' : ''}",
++        "freeze-reason",
++        "freezebox",
++        "freezeface",
++        "freezethrow",
++        "ghost freezecover",
++        "handle",
++        "holding",
++        "holdring freezering",
++        "idle",
++        "in",
++        "k",
++        "kv",
++        "loading",
++        "mast",
++        "meta",
++        "object",
++        "op-handle",
++        "op-password",
++        "operator_id",
++        "out",
++        "password",
++        "rail",
++        "reasonin",
++        "reasonlabel",
++        "refused",
++        "retired",
++        "room",
++        "sandbox",
++        "seat",
++        "status",
++        "string",
++        "submit",
++        "surface",
++        "tenant_id",
++        "true",
++        "unsigned",
++        "username",
++        "v",
++        "v mono",
++        "v seal",
++        "v warn",
++        "wnote",
++        "wordmark"
++      ],
++      "scan_units": 115,
++      "authority": "reviewed-machine",
++      "classification": "code-and-existing-machine-values",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df",
++      "instances": [
++        {
++          "text": "in",
++          "start": 3260,
++          "end": 3264,
++          "line": 71,
++          "column": 10,
++          "kind": "literal"
++        },
++        {
++          "text": "out",
++          "start": 3302,
++          "end": 3307,
++          "line": 73,
++          "column": 10,
++          "kind": "literal"
++        },
++        {
++          "text": "error",
++          "start": 3391,
++          "end": 3398,
++          "line": 76,
++          "column": 10,
++          "kind": "literal"
++        },
++        {
++          "text": "loading",
++          "start": 3495,
++          "end": 3504,
++          "line": 79,
++          "column": 10,
++          "kind": "literal"
++        },
++        {
++          "text": "object",
++          "start": 3623,
++          "end": 3631,
++          "line": 85,
++          "column": 42,
++          "kind": "literal"
++        },
++        {
++          "text": "operator_id",
++          "start": 3727,
++          "end": 3740,
++          "line": 87,
++          "column": 11,
++          "kind": "literal"
++        },
++        {
++          "text": "handle",
++          "start": 3742,
++          "end": 3750,
++          "line": 87,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "display_name",
++          "start": 3752,
++          "end": 3766,
++          "line": 87,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "tenant_id",
++          "start": 3768,
++          "end": 3779,
++          "line": 87,
++          "column": 52,
++          "kind": "literal"
++        },
++        {
++          "text": "seat",
++          "start": 3781,
++          "end": 3787,
++          "line": 87,
++          "column": 65,
++          "kind": "literal"
++        },
++        {
++          "text": "string",
++          "start": 3829,
++          "end": 3837,
++          "line": 88,
++          "column": 34,
++          "kind": "literal"
++        },
++        {
++          "text": "loading",
++          "start": 4004,
++          "end": 4013,
++          "line": 93,
++          "column": 53,
++          "kind": "literal"
++        },
++        {
++          "text": "loading",
++          "start": 4073,
++          "end": 4082,
++          "line": 95,
++          "column": 19,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/session/whoami",
++          "start": 4116,
++          "end": 4145,
++          "line": 97,
++          "column": 11,
++          "kind": "literal"
++        },
++        {
++          "text": "out",
++          "start": 4394,
++          "end": 4399,
++          "line": 101,
++          "column": 44,
++          "kind": "literal"
++        },
++        {
++          "text": "error",
++          "start": 4434,
++          "end": 4441,
++          "line": 102,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 4525,
++          "end": 4529,
++          "line": 104,
++          "column": 38,
++          "kind": "literal"
++        },
++        {
++          "text": "error",
++          "start": 4545,
++          "end": 4552,
++          "line": 104,
++          "column": 58,
++          "kind": "literal"
++        },
++        {
++          "text": "error",
++          "start": 4682,
++          "end": 4689,
++          "line": 110,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/session/oidc/start",
++          "start": 4978,
++          "end": 5011,
++          "line": 122,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "idle",
++          "start": 6239,
++          "end": 6245,
++          "line": 143,
++          "column": 5,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/session/login",
++          "start": 6379,
++          "end": 6407,
++          "line": 149,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "POST",
++          "start": 6427,
++          "end": 6433,
++          "line": 150,
++          "column": 17,
++          "kind": "literal"
++        },
++        {
++          "text": "Content-Type",
++          "start": 6454,
++          "end": 6468,
++          "line": 151,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "application/json",
++          "start": 6470,
++          "end": 6488,
++          "line": 151,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 6680,
++          "end": 6689,
++          "line": 156,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "string",
++          "start": 6921,
++          "end": 6929,
++          "line": 163,
++          "column": 34,
++          "kind": "literal"
++        },
++        {
++          "text": "retired",
++          "start": 7052,
++          "end": 7061,
++          "line": 167,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "failed",
++          "start": 7181,
++          "end": 7189,
++          "line": 173,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "card signin",
++          "start": 7236,
++          "end": 7249,
++          "line": 178,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 7336,
++          "end": 7345,
++          "line": 180,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 7372,
++          "end": 7381,
++          "line": 181,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 7387,
++          "end": 7395,
++          "line": 181,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "failed",
++          "start": 7500,
++          "end": 7508,
++          "line": 185,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 7535,
++          "end": 7544,
++          "line": 186,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 7550,
++          "end": 7558,
++          "line": 186,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "retired",
++          "start": 7658,
++          "end": 7667,
++          "line": 190,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 7706,
++          "end": 7715,
++          "line": 192,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 7721,
++          "end": 7729,
++          "line": 192,
++          "column": 39,
++          "kind": "literal"
++        },
++        {
++          "text": "fill",
++          "start": 8157,
++          "end": 8163,
++          "line": 200,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "op-handle",
++          "start": 8325,
++          "end": 8336,
++          "line": 206,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "op-handle",
++          "start": 8393,
++          "end": 8404,
++          "line": 208,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "username",
++          "start": 8430,
++          "end": 8440,
++          "line": 209,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "op-password",
++          "start": 8605,
++          "end": 8618,
++          "line": 214,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "op-password",
++          "start": 8668,
++          "end": 8681,
++          "line": 216,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "password",
++          "start": 8699,
++          "end": 8709,
++          "line": 217,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "current-password",
++          "start": 8735,
++          "end": 8753,
++          "line": 218,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "submit",
++          "start": 8932,
++          "end": 8940,
++          "line": 224,
++          "column": 18,
++          "kind": "literal"
++        },
++        {
++          "text": "fill",
++          "start": 8963,
++          "end": 8969,
++          "line": 225,
++          "column": 23,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/send-posture/freeze",
++          "start": 15136,
++          "end": 15170,
++          "line": 358,
++          "column": 13,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/send-posture/freeze/lift",
++          "start": 15183,
++          "end": 15222,
++          "line": 359,
++          "column": 13,
++          "kind": "literal"
++        },
++        {
++          "text": "POST",
++          "start": 15252,
++          "end": 15258,
++          "line": 361,
++          "column": 19,
++          "kind": "literal"
++        },
++        {
++          "text": "Content-Type",
++          "start": 15281,
++          "end": 15295,
++          "line": 362,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "application/json",
++          "start": 15297,
++          "end": 15315,
++          "line": 362,
++          "column": 38,
++          "kind": "literal"
++        },
++        {
++          "text": "freezebox",
++          "start": 17119,
++          "end": 17130,
++          "line": 405,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "unsigned",
++          "start": 17215,
++          "end": 17225,
++          "line": 407,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "freezebox",
++          "start": 17373,
++          "end": 17384,
++          "line": 415,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "wnote",
++          "start": 17737,
++          "end": 17744,
++          "line": 421,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 18031,
++          "end": 18039,
++          "line": 431,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "ghost freezecover",
++          "start": 18060,
++          "end": 18079,
++          "line": 432,
++          "column": 21,
++          "kind": "literal"
++        },
++        {
++          "text": "freezeface",
++          "start": 18274,
++          "end": 18286,
++          "line": 439,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "reasonlabel",
++          "start": 18369,
++          "end": 18382,
++          "line": 441,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "freeze-reason",
++          "start": 18391,
++          "end": 18406,
++          "line": 441,
++          "column": 50,
++          "kind": "literal"
++        },
++        {
++          "text": "freeze-reason",
++          "start": 18599,
++          "end": 18614,
++          "line": 447,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "reasonin",
++          "start": 18637,
++          "end": 18647,
++          "line": 448,
++          "column": 23,
++          "kind": "literal"
++        },
++        {
++          "text": "actrow",
++          "start": 18800,
++          "end": 18808,
++          "line": 453,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 18849,
++          "end": 18857,
++          "line": 455,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "fill signhold${throwing ? ' freezethrow' : ''}",
++          "start": 18883,
++          "end": 18931,
++          "line": 456,
++          "column": 26,
++          "kind": "template"
++        },
++        {
++          "text": "freezethrow",
++          "start": 18910,
++          "end": 18924,
++          "line": 456,
++          "column": 53,
++          "kind": "literal"
++        },
++        {
++          "text": "${holding ? ' holding' : ''}",
++          "start": 18950,
++          "end": 18980,
++          "line": 457,
++          "column": 19,
++          "kind": "template"
++        },
++        {
++          "text": "holding",
++          "start": 18963,
++          "end": 18973,
++          "line": 457,
++          "column": 32,
++          "kind": "literal"
++        },
++        {
++          "text": "Enter",
++          "start": 19473,
++          "end": 19480,
++          "line": 468,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "holdring freezering",
++          "start": 21299,
++          "end": 21320,
++          "line": 498,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "true",
++          "start": 21384,
++          "end": 21390,
++          "line": 500,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 21724,
++          "end": 21733,
++          "line": 510,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 21739,
++          "end": 21747,
++          "line": 510,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/send-posture",
++          "start": 22008,
++          "end": 22035,
++          "line": 522,
++          "column": 11,
++          "kind": "literal"
++        },
++        {
++          "text": "rail",
++          "start": 23383,
++          "end": 23389,
++          "line": 549,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "card railcard",
++          "start": 23412,
++          "end": 23427,
++          "line": 550,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 25723,
++          "end": 25727,
++          "line": 587,
++          "column": 26,
++          "kind": "literal"
++        },
++        {
++          "text": "k",
++          "start": 25757,
++          "end": 25760,
++          "line": 588,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "v warn",
++          "start": 26063,
++          "end": 26071,
++          "line": 593,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 26185,
++          "end": 26189,
++          "line": 599,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "k",
++          "start": 26221,
++          "end": 26224,
++          "line": 600,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "v seal",
++          "start": 26290,
++          "end": 26298,
++          "line": 601,
++          "column": 53,
++          "kind": "literal"
++        },
++        {
++          "text": "v warn",
++          "start": 26301,
++          "end": 26309,
++          "line": 601,
++          "column": 64,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 27543,
++          "end": 27547,
++          "line": 623,
++          "column": 30,
++          "kind": "literal"
++        },
++        {
++          "text": "k",
++          "start": 27581,
++          "end": 27584,
++          "line": 624,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "v mono",
++          "start": 27712,
++          "end": 27720,
++          "line": 626,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 27869,
++          "end": 27873,
++          "line": 630,
++          "column": 30,
++          "kind": "literal"
++        },
++        {
++          "text": "k",
++          "start": 27907,
++          "end": 27910,
++          "line": 631,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "v",
++          "start": 27957,
++          "end": 27960,
++          "line": 632,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 28557,
++          "end": 28561,
++          "line": 642,
++          "column": 30,
++          "kind": "literal"
++        },
++        {
++          "text": "k",
++          "start": 28595,
++          "end": 28598,
++          "line": 643,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "v mono",
++          "start": 28644,
++          "end": 28652,
++          "line": 644,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "kv",
++          "start": 29849,
++          "end": 29853,
++          "line": 664,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "k",
++          "start": 29885,
++          "end": 29888,
++          "line": 665,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "v mono",
++          "start": 30003,
++          "end": 30011,
++          "line": 668,
++          "column": 35,
++          "kind": "literal"
++        },
++        {
++          "text": "v",
++          "start": 30143,
++          "end": 30146,
++          "line": 672,
++          "column": 35,
++          "kind": "literal"
++        },
++        {
++          "text": "card",
++          "start": 32416,
++          "end": 32422,
++          "line": 718,
++          "column": 58,
++          "kind": "literal"
++        },
++        {
++          "text": "console",
++          "start": 32556,
++          "end": 32565,
++          "line": 725,
++          "column": 21,
++          "kind": "literal"
++        },
++        {
++          "text": "sandbox",
++          "start": 33015,
++          "end": 33024,
++          "line": 732,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "surface",
++          "start": 34503,
++          "end": 34512,
++          "line": 757,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "mast",
++          "start": 34540,
++          "end": 34546,
++          "line": 758,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "wordmark",
++          "start": 34574,
++          "end": 34584,
++          "line": 759,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "meta",
++          "start": 34628,
++          "end": 34634,
++          "line": 760,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "room",
++          "start": 35575,
++          "end": 35581,
++          "line": 774,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 38498,
++          "end": 38502,
++          "line": 815,
++          "column": 42,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 40037,
++          "end": 40041,
++          "line": 837,
++          "column": 41,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 43129,
++          "end": 43133,
++          "line": 882,
++          "column": 39,
++          "kind": "literal"
++        },
++        {
++          "text": "out",
++          "start": 43179,
++          "end": 43184,
++          "line": 883,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 43686,
++          "end": 43690,
++          "line": 892,
++          "column": 33,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 45720,
++          "end": 45724,
++          "line": 923,
++          "column": 59,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 45807,
++          "end": 45811,
++          "line": 924,
++          "column": 60,
++          "kind": "literal"
++        },
++        {
++          "text": "in",
++          "start": 46395,
++          "end": 46399,
++          "line": 932,
++          "column": 39,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "machine:escalations",
++      "surface": "Escalations.tsx",
++      "fragments": [
++        "${Math.floor(hours / 24)}d",
++        "${hours}h",
++        "${mins}m",
++        "/api/console/escalations",
++        "/api/console/escalations/${e.task_id}/resolve",
++        "Content-Type",
++        "Enter",
++        "POST",
++        "actrow",
++        "application/json",
++        "button",
++        "card esccard",
++        "esc${loud ? ' high' : ''}",
++        "escact",
++        "escalations",
++        "esccalm",
++        "esckick",
++        "escmeta",
++        "escrefused",
++        "escwhat",
++        "escwho",
++        "escwhy",
++        "fill signhold${holding ? ' holding' : ''}",
++        "high",
++        "holding",
++        "holdring",
++        "reason:${e.reason}",
++        "reasonin",
++        "reasonlabel",
++        "refused",
++        "status",
++        "true",
++        "unsigned",
++        "walk-${e.task_id}",
++        "weight-${e.task_id}",
++        "wmeta",
++        "wnote"
++      ],
++      "scan_units": 40,
++      "authority": "reviewed-machine",
++      "classification": "code-and-existing-machine-values",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57",
++      "instances": [
++        {
++          "text": "${mins}m",
++          "start": 5815,
++          "end": 5825,
++          "line": 102,
++          "column": 25,
++          "kind": "template"
++        },
++        {
++          "text": "${hours}h",
++          "start": 5889,
++          "end": 5900,
++          "line": 104,
++          "column": 26,
++          "kind": "template"
++        },
++        {
++          "text": "${Math.floor(hours / 24)}d",
++          "start": 5910,
++          "end": 5938,
++          "line": 105,
++          "column": 10,
++          "kind": "template"
++        },
++        {
++          "text": "/api/console/escalations/${e.task_id}/resolve",
++          "start": 8951,
++          "end": 8998,
++          "line": 169,
++          "column": 9,
++          "kind": "template"
++        },
++        {
++          "text": "POST",
++          "start": 9028,
++          "end": 9034,
++          "line": 171,
++          "column": 19,
++          "kind": "literal"
++        },
++        {
++          "text": "Content-Type",
++          "start": 9057,
++          "end": 9071,
++          "line": 172,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "application/json",
++          "start": 9073,
++          "end": 9091,
++          "line": 172,
++          "column": 38,
++          "kind": "literal"
++        },
++        {
++          "text": "unsigned",
++          "start": 10793,
++          "end": 10803,
++          "line": 213,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "escact",
++          "start": 10946,
++          "end": 10954,
++          "line": 221,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "reasonlabel",
++          "start": 11164,
++          "end": 11177,
++          "line": 225,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "walk-${e.task_id}",
++          "start": 11187,
++          "end": 11206,
++          "line": 225,
++          "column": 47,
++          "kind": "template"
++        },
++        {
++          "text": "walk-${e.task_id}",
++          "start": 11293,
++          "end": 11312,
++          "line": 229,
++          "column": 13,
++          "kind": "template"
++        },
++        {
++          "text": "reasonin",
++          "start": 11332,
++          "end": 11342,
++          "line": 230,
++          "column": 19,
++          "kind": "literal"
++        },
++        {
++          "text": "actrow",
++          "start": 11477,
++          "end": 11485,
++          "line": 235,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 11518,
++          "end": 11526,
++          "line": 237,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "fill signhold${holding ? ' holding' : ''}",
++          "start": 11548,
++          "end": 11591,
++          "line": 238,
++          "column": 22,
++          "kind": "template"
++        },
++        {
++          "text": "holding",
++          "start": 11574,
++          "end": 11584,
++          "line": 238,
++          "column": 48,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-${e.task_id}",
++          "start": 11649,
++          "end": 11670,
++          "line": 240,
++          "column": 29,
++          "kind": "template"
++        },
++        {
++          "text": "Enter",
++          "start": 12084,
++          "end": 12091,
++          "line": 249,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "holdring",
++          "start": 13198,
++          "end": 13208,
++          "line": 270,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "true",
++          "start": 13240,
++          "end": 13246,
++          "line": 270,
++          "column": 69,
++          "kind": "literal"
++        },
++        {
++          "text": "wnote",
++          "start": 14025,
++          "end": 14032,
++          "line": 282,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-${e.task_id}",
++          "start": 14037,
++          "end": 14058,
++          "line": 282,
++          "column": 34,
++          "kind": "template"
++        },
++        {
++          "text": "wmeta",
++          "start": 14495,
++          "end": 14502,
++          "line": 290,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 14866,
++          "end": 14875,
++          "line": 299,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 14881,
++          "end": 14889,
++          "line": 299,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "esc${loud ? ' high' : ''}",
++          "start": 15390,
++          "end": 15417,
++          "line": 315,
++          "column": 21,
++          "kind": "template"
++        },
++        {
++          "text": "high",
++          "start": 15403,
++          "end": 15410,
++          "line": 315,
++          "column": 34,
++          "kind": "literal"
++        },
++        {
++          "text": "esckick",
++          "start": 15761,
++          "end": 15770,
++          "line": 321,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "escwho",
++          "start": 15999,
++          "end": 16007,
++          "line": 326,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "escwhy",
++          "start": 17021,
++          "end": 17029,
++          "line": 341,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "reason:${e.reason}",
++          "start": 17040,
++          "end": 17060,
++          "line": 341,
++          "column": 41,
++          "kind": "template"
++        },
++        {
++          "text": "escmeta",
++          "start": 17654,
++          "end": 17663,
++          "line": 350,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/escalations",
++          "start": 19778,
++          "end": 19804,
++          "line": 396,
++          "column": 11,
++          "kind": "literal"
++        },
++        {
++          "text": "escalations",
++          "start": 22462,
++          "end": 22475,
++          "line": 447,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "escrefused",
++          "start": 23083,
++          "end": 23095,
++          "line": 457,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 23101,
++          "end": 23109,
++          "line": 457,
++          "column": 40,
++          "kind": "literal"
++        },
++        {
++          "text": "esccalm",
++          "start": 23600,
++          "end": 23609,
++          "line": 469,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "card esccard",
++          "start": 23825,
++          "end": 23839,
++          "line": 476,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "escwhat",
++          "start": 23994,
++          "end": 24003,
++          "line": 479,
++          "column": 26,
++          "kind": "literal"
++        }
++      ]
++    },
++    {
++      "key": "machine:quarantine",
++      "surface": "Quarantine.tsx",
++      "fragments": [
++        "${Math.floor(hours / 24)}d",
++        "${hours}h",
++        "${mins}m",
++        "/api/console/quarantine",
++        "/api/console/quarantine/${q.quarantine_id}/readmit",
++        "Content-Type",
++        "Enter",
++        "POST",
++        "actrow",
++        "application/json",
++        "button",
++        "card esccard",
++        "esc${loud ? ' high' : ''}",
++        "escact",
++        "esccalm",
++        "esckick",
++        "escmeta",
++        "escrefused",
++        "escrefused qqueued",
++        "escwhat",
++        "escwho",
++        "fill signhold${holding ? ' holding' : ''}",
++        "high",
++        "holding",
++        "holdring",
++        "mono",
++        "overflowed",
++        "put-${q.quarantine_id}",
++        "quarantine",
++        "reasonin",
++        "reasonlabel",
++        "refused",
++        "status",
++        "string",
++        "tripwire_lexicon",
++        "true",
++        "unsigned",
++        "weight-q-${q.quarantine_id}",
++        "wmeta",
++        "wnote"
++      ],
++      "scan_units": 48,
++      "authority": "reviewed-machine",
++      "classification": "code-and-existing-machine-values",
++      "maker": "Codex wording-enactment candidate maker",
++      "behavioral_basis": "Technical classification proposed for these exact source instances. Most are code/data/metadata tokens, including governed lexicon lookup keys. In Escalations and Quarantine, the three age formats are existing visible machine values: A43_PANEL_SENTENCES.md lines 124-135 expressly places age() machine spans outside its candidate wording. They are not claimed to be invisible or newly founder-ratified. Both feature reviewers must verify each classification against the entire bound source, including every use of a shared value. This grants no authority to introduce or hide user-facing copy. No review has been supplied.",
++      "reviews": [
++        {
++          "reviewer": "codex-d10-v2-review-one",
++          "path": "evidence/doors/d10-source-review-one-2026-09-14.md",
++          "sha256": "206d1857b41aa2da445314afa2ffdbfe87e84dd5ea00327ef5058d3e1a1ad95d"
++        },
++        {
++          "reviewer": "codex-d10-v2-review-two",
++          "path": "evidence/doors/d10-source-review-two-2026-09-14.md",
++          "sha256": "91f52e593147d24b21bff1b544e316da2929d467af56ede6379db6e5d19984ee"
++        }
++      ],
++      "source_sha256": "6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b",
++      "instances": [
++        {
++          "text": "${mins}m",
++          "start": 7359,
++          "end": 7369,
++          "line": 125,
++          "column": 25,
++          "kind": "template"
++        },
++        {
++          "text": "${hours}h",
++          "start": 7433,
++          "end": 7444,
++          "line": 127,
++          "column": 26,
++          "kind": "template"
++        },
++        {
++          "text": "${Math.floor(hours / 24)}d",
++          "start": 7454,
++          "end": 7482,
++          "line": 128,
++          "column": 10,
++          "kind": "template"
++        },
++        {
++          "text": "/api/console/quarantine/${q.quarantine_id}/readmit",
++          "start": 9714,
++          "end": 9766,
++          "line": 180,
++          "column": 9,
++          "kind": "template"
++        },
++        {
++          "text": "POST",
++          "start": 9796,
++          "end": 9802,
++          "line": 182,
++          "column": 19,
++          "kind": "literal"
++        },
++        {
++          "text": "Content-Type",
++          "start": 9825,
++          "end": 9839,
++          "line": 183,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "application/json",
++          "start": 9841,
++          "end": 9859,
++          "line": 183,
++          "column": 38,
++          "kind": "literal"
++        },
++        {
++          "text": "string",
++          "start": 11254,
++          "end": 11262,
++          "line": 207,
++          "column": 49,
++          "kind": "literal"
++        },
++        {
++          "text": "unsigned",
++          "start": 11766,
++          "end": 11776,
++          "line": 227,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "escact",
++          "start": 11904,
++          "end": 11912,
++          "line": 234,
++          "column": 20,
++          "kind": "literal"
++        },
++        {
++          "text": "reasonlabel",
++          "start": 11988,
++          "end": 12001,
++          "line": 236,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "put-${q.quarantine_id}",
++          "start": 12011,
++          "end": 12035,
++          "line": 236,
++          "column": 47,
++          "kind": "template"
++        },
++        {
++          "text": "put-${q.quarantine_id}",
++          "start": 12141,
++          "end": 12165,
++          "line": 240,
++          "column": 13,
++          "kind": "template"
++        },
++        {
++          "text": "reasonin",
++          "start": 12185,
++          "end": 12195,
++          "line": 241,
++          "column": 19,
++          "kind": "literal"
++        },
++        {
++          "text": "actrow",
++          "start": 12330,
++          "end": 12338,
++          "line": 246,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "button",
++          "start": 12371,
++          "end": 12379,
++          "line": 248,
++          "column": 16,
++          "kind": "literal"
++        },
++        {
++          "text": "fill signhold${holding ? ' holding' : ''}",
++          "start": 12401,
++          "end": 12444,
++          "line": 249,
++          "column": 22,
++          "kind": "template"
++        },
++        {
++          "text": "holding",
++          "start": 12427,
++          "end": 12437,
++          "line": 249,
++          "column": 48,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-q-${q.quarantine_id}",
++          "start": 12502,
++          "end": 12531,
++          "line": 251,
++          "column": 29,
++          "kind": "template"
++        },
++        {
++          "text": "Enter",
++          "start": 12941,
++          "end": 12948,
++          "line": 260,
++          "column": 28,
++          "kind": "literal"
++        },
++        {
++          "text": "holdring",
++          "start": 13887,
++          "end": 13897,
++          "line": 278,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "true",
++          "start": 13929,
++          "end": 13935,
++          "line": 278,
++          "column": 69,
++          "kind": "literal"
++        },
++        {
++          "text": "wnote",
++          "start": 14186,
++          "end": 14193,
++          "line": 283,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "weight-q-${q.quarantine_id}",
++          "start": 14198,
++          "end": 14227,
++          "line": 283,
++          "column": 34,
++          "kind": "template"
++        },
++        {
++          "text": "wmeta",
++          "start": 14412,
++          "end": 14419,
++          "line": 287,
++          "column": 27,
++          "kind": "literal"
++        },
++        {
++          "text": "refused",
++          "start": 14800,
++          "end": 14809,
++          "line": 296,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 14815,
++          "end": 14823,
++          "line": 296,
++          "column": 37,
++          "kind": "literal"
++        },
++        {
++          "text": "tripwire_lexicon",
++          "start": 15466,
++          "end": 15484,
++          "line": 313,
++          "column": 35,
++          "kind": "literal"
++        },
++        {
++          "text": "esc${loud ? ' high' : ''}",
++          "start": 15516,
++          "end": 15543,
++          "line": 315,
++          "column": 21,
++          "kind": "template"
++        },
++        {
++          "text": "high",
++          "start": 15529,
++          "end": 15536,
++          "line": 315,
++          "column": 34,
++          "kind": "literal"
++        },
++        {
++          "text": "esckick",
++          "start": 15865,
++          "end": 15874,
++          "line": 321,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "escwho",
++          "start": 16419,
++          "end": 16427,
++          "line": 330,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "escmeta",
++          "start": 16941,
++          "end": 16950,
++          "line": 338,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "mono",
++          "start": 17007,
++          "end": 17013,
++          "line": 340,
++          "column": 29,
++          "kind": "literal"
++        },
++        {
++          "text": "mono",
++          "start": 17152,
++          "end": 17158,
++          "line": 343,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "mono",
++          "start": 17261,
++          "end": 17267,
++          "line": 346,
++          "column": 36,
++          "kind": "literal"
++        },
++        {
++          "text": "mono",
++          "start": 17356,
++          "end": 17362,
++          "line": 349,
++          "column": 25,
++          "kind": "literal"
++        },
++        {
++          "text": "unsigned",
++          "start": 18014,
++          "end": 18024,
++          "line": 362,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "overflowed",
++          "start": 19039,
++          "end": 19051,
++          "line": 383,
++          "column": 31,
++          "kind": "literal"
++        },
++        {
++          "text": "/api/console/quarantine",
++          "start": 19385,
++          "end": 19410,
++          "line": 394,
++          "column": 11,
++          "kind": "literal"
++        },
++        {
++          "text": "quarantine",
++          "start": 21674,
++          "end": 21686,
++          "line": 440,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "escrefused",
++          "start": 22121,
++          "end": 22133,
++          "line": 447,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 22139,
++          "end": 22147,
++          "line": 447,
++          "column": 40,
++          "kind": "literal"
++        },
++        {
++          "text": "escrefused qqueued",
++          "start": 23051,
++          "end": 23071,
++          "line": 465,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "status",
++          "start": 23077,
++          "end": 23085,
++          "line": 465,
++          "column": 48,
++          "kind": "literal"
++        },
++        {
++          "text": "esccalm",
++          "start": 23653,
++          "end": 23662,
++          "line": 477,
++          "column": 22,
++          "kind": "literal"
++        },
++        {
++          "text": "card esccard",
++          "start": 23830,
++          "end": 23844,
++          "line": 483,
++          "column": 24,
++          "kind": "literal"
++        },
++        {
++          "text": "escwhat",
++          "start": 24006,
++          "end": 24015,
++          "line": 486,
++          "column": 26,
++          "kind": "literal"
++        }
++      ]
++    }
++  ]
++}
+--- /dev/null
++++ b/evidence/doors/d10-source-review-one-2026-09-14.md
+@@ -0,0 +1,212 @@
++# Independent D10 v2 review — 2026-09-14
++
++D10-REVIEWER codex-d10-v2-review-one
++
++**Guard disposition: REFUSED pending the narrow runtime-heritage census cure below.**
++The seven routine-copy entries and four machine-context entries receive the
++separate, exact semantic approvals below. Those dispositions do not approve
++the guard, enact the authority amendment, ratify historical wording debts, or
++authorize a landing.
++
++I am `/root/d10_v2_review_one`, independently spawned to review this frozen
++candidate. I made none of the candidate, product cure or catalog. I wrote only
++this report and `v2/review-one-*` evidence/configuration. This was T0,
++off-cliff, report-only examination of a future reserved safeguard/authority
++change. No actual source, catalog, Git ref, gate, provider, protected material
++or parked package was changed. The Card and Vision pins matched the supplied
++values. No skill supplied an additional approval requirement.
++
++The reviewed patch SHA-256 values, independently checked before examination
++and again after testing, are:
++
++- `candidate.patch`: `8f3a3a1b22ef6a47945914a71d35bd5b7221aa80336b35c844a1e034efa56082`.
++- `../product-cure.patch`: `961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a`.
++
++I read the v2 README in full, the proposed authority appendix, extractor,
++catalog, relevant old/new guard logic, full product diff, A43 §0.3, the
++server's password-retirement contract, and the complete executable source of
++all four bound surfaces. The source inspection included the relevant existing
++comments/markers; comment-stripped code views were used to inspect every
++runtime use without confusing comments with rendering. I independently
++applied the two patches only to an explicitly enumerated disposable file
++overlay, and verified every entry's actual source instances and source hash.
++
++## Finding: runtime class heritage is wrongly excluded as a type
++
++**P2, required before this guard is enacted.** At
++`console_strings.cjs:65`, the blanket `ts.isTypeNode(n)` exclusion skips
++`ExpressionWithTypeArguments` in a class's `extends` clause. That node contains
++a real runtime expression. The failure contradicts the new guard's explicit
++claim to inventory runtime literals wherever declared; it is not merely the
++documented exclusion of computed or imported wording.
++
++My independent fixture was:
++
++```tsx
++function makeLabel(value: string) {
++  return class { render() { return value } }
++}
++class Message extends makeLabel('Unreviewed words.') {}
++globalThis.observed = new Message().render()
++```
++
++Under the frozen v2 scanner this yields `[]`. TypeScript 5.9.3 transpiles it,
++and Node 22.23.2 executes it with `observed === 'Unreviewed words.'`. A second
++parenthesized/type-asserted class-heritage case also escapes. Eight controls
++using `satisfies`, `as const`, a destructuring default, a computed property,
++JSX spread, a nested template, a decorator and a Unicode escape all expose
++the same literal.
++
++The limit of the finding matters. Appending the runtime fixture to the
++proposed `ConsoleShell.tsx` leaves its literal census unchanged, **but its
++old whole-source binding refuses**. Updating only that source hash preserves
++the old instances, while the changed entry still requires fresh semantic
++reviews. I have not demonstrated an unreviewed full-guard or landing bypass.
++The defect is a missing authored literal in the promised census, which would
++make a new fixed-copy mechanism invisible to occurrence accounting and leave
++its discovery solely to whole-source review.
++
++My preferred cure is to distinguish runtime class heritage from type-only
++heritage: traverse the runtime expression and continue excluding the type
++arguments. Keep the conservative syntax census; no expression interpreter is
++needed. Second-best is a deliberate fail-closed refusal of unsupported runtime
++heritage syntax. Silently treating this executable expression as a type, or
++merely weakening the stated invariant, does not satisfy the candidate's
++acceptance claim. Add a regression with executed runtime evidence and retain
++the actual source-hash protection demonstrated here.
++
++## What the revised controls do establish
++
++The per-entry binding cures the earlier unrelated-count problem: instances
++contain their own surface positions, kinds and text; the derived count is
++checked against those instances; duplicate ownership is refused. W1–W6 each
++remain a single adopted occurrence. Every machine record also binds the full
++source, so reusing an old declaration in a changed rendering context changes
++the required review digest. The exact classification reviews cannot be
++carried forward merely because the words stayed constant.
++
++My fresh review-evidence attacks refused double separators, parent segments,
++a symlinked file, a hard link claimed as another reviewer, NFKC-equivalent
++reviewer identities, a case-equivalent maker identity, and changed evidence
++bytes. The positive control used two plainly synthetic identities in two
++disposable files and was never installed as authority. The hard-link case
++refused at the single-header identity check; I do not describe it as an
++independent demonstration of the later inode check. The maker's existing
++physical-identity tests also ran in the bounded suite.
++
++Canonical path opening, regular-file checks and directory descriptors are
++appropriate defenses for the declared evidence-reading boundary. Typed names
++and digests establish record consistency, not the independence of actual
++review events; ordinary reviewer provenance and the separate door control
++remain necessary. This report's guard refusal and semantic approvals must
++remain distinct in the landing decision.
++
++The conservative census is more maintainable than the discarded partial
++JavaScript interpreter. Its cost is substantial: a harmless comment or code
++change invalidates source-bound approvals for that surface, and the four
++machine records require contextual review. That cost is explicit and avoids
++an implicit exemption for moved copy. Nothing here justifies expanding the
++four ruled surfaces' historical docket or admitting imported/computed copy
++without ordinary review.
++
++## Exact semantic dispositions
++
++These approvals concern the current entries, including their source hashes,
++instances, classifications and stated behavioral bases. They take effect as
++review evidence only under a properly enacted D10 boundary. They do not grant
++that boundary themselves. No source or catalog change inherits them unless
++the exact entry digest remains the same.
++
++| Routine key | Independent classification and truth assessment |
++|---|---|
++| `seat:out` | Approve as a session-state/empty-state label. Only the explicit `whoami` HTTP 401 branch establishes this state. In this masthead it describes the browser's session, not all campus staffing. The cure prevents null or malformed successful bodies from claiming either signed-out or authenticated state. |
++| `seat:unavailable` | Approve as an unavailable-read statement. Other non-OK responses, invalid JSON, malformed bodies and failed transport enter the error state. The wording does not invent the cause or say that no operator exists. |
++| `posture:minutes` | Approve as the existing computed elapsed-time label for the sub-hour branch. It adds no response deadline or claim of clock synchronization. |
++| `posture:hours` | Approve as the corresponding whole-hour label from 60 minutes to below 24 hours. |
++| `posture:days` | Approve as the corresponding whole-day label thereafter. All three are evaluated from the supplied timestamp and local clock on render, clamp negative differences to zero, and are not a qualified continuously advancing clock. This approval does not establish operational timestamp accuracy. |
++| `posture:error` | Approve as an outcome-limited error statement. The non-OK HTTP branch without truthy server detail supports “returned an error response”; it does not support the old claim of refusal or a claim that no effect occurred. The cure preserves uncertainty and does not automatically retry. |
++| `signin:retired` | Approve as an instruction for an already-authorized sign-in interface. The login HTTP 410 contract is `_PASSWORD_RETIRED`, raised when the configured identity provider replaces sandbox-password entry. The fallback does not grant access or claim successful authentication. The existing campus-account link and historical shell wording are not ratified by this entry. |
++
++D10-COPY-REVIEW seat:out 04fe39be92b71ef6ab635f1f797417da24476b44c888ff5e19ce5a708243fb0e APPROVE classification-and-truthfulness
++D10-COPY-REVIEW seat:unavailable 8fbe95f7156785b1722bf150ce1d58e5db453fef6114bdb313166b1ab2b53cef APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:minutes 02f51fb1e9db659f8a3a47e95211706575b7b131c911040ea227aef02bb4a3e8 APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:hours c3a7d8a93133719246e314d07edf6c6b83e33b25f17fe49e008d936b404da98f APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:days 6614400f38f128f7a35fced552f8d6055260e2b6f480b187a63f591788370dc5 APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:error 693bcac599a59632834946f6a913e699d38cf0403a0d31c135355b8fc8ad0a7a APPROVE classification-and-truthfulness
++D10-COPY-REVIEW signin:retired 8c1d4eb5fe479efafeabdcafbb73420945c69eac9b6828482e8bd4776e3c0fa5 APPROVE classification-and-truthfulness
++
++I approve the four machine-context classifications for their exact current
++instances: CaseRoom 107, ConsoleShell 115, Escalations 40 and Quarantine 48,
++totalling 310 authored source units. These are neither 310 visible sentences
++nor 310 newly ratified wording choices.
++
++CaseRoom's instances are styles, DOM metadata/IDs, endpoint and wire-format
++tokens, comparisons, validation syntax and lexicon lookup keys; I checked
++their actual uses, including the `Entry` variant properties. ConsoleShell's
++instances are the corresponding state/schema/HTTP/DOM tokens and the OIDC
++destination constant; its seven routine fragments are separately classified
++above. Escalations and Quarantine likewise contain metadata, HTTP, state and
++lookup tokens, **plus their three existing visible `age()` unit templates
++each**. A43 §0.3 explicitly puts those machine spans outside its candidate
++wording. They are not invisible, and this technical classification does not
++ratify their surrounding historical sentences or certify clock quality.
++
++The four exact surface SHA-256 values are:
++
++- CaseRoom: `0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39`.
++- ConsoleShell: `3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df`.
++- Escalations: `ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57`.
++- Quarantine: `6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b`.
++
++D10-COPY-REVIEW machine:caseroom b135f74f4a1911585bae8a67329adce39b5efffe0f07001507ef27f6794929fb APPROVE machine-classification-and-source-context
++D10-COPY-REVIEW machine:consoleshell c1a4e67650a8f9fd036e9bf5a31ccc66bcfd9e91c89f3cb3c972392aa5978e59 APPROVE machine-classification-and-source-context
++D10-COPY-REVIEW machine:escalations cce9e89be3b75c4702c38729c6d6b089ead678e12a24918a37c24bb21a35cfe8 APPROVE machine-classification-and-source-context
++D10-COPY-REVIEW machine:quarantine 9776984d54492b8c5d76b56ed4736e8481b7d7d32b38f343206e4adfdcc8fc74 APPROVE machine-classification-and-source-context
++
++## Verification and limits
++
++`python3 exchange/wording-enactment-2026-09-14/v2/review-one-probe.py`
++independently reconstructs the finite patch overlay, checks the hashes and
++instances, runs the bounded guard suite, drives my new syntax/runtime fixture
++and identity cases, and deletes its temporary overlay. All 25 methods ran:
++the authority method produced exactly 11 missing-semantic-review subcase
++failures, the other 24 methods passed, and there were no errors. This is an
++expected **red candidate guard**, not a green gate. Its own successful wrapper
++exit only verifies that exact outcome and the independent probes.
++
++The targeted product command was:
++
++```sh
++D10_PRODUCT=candidate PATH=/private/tmp/libration-node22-20260914-eydpgbgg/node-v22.23.2-darwin-arm64/bin:$PATH web/node_modules/.bin/vitest run --config exchange/wording-enactment-2026-09-14/v2/review-one-vitest.config.ts --configLoader runner --reporter=verbose
++```
++
++It passed **56/56 ConsoleShell tests**, including the 200/malformed-seat
++regressions and the 503 switch-error regression. The config redirects the
++shell source and its test through the already prepared read overlay and uses
++my separate cache; it does not replace the router or edit live product files.
++This is Node 22.23.2/macOS ARM64 and jsdom with mocked transport, not real IdP,
++browser layout, assistive-technology, Linux/CI or full-platform qualification.
++The unchanged product cure is supportable within this bounded review, while
++the complete guard candidate remains refused.
++
++Evidence SHA-256 values:
++
++- `review-one-probe.py`: `39fce50d0098bdb3f65ddb40d6b80971187e89e8dff6d8e9fd96fbde62a91d4b`.
++- `review-one-results.json`: `4406ccced3cfd4d970b6a1e8716df64f90b2737e2251aa74f9845f9b8f3fdbeb`.
++- `review-one-guard-output.txt`: `ba0af15b08af9f014986d8b62adfe13f4fe4f2f53f4fdf96f4951e23038eea59`.
++- `review-one-product-output.txt`: `fae977551b35f574a60ad7e41d7a8bb3a2decc8b5cf732d34a7b66ad96739f33`.
++
++No formal constitutional loop, full oracle, CI, §22 reseal, founder enactment
++or landing ceremony was performed or satisfied by this review. No catalog
++review references were installed. Stop the current guard candidate, cure the
++specific executable-syntax omission and obtain a fresh disposition on the
++changed guard. Preserve these semantic dispositions only for their exact
++unchanged entry digests; preserve the actual refusal as history.
++
++REFUSED — NOT SAFE TO LAND
++
++Citation correction, measured before handoff: the blanket `isTypeNode`
++condition is at `console_strings.cjs:60`; line 65 is the later child walk.
++The fixture, cause, disposition and exact semantic digests above are unchanged.
++
++REFUSED — NOT SAFE TO LAND
+--- /dev/null
++++ b/evidence/doors/d10-source-review-two-2026-09-14.md
+@@ -0,0 +1,186 @@
++# D10 v2 — independent review two
++
++D10-REVIEWER codex-d10-v2-review-two
++
++**Mechanism verdict: REFUSED. One P1 defect remains.** The exact seven routine
++entries and four machine-context entries below receive separate semantic
++approvals. Those approvals neither approve this guard nor remove its refusal.
++No prior v1 disposition was transferred.
++
++This is a delegated T0, off-cliff review and fictional-test preparation. I wrote
++only this report and `review-two-*` evidence under this preparation directory,
++plus a finite temporary overlay. I changed no source candidate, catalog,
++authority, repository reference, reserved act or parked campaign package.
++
++## The submitted bytes and basis
++
++I read the v2 README in full, the proposed A43 appendix, A43's existing
++machine-value boundary, the revised extractor and guard, the product patch,
++every proposed catalog fragment, the source context of each of the four
++surfaces, and the relevant session/visible-character behavior. I checked the
++patches against a finite copy of the actual pre-enactment source; both applied
++there and every resulting surface SHA matched its catalog record.
++
++- v2 candidate: `8f3a3a1b22ef6a47945914a71d35bd5b7221aa80336b35c844a1e034efa56082`.
++- Unchanged product cure: `961f10d863a8a30dff329e862f7a5f8d8527a43fb57a766f653e927af9b9da5a`.
++- Python guard: `1e71fae789b89c7b135a2e91cee23c401b2c158272434f4a1e543439dc5adcce`.
++- Extractor: `1971b7b9b8971cc0657529c9aea55f60ea48dbe5af3ad9987aca8628baa79054`.
++- Empty-of-reviews catalog: `973c00be48bba554d2ac50193d5b03389b9cec5118a9889e20763bc91e7a7853`.
++
++The founder's bounded wording selection is the policy basis, not a declaration
++that these preparatory guard/authority/workflow bytes are already enacted.
++
++## P1 — a withdrawn scoped approval still counts
++
++`test_console_panel_sentences.py:774–789`, `validate_reviews`, requires one
++exact APPROVE line but ignores other dispositions for that same key, digest
++and purpose. I supplied two distinct, correctly hashed, regular reports with
++one normalized identity header each. The second contained its APPROVE line
++followed by a `D10-COPY-REVIEW` line naming the **same entry, same entry digest
++and same purpose**, with disposition **REFUSE**. The function accepted both
++records as the required two approvals.
++
++This does not depend on impersonating a second identity, stale file hashes,
++symlinks, duplicate paths or source drift. It is an append-only correction to
++a review being counted as the approval it explicitly contradicts. The maker
++can update the evidence reference to the report's actual new hash, and the
++guard still accepts the withdrawn approval. A classification that no longer
++has two approving reviewers can therefore pass this new acceptance rule.
++
++The Linux witness is `review-two-linux-retry-output.json`, under
++`review_dispositions.same_entry_digest_later_refusal`: `accepted: true`.
++The clean two-report control also accepts. The exact test driver is
++`review-two-probe.py`; every record it creates is explicitly synthetic and
++temporary, never a catalog approval.
++
++**Required correction:** parse the applicable scoped disposition records,
++require an unambiguous approval, and reject conflicting/unknown dispositions
++or duplicate claims for that same entry/digest/purpose. Define an explicit
++withdrawal/refusal spelling if needed. An append-only corrected report or a
++fresh superseding record can then state the new decision honestly. This needs
++ordinary engineering, not another founder policy choice.
++
++Do not add a general prose-meaning parser. My additional plain-language
++withdrawal witness also accepts, but recognizing arbitrary natural-language
++revocation remains an ordinary review obligation unless a bounded grammar is
++introduced. Equally, do not reject every report containing the word REFUSED:
++an overall guard refusal can coexist with deliberate approval of separately
++reviewed wording, as this report does. The required machine correction is the
++explicit, conflicting **scoped** disposition.
++
++## Independent execution
++
++The bounded guard ran on Linux ARM64 with the provided checksum-verified
++Node 22.23.2 runtime, the existing TypeScript installation, and an existing
++`python:3.12-slim` image. The container had `--network none`, no host ports,
++one CPU, 768 MB, a 128-PID limit, and read-only mounts for the finite source
++overlay, Node and TypeScript. It exited and was removed by `--rm`.
++
++All 25 unittest methods ran. The catalog method had exactly **11 failing
++subcases**, one for each deliberately unreviewed routine/machine entry, all
++with the missing-two-approvals refusal. There were no errors. The other **24
++methods passed**. This is expected RED, not a green candidate or landing.
++The derived census is 498 source units: CaseRoom 183, ConsoleShell 168,
++Escalations 69, Quarantine 78. These are authored source pieces, not visible
++sentence counts.
++
++Seven additional independent syntax fixtures exposed their authored text:
++tagged templates, default parameters, static class properties, Unicode string
++escapes, logical assignment, switch assignment and generator yields. A fixture
++rendering `Object.keys` from identifier-named properties produced no literal
++census item. That is the expressly disclosed computed-output residual;
++changing the bound source nevertheless invalidates old machine-context
++evidence. Imported behavior still needs ordinary review and behavior tests.
++
++I also ran the unchanged product cure's complete `ConsoleShell.test.tsx` in
++the finite overlay on macOS ARM64 Node 22.23.2: **56/56 passed**, exit 0.
++This includes valid/401 session behavior, the malformed-seat regressions and
++the outcome-limited switch error. Its existing jsdom environment cannot
++establish real layout, reflow, assistive-technology use, a live IdP, delivery,
++or the separate untimed-confirmation design. I ran no full oracle or CI.
++
++Captures:
++
++- `review-two-linux-retry-output.json`: `914f2526a08d8080d2b2d5e4912a24f43a5b30a998f6c75b6e98a1e1dcf41ded`.
++- `review-two-product-tests.txt`: `20d209ed295c29cb906084b2650573bed329e8541e7b9dd3f1d3bf2e06e82885`.
++- `review-two-probe.py`: `29d4b77b1414f2e2c66a4a7d8720f7a59e85eb233ddb9ed82e991b2bcbcb7765`.
++- `review-two-prepare.py`: `b7ce9957d12d6ab6ba8bfe5698c1b13de1f51f3d487fbb124ac870f17c6ec5fc`.
++
++The first Docker invocation exited 125 before executing the probe because its
++nested TypeScript mount point did not yet exist inside the read-only overlay.
++I created that empty temporary directory and retried the same bounded run.
++The initial empty output file is not a passing test capture. No provider or
++credential repair was needed.
++
++## What the corrected design earns and costs
++
++The conservative literal census is materially easier to inspect than a partial
++JavaScript interpreter. It catches the concrete local indirection defects
++reported against v1 without assigning magic authority to function names.
++Per-entry derived instances, whole-surface hashes and duplicate ownership
++checks close the measured count-borrowing and unchanged-declaration/new-use
++holes. Canonical path spelling, directory descriptors, no-follow opens,
++regular-file checks and physical identities address the reported path aliases
++without opening a known protected path to inspect it.
++
++The cost is real: an unrelated comment or CSS edit changes the whole surface
++hash and invalidates all applicable classification evidence on that surface.
++Four large machine records inventory 310 units, so their review is work, not
++automatic exemption. This conservative boundary is credible as a small
++inspectable enforcement mechanism provided its explicit review records remain
++accurate. It does not justify retaining the P1 above, and it does not justify
++claiming whole-program coverage. The same two feature reviewers can perform
++the fresh context check; no additional standing reviewer role is needed.
++
++Normalized typed names and separate inodes do not prove two actual independent
++review events. The external review/door identity controls must continue to do
++that. Historical shell wording and the five docketed surfaces remain debts;
++the machine classifications below neither ratify them nor expand exemptions.
++
++## Exact semantic decisions
++
++These dispositions approve only each exact catalog entry and its bound source
++context, excluding its review references in the documented digest. They do
++not approve any change to the guard, authority, protected permissions, action
++consequences or historical docket. If the entry or bound source changes,
++these digests no longer apply.
++
++| Entry | Source-based judgment |
++|---|---|
++| `seat:out` | APPROVE. Only the explicit whoami 401 sets the out state. In this console masthead the words describe the session, not campus staffing. |
++| `seat:unavailable` | APPROVE. Non-401 errors, failed transport/JSON and malformed successful bodies are unavailable reads; none is relabeled authenticated or signed out. |
++| `posture:minutes`, `posture:hours`, `posture:days` | APPROVE. These format the existing nonnegative elapsed age in its current thresholds and rendering context. They grant no response deadline, presence claim or clock-synchronization qualification. |
++| `posture:error` | APPROVE. A non-OK response without usable detail warrants an error-response statement. It makes no claim that the attempted switch had no effect, and it does not authorize retry. |
++| `signin:retired` | APPROVE. The existing 410 password-retirement branch uses this fallback; `session.py` raises that retirement when the provider is configured. The instruction changes no access or authentication policy. |
++| `machine:caseroom` | APPROVE. All 107 instances are exact code/schema, HTTP, style, event/key, DOM/ARIA-role or governed-lookup tokens in this source. No fixed user-facing sentence is excused by the record. |
++| `machine:consoleshell` | APPROVE. All 115 instances are the listed code/data/style/DOM/HTTP and session-validation keys in their actual uses. The shared OIDC path is an href target, not concealed wording. |
++| `machine:escalations` | APPROVE. Its 40 instances comprise technical tokens and the three existing age-unit templates. Those templates are visible machine values under A43 §0.3's stated boundary, not invisible code or newly ratified words. |
++| `machine:quarantine` | APPROVE. The same distinction holds for its 48 instances, including three age-unit templates, while the fixed surrounding waiting/destruction prose remains separately governed. |
++
++Surface SHA-256 bindings:
++
++- CaseRoom: `0d876978cc3405b371ae5a75bf031c78c6b22d687cbf75d47df26dfa026bce39`.
++- ConsoleShell: `3354a0b9e8e0554cedb94262ea196b20418e275e77781bf9833be8de3cbaa8df`.
++- Escalations: `ba641301c68fe2b9ca1190cfc8149ac015ec5e447109849c1ce7fdf54d976a57`.
++- Quarantine: `6fed48f1fbff543ca3f81440ab10ea59d4dd22723a008cd6527fb82e31b31a2b`.
++
++D10-COPY-REVIEW seat:out 04fe39be92b71ef6ab635f1f797417da24476b44c888ff5e19ce5a708243fb0e APPROVE classification-and-truthfulness
++D10-COPY-REVIEW seat:unavailable 8fbe95f7156785b1722bf150ce1d58e5db453fef6114bdb313166b1ab2b53cef APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:minutes 02f51fb1e9db659f8a3a47e95211706575b7b131c911040ea227aef02bb4a3e8 APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:hours c3a7d8a93133719246e314d07edf6c6b83e33b25f17fe49e008d936b404da98f APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:days 6614400f38f128f7a35fced552f8d6055260e2b6f480b187a63f591788370dc5 APPROVE classification-and-truthfulness
++D10-COPY-REVIEW posture:error 693bcac599a59632834946f6a913e699d38cf0403a0d31c135355b8fc8ad0a7a APPROVE classification-and-truthfulness
++D10-COPY-REVIEW signin:retired 8c1d4eb5fe479efafeabdcafbb73420945c69eac9b6828482e8bd4776e3c0fa5 APPROVE classification-and-truthfulness
++D10-COPY-REVIEW machine:caseroom b135f74f4a1911585bae8a67329adce39b5efffe0f07001507ef27f6794929fb APPROVE machine-classification-and-source-context
++D10-COPY-REVIEW machine:consoleshell c1a4e67650a8f9fd036e9bf5a31ccc66bcfd9e91c89f3cb3c972392aa5978e59 APPROVE machine-classification-and-source-context
++D10-COPY-REVIEW machine:escalations cce9e89be3b75c4702c38729c6d6b089ead678e12a24918a37c24bb21a35cfe8 APPROVE machine-classification-and-source-context
++D10-COPY-REVIEW machine:quarantine 9776984d54492b8c5d76b56ed4736e8481b7d7d32b38f343206e4adfdcc8fc74 APPROVE machine-classification-and-source-context
++
++The six founder-adopted entries and markers passed the prepared A43 check;
++I do not supply reviewer tokens pretending to be that founder adoption.
++Semantic evidence must be carried to its eventual real canonical evidence
++path with its actual report hash. The candidate's full oracle, live CI,
++reserved safeguard/authority enactment, §22 coupling/reseal and ordinary
++landing controls remain outstanding.
++
++Mechanism verdict: REFUSED — DO NOT LAND
+--- a/packages/spine/tests/test_console_panel_sentences.py
++++ b/packages/spine/tests/test_console_panel_sentences.py
+@@ -1,132 +1,21 @@
+-# A43 + A44 — THE PANELS' SENTENCES ARE HIS, AND THE GUARD SAYS SO IN FOUR
+-# TEETH.
+-#
+-# **FOUNDER RULING `A43-RAT 2026-08-15`** (the sheet `A43_PANEL_SENTENCES.md`,
+-# under P-6's *"ONE SHEET, BOTH PANELS"*): 23 rows ruled in three rounds,
+-# nothing struck. Rows 1–4 were ruled AS CLASSES over all five ceremonies —
+-# the sign panel, the last inch's resolve act, the refusal, the re-admission
+-# and the freeze switch — so this file reaches four surfaces, not two.
+-#
+-# **FOUNDER RULING `A44-RAT 2026-08-16`** (the sheet
+-# `A44_PANEL_SENTENCES_2.md`, under A43's own F2 — *"the sign panel + last
+-# inch get their own short sheet on the same law"*): 24 further rows ruled in
+-# three rounds, nothing struck. Two moved a rendered thing and both were
+-# declared before he ruled — **row 2**, the act card's kicker, which stopped
+-# hard-coding a state and now asks the lexicon like its sibling (on a `draft`
+-# notice that kicker changed from *AWAITING SIGNATURE* to *DRAFTED, UNSIGNED*,
+-# closing a two-voices split that was live ten pixels apart), and **row 12**,
+-# the delivery panel's heading, which got his drawn word back (*Delivery* →
+-# **`Delivery honesty`**, L399). **THE BOUND MOVED WITH IT:** `CaseRoom.tsx`
+-# was scanned at `RefusePanel` alone precisely so this sheet could come later;
+-# both surfaces now enter the scan WHOLE. **`ConsoleShell.tsx` JOINED THEM AT
+-# THE RE-DOOR'S WAVE 4 (F-5):** it was a FILE-shaped exemption, so build prose
+-# appended to any of its sentences was invisible to tooth 4 — the exemption is
+-# now a LIST of the exact strings his queue has not reached (`SHELL_DOCKET`),
+-# and a twenty-seventh sentence on that surface reds.
+-#
+-# **WHY A NEW SIBLING AND NOT A WIDENING OF `test_console_lexicon.py`.**
+-# That guard's power is a DERIVED domain: it reads the migrations, computes
+-# every `<axis>:<literal>` the six registries admit, and holds the map's keys
+-# exactly equal to it. **Panel chrome has no registry.** There is nothing to
+-# derive a domain from, and a chrome sentence put into `lexicon.ts` would go
+-# red immediately on that guard's own `extra` assertion — *"THE MAP CARRIES A
+-# WORD NO REGISTRY ADMITS"*. So the map is not the home. What DOES transplant
+-# is the half that matters: the **cite discipline**, `_CITE` and the two
+-# checks behind it — an `L<n>` verified against the locked candidate's actual
+-# line, a ratification cite verified against §11's own register row.
+-#
+-# **THE FOUR TEETH, AND EACH ONE IS A DIFFERENT FAILURE:**
+-#
+-#   1. PRESENCE — every ratified sentence is really in its file, and carries
+-#      its marker there. A sentence silently reworded goes red naming itself.
+-#      **Read against the file with its COMMENTS STRUCK**, because that is
+-#      what the surface says: a sentence a comment happens to quote is not a
+-#      sentence the surface renders, and a marker comment landing between two
+-#      halves of one JSX region must not be able to hide the region from its
+-#      own row (it does, on the confession line, which is how this was
+-#      measured rather than assumed).
+-#   2. CITE SHAPE — every marker carries `L<n>`, `A43-RAT <date>` or
+-#      `A44-RAT <date>` and NOTHING ELSE, so no hand invents an authority by
+-#      typing one.
+-#   3. AUTHORITY — the `L` cites are read against the DRAWN HTML (the words
+-#      are really on that line); the ratification cites are read against
+-#      DESIGN.md's own register row FOR THAT SITTING — §11-A43 or §11-A44 —
+-#      so a cite is checked against the sitting it actually names. A cite
+-#      nobody can check is decoration whichever authority it names.
+-#   4. TOTALITY, HONESTLY BOUNDED — a JSX-text scan over ALL FOUR ruled
+-#      surfaces, whole, failing on any human-readable string that does not
+-#      EQUAL a fragment RATIFIED FOR THAT SURFACE, with a count control so a
+-#      regex gone deaf reds instead of passing over nothing. **PER SURFACE
+-#      AND BY EQUALITY SINCE bc8f690's P2-1:** the old flat join of all 87
+-#      fragments, tested with `assertIn`, admitted a delivery claim planted
+-#      on any panel. The shell's un-ruled sentences are exempt BY NAME
+-#      (`SHELL_DOCKET`), never by being in an unscanned file.
+-#
+-# **TOOTH 4 IS THE WHOLE POINT AND ITS CEILING IS DECLARED RATHER THAN
+-# CLAIMED CLOSED.** Teeth 1–3 make a list that is CORRECT; only tooth 4 makes
+-# it COMPLETE — without it the next build-authored sentence lands on these
+-# panels and nothing notices, which is exactly how the fate row's orphan tail
+-# survived R8's whole sweep and sat on a live surface, unmarked and
+-# uncitable, until A35 row 12 retired it.
+-#
+-# **THE RESIDUAL, NAMED (what the scan CANNOT see) — RE-MEASURED AT A44:**
+-#
+-#   * a sentence assembled from a VARIABLE, or concatenated across a BRANCH
+-#     into a name this file never reads. **AND IT HAS ITS FIRST LIVE
+-#     INSTANCE**: `Escalations.tsx`'s 401 is two adjacent string literals,
+-#     and `new Error\(\s*(['"`])(.+?)\1` captures the FIRST chunk only — *no
+-#     operator is signed in — the last inch names* is scanned, *an unreached
+-#     person, so it answers only to a witnessed seat* is not. The row
+-#     `esc:401` carries BOTH chunks, so tooth 1 holds the half tooth 4 cannot
+-#     see; the arm was left un-folded and the instance named instead, which
+-#     is the sheet's own §5.2 choice.
+-#   * the same shape, one level over: a `new Error(body?.detail || …)`
+-#     FALLBACK is invisible to the Error arm, because what follows `Error(`
+-#     is an identifier and not a quote. **This was already true on the A43
+-#     bound and nobody had said so** — three of its own rows sat in it.
+-#     **MEASURED at this tip: exactly NINE ratified rows on the scanned
+-#     surfaces are invisible to tooth 4, and they are two shapes and no
+-#     others.** Seven are that fallback (`refuse:fallback` · `sign:fallback`
+-#     · `case:readfail` · `readmit:fallback` · `quarantine:readfail` ·
+-#     `close:fallback` · `esc:readfail`); two carry no WORD at all and so
+-#     fail the scan's own three-letter test — the delivery ladder's join
+-#     `on` and the fates' `◦` / `✕`. **Every one of the nine is held by
+-#     tooth 1 and its marker**, which is why a row invisible to the scan is
+-#     a stated cost and not a hole: a hand re-wording any of them still goes
+-#     red, by name.
+-#   * prose in an attribute other than `aria-label`, `said` and `tier` (a
+-#     `title`, a `placeholder`, an `alt`) — none exist on these surfaces
+-#     today, and one added tomorrow is invisible here. `said`/`tier` were
+-#     added at A44 because `<Entry>`'s props are where row 1's whole sentence
+-#     lives, and without the arm the most careful row on that sheet would
+-#     have ratified UNGUARDED.
+-#   * `web/src/console/Entry.tsx`, a third file no bound opens. Two of its
+-#     three minted strings are DRAWN L382 verbatim and minted by the
+-#     component so no caller can drop a signal; the `withheld · ` prefix
+-#     (`Entry.tsx:50`) is BUILD-AUTHORED and in no register at all. It is
+-#     A44's flag F-A, docketed rather than smuggled into a row — stated here
+-#     so the exception is a decision and not a discovery.
+-#   * `ConsoleShell.tsx`'s 26 UN-RULED strings — §11-A32's flagged
+-#     sentences (*Lift the cover* · *Lift the cover to thaw* · the throw's
+-#     and the lift's consequence lines), the sign-in ceremony's chrome, the
+-#     posture rail's labels and the sandbox banner. A guard demanding cites
+-#     for sentences nobody has ruled on would be a red gate against his own
+-#     queue, so they stay exempt — but the exemption is now `SHELL_DOCKET`,
+-#     26 exact strings, each re-checked for still being on the surface, and
+-#     four of them named as MACHINERY the region splitter reports rather
+-#     than as prose. **An exemption is not a cite and this file does not
+-#     pretend otherwise;** what changed is that the hole is exactly the size
+-#     of the queue instead of the size of a file.
+-#
+-# The residual is the reason tooth 4 is *bounded totality* and not
+-# *totality*. Named, not claimed closed.
+-#
+-# No container, no network, stdlib only — it costs its shard nothing and
+-# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
+-# with zero edits to `evals/`, exactly as `test_console_lexicon.py` does.
++# D10 v2: conservative authored-source census, not a partial JS interpreter.
++# Every runtime literal/JSX fragment is inventoried regardless of where or how
++# it is used. Existing authority/cite/surface teeth remain. Exact code/machine
++# classifications and current source bytes require two independent reviews.
++# Per-entry source instances are derived; no entry can borrow another count.
++# Missing toolchains/invalid TSX/missing or ambiguous evidence refuse.
++import hashlib
++import os
++import stat
++import unicodedata
++import json
++import subprocess
+ import pathlib
+ import re
+ import unittest
++import copy
++import tempfile
++from unittest.mock import patch
+ 
+ REPO = pathlib.Path(__file__).resolve().parents[3]
+ CONSOLE = REPO / "web" / "src" / "console"
+@@ -375,7 +264,7 @@
+     "sign:kicker": (
+         CASEROOM, ("{sentence(`notice_state:${n.state}`) ?? n.state} "
+                    "{n.urgency ? ` · ${n.urgency}` : ''} "
+-                   "{n.harm_correction ? ' · harm correction' : ''}",),
++                   "{n.harm_correction ? ' · harm correction' : ''}", "parts.push('harm correction')"),
+         "Awaiting signature"),
+     # ── ROWS 3–8 · THE SIGN PANEL'S REMAINDER ─────────────────────────
+     "sign:title": (CASEROOM, ("Approve this notice",), None),
+@@ -561,7 +450,7 @@
+ 
+ 
+ def source(name: str) -> str:
+-    return (CONSOLE / name).read_text()
++    return (CONSOLE / name).read_bytes().decode("utf-8")
+ 
+ 
+ def rendered_source(name: str) -> str:
+@@ -573,7 +462,7 @@
+     row (the confession line is exactly that shape), and a sentence a comment
+     happens to quote is not a sentence the surface renders.
+     """
+-    return _COMMENTS.sub(" ", source(name))
++    return _syntax(source(name), "comments")
+ 
+ 
+ def markers(name: str) -> list[tuple[str, str, int]]:
+@@ -662,193 +551,106 @@
+ # now enters the scan WHOLE, beside `Escalations.tsx`, `Quarantine.tsx` and
+ # the `ConsoleShell.tsx` exception named in the module docstring.
+ 
+-_COMMENTS = re.compile(r"\{/\*.*?\*/\}|/\*.*?\*/|//[^\n]*", re.S)
+-#: A JSX text region: everything between a `>` and the next `<`. Deliberately
+-#: NOT `[^<>{}]+` — three of the ratified sentences live inside expression
+-#: containers (a ternary, a template literal), and a scan that skipped braces
+-#: would be blind to exactly the shapes a new sentence is likeliest to arrive
+-#: in. **`(?<!=)` is load-bearing and it was MEASURED, not guessed:** without
+-#: it an arrow function's `=>` opens a "text region" that runs to the next
+-#: generic, and the scan reports `useState` calls as prose — a guard crying
+-#: about the machinery is one whose next reader loosens it.
+-_JSX_TEXT = re.compile(r"(?<!=)>([^<>]+)<", re.S)
+-#: The literal forms the sheets named, plus `aria-label` — the first of the
+-#: THREE attributes that carry prose on these surfaces (`said` and `tier`
+-#: joined it at A44, through `_PROP` below).
+-_LITERAL = re.compile(r"""new Error\(\s*(['"`])(.+?)\1"""
+-                      r"""|setRefused\(\s*(['"`])(.+?)\3"""
+-                      r"""|aria-label=(")(.+?)\5""", re.S)
+-#: **THE JSX-ATTRIBUTE ARM (A44).** `<Entry>` carries prose in its `said` and
+-#: `tier` props — a plain string on the withheld variant, template literals
+-#: (one of them a TERNARY holding two) on the delivery rungs. Row 1 of the
+-#: A44 sheet lives entirely in these two props, so without this arm the most
+-#: carefully measured row on that sheet would have ratified UNGUARDED, which
+-#: is the exact failure tooth 4 exists to prevent. The value region tolerates
+-#: one level of brace nesting, because `${…}` interpolations are exactly that.
+-_PROP = re.compile(r"\b(?:said|tier)=(?:\{(?:[^{}]|\{[^{}]*\})*\}|\"[^\"]*\")",
+-                   re.S)
+-#: Every string or template literal inside such a region.
+-_PROP_LITERAL = re.compile(r"(['\"`])(.+?)\1", re.S)
+-#: An expression container with no string in it is machinery, never prose:
+-#: `{seat.display_name}`, `{n.notice_id}`, `{age(q.quarantined_at)}`.
+ _MACHINERY = re.compile(r"\{[^{}'\"`]*\}")
+-#: A literal with no WORD in it is punctuation the JSX is JOINING with, never
+-#: prose — `{parts.join(' · ')}`, `{held ? '◦' : '✕'}`, `{' '}`. Struck before
+-#: the machinery test so the container behind it can be seen for what it is.
+-#: **Measured, not guessed:** widening the bound to `CaseRoom.tsx` whole put
+-#: two such containers in front of the scan, and a guard that reds on
+-#: `parts.join` is one the next reader loosens rather than obeys.
+ _PUNCT_LITERAL = re.compile(r"(['\"`])[^A-Za-z'\"`]*\1")
+-#: The LEXICON's one home, reached through `sentence(…)`. Those words are
+-#: `lexicon.ts`'s, each carrying its own cite there under
+-#: `test_console_lexicon.py`'s DERIVED-domain guard — a panel cite for them
+-#: would be this file claiming a sentence that does not live on its surface
+-#: (§0.3 of the A44 sheet: lexicon-owned strings are not candidates).
+ _LEXICON_CALL = re.compile(r"sentence\(`[^`]*`\)")
+-#: The two ends of a text region that are not text at all: the CLOSE of the
+-#: expression before it (`)} …`) and the OPEN of the one after it (`… {queued
+-#: && (`). Both are quote-free by construction — a `{` that holds a string is
+-#: a sentence in an expression container, which is precisely what three of
+-#: the ratified rows are, so the classes exclude quotes and those survive.
+-_TRAILING_CLOSE = re.compile(r"^[^{}'\"`]*\}")
+-_LEADING_OPEN = re.compile(r"\{[^{}'\"`]*$")
+-
+-
+-#: **THE SECOND PLACE JSX RENDERS, AND THE SCAN WAS BLIND TO IT** (the
+-#: re-door's WAVE-4 F-4). `rendered()` found `return ( … )` and nothing
+-#: else, so `const Aside = () => <p>a sentence nobody ruled</p>` — an
+-#: arrow component, or any paren-less `return <…>` — put words on a ruled
+-#: surface INVISIBLY. This matches the `=>` or `return` that is followed
+-#: directly by a JSX tag; `_arrow_block` below finds where that expression
+-#: ends. Nothing on this tree renders that way today (measured: zero new
+-#: strings across all four surfaces), which is precisely why the arm has
+-#: to exist before something does.
+-_ARROW_JSX = re.compile(r"(?:=>|\breturn)\s*(?=<[A-Za-z])")
+-
+-
+-def _arrow_block(body: str, at: int) -> str:
+-    """From `at` (a `<` opening a JSX expression) to where that expression
+-    ends: the closer of whatever construct holds it, or a `;` at its own
+-    nesting level. String literals are skipped, so a bracket inside a
+-    sentence cannot end the block early. Bounded by construction — an
+-    unbalanced closer or a statement end always arrives — so this can
+-    never swallow the file the way an unbounded `>`…`<` scan does.
++_SCANNER = REPO / "tools" / "console_strings.cjs"
++_CATALOG = REPO / "design" / "console" / "COPY_CATALOG.json"
++
++
++LEGACY_SOURCE_UNITS = 175  # Measured existing A43/A44/docket source pieces; catalog entries cannot change it.
++_SYNTAX_RESULTS = {}
++
++
++def _syntax_many(requests):
++    missing = list(dict.fromkeys((text, mode) for text, mode in requests
++                                 if (text, mode) not in _SYNTAX_RESULTS))
++    if not missing:
++        return
++    proc = subprocess.run(
++        ["node", str(_SCANNER)], cwd=REPO,
++        input=json.dumps([{"text": text, "mode": mode} for text, mode in missing]),
++        capture_output=True, text=True, timeout=30,
++    )
++    if proc.returncode:
++        raise AssertionError("console syntax extraction refused: " + proc.stderr)
++    data = json.loads(proc.stdout)
++    assert isinstance(data, list) and len(data) == len(missing), "invalid parser response"
++    for key, result in zip(missing, data):
++        if key[1] == "comments":
++            assert isinstance(result, str), "invalid uncommented source"
++        elif key[1] == "records":
++            assert isinstance(result, list)
++            for row in result:
++                assert set(row) == {"text", "start", "end", "line", "column", "kind"}
++                assert isinstance(row["text"], str) and row["kind"] in {"literal", "template", "jsx", "regex"}
++                assert all(type(row[k]) is int for k in ("start", "end", "line", "column"))
++                assert 0 <= row["start"] < row["end"] and row["line"] > 0 and row["column"] > 0
++        else:
++            assert isinstance(result, list) and all(isinstance(v, str) for v in result), "invalid copy census"
++        _SYNTAX_RESULTS[key] = result
++
++
++def _syntax(text: str, mode: str = "source"):
++    _syntax_many([(text, mode)])
++    return _SYNTAX_RESULTS[(text, mode)]
++
++
++def human_records(text: str):
++    """All authored runtime literals and fixed JSX regions; no flow guessing.
++
++    Unicode letters, including one-letter labels, count. Punctuation remains
++    held by the existing exact-presence rows. Dynamic interpolations alone
++    introduce no authored words. Types/import paths/comments do not emit copy.
+     """
+-    j, depth, quote = at, 0, ""
+-    while j < len(body):
+-        ch = body[j]
+-        if quote:
+-            if ch == "\\":
+-                j += 1
+-            elif ch == quote:
+-                quote = ""
+-        elif ch in "'\"`":
+-            quote = ch
+-        elif ch in "({[":
+-            depth += 1
+-        elif ch in ")}]":
+-            if not depth:
+-                break
+-            depth -= 1
+-        elif ch == ";" and not depth:
+-            break
+-        j += 1
+-    return body[at:j]
+-
+-
+-def rendered(body: str) -> list[str]:
+-    """The `return ( … )` blocks and the arrow/paren-less JSX bodies — the
+-    places JSX renders.
+-
+-    **THE BOUND IS ON THE SCAN'S DOMAIN AND IT COSTS NOTHING IT WANTED.** A
+-    `>`…`<` scan over a whole `.tsx` reads TypeScript as prose: `useState<T>`
+-    and `) => void` between them open a region that swallows the file's
+-    machinery, and a guard that reds on `const [reason, setReason]` is one
+-    the next reader loosens rather than obeys. Parens are counted with string
+-    literals skipped, so a `(` inside a sentence cannot end the block early.
+-    """
+-    out, i = [], 0
+-    while (at := body.find("return (", i)) != -1:
+-        j, depth, quote = at + len("return ("), 1, ""
+-        while j < len(body) and depth:
+-            ch = body[j]
+-            if quote:
+-                if ch == "\\":
+-                    j += 1
+-                elif ch == quote:
+-                    quote = ""
+-            elif ch in "'\"`":
+-                quote = ch
+-            elif ch == "(":
+-                depth += 1
+-            elif ch == ")":
+-                depth -= 1
+-            j += 1
+-        out.append(body[at:j])
+-        i = j
+-    out += [_arrow_block(body, m.end()) for m in _ARROW_JSX.finditer(body)]
+-    return out
++    rows = []
++    for raw in _syntax(text, "records"):
++        row = {**raw, "text": flat(raw["text"])}
++        bare = row["text"] if row["kind"] in {"literal", "regex"} else _MACHINERY.sub("", _PUNCT_LITERAL.sub("", row["text"]))
++        if any(unicodedata.category(ch).startswith("L") for ch in bare) or re.search(r"&#(?:[0-9]+|x[0-9a-f]+);", bare, re.I):
++            rows.append(row)
++    return rows
+ 
+ 
+ def human_strings(text: str) -> list[str]:
+-    """Every human-readable string a reader could meet in `text`."""
+-    body = _COMMENTS.sub(" ", text)
+-    found = [m.group(1) for block in rendered(body)
+-             for m in _JSX_TEXT.finditer(block)]
+-    # The literal forms are read over the WHOLE body: `new Error(…)` and
+-    # `setRefused(…)` live in the async handlers, never inside a render.
+-    found += [m.group(2) or m.group(4) or m.group(6)
+-              for m in _LITERAL.finditer(body)]
+-    # …and the prose that rides a JSX ATTRIBUTE rather than a text node.
+-    found += [lit.group(2) for prop in _PROP.finditer(body)
+-              for lit in _PROP_LITERAL.finditer(prop.group(0))]
+-    out = []
+-    for raw in found:
+-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("", flat(raw))).strip()
+-        if not said:
+-            continue
+-        # Strike the joining punctuation, then the lexicon's own words, then
+-        # the machinery — and ask whether any WORD is left. `{' '}` answers
+-        # no; `{loud ? 'emergency lane · destroyed' : 'destroyed'}` answers
+-        # yes. The strikes are for the QUESTION only: what is stored is the
+-        # string as the file writes it, so the row it is checked against is
+-        # the row a reader would go and find.
+-        bare = _MACHINERY.sub(
+-            "", _LEXICON_CALL.sub("", _PUNCT_LITERAL.sub("", said)))
+-        if re.search(r"[A-Za-z]{3,}", bare):
+-            out.append(said)
+-    return out
++    return [row["text"] for row in human_records(text)]
++
++
++def source_digest(name):
++    return hashlib.sha256(source(name).encode("utf-8")).hexdigest()
++
++
++def actual_instances(entry):
++    _syntax_many([(f, "fragment") for f in entry["fragments"]])
++    permitted = set().union(*(_scan_pieces(f) for f in entry["fragments"]))
++    return [row for row in human_records(source(entry["surface"])) if row["text"] in permitted]
++
++
++def validate_instances(entry):
++    actual = actual_instances(entry)
++    assert entry["source_sha256"] == source_digest(entry["surface"]), "copy classification is not bound to current surface bytes"
++    assert entry["instances"] == actual, "source instances changed or were charged to another entry"
++    assert entry["scan_units"] == len(actual), "per-entry occurrence count is not derived from its actual source"
++    if entry["authority"] == "founder-adopted":
++        assert len(actual) == 1, "W1-W6 adopted one occurrence each; expansion is reserved"
++    return actual
+ 
+ 
+ def _scan_pieces(fragment: str) -> set[str]:
+-    """Everything TOOTH 4 could see of one ratified fragment.
+-
+-    A fragment is the sentence AS THE SOURCE WRITES IT — several carry
+-    their markup (`<span className="k">Owner</span>`), several are one
+-    half of a JSX-split sentence — while `human_strings` sees the text
+-    REGION (`Owner`) or the literal inside a prop. Comparing the two by
+-    equality needs one normaliser, and this is it: the same `_JSX_TEXT`,
+-    `_LEADING_OPEN`, `_TRAILING_CLOSE` and `_PROP_LITERAL` the scan runs,
+-    applied to the ratified side. Measured at this tip: every one of the
+-    110 scanned strings equals a piece of a fragment of a row belonging to
+-    the surface it was read from.
+-    """
+-    out = {flat(fragment)}
+-    for text in _JSX_TEXT.findall(">" + fragment + "<"):
+-        said = _LEADING_OPEN.sub("", _TRAILING_CLOSE.sub("",
+-                                                         flat(text))).strip()
+-        if said:
+-            out.add(said)
+-    out |= {flat(lit.group(2)) for lit in _PROP_LITERAL.finditer(fragment)}
+-    return out
++    return {flat(s) for s in _syntax(fragment, "fragment")}
+ 
+ 
+ def surface_fragments() -> dict[str, set[str]]:
+     """`file -> every string tooth 4 may lawfully meet on THAT surface`."""
++    _syntax_many([(f, "fragment") for _, fragments, _ in TABLE.values() for f in fragments]
++                 + [(f, "fragment") for entry in catalog() for f in entry["fragments"]])
+     out: dict[str, set[str]] = {}
+     for name, fragments, _ in TABLE.values():
+         for fragment in fragments:
+             out.setdefault(name, set()).update(_scan_pieces(fragment))
++    for entry in catalog():
++        for fragment in entry["fragments"]:
++            out.setdefault(entry["surface"], set()).update(_scan_pieces(fragment))
+     return out
+ 
+ 
+@@ -909,6 +711,162 @@
+ }
+ 
+ 
++_D10_MARK = re.compile(r"COPY (?P<key>[a-z][a-z0-9.]*:[a-z0-9.]+)(?P<cites>(?:(?!\*/)[^\n])*)")
++_CLASSES = frozenset({"navigation-or-field-label", "loading-empty-retry",
++    "existing-interface-instruction", "existing-implementation-limit", "equivalent-accessibility-text"})
++_FOUNDER_D10 = frozenset({"review:summary", "review:attribution", "review:limit",
++    "review:reload", "review:invalid", "review:unavailable"})
++
++
++def catalog():
++    data = json.loads(_CATALOG.read_text())
++    assert set(data) == {"version", "entries"} and data["version"] == 2
++    assert isinstance(data["entries"], list)
++    return data["entries"]
++
++
++def entry_digest(entry):
++    return hashlib.sha256(json.dumps({k: v for k, v in entry.items() if k != "reviews"},
++        sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
++
++
++def shell_pieces():
++    _syntax_many([(s, "fragment") for s in SHELL_DOCKET])
++    return set().union(*(_scan_pieces(s) for s in SHELL_DOCKET))
++
++
++def identity(value):
++    assert isinstance(value, str) and value.strip() and "\n" not in value and "\r" not in value
++    assert not any(unicodedata.category(ch).startswith("C") for ch in value), "control/format characters are not reviewer identity"
++    return " ".join(unicodedata.normalize("NFKC", value).split()).casefold()
++
++
++def read_review(relative):
++    """Open only the permitted literal path, without following any symlink.
++
++    Directory descriptors prevent a checked intermediate directory being
++    swapped for a symlink before the read. Device/inode identity also catches
++    hard links. No forbidden-name target is opened just to discover its name.
++    """
++    assert isinstance(relative, str)
++    rel = pathlib.PurePosixPath(relative)
++    assert relative == rel.as_posix(), "review path must use its canonical spelling"
++    assert not rel.is_absolute() and rel.parts[:2] == ("evidence", "doors")
++    assert len(rel.parts) >= 3 and ".." not in rel.parts
++    forbidden = ("dossier", ".env", "answers", "sealed-lane", "founder-lane", "vault", "sheets")
++    assert not any(word in part.casefold() for part in rel.parts for word in forbidden), "protected review path"
++    root = REPO.resolve(strict=True)
++    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
++    try:
++        for part in rel.parts[:-1]:
++            nxt = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
++            os.close(directory); directory = nxt
++        fd = os.open(rel.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
++        with os.fdopen(fd, "rb") as file:
++            meta = os.fstat(file.fileno())
++            assert stat.S_ISREG(meta.st_mode), "review evidence must be a regular file"
++            body = file.read()
++        return body, (meta.st_dev, meta.st_ino), str(root.joinpath(*rel.parts))
++    finally:
++        os.close(directory)
++
++
++def validate_reviews(entry, purpose):
++    assert len(entry["reviews"]) >= 2, "routine/machine classification requires two independent semantic approvals"
++    people, paths, physical = set(), set(), set()
++    for review in entry["reviews"]:
++        assert set(review) == {"reviewer", "path", "sha256"}
++        who = identity(review["reviewer"])
++        assert who != identity(entry["maker"]), "maker identity cannot review its own classification"
++        body, inode, canonical = read_review(review["path"])
++        assert hashlib.sha256(body).hexdigest() == review["sha256"], "review bytes changed"
++        lines = body.decode("utf-8").splitlines()
++        headers = [line[len("D10-REVIEWER "):] for line in lines if line.startswith("D10-REVIEWER ")]
++        assert len(headers) == 1 and identity(headers[0]) == who, "review must declare exactly one matching identity"
++        scope = (entry["key"], entry_digest(entry), purpose)
++        applicable = []
++        for line in lines:
++            fields = line.split()
++            if not fields or fields[0] != "D10-COPY-REVIEW":
++                continue # Ordinary prose, including an overall guard refusal, is not a scoped disposition.
++            assert len(fields) == 5, "malformed scoped review disposition"
++            _, key, digest, disposition, reviewed_purpose = fields
++            assert re.fullmatch(r"[a-z][a-z0-9.]*:[a-z0-9.]+", key) and re.fullmatch(r"[0-9a-f]{64}", digest), "malformed scoped review identity"
++            assert reviewed_purpose in {"classification-and-truthfulness", "machine-classification-and-source-context"}, "unknown scoped review purpose"
++            assert disposition in {"APPROVE", "REFUSE"}, "unknown scoped review disposition"
++            if (key, digest, reviewed_purpose) == scope:
++                applicable.append(disposition)
++        assert applicable == ["APPROVE"], "review does not approve this exact entry and source context: one unambiguous scoped APPROVE is required"
++        people.add(who); paths.add(canonical); physical.add(inode)
++    assert len(people) >= 2 and len(paths) >= 2 and len(physical) >= 2, "two distinct reviewer identities and physical records are required"
++
++
++def validate_entry(entry):
++    expected = {"key", "surface", "fragments", "scan_units", "authority", "classification",
++                "maker", "behavioral_basis", "reviews", "source_sha256", "instances"}
++    assert set(entry) == expected, "catalog entry fields differ from D10 contract"
++    assert re.fullmatch(r"[a-z][a-z0-9.]*:[a-z0-9.]+", entry["key"])
++    assert entry["surface"] in ruled_surfaces(), "catalog does not widen surface exemptions"
++    assert isinstance(entry["fragments"], list) and all(isinstance(f, str) and flat(f) for f in entry["fragments"])
++    assert len(entry["fragments"]) == len(set(entry["fragments"])), "duplicate fragment"
++    assert type(entry["scan_units"]) is int and entry["scan_units"] >= 0
++    assert isinstance(entry["maker"], str) and entry["maker"].strip()
++    assert isinstance(entry["behavioral_basis"], str) and entry["behavioral_basis"].strip()
++    assert isinstance(entry["reviews"], list) and isinstance(entry["instances"], list)
++    assert re.fullmatch(r"[0-9a-f]{64}", entry["source_sha256"])
++    validate_instances(entry)
++    if entry["authority"] == "reviewed-machine":
++        assert entry["key"] == "machine:" + entry["surface"][:-4].lower()
++        assert entry["classification"] == "code-and-existing-machine-values"
++        validate_reviews(entry, "machine-classification-and-source-context")
++        return
++    assert entry["fragments"] and entry["scan_units"] > 0
++    assert entry["classification"] in _CLASSES, "unapproved routine-copy class"
++    if entry["authority"] == "founder-adopted":
++        assert entry["key"] in _FOUNDER_D10 and entry["surface"] == CASEROOM
++        assert entry["reviews"] == [], "do not disguise feature review as the founder's adoption"
++        record = (REPO / "A43_PANEL_SENTENCES.md").read_text()
++        for fragment in entry["fragments"]:
++            row = f"| `{entry['key']}` | `{fragment}` |"
++            assert record.splitlines().count(row) == 1, "founder exact wording not in the adopted record"
++        assert "D10 — bounded routine interface wording, adopted 2026-09-14" in record
++    else:
++        assert entry["authority"] == "reviewed-routine", "invented authority"
++        validate_reviews(entry, "classification-and-truthfulness")
++
++
++class TheD10CatalogHasAuthority(unittest.TestCase):
++    def test_every_catalog_entry_has_a_real_authority_and_local_marker(self):
++        entries = catalog()
++        keys = [e["key"] for e in entries]
++        self.assertEqual(len(keys), len(set(keys)), "duplicate catalog key")
++        self.assertEqual(_FOUNDER_D10, {e["key"] for e in entries if e["authority"] == "founder-adopted"})
++        self.assertEqual(set(ruled_surfaces()), {e["surface"] for e in entries if e["authority"] == "reviewed-machine"})
++        for entry in entries:
++            with self.subTest(key=entry["key"]):
++                validate_entry(entry)
++                if entry["authority"] == "reviewed-machine":
++                    continue # Exact instances plus the whole source hash replace prose markers for code data.
++                body = source(entry["surface"])
++                visible = flat(rendered_source(entry["surface"]))
++                for fragment in entry["fragments"]:
++                    self.assertIn(flat(fragment), visible)
++                marks = [m for m in _D10_MARK.finditer(body) if m.group("key") == entry["key"]]
++                self.assertTrue(marks, "catalog row lacks its marker at the source")
++                for instance in actual_instances(entry):
++                    self.assertTrue(any(abs(body[:mark.start()].count("\n") + 1 - instance["line"]) <= _NEAR for mark in marks), "an authored copy occurrence lacks its local authority marker")
++                for mark in marks:
++                    cite = "D10-RAT 2026-09-14" if entry["authority"] == "founder-adopted" else "D10-REVIEW"
++                    self.assertEqual(cite, mark.group("cites").strip().strip("·").strip())
++                    line = body[:mark.start()].count("\n")
++                    window = flat("\n".join(_syntax(body, "comments").splitlines()[max(0, line-_NEAR):line+_NEAR+1]))
++                    self.assertTrue(any(flat(f) in window for f in entry["fragments"]), "marker not at its copy")
++        for where in ruled_surfaces():
++            for mark in _D10_MARK.finditer(source(where)):
++                self.assertIn(mark.group("key"), keys, "invented catalog marker")
++                self.assertEqual(where, next(e["surface"] for e in entries if e["key"] == mark.group("key")))
++
++
+ class TheRatifiedSentencesAreReallyThere(unittest.TestCase):
+     """TOOTH 1 · PRESENCE. A ratified sentence silently reworded goes red."""
+ 
+@@ -960,9 +918,9 @@
+         """
+         for key, _cites, line, where in every_marker():
+             with self.subTest(key=key, at=f"{where}:{line}"):
+-                lines = source(where).splitlines()
+-                window = flat(_COMMENTS.sub(" ", "\n".join(
+-                    lines[max(0, line - 1 - _NEAR):line + _NEAR])))
++                lines = rendered_source(where).splitlines()
++                window = flat("\n".join(
++                    lines[max(0, line - 1 - _NEAR):line + _NEAR]))
+                 self.assertTrue(
+                     any(flat(f) in window for f in TABLE[key][1]),
+                     f"{where}:{line} carries the `{key}` cite and the "
+@@ -1126,7 +1084,7 @@
+         for where, body in self.panels():
+             for said in human_strings(body):
+                 found += 1
+-                if where == SHELL and said in SHELL_DOCKET:
++                if where == SHELL and said in shell_pieces():
+                     continue
+                 # `self.fail` and not `assertIn`: the haystack is a hundred
+                 # ratified strings, and a refusal that prints all of them is
+@@ -1144,26 +1102,22 @@
+                         "fate row's orphan tail survived R8's whole sweep on "
+                         "a live surface, unmarked and uncitable. Put it on "
+                         "the next sheet, or cite the row it belongs to")
+-        # A scan that matched nothing passes exactly like one that scanned.
+-        # **RE-MEASURED AT THIS TIP, NEVER ESTIMATED** — that is the whole
+-        # point of a count control, and the A44 sheet's §5.2 says so in as
+-        # many words. It read 29 on the A43 bound (`Quarantine.tsx` whole +
+-        # `CaseRoom.tsx`'s `RefusePanel`) and 79 on the three-surface one —
+-        # Quarantine 20 · CaseRoom 41 · Escalations 18. It reads **110** now
+-        # that `ConsoleShell.tsx`'s 31 are scanned rather than exempt.
+-        self.assertEqual(
+-            110, found, f"the JSX-text scan found {found} human-readable "
+-            "strings across the ruled surfaces — it reads 110, so the regex "
+-            "has gone deaf or a panel has lost its words")
+-        # AND THE DOCKET IS A LIST OF THINGS THAT ARE REALLY THERE. An
+-        # entry that stops matching is a sentence that moved — the exemption
+-        # must not outlive the string it was written for.
+-        shell_said = set(human_strings(source(SHELL)))
+-        self.assertEqual(
+-            [], sorted(SHELL_DOCKET - shell_said),
+-            "the shell docket names strings the shell no longer renders: "
+-            f"{sorted(SHELL_DOCKET - shell_said)}. A standing exemption for "
+-            "a sentence that is gone is a hole waiting for the next one")
++        # The baseline counts the existing governed source units after the
++        # parser correction, excluding the catalog's exact occurrence units.
++        # Each catalog record contributes its measured units; adding routine
++        # copy does not require changing the safeguard. Neither units nor a
++        # review record can authorize an unlisted string.
++        owned = set()
++        for entry in catalog():
++            for row in validate_instances(entry):
++                token = (entry["surface"], row["start"], row["end"], row["kind"])
++                self.assertNotIn(token, owned, "one source instance was charged to multiple entries")
++                owned.add(token)
++        expected = LEGACY_SOURCE_UNITS + sum(e["scan_units"] for e in catalog())
++        self.assertEqual(expected, found, f"copy census changed: expected {expected}, found {found}")
++        shell_body = flat(rendered_source(SHELL))
++        for historical in SHELL_DOCKET:
++            self.assertIn(flat(historical), shell_body, "historical shell docket no longer present")
+ 
+     def test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW(self):
+         """**THE CENSUS TOOTH — what the four-constant tuple could not be.**
+@@ -1209,10 +1163,11 @@
+         passes on a panel that has grown a sentence, and nothing says so.
+         Driven here rather than by hand: a new paragraph in the quarantine
+         card's own grammar is seen, and named."""
++        # A span preserves valid TSX even when the paragraph is a root return.
++        # The previous pair of sibling paragraphs was syntactically invalid.
+         planted = source(QUARANTINE).replace(
+             '<p className="esccalm">',
+-            '<p className="esccalm">Everything is fine, we think.</p>'
+-            '<p className="esccalm">', 1)
++            '<p className="esccalm"><span>Everything is fine, we think.</span>', 1)
+         self.assertIn("Everything is fine, we think.", human_strings(planted))
+ 
+     def test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE(self):
+@@ -1287,5 +1242,194 @@
+                          "strike, which is what makes tooth 2 red on it")
+ 
+ 
++class TheSyntaxBoundaryIsHeld(unittest.TestCase):
++    def test_runtime_type_argument_expressions_are_seen_but_types_are_not(self):
++        fixtures = [
++            "class Message extends makeLabel('Unreviewed words.') {}",
++            "const Message = class extends makeLabel('Unreviewed words.') {}",
++            "class Message extends (makeLabel('Unreviewed words.') as typeof Component) {}",
++            "class Message extends makeLabel('Unreviewed words.')<'Invisible type words'> {}",
++            "const message = makeLabel('Unreviewed words.')<'Invisible type words'>;",
++        ]
++        for body in fixtures:
++            with self.subTest(body=body):
++                self.assertEqual(['Unreviewed words.'], human_strings(body))
++        types = ("interface Shape<T>{}; interface Named extends Shape<'Invisible interface words'> {}"
++            "class Base<T>{}; class Child extends Base<'Invisible argument words'>"
++            " implements Shape<'Invisible implements words'> {}"
++            "type Value = ReturnType<typeof makeLabel<'Invisible query words'>>;")
++        self.assertEqual([], human_strings(types))
++
++    def test_types_comments_and_projection_do_not_become_prose(self):
++        text = "type State = 'Invisible prose'; // hidden words\n" + (
++            "function View(){if (!seat) return <p/>\n"
++            "const review: Projection | null = record ? {...record} : null;"
++            "return <p>Visible words</p>}")
++        self.assertEqual(["Visible words"], human_strings(text))
++        self.assertEqual("const x = 1;", _syntax("const x = 1; // x", "comments").rstrip())
++        self.assertNotIn("comment only", _syntax("function V(){return <p>{/* comment only */}Words here</p>}", "comments"))
++        self.assertIn("Read https://example.edu/help", human_strings("function V(){return <p>Read https://example.edu/help</p>}"))
++
++    def test_fallback_local_helper_state_and_assignment_are_seen(self):
++        bodies = [
++            "function V(){throw new Error(body?.detail || 'Unreviewed words.')}",
++            "const missing='Unreviewed words.';function V(){throw new Error(missing)}",
++            "function words(){return 'Unreviewed words.'};function V(){return <p>{words()}</p>}",
++            "function V(){return <p>{format('Unreviewed words.')}</p>}",
++            "function V(){const [words,setWords]=useState('');setWords('Unreviewed words.');return <p>{words}</p>}",
++            "let words='';words='Unreviewed words.';function V(){return <p>{words}</p>}",
++            "function V(){const words=[];words.push('Unreviewed words.');return <p>{words.join(' ')}</p>}",
++        ]
++        for body in bodies:
++            with self.subTest(body=body):
++                self.assertIn('Unreviewed words.', human_strings(body))
++
++    def test_prose_attributes_and_both_branches_are_seen(self):
++        for attr in ('aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'said', 'tier', 'label', 'onLabel', 'data-guidance'):
++            self.assertIn('Unreviewed words.', human_strings(f'function V(){{return <p {attr}="Unreviewed words."/>}}'))
++        self.assertIn('unreviewed second clause.', human_strings("function V(){throw new Error('First clause ' + 'unreviewed second clause.')}"))
++        self.assertIn('Unreviewed words.', human_strings("function V(){setRefused(ok ? detail : 'Unreviewed words.')}"))
++
++    def test_invalid_production_tsx_refuses(self):
++        with self.assertRaisesRegex(AssertionError, 'invalid TSX'):
++            human_strings('function V(){return <p>Unclosed')
++
++
++class TheSourceAndReviewBindingsAreHeld(unittest.TestCase):
++    def test_scoped_dispositions_require_one_unambiguous_approval(self):
++        entry = {'key':'fixture:copy', 'maker':'Fixture Maker', 'source_sha256':'0'*64, 'reviews':[]}
++        purposes = ('classification-and-truthfulness', 'machine-classification-and-source-context')
++        with tempfile.TemporaryDirectory() as tmp:
++            root = pathlib.Path(tmp); folder = root/'evidence'/'doors'; folder.mkdir(parents=True)
++            def record(name, who, claims):
++                data = ('SYNTHETIC ADVERSARIAL FIXTURE; NOT REVIEW AUTHORITY\n'
++                    + f'D10-REVIEWER {who}\n' + claims).encode()
++                (folder/name).write_bytes(data)
++                return {'reviewer':who, 'path':'evidence/doors/'+name, 'sha256':hashlib.sha256(data).hexdigest()}
++            with patch.dict(globals(), {'REPO':root}):
++                for purpose in purposes:
++                    prefix = f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)}"
++                    approve = f'{prefix} APPROVE {purpose}\n'
++                    refuse = f'{prefix} REFUSE {purpose}\n'
++                    def check(second):
++                        entry['reviews'] = [record('one.md', 'Fixture One', approve), record('two.md', 'Fixture Two', second)]
++                        validate_reviews(entry, purpose)
++                    # Overall guard refusal and other exact scopes cannot withdraw this approval.
++                    check(approve + 'Mechanism REFUSED — NOT SAFE TO LAND. Separate copy approval remains.\n')
++                    check(approve + f'D10-COPY-REVIEW other:copy {entry_digest(entry)} REFUSE {purpose}\n')
++                    check(approve + f"D10-COPY-REVIEW {entry['key']} {'1'*64} REFUSE {purpose}\n")
++                    check(approve + f'{prefix} REFUSE {next(p for p in purposes if p != purpose)}\n')
++                    for claims in (refuse, approve+refuse, refuse+approve, approve+approve,
++                                   approve+f'{prefix} WITHDRAW {purpose}\n',
++                                   approve+f'{prefix} UNKNOWN {purpose}\n',
++                                   approve+f'{prefix} REFUSE {purpose} unexplained\n',
++                                   approve+f'{prefix} REFUSE\n',
++                                   approve+f'{prefix} APPROVE unknown-purpose\n'):
++                        with self.subTest(purpose=purpose, claims=claims):
++                            with self.assertRaises(AssertionError):
++                                check(claims)
++
++    def test_every_reported_local_syntax_attack_is_seen(self):
++        fixtures = [
++            "const words='Unreviewed words.';function V(){return <p>{`${words}`}</p>}",
++            "function words(){return 'Unreviewed words.'};function V(){return <p>{`${words()}`}</p>}",
++            "const copy={message:'Unreviewed words.'};function V(){return <p>{copy['message']}</p>}",
++            "const {msg}={msg:'Unreviewed words.'};function V(){return <p>{msg}</p>}",
++            "const copy=['Unreviewed words.'];function V(){return <p>{copy[0]}</p>}",
++            "const props={title:'Unreviewed words.'};function V(){return <p {...props}/>}",
++            "const msg='Unreviewed words.';function V(){return <p {...{'aria-label':msg}}/>}",
++            "function sentence(){return 'Unreviewed words.'};function V(){return <p>{sentence()}</p>}",
++            "const copy={nested:{msg:'Unreviewed words.'}};function V(){return <p>{copy.nested.msg}</p>}",
++            "const copy={'Unreviewed words.':1};function V(){return <p>{Object.keys(copy)}</p>}",
++            "enum Copy { message='Unreviewed words.' };function V(){return <p>{Copy.message}</p>}",
++        ]
++        _syntax_many([(body, "records") for body in fixtures])
++        for body in fixtures:
++            with self.subTest(body=body):
++                self.assertIn('Unreviewed words.', human_strings(body))
++        self.assertIn('चेतावनी', human_strings("function V(){return <p>चेतावनी</p>}"))
++        self.assertIn('I', human_strings("function V(){return <p>I</p>}"))
++        self.assertIn('&#85;&#110;', human_strings("function V(){return <p>&#85;&#110;</p>}"))
++
++    def test_global_census_cannot_borrow_an_unrelated_entry(self):
++        original = source
++        appended = original(SHELL) + "\nfunction ExtraSeat(){return <p>no operator signed in</p>}\n"
++        seat = copy.deepcopy(next(e for e in catalog() if e['key']=='seat:out'))
++        unrelated = copy.deepcopy(next(e for e in catalog() if e['key']=='review:summary'))
++        with patch.dict(globals(), {'source':lambda name: appended if name==SHELL else original(name)}):
++            # Update this claim so the failure proves per-entry instances,
++            # not merely the earlier whole-source digest check.
++            seat['source_sha256'] = source_digest(SHELL)
++            with self.assertRaisesRegex(AssertionError, 'source instances changed'):
++                validate_instances(seat)
++            unrelated['scan_units'] += 1
++            with self.assertRaisesRegex(AssertionError, 'per-entry occurrence'):
++                validate_instances(unrelated)
++
++    def test_reusing_a_machine_value_requires_new_source_context_review(self):
++        original = source
++        entry = copy.deepcopy(next(e for e in catalog() if e['key']=='machine:consoleshell'))
++        changed = original(SHELL) + "\nfunction AddedUse(){return <p>{OIDC_START}</p>}\n"
++        # No new literal: the authored-literal count alone is insufficient.
++        self.assertEqual(human_strings(original(SHELL)), human_strings(changed))
++        with patch.dict(globals(), {'source':lambda name: changed if name==SHELL else original(name)}):
++            with self.assertRaisesRegex(AssertionError, 'current surface bytes'):
++                validate_instances(entry)
++
++    def test_physical_review_identity_and_source_binding(self):
++        entry={'key':'fixture:copy','maker':'Fixture Maker','surface':'Fixture.tsx',
++               'source_sha256':'0'*64,'instances':[], 'reviews':[]}
++        purpose='classification-and-truthfulness'
++        with tempfile.TemporaryDirectory() as tmp:
++            root=pathlib.Path(tmp); folder=root/'evidence'/'doors';folder.mkdir(parents=True)
++            def body(who, extra=''):
++                return ('SYNTHETIC ADVERSARIAL FIXTURE; NOT REVIEW AUTHORITY\n'
++                    + f'D10-REVIEWER {who}\n' + extra
++                    + f"D10-COPY-REVIEW {entry['key']} {entry_digest(entry)} APPROVE {purpose}\n").encode()
++            def ref(name, who, data):
++                (folder/name).write_bytes(data)
++                return {'reviewer':who,'path':'evidence/doors/'+name,'sha256':hashlib.sha256(data).hexdigest()}
++            with patch.dict(globals(),{'REPO':root}):
++                entry['reviews']=[ref('one.md','Fixture One',body('Fixture One')),ref('two.md','Fixture Two',body('Fixture Two'))]
++                validate_reviews(entry,purpose) # control: two actual files and identities
++                original=copy.deepcopy(entry['reviews'])
++                entry['reviews'][1]['path']='evidence/doors/./one.md'
++                with self.assertRaisesRegex(AssertionError,'canonical spelling'):
++                    validate_reviews(entry,purpose)
++                entry['reviews']=copy.deepcopy(original)
++                (folder/'alias.md').symlink_to(folder/'one.md')
++                entry['reviews'][1]['path']='evidence/doors/alias.md'
++                with self.assertRaises(OSError):validate_reviews(entry,purpose)
++                entry['reviews']=copy.deepcopy(original)
++                entry['reviews'][0]=ref('one.md','Fixture One',body('Fixture One','D10-REVIEWER Fixture Two\n'))
++                with self.assertRaisesRegex(AssertionError,'exactly one'):
++                    validate_reviews(entry,purpose)
++                # Same file, same identity under normalized spelling.
++                entry['reviews']=[ref('one.md','Fixture One',body('Fixture One')),ref('two.md',' fixture ONE ',body('fixture ONE'))]
++                with self.assertRaisesRegex(AssertionError,'two distinct'):
++                    validate_reviews(entry,purpose)
++                entry['reviews']=[ref('one.md','  FIXTURE MAKER  ',body('FIXTURE MAKER')),original[1]]
++                with self.assertRaisesRegex(AssertionError,'maker identity'):
++                    validate_reviews(entry,purpose)
++                entry['reviews']=[ref('one.md','Fixture One',body('Fixture One')),ref('two.md','Fixture Two',body('Fixture Two'))]
++                entry['source_sha256']='1'*64
++                with self.assertRaisesRegex(AssertionError,'exact entry and source context'):
++                    validate_reviews(entry,purpose)
++                with patch('os.open') as opened:
++                    for path in ('evidence/doors/DoSsIeR-copy.md','evidence/doors/test.ENV.local','evidence/doors/ANSWERS.md'):
++                        with self.assertRaisesRegex(AssertionError,'protected review path'):read_review(path)
++                    opened.assert_not_called()
++                # A symlinked trusted subdirectory is refused before a read.
++                alias=root/'linked';alias.mkdir();(alias/'evidence').symlink_to(root/'evidence')
++                with patch.dict(globals(),{'REPO':alias}):
++                    with self.assertRaises(OSError):read_review('evidence/doors/one.md')
++                os.mkfifo(folder/'pipe.md')
++                with self.assertRaisesRegex(AssertionError,'regular file'):
++                    read_review('evidence/doors/pipe.md')
++                # The physical identity returned for hardlinks is identical.
++                os.link(folder/'one.md',folder/'hard.md')
++                self.assertEqual(read_review('evidence/doors/one.md')[1],read_review('evidence/doors/hard.md')[1])
++
++
+ if __name__ == "__main__":
+     unittest.main()
+--- /dev/null
++++ b/tools/console_strings.cjs
+@@ -0,0 +1,85 @@
++/* Conservative authored-source census. No expression evaluation or dataflow
++ * interpretation: every runtime string literal is read, wherever declared.
++ * Python owns exact authority, source-instance and machine classifications.
++ */
++const ts = require(require.resolve('typescript', { paths: [process.cwd() + '/web'] }))
++const fs = require('node:fs')
++function scan(text, name = 'surface.tsx', mode = 'source') {
++  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
++  if (file.parseDiagnostics.length) throw new Error(`${name}: invalid TSX: ${file.parseDiagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join('; ')}`)
++  const visible = text.split('')
++  const blank = (start,end) => { for (let at=start;at<end;at++) if (visible[at] !== '\n') visible[at]=' ' }
++  const comments = n => {
++    if (ts.isJsxExpression(n) && !n.expression) blank(n.getStart(file),n.end)
++    for (const {pos,end} of [...(ts.getLeadingCommentRanges(text,n.pos)||[]), ...(ts.getTrailingCommentRanges(text,n.end)||[])]) blank(pos,end)
++    for (const child of n.getChildren(file)) comments(child)
++  }
++  comments(file)
++  const uncommented=visible.join('')
++  if (mode==='comments') return uncommented
++  const records=[], seen=new Set()
++  const emit=(start,end,value,kind) => {
++    const key=JSON.stringify([start,end,value,kind])
++    if (!value.trim() || seen.has(key)) return
++    seen.add(key)
++    const at=file.getLineAndCharacterOfPosition(start)
++    records.push({text:value,start,end,line:at.line+1,column:at.character+1,kind})
++  }
++  const jsxInside=n => ts.isJsxElement(n)||ts.isJsxSelfClosingElement(n)||ts.isJsxFragment(n)||!!ts.forEachChild(n,c=>jsxInside(c)||undefined)
++  const staticWords=n => {
++    if (ts.isStringLiteral(n)||ts.isNoSubstitutionTemplateLiteral(n)||ts.isJsxText(n)) return /\p{L}|&#(?:[0-9]+|x[0-9a-f]+);/iu.test(n.text)
++    if (ts.isJsxExpression(n)) return n.expression ? staticWords(n.expression) : false
++    if (ts.isTemplateExpression(n)) return /\p{L}/u.test(n.head.text+n.templateSpans.map(s=>s.literal.text).join(''))
++    if (ts.isParenthesizedExpression(n)) return staticWords(n.expression)
++    if (ts.isConditionalExpression(n)) return staticWords(n.whenTrue)||staticWords(n.whenFalse)
++    if (ts.isBinaryExpression(n)) return staticWords(n.left)||staticWords(n.right)
++    // Call arguments and local declarations are inventoried separately as
++    // literals. The source spelling of a call is not itself a JSX sentence.
++    return false
++  }
++  const children=parent => {
++    let pending=[]
++    const flush=()=>{
++      if (pending.length && pending.some(staticWords)) {
++        const start=pending[0].pos, end=pending[pending.length-1].end
++        emit(start,end,uncommented.slice(start,end),'jsx')
++      }
++      pending=[]
++    }
++    for (const child of parent.children) {
++      if (ts.isJsxText(child)) pending.push(child)
++      else if (ts.isJsxExpression(child)&&child.expression&&!jsxInside(child.expression)) pending.push(child)
++      else if (ts.isJsxExpression(child)&&!child.expression) { /* a comment joins its adjacent text */ }
++      else flush()
++    }
++    flush()
++  }
++  const visit=n => {
++    // Interface extends/class implements clauses are type-only. Class
++    // extends evaluates its base; instantiation expressions also evaluate
++    // their expression despite ExpressionWithTypeArguments being a TypeNode.
++    if (ts.isHeritageClause(n) && (n.token!==ts.SyntaxKind.ExtendsKeyword ||
++        !(ts.isClassDeclaration(n.parent)||ts.isClassExpression(n.parent)))) return
++    if (ts.isExpressionWithTypeArguments(n)) { visit(n.expression); return }
++    // Actual type arguments and module specifiers remain excluded. Local
++    // functions named sentence/fetch/useState have no special exemption.
++    if (ts.isTypeNode(n)||ts.isImportDeclaration(n)||ts.isExportDeclaration(n)) return
++    if (ts.isJsxElement(n)||ts.isJsxFragment(n)) children(n)
++    if (ts.isStringLiteral(n)||ts.isNoSubstitutionTemplateLiteral(n)) emit(n.getStart(file),n.end,n.text,'literal')
++    if (ts.isTemplateExpression(n)) emit(n.getStart(file),n.end,text.slice(n.getStart(file)+1,n.end-1),'template')
++    if (ts.isRegularExpressionLiteral(n)) emit(n.getStart(file),n.end,n.text,'regex')
++    ts.forEachChild(n,visit)
++  }
++  visit(file)
++  return mode==='records' ? records : records.map(r=>r.text)
++}
++function pieces(fragment) {
++  const out=[fragment]
++  for (const text of [`function Copy(){return <>${fragment}</>}`,`function Copy(){throw new Error(${fragment})}`,`function Copy(){return <Copy ${fragment}/>}`]) {
++    try { out.push(...scan(text,'authority fragment')) }
++    catch(e) { if (!e.message.includes('invalid TSX:')) throw e }
++  }
++  return out
++}
++module.exports={scan,pieces}
++if(require.main===module) process.stdout.write(JSON.stringify(JSON.parse(fs.readFileSync(0,'utf8')).map(({text,name,mode})=>mode==='fragment'?pieces(text):scan(text,name,mode))))
