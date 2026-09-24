@@ -76,6 +76,7 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT
 from packages.spine.tenancy import assert_session_tenant
@@ -230,5 +231,10 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                     "reason": reason.strip(),
                     "ratified_by": actor_ref.strip(),
                     "_actor": {"type": "human", "ref": actor_ref.strip()}})))
+            # ── AND THE LAW, the moment an obligation ends (U11f, door 4450
+            # A3 — D-6's discharge half): the evaluation `_end_notice` runs,
+            # over the row this seal just wrote, in its transaction. Lock
+            # order stays audience, then card — `_end_notice`'s own.
+            complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
     return {"card_id": str(card_id), "audience_idx": audience_idx,
             "status": "discharged", "discharged_by": actor_ref.strip()}

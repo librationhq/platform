@@ -191,15 +191,18 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     statespec's: `before` is the CAS's own expectation, `after` its effect.
 
     **NEVER ON DRAFT DISPOSAL.** A withdrawn or rejected draft ends the
-    DRAFT (§5.9 B-4), so the only callers are the acts that END an
+    DRAFT (§5.9 B-4), ~~so the only callers are the acts that END an
     obligation: `_end_notice` on `_SERVES`, and — by D-6 —
-    `protect.py::discharge_audience`, which does not call this yet.
+    `protect.py::discharge_audience`, which does not call this yet.~~
+    **and still never completes a card on its own account (U11f, doors
+    4450 A3/A4): the callers are now `_end_notice` after EVERY ending and
+    `protect.py::discharge_audience`.** The statement carries the whole law,
+    so evaluating after a disposal is safe: a draft-side ending moves no
+    audience and no flight, and completes only a card whose law was already
+    met. And it is needed: a recall (`withdraw_approved`, approved →
+    withdrawn) serves nobody yet can take the LAST notice out of flight —
+    the act that makes the law true over obligations already ended.
     """
-    # ponytail: the discharge half is unwired (U11d's file ownership left
-    # `protect.py` out). Until `discharge_audience` calls this inside its own
-    # transaction, a card whose LAST obligation ends by discharge rests at
-    # `guiding` with the law met; wire that call (or sweep `guiding` cards
-    # from a worker organ) to close it.
     act = next(a for a in actions() if a.name == "protect_complete")
     before = CardState(base=Base.ACTIVE, protect=Protect.GUIDING)
     after = act.effect(before)
@@ -387,11 +390,13 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "  AND n.tenant_id = %s AND n.notice_id = %s "
                     "  AND a.status = 'unserved'",
                     (tenant_id, notice_id))
-                # ── AND THE LAW, the moment an obligation ends (D-6): if
-                # this was the card's last owed audience and nothing else
-                # is in flight, the protect track completes — same
-                # transaction, over the rows this very act just wrote.
-                complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
+            # ── AND THE LAW, after EVERY ending (D-6; U11f, door 4450 A4 —
+            # not only `_SERVES`): if nothing is owed and nothing is in
+            # flight, the protect track completes — same transaction, over
+            # the rows this very act just wrote. A disposal cannot fake it
+            # (the statement reads obligations, never drafts); a recall that
+            # lands the last notice out of flight is what completes.
+            complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
             payload = {
                 "notice_id": str(notice_id),
                 "actor_ref": actor_ref.strip(),

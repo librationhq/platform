@@ -32,7 +32,9 @@ from .model import (
 
 
 def inv_discharge_law(s: CardState) -> bool:
-    """I1 (FX-1): protect_complete ⇒ every ratified audience served|discharged."""
+    """I1 (FX-1): protect_complete ⇒ every ratified audience served|discharged.
+    An audience seated after completion (a confession's, `impact_expanded`)
+    reopens the track to guiding in the same move, so this holds there too."""
     return s.protect is not Protect.PROTECT_COMPLETE or obligations_met(s)
 
 
@@ -67,7 +69,9 @@ def inv_terminals_clean(s: CardState) -> bool:
 
 def inv_guiding_holds(s: CardState) -> bool:
     """I6 (§5.9, door F-3): "guiding holds while any notice is live" — a live
-    notice and a completed protect track cannot coexist in ACTIVE."""
+    notice and a completed protect track cannot coexist in ACTIVE. The
+    confession's notice is approvable only because `impact_expanded` has
+    reopened the track first — `_prog` refuses it at protect_complete."""
     if s.base is Base.ACTIVE and s.protect is Protect.PROTECT_COMPLETE:
         return not live_notice(s)
     return True

@@ -9,6 +9,7 @@ from __future__ import annotations
 import pathlib
 import sys
 import unittest
+from dataclasses import replace
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -447,6 +448,95 @@ class TestGeneratedTable(unittest.TestCase):
         self.assertEqual(committed.read_text(), generate(),
                          "regenerate: python3 -m packages.spine.statespec.table "
                          "> packages/spine/statespec/TRANSITIONS.generated.md")
+
+
+class TestConfessionReopens(unittest.TestCase):
+    """U11f (door 4450 A1; a PRESUMED RULING under SR-7): a confession seats
+    a NEW owed audience after the estimate, and `impact_expanded` is the
+    model's edge for it. On a completed track it REOPENS to guiding, so the
+    discharge law (I1) and "guiding holds while any notice is live" (I6)
+    hold across the whole confession timeline, and the confession's notice
+    is approvable only because the track reopened first (`_prog`)."""
+
+    BOUNDS = {"max_audiences": 2, "max_notices": 2}
+
+    def _lawful(self, s):
+        broken = [inv.__name__ for inv in INVARIANTS if not inv(s)]
+        self.assertEqual(broken, [], f"invariants broken at {s}")
+
+    def _walk_lawful(self, s, acts, *names):
+        for n in names:
+            s = _walk(s, acts, n)
+            self._lawful(s)
+        return s
+
+    def test_a_confession_REOPENS_a_completed_track_and_the_law_holds_throughout(
+            self):
+        acts = actions(**self.BOUNDS)
+        done = self._walk_lawful(
+            INITIAL, acts, "u_pipeline_start", "pipeline_complete",
+            "routing_success", "impact_estimated_1aud", "guide",
+            "notice_draft_aud0", "notice_submit_0", "notice_approve_0",
+            "notice_dispatch_0", "notice_active_0", "notice_resolved_0",
+            "protect_complete")
+        self.assertIs(done.protect, Protect.PROTECT_COMPLETE)
+        reopened = self._walk_lawful(done, acts, "impact_expanded")
+        self.assertIs(reopened.protect, Protect.GUIDING,
+                      "a completed track took an owed audience and stayed "
+                      "complete")
+        self.assertEqual(reopened.audiences, (Aud.SERVED, Aud.UNSERVED))
+        # THE REOPEN IS LOAD-BEARING: the same slot appended with the track
+        # left complete is the stored state door 4450 drove — I1 broken, and
+        # I6 too once the confession's notice is approved.
+        naive = replace(done, audiences=done.audiences + (Aud.UNSERVED,))
+        from packages.spine.statespec.explore import (
+            inv_discharge_law, inv_guiding_holds)
+        self.assertFalse(inv_discharge_law(naive))
+        self.assertFalse(inv_guiding_holds(replace(
+            naive, notices=naive.notices + (NoticeObj(Notice.APPROVED, 1),))))
+        # …and the confession runs its whole lifecycle to a completed track.
+        again = self._walk_lawful(
+            reopened, acts, "notice_draft_aud1", "notice_submit_1",
+            "notice_approve_1", "notice_dispatch_1", "notice_active_1",
+            "notice_resolved_1", "protect_complete")
+        self.assertIs(again.protect, Protect.PROTECT_COMPLETE)
+        self.assertEqual(again.audiences, (Aud.SERVED, Aud.SERVED))
+
+    def test_on_a_GUIDING_track_the_audience_is_appended_and_protect_stays(
+            self):
+        acts = actions(**self.BOUNDS)
+        guiding = _walk(INITIAL, acts, "u_pipeline_start", "pipeline_complete",
+                        "routing_success", "impact_estimated_1aud", "guide")
+        s = self._walk_lawful(guiding, acts, "impact_expanded")
+        self.assertIs(s.protect, Protect.GUIDING)
+        self.assertEqual(s.audiences, (Aud.UNSERVED, Aud.UNSERVED))
+
+    def test_the_edge_runs_only_on_the_LIVE_track_and_refines_to_a_closed_literal(
+            self):
+        from packages.spine.statespec.model import CLOSED_LITERALS
+        act = _act(actions(**self.BOUNDS), "impact_expanded")
+        for protect in Protect:
+            self.assertEqual(
+                act.guard(CardState(base=Base.ACTIVE, protect=protect)),
+                protect in (Protect.GUIDING, Protect.PROTECT_COMPLETE),
+                f"impact_expanded at (active, {protect.value})")
+        for base in Base:
+            if base is not Base.ACTIVE:
+                self.assertFalse(act.guard(CardState(
+                    base=base, protect=Protect.PROTECT_COMPLETE)),
+                    f"impact_expanded fired on a {base.value} card")
+        self.assertEqual(REFINEMENT["impact_expanded"], ("impact.expanded",))
+        self.assertIn("impact.expanded", CLOSED_LITERALS)
+
+    def test_every_reachable_state_is_lawful_at_TWO_audiences(self):
+        """The default bound fires the edge only from a zero-audience
+        completion; two audiences let it fire from `guiding` and from a
+        track completed over a real served audience, interleaved with
+        everything else."""
+        r = explore(max_audiences=2, max_notices=1)
+        self.assertEqual(r.invariant_violations, [])
+        self.assertEqual(r.commutation_violations, [])
+        self.assertGreater(r.fired["impact_expanded"], 0)
 
 
 if __name__ == "__main__":

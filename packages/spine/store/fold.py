@@ -136,6 +136,11 @@ HUMAN_ACT_LITERALS = frozenset({
     # unattributed discharge is a campus deciding, anonymously, that it
     # owed someone nothing.
     "protect.obligation_discharged",
+    # notify/confession.py (U11f, 2026-09-24) — §5.5's `impact.expanded
+    # {by, reason}`, "a claim the operator ratifies": a named human's
+    # naming of people owed a notice beyond the rules' set, sealed with the
+    # confession slot it seats. Its first producer, and a human's alone.
+    "impact.expanded",
     "notice.approved",         # notify/compose.py — the covenant's signature
     "notice.rejected",         # notify/lifecycle.py — the refusal
     "notice.withdrawn",        # notify/lifecycle.py — both withdrawals
