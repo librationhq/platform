@@ -38,7 +38,10 @@ the order a forger would have to beat them:
                   32 more bytes) passed where `ts -verify` refused.
                   A token refused for its own imprint is refused whatever
                   CA is tried next: only a genuine token may rest on
-                  "any one of the supplied bundles".
+                  "any one of the supplied bundles". And the composed
+                  path trusts YOUR bundle alone: openssl's default
+                  certificate directory, which `cms -verify` adds beside
+                  `-CAfile`, is switched off (P-2c).
   5. COVERAGE   — every event lies under a verified card; at least one
                   card verified. Nothing rides unanchored.
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
@@ -250,10 +253,15 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
             if r2.returncode != 0:
                 log("    token: could not extract token from reply")
                 continue
+            # YOUR bundle only: without `-no-CApath -no-CAstore` openssl
+            # adds its default certificate directory beside `-CAfile`, and a
+            # token chaining to any root there passed (measured 2026-09-24,
+            # P-2c; `ts -verify` above adds nothing)
             r3 = subprocess.run(
                 [openssl, "cms", "-verify", "-inform", "DER", "-in",
-                 str(token), "-CAfile", str(ca), "-purpose",
-                 "timestampsign", "-out", "/dev/null" if sys.platform != "win32" else "NUL"],
+                 str(token), "-CAfile", str(ca), "-no-CApath", "-no-CAstore",
+                 "-purpose", "timestampsign",
+                 "-out", "/dev/null" if sys.platform != "win32" else "NUL"],
                 capture_output=True, text=True, timeout=TIMEOUT)
             if r3.returncode != 0:
                 log(f"    token: cms-verify failed vs {ca}")
