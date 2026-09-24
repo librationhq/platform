@@ -288,11 +288,15 @@ def _generate_local_tsa(d):
 #: and the single `report.received` is the one incident this file walks.
 #: A lawful change to the walk moves these numbers; move them in the same act
 #: and say which organ moved.
+#: **MOVED 2026-09-24 (U11f): the CONFESSION organ** now seals §5.5's
+#: `impact.expanded` beside the slot it seats — the statespec's
+#: `impact_expanded` edge — so ⑥ adds one word, and the total is 48.
 SEALED_CHAIN = {
     "correction.issued": 1,
     "delivery.endpoint_suppressed": 3,
     "delivery.state_changed": 16,
     "impact.assessed": 3,
+    "impact.expanded": 1,
     "notice.approved": 3,
     "notice.dispatched": 3,
     "notice.drafted": 3,
