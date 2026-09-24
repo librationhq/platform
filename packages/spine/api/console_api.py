@@ -101,15 +101,16 @@ back out of the SEALED CHAIN and not even this router's own session may
 supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
-~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ ~~TWENTY~~ TWENTY-FOUR (the measured
-count below), BECAUSE THE SEAT HAD ONLY ONE
+~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ ~~TWENTY~~ ~~TWENTY-FOUR~~
+TWENTY-FIVE (the measured count below), BECAUSE THE SEAT HAD ONLY ONE
 EXIT, then no hands on a CARD, then no way to answer a CLOCK, then no way to
 answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
 close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
 *"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
 ~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ ~~TWENTY-THREE, RE-MEASURED
-2026-09-02~~ TWENTY-FOUR, RE-MEASURED 2026-09-24** (by counting `^@router.post(` lines,
+2026-09-02~~ ~~TWENTY-FOUR, RE-MEASURED 2026-09-24~~ TWENTY-FIVE,
+RE-MEASURED 2026-09-24 (U11g)** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -130,7 +131,9 @@ had been written at D6 and called by nothing since, and
 FLOOR and the loop's first true ending: `resolve_verified` had no caller
 and no `verification.*` word had a producer) · **work-order-close**
 (F-008 (A), 2026-09-24 — the own store's close, typed, and its first
-production caller) — every
+production caller) · **reopen** (U11g, 2026-09-24 — §5.9's reopen row,
+performed by nothing until then; the route a confession off the live span
+names) — every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
 
@@ -203,7 +206,8 @@ from packages.spine.console.quarantine_read import (
 from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
 from packages.spine.notify.confession import authorize_confession_send
-from packages.spine.notify.correction import issue_correction
+from packages.spine.notify.correction import (
+    issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import set_freeze
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
@@ -1697,8 +1701,10 @@ def console_approve_notice(
         conflict, carrying its own sentence: a notice already in flight (the
         CAS — an approval MOVES a `draft` or a re-touched `pending_approval`,
         and re-signing what already flew would record a ceremony that did not
-        happen), a lineage with no sealed assessment to bind, or a confession
-        under a live send-freeze.
+        happen), a lineage with no sealed assessment to bind, a confession
+        under a live send-freeze, or a draft on a card whose protect track has
+        COMPLETED (U11f's `_prog` — that draft may be withdrawn or rejected,
+        never approved toward dispatch).
 
     **WHY THE MISS IS READ HERE AND NOT INFERRED FROM THE ERROR.**
     `record_approval` raises `ValueError` for every refusal including the
@@ -2567,7 +2573,9 @@ def console_authorize_confession(
         every notice on the card that carries it), a live send-freeze (canon
         requires a two-person ceremony there and it is unbuilt), an urgency
         below canon's safety floor, a correction naming nobody harmed or no
-        corrected notice, or a harmed member with no resolvable membership.
+        corrected notice, a harmed member with no resolvable membership, or
+        a card that has left `active` with its protect track complete (U11g
+        — the sentence names `POST /cards/{id}/reopen` as the route).
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if body.expiry <= datetime.now(timezone.utc):
@@ -2612,6 +2620,53 @@ def console_authorize_confession(
             approved_by = cur.fetchone()[0]
     return {"notice_id": notice_id, "state": "approved",
             "approved_by": approved_by, "authorized_by": operator.handle}
+
+
+class ReopenIn(BaseModel):
+    """The reopen body — a REASON, and only a reason. **THE HUMAN WHO
+    REOPENS IS NOT HERE AND CANNOT BE** (`extra="forbid"` → 422, the
+    family's law): the name sealed into `card.reopened` is the session's
+    witnessed operator, never a body field."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.post("/cards/{card_id}/reopen")
+def console_reopen_for_correction(
+    card_id: uuid.UUID, body: ReopenIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN REOPENS A CLOSED CARD FOR CORRECTION** — §5.9's
+    reopen row (cures B-8), which nothing performed until U11g (door 4463
+    A1). `notify/correction.py::reopen_for_correction` moves a `resolved` ·
+    `resolved_pending_proof` · `closed_unverified` · `closed_not_campus`
+    card to `reopened_for_correction` and seals `card.reopened` in the
+    session's name. It is the route a confession refused off the live span
+    names; on the reopened card the confession rides its frozen
+    audience-of-record.
+
+    The refusals: no session → 401; a body naming the human, a blank or
+    oversize reason, or a control character → 422 at the model; a
+    whitespace-only reason → 422 beneath it; a card this seat cannot see →
+    404, FLAT (`_FLAT_MISS`); a card outside the reopen row's From-column →
+    409 carrying the store's own sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="a reopen carries its reason — what was found after the "
+                   "card closed that it must be reopened to correct")
+    with _conn() as conn:
+        try:
+            return reopen_for_correction(
+                conn, tenant_id=tenant_id, card_id=str(card_id),
+                actor_ref=operator.handle, reason=body.reason)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except ValueError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from None
 
 
 # ── THE DISPATCHER LANE — one lane, both organs (founder, 2026-08-29) ────────

@@ -219,7 +219,11 @@ HUMAN_ACTOR_SITES = {
     "intake/intake.py": (1, ("report.received",)),
     "intake/damper.py": (1, ("quarantine.readmitted",)),
     "notify/compose.py": (1, ("notice.approved",)),
-    "notify/correction.py": (1, ("correction.issued",)),
+    # ~~"notify/correction.py": (1, ("correction.issued",)),~~ — TWO since
+    # U11g (2026-09-24): `reopen_for_correction` seals `card.reopened` in
+    # the reopening human's name. The second tooth fired on it, and this is
+    # its answer.
+    "notify/correction.py": (2, ("correction.issued", "card.reopened")),
     "notify/restore_reach.py": (1, ("restore_reach.resolved",)),
     # ONE mention (`actor_type: str = "human"`), FIVE literals, derived.
     "notify/lifecycle.py": (1, _LIFECYCLE_LITERALS),
@@ -386,6 +390,11 @@ _HUMAN_ACT_PAYLOADS = {
         "audience_ref": "1",
         "snapshot_id": "00000000-0000-4000-8000-00000000e11f",
         "by": "dean-rivera",
+        "reason": "the notice sent residents toward the closed stair"},
+    # U11g: §5.9's reopen row, shaped as `reopen_for_correction` seals it —
+    # the state it reopened from and the reopening human's reason.
+    "card.reopened": {
+        "prior_terminal": "resolved",
         "reason": "the notice sent residents toward the closed stair"},
 }
 
