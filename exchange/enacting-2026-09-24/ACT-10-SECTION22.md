@@ -55,21 +55,20 @@ makes that act 10 of today's commit.
 
 ## The order, and why it composes
 
-`apply_section22.py` (step 0) → step 1's record copy → `apply_drafts.py` → your edits →
-`reseat_pins.py` and the final check → your commit.
+`apply_section22.py` (step 0) → step 1's check that the records are on `main` →
+`apply_drafts.py` → your edits → `reseat_pins.py` and the final check → your commit.
 
 - **Act 10 goes first** because its anchors are main's own bytes. On the untouched tree it
   reproduces exactly what the two doors read.
 - **`apply_drafts.py` touches none of those anchors.** Its one `3_Engineering.md` edit is
-  §22's bootstrap sentence, which sits outside every block. It now allows exactly act 10's
-  three files and step 1's two record files to differ from `origin/main`. Before this change
-  it refused any dirty tree, so step 1 alone already stopped it whenever the record files
-  were not yet on `main` (the dry run shows this).
-- **`reseat_pins.py` goes last.** It rewrites only `VISION_SHA256` and `CONTRACT_SHA256`
-  (and `session.py`'s prefix) by regex, then records `check_pins.py`'s post-act sha256 in
-  D-078. That binding covers the §22 constants only if act 10 came before it. Finish every
-  edit before running it: it refuses a second run, and a later edit to `check_pins.py`
-  would make the D-078 binding stale.
+  §22's bootstrap sentence, which sits outside every block. It allows exactly act 10's three
+  files to differ from `origin/main`; the records land on `main` before the branch is cut,
+  so no record file is copied into the commit.
+- **`reseat_pins.py` goes last.** In `evals/check_pins.py` it moves only `VISION_SHA256` and
+  `CONTRACT_SHA256`, by exact anchors, with the Vision's six other live sites, then records
+  `check_pins.py`'s post-act sha256 in D-078. That binding covers the §22 constants only if
+  act 10 came before it. After any later edit, run it again: it re-seats from the values in
+  force and updates its own D-078 digests; with nothing changed it writes nothing.
 
 ## Your words: what to keep when you edit
 
@@ -90,7 +89,7 @@ makes that act 10 of today's commit.
 - **Step 3's check** (`python3 evals/check_pins.py && python3 -m unittest
   packages.spine.tests.test_section22_seal`) shows every row ✓ and `Ran 12 tests … OK` on
   your final bytes.
-- **`git diff --stat HEAD`** lists the eleven files in the README's step 3.
+- **`git diff --stat HEAD`** lists the twelve files in the README's step 3.
 
 **The values after your commit, derived by the tree's own extractor (derivation.json):**
 
@@ -117,7 +116,8 @@ toolchain seal" to the title, `93` to the Landing-Basis rulings, and this bullet
       631793ab… → ae2e290f… in the same act, and §18's row carries it. Mirrored to the vault
       master by my hand after this lands.
 
-The D-078 block that `reseat_pins.py` appends names the contract and the covenant. Its
+The D-078 block that `reseat_pins.py` appends names the contract, the covenant and the seven
+Vision pin sites. Its
 `check_pins.py` binding already covers the new seal. You may add a line naming the seal
 yourself (optional).
 
@@ -143,6 +143,35 @@ Both read the supplement `379bd191…`, including its coupling to the D10 candid
 `3aa43154…`'s workflow hunk. Neither read the enactment wording drafted here. Your PR's one
 review (ruling 89) reads the whole commit.
 
+## What his PR's one door must cover
+
+The preparation README's precondition 3
+(`exchange/wording-enactment-2026-09-14/section22-preparation/README.md`, "Preconditions and
+founder-reserved acts") asks for "E17.1's formal semantic review for the real arc", and says
+the 12 tests and ordinary D10 mechanism reviews do not assert it; its precondition 2 says the
+§22 change, materialized workflow, traveler registry, manifest and seal "must be reviewed and
+enacted together". Neither 2026-09-14 review, nor the tests, nor either dry run is that
+review. The door the hand dispatches on your PR (ruling 89's one review) is chartered to
+cover each item below and to say in writing that it did:
+
+1. **The exact whole-change diff and hashes:** the whole commit, with every block hash, the
+   manifest and the seal recomputed from the PR's bytes by `section22_manifest()`.
+2. **The applicable pre-change control text:** §22, §18's registry rows and E17.1 as they
+   stand on `main` before the commit.
+3. **The live guard scripts:** `evals/check_pins.py`, the drift and Card guards in
+   `evals/run_evals.py`, and `test_section22_seal.py`, run on the PR's bytes.
+4. **The latest witness evidence:** the witness offices' reports live in the vault (§18,
+   `1_Truth/audits/`), which a delegated door never receives (ruling 68). The door says it
+   could not read them; this item stays open for the witness office's next run (ruling 82)
+   or your own reading.
+5. **Together:** the §22 block, the materialized workflow, the traveler's §18 row, the
+   manifest and the seal, as one change.
+6. **The bypass question** (rulings 64 and 89): the workflow is an instrument, and so are
+   `evals/check_pins.py` and `tools/session.py`, whose constants this commit moves. "Enumerate
+   every check before and after; does any weaken or gain a bypass?" Every job, step, `needs:`
+   edge and required context of `.github/workflows/ai-code-gates.yml`, and every pin those two
+   files enforce, before and after; the answer in writing.
+
 ## If main has moved
 
 On 2026-09-24, `main` at `555d21e4` carried all three files byte-identical to the 2026-09-14
@@ -161,7 +190,10 @@ directory.
 - **The D10 guard is not on `main`.** Nothing in this act runs it, and the toolchain goes
   unused until G-1 and D10 land.
 - **E17.1's formal arc review** (the preparation README's precondition 3) is not
-  established by the two bounded reviews, by the seal tests, or by this dry run.
+  established by the two bounded reviews, by the seal tests, or by either dry run. Your
+  PR's door is chartered for it ("What his PR's one door must cover", above).
 - **The vault master's current §18 row and template** were not read. No vault path was
   given.
 - **Your own edits.** Only step 3's final check proves them.
+
+*Added by the orchestrator after act 11 joined the package: the same door also reads act 11's amendment to `exchange/MERGED_FLOORS_PROPOSAL.md` (ruling 96; law 4's words untouched, the amendment appended) and the `FLOORS_SHA256` re-seat in `evals/check_pins.py`, and the seven-site Vision re-seat and `CONTRACT_SHA256`; every pin value it sees must equal the tree's own hash of the file it pins.*
