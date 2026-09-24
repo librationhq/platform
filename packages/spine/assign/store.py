@@ -395,12 +395,15 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
     both edges here, each CAS re-asserting the tuple the last one
     wrote, no seal minted (INTERNAL edges; `assign.acknowledged` is
     the record, as arc 2 established). **THE ROW CANNOT MAKE THIS CALL
-    AND THE SEAL'S ACTOR CAN, ALONE:** our own `close_work_order`
-    leaves an identical `('closed', false)` row under a seal whose
+    AND ~~THE SEAL'S ACTOR~~ THE SEAL CAN, ALONE:** our own `close_work_order`
+    leaves an identical `('closed', false)` row ~~under a seal whose
     actor is `workorder.close`, and that close walks NOTHING — F-008 is
-    the founder's fork and stays untaken here; an `abandoned` release
-    (0042) never crossed, so no `record_poll` seal can name it, and it
-    walks nothing by the same one test.
+    the founder's fork and stays untaken here~~ **— and since F-008 (A)
+    (ruled 2026-09-02) its seal carries a typed `cause`: a `done` close
+    walks here exactly as theirs does; `released`, `cancelled`, and an
+    own close sealed before the cause existed walk NOTHING**; an
+    `abandoned` release (0042) never crossed, so no `record_poll` seal
+    can name it, and it walks nothing by the same one test.
 
     **THE CARD LOCK IS TAKEN ONCE, FIRST, FOR UPDATE** — by
     `_refuse_a_terminal_card` as this transaction's opening act, before
@@ -452,13 +455,15 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
             # `workorder.closed` seal was staged by `record_poll` —
             # THEIR record closed it — so the walk `record_poll` could
             # not take (nobody had acknowledged) is taken now:
-            # `resolve_start`, then `resolve_work_done`. Only the seal's
-            # actor can make this call (the docstring says why the row
-            # cannot); it is read from `event_staging`, a plain SELECT
-            # under the lock already held — the fold is a later act that
-            # marks staged rows `folded` and never removes them, so
-            # staging is the one store the seal is guaranteed to be in
-            # now (`spine.events` carries the same fact as `actor_ref`).
+            # `resolve_start`, then `resolve_work_done` — and the same for
+            # OUR close typed `done` (F-008 (A)). Only the seal — its
+            # actor, or its cause — can make this call (the docstring
+            # says why the row cannot); it is read from `event_staging`,
+            # a plain SELECT under the lock already held — the fold is a
+            # later act that marks staged rows `folded` and never removes
+            # them, so staging is the one store the seal is guaranteed to
+            # be in now (`spine.events` carries the same fact as
+            # `actor_ref`).
             with conn.cursor() as cur:
                 cur.execute(
                     "SELECT wo_id, state FROM spine.work_orders "
@@ -466,10 +471,11 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
                     "ORDER BY created_at DESC LIMIT 1",
                     (tenant_id, card_id))
                 latest = cur.fetchone()
-                theirs = False
+                finished = False
                 if latest is not None and latest[1] == "closed":
                     cur.execute(
-                        "SELECT payload->'_actor'->>'ref' "
+                        "SELECT payload->'_actor'->>'ref', "
+                        "payload->>'cause' "
                         "FROM spine.event_staging "
                         "WHERE tenant_id = %s AND card_id = %s "
                         "AND literal = 'workorder.closed' "
@@ -477,14 +483,17 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, now) -> None:
                         "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
                         (tenant_id, card_id, latest[0]))
                     sealed = cur.fetchone()
-                    theirs = (sealed is not None
-                              and sealed[0] == "workorder.record_poll")
-            if theirs or (latest is not None
-                          and latest[1] == "status_synced"):
+                    # THEIR close, or OUR close typed `done` (F-008 (A)):
+                    # the two closes whose seal says the work is finished.
+                    finished = sealed is not None and (
+                        sealed[0] == "workorder.record_poll"
+                        or sealed[1] == "done")
+            if finished or (latest is not None
+                            and latest[1] == "status_synced"):
                 commit_action(conn, tenant_id, card_id, "resolve_start",
                               None, expect_base="active",
                               expect_resolve="acknowledged")
-            if theirs:
+            if finished:
                 commit_action(conn, tenant_id, card_id, "resolve_work_done",
                               None, expect_base="active",
                               expect_resolve="in_progress")
