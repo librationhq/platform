@@ -1012,8 +1012,9 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
         "    AND r.shield_level = 'elevated')")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute(f"SELECT count(*) FROM spine.cards c WHERE {owed} "
-                    f"AND {elevated}", (tenant_id,))
+        cur.execute(f"SELECT count(*) FROM spine.cards c WHERE "
+                    f"c.tenant_id = %s AND {owed} AND {elevated}",
+                    (tenant_id, tenant_id))
         withheld = int(cur.fetchone()[0])
         # OLDEST FIRST with the sibling organs' own tiebreak (organ 1's P2-1).
         # ponytail: a card that raises BEFORE the lease INSERT stays owed and
@@ -1023,10 +1024,10 @@ def _draft_work_orders(conn, *, tenant_id: str) -> dict:
         # schema; a port error lands after the INSERT and leaves a `stranded`
         # row, which exits the set). Upgrade: a per-card failure backoff, or
         # an `attempted_at` column the window orders by — a migration.
-        cur.execute(f"SELECT c.card_id FROM spine.cards c WHERE {owed} "
-                    f"AND NOT {elevated} "
+        cur.execute(f"SELECT c.card_id FROM spine.cards c WHERE "
+                    f"c.tenant_id = %s AND {owed} AND NOT {elevated} "
                     "ORDER BY c.created_at, c.card_id LIMIT %s",
-                    (tenant_id, CARDS_PER_BEAT))
+                    (tenant_id, tenant_id, CARDS_PER_BEAT))
         cards = [str(r[0]) for r in cur.fetchall()]
         cur.execute("SELECT count(*) FROM spine.work_orders WHERE "
                     "tenant_id = %s AND state IN ('draft', 'pushed')",
