@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.notify.confession import confession_reach
+from packages.spine.notify.restore_reach import _ENDING_MARKS
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE
@@ -161,3 +163,154 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     return {"card_id": str(card_id), "base": after.base.value,
             "prior_terminal": after.prior_terminal.value,
             "reopened_by": actor_ref.strip()}
+
+
+#: WHY A REOPENED CARD'S RETURN HOLDS — machine words, one per hold, carried
+#: on the card's own read (`console/holds.py`, `GET /cards/{id}/holds`) with
+#: ids and a count, never a person (U11i, door 4525 B1/B2).
+#:   `reopen_not_sealed`  the reopen is staged, not yet in the chain;
+#:   `awaiting_confession` a harm correction sealed since the latest reopen
+#:        (or, with no id, none at all) has no confession whose honest end
+#:        is sealed since that reopen;
+#:   `last_inch_open`     harmed people unreached, a last-inch task open;
+#:   `never_sent`         harmed people whose confession row was withdrawn
+#:        unsent at its end, and no last-inch task — what they are owed is
+#:        the founder's question (ruling 100), so the return only HOLDS;
+#:   `unreached`          harmed people unreached, no task yet (the clock
+#:        or the machine is still running);
+#:   `reach_unreadable`   the confession's sealed harmed set cannot be read.
+RETURN_HOLDS = ("reopen_not_sealed", "awaiting_confession", "last_inch_open",
+                "never_sent", "unreached", "reach_unreadable")
+
+
+def correction_holds(conn, *, tenant_id: str,
+                     card_id: str) -> tuple[list[str], list[dict]]:
+    """For a card reopened for correction: the sealed corrections it would
+    return from, and EVERYTHING that still holds that return. The card may
+    return exactly when the second list is empty (U11i; door 4525 B1/B2).
+
+    ONE READ FOR BOTH SIDES: the terminal organ decides with it
+    (`worker.py::_corrected`) and the card's read shows it
+    (`console/holds.py`), so the screen and the store cannot describe one
+    card two ways.
+
+    **CANON'S WHOLE CONDITION** (ARCHITECTURE.md:1443): *"every
+    correction-notice terminal + confession-ordering guard satisfied"*. Read
+    over the stretch since the card's LATEST `card.reopened`:
+      * every harm correction sealed in that stretch has a confession whose
+        honest end (`notice.resolved` by a named human, or `notice.expired`
+        on the clock a human set) is sealed in it — and at least one
+        confession ended in it at all (a reopen nobody has confessed on
+        does not return);
+      * for every confession that ended in the stretch, each HARMED person
+        of its sealed set (`confession_reach`, the approval's own snapshot,
+        never the delivery rows) is reached at gateway-accepted-or-better,
+        or a last-inch task for them on that notice was resolved by a named
+        human (0095's CHECK: `resolved_at` implies a non-blank
+        `resolved_by`) — the guard's terminal, ARCHITECTURE.md:1125-1130:
+        *"the human accepting IS the terminal"*. ANY resolved task closes
+        it, not EVERY task: measured while driving this, the last-inch
+        sweep re-opens a task for the same person on the next beat after a
+        human resolves one (`restore_reach.py`'s `ON CONFLICT` guards only
+        OPEN tasks, and an ended confession's failed row still derives as
+        unreached), so "every task resolved" would hold such a card forever.
+        **The bar is RESOLVED by a name, stronger than canon's "accepts"
+        the last-inch task**: this tree records no acceptance, only the
+        resolve. An engineering reading, recorded for the hand as a
+        presumed ruling, never a claim that canon says it.
+    A person withdrawn unsent at the confession's end has no task
+    (`restore_reach.py`'s `_ENDING_MARKS`), and what they are promised is
+    the founder's question (ruling 100 of 2026-09-25): the return HOLDS on
+    them, `never_sent`, and decides nothing more. A harmed set the record
+    cannot read holds too: an empty confession is never a complete one.
+
+    ponytail: one `confession_reach` per confession that ended in the
+    stretch, per reopened card, per beat — a handful of rows at T0; a
+    per-notice reach column lands if a campus ever carries many."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
+                    "AND card_id = %s AND literal = 'card.reopened'",
+                    (tenant_id, card_id))
+        reopened = cur.fetchone()[0]
+        if reopened is None:
+            return [], [_hold(None, None, "reopen_not_sealed", 0)]
+        cur.execute(
+            "SELECT n.notice_id::text, n.correction_event_id::text "
+            "FROM spine.notices n JOIN spine.events e "
+            "  ON e.tenant_id = %s AND e.card_id = n.card_id "
+            "  AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "  AND e.payload->>'notice_id' = n.notice_id::text "
+            "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
+            "  AND n.correction_event_id IS NOT NULL AND e.seq > %s "
+            "ORDER BY e.seq", (tenant_id, tenant_id, card_id, reopened))
+        ended = cur.fetchall()
+        cur.execute(
+            "SELECT e.event_id::text, "
+            "  jsonb_array_length(e.payload->'harmed_recipients'), "
+            "  (SELECT n.notice_id::text FROM spine.notices n "
+            "    WHERE n.tenant_id = %s AND n.card_id = e.card_id "
+            "    AND n.correction_event_id = e.event_id "
+            "    ORDER BY n.created_at DESC LIMIT 1) "
+            "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
+            "AND e.literal = 'correction.issued' AND e.seq > %s "
+            "AND jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+            "ORDER BY e.seq", (tenant_id, tenant_id, card_id, reopened))
+        named = cur.fetchall()
+    served = {correction for _notice, correction in ended}
+    holds = [_hold(correction, notice, "awaiting_confession", people)
+             for correction, people, notice in named
+             if correction not in served]
+    if not ended and not named:
+        holds.append(_hold(None, None, "awaiting_confession", 0))
+    for notice, correction in ended:
+        holds += _reach_holds(conn, tenant_id, notice, correction)
+    return list(dict.fromkeys(c for _n, c in ended)), holds
+
+
+def _hold(correction, notice, reason, people) -> dict:
+    return {"correction_event_id": correction, "notice_id": notice,
+            "reason": reason, "people": people}
+
+
+def _reach_holds(conn, tenant_id, notice, correction) -> list[dict]:
+    """The confession-ordering guard's terminal, per harmed person of ONE
+    confession that ended: reached, or every last-inch task for them on
+    this notice resolved by a name. Counted per reason, never named."""
+    try:
+        harmed = confession_reach(conn, tenant_id=tenant_id,
+                                  notice_id=notice)["harmed"]
+    except ValueError:  # no approval, no snapshot: no harmed set to read
+        harmed = {}
+    if not harmed:
+        return [_hold(correction, notice, "reach_unreadable", 0)]
+    unreached = sorted(m for m, v in harmed.items()
+                       if v["outcome"] != "reached")
+    if not unreached:
+        return []
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
+            "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+            "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
+            (tenant_id, notice, unreached))
+        walked = dict(cur.fetchall())
+        cur.execute(
+            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s "
+            "AND recipient_ref = ANY(%s) AND state = 'endpoint_suppressed' "
+            "AND detail LIKE ANY(%s)",
+            (tenant_id, notice, unreached,
+             [f"%{mark}%" for mark in _ENDING_MARKS]))
+        withdrawn = {m for (m,) in cur.fetchall()}
+    counts: dict[str, int] = {}
+    for member in unreached:
+        if walked.get(member):
+            continue  # a named human resolved their last inch: the terminal
+        if member in walked:
+            reason = "last_inch_open"
+        else:
+            reason = "never_sent" if member in withdrawn else "unreached"
+        counts[reason] = counts.get(reason, 0) + 1
+    return [_hold(correction, notice, reason, n)
+            for reason, n in sorted(counts.items())]
