@@ -93,6 +93,25 @@ def verify_token(token_der: bytes, digest: bytes, ca_path: str) -> bool:
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
 
 
+def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
+    """True iff `reply_der` answers THIS query and chains to the CA at
+    `ca_path`. `-queryfile` checks the imprint AND the nonce (`verify_token`'s
+    `-digest` checks no nonce), so a reply to another asking of the same
+    digest returns False. The worker runs it on every token BEFORE one can
+    be stored (door 4460 A1)."""
+    with tempfile.TemporaryDirectory() as d:
+        qpath = os.path.join(d, "req.tsq")
+        rpath = os.path.join(d, "resp.tsr")
+        for path, der in ((qpath, query_der), (rpath, reply_der)):
+            with open(path, "wb") as f:
+                f.write(der)
+        r = subprocess.run(
+            ["openssl", "ts", "-verify", "-queryfile", qpath, "-in", rpath,
+             "-CAfile", ca_path],
+            capture_output=True, timeout=_TIMEOUT)
+    return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
+
+
 def local_tsa_signer(tsa_dir: str):
     """A signer backed by a LOCAL test-TSA — `openssl ts -reply` with the
     CA/cert/key/config in `tsa_dir`. Returns `sign(query_der) ->

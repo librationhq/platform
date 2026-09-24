@@ -7,7 +7,11 @@ without one, or whose authority fails a TRIAL SIGN (no key; a token its own
 `ca.crt` refuses), REFUSES the boot — before `main()` opens any connection.
 Then `main()` itself, over a real database, twice on one card: unset,
 the beat folds and the boot says `anchoring unconfigured`; set, the same
-card is anchored with a token the local CA verifies. No network and no
+card is anchored with a token the local CA verifies. And AFTER a good
+boot, another authority's signer or CA swapped into the directory (door
+4460): every token is verified before it is stored, so the next beat
+stores NOTHING and says so in `errors["chain"]`, and once the files are
+restored the following beat anchors the same card. No network and no
 real authority is touched — which one is trusted is his configuration
 (`proof/TSA_CHARTER.md`), never a test's.
 """
@@ -30,7 +34,8 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
-    checkpoint_digest, make_query, verify_token)
+    checkpoint_digest, local_tsa_signer, make_query, verify_reply,
+    verify_token)
 from packages.spine.tests import db_util  # noqa: E402
 # The CA ceremony IMPORTED, never re-typed — `test_console_ledger.py` says
 # why: a drifted copy would be a test-local CA proving a test-local claim.
@@ -46,6 +51,26 @@ def _local_tsa(cls):
     cls.addClassCleanup(shutil.rmtree, d, ignore_errors=True)
     _generate_local_tsa(d)
     return d
+
+
+def _campus(conn, tenant, slug, name):
+    """A fictional campus with ONE card and ONE staged event on it — what
+    the next beat folds, and then has to anchor."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+            "synthetic) VALUES (%s,%s,%s,true)", (tenant, slug, name))
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                    (tenant,))
+        cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                    "(%s,'triaged') RETURNING card_id", (tenant,))
+        card = str(cur.fetchone()[0])
+        cur.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, "
+            "literal, payload) VALUES (%s,%s,"
+            "'understand.pipeline_completed',%s)",
+            (tenant, card, '{"degraded": false, "_actor": '
+             '{"type": "ai_run", "ref": "understand.pipeline"}}'))
 
 
 class AssembleSigner(unittest.TestCase):
@@ -85,10 +110,18 @@ class AssembleSigner(unittest.TestCase):
     def test_a_NAMED_directory_without_tsa_cnf_REFUSES_the_boot(self):
         empty = tempfile.mkdtemp(prefix="libration-seams-empty-")
         self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
-        for named in (empty, os.path.join(empty, "absent")):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(empty)
+        absent = os.path.join(empty, "absent")
+        resolved = os.path.abspath("absent")  # from inside `empty`
+        # AS SPELLED — and a relative spelling also says where it resolved
+        # (door 4460 A5); an absolute one has nothing to add.
+        for named, said in ((empty, repr(empty)), (absent, repr(absent)),
+                            ("absent", f"'absent' ({resolved})")):
             with self.assertRaises(SystemExit, msg=named) as refused:
                 worker.assemble_signer({VAR: named})
-            self.assertIn("tsa.cnf", str(refused.exception))
+            self.assertIn(f"names {said}, which holds no tsa.cnf",
+                          str(refused.exception))
 
     def test_a_NAMED_authority_that_CANNOT_SIGN_REFUSES_the_boot(self):
         # The control: the good directory still assembles.
@@ -99,12 +132,22 @@ class AssembleSigner(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         keyless = os.path.join(root, "keyless")
         foreign = os.path.join(root, "foreign")
-        for d in (keyless, foreign):
+        caless = os.path.join(root, "caless")
+        for d in (keyless, foreign, caless):
             shutil.copytree(self.tsa_dir, d)
         os.remove(os.path.join(keyless, "tsa.key"))  # openssl cannot sign
         shutil.copy(os.path.join(self.other_tsa, "ca.crt"), foreign)
+        # A `tsa.cnf` that embeds no CA signs without one — and then there
+        # is nothing to verify against, said as such (door 4460 A5).
+        cnf = os.path.join(caless, "tsa.cnf")
+        with open(cnf) as f:
+            kept = [ln for ln in f if not ln.startswith("certs=")]
+        with open(cnf, "w") as f:
+            f.writelines(kept)
+        os.remove(os.path.join(caless, "ca.crt"))
         for named, failure in ((keyless, "CalledProcessError"),
-                               (foreign, "ca.crt refused the token")):
+                               (foreign, "ca.crt refused the token"),
+                               (caless, "has no ca.crt")):
             with self.assertRaises(SystemExit, msg=named) as refused:
                 worker.assemble_signer({VAR: named})
             self.assertIn(named, str(refused.exception))
@@ -122,8 +165,21 @@ class AssembleSigner(unittest.TestCase):
                 "SPINE_TENANT_ID": TENANT, VAR: empty}), \
                 mock.patch.object(worker, "_install_signal_handlers"), \
                 mock.patch.object(worker, "_connect", side_effect=tripwire), \
-                self.assertRaises(SystemExit):
+                self.assertRaises(SystemExit) as refused:
             worker.main(["--once"])
+        # PINNED (door 4460 A4): argparse's own SystemExit would satisfy a
+        # bare `assertRaises` — the exit must be the authority's refusal.
+        self.assertIn("holds no tsa.cnf", str(refused.exception))
+
+    def test_a_REPLY_verifies_against_ITS_OWN_query_only(self):
+        # `-queryfile` binds the nonce, which a digest alone cannot: the
+        # same digest asked twice is two questions.
+        digest = hashlib.sha256(b"a fictional campus checkpoint").digest()
+        asked, again = make_query(digest), make_query(digest)
+        reply = local_tsa_signer(self.tsa_dir)(asked)
+        ca = os.path.join(self.tsa_dir, "ca.crt")
+        self.assertTrue(verify_reply(asked, reply, ca))
+        self.assertFalse(verify_reply(again, reply, ca))
 
 
 class ProcessEntryAnchors(unittest.TestCase):
@@ -131,24 +187,10 @@ class ProcessEntryAnchors(unittest.TestCase):
     def setUpClass(cls):
         db_util.start_db()
         cls.tsa_dir = _local_tsa(cls)
+        cls.other_tsa = _local_tsa(cls)  # another authority, for the swaps
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.conn.close)
-        with cls.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
-                "synthetic) VALUES (%s,'worker-seams','Worker Seams College',"
-                "true)", (TENANT,))
-            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
-                        (TENANT,))
-            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (TENANT,))
-            card = str(cur.fetchone()[0])
-            cur.execute(
-                "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s,%s,"
-                "'understand.pipeline_completed',%s)",
-                (TENANT, card, '{"degraded": false, "_actor": '
-                 '{"type": "ai_run", "ref": "understand.pipeline"}}'))
+        _campus(cls.conn, TENANT, "worker-seams", "Worker Seams College")
 
     def _main(self, env):
         """`python3 -m packages.spine.worker --once`, in-process: what the
@@ -200,6 +242,61 @@ class ProcessEntryAnchors(unittest.TestCase):
                 base64.b64decode(token),
                 checkpoint_digest(bytes(root), seq_from, seq_to),
                 os.path.join(self.tsa_dir, "ca.crt")))
+
+    def _swapped_after_boot(self, tenant, slug, swapped):
+        """A GOOD boot, then `swapped` replaced by ANOTHER authority's (door
+        4460): the next beat stores NO checkpoint and says so in
+        `errors["chain"]`; restored, the following beat anchors the card."""
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        _campus(conn, tenant, slug, "Worker Seams Swap College")
+        tsa = os.path.join(tempfile.mkdtemp(prefix="libration-seams-swap-"),
+                           "tsa")
+        self.addCleanup(shutil.rmtree, os.path.dirname(tsa),
+                        ignore_errors=True)
+        shutil.copytree(self.tsa_dir, tsa)
+        sign, reason = worker.assemble_signer({VAR: tsa})  # the good boot
+        self.assertIsNone(reason)
+
+        def stored():
+            with conn.cursor() as cur:
+                cur.execute("SELECT root_hash, seq_from, seq_to, tsa1_ref "
+                            "FROM spine.checkpoints WHERE tenant_id = %s",
+                            (tenant,))
+                return cur.fetchall()
+
+        for name in swapped:
+            shutil.copy(os.path.join(self.other_tsa, name), tsa)
+        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        self.assertEqual(out["errors"], {
+            "chain": "ValueError: the authority's ca.crt refused the token"})
+        # `_seal` is untouched and raised, so `beat` carries no `chain`
+        # report at all — no count claims an anchor that is not there.
+        self.assertNotIn("chain", out)
+        self.assertEqual(stored(), [])
+        for name in swapped:  # restored: the same card, the next beat
+            shutil.copy(os.path.join(self.tsa_dir, name), tsa)
+        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["chain"]["anchoring"], "on")
+        # Nothing new was folded: the card was RETRIED, not re-triggered.
+        self.assertEqual(out["chain"]["sealed"], 0)
+        self.assertEqual(out["chain"]["anchored"], 1)
+        rows = stored()
+        self.assertEqual(len(rows), 1)
+        root, seq_from, seq_to, token = rows[0]
+        self.assertTrue(verify_token(
+            base64.b64decode(token),
+            checkpoint_digest(bytes(root), seq_from, seq_to),
+            os.path.join(tsa, "ca.crt")))
+
+    def test_ANOTHER_signer_after_boot_stores_NOTHING_until_restored(self):
+        self._swapped_after_boot("00000000-0000-4000-8000-0000000000a6",
+                                 "worker-seams-signer", ("tsa.crt", "tsa.key"))
+
+    def test_ANOTHER_ca_after_boot_stores_NOTHING_until_restored(self):
+        self._swapped_after_boot("00000000-0000-4000-8000-0000000000a7",
+                                 "worker-seams-ca", ("ca.crt",))
 
 
 if __name__ == "__main__":
