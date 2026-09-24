@@ -2636,7 +2636,8 @@ class LivingLoop(unittest.TestCase):
         task"*; X-11 makes the word a proof-gated commit.
 
         D-7's walk takes a card to `resolved`. Harm is found after it
-        closed: a named human reopens it and names one harmed resident. The
+        closed: a named human names one harmed resident on the resolved card
+        and then reopens it — canon's own order (door 4525 B3). The
         beat WITH its pinned authority does not return it (nothing
         confessed). The confession is authorized and flies — and the
         resident's carrier REFUSES the number, so the last inch opens. A
@@ -2697,14 +2698,11 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(self._tuple_of(card),
                          ("resolved", "verified_resolved", "protect_complete"))
 
-        # ── HARM FOUND AFTER THE CARD CLOSED: a named human reopens it and
-        # names the resident our guidance harmed.
+        # ── HARM FOUND AFTER THE CARD CLOSED — canon's own order (ARCHITECTURE
+        # .md:1442, door 4525 B3): a named human seals the correction on the
+        # RESOLVED card, naming the resident our guidance harmed, and THEN
+        # reopens it. The correction that caused the reopen must hold it.
         self._sign_in()
-        reopened = self.client.post(
-            f"/api/console/cards/{card}/reopen",
-            json={"reason": "the notice sent residents to the dark stair"})
-        self.assertEqual(reopened.status_code, 200, reopened.text)
-        self.assertEqual(reopened.json()["prior_terminal"], "resolved")
         first = self.client.post(
             f"/api/console/cards/{card}/corrections",
             json={"reason": "the notice named the west stair, which was "
@@ -2713,6 +2711,11 @@ class LivingLoop(unittest.TestCase):
                   "corrects_notice_id": notice,
                   "harmed_recipients": [OKAFOR]})
         self.assertEqual(first.status_code, 200, first.text)
+        reopened = self.client.post(
+            f"/api/console/cards/{card}/reopen",
+            json={"reason": "the notice sent residents to the dark stair"})
+        self.assertEqual(reopened.status_code, 200, reopened.text)
+        self.assertEqual(reopened.json()["prior_terminal"], "resolved")
 
         # ── F1a · UNSENT. Every slot ended at the terminal and nothing is
         # in flight, so the statespec's own guard already holds — and the
@@ -2806,8 +2809,8 @@ class LivingLoop(unittest.TestCase):
         events = self._skeptic(card, ca_path)
         this_card = [e for e in events if e["card_id"] == card]
         rest = [e["literal"] for e in this_card]
-        for literal in ("card.proof_finalized", "card.reopened",
-                        "correction.issued", "notice.approved",
+        for literal in ("card.proof_finalized", "correction.issued",
+                        "card.reopened", "notice.approved",
                         "notice.dispatched", "restore_reach.opened",
                         "notice.resolved", "correction.issued",
                         "restore_reach.resolved", "notice.approved",
