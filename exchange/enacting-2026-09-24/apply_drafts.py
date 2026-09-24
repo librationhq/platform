@@ -177,7 +177,7 @@ recorded in `exchange/RULINGS_2026-09-24.md`, bear on the addendum above as foll
 ## THE 2026-09-24 ENTRIES AGAINST THIS FILE
 
 Given in session on 2026-09-24 and recorded verbatim, question, options and selection, in
-`exchange/RULINGS_2026-09-24.md` (rulings 63–93; each RULED, except 91, which he gave in his
+`exchange/RULINGS_2026-09-24.md` (rulings 63–97; each RULED, except 91, which he gave in his
 own words). The entries below say what each changes in THIS file and nothing else; the record
 is there.
 
@@ -194,7 +194,9 @@ does any weaken or gain a bypass?", answers NO in writing; the change is entered
 append-only `exchange/CHECKER_CHANGES.md` (what changed, why, the doors, the revert
 command); a revert path exists; and he is told in the digest. The five §22 blocks, the
 Card, `1_Vision.md`, `CAMPAIGN_CONTRACT.md`'s manifest, `evals/check_pins.py`, branch
-protection and every sealed file stay his.
+protection and every sealed file stay his — read with 95 below, which narrows the pin constants
+`VISION_SHA256` and `CONTRACT_SHA256` to the hand's mechanical re-seat when his selection enacts
+a text he ratified by digest.
 
 **66 · ENACTMENT — RULED 2026-09-24; amends §AMENDMENT above.**
 
@@ -228,6 +230,27 @@ log entry; the CI door is advisory; the build hand merges on green. An instrumen
 needs the same and one more door charged only with the bypass question, its register entry,
 a revert path and his digest. Maker ≠ checker by agent is unchanged; the sealed set, branch
 protection, the freeze and the stamp stay his (20).
+
+**94 · THE ADDENDA'S SHAPE — RULED 2026-09-24.** The two addenda answer 30 bound by digest
+are enacted verbatim, with 67's one substitution and dated READ WITH notes that change no
+approved word.
+
+**95 · SR-12 — RULED 2026-09-24; extends 66's second step, narrows 64.** A text he ratified by
+digest in session is enacted by the hand's commit carrying the bytes verbatim, the session
+reference and a dated READ WITH note, reviewed by one independent door, the pin constants
+the enactment moves (`VISION_SHA256`, `CONTRACT_SHA256`, `VISION_SHA_PREFIX`, the seven
+Vision pin sites) re-seated by the same script his own commit uses. Not covered:
+`1_Vision.md`, the Card, the five §22 blocks and their seal, `FLOORS_SHA256` and any narrowing
+of a floor.
+
+**96 · FLOORS LAW 4 FOR PHASE 1 — RULED 2026-09-24.** His amendment under floors law 7,
+enacted by his own hand (act 11): the timed and load floors run on the pinned small box for
+Phase 1 and again on production-shaped staging at Phase 2's exit; no floor number changes.
+
+**97 · THE SES SANDBOX GRANT — RULED 2026-09-24; a bounded grant under 20.** One fictional
+send per rehearsal to his own verified recipient, SES in its sandbox, the key in his `.env`
+read by the application process only, each row disclosed in the export as a real wire; on
+his word "the SES domain is verified" (85).
 
 **Also RULED that day, recorded there and not repeated here:** 65 (one accountable hand per
 repository at a time), 69–86, 90, 92 and 93 — readings of the floors, the plan, the clocks,

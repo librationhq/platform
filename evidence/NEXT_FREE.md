@@ -28,3 +28,55 @@ driver; this one now has both.
 **Spent 2026-09-24 04:40 IST by the same session, appended:** **4421** (the source12 worker-run outcome audit) · **4422** (the Journey-2 organ-and-arm maker, branch `claude/j2-organ-arm-4422`, container `spine-j2-4422`) · **4423** (the acceptance-map investigator) · **4424** (the instrument maker: D10 v3 and the scanner cure, branch `claude/instruments-2026-09-24`, container `spine-inst-4424`) · **4425** (the door on the records landing). **Next free id for a new agent here: 4426.**
 
 **Spent 2026-09-24 by the same session, appended:** **4426** (J2 door), **4427** (item-1 maker), **4428** (item-1 door), **4429** (J2 follow-up maker), **4430**/**4431** (scanner doors: ordinary/bypass), **4432** (G-1 + D10 maker), **4433** (act-10 preparer), **4434** (sweep 1 — AND, by a door's own dispatch, an item-1 follow-up maker that took the same id; recorded in the docket), **4435** (sweep 2), **4436**/**4437** (G-1 + D10 doors), **4438** (scanner follow-up maker), **4439** (item-1 follow-up door), **4440**/**4441** (package preparers). **Next free id for a new agent here: 4442.**
+
+**Spent 2026-09-24 09:5x IST by the same session, appended:** **4442** (the door on the second records landing) · **4443** (maker: U11c, F-008 typed close cause + console close) · **4444** (maker: U11d, the protect track completes) · **4445** (maker: N2, both fake wires through the worker) · **4446** (maker: U2/U2b/U2c onto main). **Next free id for a new agent here: 4447.**
+
+**Spent 2026-09-24 10:0x IST by the same session, appended:** **4447** (door: U2/U2b/U2c on main) · **4448** (door: N2, both fake wires). **Next free id for a new agent here: 4449.**
+
+**Spent 2026-09-24 10:2x IST by the same session, appended:** **4449** (door: U11c typed close cause). **Next free id for a new agent here: 4450.**
+
+**Spent 2026-09-24 10:4x IST by the same session, appended:** **4450** (door: U11d protect track). **Next free id for a new agent here: 4451.**
+
+**Spent 2026-09-24 10:5x IST by the same session, appended:** **4451** (maker: N1 local test-TSA signer in the process entry) · **4452** (maker: N2b the export discloses the wire). **Next free id for a new agent here: 4453.**
+
+**Spent 2026-09-24 11:0x IST by the same session, appended:** **4453** (maker: U2e the SMS inbound webhook's text boundary). **Next free id for a new agent here: 4454.**
+
+**Spent 2026-09-24 11:2x IST by the same session, appended:** **4454** (door: N1 local test-TSA signer). **Next free id for a new agent here: 4455.**
+
+**Spent 2026-09-24 11:3x IST by the same session, appended:** **4455** (door: U2e SMS webhook text boundary). **Next free id for a new agent here: 4456.**
+
+*Correction (10:5x IST, by the clock): the time labels written above as "10:5x", "11:0x", "11:2x" and "11:3x" ran ahead of the clock — every entry from 4451 through 4455 was appended between 10:25 and 10:53 IST. The order is right; the labels are not. (Second occurrence today of the same slip; the hand now reads the clock before writing a label.)*
+
+**Spent 2026-09-24 11:03 IST by the same session, appended:** **4456** (maker: U11f the protect track's remaining laws). **Next free id for a new agent here: 4457.**
+
+**Spent 2026-09-24 11:05 IST by the same session, appended:** **4457** (door: N2b the export discloses the wire). **Next free id for a new agent here: 4458.**
+
+**Spent 2026-09-24 11:08 IST by the same session, appended:** **4458** (maker: N1b the signer seam's polish — trial sign at boot, the cure at the root, honest witnesses). **Next free id for a new agent here: 4459.**
+
+**Spent 2026-09-24 11:20 IST by the same session, appended:** **4459** (maker: U2f the validation handler at the root — no echo on any route, the email events route, route-object matching, OpenAPI responses). **Next free id for a new agent here: 4460.**
+
+**Spent 2026-09-24 11:23 IST by the same session, appended:** **4460** (door: N1b the signer seam polish). **Next free id for a new agent here: 4461.**
+
+**Spent 2026-09-24 11:34 IST by the same session, appended:** **4461** (maker: N2c the wire sealed on the way in, the refusal before the fence, a blank wire refused). **Next free id for a new agent here: 4462.**
+
+**Spent 2026-09-24 11:48 IST by the same session, appended:** **4462** (maker: N1c the verifying signer wrapper, the tripwire pinned). **Next free id for a new agent here: 4463.**
+
+**Spent 2026-09-24 11:50 IST by the same session, appended:** **4463** (door: U11f the protect track's remaining laws). **Next free id for a new agent here: 4464.**
+
+**Spent 2026-09-24 12:00 IST by the same session, appended:** **4464** (door: N2c the wire on the way in). **Next free id for a new agent here: 4465.**
+
+**Spent 2026-09-24 12:08 IST by the same session, appended:** **4465** (door: N1c every stored token verified first). **Next free id for a new agent here: 4466.**
+
+**Spent 2026-09-24 12:10 IST by the same session, appended:** **4466** (door: U2f the validation handler at the root). **Next free id for a new agent here: 4467.**
+
+**Spent 2026-09-24 12:21 IST by the same session, appended:** **4467** (maker: U11e the terminal organ, D-7). **Next free id for a new agent here: 4468.**
+
+**Spent 2026-09-24 12:28 IST by the same session, appended:** **4468** (maker: U11g the off-span confession guard, the reopen performer, reassess evaluates). **Next free id for a new agent here: 4469.**
+
+**Spent 2026-09-24 12:44 IST by the same session, appended:** **4469** (maker: U2g the console text boundary — the login route's NUL, `harmed_recipients`, the unruled text fields). **Next free id for a new agent here: 4470.**
+
+**Spent 2026-09-24 13:06 IST by the same session, appended:** **4470** (door: U11e the terminal organ). **Next free id for a new agent here: 4471.**
+
+**Spent 2026-09-24 13:08 IST by the same session, appended:** **4471** (door: U11g the reopen performer and the off-span guard). **Next free id for a new agent here: 4472.**
+
+**Spent 2026-09-24 13:21 IST by the same session, appended:** **4472** (door: U2g the console text boundary). **Next free id for a new agent here: 4473.**
