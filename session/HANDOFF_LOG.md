@@ -1372,3 +1372,67 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 19:37 IST — landing L3 (re-cut of #212): the proof chain — P-1 (f0f6d09a + the cure e9a6f1b2), P-2 (b4b853c6), P-2b (a20742df), P-1b (096edf1d), P-2c (17b4a13e, f143af81); doors 4483 (REFUSED → re-check SAFE), 4494, 4501, 4504, 4506; cut from main 6a4ff229 after L4 (#212 conflicted on this log after L4 landed beside it); ruling 89's one line
 
 ## 2026-09-24 19:51 IST — landing L3b: P-2d (435a85d9) — the chartered act resolves its anchor before any egress; the stranger's CLI gates on OpenSSL 3.x and says why; the path-one refusal witnessed (door 4510 SAFE); cut from main b20f6ade after L3; ruling 89's one line
+## 2026-09-24 10:15 IST — landing #184 merged (main 95a4e2b8): instrument: the person-data register's subject is the tracked tree (SR-2(ii)); the checker-change register opens with it — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 10:46 IST — landing #185 merged (main 5ff4d941): worker: both wires through the fake seams — email_adapter beside the SMS seam (N2, ruling 71) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 11:02 IST — landing #186 merged (main 3beaedce): infra+api: the landing floor — the migration release runner (U2), the report text boundary (U2b), OIDC finite expiry (U2c) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 11:29 IST — landing #187 merged (main 016bff84): workorder, console: F-008 (A) — our own close takes a typed cause; the console close seals the session's human — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 11:41 IST — landing #188 merged (main 73e6c527): notify: the protect track moves, and protect_complete is the law over real rows (D-6, U11d) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 11:55 IST — landing #189 merged (main f808769c): worker: the local test-TSA signer in the process entry (N1; D-8) — anchoring on when SPINE_LOCAL_TSA_DIR is set, honest when not — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 12:06 IST — landing #190 merged (main 98c1fdd5): api: the SMS inbound webhook's text boundary — a NUL or lone surrogate is refused with a fixed 400, nothing echoed, nothing written (U2e;… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 12:19 IST — landing #191 merged (main 2ef3f6eb): notify: the export discloses the wire — wire and channel sealed on every move out of sending (N2b; ruling 71; door 4448 A1) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 12:42 IST — landing #192 merged (main 50e01221): worker, anchor: the local TSA seam refuses a broken authority at boot, before any connection; the relative-path cure moves to the root… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 12:55 IST — landing #193 merged (main 01c3f568): notify: the wire is sealed on the move into sending too; a seam without a visible wire is refused before the fence, nothing moved or sealed… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 13:11 IST — landing #194 merged (main dbfe2e90): protect: the track's remaining laws — discharge and every act evaluate, a completed track refuses a draft, a confession reopens it, the ack… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 13:23 IST — landing #195 merged (main 3cf43416): worker: every token the beat stores is verified against the authority first — a refused token is an error, not an anchor (N1c; door 4460… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 13:37 IST — landing #196 merged (main 3f0d8c1c): api: the validation handler cured at the root — no route echoes a refused value, the email events route refuses instead of 500, routes… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 14:09 IST — landing #197 merged (main d4f8ecca): record: the third records landing of 2026-09-24 — rulings' door notes, the docket through 13:4x IST, NEXT_FREE through 4472, the enacting… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 14:22 IST — landing #198 merged (main 8a6815b9): protect, console: a confession off the live span is refused and routed to reopen; the reopen performer and its console act; reassess… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 14:51 IST — landing #199 merged (main 1dbe9ab8): api, console: the text boundary everywhere — the login route and every console text field refuse a NUL or a surrogate value-free,… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 15:09 IST — landing #200 merged (main 99d5b0ad): record: the fourth records landing of 2026-09-24 — PR-10's dated correction (the basis is ruling 33, not SR-7; the reversal keeps the edge… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 15:24 IST — landing #201 merged (main 829dc8de): console: every refusal reader treats a list-shaped detail as no sentence — the existing fallback, never "[object Object]" (W-1; doors 4466… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 16:23 IST — landing #204 merged (main f2bdb7b7): record: the fifth records landing of 2026-09-24 — ruling 98 (the supervised exception) with its five dated notes, the docket through 16:0x… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 17:23 IST — landing #205 merged (main bd1f50a9): the founder's enactment of 2026-09-24 — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 17:39 IST — landing #206 merged (main cc207fd5): U2h: no refusal quotes a caller's word (re-cut after the enactment) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 18:57 IST — landing #210 merged (main d54b97b9): T-1: the session-tool test template stops git's maintenance daemon before its first commit (re-cut of #209) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 19:22 IST — landing #211 merged (main bd48f85c): L2: the terminal organ — U11h, U11e, U11e-b, U11e-c (third cut, on the main that carries T-1) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 19:36 IST — landing #213 merged (main 6a4ff229): L4: U2i (the count, not the refs), U11f-b (the reopen edge rides impact.assessed), U11j (a reopened card's stale drafts; the… — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 19:50 IST — landing #214 merged (main b20f6ade): L3: the proof chain — P-1, P-2, P-2b, P-1b, P-2c (re-cut of #212 on the main that carries L4) — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 20:05 IST — landing #215 merged (main 30c6f776): L3b: P-2d — the chartered act resolves its anchor before any egress; the stranger's CLI gates on OpenSSL 3.x and says why — logged late (records door 4515, A8); ruling 89's one line
+
+## 2026-09-24 06:03 IST — landing #179 merged (main b3c9bc5a): record: the founder's rulings of 2026-09-24, the seated sentences, the maps, the brief, the plan, and his enacting package — logged late (records door 4515 re-check, A1); ruling 89's one line
+
+## 2026-09-24 09:09 IST — landing #180 merged (main 1c34f687): Journey 2: the worker drafts the work order (organ 9), and a routed card nobody assigns gets its clock (the fourth stale arm) — logged late (records door 4515 re-check, A1); ruling 89's one line
+
+## 2026-09-24 09:29 IST — landing #182 merged (main c96283f3): record: rulings 92–97, the founder's list and enacting package, the 2026-09-14 records his commit cites, the sweeps, the first digest — logged late (records door 4515 re-check, A1); ruling 89's one line
+
+## 2026-09-24 09:45 IST — landing #183 merged (main d6693095): item 1 (F-010 A): the routing seal names the leaf and the run that chose it, and attestation reads the routed leaf when no ratification… — logged late (records door 4515 re-check, A1); ruling 89's one line
+
+
+## 2026-09-24 20:55 IST — note on the late entries above (records door 4515 re-check, A1): the five late lines for #210, #211, #213, #214 and #215 duplicate their on-time entries (18:41, 18:58, 19:24, 19:37, 19:51 IST); this log is append-only, so they stay and this note names them; #179, #180, #182 and #183 are logged late above; every title is cut on a word boundary with an ellipsis; the day's landings are all in this log, on time or late.
+
+## 2026-09-24 20:55 IST — the sixth records landing (fifth cut, after records door 4515's second re-check of #219): the day's rulings (63–99 with ruling 98's notes), the docket with its corrections pointing back, NEXT_FREE, the cost ledger, CHECKER_CHANGES §2, the testing doctrine (§8.1–§8.3) and its pointer package, the cured enacting package, the door-account extractor, door reports 4492, 4502 and 4497 (redacted, disclosed), the day's earlier landings logged late above; every appended file's main copy is a byte-prefix (checked by the cut script); cut from main 30c6f776; ruling 89's one line

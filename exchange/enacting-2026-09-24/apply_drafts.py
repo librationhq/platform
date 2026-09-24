@@ -74,8 +74,9 @@ CONTRACT_ADDENDUM, C_SHA = approved("contract-addendum.md")
 R1 = f"""
 ## Amendment 2 — the software buildout sequence (2026-09-24)
 
-*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24): the contract
-addendum answer 30 of 2026-09-14 approved for enactment
+*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24), executed by the
+accountable hand under his supervised exception, ruling 98, the words adopted by him: the
+contract addendum answer 30 of 2026-09-14 approved for enactment
 (`exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md`, sha256
 `{C_SHA[:8]}…`), verbatim from its heading, followed by his READ WITH note.*
 
@@ -101,8 +102,9 @@ edit("exchange/STANDING_AUTHORITY.md",
 """A hand may draft an amendment. Only a commit authored by him enacts it. Run the
 verification command against the amending commit, not this one.""",
 """A hand may draft an amendment. Until 2026-09-24 only a commit authored by him enacted
-one, and this file's first two enactments (2026-09-13 and 2026-09-24) are his commits.
-From ruling 66 of 2026-09-24: his selection in session, recorded verbatim as a RULED entry
+one, and this file's first two enactments (2026-09-13 and 2026-09-24) are his commits, the
+second executed by the accountable hand under his supervised exception, ruling 98, the
+words adopted by him. From ruling 66 of 2026-09-24: his selection in session, recorded verbatim as a RULED entry
 in that day's rulings file, plus the hand's commit carrying his words verbatim and the
 session reference, enacts a standing amendment. The covenant (`1_Vision.md`), the Card and
 the §22 blocks move only by his hand and the vault's pin ceremony. Run the verification
@@ -117,7 +119,9 @@ edit("exchange/STANDING_AUTHORITY.md",
 *Amended 2026-09-24 (ruling 66): from that date a change enacted by selection is
 authoritative when the RULED entry it cites exists in the rulings file of its date; the
 command above then names the hand, and the file is not thereby a proposal. The last
-founder-authored change is the 2026-09-24 enactment; every later change cites its ruling.*
+founder-authored change is the 2026-09-24 enactment (executed by the accountable hand under
+his supervised exception, ruling 98, the words adopted by him); every later change cites
+its ruling.*
 """)
 
 STANDING_ADDENDUM, S_SHA = approved("standing-addendum.md")
@@ -132,10 +136,11 @@ STANDING_ADDENDUM = STANDING_ADDENDUM.replace(STRUCK, IN_ITS_PLACE)
 R2_AND_RULINGS = f"""
 ---
 
-## THE RULINGS OF 2026-09-24 — THE BUILD-PHASE AMENDMENTS (enacted by the founder's commit)
+## THE RULINGS OF 2026-09-24 — THE BUILD-PHASE AMENDMENTS (enacted by the founder's commit, by the hand under ruling 98, his words adopted)
 
-*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24): R2, the standing
-addendum answer 30 of 2026-09-14 approved for enactment
+*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24), executed by the
+accountable hand under his supervised exception, ruling 98, the words adopted by him: R2,
+the standing addendum answer 30 of 2026-09-14 approved for enactment
 (`exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md`, sha256
 `{S_SHA[:8]}…`), verbatim from its heading except one sentence, which ruling 67 struck and
 replaced with ruling 13's rule; the approved text read
@@ -177,9 +182,9 @@ recorded in `exchange/RULINGS_2026-09-24.md`, bear on the addendum above as foll
 ## THE 2026-09-24 ENTRIES AGAINST THIS FILE
 
 Given in session on 2026-09-24 and recorded verbatim, question, options and selection, in
-`exchange/RULINGS_2026-09-24.md` (rulings 63–97; each RULED, except 91, which he gave in his
-own words). The entries below say what each changes in THIS file and nothing else; the record
-is there.
+`exchange/RULINGS_2026-09-24.md` (rulings 63–98; each RULED, except 91 and 98, which he gave
+in his own words). The entries below say what each changes in THIS file and nothing else; the
+record is there.
 
 **63 · THE SCANNER'S MACHINE EXCEPTION — RULED 2026-09-24; narrows 20.** The repository's
 unmodified person-data scanner, run by machine as part of the oracle, may read every
@@ -239,18 +244,24 @@ approved word.
 digest in session is enacted by the hand's commit carrying the bytes verbatim, the session
 reference and a dated READ WITH note, reviewed by one independent door, the pin constants
 the enactment moves (`VISION_SHA256`, `CONTRACT_SHA256`, `VISION_SHA_PREFIX`, the seven
-Vision pin sites) re-seated by the same script his own commit uses. Not covered:
-`1_Vision.md`, the Card, the five §22 blocks and their seal, `FLOORS_SHA256` and any narrowing
-of a floor.
+Vision pin sites) re-seated by the same script his own commit (by the hand under ruling 98,
+his words adopted) uses. Not covered: `1_Vision.md`, the Card, the five §22 blocks and their
+seal, `FLOORS_SHA256` and any narrowing of a floor.
 
 **96 · FLOORS LAW 4 FOR PHASE 1 — RULED 2026-09-24.** His amendment under floors law 7,
-enacted by his own hand (act 11): the timed and load floors run on the pinned small box for
-Phase 1 and again on production-shaped staging at Phase 2's exit; no floor number changes.
+enacted by his own hand (act 11; by the hand under ruling 98, his words adopted): the timed
+and load floors run on the pinned small box for Phase 1 and again on production-shaped
+staging at Phase 2's exit; no floor number changes.
 
 **97 · THE SES SANDBOX GRANT — RULED 2026-09-24; a bounded grant under 20.** One fictional
 send per rehearsal to his own verified recipient, SES in its sandbox, the key in his `.env`
 read by the application process only, each row disclosed in the export as a real wire; on
 his word "the SES domain is verified" (85).
+
+**98 · THE SUPERVISED ONE-TIME EXCEPTION — RULED 2026-09-24, in session by remote control;
+amends 20 and 66 for one sitting only.** The hand runs the enacting package's steps in his
+checkout under his live watch, the commit authored under his identity with the words adopted
+by him in the session; not a new default; the merge and the vault acts on his word.
 
 **Also RULED that day, recorded there and not repeated here:** 65 (one accountable hand per
 repository at a time), 69–86, 90, 92 and 93 — readings of the floors, the plan, the clocks,
@@ -260,9 +271,22 @@ the hands below, which he gave in his own words.
 append("exchange/STANDING_AUTHORITY.md", R2_AND_RULINGS)
 
 # ── 3. ARCHITECTURE.md — the 6.0 s seed (72) and lock 1's words (77) ─────────────────────
+# One anchor (main's bytes) for the seed and the sentence's two promise clauses, reconciled with
+# D-135: a 6.0 s first-progress abort cannot land a card inside 5 s; the per-card landing
+# deadline (`card_landing_seconds` = 4.5 s, derived from AC-5's 5.0 s floor) does.
 edit("ARCHITECTURE.md",
-"budget (Registry seed: 4s)** — no first token/streaming progress within it",
-"budget (Registry seed: 6.0 s — founder-ratified 2026-08-26, D-135; this line read 4 s until the founder's hand corrected it 2026-09-24, ruling 72)** — no first token/streaming progress within it")
+"""breaker (cures the ≤5s promise; first-failure bound per X-12 — the foreign
+lineage showed the FIRST hung call could ride the 30s backstop while the
+breaker was still closed):** every U-step call carries a **first-progress
+budget (Registry seed: 4s)** — no first token/streaming progress within it
+⇒ the call aborts, the card lands raw in `triage_review` inside the ≤5s
+promise, and the failure feeds the breaker; a provider health state""",
+"""breaker (the per-card landing deadline below cures the ≤5s promise; first-failure bound per X-12 — the foreign
+lineage showed the FIRST hung call could ride the 30s backstop while the
+breaker was still closed):** every U-step call carries a **first-progress
+budget (Registry seed: 6.0 s — founder-ratified 2026-08-26, D-135; this line read 4 s until the founder's hand corrected it 2026-09-24, ruling 72; by the hand under ruling 98, his words adopted)** — no first token/streaming progress within it
+⇒ the call aborts and the failure feeds the breaker; the first-progress budget bounds a single call's wait, while the per-card landing deadline (`card_landing_seconds` = 4.5 s, D-135) is what lands the card raw in `triage_review` inside the ≤5s
+promise *(reconciled 2026-09-24 with D-135, ruling 72)*; a provider health state""")
 
 edit("ARCHITECTURE.md",
 """1. *Type lock:* `dispatch()` accepts only an `ApprovalToken` constructible
@@ -272,20 +296,22 @@ edit("ARCHITECTURE.md",
    §5.7's authorization epoch before any send, and an `ApprovalToken` is
    constructible solely by `load_token` from a persisted approval row —
    unreachable states over discipline. *(Amended by the founder's hand
-   2026-09-24, ruling 77, to name the symbols the tree carries; the AS BUILT
-   note below keeps the words this replaced.)*""")
+   2026-09-24, ruling 77, to name the symbols the tree carries; by the hand
+   under ruling 98, his words adopted; the AS BUILT note below keeps the
+   words this replaced.)*""")
 
 edit("ARCHITECTURE.md",
 """   > (`dispatch.py:14-19`). Reconciling this sentence's words with the symbols
    > the tree carries is the founder's; the ratified words are untouched.""",
 """   > (`dispatch.py:14-19`). Reconciling this sentence's words with the symbols
    > the tree carries is the founder's; the ratified words are untouched.
-   > **Reconciled 2026-09-24 by the founder's hand (ruling 77):** lock 1 now
-   > names the epoch fence at `claim_for_send`/`proceed_to_wire` and
-   > `load_token` as the token's only producer. The words it replaced were:
-   > "`dispatch()` accepts only an `ApprovalToken` constructible solely from a
-   > persisted approval row — unreachable states over discipline." Locks 2 and
-   > 3 are unchanged.""")
+   > **Reconciled 2026-09-24 by the founder's hand (ruling 77; by the hand
+   > under ruling 98, his words adopted):** lock 1 now names the epoch fence
+   > at `claim_for_send`/`proceed_to_wire` and `load_token` as the token's
+   > only producer. The words it replaced were: "*Type lock:* `dispatch()`
+   > accepts only an `ApprovalToken` constructible solely from a persisted
+   > approval row — unreachable states over discipline." Locks 2 and 3 are
+   > unchanged.""")
 
 # ── 4. 3_Engineering.md — the five files (87; FORK_SECTION22_2026-09-05) — SEALED, his re-seal
 edit("3_Engineering.md",
@@ -305,7 +331,7 @@ edit("1_Vision.md",
 "Declarations: `1_Truth/decisions/2026-07-30-vision-amendment-3.md`.*",
 """Declarations: `1_Truth/decisions/2026-07-30-vision-amendment-3.md`.*
 
-*Amended 24 September 2026 — the fourth amendment: the co-keeper's seat named before it is filled, and the day plural hands become permanent fixed to the earlier of a second keeper's acceptance or the first authorization of real reports or real data. A restraint added, nothing loosened. Chosen by the founder in session (answer 36 of 14 September 2026; ruling 87 of 24 September 2026) and enacted by his own hand; declarations: `1_Truth/decisions/2026-09-24-vision-amendment-4.md`.*
+*Amended 24 September 2026 — the fourth amendment: the co-keeper's seat named before it is filled, and the day plural hands become permanent fixed to the earlier of a second keeper's acceptance or the first authorization of real reports or real data. A restraint added, nothing loosened. Chosen by the founder in session (answer 36 of 14 September 2026; ruling 87 of 24 September 2026) and enacted by his own hand, executed by the accountable hand under his supervised one-time exception (ruling 98 of 24 September 2026), the words adopted by him; declarations (placed by his hand after this lands): `1_Truth/decisions/2026-09-24-vision-amendment-4.md`.*
 """)
 
 # ── 6. exchange/MERGED_FLOORS_PROPOSAL.md — law 4 for Phase 1 (ruling 96), by his amendment under law 7
@@ -322,10 +348,11 @@ append(FLOORS, """
 ## Amendment — 2026-09-24 (floors law 7; ruling 96)
 
 *Recorded by the founder under law 7 above and enacted by his own hand in
-his commit of 2026-09-24 (ruling 96, `exchange/RULINGS_2026-09-24.md`).
-Law 4's words above stand unedited; from this date law 4 reads with this
-amendment and with the words AC-12's merged floor already carries:
-"the pinned small box".*
+his commit of 2026-09-24 (ruling 96, `exchange/RULINGS_2026-09-24.md`),
+executed by the accountable hand under his supervised exception, ruling 98,
+the words adopted by him. Law 4's words above stand unedited; from this
+date law 4 reads with this amendment and with the words AC-12's merged
+floor already carries: "the pinned small box".*
 
 **Law 4, for Phase 1.** For Phase 1, the timed and load floors — AC-5,
 AC-12's throughput and freshness legs, and AC-15's restore leg — run on

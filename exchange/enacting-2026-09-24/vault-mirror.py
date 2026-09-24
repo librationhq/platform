@@ -6,12 +6,12 @@ mirror is one guarded command instead of five hand edits. It is ATOMIC: every ch
 every new byte sequence is computed first, and only when all of them pass does it write —
 three files, bytes for bytes, in one pass. It commits nothing.
 
-**Read this before running it.** The vault's own tooling may auto-commit and push its working
-tree within minutes of a change (the hand's memory of the Docs repository says so; it read
-no vault path to confirm). If that is so, what this script writes is published as soon as
-it is written. So: run it only when you are ready for those three edits to stand, read
-`git diff -- 1_Truth` at once, and write the declaration yourself (this script does not
-place the hand's draft; it prints where the declaration goes).
+**Read this before running it.** Measured 2026-09-24 18:1x IST under ruling 98's fifteenth note:
+the vault's only automation is `1_Truth/hooks/stall-check.sh` (a launchd job every six hours that
+reads the platform's last commit time) and the pre-commit hook that runs `verify-pins.sh`; nothing
+commits or pushes on a write. What this script writes stays in the working tree until a commit,
+and is reversible with `git checkout -- 1_Truth/`. The declaration is the founder's own words;
+this script only prints where it goes.
 
     python3 vault-mirror.py <platform checkout at the MERGED main> [--vault=<vault git root>]
 
@@ -82,14 +82,15 @@ old_row = ("pinned sha256 `" + OLD_VISION + "` (whole file, post-Amendment-3 tex
            "Amendment 3 — prior pins `8bf3546d…` A2 2026-07-29 · `8dff0fc1…` A1 2026-07-08)").encode("utf-8")
 if eng_bytes.count(old_row) != 1: die(f"the covenant pin row anchor occurs {eng_bytes.count(old_row)}× in the master 3_Engineering.md (expected 1)")
 new_row = ("pinned sha256 `" + NEW_VISION + "` (whole file, post-Amendment-4 text; re-pinned 2026-09-24 at Vision "
-           "Amendment 4, the co-keeper's seat — prior pins `" + OLD_VISION[:8] + "…` A3 2026-07-30 · `8bf3546d…` A2 2026-07-29 · "
+           "Amendment 4, the co-keeper's seat, by the accountable hand under the founder's supervised exception, ruling 98 of "
+           "2026-09-24 — his ruling, the hand's keystrokes — prior pins `" + OLD_VISION[:8] + "…` A3 2026-07-30 · `8bf3546d…` A2 2026-07-29 · "
            "`8dff0fc1…` A1 2026-07-08)").encode("utf-8")
 new_eng_bytes = eng_bytes.replace(old_row, new_row)
 
 hook_bytes = paths["hook"].read_bytes()
 old_c = ('VISION_SHA="' + OLD_VISION + '"  # post-Amendment-3 (priors: 8bf3546d… A2 · 8dff0fc1… A1)').encode("utf-8")
 if hook_bytes.count(old_c) != 1: die(f"verify-pins.sh VISION_SHA anchor occurs {hook_bytes.count(old_c)}× (expected 1)")
-new_hook_bytes = hook_bytes.replace(old_c, ('VISION_SHA="' + NEW_VISION + '"  # post-Amendment-4 (priors: 19c6fc0a… A3 · 8bf3546d… A2 · 8dff0fc1… A1)').encode("utf-8"))
+new_hook_bytes = hook_bytes.replace(old_c, ('VISION_SHA="' + NEW_VISION + '"  # post-Amendment-4 (priors: 19c6fc0a… A3 · 8bf3546d… A2 · 8dff0fc1… A1); re-seated by the hand under ruling 98, his ruling').encode("utf-8"))
 
 # ── the three writes, bytes for bytes, only now ────────────────────────────────────────
 paths["vis"].write_bytes(plat_vis_bytes)

@@ -28,7 +28,9 @@ has accepted; every path forward narrows that authority; none widens it.
 
 **Authority.** Answer 36 of 14 September 2026 (the seat and the trigger chosen in session);
 ruling 87 of 24 September 2026 (enact in the founder's commit of that day). Enacted by the
-founder's own commit on the platform: `<commit sha>`; `VISION_SHA256` re-seated in the same
-act to `<value>`; the vault's pin ceremony run after: `<verify-pins.sh output line>`.
+founder's own commit on the platform, executed by the accountable hand under his supervised
+one-time exception (ruling 98 of 24 September 2026), the words adopted by him:
+`<commit sha>`; `VISION_SHA256` re-seated in the same act to `<value>`; the vault's pin
+ceremony run after: `<verify-pins.sh output line>`.
 
 **Witness.** Attested by the witness office at its run of `<date>`: `<report path and sha>`.

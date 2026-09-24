@@ -11,3 +11,14 @@
 - **Disclosed narrowing:** untracked and ignored files are out of scope by the ruling's definition; the deterministic checker's check 5 (every added line of a pull request) is the second net; the required CI check on a fresh checkout is the third.
 - **Revert:** `git revert` of the landed commits, newest first; restores the disk walk. A landing's shas do not exist before its rebase merge, so the maker-branch shas above are the ones this entry can name; the landed shas are recorded in the 2026-09-25 digest and in the next entry that cites them.
 - **Digest:** 2026-09-25 09:00 IST.
+
+## 2 · 2026-09-24 — the founder's enacting commit moved three instruments (recorded here for completeness; his act, not a hand landing — door 4492 A12, door 4502 A12)
+
+- **What changed (his act 10, ruling 93, in his enacting commit `bd1f50a9` on `main`, merged 11:53:24Z from pull request 205 under ruling 98):** `.github/workflows/ai-code-gates.yml` — the six oracle shards gain the locked Node 22 / `npm ci` toolchain (`actions/setup-node@v4`, `npm ci` in `web/`) that the web-tests job already used, for the D10 copy guard's TypeScript extractor; `evals/check_pins.py` — `CANON_SECTION22_SHA256` `631793ab…` → `ae2e290f…` (the workflow block `8212386c…` → `694d3454…`; the other four blocks and the Card unchanged), and the three pin constants re-seated (`VISION_SHA256` `512407f8…`, `CONTRACT_SHA256` `58bcff0f…`, `FLOORS_SHA256` `a8212374…`); `tools/session.py` — `VISION_SHA_PREFIX` `512407f882187748`.
+- **Why:** rulings 70, 92 and 93 (the §22 workflow re-seal prepared 2026-09-14 and read by two doors); rulings 66, 87 and 96 (the amended covenant, contract and floors re-pinned in the same act).
+- **The doors:** door 4492 (Opus 5.5) on the first making `263fca86` and door 4502 (Opus 5.5) on the re-made `03c90be2`, each under the E17.1 charter, each answering the bypass question (rulings 64 and 89) **NO** — `evidence/doors/founder-enactment-2026-09-24/DOOR-4492.md`, `DOOR-4502.md`; the CI records door APPROVED ("RECORDS SAFE") on pull request 205.
+- **Disclosed widening (door 4492 A9 / door 4502 A10):** every oracle shard now runs `npm ci` for `web/`; at these bytes no lifecycle script runs on Linux; `npm ci --ignore-scripts` and SHA-pinned actions are recommended for his next §22 act.
+- **Revert:** his act — `git revert bd1f50a9` reverts sealed files (ruling 20), so the hand does not run it.
+- **Digest:** 2026-09-25 09:00 IST.
+
+*Note, same day: unit T-1 (`51ebe7dd`, door 4500 SAFE) changes a test fixture (`packages/spine/tests/test_session_tool.py`'s template repository gains `maintenance.auto false` and `gc.auto 0` before its commit) and is NOT entered as a checker change: no check's teeth move, the fixture's git configuration reaches only the throwaway template, and door 4500 drove the root cause. If the CI door reads it otherwise, it says so on its landing.*
