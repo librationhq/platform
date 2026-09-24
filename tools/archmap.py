@@ -9,8 +9,11 @@ differs, so the map cannot go stale without the suite going red.
     python3 tools/archmap.py > ARCHITECTURE_MAP.md    # regenerate
     python3 tools/archmap.py --check                  # exit 1 + first differing line
 
-**WHAT IT READS.** Only `WALK`: `packages/spine/` and `db/migrations/`. Every
-file read goes through `_read`, which refuses anything else. Source is read by
+**WHAT IT READS.** Only `WALK`: `packages/spine/` and `db/migrations/` (the
+two docstrings §8 quotes lie inside it), plus `ARCHITECTURE_MAP.md` itself for
+`--check`. `_read` is the ONLY door for a read: it resolves the path first, so a
+`..` spelling or a symlink that leaves the walk is refused before anything is
+opened, and `test_archmap` holds by `ast` that no other read exists. Source is read by
 `ast`, NEVER by import: `api/app.py` imports psycopg and FastAPI and mounts the
 console build only when one exists on disk, so importing it would make the map
 depend on the machine. The one import is the state-model explorer
@@ -20,7 +23,13 @@ under a second at its default bounds, so its counts are measured, never copied.
 **WHAT IT PRINTS.** Symbols, names and counts: never a row of data, an
 environment value, an absolute path, a commit or a clock. Everything is sorted
 or in the source's own order, so the same tree gives the same bytes on every
-machine.
+machine. A route, prefix, mount or organ shape it does not read is never
+dropped: it is listed under `## Could not read` by file:line and kind.
+
+**WHAT IT REFUSES.** A read outside the walk, or a missing anchor (`beat()`,
+the worker's seam section, `proof/verify.py`), raises `Refused`: an ordinary
+`Exception`, so inside a test it fails that module and nothing else; `main()`
+maps it to exit 2.
 """
 from __future__ import annotations
 
@@ -30,7 +39,8 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+_HOME = Path(__file__).resolve().parents[1]
+ROOT = _HOME  # the tree mapped; a witness points it at a planted tree
 WALK = ("packages/spine", "db/migrations")
 SPINE, TESTS, MIGRATIONS = "packages/spine", "packages/spine/tests", "db/migrations"
 MAP = "ARCHITECTURE_MAP.md"
@@ -48,15 +58,36 @@ LAWS = (("CREATE POLICY", r"\bCREATE\s+POLICY\b"),
         ("FORCE ROW LEVEL SECURITY", r"\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b"),
         ("GRANT", r"\bGRANT\b"))
 _VERBS = ("get", "post", "put", "patch", "delete", "head", "options")
-_UNREAD_ROUTES = ("api_route", "route", "websocket", "websocket_route",
-                  "add_api_route", "add_route", "add_websocket_route")
+#: Route registrations this map does not read — listed, never dropped.
+_UNREAD_DECORATORS = ("api_route", "route", "websocket", "websocket_route")
+_UNREAD_CALLS = ("add_api_route", "add_route", "add_websocket_route")
 _SEAM_HEADING = "## WHAT THIS PROCESS MAY NOT INVENT"
 
 
+class Refused(Exception):
+    """The generator will not read this path, or cannot find what it maps."""
+
+
 def _read(rel: str) -> str:
-    if not rel.startswith(tuple(w + "/" for w in WALK)) or _WALLED.search(rel):
-        raise PermissionError(f"archmap walks only {WALK}; refused {rel}")
-    return (ROOT / rel).read_text(encoding="utf-8")
+    """THE ONE DOOR FOR A READ. Resolves first — `..` and symlinks included —
+    and refuses anything outside `WALK` (or `MAP` itself, exactly), or walled
+    by its spelling or by where it resolves, BEFORE anything is opened."""
+    real = (ROOT / rel).resolve()
+    ok = (real == ROOT / MAP if rel == MAP
+          else any(real.is_relative_to(ROOT / w) for w in WALK))
+    if not ok or _WALLED.search(rel) or _WALLED.search(
+            real.relative_to(ROOT).as_posix()):
+        raise Refused(f"reads only {WALK} (and {MAP} for --check); "
+                      f"refused {rel}")
+    if not real.is_file():
+        raise Refused(f"{rel} is missing")
+    return real.read_text(encoding="utf-8")
+
+
+def _tree(trees: dict, rel: str) -> ast.Module:
+    if rel not in trees:
+        raise Refused(f"{rel} is missing")
+    return trees[rel]
 
 
 def _rel(p: Path) -> str:
@@ -147,8 +178,8 @@ def migrations() -> list[str]:
 
 # ── 3 · the state model ──────────────────────────────────────────────────────
 def state_model() -> list[str]:
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
+    if str(_HOME) not in sys.path:
+        sys.path.insert(0, str(_HOME))
     from packages.spine.statespec import explore as ex, model
     r = ex.explore()
     axes = sorted((k, v) for k, v in vars(model).items()
@@ -179,45 +210,77 @@ def state_model() -> list[str]:
 
 
 # ── 4 · the routes ───────────────────────────────────────────────────────────
-def routes(trees: dict) -> list[str]:
+def _literal(node) -> str | None:
+    return node.value if isinstance(node, ast.Constant) and isinstance(
+        node.value, str) else None
+
+
+def routes(trees: dict, unread: list) -> list[str]:
     rows, mounts = [], []
     for rel in trees:
-        tree, prefix = trees[rel], {}
-        for n in tree.body:  # NAME = APIRouter(prefix="…") / FastAPI(…)
-            if (isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
-                    and getattr(n.value.func, "id", "") in ("APIRouter", "FastAPI")):
-                kw = {k.arg: k.value for k in n.value.keywords}
-                for t in n.targets:
-                    prefix[getattr(t, "id", "")] = getattr(kw.get("prefix"), "value", "")
+        tree, prefix, blind = trees[rel], {}, set()
+        for n in tree.body:  # NAME[: T] = APIRouter(prefix="…") / FastAPI(…)
+            v = getattr(n, "value", None)
+            if (isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(v, ast.Call)
+                    and (getattr(v.func, "id", None) or getattr(v.func, "attr", ""))
+                    in ("APIRouter", "FastAPI")):
+                kw = {k.arg: k.value for k in v.keywords}
+                names = [getattr(t, "id", "") for t in
+                         (n.targets if isinstance(n, ast.Assign) else [n.target])]
+                if "prefix" in kw and _literal(kw["prefix"]) is None:
+                    unread.append((rel, n.lineno, "a router's `prefix=` that is "
+                                                  "not a literal"))
+                    blind.update(names)
+                for name in names:
+                    prefix[name] = _literal(kw.get("prefix")) or ""
 
         def visit(node, inside: str | None) -> None:
             for c in ast.iter_child_nodes(node):
                 if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute):
                     attr = c.func.attr
-                    if attr in _UNREAD_ROUTES or (
-                            attr == "include_router"
-                            and any(k.arg == "prefix" for k in c.keywords)):
-                        raise SystemExit(f"archmap: {rel}:{c.lineno} registers "
-                                         f"a route by `{attr}`, a shape this "
-                                         "map cannot read; teach routes() first")
-                    if attr == "mount" and c.args:
-                        at = getattr(c.args[0], "value", None) or ast.unparse(c.args[0])
-                        mounts.append(f"- `{at}` — `{rel.removeprefix(SPINE + '/')}`"
-                                      + (f" (inside `{inside}`)" if inside else ""))
+                    if attr in _UNREAD_CALLS:
+                        unread.append((rel, c.lineno, f"a route registered by `{attr}`"))
+                    elif attr == "include_router" and any(
+                            k.arg == "prefix" for k in c.keywords):
+                        unread.append((rel, c.lineno, "an `include_router` with a "
+                                                      "`prefix=`"))
+                    elif attr == "mount":
+                        at = _literal(c.args[0]) if c.args else None
+                        if at is None:
+                            unread.append((rel, c.lineno, "a mount whose path is "
+                                                          "not a literal"))
+                        else:
+                            mounts.append(f"- `{at}` — `{rel.removeprefix(SPINE + '/')}`"
+                                          + (f" (inside `{inside}`)" if inside else ""))
                 if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     for d in c.decorator_list:
-                        if (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
-                                and d.func.attr in _VERBS
-                                and isinstance(d.func.value, ast.Name)):
-                            recv = d.func.value.id
-                            path = getattr(d.args[0], "value", None) if d.args else None
-                            if not isinstance(path, str):
-                                raise SystemExit(f"archmap: {rel}:{d.lineno} "
-                                                 "route path is not a literal")
+                        if not (isinstance(d, ast.Call)
+                                and isinstance(d.func, ast.Attribute)):
+                            continue
+                        verb = d.func.attr
+                        if verb in _UNREAD_DECORATORS:
+                            unread.append((rel, d.lineno,
+                                           f"a route registered by `{verb}`"))
+                            continue
+                        if verb not in _VERBS:
+                            continue
+                        if not isinstance(d.func.value, ast.Name):
+                            unread.append((rel, d.lineno, "a route decorator on a "
+                                                          "receiver that is not a bare name"))
+                            continue
+                        path = _literal(d.args[0]) if d.args else None
+                        recv = d.func.value.id
+                        if path is None:
+                            unread.append((rel, d.lineno, "a route path that is "
+                                                          "not a literal"))
+                        elif recv in blind:
+                            unread.append((rel, d.lineno, "a route on a router whose "
+                                                          "prefix could not be read"))
+                        else:
                             where = f"`{rel.removeprefix(SPINE + '/')}::{recv}`" + (
                                 f" (inside `{inside}`)" if inside else "")
                             rows.append((prefix.get(recv, "") + path,
-                                         d.func.attr.upper(), where, c.name))
+                                         verb.upper(), where, c.name))
                     visit(c, c.name)
                 else:
                     visit(c, inside)
@@ -233,10 +296,12 @@ def routes(trees: dict) -> list[str]:
         "`api/app.py` imports psycopg and FastAPI and registers its SPA "
         "catch-all only when a console build exists on disk, so an import "
         "would make this list depend on the machine. A receiver bound at "
-        "module level to `APIRouter(prefix=…)` has its prefix prepended; "
-        "`include_router` is read as prefix-free and a `prefix=` there is "
-        "refused, as is any other registration shape. Sorted by path, then "
-        "method.*", "",
+        "module level to `APIRouter(prefix=…)` has its literal prefix "
+        "prepended; `include_router` is read as prefix-free. Any other "
+        "registration shape — a `prefix=` or a path that is not a literal, a "
+        "dotted receiver, `api_route`, `add_api_route`, a `prefix=` on "
+        "`include_router` — is listed under *Could not read*, never dropped. "
+        "Sorted by path, then method.*", "",
         f"**{len(rows)} routes** — " + " · ".join(
             f"{w} {k}" for w, k in sorted(by.items())), "",
         "| Method | Path | Router | Handler |", "|---|---|---|---|",
@@ -246,21 +311,37 @@ def routes(trees: dict) -> list[str]:
 
 # ── 5 · the organs ───────────────────────────────────────────────────────────
 def _beat(trees: dict) -> ast.FunctionDef:
-    return next(n for n in trees[f"{SPINE}/worker.py"].body
-                if isinstance(n, ast.FunctionDef) and n.name == "beat")
+    beat = next((n for n in _tree(trees, f"{SPINE}/worker.py").body
+                 if isinstance(n, ast.FunctionDef) and n.name == "beat"), None)
+    if beat is None:
+        raise Refused("worker.py has no top-level `beat()`")
+    return beat
 
 
-def organs(trees: dict) -> list[str]:
-    rows = []
-    for st in _beat(trees).body:
-        c = getattr(st, "value", None)
-        if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "organ":
-            a = c.args + [None] * (4 - len(c.args))
-            fn = a[1].body if isinstance(a[1], ast.Lambda) else a[1]
-            runs = ast.unparse(fn.func if isinstance(fn, ast.Call) else fn)
-            rows.append(f"| {len(rows) + 1} | `{a[0].value}` | `{_cell(runs)}` | "
-                        + (f"`{_cell(ast.unparse(a[2]))}` | {_cell(a[3].value)} |"
-                           if a[2] is not None else "— | — |"))
+def organs(trees: dict, unread: list) -> list[str]:
+    rows, worker, beat = [], f"{SPINE}/worker.py", _beat(trees)
+    top = [st.value for st in beat.body if isinstance(st, ast.Expr)
+           and isinstance(st.value, ast.Call)
+           and getattr(st.value.func, "id", "") == "organ"]
+    unread += [(worker, n.lineno, "an `organ()` call not at the top level of "
+                                  "`beat()`")
+               for n in ast.walk(beat) if isinstance(n, ast.Call)
+               and getattr(n.func, "id", "") == "organ" and n not in top]
+    for c in top:
+        a = c.args + [None] * (4 - len(c.args))
+        for k in c.keywords:
+            if k.arg in ("name", "fn", "seam", "seam_name"):
+                a[("name", "fn", "seam", "seam_name").index(k.arg)] = k.value
+        name, words = _literal(a[0]), _literal(a[3]) if a[3] is not None else ""
+        if name is None or a[1] is None or words is None:
+            unread.append((worker, c.lineno, "an `organ()` call whose name or "
+                                             "seam words are not literals"))
+            continue
+        fn = a[1].body if isinstance(a[1], ast.Lambda) else a[1]
+        runs = ast.unparse(fn.func if isinstance(fn, ast.Call) else fn)
+        rows.append(f"| {len(rows) + 1} | `{name}` | `{_cell(runs)}` | "
+                    + (f"`{_cell(ast.unparse(a[2]))}` | {_cell(words)} |"
+                       if a[2] is not None else "— | — |"))
     return [
         "## 5 · The organs — `packages/spine/worker.py`", "",
         "*The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the "
@@ -275,10 +356,10 @@ def organs(trees: dict) -> list[str]:
 
 # ── 6 · the wires and seams ──────────────────────────────────────────────────
 def seams(trees: dict) -> list[str]:
-    doc = _doc(trees[f"{SPINE}/worker.py"]) or ""
+    doc = _doc(_tree(trees, f"{SPINE}/worker.py")) or ""
     at = doc.find(_SEAM_HEADING)
     if at < 0:
-        raise SystemExit(f"archmap: worker.py's docstring lost `{_SEAM_HEADING}`")
+        raise Refused(f"worker.py's docstring lost `{_SEAM_HEADING}`")
     nxt = doc.find("\n## ", at + 1)
     wires = []
     for rel in trees:
@@ -330,7 +411,7 @@ def chain(trees: dict) -> list[str]:
         cols = [", ".join(f"`{x}`" for x in sorted(s)) or "—"
                 for s in (hashes, ssl, tables)]
         rows.append(f"| `{rel.removeprefix(SPINE + '/')}` | " + " | ".join(cols) + " |")
-    vdoc = _doc(trees[f"{SPINE}/proof/verify.py"]) or ""
+    vdoc = _doc(_tree(trees, f"{SPINE}/proof/verify.py")) or ""
     layers = [f"`({m[0]}) {m[1]}`" for m in
               re.findall(r"(?m)^\s*\(([a-z]′?)\)\s+([A-Z][A-Z-]+)\b", vdoc)]
     return [
@@ -374,17 +455,33 @@ def generate() -> str:
         "*It records no commit and no date: a generated file that changed with "
         "every commit would fight its own drift test. The tree it describes is "
         "the tree it is committed in. It reads only `packages/spine/` and "
-        "`db/migrations/`, and prints symbols, names and counts only.*", ""]
-    parts = [head, modules(trees), migrations(), state_model(), routes(trees),
-             organs(trees), seams(trees), chain(trees), exclusions()]
+        "`db/migrations/`, and prints symbols, names and counts only.*", "",
+        "*`## Could not read`, at the end, lists every route, router prefix, "
+        "mount or `organ()` shape the generator found and did not read — by "
+        "file:line and kind, never its value. What it lists is absent from "
+        "sections 4 and 5; `none` there means nothing of those kinds was "
+        "dropped.*", ""]
+    unread: list = []
+    parts = [head, modules(trees), migrations(), state_model(),
+             routes(trees, unread), organs(trees, unread), seams(trees),
+             chain(trees), exclusions()]
+    shapes = sorted(set(unread))
+    parts.append([
+        "## Could not read", "",
+        f"**{len(shapes)} shapes**", "",
+        *([f"- `{rel}:{line}` — {kind}" for rel, line, kind in shapes] or ["none"]),
+        ""])
     return "\n".join(line for part in parts for line in part).rstrip("\n") + "\n"
 
 
 def main(argv: list[str]) -> int:
-    text = generate()
+    try:
+        text = generate()
+        old = _read(MAP) if argv[1:] == ["--check"] and (ROOT / MAP).is_file() else ""
+    except Refused as exc:
+        print(f"archmap: refused — {exc}", file=sys.stderr)
+        return 2
     if argv[1:] == ["--check"]:
-        path = ROOT / MAP
-        old = path.read_text(encoding="utf-8") if path.is_file() else ""
         if old == text:
             print(f"archmap: {MAP} is byte-equal to regeneration")
             return 0
