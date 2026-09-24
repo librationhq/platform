@@ -67,6 +67,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import time
 import urllib.parse
@@ -423,7 +424,8 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     if len(audience) > 1 and azp != prov.client_id:
         return None
     expiry = claims.get("exp")
-    if not isinstance(expiry, (int, float)) or isinstance(expiry, bool):
+    if (not isinstance(expiry, (int, float)) or isinstance(expiry, bool)
+            or (isinstance(expiry, float) and not math.isfinite(expiry))):
         return None
     if expiry + CLOCK_SKEW_SECONDS < now:
         return None
