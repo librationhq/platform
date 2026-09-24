@@ -100,6 +100,10 @@ def local_tsa_signer(tsa_dir: str):
     passes a signer that POSTs the query to a trusted third-party TSA
     (RFC-3161 over HTTP) instead, so this repo never hard-codes which
     authority is trusted."""
+    # Absolute FIRST: `sign` runs openssl with `cwd=tsa_dir` and names
+    # `tsa.cnf` through `tsa_dir`, so a relative spelling is resolved a
+    # second time from inside itself and every sign fails (measured, N1).
+    tsa_dir = os.path.abspath(tsa_dir)
     cnf = os.path.join(tsa_dir, "tsa.cnf")
 
     def sign(query_der: bytes) -> bytes:
