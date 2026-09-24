@@ -1440,3 +1440,77 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 21:11 IST — landing L5a: N1d (9968470e) — a refused beat keeps its counts; a mid-loop refusal hides no earlier card's anchor; the terminal names its own refusal (door 4512 SAFE); cut from main 0b7ea982 after the sixth records landing; ruling 89's one line
 
 ## 2026-09-24 21:24 IST — landing L5b: W-1b (4ba676ce) — a class guard so no console reader renders a raw detail; the stale comments; the old literal; ReportPage's raw body (door 4514 SAFE); cut from main 6feb8eb8 after N1d; ruling 89's one line
+
+## 2026-09-25T02:49:29+0530 · claude-code · pause
+
+- commit: `74c5ea6` (74c5ea627ef629f2c4908c049133380ec2c8199b) on `DETACHED HEAD (no branch — a landing cannot run from here)`
+- tree: 1 path
+  - ` M tools/session.py`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- **IN FLIGHT (arc):** maker holds walk.py
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- waits on the founder: d1-forks, architecture-amendment, letter-forks, seating-act, d15-d16-numbers, his-facts, no-pilot, q14-widening, section22-count, pii-report-gap
+- unfinished: maker holds walk.py
+
+## 2026-09-25T02:49:39+0530 · claude-code · pause
+
+- commit: `74c5ea6` (74c5ea627ef629f2c4908c049133380ec2c8199b) on `DETACHED HEAD (no branch — a landing cannot run from here)`
+- tree: 3 paths
+  - ` M session/HANDOFF_LOG.md`
+  - ` M session/STATE.toml`
+  - ` M tools/session.py`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- **IN FLIGHT (door):** a door is half-written
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- waits on the founder: d1-forks, architecture-amendment, letter-forks, seating-act, d15-d16-numbers, his-facts, no-pilot, q14-widening, section22-count, pii-report-gap
+- unfinished: a door is half-written
+
+## 2026-09-25T02:49:43+0530 · aider · resume
+
+- commit: `74c5ea6` (74c5ea627ef629f2c4908c049133380ec2c8199b) on `DETACHED HEAD (no branch — a landing cannot run from here)`
+- tree: 3 paths
+  - ` M session/HANDOFF_LOG.md`
+  - ` M session/STATE.toml`
+  - ` M tools/session.py`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- resumed in: aider (named on the command line)
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- the pause this resumes: ## 2026-09-25T02:49:39+0530 · claude-code · pause
+
+## 2026-09-25T02:49:51+0530 · codex · resume
+
+- commit: `74c5ea6` (74c5ea627ef629f2c4908c049133380ec2c8199b) on `DETACHED HEAD (no branch — a landing cannot run from here)`
+- tree: 3 paths
+  - ` M session/HANDOFF_LOG.md`
+  - ` M session/STATE.toml`
+  - ` M tools/session.py`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- resumed in: codex (named on the command line)
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- the pause this resumes: ## 2026-09-25T02:49:39+0530 · claude-code · pause
+
+## 2026-09-25T02:49:54+0530 · codex · resume
+
+- commit: `74c5ea6` (74c5ea627ef629f2c4908c049133380ec2c8199b) on `DETACHED HEAD (no branch — a landing cannot run from here)`
+- tree: 3 paths
+  - ` M session/HANDOFF_LOG.md`
+  - ` M session/STATE.toml`
+  - ` M tools/session.py`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- resumed in: codex (named on the command line)
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- the pause this resumes: ## 2026-09-25T02:49:39+0530 · claude-code · pause
+
+## 2026-09-25T02:50:33+0530 · aider · pause
+
+- commit: `74c5ea6` (74c5ea627ef629f2c4908c049133380ec2c8199b) on `DETACHED HEAD (no branch — a landing cannot run from here)`
+- tree: 3 paths
+  - ` M session/HANDOFF_LOG.md`
+  - ` M session/STATE.toml`
+  - ` M tools/session.py`
+- open pull requests: 0 (gh authenticated, `gh pr list --state open` returned an empty list)
+- **IN FLIGHT (landing):** a landing
+- note: x
+- next docket item: f010a · 1 · F-010 (A) — routing seals the leaf (ready)
+- waits on the founder: d1-forks, architecture-amendment, letter-forks, seating-act, d15-d16-numbers, his-facts, no-pilot, q14-widening, section22-count, pii-report-gap
+- unfinished: a landing
