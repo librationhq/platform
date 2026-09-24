@@ -184,13 +184,14 @@ import re
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from packages.spine.api.session import WitnessedOperator, require_operator
+from packages.spine.api.session import (WitnessedOperator, require_operator,
+                                        storable_text)
 from packages.spine.assign.store import (
     acknowledge_on_behalf, assign_card, reassign)
 from packages.spine.assign.store import acknowledge as acknowledge_assignment
@@ -979,6 +980,7 @@ class HandoffIn(BaseModel):
     unlimited operator text into the chain)."""
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("reason")(storable_text)
 
 
 class RatifyIn(BaseModel):
@@ -995,17 +997,21 @@ class RatifyIn(BaseModel):
     #: named human answers it.
     safety_adjacent: bool
     reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("issue_class", "entity_ref", "reason")(
+        storable_text)
 
 
 class ManualRouteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     owner_ref: str = Field(min_length=1, max_length=200)
     reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("owner_ref", "reason")(storable_text)
 
 
 class DispositionIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("reason")(storable_text)
 
 
 @router.post("/cards/{card_id}/handoff-confirmed")
@@ -1227,6 +1233,7 @@ def console_dispose_not_campus(
 class StaleResolveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("reason")(storable_text)
 
 
 @router.get("/stale")
@@ -2168,6 +2175,10 @@ class FreezeIn(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
+    # The storable-text rule only. The control-character rule stays the
+    # in-handler twin's (`_move_switch`), which refused a NUL here before
+    # this line did; it still answers every other control with its words.
+    _text = field_validator("reason")(storable_text)
 
 
 def _campus_switch(cur, tenant_id: str):
@@ -2424,7 +2435,14 @@ class CorrectionIn(BaseModel):
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
     corrects_event_id: uuid.UUID
     corrects_notice_id: uuid.UUID | None = None
-    harmed_recipients: list[str] = Field(default_factory=list, max_length=500)
+    # Each ref bounded like the file's other refs (`entity_ref`, `owner_ref`)
+    # and held to the text rule: a bare `str` let a NUL or a lone surrogate
+    # reach the staged payload as a 500 (U2g, door 4466 B2).
+    harmed_recipients: list[Annotated[str, Field(min_length=1,
+                                                 max_length=200)]] = Field(
+        default_factory=list, max_length=500)
+    _refs = field_validator("harmed_recipients")(
+        lambda refs: [storable_text(r) for r in refs])
 
 
 @router.post("/cards/{card_id}/corrections")
@@ -3173,6 +3191,7 @@ class AttestIn(BaseModel):
     reason_code: str = Field(min_length=1, max_length=64)
     evidence: str = Field(min_length=1, max_length=2000)
     override_reason: str | None = Field(default=None, max_length=2000)
+    _text = field_validator("reason_code")(storable_text)
 
     @field_validator("evidence", "override_reason")
     @classmethod
