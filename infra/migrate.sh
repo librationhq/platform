@@ -54,57 +54,7 @@ fi
 
 command -v psql >/dev/null || { echo "migrate: psql not on PATH" >&2; exit 1; }
 
-# sha256 portably (linux: sha256sum; mac: shasum -a 256)
-sha256_of() {
-  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1
-  else shasum -a 256 "$1" | cut -d' ' -f1; fi
-}
-
-PSQL=(psql "$SPINE_MIGRATE_DATABASE_URL" -v ON_ERROR_STOP=1 -qtA)
-
-# ── the ordered corpus (zero-padded names: lexicographic IS numeric) ────────
-shopt -s nullglob
-migrations=("$MIGRATIONS_DIR"/[0-9][0-9][0-9][0-9]_*.sql)
-shopt -u nullglob
-count=${#migrations[@]}
-if (( count == 0 )); then
-  echo "migrate: REFUSED. No migrations found under $MIGRATIONS_DIR" >&2
-  exit 1
-fi
-echo "migrate: $count migration files (measured from the directory, never a pinned number)"
-
-# ── 1 · apply in order + 2 · reconcile shas (the harness's own two moves) ───
-for m in "${migrations[@]}"; do
-  name="$(basename "$m")"
-  version="${name%%_*}"
-  "${PSQL[@]}" -f "$m"
-  sha="$(sha256_of "$m")"
-  # The harness's reconciliation, verbatim in shape (db/apply_harness.py):
-  # each migration INSERTs its own row with an in-file placeholder sha
-  # (0001's law); the runner then seats the true file sha.
-  "${PSQL[@]}" -c "SET app.tenant_id = ''; UPDATE spine.schema_migrations SET file_sha256='${sha}' WHERE version='${version}';"
-  echo "migrate: applied ${name} · sha reconciled ${sha:0:12}…"
-done
-
-# ── 3 · prove the ledger, don't trust the loop ──────────────────────────────
-rows=$("${PSQL[@]}" -c "SET app.tenant_id = ''; SELECT count(*) FROM spine.schema_migrations;")
-if [[ "$rows" != "$count" ]]; then
-  echo "migrate: ✗ RED — schema_migrations has $rows rows; the directory has $count files." >&2
-  exit 1
-fi
-mismatch=0
-while IFS='|' read -r version dbsha; do
-  [[ -z "$version" ]] && continue
-  file=("$MIGRATIONS_DIR"/"${version}"_*.sql)
-  localsha="$(sha256_of "${file[0]}")"
-  if [[ "$dbsha" != "$localsha" ]]; then
-    echo "migrate: ✗ sha mismatch at version $version (db ${dbsha:0:12}… ≠ file ${localsha:0:12}…)" >&2
-    mismatch=1
-  fi
-done < <("${PSQL[@]}" -c "SET app.tenant_id = ''; SELECT version, file_sha256 FROM spine.schema_migrations ORDER BY version;")
-if (( mismatch )); then
-  echo "migrate: ✗ RED — the ledger and the files disagree; an unverified migration set is not green anywhere." >&2
-  exit 1
-fi
-
-echo "migrate: ✓ $count applied, $rows rows reconciled, every sha matches its file."
+# Capture and validate the corpus before psql connects. The helper uses only
+# Python's standard library; SQL still runs in order through psql.
+command -v python3 >/dev/null || { echo "migrate: python3 not on PATH" >&2; exit 1; }
+exec python3 "$(dirname "$0")/migrate.py" "$MIGRATIONS_DIR"
