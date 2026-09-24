@@ -42,6 +42,12 @@ replaced by this one; the two are siblings.
      through `workorder.draft_work_order` + `OwnStore` for every routed
      card with no live one, idempotent under 0040's lease; elevated
      cards are WITHHELD and counted (founder ruling 75 of 2026-09-24).
+ 10. **THE TERMINAL** (organ 10, D-7; it runs right after the chain) — a
+     card at `(active, verified_resolved, protect_complete)` whose guard
+     holds on its REAL rows moves to `resolved_pending_proof`; the
+     tenant's export is verified against the PINNED authority, and only a
+     GREEN verdict seals `card.proof_finalized` and reaches `resolved`.
+     Anything less holds there, named with the layer that failed.
 
 Fold is LAST on purpose: everything the beat sealed lands in the chain
 before the process sleeps, and a correction a human staged through the
@@ -120,6 +126,10 @@ already refused to default, and the refusals are not mine:
     `main()` assembles a LOCAL test authority when `SPINE_LOCAL_TSA_DIR`
     names one (`assemble_signer`, D-8) and says `unconfigured` aloud when
     it does not; which REAL authority is trusted stays his configuration.
+    Its twin, `trusted_ca_pem`, is the authority the terminal verifies an
+    export against (`SPINE_TSA_CA`, else the local authority's own
+    `ca.crt`, said aloud at boot); either missing leaves the terminal
+    organ `unconfigured`.
   * `understanding.health` — the provider breaker, and it rides the SAME
     bundle rather than being derived here. **That is a measured choice, not
     tidiness:** the obvious version built `DbProviderHealth` from
@@ -230,6 +240,7 @@ import logging
 import os
 import signal
 import subprocess
+import tempfile
 import time
 from collections import namedtuple
 from datetime import datetime, timezone
@@ -237,6 +248,7 @@ from functools import partial
 
 import psycopg
 
+from packages.spine.console.holds import read_holds
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import sweep_stale
 from packages.spine.paging import sweep_pages
@@ -245,9 +257,15 @@ from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import release_deferred, run_send
+from packages.spine.proof.export import export_card, read_export, write_export
+from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import _card_is_elevated, route_card
+from packages.spine.route.apply import (_action, _actor, _card_is_elevated,
+                                        commit_action, route_card)
 from packages.spine.route.resolve import Assignment
+from packages.spine.statespec.model import (Aud, Base, CardState, Notice,
+                                            NoticeObj, Overlay, Protect,
+                                            Resolve)
 from packages.spine.store.anchor import (checkpoint_card, local_tsa_signer,
                                          make_query, verify_reply)
 from packages.spine.store.fold import fold_staging
@@ -1124,6 +1142,125 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
             "anchoring": "on" if sign is not None else "unconfigured"}
 
 
+# ── organ 10: the terminal (D-7) ─────────────────────────────────────────
+def _real_state(conn, *, tenant_id: str, card_id: str) -> CardState:
+    """The card's tuple from ITS ROWS, the card row locked FOR UPDATE first:
+    the axes `commit_action`'s default-axes fiction cannot see (its ⚠
+    paragraph), so the statespec's own guard is asked about the real card.
+    `terminals_unblocked`'s four clauses are `console/holds.py`'s read,
+    reused; the stale axis is the column OR an open task."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT base, resolve, protect, stale_pending FROM "
+                    "spine.cards WHERE tenant_id = %s AND card_id = %s "
+                    "FOR UPDATE", (tenant_id, card_id))
+        base, resolve, protect, stale = cur.fetchone()
+    holds = read_holds(conn, tenant_id=tenant_id, card_id=card_id)
+    return CardState(
+        base=Base(base), resolve=Resolve(resolve), protect=Protect(protect),
+        overlay=Overlay(holds.overlay),
+        audiences=tuple(Aud(a.status) for a in holds.unserved),
+        notices=tuple(NoticeObj(Notice(n.state), n.audience_idx)
+                      for n in holds.in_flight),
+        stale_pending=stale or bool(holds.open_tasks))
+
+
+def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
+    """§5.9's ending: `(active, verified_resolved, protect_complete)` →
+    `resolved_pending_proof` → the export VERIFIED against the pinned
+    authority → `card.proof_finalized` → `resolved`. Anything less HOLDS at
+    `resolved_pending_proof`, named in `held` with the layer that failed
+    (§5.9: a terminal that cannot finalize holds visibly) and retried next
+    beat — never skipped, never sealed on a verdict that was not GREEN.
+
+    `resolve_pending_proof` is written HERE, not through `commit_action`:
+    its guard reads protect, and the engine's fiction reads protect `none`
+    and refuses it outright — the same wall D-6's `complete_protect`
+    (U11d) meets. The guard is still the statespec's, asked of the real
+    rows under the card's lock, and the write is a CAS on the base it
+    read. `seal_proof` rides the engine, after the same real guard.
+
+    ONE export per beat: it carries the tenant's whole chain, so one GREEN
+    verdict proves every pending card, and one refusal holds them all.
+    """
+    # ponytail: every attempt exports and verifies the WHOLE tenant (one
+    # openssl per card), a held card is re-anchored each beat until it
+    # clears, and the gate has no per-beat bound (a bound would let ten
+    # guard-blocked cards starve every younger one — organ 9's lesson); a
+    # per-tenant head checkpoint (export.py's named residual) and a skip
+    # while the chain head has not moved are the upgrades.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT card_id::text, base FROM spine.cards WHERE tenant_id = %s "
+            "AND base IN ('active', 'resolved_pending_proof') "
+            "AND resolve = 'verified_resolved' "
+            "AND protect = 'protect_complete' "
+            "ORDER BY created_at, card_id", (tenant_id,))
+        rows = cur.fetchall()
+    held, pending = [], []
+    for card_id, base in rows:
+        if base == "active":
+            act = _action("resolve_pending_proof")
+            with conn.transaction():
+                state = _real_state(conn, tenant_id=tenant_id, card_id=card_id)
+                if not act.guard(state):
+                    held.append({"card_id": card_id, "layer": "guard",
+                                 "detail": act.name})
+                    continue
+                with conn.cursor() as cur:
+                    cur.execute("UPDATE spine.cards SET base = %s WHERE "
+                                "tenant_id = %s AND card_id = %s AND base = %s",
+                                (act.effect(state).base.value, tenant_id,
+                                 card_id, base))
+        pending.append(card_id)
+    if not pending:
+        return {"resolved": 0, "held": held}
+    stage = "anchor"
+    try:
+        fold_staging(conn, tenant_id=tenant_id)
+        anchors = {c: checkpoint_card(conn, tenant_id=tenant_id, card_id=c,
+                                      sign=sign) for c in pending}
+        stage = "export"
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "export.json")
+            # the bytes a skeptic is handed, hashed as written, read back
+            write_export(path, export_card(conn, tenant_id=tenant_id,
+                                           card_id=pending[0]))
+            with open(path, "rb") as f:
+                export_sha256 = hashlib.sha256(f.read()).hexdigest()
+            verdict = verify_export(read_export(path),
+                                    trusted_ca_pem=trusted_ca_pem)
+    except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
+        verdict = VerifyResult(False, stage, f"{type(exc).__name__}: {exc}")
+    resolved = 0
+    for card_id in pending:
+        if not verdict.ok:
+            held.append({"card_id": card_id, "layer": verdict.failed_layer,
+                         "detail": verdict.detail})
+            continue
+        try:
+            with conn.transaction():
+                if not _action("seal_proof").guard(
+                        _real_state(conn, tenant_id=tenant_id,
+                                    card_id=card_id)):
+                    held.append({"card_id": card_id, "layer": "guard",
+                                 "detail": "seal_proof"})
+                    continue
+                commit_action(conn, tenant_id, card_id, "seal_proof",
+                              {"checkpoint_id": anchors[card_id],
+                               "export_sha256": export_sha256,
+                               **_actor("worker.terminal")},
+                              expect_base="resolved_pending_proof",
+                              expect_resolve="verified_resolved")
+            resolved += 1
+        except Exception as exc:  # noqa: BLE001 — one card, never the beat
+            held.append({"card_id": card_id, "layer": "seal",
+                         "detail": f"{type(exc).__name__}: {exc}"})
+    if resolved:  # the seal just staged, folded and anchored in this beat
+        _seal(conn, tenant_id=tenant_id, sign=sign)
+    return {"resolved": resolved, "held": held}
+
+
 # ── the mark the beat leaves ─────────────────────────────────────────────
 def _mark_beat(conn, *, tenant_id: str) -> None:
     """Stamp `spine.tenants.last_beat_at` — §11-A38's honest middle
@@ -1153,7 +1290,8 @@ def _mark_beat(conn, *, tenant_id: str) -> None:
 def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
          window_at=None,
-         now: datetime | None = None, claimant: str | None = None) -> dict:
+         now: datetime | None = None, claimant: str | None = None,
+         trusted_ca_pem: bytes | None = None) -> dict:
     """ONE beat. Returns what moved, per organ, plus what refused.
 
     Nothing here is a schedule: this is the unit, and `run_forever` is the
@@ -1206,6 +1344,17 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
     organ("chain", lambda: _seal(conn, tenant_id=tenant_id, sign=sign))
+    # ── organ 10: the terminal (D-7) ── RIGHT AFTER THE CHAIN, so the
+    # tenant it exports is the one this beat just folded and anchored. Its
+    # seam is BOTH halves of the proof: a signer to anchor with and the
+    # pinned authority to verify against — an unanchored export cannot
+    # verify, so either missing moves nothing.
+    organ("terminal",
+          lambda: _terminal(conn, tenant_id=tenant_id, sign=sign,
+                            trusted_ca_pem=trusted_ca_pem),
+          trusted_ca_pem if sign is not None else None,
+          "sign + trusted_ca_pem (the anchor, and the authority the "
+          "export is verified against)")
     # AFTER THE CHAIN, deliberately: `ratify()` seals ~~`claim.ratified`~~
     # A RATIFICATION WORD (`claim.ratified` first, `claim.reratified`
     # every time after — 2026-08-29, his supersession ruling; 0123; old
@@ -1779,6 +1928,26 @@ def main(argv=None) -> int:  # pragma: no cover
     sign, sign_reason = assemble_signer()
     if sign_reason:
         print(f"worker: anchoring unconfigured — {sign_reason}", flush=True)
+    # THE PINNED AUTHORITY the terminal verifies an export against (D-7,
+    # D-8; door 4460 A3): `SPINE_TSA_CA`, a PEM path pinned out of band —
+    # else the local authority's own `ca.crt`, said aloud. Neither ⇒ the
+    # terminal organ is `unconfigured`; named but unreadable refuses the
+    # boot, before any connection, like the signer.
+    ca = os.environ.get("SPINE_TSA_CA")
+    if not ca and os.environ.get("SPINE_LOCAL_TSA_DIR"):
+        ca = os.path.join(os.environ["SPINE_LOCAL_TSA_DIR"], "ca.crt")
+        print(f"worker: SPINE_TSA_CA unset — the terminal verifies against "
+              f"the local authority's own {ca}", flush=True)
+    trusted_ca_pem = None
+    if ca:
+        try:
+            with open(ca, "rb") as f:
+                trusted_ca_pem = f.read()
+        except OSError as exc:
+            raise SystemExit(
+                f"worker: the terminal's authority {ca!r} cannot be read "
+                f"({type(exc).__name__}) — a worker told to verify refuses to "
+                "run without it") from None
     # **THE CALENDAR IS ITS OWN SEAM** — and it LANDED (R-3, ruled
     # 2026-08-28: "Prep + on-call page"), FOR BOTH ORGANS (the R-3
     # door's B2: a first cut handed the clock to routing alone and left
@@ -1814,7 +1983,7 @@ def main(argv=None) -> int:  # pragma: no cover
         conn.close()
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
-                window_at=window_at, sign=sign)
+                window_at=window_at, sign=sign, trusted_ca_pem=trusted_ca_pem)
     return 0
 
 
