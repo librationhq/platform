@@ -350,3 +350,28 @@ rendering, where text planted in that status stood in for the signed value:
 a planted `Time stamp:` line was reported as the card's time, and a planted
 imprint passed the ESS fallback for a digest the token never signed. It
 reads the token's own rendering now.
+
+## Added 2026-09-24, later — a malformed checkpoint row is named, and the rest is read
+
+Appended, not rewritten (door 4483 A1). Where the sections above say that a
+malformed checkpoint makes the whole bundle UNUSABLE at parse, the verifier
+now reads each `checkpoints[]` row on its own. It cannot read a row that is
+not a JSON object, or whose `root_hash` or `tsa1_ref` is missing, null or
+not a base64 string, or whose `seq_from` or `seq_to` is missing, null, not a
+JSON integer, or outside `[0, 2^64)` (JSON `true` and `false` still read as
+1 and 0, as before). Such a row gets one line after the verdict's first,
+`malformed: checkpoint row #<position> (checkpoint <checkpoint_id>)
+[<field>] <defect>`, and the next row is read. The line names the first
+defect in the order just given, with `<defect>` one of `not a JSON object`,
+`missing`, `null`, `not base64`, `not an integer`, `out of range`, and it
+omits `(checkpoint …)` when the row carries no id. The verdict is then the
+any-verifies rule above, over the rows the verifier could read. A malformed
+row whose `root_hash` reads and equals a card's root cannot anchor that
+card, and it is also named under it: `unverified: … [timestamp]`, or
+`[merkle]` when its seq range is missing or null. A bundle that has
+checkpoint rows but not one readable is UNUSABLE (exit 2), on one line that
+names every row. A bundle with no rows at all is RED at MERKLE, as before.
+`seq_from` and `seq_to` are no longer coerced with `int()`: a numeric string
+or a float is now a malformed row, where `int()` used to read it (a float
+truncated). Before this change, any one malformed row made the whole bundle
+UNUSABLE, whether or not it lay over a card's root.

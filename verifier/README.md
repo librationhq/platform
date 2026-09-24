@@ -39,6 +39,10 @@ After that first line come two kinds of line (added 2026-09-24):
   this line under `GREEN:` is a stray or tampered checkpoint the card does
   not rest on — shown to you, never hidden.
 
+A third kind (also 2026-09-24), `malformed: checkpoint row #<n> …`, names a
+checkpoint row the tool cannot read; the tool reads on past it, and only a
+bundle with no readable checkpoint row is unusable.
+
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own
    fields (deterministic JSON).
