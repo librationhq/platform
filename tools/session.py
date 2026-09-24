@@ -134,7 +134,7 @@ NEVER_OPEN_SUBSTR = ("DOSSIER", ".env")
 # ─────────────────────────────────────────────────────────────────────────────
 
 CARD_SHA256 = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
-VISION_SHA_PREFIX = "19c6fc0a82a088af"
+VISION_SHA_PREFIX = "b9604ecdffe73bfc"
 
 # The six recorded kills. A KILLED GATE is a capture with no `RESULT:` line at
 # all — and, by the counting rule the README learned the hard way, a capture

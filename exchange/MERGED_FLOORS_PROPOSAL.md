@@ -95,3 +95,30 @@ twice over); this artifact is the single floor-of-record on ratification.
 Both lanes' staked recommendations were RATIFY (sealed: "as written";
 founder-lane: "as the initial build-oracle floor" with the mechanics
 carve-out that D-057's FX-1..FX-4 cures have since discharged).
+
+## Amendment — 2026-09-24 (floors law 7; ruling 96)
+
+*Recorded by the founder under law 7 above and enacted by his own hand in
+his commit of 2026-09-24 (ruling 96, `exchange/RULINGS_2026-09-24.md`).
+Law 4's words above stand unedited; from this date law 4 reads with this
+amendment and with the words AC-12's merged floor already carries:
+"the pinned small box".*
+
+**Law 4, for Phase 1.** For Phase 1, the timed and load floors — AC-5,
+AC-12's throughput and freshness legs, and AC-15's restore leg — run on
+the pinned small box: one container on the build machine with pinned CPU
+and memory, the pins recorded in every run's record. The separate load
+generator, warm-up, preloaded data at scale and three runs with the worst
+complete run graded are kept as law 4 says.
+
+**Again on staging, before any real use.** The same floors are run again
+on production-shaped staging at Phase 2's exit, before any real use.
+
+**No floor number changes.** Every number in the merged floor table
+stands as ratified (D-058); this amendment changes where Phase 1 measures
+the timed and load floors, not the numbers they must meet.
+
+**Why.** Law 4 put these runs on production-shaped staging, which is
+Gate A's cloud; ruling 85 keeps AWS/ECS in Phase 2 and ruling 81 puts
+Phase 1's sixteen floors first, so as ruled, Phase 1's gate could not be
+met inside Phase 1.

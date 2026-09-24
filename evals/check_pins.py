@@ -11,7 +11,7 @@ import hashlib, os, re, sys
 
 # Changes ONLY when 1_Vision.md is amended through the covenant's own process;
 # re-seat here in the same act that re-seats the constitution's pin (E4.1).
-VISION_SHA256 = "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac0"
+VISION_SHA256 = "b9604ecdffe73bfc51a08bd2d35ca32ff8f614d370f85880f0ad2d6e6d2ecafd"
 
 # The §19 campaign mission contract (CAMPAIGN_CONTRACT.md, seated 2026-07-31,
 # D-077; Amendment 1 = v1.20's START MANIFEST, D-078). Founder-amendment-only
@@ -19,13 +19,13 @@ VISION_SHA256 = "19c6fc0a82a088af9187140b6eb7cd487ab3a40eaf833ab08d9e736ec1838ac
 # History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → this value
 # (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22
 # constant below, FO-1 order 4). Post-act shas recorded in the append-only D-078.
-CONTRACT_SHA256 = "da40bbda9a43cdafac4cb6e9d34cf81df8fd77bcf2a83a45d1a1c3dacee08bf9"
+CONTRACT_SHA256 = "9a256fda44ddda320a6da99021c8ce7f21211b7d5ad569c26f9adf7bd6d62a6e"
 
 # The ratified AC floors of record (exchange/MERGED_FLOORS_PROPOSAL.md, D-058)
 # — a START MANIFEST member (v1.20, D-078): the acceptance basis may not
 # drift; lowering any floor requires a founder-recorded amendment with
 # evidence (the artifact's own law), re-pinned here in that same act.
-FLOORS_SHA256 = "7b3892ba160d2e33f5ebed7e05d8e1997b4c594f5b4ba8c45a518cfa64403532"
+FLOORS_SHA256 = "6eb57a75ddf1470140586ad59a820a501ea9395e1cdddff5f53c3f2a315e357f"
 
 CANONICAL = [
     "README.md", "GROUNDWORK.md", "GROUNDWORK_VERIFICATION.md",
@@ -82,7 +82,7 @@ CANONICAL = [
 # breaks the pair — which is the point: a pin that drifts from its subject is
 # exactly as bad as a subject that drifts from its pin.
 CANON_SECTION22_MANIFEST = (
-    "8212386c316d8bd0be02624f3ffcf73579427ef9e9a42a3e90a760a7863cb906  .github/workflows/ai-code-gates.yml\n"
+    "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f  .github/workflows/ai-code-gates.yml\n"
     "9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore\n"
     "adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69  evals/run_evals.py\n"
     "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py\n"
@@ -143,9 +143,23 @@ CANON_SECTION22_MANIFEST = (
 #              `needs:` whose result no step reads is a decorative gate).
 #              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
 #              below and the one CI enforces; every entry above it is history.
+#   ae2e290f…  RE-SEALED 2026-09-24, BY HIS HAND: act 10 of his enacting commit
+#              (ruling 93, exchange/RULINGS_2026-09-24.md). ONE block moves:
+#              `.github/workflows/ai-code-gates.yml` 8212386c… -> 694d3454…,
+#              the six oracle shards gaining the locked Node 22 / `npm ci`
+#              toolchain the web-tests job already uses, for the D10 copy
+#              guard's TypeScript extractor (rulings 70, 92). The other four
+#              blocks and the Card are unchanged. The `631793ab…` entry
+#              above, and its "← IN FORCE", describe the state before this
+#              act and stand unedited; its full value, kept in the tree:
+#              631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983
+#              Bytes prepared 2026-09-14 and read by two doors:
+#              exchange/wording-enactment-2026-09-14/section22-preparation/.
+#              ← IN FORCE. This is the value `CANON_SECTION22_SHA256` carries
+#              below and the one CI enforces; every entry above it is history.
 # A §22 change re-seals by his hand, in the same act, or it is a fork.
 
-CANON_SECTION22_SHA256 = "631793abf38f88f809a96cf55d41ed17223f27aab97f1dbc1f8f2445a7e3c983"
+CANON_SECTION22_SHA256 = "ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a"
 
 # The canon is read from a FIXED path. No environment override exists anywhere
 # in the oracle any more — `CANON_FILE` removed at all three sites: the two

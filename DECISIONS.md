@@ -4388,6 +4388,17 @@ diffable hash, a semantic act under E17.1 — not impossible. The door drove the
 stronger claim this ledger's first draft carried and returned GREEN; the honest
 smaller claim replaces it. No E8.12 envelope can ever carry the seal.
 
+**APPENDED 2026-09-24 — the 2026-09-24 enactment's post-act pins (the same circularity
+ledger, third entry).** The founder's own commit of 2026-09-24 enacts Amendment 2 of the
+contract (the software buildout sequence, answer 30 of 2026-09-14, ruling 66 of
+2026-09-24), the fourth amendment of the covenant (the co-keeper's seat, answer 36,
+ruling 87) and his amendment of the floors' law 4 for Phase 1 (floors law 7, ruling 96).
+The lines above stand unedited; these are the new values:
+- `CAMPAIGN_CONTRACT.md` (amended — Amendment 2, and its START MANIFEST's `1_Vision.md` row): sha256 `9a256fda44ddda320a6da99021c8ce7f21211b7d5ad569c26f9adf7bd6d62a6e` (prior: `da40bbda…`, v1.21 above) — pinned as CONTRACT_SHA256.
+- `1_Vision.md` (amended — the fourth amendment): sha256 `b9604ecdffe73bfc51a08bd2d35ca32ff8f614d370f85880f0ad2d6e6d2ecafd` (prior: `19c6fc0a…`) — pinned as VISION_SHA256, and re-seated in this same act at all seven live sites that carry the Vision pin: `evals/check_pins.py` (VISION_SHA256), `tools/session.py` (VISION_SHA_PREFIX), `3_Engineering.md` §18 (the covenant file pin, re-pinned dated, the prior kept in its history), `CAMPAIGN_CONTRACT.md` (the START MANIFEST row), `AGENTS.md` and `CLAUDE.md` (INITIATE step 1, the mirrored pair) and `exchange/THE_HANDOFF.md` (§9.1). The rows that record the prior value as history are not rewritten.
+- `exchange/MERGED_FLOORS_PROPOSAL.md` (amended — law 4 for Phase 1, recorded under its law 7; no floor number changes): sha256 `6eb57a75ddf1470140586ad59a820a501ea9395e1cdddff5f53c3f2a315e357f` (prior: `7b3892ba…`, v1.20 above) — pinned as FLOORS_SHA256, re-seated in this same act at its one live site, `evals/check_pins.py`; the contract's START MANIFEST floors row names the constant, not its value. The rows that record the prior value as history are not rewritten.
+- `evals/check_pins.py` (the enforcement root, post-act): sha256 `53eda2bf252c98205f0a994e97d2626d057411afc5b4429ea49029392995f579`.
+
 ---
 
 ## D-079 · H-5 tool pick: a stdlib explicit-state model + bespoke bounded checker; TLA+-family named as the escalation path — 2026-07-31

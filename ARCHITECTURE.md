@@ -243,7 +243,7 @@ claims* — the system degrades to a good inbox, never to silence. **Fast-fail
 breaker (cures the ≤5s promise; first-failure bound per X-12 — the foreign
 lineage showed the FIRST hung call could ride the 30s backstop while the
 breaker was still closed):** every U-step call carries a **first-progress
-budget (Registry seed: 4s)** — no first token/streaming progress within it
+budget (Registry seed: 6.0 s — founder-ratified 2026-08-26, D-135; this line read 4 s until the founder's hand corrected it 2026-09-24, ruling 72)** — no first token/streaming progress within it
 ⇒ the call aborts, the card lands raw in `triage_review` inside the ≤5s
 promise, and the failure feeds the breaker; a provider health state
 (rolling error + latency window) opens the circuit *ahead of* per-step
@@ -532,8 +532,13 @@ screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
 #### The three locks + set-binding
 
 **The named-human approval invariant — three locks, one truth.**
-1. *Type lock:* `dispatch()` accepts only an `ApprovalToken` constructible
-   solely from a persisted approval row — unreachable states over discipline.
+1. *Authorization lock:* the dispatch-plane entrypoints `claim_for_send` and
+   `proceed_to_wire` (`packages/spine/notify/dispatch.py`) pin and re-verify
+   §5.7's authorization epoch before any send, and an `ApprovalToken` is
+   constructible solely by `load_token` from a persisted approval row —
+   unreachable states over discipline. *(Amended by the founder's hand
+   2026-09-24, ruling 77, to name the symbols the tree carries; the AS BUILT
+   note below keeps the words this replaced.)*
    > **AS BUILT (2026-08-21, Book II §8.4 D-3):** there is **no `def dispatch`
    > in this repository**. The lock binds one step EARLIER — at the
    > `ApprovalToken` constructor itself (`packages/spine/notify/token.py:62`),
@@ -550,6 +555,12 @@ screen-reader-clean). Every notice carries the triad as NOT-NULL schema:
    > module declares in its own header that lock 3 is not complete
    > (`dispatch.py:14-19`). Reconciling this sentence's words with the symbols
    > the tree carries is the founder's; the ratified words are untouched.
+   > **Reconciled 2026-09-24 by the founder's hand (ruling 77):** lock 1 now
+   > names the epoch fence at `claim_for_send`/`proceed_to_wire` and
+   > `load_token` as the token's only producer. The words it replaced were:
+   > "`dispatch()` accepts only an `ApprovalToken` constructible solely from a
+   > persisted approval row — unreachable states over discipline." Locks 2 and
+   > 3 are unchanged.
 2. *Schema lock:* `notices.approval_id NOT NULL REFERENCES approvals(id)`;
    the approval row carries the approver's identity ref (a named human in the
    tenant registry), the recorded reason, the timestamp, and the **hash of the
