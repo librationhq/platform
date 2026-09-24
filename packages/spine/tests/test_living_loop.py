@@ -1673,6 +1673,7 @@ class LivingLoop(unittest.TestCase):
                 mock.patch.dict(os.environ, {}):
             # NOTHING configured means no developer shell's local TSA either.
             os.environ.pop("SPINE_LOCAL_TSA_DIR", None)
+            os.environ.pop("SPINE_TSA_CA", None)  # nor its pin (door 4470 A8)
             self.assertEqual(worker.main(["--once"]), 0)
         self.assertIn("wires unconfigured — sms (no provider), "
                       "email (no provider)", boot.getvalue())

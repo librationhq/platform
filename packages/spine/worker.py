@@ -126,10 +126,11 @@ already refused to default, and the refusals are not mine:
     `main()` assembles a LOCAL test authority when `SPINE_LOCAL_TSA_DIR`
     names one (`assemble_signer`, D-8) and says `unconfigured` aloud when
     it does not; which REAL authority is trusted stays his configuration.
-    Its twin, `trusted_ca_pem`, is the authority the terminal verifies an
-    export against (`SPINE_TSA_CA`, else the local authority's own
-    `ca.crt`, said aloud at boot); either missing leaves the terminal
-    organ `unconfigured`.
+    Its twin, `trusted_ca_pem`, is THE PIN: `SPINE_TSA_CA`, else the
+    local authority's own `ca.crt` (said aloud at boot), read ONCE as bytes
+    by `assemble_signer` — every token the signer returns and every export
+    the terminal judges is verified against those same bytes; either
+    missing leaves the terminal organ `unconfigured`.
   * `understanding.health` — the provider breaker, and it rides the SAME
     bundle rather than being derived here. **That is a measured choice, not
     tidiness:** the obvious version built `DbProviderHealth` from
@@ -269,6 +270,7 @@ from packages.spine.statespec.model import (Aud, Base, CardState, Notice,
 from packages.spine.store.anchor import (checkpoint_card, local_tsa_signer,
                                          make_query, verify_reply)
 from packages.spine.store.fold import fold_staging
+from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 from packages.spine.understand.health_store import (
@@ -1164,6 +1166,21 @@ def _real_state(conn, *, tenant_id: str, card_id: str) -> CardState:
         stale_pending=stale or bool(holds.open_tasks))
 
 
+def _checkpoint_over(conn, *, tenant_id: str, card_id: str) -> str:
+    """The checkpoint whose root IS the card's current root —
+    `checkpoint_card`'s own root, recomputed and never re-signed; the latest
+    `issued_at` where one root was anchored twice, chosen here explicitly
+    rather than by any export's order."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id = %s "
+                    "AND card_id = %s ORDER BY seq", (tenant_id, card_id))
+        root = merkle_root([leaf_hash(bytes(h)) for (h,) in cur.fetchall()])
+        cur.execute("SELECT checkpoint_id::text FROM spine.checkpoints WHERE "
+                    "tenant_id = %s AND root_hash = %s "
+                    "ORDER BY issued_at DESC LIMIT 1", (tenant_id, root))
+        return cur.fetchone()[0]
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1181,13 +1198,27 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
 
     ONE export per beat: it carries the tenant's whole chain, so one GREEN
     verdict proves every pending card, and one refusal holds them all.
+
+    **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
+    4470 A1, A3). The first cut folded and re-anchored every pending card
+    BEFORE exporting, so its own fresh signature over what the rows say now
+    laundered what it should have caught — a flipped byte in the card's own
+    token (the same root, a newer checkpoint) and a rewritten tail event
+    with its leaf rewritten (a new root, freshly signed): RED a moment
+    before the beat, `resolved` and GREEN after, the tampered row
+    invisible. And a held card earned a new permanent checkpoint row and a
+    TSA sign every beat. So the export is the chain as the chain organ left
+    it (no fold here: a row folded now is unanchored and would hold the
+    card), a verdict short of GREEN re-anchors nothing, and the seal names
+    the checkpoint whose root IS the card's current root. The only anchor
+    this organ causes is `_seal`'s, after a seal — `_unanchored_cards`'
+    rule, which anchors what is not yet anchored and nothing else.
     """
     # ponytail: every attempt exports and verifies the WHOLE tenant (one
-    # openssl per card), a held card is re-anchored each beat until it
-    # clears, and the gate has no per-beat bound (a bound would let ten
-    # guard-blocked cards starve every younger one — organ 9's lesson); a
-    # per-tenant head checkpoint (export.py's named residual) and a skip
-    # while the chain head has not moved are the upgrades.
+    # openssl per card) and the gate has no per-beat bound (a bound would
+    # let ten guard-blocked cards starve every younger one — organ 9's
+    # lesson); a per-tenant head checkpoint (export.py's named residual) and
+    # a skip while the chain head has not moved are the upgrades.
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1215,12 +1246,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         pending.append(card_id)
     if not pending:
         return {"resolved": 0, "held": held}
-    stage = "anchor"
     try:
-        fold_staging(conn, tenant_id=tenant_id)
-        anchors = {c: checkpoint_card(conn, tenant_id=tenant_id, card_id=c,
-                                      sign=sign) for c in pending}
-        stage = "export"
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
             # the bytes a skeptic is handed, hashed as written, read back
@@ -1231,7 +1257,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             verdict = verify_export(read_export(path),
                                     trusted_ca_pem=trusted_ca_pem)
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
-        verdict = VerifyResult(False, stage, f"{type(exc).__name__}: {exc}")
+        verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     resolved = 0
     for card_id in pending:
         if not verdict.ok:
@@ -1247,7 +1273,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                                  "detail": "seal_proof"})
                     continue
                 commit_action(conn, tenant_id, card_id, "seal_proof",
-                              {"checkpoint_id": anchors[card_id],
+                              {"checkpoint_id": _checkpoint_over(
+                                  conn, tenant_id=tenant_id, card_id=card_id),
                                "export_sha256": export_sha256,
                                **_actor("worker.terminal")},
                               expect_base="resolved_pending_proof",
@@ -1765,7 +1792,7 @@ def assemble_signer(env=os.environ):
     runs unanchored is a lie, so a directory with no `tsa.cnf` raises
     `SystemExit` rather than degrading to `unconfigured` — and so does one
     whose authority cannot sign (a missing key, no `openssl`) or signs a
-    token its own `ca.crt` does not verify: ONE TRIAL SIGN over a fixed
+    token the pin below does not verify: ONE TRIAL SIGN over a fixed
     digest, at boot, is what makes this heading true of more than a file.
     (A relative spelling is cured inside `local_tsa_signer`, where the
     `cwd` that needs it lives.)
@@ -1775,10 +1802,23 @@ def assemble_signer(env=os.environ):
     or expired AFTER it would otherwise be anchored forever, because the
     checkpoint row is INSERT-only and its card is not revisited until a new
     event arrives (measured: the beat reported `anchored: 1`). So the
-    `sign` returned here checks each reply against its own query and the
-    directory's `ca.crt` (`anchor.verify_reply`) and RAISES on a refusal —
-    `beat` records it in `errors["chain"]`, nothing is stored, and the card
-    stays unanchored for a later beat. The trial sign is this same `sign`.
+    `sign` returned here checks each reply against its own query and THE
+    PIN (`anchor.verify_reply`) and RAISES on a refusal — `beat` records it
+    in `errors["chain"]`, nothing is stored, and the card stays unanchored
+    for a later beat. The trial sign is this same `sign`.
+
+    **THE PIN IS READ ONCE, HERE, AT BOOT** (door 4470 A5; door 4465 A2):
+    `SPINE_TSA_CA`, else the local authority's own `ca.crt`, as BYTES. The
+    first cut verified each token against the directory's CURRENT `ca.crt`,
+    so a whole authority swapped after boot (`tsa.crt` + `tsa.key` +
+    `ca.crt`) vouched for itself and was stored (door 4465 A2); and a
+    `SPINE_TSA_CA` that was not a certificate, or was another authority's,
+    booted and then held every pending card at `timestamp` on every beat
+    (door 4470 A5). Now a pin that cannot be read, or that refuses the
+    trial token, refuses the boot; after it, the directory's files are
+    never consulted for trust again. `sign.pin` carries the same bytes to
+    `main`, which hands them to the terminal: one read, one authority, for
+    the anchor and the verdict alike.
     """
     tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
     if not tsa_dir:
@@ -1792,16 +1832,28 @@ def assemble_signer(env=os.environ):
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, which holds no "
             "tsa.cnf — a worker told to anchor refuses to run unanchored")
-    reply, ca = local_tsa_signer(tsa_dir), os.path.join(where, "ca.crt")
+    ca = env.get("SPINE_TSA_CA") or os.path.join(where, "ca.crt")
+    try:
+        with open(ca, "rb") as f:
+            pin = f.read()
+    except OSError as exc:
+        raise SystemExit(
+            f"worker: the pin {ca!r} cannot be read ({type(exc).__name__}) — "
+            "a worker told to anchor refuses to run without the authority "
+            "it verifies against") from None
+    reply = local_tsa_signer(tsa_dir)
 
     def sign(query_der: bytes) -> bytes:
         token = reply(query_der)
-        if not verify_reply(query_der, token, ca):
-            raise ValueError("the authority has no ca.crt"
-                             if not os.path.isfile(ca) else
-                             "the authority's ca.crt refused the token")
+        with tempfile.TemporaryDirectory() as d:  # openssl reads a file
+            pinned = os.path.join(d, "pin.crt")
+            with open(pinned, "wb") as f:
+                f.write(pin)
+            if not verify_reply(query_der, token, pinned):
+                raise ValueError("the pinned authority refused the token")
         return token
 
+    sign.pin = pin
     try:
         sign(make_query(hashlib.sha256(b"boot").digest()))
         failure = None
@@ -1812,8 +1864,8 @@ def assemble_signer(env=os.environ):
     if failure:
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {named}, whose trial sign "
-            f"failed ({failure}) — a worker told to anchor refuses to run on "
-            "a broken authority")
+            f"failed ({failure}; the pin is {ca!r}) — a worker told to anchor "
+            "refuses to run on a broken authority")
     return sign, None
 
 
@@ -1929,25 +1981,25 @@ def main(argv=None) -> int:  # pragma: no cover
     if sign_reason:
         print(f"worker: anchoring unconfigured — {sign_reason}", flush=True)
     # THE PINNED AUTHORITY the terminal verifies an export against (D-7,
-    # D-8; door 4460 A3): `SPINE_TSA_CA`, a PEM path pinned out of band —
-    # else the local authority's own `ca.crt`, said aloud. Neither ⇒ the
-    # terminal organ is `unconfigured`; named but unreadable refuses the
-    # boot, before any connection, like the signer.
-    ca = os.environ.get("SPINE_TSA_CA")
-    if not ca and os.environ.get("SPINE_LOCAL_TSA_DIR"):
-        ca = os.path.join(os.environ["SPINE_LOCAL_TSA_DIR"], "ca.crt")
-        print(f"worker: SPINE_TSA_CA unset — the terminal verifies against "
-              f"the local authority's own {ca}", flush=True)
-    trusted_ca_pem = None
-    if ca:
-        try:
-            with open(ca, "rb") as f:
-                trusted_ca_pem = f.read()
-        except OSError as exc:
-            raise SystemExit(
-                f"worker: the terminal's authority {ca!r} cannot be read "
-                f"({type(exc).__name__}) — a worker told to verify refuses to "
-                "run without it") from None
+    # D-8; door 4460 A3; door 4470 A5; door 4465 A2): `SPINE_TSA_CA`, a PEM
+    # path pinned out of band — else the local authority's own `ca.crt`,
+    # said aloud — read ONCE inside `assemble_signer`, whose trial sign and
+    # every later token answer to the same bytes (`sign.pin`); named but
+    # unreadable, or refusing the trial token, ends the boot there, before
+    # any connection. With no signer nothing anchors, so no export can
+    # verify: the terminal is `unconfigured`, and a pin named anyway is
+    # said aloud rather than silently unused.
+    pin_named = os.environ.get("SPINE_TSA_CA")
+    if sign is None and pin_named:
+        print("worker: terminal unconfigured — SPINE_TSA_CA is set, but "
+              "nothing anchors without SPINE_LOCAL_TSA_DIR, and an "
+              "unanchored export cannot verify", flush=True)
+    elif sign is not None and not pin_named:
+        print("worker: SPINE_TSA_CA unset — the pin is the local "
+              "authority's own "
+              f"{os.path.join(os.environ['SPINE_LOCAL_TSA_DIR'], 'ca.crt')}"
+              ", read once at boot", flush=True)
+    trusted_ca_pem = sign.pin if sign is not None else None
     # **THE CALENDAR IS ITS OWN SEAM** — and it LANDED (R-3, ruled
     # 2026-08-28: "Prep + on-call page"), FOR BOTH ORGANS (the R-3
     # door's B2: a first cut handed the clock to routing alone and left
