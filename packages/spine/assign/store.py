@@ -154,14 +154,14 @@ def _require_operator_exists(cur, tenant_id: str, ref: str) -> None:
     row = cur.fetchone()
     if row is None:
         raise ValueError(
-            f"{ref!r} matches no operator seat in this campus: an "
+            "that assignee matches no operator seat in this campus: an "
             "assignment to a seat the directory has never witnessed is "
             "one nobody can ever acknowledge — the locked room the 4AM "
             "council's validate-at-assign ruling exists to refuse. The "
             "seat must be a spine.operators handle (0092)")
     if not row[0]:
         raise ValueError(
-            f"{ref!r} is a seat that has left (0092: disabled, never "
+            "that seat has left (0092: disabled, never "
             "deleted): a disabled seat cannot sign in to acknowledge, "
             "and handing it live work re-creates the locked room")
 
