@@ -158,3 +158,5 @@ driver; this one now has both.
 **Spent 2026-09-24 20:35 IST by the same session, appended:** **4516–4521** (ruling 99 fan-out, wave 1 — disposition investigators: 4516 G0 journeys, 4517 G3a notify authorization/epoch/fence, 4518 G3b notify delivery/channels/corrections, 4519 G4b console acts, 4520 G5 proof/store/worker/verifier, 4521 G8 console surface). **Next free id for a new agent here: 4522.**
 
 **Correction, 2026-09-24 20:36 IST (records door 4515, A7):** worker id **4507** (investigator: the test inventory) was spent at 18:57 IST and never recorded here; the sequence 4507 → 4508 is complete.
+
+**Spent 2026-09-24 21:15 IST by the same session, appended:** **4522** (door: R-1 the engine unit, 64b004d7, base b53a775a). **Next free id for a new agent here: 4523.**
