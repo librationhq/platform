@@ -36,6 +36,7 @@ from packages.spine.notify.compose import compose_notice
 # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
 # re-create exactly that. Extract, don't reconstruct.
 from packages.spine.route.resolve import _release_in_force
+from packages.spine.statespec.model import Base, CardState, Protect, actions
 from packages.spine.tenancy import assert_session_tenant
 
 #: §7d row 10 (D-048), RATIFIED: *"Dependency-edge depth bound | 4 hops
@@ -96,6 +97,8 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     # count-0 assessment and drafts NO notice to nobody.) A door found the
     # first version drafting to an empty audience anyway.
     if recipient_count == 0:
+        _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
+                            audiences=0)
         return {"snapshot_id": snapshot_id, "notice_id": None,
                 "recipient_count": 0, "margin_expanded": margin_expanded}
 
@@ -117,6 +120,9 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
         cur.execute(
             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
+    # The audience row exists, so the card may now say it is guiding it.
+    _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
+                        audiences=1)
     # **`entities` NOW RIDES INTO THE COMPOSITION (D-086 piece 1), AND IT
     # IS THE SAME LIST THIS FUNCTION ALREADY ASSESSED AGAINST.** The
     # notice's `{place}` is the label of the card's resolved entity, so
@@ -133,6 +139,46 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     return {"snapshot_id": snapshot_id, "notice_id": notice_id,
             "recipient_count": recipient_count,
             "margin_expanded": margin_expanded}
+
+
+def _estimate_and_guide(conn, *, tenant_id: str, card_id: str,
+                        audiences: int) -> None:
+    """§5.9's protect track, moved BY THE STATESPEC'S OWN EFFECTS (D-6):
+    `impact_estimated_{k}aud` (impact_assessing → impact_estimated), then
+    `guide` (→ guiding) when the estimate names an audience. A zero-audience
+    estimate RESTS at `impact_estimated`: its ending is
+    `no_impact_determination`, the operator's judgement this orchestrator
+    does not make (the recipient_count-0 note in `assess_and_draft`).
+
+    **IT RIDES `impact.assessed`, WHICH `seal_assessment` ALREADY STAGED; IT
+    DOES NOT RE-SEAL** — `walk.py::_advance_to_triaged`'s precedent:
+    `impact_estimated_` refines to exactly that literal and `guide` is
+    INTERNAL, so a second seal would be a duplicate in the INSERT-only chain.
+    It runs BEFORE the draft because the model's `notice_draft_aud{i}` is
+    guarded on a track that has reached `guiding` — seal → guide → draft is
+    the statespec's own order — and a draft that then fails
+    (`NoLawfulTemplate`) leaves an honest `guiding` card whose owed audience
+    the holds read shows and a human can discharge.
+
+    **A COMPARE-AND-SWAP ON (active, impact_assessing); A MISS MOVES
+    NOTHING AND RAISES NOTHING.** The snapshot has already committed, and a
+    card anywhere else — a re-run on a card already guiding, a triage-stage
+    fixture — is not this function's to move.
+    """
+    # ponytail: the seal and this move are two transactions (walk.py's own
+    # residual) — a crash between leaves a sealed card at impact_assessing;
+    # move this UPDATE inside `seal_assessment`'s transaction if one is seen.
+    acts = {a.name: a for a in actions(max_audiences=audiences)}
+    s = CardState(base=Base.ACTIVE, protect=Protect.IMPACT_ASSESSING)
+    for name in (f"impact_estimated_{audiences}aud", "guide"):
+        if acts[name].guard(s):
+            s = acts[name].effect(s)
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE spine.cards SET protect = %s WHERE tenant_id = %s "
+            "AND card_id = %s AND base = %s AND protect = %s",
+            (s.protect.value, tenant_id, card_id, Base.ACTIVE.value,
+             Protect.IMPACT_ASSESSING.value))
 
 
 def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
