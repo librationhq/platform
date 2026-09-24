@@ -1242,6 +1242,58 @@ def _checkpoint_over(conn, *, tenant_id: str, card_id: str,
                       "the pinned authority")
 
 
+def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
+    """The reopened cards whose correction has COMPLETED, each with the
+    sealed corrections it returns from (U11i, door 4471 A4) — §5.9's row
+    (ARCHITECTURE.md:1443): *"the correction completes … → the card
+    re-terminalizes to the state it reopened from, sealed
+    `card.reterminalized{from_correction}`"*.
+
+    **THE STATESPEC'S GUARD CANNOT SAY WHEN; THE CHAIN CAN.** `reterminalize`
+    is already enabled the instant a card is reopened — every slot ended at
+    the terminal and nothing is in flight — so a performer that asked only
+    the model would return every reopened card on the next beat, before
+    anyone confessed anything. A card is listed here once a confession tied
+    to a sealed correction (`notices.correction_event_id`, 0087) has its
+    honest end — `notice.resolved` by a named human, or `notice.expired` on
+    the clock a human set — sealed AFTER the card's latest `card.reopened`.
+    A confession served before the reopen is history, not this correction.
+    Both seals are FOLDED rows, so a card whose end is still staged waits a
+    beat, and the order read is the chain's own.
+
+    ponytail: read before the engine's lock. It is monotone while the card
+    stays reopened (sealed rows are append-only, and only this organ ends a
+    reopened stretch — one worker per campus, door 4522 A1), and the
+    statespec's guard is asked again under the lock. Re-read it under the
+    card lock if a second performer or worker process ever returns cards.
+    ponytail: canon's confession-ordering reach clause (each harmed person
+    reached, or the last inch accepted by a name — ARCHITECTURE.md:1125)
+    is not read here; the confession's honest end is. Add
+    `confession_reach` and the open `restore_reach_tasks` to this read when
+    the last inch of a confession has a terminal of its own."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT c.card_id::text, n.correction_event_id::text "
+            "FROM spine.cards c "
+            "JOIN spine.notices n ON n.tenant_id = %s "
+            "  AND n.card_id = c.card_id AND n.harm_correction "
+            "  AND n.correction_event_id IS NOT NULL "
+            "JOIN spine.events e ON e.tenant_id = %s "
+            "  AND e.card_id = c.card_id "
+            "  AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "  AND e.payload->>'notice_id' = n.notice_id::text "
+            "WHERE c.tenant_id = %s AND c.base = 'reopened_for_correction' "
+            "  AND e.seq > (SELECT max(r.seq) FROM spine.events r "
+            "    WHERE r.tenant_id = %s AND r.card_id = c.card_id "
+            "    AND r.literal = 'card.reopened') "
+            "ORDER BY c.created_at, c.card_id, e.seq", (tenant_id,) * 4)
+        out: dict[str, list[str]] = {}
+        for card_id, correction in cur.fetchall():
+            if correction not in out.setdefault(card_id, []):
+                out[card_id].append(correction)
+    return out
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1265,6 +1317,23 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
 
     ONE export per beat: it carries the tenant's whole chain, so one GREEN
     verdict proves every pending card, and one refusal holds them all.
+
+    **AND THE RETURN FROM A CORRECTION (U11i, door 4471 A4) — the engine's
+    fifth mover.** A reopened card whose correction completed (`_corrected`)
+    goes back to the base it left: `reterminalize`, through `commit_action`
+    (the statespec's guard and effect asked of the card under its lock;
+    `base = prior_terminal`, `prior_terminal` cleared, every other axis as
+    read), sealed `card.reterminalized{from_correction, prior_terminal}`
+    under the same GREEN verdict and a checkpoint that verifies (X-11:
+    *"each `card.reterminalized` … requires the sealed per-card proof export
+    generated and verifier-valid before the terminal commits"*,
+    ARCHITECTURE.md:1519-1525). The organ's own act, `worker.terminal`, as
+    `seal_proof` is: the correcting human's record stays theirs
+    (`correction.issued`, `card.reopened`, the confession's end) and the
+    return points back at it. The returns run AFTER the pending leg's
+    selection, so a card returned to `resolved_pending_proof` seals its
+    proof on the next beat, over a checkpoint that covers its return.
+    A refusal holds the card at `guard` (`reterminalize`), like the rest.
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
@@ -1317,23 +1386,35 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              "detail": "resolve_pending_proof"})
                 continue
         pending.append(card_id)
-    if not pending:
+    returning = _corrected(conn, tenant_id=tenant_id)
+    if not pending and not returning:
         return {"resolved": 0, "held": held}
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
             # the bytes a skeptic is handed, hashed as written, read back
-            write_export(path, export_card(conn, tenant_id=tenant_id,
-                                           card_id=pending[0]))
+            write_export(path, export_card(
+                conn, tenant_id=tenant_id,
+                card_id=(pending or list(returning))[0]))
             with open(path, "rb") as f:
                 export_sha256 = hashlib.sha256(f.read()).hexdigest()
             verdict = verify_export(read_export(path),
                                     trusted_ca_pem=trusted_ca_pem)
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
-    resolved = 0
+    moves = ([(card_id, "seal_proof", lambda _card: {},
+               {"expect_base": "resolved_pending_proof",
+                "expect_resolve": "verified_resolved"})
+              for card_id in pending]
+             + [(card_id, "reterminalize",
+                 lambda card, ids=ids: {
+                     "from_correction": ids,
+                     "prior_terminal": card.prior_terminal.value},
+                 {"expect_base": "reopened_for_correction"})
+                for card_id, ids in returning.items()])
+    done = {"seal_proof": 0, "reterminalize": 0}
     first, *lines = verdict.detail.split("\n")
-    for card_id in pending:
+    for card_id, action, words, expect in moves:
         if not verdict.ok:
             held.append({"card_id": card_id, "layer": verdict.failed_layer,
                          "detail": "\n".join(
@@ -1343,32 +1424,35 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # the checkpoint is named only for a card the guard admits
             # (a payload function runs after it): a held card holds at
             # `guard`, never at `seal`.
-            commit_action(conn, tenant_id, card_id, "seal_proof",
-                          lambda _card: {
+            commit_action(conn, tenant_id, card_id, action,
+                          lambda card: {
+                              **words(card),
                               "checkpoint_id": _checkpoint_over(
                                   conn, tenant_id=tenant_id, card_id=card_id,
                                   trusted_ca_pem=trusted_ca_pem),
                               "export_sha256": export_sha256,
                               **_actor("worker.terminal")},
-                          expect_base="resolved_pending_proof",
-                          expect_resolve="verified_resolved")
-            resolved += 1
+                          **expect)
+            done[action] += 1
         except ActionRefused:
             held.append({"card_id": card_id, "layer": "guard",
-                         "detail": "seal_proof"})
+                         "detail": action})
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
+    resolved, returned = done["seal_proof"], done["reterminalize"]
     out = {"resolved": resolved, "held": held}
+    if returned:  # a key present only when there is one, as `unverified`
+        out["returned"] = returned
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
-                  and any(c in ln for c in pending)]
+                  and any(c in ln for c, *_ in moves)]
     if unverified:
         out["unverified"] = unverified
-    if resolved:  # the seal just staged, folded and anchored in this beat
+    if resolved or returned:  # the seals just staged, folded and anchored
         try:
             _seal(conn, tenant_id=tenant_id, sign=sign)
         except Exception as exc:  # noqa: BLE001 — the seals stand, and so

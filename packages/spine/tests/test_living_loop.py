@@ -2386,40 +2386,16 @@ class LivingLoop(unittest.TestCase):
             astray.call("u1", "prompt for u1", lambda: None)
         self.assertIn("MAY NOT LEAVE THIS MACHINE", str(caught.exception))
 
-    # ── D-7 · THE ENDING ─────────────────────────────────────────────────
-    def test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT(
-            self):
-        """**D-7 (`evidence/maps/skeleton-critical-path-2026-09-24.md`): a
-        card reaches `resolved` through the terminal organ alone, and only
-        over an export a skeptic verifies.** One card walks from a member's
-        report to `(active, verified_resolved, protect_complete)`; a beat
-        with no pinned authority moves nothing; the next beat, with the local
-        test authority and its CA, ends it at `resolved`; the ROUTE's export,
-        written to a file, is verified by the standalone verifier in its own
-        process with the CA and the head pinned; and this card's story is in
-        that verified chain, in order.
-
-        **WHICH SIDE OF THE LINE.** Every human act is a route (approve,
-        resolve, assign, acknowledge, answer the clock, attest) and every
-        machine act is a beat — except three, named: the CMMS's `closed`
-        arrives through `record_poll` (the seam a Phase-2 tracker calls; no
-        production caller yet); the protect axis is WRITTEN once, after
-        D-6's law is read true off the rows — where D-6's movers are absent
-        (U11d's `complete_protect`) nothing moves protect off
-        `impact_assessing`, and where they are present the notice's resolve
-        already wrote the same value and the write changes nothing; and the
-        campus is re-anchored under the one pinned authority (its comment
-        says why).
-        """
+    # ── D-7's walk, in helpers — MOVED WHOLE from the ending below so U11i's
+    # return (the test after it) walks the same card the same way; every
+    # assertion rides along unchanged.
+    def _authority(self):
+        """The local test authority (`openssl`): its signer, and its pinned
+        CA as bytes and as the path the standalone verifier is handed."""
         import shutil
-        import subprocess
         import tempfile
 
-        from packages.spine.store.anchor import checkpoint_card
         from packages.spine.tests.test_proof_export import _generate_local_tsa
-        from packages.spine.tests.test_third_party_verifier import VERIFIER
-        from packages.spine.workorder.contract import PollResult
-        from packages.spine.workorder.store import record_poll
 
         tsa = tempfile.mkdtemp(prefix="libration-terminal-tsa-")
         self.addCleanup(shutil.rmtree, tsa, True)
@@ -2428,18 +2404,24 @@ class LivingLoop(unittest.TestCase):
         ca_path = os.path.join(tsa, "ca.crt")
         with open(ca_path, "rb") as f:
             ca = f.read()
+        return sign, ca, ca_path
 
-        def tuple_of(card_id):
-            with self.conn.cursor() as cur:
-                cur.execute("SELECT base, resolve, protect FROM spine.cards "
-                            "WHERE tenant_id = %s AND card_id = %s",
-                            (T1, card_id))
-                return cur.fetchone()
+    def _tuple_of(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card_id))
+            return cur.fetchone()
+
+    def _to_the_gate(self, text):
+        """One card from a member's report to `(active, verified_resolved,
+        protect_complete)` — every human act a route — and its notice."""
+        from packages.spine.workorder.contract import PollResult
+        from packages.spine.workorder.store import record_poll
 
         # ── TO THE GATE: report, beat, sign, beat, resolve, assign, ack,
         # the work closed, the clock answered, the work attested.
-        card = self._report("The east corridor of Loop Hall lost power and "
-                            "the exit signs are dark.")
+        card = self._report(text)
         self.assertEqual(self._beat(wire=FakeWire())["errors"], {})
         notice, _ = self._notice_of(card)
         self._sign_in()
@@ -2490,18 +2472,12 @@ class LivingLoop(unittest.TestCase):
             cur.execute("UPDATE spine.cards SET protect = 'protect_complete' "
                         "WHERE tenant_id = %s AND card_id = %s "
                         "AND protect <> 'protect_complete'", (T1, card))
-        self.assertEqual(tuple_of(card),
+        self.assertEqual(self._tuple_of(card),
                          ("active", "verified_resolved", "protect_complete"))
+        return card, notice
 
-        # ── NO PINNED AUTHORITY: the organ is `unconfigured`, nothing moves.
-        blind = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
-                            sign=sign, now=NOW)
-        self.assertEqual(blind["errors"], {})
-        self.assertEqual(set(blind["terminal"]), {"unconfigured"})
-        self.assertEqual(tuple_of(card),
-                         ("active", "verified_resolved", "protect_complete"),
-                         "the terminal moved a card with no authority to "
-                         "verify its export against")
+    def _one_authority(self, sign):
+        from packages.spine.store.anchor import checkpoint_card
 
         # ── ONE AUTHORITY OVER THE CAMPUS. The export carries the WHOLE
         # tenant (`proof/export.py`), and this class's cadence leg anchored
@@ -2518,6 +2494,85 @@ class LivingLoop(unittest.TestCase):
             campus = [c for (c,) in cur.fetchall()]
         for other in campus:
             checkpoint_card(self.conn, tenant_id=T1, card_id=other, sign=sign)
+
+    def _skeptic(self, card, ca_path):
+        """The route's export of `card`, verified by the standalone verifier
+        in its own process with the CA and the head pinned. Returns the
+        verified events in seal order."""
+        import shutil
+        import subprocess
+        import tempfile
+
+        from packages.spine.tests.test_third_party_verifier import VERIFIER
+
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                        "WHERE tenant_id = %s", (T1,))
+            head_seq, head_hash = cur.fetchone()
+
+        # ── THE SKEPTIC: the route's bytes, a file, another process.
+        self._sign_in()
+        served = self.client.get(f"/api/console/cards/{card}/export")
+        self.assertEqual(served.status_code, 200, served.text)
+        d = tempfile.mkdtemp(prefix="libration-terminal-proof-")
+        self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, "proof.json")
+        with open(path, "wb") as f:
+            f.write(served.content)
+        skeptic = subprocess.run(
+            [sys.executable, VERIFIER, path, "--ca", ca_path,
+             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(skeptic.returncode, 0,
+                         skeptic.stdout + skeptic.stderr)
+        self.assertTrue(skeptic.stdout.startswith("GREEN:"), skeptic.stdout)
+        self.assertIn("head pinned and reached", skeptic.stdout)
+        with open(path, encoding="utf-8") as f:
+            return sorted(json.load(f)["events"], key=lambda e: e["seq"])
+
+    # ── D-7 · THE ENDING ─────────────────────────────────────────────────
+    def test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT(
+            self):
+        """**D-7 (`evidence/maps/skeleton-critical-path-2026-09-24.md`): a
+        card reaches `resolved` through the terminal organ alone, and only
+        over an export a skeptic verifies.** One card walks from a member's
+        report to `(active, verified_resolved, protect_complete)`; a beat
+        with no pinned authority moves nothing; the next beat, with the local
+        test authority and its CA, ends it at `resolved`; the ROUTE's export,
+        written to a file, is verified by the standalone verifier in its own
+        process with the CA and the head pinned; and this card's story is in
+        that verified chain, in order.
+
+        **WHICH SIDE OF THE LINE.** Every human act is a route (approve,
+        resolve, assign, acknowledge, answer the clock, attest) and every
+        machine act is a beat — except three, named: the CMMS's `closed`
+        arrives through `record_poll` (the seam a Phase-2 tracker calls; no
+        production caller yet); the protect axis is WRITTEN once, after
+        D-6's law is read true off the rows — where D-6's movers are absent
+        (U11d's `complete_protect`) nothing moves protect off
+        `impact_assessing`, and where they are present the notice's resolve
+        already wrote the same value and the write changes nothing; and the
+        campus is re-anchored under the one pinned authority (its comment
+        says why).
+        """
+        sign, ca, ca_path = self._authority()
+        tuple_of = self._tuple_of
+
+        card, _ = self._to_the_gate(
+            "The east corridor of Loop Hall lost power and the exit signs are "
+            "dark.")
+
+        # ── NO PINNED AUTHORITY: the organ is `unconfigured`, nothing moves.
+        blind = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
+                            sign=sign, now=NOW)
+        self.assertEqual(blind["errors"], {})
+        self.assertEqual(set(blind["terminal"]), {"unconfigured"})
+        self.assertEqual(tuple_of(card),
+                         ("active", "verified_resolved", "protect_complete"),
+                         "the terminal moved a card with no authority to "
+                         "verify its export against")
+
+        self._one_authority(sign)
 
         # ── THE ENDING: one beat, the signer and its pinned CA.
         out = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
@@ -2540,31 +2595,10 @@ class LivingLoop(unittest.TestCase):
                 "WHERE e.tenant_id = %s AND e.card_id = %s "
                 "AND e.literal = 'card.proof_finalized'", (T1, card))
             self.assertEqual(cur.fetchone()[0], 1)
-            cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
-                        "WHERE tenant_id = %s", (T1,))
-            head_seq, head_hash = cur.fetchone()
 
-        # ── THE SKEPTIC: the route's bytes, a file, another process.
-        self._sign_in()
-        served = self.client.get(f"/api/console/cards/{card}/export")
-        self.assertEqual(served.status_code, 200, served.text)
-        d = tempfile.mkdtemp(prefix="libration-terminal-proof-")
-        self.addCleanup(shutil.rmtree, d, True)
-        path = os.path.join(d, "proof.json")
-        with open(path, "wb") as f:
-            f.write(served.content)
-        skeptic = subprocess.run(
-            [sys.executable, VERIFIER, path, "--ca", ca_path,
-             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
-            capture_output=True, text=True, timeout=600)
-        self.assertEqual(skeptic.returncode, 0,
-                         skeptic.stdout + skeptic.stderr)
-        self.assertTrue(skeptic.stdout.startswith("GREEN:"), skeptic.stdout)
-        self.assertIn("head pinned and reached", skeptic.stdout)
+        events = self._skeptic(card, ca_path)
 
         # ── THE STORY, IN ORDER, ON THIS CARD, IN THE VERIFIED CHAIN.
-        with open(path, encoding="utf-8") as f:
-            events = sorted(json.load(f)["events"], key=lambda e: e["seq"])
         this_card = [e["literal"] for e in events if e["card_id"] == card]
         rest = list(this_card)
         for literal in ("report.received", "understand.pipeline_completed",
@@ -2583,6 +2617,143 @@ class LivingLoop(unittest.TestCase):
                        "worker.terminal"),
                       {(e["literal"], e["actor_type"], e["actor_ref"])
                        for e in events if e["card_id"] == card})
+
+    # ── U11i · THE RETURN ────────────────────────────────────────────────
+    def test_a_REOPENED_card_RETURNS_once_its_CONFESSION_is_SERVED_and_a_SKEPTIC_VERIFIES_both_words(  # noqa: E501
+            self):
+        """**U11i (door 4471 A4): a reopened card has an exit, and it is the
+        terminal organ's.** §5.9's row (ARCHITECTURE.md:1443): *"the
+        correction completes … → the card re-terminalizes to the state it
+        reopened from, sealed `card.reterminalized{from_correction}`"*, and
+        X-11 makes that word a proof-gated commit like every terminal.
+
+        D-7's walk takes a card to `resolved`. Harm is found after it
+        closed: a named human reopens it (U11g's route) and names the harmed
+        resident (the correction route). The beat, WITH its pinned
+        authority, does NOT return it — the model's guard alone is already
+        true here, and nothing has been confessed (F1a). The confession is
+        authorized at the seat and flies; while it is in flight the card
+        still waits (F1c). A named human ends it, and the next beat returns
+        the card to the base it left, its tracks as they were (F3), with
+        exactly one `card.reterminalized` pointing at the human's sealed
+        correction under the machine's own name (F5, F6). The route's
+        export is verified by the standalone verifier in its own process,
+        and the verified chain carries the reopen, the confession's end and
+        the return, in that order (F7b).
+        """
+        sign, ca, ca_path = self._authority()
+        card, notice = self._to_the_gate(
+            "The west stair of Loop Hall is dark and its exit sign is out.")
+        self._one_authority(sign)
+
+        def beat(wire=None):
+            out = worker.beat(self.conn, tenant_id=T1,
+                              adapter=wire or FakeWire(), sign=sign,
+                              trusted_ca_pem=ca, now=NOW)
+            self.assertEqual(out["errors"], {})
+            return out["terminal"]
+
+        def ledger(literal):
+            return [e["event_id"] for e in self.client.get(
+                f"/api/console/cards/{card}/ledger").json()["entries"]
+                if e["literal"] == literal]
+
+        self.assertEqual(beat(), {"resolved": 1, "held": []})
+        self.assertEqual(self._tuple_of(card),
+                         ("resolved", "verified_resolved", "protect_complete"))
+
+        # ── HARM FOUND AFTER THE CARD CLOSED: a named human reopens it and
+        # names the resident our guidance harmed.
+        self._sign_in()
+        reopened = self.client.post(
+            f"/api/console/cards/{card}/reopen",
+            json={"reason": "the notice sent residents to the dark stair"})
+        self.assertEqual(reopened.status_code, 200, reopened.text)
+        self.assertEqual(reopened.json()["prior_terminal"], "resolved")
+        corrected = self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the notice named the west stair, which was "
+                            "dark; a resident was sent down it",
+                  "corrects_event_id": ledger("notice.approved")[0],
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [OKAFOR]})
+        self.assertEqual(corrected.status_code, 200, corrected.text)
+
+        # ── F1a · UNSENT. Every slot ended at the terminal and nothing is
+        # in flight, so the statespec's own guard already holds — and the
+        # card must still wait: nothing has been confessed yet. Not a hold:
+        # the card is not at the gate at all.
+        self.assertEqual(beat(), {"resolved": 0, "held": []})
+        self.assertEqual(self._tuple_of(card)[0], "reopened_for_correction",
+                         "the beat returned a reopened card before its "
+                         "correction was ever confessed")
+
+        # ── THE CONFESSION, authorized at the seat, and on the wire.
+        [correction_event] = ledger("correction.issued")
+        confessed = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction_event,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(confessed.status_code, 200, confessed.text)
+        confession, _ = self._notice_of(card, harm=True)
+        c_wire = FakeWire()
+        # ── F1c · LIVE. The apology is in flight; the card waits for its
+        # honest end.
+        self.assertEqual(beat(c_wire), {"resolved": 0, "held": []})
+        self.assertEqual(c_wire.sent, [EP[OKAFOR]])
+        self.assertEqual(self._notice_of(card, harm=True),
+                         (confession, "notice_active"))
+        self.assertEqual(self._tuple_of(card)[0], "reopened_for_correction",
+                         "the beat returned a card whose confession is "
+                         "still in flight")
+
+        # ── A NAMED HUMAN ENDS THE CONFESSION; the next beat returns it.
+        ended = self.client.post(
+            f"/api/console/notices/{confession}/resolve",
+            json={"reason": "the resident was told and the stair is lit"})
+        self.assertEqual(ended.status_code, 200, ended.text)
+        self.assertEqual(beat(), {"resolved": 0, "held": [], "returned": 1})
+        with self.conn.cursor() as cur:
+            # F3: the base it left, every track as the reopen kept it, and
+            # no origin left behind (0003's I7).
+            cur.execute("SELECT base, resolve, protect, overlay, "
+                        "prior_terminal FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone(),
+                             ("resolved", "verified_resolved",
+                              "protect_complete", "none", None))
+        [back] = self._payloads(card, "card.reterminalized")
+        self.assertEqual(back["from_correction"], [correction_event])
+        self.assertEqual(back["prior_terminal"], "resolved")
+        self.assertRegex(back["export_sha256"], "^[0-9a-f]{64}$")
+        self.assertEqual(beat(), {"resolved": 0, "held": []},
+                         "a returned card is still read as returning")
+
+        # ── THE SKEPTIC, and the story in order on this card.
+        events = self._skeptic(card, ca_path)
+        this_card = [e for e in events if e["card_id"] == card]
+        rest = [e["literal"] for e in this_card]
+        for literal in ("card.proof_finalized", "card.reopened",
+                        "correction.issued", "notice.approved",
+                        "notice.dispatched", "notice.resolved",
+                        "card.reterminalized"):
+            self.assertIn(literal, rest,
+                          f"the verified chain does not carry {literal!r} "
+                          f"AFTER the acts before it, ON THIS CARD")
+            rest = rest[rest.index(literal) + 1:]
+        # F6: the humans' own record stands under their names, and the
+        # return is the machine's, pointing back at the correction.
+        acts = {(e["literal"], e["actor_type"], e["actor_ref"])
+                for e in this_card}
+        for act in (("card.reopened", "human", SEAT),
+                    ("correction.issued", "human", SEAT),
+                    ("card.reterminalized", "system_job", "worker.terminal")):
+            self.assertIn(act, acts)
+        [verified] = [e["payload"] for e in this_card
+                      if e["literal"] == "card.reterminalized"]
+        self.assertEqual(verified["from_correction"], [correction_event])
+
 
 
 def _boom(*_args, **_kwargs):
