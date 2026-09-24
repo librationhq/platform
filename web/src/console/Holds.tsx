@@ -575,8 +575,9 @@ export function Holds(
             + 'open answers only to a witnessed seat')
         }
         const parsed = await r.json().catch(() => null)
+        const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
         // ⚑ the read-fail fallback — the server's own `detail` first.
-        throw new Error(parsed?.detail || `the read failed (${r.status})`)
+        throw new Error(detail || `the read failed (${r.status})`)
       })
       // A 200 must carry the WHOLE contract — all three arrays and the
       // overlay. A body that parses but is not that shape answered nothing

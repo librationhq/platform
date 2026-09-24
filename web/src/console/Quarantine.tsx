@@ -189,13 +189,14 @@ function ReadmitAct(
       )
       if (!r.ok) {
         const body = await r.json().catch(() => null)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason).
         // A 409 telling this operator that a colleague already put this row
         // back, or that the arrival path refuses the payload, is the most
         // useful thing this surface can say.
         // The FALLBACK only, ruled as one class with its five siblings.
         // A43 readmit:fallback · A43-RAT 2026-08-15
-        throw new Error(body?.detail || `the re-admission was refused (${r.status})`)
+        throw new Error(detail || `the re-admission was refused (${r.status})`)
       }
       const body = await r.json().catch(() => null)
       // **THE DISPOSITION IS NOT SWALLOWED.** `submit_report` answers
@@ -407,8 +408,9 @@ export function Quarantine({ seat = null }: { seat?: Seat | null } = {}) {
             + 'destroyed answers only to a witnessed seat')
         }
         const body = await r.json().catch(() => null)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // A43 quarantine:readfail · A43-RAT 2026-08-15
-        throw new Error(body?.detail || `the read failed (${r.status})`)
+        throw new Error(detail || `the read failed (${r.status})`)
       })
       // A 200 must carry the contract's array. A body that parses but is NOT
       // that shape — a falsy body, a proxy/cache page, any 200 that did not

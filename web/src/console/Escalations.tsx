@@ -178,6 +178,7 @@ function ResolveAct(
       )
       if (!r.ok) {
         const body = await r.json().catch(() => null)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason) —
         // a 409 telling this operator that a colleague already walked it is
         // the most useful thing this surface can say, and narrowing it to
@@ -186,7 +187,7 @@ function ResolveAct(
         // all. A43 §2.4 ruled the family as ONE CLASS and this instance owed
         // only its cite.
         // A44 close:fallback · A44-RAT 2026-08-16
-        throw new Error(body?.detail || `the close was refused (${r.status})`)
+        throw new Error(detail || `the close was refused (${r.status})`)
       }
       onResolved()
     } catch (err) {
@@ -411,8 +412,9 @@ export function Escalations({ seat = null }: { seat?: Seat | null } = {}) {
             + 'an unreached person, so it answers only to a witnessed seat')
         }
         const body = await r.json().catch(() => null)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // A44 esc:readfail · A44-RAT 2026-08-16
-        throw new Error(body?.detail || `the read failed (${r.status})`)
+        throw new Error(detail || `the read failed (${r.status})`)
       })
       // A 200 must carry the contract's array. A body that parses but is NOT
       // that shape — a falsy body, a proxy/cache page, any 200 that did not

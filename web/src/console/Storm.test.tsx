@@ -220,3 +220,29 @@ describe('the queue, drawn whole in the ceremony\'s grammar', () => {
     expect(serious).toEqual([])
   })
 })
+
+// ── W-1 · a LIST-shaped `detail` is no sentence (doors 4466 A5, 4472 A1) ────
+//
+// A validation 422's `detail` is a LIST (`[{type, loc, msg}]`, U2f/U2g), and a
+// reader written `body?.detail || …` put it on screen as "[object Object]".
+// Only a STRING detail is the server's own words; a list earns the reader's
+// EXISTING fallback, unchanged. Each leg: `[leg, body, status, shown]`.
+const SERVER_SAID = 'this was refused for a reason the server names'
+const refusalLegs = (fallback: string): Array<[string, unknown, number, string]> => [
+  ['a LIST detail earns the existing fallback',
+   { detail: [{ type: 'missing', loc: ['body'], msg: 'Invalid input.' }] },
+   422, fallback],
+  ['a STRING detail is still the server\'s own words',
+   { detail: SERVER_SAID }, 409, SERVER_SAID],
+]
+
+describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => {
+  it.each(refusalLegs('the read failed (422)'))(
+    'the queue read: %s', async (_leg, body, status, shown) => {
+      serve(body, status)
+      const { getByRole } = render(<Storm />)
+      await waitFor(() =>
+        expect(getByRole('status').textContent).toContain(shown))
+      expect(getByRole('status').textContent).not.toContain('[object Object]')
+    })
+})

@@ -893,3 +893,35 @@ describe('axe — the freeze switch', () => {
     expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
 })
+
+// ── W-1 · a LIST-shaped `detail` is no sentence (doors 4466 A5, 4472 A1) ────
+//
+// A validation 422's `detail` is a LIST (`[{type, loc, msg}]`, U2f/U2g), and a
+// reader written `body?.detail || …` put it on screen as "[object Object]".
+// Only a STRING detail is the server's own words; a list earns the reader's
+// EXISTING fallback, unchanged. Each leg: `[leg, body, status, shown]`.
+const SERVER_SAID = 'this was refused for a reason the server names'
+const refusalLegs = (fallback: string): Array<[string, unknown, number, string]> => [
+  ['a LIST detail earns the existing fallback',
+   { detail: [{ type: 'missing', loc: ['body'], msg: 'Invalid input.' }] },
+   422, fallback],
+  ['a STRING detail is still the server\'s own words',
+   { detail: SERVER_SAID }, 409, SERVER_SAID],
+]
+
+describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => {
+  it.each(refusalLegs('the switch was refused (422)'))(
+    'the freeze switch: %s', async (_leg, body, status, shown) => {
+      const { container } = await withFreeze({ answer: [body, status] })
+      const btn = uncover(container)
+      fireEvent.change(container.querySelector('.reasonin')!,
+                       { target: { value: 'a reason' } })
+      fireEvent.pointerDown(btn)
+      await waitFor(() =>
+        expect(container.querySelector('.freezebox .refused')).toBeTruthy(),
+                    { timeout: FREEZE_HOLD_MS * 3 })
+      const said = container.querySelector('.freezebox .refused')!.textContent
+      expect(said).toContain(shown)
+      expect(said).not.toContain('[object Object]')
+    }, 20000)
+})
