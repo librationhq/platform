@@ -26,8 +26,8 @@ from __future__ import annotations
 import json
 
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import _action, _literal
-from packages.spine.statespec.model import REOPENABLE, Base, CardState
+from packages.spine.route.apply import ActionRefused, commit_action
+from packages.spine.statespec.model import REOPENABLE
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -122,51 +122,42 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     console's flat 404). Returns `{card_id, base, prior_terminal,
     reopened_by}`.
 
-    **NOT THROUGH `route/apply.py::commit_action`, and measured, not
+    ~~**NOT THROUGH `route/apply.py::commit_action`, and measured, not
     preferred:** that engine's UPDATE writes base/resolve/protect and never
     `prior_terminal`, so 0003's `prior_terminal_discipline` CHECK (I7)
     refuses its reopen outright — driven: `CheckViolation` with and without
     `expect_resolve=`. The move below writes exactly the two columns the
     effect changes, so `resolve` and `protect_complete` stay where 0003's
-    I3 needs them for the return to `resolved`."""
+    I3 needs them for the return to `resolved`.~~ **THROUGH IT since R-1
+    (2026-09-24, door 4471 A3):** the engine reads the real card under the
+    lock, writes `base` and `prior_terminal` in one statement (I7 sees them
+    move together), and writes `resolve` and `protect_complete` back as it
+    read them, where 0003's I3 needs them for the return to `resolved`. Its
+    refusal is turned into this act's own words below."""
     if not has_visible_character(actor_ref):
         raise ValueError(
             "a reopen is a named human's act — never anonymous")
     if not has_visible_character(reason):
         raise ValueError(
             "a reopen states why a closed record is being reopened")
-    act = _action("reopen_for_correction")
-    with conn.transaction(), conn.cursor() as cur:
+    with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s FOR NO KEY UPDATE",
-                    (tenant_id, card_id))
-        row = cur.fetchone()
-        if row is None:
+    try:
+        after = commit_action(
+            conn, tenant_id, card_id, "reopen_for_correction",
+            lambda before: {"prior_terminal": before.base.value,
+                            "reason": reason.strip(),
+                            "_actor": {"type": "human",
+                                       "ref": actor_ref.strip()}})
+    except ActionRefused as exc:
+        if exc.state is None:
             raise LookupError(
-                f"no card {card_id!r} is readable in this tenant")
-        before = CardState(base=Base(row[0]))
-        if not act.guard(before):
-            raise ValueError(
-                f"card {card_id!r} is {row[0]!r}: §5.9 reopens for "
-                f"correction only from "
-                f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
-                "merged card reopens through its survivor, never here)")
-        after = act.effect(before)
-        # the CAS every mover writes; under the lock above it cannot miss.
-        cur.execute(
-            "UPDATE spine.cards SET base = %s, prior_terminal = %s "
-            "WHERE tenant_id = %s AND card_id = %s AND base = %s",
-            (after.base.value, after.prior_terminal.value, tenant_id,
-             card_id, before.base.value))
-        cur.execute(
-            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-            "payload) VALUES (%s, %s, %s, %s)",
-            (tenant_id, card_id, _literal("reopen_for_correction"),
-             json.dumps({"prior_terminal": before.base.value,
-                         "reason": reason.strip(),
-                         "_actor": {"type": "human",
-                                    "ref": actor_ref.strip()}})))
+                f"no card {card_id!r} is readable in this tenant") from None
+        raise ValueError(
+            f"card {card_id!r} is {exc.state.base.value!r}: §5.9 reopens for "
+            f"correction only from "
+            f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
+            "merged card reopens through its survivor, never here)") from None
     return {"card_id": str(card_id), "base": after.base.value,
-            "prior_terminal": before.base.value,
+            "prior_terminal": after.prior_terminal.value,
             "reopened_by": actor_ref.strip()}

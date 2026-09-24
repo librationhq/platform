@@ -129,7 +129,9 @@ class Lifecycle(unittest.TestCase):
                         # U11h (a draft off the span; the orphan; P6).
                         "livectl", "left0", "left1", "orphan", "p6",
                         # U11j (a reopened card's stale draft; the race).
-                        "reop0", "reop1", "race0", "race1"):
+                        "reop0", "reop1", "race0", "race1",
+                        # R-1 (the rail's card predicate).
+                        "r1arm"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -1503,6 +1505,41 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 0)
         self.assertEqual(self._would_arm(out["draft"]), 0)
         self._lawful(out["card"])
+
+    # ── R-1 — the rail's own card predicate (door 4482 A5) ───────────────
+    def test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED(
+            self):
+        """Door 4482 A5: `_arm_approved` read no card, so the one writer of
+        `approved` (`record_approval`, which refuses off the span) was the
+        only wall between an ordinary approved notice and the wire. Here
+        the notice is approved while the card is live — lawful, and the rail
+        would take it — and then the card is written off the span beneath
+        it, the shape a second writer of `approved` or of the base would
+        leave. The rail refuses it for every off-span base, by the same
+        `OFF_SPAN` set `record_approval` reads. RED on the base: armed 1."""
+        draft, card, _ = self._drafted("r1arm", phone="+15550165",
+                                       routed=True)
+        record_approval(self.conn, tenant_id=T1, notice_id=draft,
+                        approver_ref="dean-rivera",
+                        reason="the outage affects the hall")
+        self.assertEqual(self._would_arm(draft), 1,
+                         "the control: an approved notice on a live card is "
+                         "armed")
+        for base in ("resolved_pending_proof", "resolved",
+                     "closed_unverified", "closed_not_campus", "merged"):
+            with self.subTest(base=base):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.cards SET base = %s, resolve = %s, "
+                        "protect = 'protect_complete' WHERE tenant_id = %s "
+                        "AND card_id = %s",
+                        (base, "closed_unverified"
+                         if base == "closed_unverified"
+                         else "verified_resolved", T1, card))
+                self.assertEqual(
+                    self._would_arm(draft), 0,
+                    f"an approved ordinary notice on a {base!r} card was "
+                    "put on the rail toward the wire")
 
 
 if __name__ == "__main__":

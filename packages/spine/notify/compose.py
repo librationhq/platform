@@ -584,7 +584,8 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     protect_complete)` (U11f). A draft resting on a card that U11e's organ
     moves on — `resolve_pending_proof` does not wait on a draft, which is
     not in flight — was approved here in the door's drive and armed by
-    `worker._arm_approved` (which reads no card) for an audience a named
+    `worker._arm_approved` (which read no card until R-1, door 4482 A5) for
+    an audience a named
     human had discharged; on `resolved` it broke I5. Refused now by name on
     `OFF_SPAN`, under the same two locks.
     ponytail: `OFF_SPAN` is the ceiling, not the model's full set — the

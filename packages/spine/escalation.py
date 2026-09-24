@@ -14,7 +14,11 @@ been true.
 `commit_action` — deliberately.** The stale acts move the `stale_pending`
 axis, and `commit_action` writes only base/resolve/protect — driving them
 through it would silently no-op the one axis they exist to move (its own
-docstring now names this narrowness). So the sweep performs Q-18's own
+docstring now names this narrowness). **(R-1, 2026-09-24: the engine now
+reads the whole card and writes overlay and `prior_terminal` too, and it
+REFUSES an effect that moves this axis whole — the waiting task is this
+module's to write — so the bypass stands, for that reason.)**
+So the sweep performs Q-18's own
 three writes directly: the SEAL (the waiting class's literal into
 `event_staging`), the TASK (`spine.escalation_tasks`, idempotent under
 0115's one-open-per-kind index), and the AXIS (`stale_pending = true`,
