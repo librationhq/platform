@@ -50,6 +50,10 @@ async def report_validation_error(request: Request, exc: RequestValidationError)
     # Keep report content out of this response; unrelated routes retain their API.
     if request.method == "POST" and request.url.path == "/api/reports":
         return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
+    # U2e (door 4447 advisory 7): the same fixed refusal for the SMS webhook, as a
+    # 400 — the fault is in the caller's input, and a 5xx would say it was ours.
+    if request.method == "POST" and request.url.path == "/webhooks/sms/inbound":
+        return JSONResponse(status_code=400, content={"detail": "Invalid inbound message."})
     return await request_validation_exception_handler(request, exc)
 
 # PILOT ARC A — the operator console's read edge lives in its OWN module, so
@@ -233,6 +237,15 @@ class SmsInboundIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     from_number: str = Field(min_length=5, max_length=32)
     body: str = Field(min_length=1, max_length=20_000)
+
+    @field_validator('from_number', 'body')
+    @classmethod
+    def storable_text(cls, value: str) -> str:
+        # U2b's NUL rule, one source; refused here, before `_conn()` opens.
+        # ponytail: a lone surrogate never gets this far — pydantic's own
+        # `string_unicode` refuses it, but only on a length-bounded str; drop
+        # a bound and test_sms_inbound's surrogate witness goes red.
+        return ReportIn.storable_text(value)
 
 
 class SmsInboundOut(BaseModel):
@@ -581,6 +594,17 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
 
     Nothing here SENDS: the reply is returned text; the outbound seam
     carries it at the wire gate.
+
+    **A BODY THAT IS NOT STORABLE TEXT NEVER REACHES THIS FUNCTION (U2e).**
+    A NUL or a lone surrogate in `from_number` or `body` fails
+    `SmsInboundIn`, and the handler at the top of this file answers the
+    fixed 400 `{"detail": "Invalid inbound message."}`: the input is
+    neither echoed nor logged, no connection is opened, no row is written
+    and no reply is returned. So a malformed message that carried a STOP is NOT recorded —
+    and this route is the only place a texted STOP is recorded. Nothing in
+    this repository witnesses the provider's own opt-out handling either:
+    there is no provider adapter yet (`notify/sms.py`: the real Twilio
+    adapter lands at the wire gate). That is a gap, named, not closed.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     keyword = body.body.strip().upper()
