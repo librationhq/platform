@@ -6,6 +6,8 @@
 
 *It records no commit and no date: a generated file that changed with every commit would fight its own drift test. The tree it describes is the tree it is committed in. It reads only `packages/spine/` and `db/migrations/`, and prints symbols, names and counts only.*
 
+*`## Could not read`, at the end, lists every route, router prefix, mount or `organ()` shape the generator found and did not read — by file:line and kind, never its value. What it lists is absent from sections 4 and 5; `none` there means nothing of those kinds was dropped.*
+
 ## 1 · The modules — `packages/spine/`
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
@@ -1143,7 +1145,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ## 4 · The routes
 
-*Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound at module level to `APIRouter(prefix=…)` has its prefix prepended; `include_router` is read as prefix-free and a `prefix=` there is refused, as is any other registration shape. Sorted by path, then method.*
+*Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound at module level to `APIRouter(prefix=…)` has its literal prefix prepended; `include_router` is read as prefix-free. Any other registration shape — a `prefix=` or a path that is not a literal, a dotted receiver, `api_route`, `add_api_route`, a `prefix=` on `include_router` — is listed under *Could not read*, never dropped. Sorted by path, then method.*
 
 **50 routes** — `api/app.py::app` 9 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
 
@@ -1402,3 +1404,9 @@ join them into one end-to-end walk.
 orchestrator that depends on both — and that neither depends on — is
 where the wire belongs, so the layers stay independently true.
 ```
+
+## Could not read
+
+**0 shapes**
+
+none
