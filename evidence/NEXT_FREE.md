@@ -52,3 +52,5 @@ driver; this one now has both.
 **Spent 2026-09-24 11:05 IST by the same session, appended:** **4457** (door: N2b the export discloses the wire). **Next free id for a new agent here: 4458.**
 
 **Spent 2026-09-24 11:08 IST by the same session, appended:** **4458** (maker: N1b the signer seam's polish — trial sign at boot, the cure at the root, honest witnesses). **Next free id for a new agent here: 4459.**
+
+**Spent 2026-09-24 11:20 IST by the same session, appended:** **4459** (maker: U2f the validation handler at the root — no echo on any route, the email events route, route-object matching, OpenAPI responses). **Next free id for a new agent here: 4460.**
