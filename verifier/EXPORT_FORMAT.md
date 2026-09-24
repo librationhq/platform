@@ -169,6 +169,9 @@ refusing. (The verifier proves this with `openssl ts -verify`, falling back
 — only on openssl's documented ESS-certificate-id interop failure — to a
 composed proof: `openssl cms -verify -purpose timestampsign` plus the
 digest's byte-for-byte presence in the token's messageImprint.)
+(Since 2026-09-24 that presence is EQUALITY: the messageImprint must be
+exactly the digest, its hash algorithm sha256 — presence let a longer
+signed stamp holding the digest pass where `openssl ts -verify` refused.)
 
 ## COVERAGE — nothing rides unanchored
 

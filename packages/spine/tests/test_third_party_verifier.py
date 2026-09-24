@@ -42,6 +42,8 @@ from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
     PLANTED, _restatus)
+from packages.spine.tests.test_tsa_charter import (  # noqa: E402
+    _authority, _shapes, _stamped)
 
 TENANT = "00000000-0000-4000-8000-0000000000d7"
 RELEASE = "third-party-verifier-graph/v1"
@@ -142,6 +144,17 @@ class TheStandaloneVerifier(unittest.TestCase):
             json.dump(obj, f)
         return path
 
+    def _ess_openssl(self):
+        """An `openssl` whose `ts -verify` refuses exactly as Sectigo's
+        tokens do — layer 4's composed path, forced, for `--openssl`."""
+        shim = os.path.join(self.workdir, "openssl-ess")
+        with open(shim, "w") as f:
+            f.write('#!/bin/sh\nif [ "$1" = ts ] && [ "$2" = -verify ]; then\n'
+                    '  echo "ess cert id not found" >&2; exit 1\nfi\n'
+                    f'exec {shutil.which("openssl")} "$@"\n')
+        os.chmod(shim, 0o755)
+        return shim
+
     # ── THE FIVE REFUSALS, FIRST ──────────────────────────────────────
     def test_a_CANONICAL_tamper_is_refused_by_name(self):
         def m(o):
@@ -202,12 +215,7 @@ class TheStandaloneVerifier(unittest.TestCase):
         passes (the token is genuine), so only the imprint read decides.
         RED-first (2026-09-24): reading the reply's rendering, the planted
         imprint passed — GREEN over a digest no token signed."""
-        shim = os.path.join(self.workdir, "openssl-ess")
-        with open(shim, "w") as f:
-            f.write('#!/bin/sh\nif [ "$1" = ts ] && [ "$2" = -verify ]; then\n'
-                    '  echo "ess cert id not found" >&2; exit 1\nfi\n'
-                    f'exec {shutil.which("openssl")} "$@"\n')
-        os.chmod(shim, 0o755)
+        shim = self._ess_openssl()
 
         def run(bundle):
             return subprocess.run(
@@ -235,6 +243,53 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertEqual(r.returncode, 1, "a PLANTED imprint anchored a "
                          f"digest no token signed: {r.stdout}{r.stderr}")
         self.assertIn("RED [timestamp]", r.stdout)
+
+    def test_a_LONGER_signed_imprint_holding_the_digest_is_REFUSED_on_the_ESS_path(
+            self):
+        """Door 4494 A1 (P-2b), in the stranger's tool: layer 4's composed
+        path compared the SIGNED imprint by CONTAINMENT and never read its
+        algorithm, so a stamp over a chosen 64-byte value holding THIS
+        bundle's checkpoint digest anchored the card. Each of `_shapes`
+        (test_tsa_charter's) is signed by a local authority whose CA is
+        the one pinned, and the composed path is forced — so `cms -verify`
+        passes and only the imprint decides (the genuine stamp anchoring
+        is asserted, or this measures nothing). RED-first (2026-09-24):
+        the three sha512 shapes and the sha3-256 one were GREEN."""
+        wide = os.path.join(self.workdir, "wide-tsa")
+        os.mkdir(wide)
+        ca, shim = _authority(wide), self._ess_openssl()
+        cp = self._checkpoint()
+        d = checkpoint_digest(base64.b64decode(cp["root_hash"]),
+                              cp["seq_from"], cp["seq_to"]).hex()
+        said = {}
+        for name, (alg, imprint) in _shapes(d).items():
+            token = base64.b64encode(_stamped(wide, alg, imprint)).decode()
+
+            def m(o, token=token):
+                o["checkpoints"][0]["tsa1_ref"] = token
+            r = subprocess.run(
+                [sys.executable, VERIFIER,
+                 self._tampered(m, f"p2b_{len(said)}.json"), "--ca", ca,
+                 "--openssl", shim, "--explain"],
+                capture_output=True, text=True, timeout=120)
+            verdict = re.search(r"(?m)^(GREEN|RED \[\w+\]):", r.stdout)
+            layer4 = re.search(r"(?m)^    token: (.*)$", r.stdout)
+            said[name] = (verdict and verdict.group(1),
+                          layer4 and layer4.group(1))
+        refused = ("RED [timestamp]",
+                   "cms chain OK but imprint algorithm not sha256")
+        self.maxDiff = None  # a RED shows the whole table, every shape
+        self.assertEqual(said, {
+            "sha512 over D‖pad": refused,
+            "sha512 over pad‖D": refused,
+            "sha512, D at a nibble offset": refused,
+            "sha3-256 over D itself": refused,
+            "sha256 over another digest": (
+                "RED [timestamp]",
+                "cms chain OK but imprint does not equal the digest"),
+            "sha256 over D, genuine": (
+                "GREEN", "cms-verify + imprint-bytes OK (the ESS wrinkle "
+                f"path; CA {ca})")})
 
     def test_an_UNANCHORED_event_is_refused_by_name(self):
         def m(o):

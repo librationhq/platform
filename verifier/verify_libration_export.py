@@ -24,11 +24,14 @@ the order a forger would have to beat them:
                   interop failure ("ess cert id not found" — measured on
                   Sectigo tokens 2026-08-26), a composed proof:
                   `cms -verify -purpose timestampsign` (signature+chain)
-                  plus the root digest's presence, byte for byte, in the
-                  token's rendered messageImprint (for sha256 tokens the
-                  imprint IS exactly those 32 bytes) — the TOKEN's own
-                  rendering (`-token_out`) since 2026-09-24; it read the
-                  whole reply's before, unsigned status text included.
+                  plus the token's rendered messageImprint EQUAL to the
+                  digest, byte for byte, its hash algorithm sha256 — the
+                  TOKEN's own rendering (`-token_out`) since 2026-09-24;
+                  it read the whole reply's before, unsigned status text
+                  included. Equal and sha256 since 2026-09-24 too (door
+                  4494 A1): it was the digest's PRESENCE in the imprint,
+                  and a longer signed stamp (sha512 over the digest plus
+                  32 more bytes) passed where `ts -verify` refused.
   5. COVERAGE   — every event lies under a verified card; at least one
                   card verified. Nothing rides unanchored.
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
@@ -176,16 +179,29 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
             r4 = subprocess.run(
                 [openssl, "ts", "-reply", "-in", str(tp), "-token_out",
                  "-text"], capture_output=True, text=True, timeout=TIMEOUT)
-            # the imprint dump lines only: indent + 4 hex digits + " - ".
-            hexdump = "".join(
-                ln[11:59].replace(" ", "").replace("-", "")
-                for ln in r4.stdout.splitlines()
-                if re.match(r"\s*[0-9a-fA-F]{4} - ", ln))
-            if digest_hex.lower() in hexdump.lower():
+            # the imprint's own lines only: the `Hash Algorithm:` line right
+            # before the FIRST `Message data:` (only the version and policy
+            # OID lines precede it) and the dump lines right after it:
+            # indent + 4 hex digits + " - ".
+            head, _, rest = r4.stdout.partition("\nMessage data:\n")
+            rows = []
+            for ln in rest.splitlines():
+                if not re.match(r"\s*[0-9a-fA-F]{4} - ", ln):
+                    break
+                rows.append(ln[11:59].replace(" ", "").replace("-", ""))
+            # sha256 — the only algorithm Libration ever asks a stamp over —
+            # and EQUAL to the digest: this was the digest's hex CONTAINED
+            # in the dump, algorithm unread, and a longer signed stamp
+            # holding it passed (2026-09-24, door 4494 A1)
+            if not head.endswith("\nHash Algorithm: sha256"):
+                log("    token: cms chain OK but imprint algorithm not sha256")
+            elif "".join(rows).lower() == digest_hex.lower():
                 log(f"    token: cms-verify + imprint-bytes OK "
                     f"(the ESS wrinkle path; CA {ca})")
                 return True
-            log("    token: cms chain OK but messageImprint != root digest")
+            else:
+                log("    token: cms chain OK but imprint does not equal the "
+                    "digest")
     return False
 
 
