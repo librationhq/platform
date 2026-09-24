@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from packages.spine.api import session
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
@@ -210,18 +211,9 @@ class ReportIn(BaseModel):
     @field_validator('content_text', 'reporter_ref')
     @classmethod
     def storable_text(cls, value: str | None) -> str | None:
-        if value is not None and '\x00' in value:
-            raise ValueError('Text contains an unsupported null character.')
-        # A lone surrogate, the one thing a str can hold that UTF-8 cannot
-        # encode. pydantic-core refuses one on these length-bounded fields,
-        # but a bare `str` accepts it, so the refusal is made here rather
-        # than left to that (door 4455 A3).
-        if value is not None:
-            try:
-                value.encode('utf-8')
-            except UnicodeEncodeError:
-                raise ValueError('Text is not encodable as UTF-8.') from None
-        return value
+        # The rule itself moved to `session.storable_text` (U2g), where the
+        # sign-in and console models can reach it too.
+        return session.storable_text(value)
 
 
 SMS_CHANNEL = "member_sms"
@@ -789,8 +781,9 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
     status = ESP_EVENTS.get(body.event.strip().lower())
     if status is None:
         raise HTTPException(
-            422, f"unknown ESP event {body.event!r} — this record refuses "
-                 "to guess what a provider meant about a person's message")
+            422, "unknown ESP event — this record knows only "
+                 f"{', '.join(ESP_EVENTS)}, and refuses to guess what a "
+                 "provider meant about a person's message")
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",

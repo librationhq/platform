@@ -182,7 +182,7 @@ from contextlib import contextmanager
 import psycopg
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.api import oidc
 from packages.spine.tenancy import assert_session_tenant
@@ -544,6 +544,27 @@ def require_operator(
     return operator
 
 
+def storable_text(value: str | None) -> str | None:
+    """U2b's text rule, the one source (U2g, door 4466 B1): a value PostgreSQL
+    cannot store is refused at the model, with a sentence that carries none of
+    it, before any connection opens. On U2f's tip a NUL answered 500 on the
+    sign-in route and on nine console fields. It lives here rather than on
+    `app.py::ReportIn` because every module with a request model can import
+    this one without a cycle (app → console_api → session)."""
+    if value is not None and '\x00' in value:
+        raise ValueError('Text contains an unsupported null character.')
+    # A lone surrogate, the one thing a str can hold that UTF-8 cannot
+    # encode. pydantic-core refuses one on a length-bounded field, but a
+    # bare `str` accepts it, so the refusal is made here rather than left to
+    # that (door 4455 A3).
+    if value is not None:
+        try:
+            value.encode('utf-8')
+        except UnicodeEncodeError:
+            raise ValueError('Text is not encodable as UTF-8.') from None
+    return value
+
+
 # ── the login seam + the first protected surface ────────────────────────────
 class LoginIn(BaseModel):
     """The sign-in body — a handle and the seat's password. `extra="forbid"`
@@ -553,6 +574,7 @@ class LoginIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     handle: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
+    _text = field_validator("handle", "password")(storable_text)
 
 
 class WhoAmI(BaseModel):

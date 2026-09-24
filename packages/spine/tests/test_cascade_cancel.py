@@ -868,6 +868,18 @@ class CascadeCancel(unittest.TestCase):
                     self.assertEqual(self._written(), before,
                                      "a refused body moved or wrote a row")
 
+    def test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones(self):
+        """Door 4466 A6: this refusal quoted the caller's word back
+        (`{body.event!r}`), the last refusal on the app that still did. It
+        now names the closed set of words the record knows instead."""
+        from packages.spine.api.app import ESP_EVENTS
+        r = self._hook("SES-nothing-here", "u2g-a6-Qz7word")
+        self.assertEqual(r.status_code, 422, r.text)
+        self.assertNotIn("u2g-a6-Qz7word", r.text,
+                         "the refusal quoted the caller's word")
+        for word in ESP_EVENTS:
+            self.assertIn(word, r.json()["detail"])
+
 
 class TheExhaustionBoundIsPinned(unittest.TestCase):
     """**LENS A's F4: THE 3-ATTEMPT BOUND IS DERIVED, SO PIN WHAT IT IS
