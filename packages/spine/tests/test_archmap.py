@@ -104,14 +104,14 @@ class ArchitectureMapTest(unittest.TestCase):
         here = (str(REPO), str(pathlib.Path.home()))
         for n, line in enumerate(lines, 1):
             for cls, rx in shapes.items():
-                self.assertIsNone(rx.search(line), f"map line {n} carries {cls}")
+                self.assertFalse(bool(rx.search(line)), f"map line {n} carries {cls}")
             self.assertFalse(any(h in line for h in here),
                              f"map line {n} carries this machine's path")
             sym = re.match(r"- `(?:class|def|async def) (\w+)`", line)
             self.assertFalse(sym and sym.group(1).startswith("_"),
                              f"map line {n} lists a private symbol")
         head = self.text.split("\n## ", 1)[0]
-        self.assertIsNone(re.search(r"\d{4}-\d{2}-\d{2}|\b[0-9a-f]{7,40}\b", head),
+        self.assertFalse(bool(re.search(r"\d{4}-\d{2}-\d{2}|\b[0-9a-f]{7,40}\b", head)),
                           "the header carries a date or a sha — the map must "
                           "record neither, or it fights its own drift test")
 
