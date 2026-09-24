@@ -98,3 +98,5 @@ driver; this one now has both.
 **Spent 2026-09-24 14:51 IST by the same session, appended:** **4482** (door: U11h off-span draft refusal). **Next free id for a new agent here: 4483.**
 
 **Spent 2026-09-24 14:52 IST by the same session, appended:** **4483** (door: P-1 the verifiers). **Next free id for a new agent here: 4484.**
+
+**Spent 2026-09-24 14:53 IST by the same session, appended:** **4484** (door: the fourth records landing). **Next free id for a new agent here: 4485.**
