@@ -68,6 +68,7 @@ import json
 from datetime import datetime
 
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -207,6 +208,12 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                         f"notice {notice_id!r} moved out of 'approved' "
                         "under this reassessment — refusing to write over "
                         "whatever moved it")
+                # AND THE LAW (U11g, door 4463 A6): the notice just left
+                # flight, and every act that ends a flight evaluates the
+                # protect track (`_end_notice`'s law) — if it was the last
+                # in flight over ended obligations, the track completes.
+                # Lock order notice (the CAS above), then card, as the rest.
+                complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
             else:
                 # RIDES: the rule-computed addition, recorded UNRATIFIED —
                 # exactly the one shape 0007 admits without a human.

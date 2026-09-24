@@ -610,6 +610,86 @@ class Composition(unittest.TestCase):
                 "permanent, undeletable record of a ceremony that did "
                 "not happen")
 
+    def test_an_APPROVE_racing_a_REJECT_on_one_draft_does_not_DEADLOCK(self):
+        """Door 4463 A5(i). `record_approval` locks the NOTICE row before
+        the card (U11f) — `_end_notice`'s own order, notice then card. The
+        interleaving is forced on two connections: the approval pauses
+        inside its transaction, holding its locks, until a reject of the
+        same draft is seen WAITING on a lock; then it proceeds. With the
+        notice-first lock the reject waits on the notice, and once the
+        approval commits it refuses by name. Without it the reject takes the
+        notice and waits on the card the approval holds, the approval's own
+        UPDATE waits on the notice, and PostgreSQL breaks the deadlock by
+        killing one of them. Each connection's wait is bounded by a
+        statement timeout, so a regression cannot hang the suite."""
+        import threading
+        import time
+        from unittest import mock
+        from packages.spine.notify.lifecycle import reject_notice
+        card, _snapshot = self._card_with_snapshot(prefix="race")
+        notice = self._notice_for_artifact(card)
+        approver, rejecter, watcher = (
+            psycopg.connect(db_util.DSN, autocommit=True) for _ in range(3))
+        for c in (approver, rejecter):
+            with c.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("SET statement_timeout = '20s'")
+        outcome = {"waited": False}
+
+        def reject():
+            try:
+                reject_notice(rejecter, tenant_id=T1, notice_id=notice,
+                              actor_ref=APPROVER, reason="not this wing")
+                outcome["reject"] = "rejected"
+            except Exception as exc:  # the outcome IS the assertion
+                outcome["reject"] = exc
+
+        racer = threading.Thread(target=reject)
+        real = compose_mod.snapshot_commitment
+
+        def hold_then_proceed(conn, **kw):
+            value = real(conn, **kw)
+            racer.start()
+            pid = rejecter.info.backend_pid
+            for _ in range(200):
+                with watcher.cursor() as cur:
+                    cur.execute("SELECT wait_event_type FROM "
+                                "pg_stat_activity WHERE pid = %s", (pid,))
+                    if cur.fetchone()[0] == "Lock":
+                        outcome["waited"] = True
+                        break
+                time.sleep(0.05)
+            return value
+
+        try:
+            with mock.patch.object(compose_mod, "snapshot_commitment",
+                                   hold_then_proceed):
+                try:
+                    outcome["approve"] = record_approval(
+                        approver, tenant_id=T1, notice_id=notice,
+                        approver_ref=APPROVER, reason="a reason")
+                except Exception as exc:
+                    outcome["approve"] = exc
+            racer.join(30)
+        finally:
+            for c in (approver, rejecter, watcher):
+                c.close()
+        self.assertFalse(racer.is_alive(), "the reject never finished")
+        self.assertTrue(outcome["waited"],
+                        "the reject was never seen waiting on a lock — the "
+                        "interleaving was not forced and this proves nothing")
+        self.assertIsInstance(outcome["approve"], str, outcome)
+        self.assertIsInstance(outcome["reject"], ValueError, outcome)
+        self.assertIn("'approved'", str(outcome["reject"]))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.notices WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T1, notice))
+            self.assertEqual(cur.fetchone()[0], "approved")
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 1)
+
     def test_AN_AUDIENCE_OF_EXACTLY_K_IS_NOT_ENUMERATED(self):
         """**MY OWN JUSTIFICATION FAILED AT THE BOUNDARY.** I wrote that
         "a sample of 3 drawn from an audience of 3 IS the audience, and

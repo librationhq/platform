@@ -49,10 +49,13 @@ import psycopg  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
     compose_and_approve_confession, mint_correction_audience)
+from packages.spine.notify.correction import (  # noqa: E402
+    reopen_for_correction)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
     complete_protect, expire_notice, reject_notice, resolve_notice,
     withdraw_notice, withdraw_from_approved_notice)
+from packages.spine.notify.reassess import reassess_notice  # noqa: E402
 from packages.spine.notify.send import release_deferred  # noqa: E402
 from packages.spine.route.apply import commit_action  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -115,7 +118,9 @@ class Lifecycle(unittest.TestCase):
                         # member is attached to — a zero-audience estimate.
                         "served", "fx1", "nobody", "offtrack",
                         # U11f (the protect track's remaining laws).
-                        "apprv", "conf", "confg", "rerun"):
+                        "apprv", "conf", "confg", "rerun",
+                        # U11g (off the live span, the reopen, reassess).
+                        "offspan", "reopen", "reas"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -747,14 +752,18 @@ class Lifecycle(unittest.TestCase):
     def _lawful(self, card):
         """The STORED card, hydrated into the statespec's tuple and held to
         every invariant the explorer proves — I1 (the discharge law) and I6
-        (guiding holds while any notice is live) the ones in play here."""
+        (guiding holds while any notice is live) the ones in play here.
+        Since U11g it hydrates the overlay, the prior terminal (I7) and the
+        escalation axis too, and returns the state it judged."""
         from packages.spine.statespec.explore import INVARIANTS
         from packages.spine.statespec.model import (
-            Aud, Base, CardState, Notice, NoticeObj, Protect, Resolve)
+            Aud, Base, CardState, Notice, NoticeObj, Overlay, Protect,
+            Resolve)
         with self.conn.cursor() as cur:
-            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+            cur.execute("SELECT base, resolve, protect, overlay, "
+                        "prior_terminal, stale_pending FROM spine.cards "
                         "WHERE tenant_id = %s AND card_id = %s", (T1, card))
-            base, resolve, protect = cur.fetchone()
+            base, resolve, protect, overlay, prior, stale = cur.fetchone()
             cur.execute("SELECT status FROM spine.audiences WHERE "
                         "tenant_id = %s AND card_id = %s "
                         "ORDER BY audience_idx", (T1, card))
@@ -764,10 +773,13 @@ class Lifecycle(unittest.TestCase):
             notices = tuple(NoticeObj(Notice(st), i)
                             for st, i in cur.fetchall())
         s = CardState(base=Base(base), resolve=Resolve(resolve),
-                      protect=Protect(protect), audiences=audiences,
-                      notices=notices)
+                      protect=Protect(protect), overlay=Overlay(overlay),
+                      audiences=audiences, notices=notices,
+                      prior_terminal=Base(prior) if prior else None,
+                      stale_pending=stale)
         self.assertEqual([inv.__name__ for inv in INVARIANTS if not inv(s)],
                          [], f"the stored card breaks the statespec: {s}")
+        return s
 
     def _fly(self, notice):
         with self.conn.cursor() as cur:
@@ -898,6 +910,160 @@ class Lifecycle(unittest.TestCase):
         self.assertIsNotNone(self._redraft(card, "rerun"))
         self.assertEqual(self._protect(card), done,
                          "a re-run assessment moved a completed track")
+
+    # ── U11g — off the live span, the reopen, reassess (door 4463) ───────
+    def _completed(self, sfx, phone):
+        """A routed card drafted, approved, flown and resolved: its track
+        completes over the one slot the notice served."""
+        notice, card, ref = self._active(sfx, phone=phone, routed=True)
+        resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
+                       actor_ref="ops-lead", reason="the lifts are back")
+        self.assertEqual(self._protect(card), ("protect_complete", ["served"]))
+        return notice, card, ref
+
+    def _leave_active(self, card, base):
+        """Written directly: no production writer commits
+        `resolve_pending_proof` or `seal_proof` yet (U11e's organ). The
+        resolve track moves with it, as 0003's I3 demands."""
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = %s, "
+                        "resolve = 'verified_resolved' WHERE tenant_id = %s "
+                        "AND card_id = %s", (base, T1, card))
+
+    def _rows(self, card):
+        """The card and its audience slots, byte for byte."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT c::text FROM spine.cards c WHERE "
+                        "c.tenant_id = %s AND c.card_id = %s", (T1, card))
+            row = cur.fetchone()[0]
+            cur.execute("SELECT a::text FROM spine.audiences a WHERE "
+                        "a.tenant_id = %s AND a.card_id = %s "
+                        "ORDER BY a.audience_idx", (T1, card))
+            return row, [r[0] for r in cur.fetchall()]
+
+    def test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen(
+            self):
+        """Door 4463 A1, probe P3's shape. A completed card leaves `active`
+        for `resolved_pending_proof` (0003's I3 forces its track complete).
+        The statespec enables `impact_expanded` only on `active`, so the
+        confession's compare-and-swap misses — and before U11g the act went
+        on: it seated an OWED slot under `protect_complete` (I1 broken) and
+        `record_approval`, which refuses only (active, protect_complete),
+        approved a notice the model forbids off `active`. Refused now, BY
+        NAME with the route, and the whole act rolls back."""
+        notice, card, ref = self._completed("offspan", "+15550187")
+        self._leave_active(card, "resolved_pending_proof")
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card,
+            corrected_notice_id=notice, harmed_recipients=[ref])
+        before = self._rows(card)
+        with self.assertRaises(ValueError) as caught:
+            compose_and_approve_confession(
+                self.conn, tenant_id=T1, card_id=card,
+                confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+                reason="the notice sent residents toward the closed stair")
+        self.assertIn("reopen_for_correction", str(caught.exception))
+        self.assertEqual(self._rows(card), before,
+                         "the refused confession moved the card or seated "
+                         "an owed slot")
+        self.assertEqual(self._seal_of(card, "impact.expanded"), [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refusal left a confession approval")
+            cur.execute("SELECT count(*) FROM spine.notices WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refusal left a confession notice")
+        self._lawful(card)
+
+    def test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience(self):
+        """Door 4463 A2, settled by the hand on canon's letter (§5.9: *"a
+        fresh notice lifecycle opens on the (frozen) sealed
+        audience-of-record"*). A resolved card is reopened by a named human:
+        the base moves, the prior terminal is kept, and `verified_resolved`
+        and `protect_complete` stay for the return (I3). The confession then
+        composes on the slot the card already carries — no new slot, no
+        `impact.expanded`, the track untouched — flies, and resolves with
+        every invariant holding and nothing blocking the terminal gate."""
+        from packages.spine.statespec.model import terminals_unblocked
+        notice, card, ref = self._completed("reopen", "+15550188")
+        self._leave_active(card, "resolved")
+        out = reopen_for_correction(
+            self.conn, tenant_id=T1, card_id=card, actor_ref="dean-rivera",
+            reason="residents were sent toward the closed stair")
+        self.assertEqual(out["base"], "reopened_for_correction")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, prior_terminal, resolve, protect FROM "
+                        "spine.cards WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card))
+            self.assertEqual(cur.fetchone(),
+                             ("reopened_for_correction", "resolved",
+                              "verified_resolved", "protect_complete"))
+        [(sealed,)] = self._seal_of(card, "card.reopened")
+        self.assertEqual(sealed["_actor"],
+                         {"type": "human", "ref": "dean-rivera"})
+        self._lawful(card)
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card,
+            corrected_notice_id=notice, harmed_recipients=[ref])
+        confession = compose_and_approve_confession(
+            self.conn, tenant_id=T1, card_id=card,
+            confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+            reason="the notice sent residents toward the closed stair")
+        self.assertEqual(self._protect(card), ("protect_complete", ["served"]),
+                         "the confession seated a slot or moved the track on "
+                         "a card whose audience-of-record is frozen")
+        self.assertEqual(self._seal_of(card, "impact.expanded"), [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, audience_idx, harm_correction FROM "
+                        "spine.notices WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, confession))
+            self.assertEqual(cur.fetchone(), ("approved", 0, True))
+        self._lawful(card)
+        self._fly(confession)
+        self._lawful(card)
+        resolve_notice(self.conn, tenant_id=T1, notice_id=confession,
+                       actor_ref="ops-lead",
+                       reason="the harmed residents were told in person")
+        self.assertEqual(self._protect(card), ("protect_complete", ["served"]))
+        s = self._lawful(card)
+        self.assertTrue(terminals_unblocked(s),
+                        f"the resolved confession left the card held: {s}")
+
+    def test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes(
+            self):
+        """Door 4463 A6, probe P6's shape. A guiding card's first notice
+        resolves (its slot SERVED) while a second, approved, still flies. A
+        criteria change invalidates the second — approved → pending_approval
+        — and that was the last notice in flight over ended obligations, so
+        the track completes in the same act; before U11g it stranded at
+        `guiding`, law met. The re-approval U11f's rule then refuses."""
+        first, card, _ = self._active("reas", phone="+15550189", routed=True)
+        second = self._redraft(card, "reas")
+        record_approval(self.conn, tenant_id=T1, notice_id=second,
+                        approver_ref="dean-rivera",
+                        reason="the outage affects Lifecycle Hall")
+        resolve_notice(self.conn, tenant_id=T1, notice_id=first,
+                       actor_ref="ops-lead", reason="the east lift is back")
+        self.assertEqual(self._protect(card), ("guiding", ["served"]),
+                         "§5.9: guiding holds while any notice is live")
+        out = reassess_notice(self.conn, tenant_id=T1, card_id=card,
+                              notice_id=second, entities=["space-d6-reas"],
+                              now=NOW, criteria_version="criteria/v2-u11g")
+        self.assertEqual(out["classification"], "invalidated", out)
+        self.assertEqual(self._protect(card), ("protect_complete", ["served"]),
+                         "the reassessment took the last notice out of "
+                         "flight over ended obligations and the track "
+                         "stranded at guiding, law met")
+        self._lawful(card)
+        with self.assertRaises(ValueError) as caught:
+            record_approval(self.conn, tenant_id=T1, notice_id=second,
+                            approver_ref="dean-rivera",
+                            reason="re-seen after the criteria change")
+        self.assertIn("completed its protect track", str(caught.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
