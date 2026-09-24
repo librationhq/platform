@@ -1370,3 +1370,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 19:24 IST — landing L4: U2i (358e1f26), U11f-b (974c7f9e, 5159d6f7), U11j (85c43276); doors 4489, 4490, 4495, all SAFE; cut from main bd48f85c after L2 (U11f-b was built on U11h, U2i on U2h); ruling 89's one line
 
 ## 2026-09-24 19:37 IST — landing L3 (re-cut of #212): the proof chain — P-1 (f0f6d09a + the cure e9a6f1b2), P-2 (b4b853c6), P-2b (a20742df), P-1b (096edf1d), P-2c (17b4a13e, f143af81); doors 4483 (REFUSED → re-check SAFE), 4494, 4501, 4504, 4506; cut from main 6a4ff229 after L4 (#212 conflicted on this log after L4 landed beside it); ruling 89's one line
+
+## 2026-09-24 19:51 IST — landing L3b: P-2d (435a85d9) — the chartered act resolves its anchor before any egress; the stranger's CLI gates on OpenSSL 3.x and says why; the path-one refusal witnessed (door 4510 SAFE); cut from main b20f6ade after L3; ruling 89's one line
