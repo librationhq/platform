@@ -303,6 +303,8 @@ No send worker runs and no route drives one. Drive it by hand:
 
 > *Dated note, 2026-09-24 (N2b, ruling 71): every seam now declares `wire`. Add `wire = "fake"` inside the `class Wire:` below before running this block, or `run_send` refuses the seam by name; a refused notice is left `dispatching` with its rows `queued`, and `resume_send` drives them. The block itself is kept as measured.*
 
+> *Correction, later on 2026-09-24 (N2c; door 4464 A4): with N2c the seam refusal comes BEFORE the fence, so a refused block leaves the notice `approved` and its item `pending` — nothing is left `dispatching` and the `resume_send` sentence above no longer applies. With `wire = "fake"` added, the frozen leg prints exactly the documented refusal and the lifted leg sends.*
+
 ```bash
 python3 - <<'PY'
 import json, os, psycopg
@@ -355,6 +357,8 @@ the people that human named — and it is the one class of message that will
 **not** ride past a member's STOP.
 
 > *Dated note, 2026-09-24 (N2b, ruling 71): every seam now declares `wire`. Add `wire = "fake"` inside the `class Wire:` below before running this block, or `run_send` refuses the seam by name; a refused notice is left `dispatching` with its rows `queued`, and `resume_send` drives them. The block itself is kept as measured.*
+
+> *Correction, later on 2026-09-24 (N2c; door 4464 A4): with N2c the seam refusal comes BEFORE the fence, so a refused block leaves the notice `approved` and its item `pending` — nothing is left `dispatching` and the `resume_send` sentence above no longer applies. With `wire = "fake"` added, the frozen leg prints exactly the documented refusal and the lifted leg sends.*
 
 ```bash
 python3 - <<'PY'
@@ -528,6 +532,8 @@ your reason and the time.
 **Now prove the switch is real:**
 
 > *Dated note, 2026-09-24 (N2b, ruling 71): every seam now declares `wire`. Add `wire = "fake"` inside the `class Wire:` below before running this block, or `run_send` refuses the seam by name; a refused notice is left `dispatching` with its rows `queued`, and `resume_send` drives them. The block itself is kept as measured.*
+
+> *Correction, later on 2026-09-24 (N2c; door 4464 A4): with N2c the seam refusal comes BEFORE the fence, so a refused block leaves the notice `approved` and its item `pending` — nothing is left `dispatching` and the `resume_send` sentence above no longer applies. With `wire = "fake"` added, the frozen leg prints exactly the documented refusal and the lifted leg sends.*
 
 ```bash
 python3 - <<'PY'
