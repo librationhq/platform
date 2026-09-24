@@ -97,6 +97,9 @@ PW = "meridian-sandbox"
 #: One of the six ratified codes, spelled here only to CALL the act with;
 #: the closed set itself is asserted from the table, never from this file.
 A_CODE = "effect_requires_instrumented_or_regulated_test"
+#: A door-made ASCII marker (fictional), sent as a code nobody ratified; no
+#: 6-character piece of it may come back in the refusal (door 4472 A2).
+MARK = "u2hRq7Zx4477Wp"
 EVIDENCE = ("regulated functional test 2026-09-02 09:40 by the fire-systems "
             "maintainer (record FS-4471); panel back on monitoring, witnessed "
             "by campus safety")
@@ -395,6 +398,24 @@ class Attestation(unittest.TestCase):
         self.assertEqual(self._tracks(card)[1], "verified_resolved",
                          "the reason codes are a Python set, not the "
                          "release's rows")
+
+    def test_an_UNKNOWN_code_is_refused_naming_the_SET_never_the_callers_word(
+            self):
+        """Door 4472 A2: the 409 quoted the caller's code back. It names the
+        closed set it read and nothing the caller sent, and the card still
+        takes a lawful code afterwards."""
+        card = self._card()
+        self._sign_in()
+        r = self._post(card, reason_code=MARK, evidence=EVIDENCE)
+        self.assertEqual(r.status_code, 409, r.text)
+        pieces = {MARK[i:i + 6] for i in range(len(MARK) - 5)}
+        self.assertEqual(sorted(p for p in pieces if p in r.text), [],
+                         "the refusal quoted the caller's code back")
+        for code in self._reason_codes():
+            self.assertIn(code, r.json()["detail"])
+        self.assertEqual(self._verification_seals(card), [])
+        r = self._post(card, reason_code=A_CODE, evidence=EVIDENCE)
+        self.assertEqual(r.status_code, 200, r.text)
 
     # ── 3 · PAPERWORK ALONE NEVER MINTS ──────────────────────────────────
     def test_BLANK_or_INVISIBLE_evidence_is_REFUSED(self):

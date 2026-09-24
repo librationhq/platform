@@ -2441,8 +2441,22 @@ class CorrectionIn(BaseModel):
     harmed_recipients: list[Annotated[str, Field(min_length=1,
                                                  max_length=200)]] = Field(
         default_factory=list, max_length=500)
-    _refs = field_validator("harmed_recipients")(
-        lambda refs: [storable_text(r) for r in refs])
+
+    @field_validator("harmed_recipients")
+    @classmethod
+    def _each_ref_is_a_member_ref(cls, refs: list[str]) -> list[str]:
+        # 0050's own CHECK on `memberships.member_ref`, the only column a
+        # harmed ref resolves against, refused here first (door 4472 A4): a
+        # 65-to-200-character ref passed this edge and failed loudly at
+        # confession time, and a blank one among named ones was filtered
+        # away in silence. No NUL or surrogate matches it, so it is the text
+        # rule too.
+        if not all(re.fullmatch(r"[!-~]{1,64}", r) for r in refs):
+            raise ValueError(
+                "a harmed-recipient ref is a member ref — printable ASCII, "
+                "no spaces, at most 64 characters (0050's own CHECK, "
+                "refused here first, with words)")
+        return refs
 
 
 @router.post("/cards/{card_id}/corrections")
@@ -2474,18 +2488,21 @@ def console_issue_correction(
       * no session → 401 (the guard, before this body runs);
       * a body naming an actor → 422 (`extra="forbid"`);
       * a blank/whitespace reason → 422 (a correction states why);
-      * harmed refs that are all blank → 422, refused HERE as well as in the
-        act, because a caller who named harmed people and handed empty
-        strings must never silently declass a harm_correction to a routine
-        one;
+      * ~~harmed refs that are all blank → 422, refused HERE as well as in
+        the act~~ — RETIRED (U2h, door 4472 A4): no input reaches it now. A
+        ref that is not a member ref (0050's CHECK: printable ASCII, no
+        spaces, at most 64) → 422 at the model, so a blank ref among named
+        ones is refused rather than filtered, and empty strings still
+        cannot declass a harm_correction to a routine one;
       * an event or notice that is not on this card, in this campus → 404,
         FLAT. **The 404/409 boundary is structural, not a string match:**
         after the three edge refusals above, the only `ValueError` arms left
         in `issue_correction` are its two existence checks (read the
         function — the anonymous-actor arm is unreachable behind
-        `require_operator`, and the blank-reason and empty-harmed arms are
-        refused above). So this route does not have to guess which sentence
-        it caught.
+        `require_operator`, the blank-reason arm is refused above, and the
+        empty-harmed arm is unreachable: no ref that meets the model's rule
+        is blank). So this route does not have to guess which sentence it
+        caught.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
@@ -2494,13 +2511,6 @@ def console_issue_correction(
             detail="a correction states why the record is being corrected — "
                    "an institution correcting itself with no account of what "
                    "it got wrong has corrected nothing")
-    named = [h for h in body.harmed_recipients if has_visible_character(h)]
-    if body.harmed_recipients and not named:
-        raise HTTPException(
-            status_code=422,
-            detail="harmed people were named and every ref is blank — a "
-                   "confession must know who it is owed to, and a blank name "
-                   "would quietly turn it into an ordinary correction")
     with _conn() as conn:
         try:
             harm = issue_correction(
@@ -2509,7 +2519,7 @@ def console_issue_correction(
                 corrects_notice_id=(str(body.corrects_notice_id)
                                     if body.corrects_notice_id else None),
                 reason=body.reason, actor_ref=operator.handle,
-                harmed_recipients=named)
+                harmed_recipients=body.harmed_recipients)
         except ValueError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS_CORRECTION) from None
