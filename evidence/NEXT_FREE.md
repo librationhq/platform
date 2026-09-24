@@ -88,3 +88,5 @@ driver; this one now has both.
 **Spent 2026-09-24 13:51 IST by the same session, appended:** **4476** (maker: W-1 the console's refusal readers — a list-shaped 422 reads as no sentence, never "[object Object]") · **4477** (maker: U2h the last two refusals that quote a caller's word; the ref bound at the edge). **Next free id for a new agent here: 4478.**
 
 **Spent 2026-09-24 14:09 IST by the same session, appended:** **4478** (maker: U11h a resting draft on an off-span card is refused; the confession's read hoisted above the mint). **Next free id for a new agent here: 4479.**
+
+**Spent 2026-09-24 14:19 IST by the same session, appended:** **4479** (door: U2h no-echo refusals). **Next free id for a new agent here: 4480.**
