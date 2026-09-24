@@ -170,7 +170,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     if unresolvable:
         # FAIL LOUD — never a fabricated reason_ref, never a silent drop.
         raise ValueError(
-            f"harmed members {unresolvable} have no resolvable membership in "
+            f"{len(unresolvable)} of the named harmed members cannot be "
+            "resolved to a membership in "
             "this tenant: a confession's Recipients are built from REAL "
             "membership evidence, so a person with none cannot be sealed "
             "honestly. That is C2/D-034's reach-ref territory (the "

@@ -23,14 +23,18 @@ length-bounded str, never on a bare one — the list's elements were bare.
 
 Each field now carries `session.storable_text`, the one rule, and every probe
 below gets the handler's value-free 422 before the route's connection opens.
+(2026-09-24, U2i: since U2h, harmed_recipients meets 0050's regex instead.)
 """
 import json
 import logging
 import os
 import pathlib
+import secrets
+import string
 import sys
 import typing
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -40,6 +44,9 @@ from pydantic import BaseModel  # noqa: E402
 
 from packages.spine.api import app as app_module  # noqa: E402
 from packages.spine.api import console_api, session  # noqa: E402
+from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.correction import issue_correction  # noqa: E402
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -58,6 +65,12 @@ POISONS = {"NUL": "\x00", "surrogate": "\ud800"}
 
 def _pieces(mark: str) -> set[str]:
     return {mark[i:i + 6] for i in range(len(mark) - 5)}
+
+
+def _mark() -> str:
+    """A fresh random marker for a fictional member ref — letters only, so
+    no piece of it is a hex run a UUID in a log line could match."""
+    return "".join(secrets.choice(string.ascii_letters) for _ in range(14))
 
 
 class TextBoundaryRoutes(unittest.TestCase):
@@ -169,6 +182,68 @@ class TextBoundaryRoutes(unittest.TestCase):
         self.client.cookies.clear()
         r = self.client.post(LOGIN, json={"handle": SEAT, "password": PW})
         self.assertEqual(r.status_code, 200, "the door seat did not sign in")
+
+    def _confess(self, real, harmed):
+        """Both confession routes, in order: an APPROVED notice that reached
+        every `real` member (test_confession's `_a_signed_notice`, cut down),
+        a correction naming `harmed` against it, folded, then the confession.
+        Returns the confession's answer and every log line it wrote."""
+        # In the past: 0051's belief trigger refuses a future `as_of`.
+        past = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
+        onto = self._q("SELECT release_id FROM spine.ontology_types WHERE "
+                       "kind = 'edge' LIMIT 1")[0][0]
+        self._q("INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES ('u2i-graph/v1', 'graph', "
+                "'founder (U2i)', '2026-08-10', 'the door campus') "
+                "ON CONFLICT DO NOTHING")
+        self._q("INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s, 'u2i-graph/v1', "
+                "%s, '{\"source\": \"synthetic fixture\"}') "
+                "ON CONFLICT DO NOTHING", T, onto)
+        self._q("INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                "ontology_release, node_id, node_type, label, "
+                "epistemic_class, provenance) VALUES (%s, 'u2i-graph/v1', %s, "
+                "'space-u2i-1', 'space', 'Door Hall', 'asserted_fact', "
+                "'{\"source_document\": \"plan.pdf\"}') "
+                "ON CONFLICT DO NOTHING", T, onto)
+        card = self._card(base="triaged")
+        for member in real:
+            self._q("INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s, %s, 'space-u2i-1', 'residence', "
+                    "%s, 'sis.housing', %s, %s)", T, member,
+                    past - timedelta(days=30), past - timedelta(hours=1), past)
+        notice = assess_and_draft(
+            self.conn, tenant_id=T, card_id=card, entities=["space-u2i-1"],
+            owner_ref="ops-lead", now=past)["notice_id"]
+        record_approval(self.conn, tenant_id=T, notice_id=notice,
+                        approver_ref="dean-rivera",
+                        reason="the outage affects Door Hall")
+        fold_staging(self.conn, tenant_id=T)
+        approved = self._q("SELECT event_id FROM spine.events WHERE tenant_id "
+                           "= %s AND card_id = %s AND literal = "
+                           "'notice.approved'", T, card)[0][0]
+        r = self.client.post(f"/api/console/cards/{card}/corrections",
+                             json={"reason": "the notice named the wrong wing",
+                                   "corrects_event_id": str(approved),
+                                   "corrects_notice_id": str(notice),
+                                   "harmed_recipients": harmed})
+        self.assertEqual(r.status_code, 200, "the correction was refused")
+        fold_staging(self.conn, tenant_id=T)
+        correction = self._q("SELECT event_id FROM spine.events WHERE "
+                             "tenant_id = %s AND card_id = %s AND literal = "
+                             "'correction.issued'", T, card)[0][0]
+        # The sweep below leaves the switch thrown; a 409 here means open.
+        self.client.post("/api/console/send-posture/freeze/lift",
+                         json={"reason": "reopening for the witness"})
+        with self.assertLogs(level="DEBUG") as logs:
+            logging.getLogger(__name__).debug("probe")
+            r = self.client.post(
+                f"/api/console/cards/{card}/confessions",
+                json={"correction_event_id": str(correction),
+                      "expiry": (datetime.now(timezone.utc)
+                                 + timedelta(days=2)).isoformat()})
+        return r, logs.output
 
     # ── the two answers ────────────────────────────────────────────────────
     def _leaks(self, r, logs, *marks):
@@ -292,6 +367,61 @@ class TextBoundaryRoutes(unittest.TestCase):
                 path, body = self._correction()
                 body["harmed_recipients"] = ["member-zoe@example.edu", ref]
                 self._refused(path, body, MARK)
+
+    # ── A1, A3 (door 4479) ─────────────────────────────────────────────────
+    def test_A1_the_CONFESSION_refusal_counts_the_unresolvable_names_none(
+            self):
+        """Door 4479 A1: a harmed ref with no membership in this tenant came
+        back in the confession route's 409 — the operator's own refs, which
+        are person-data and often email-shaped. The refusal now says how
+        many, and nothing else: no 6-character piece of any ref in the body,
+        the headers or a log line. Every ref carries a fresh random marker;
+        the control, where every named person resolves, still confesses."""
+        self._sign_in()
+        for ghosts in (1, 2):
+            with self.subTest(ghosts=ghosts):
+                marks = [_mark() for _ in range(ghosts + 1)]
+                real, *ghost = [f"member-{m}@example.edu" for m in marks]
+                r, logs = self._confess([real], [*ghost, real])
+                self.assertEqual(r.status_code, 409)
+                self.assertEqual(self._leaks(r, logs, *marks), [],
+                                 "a piece of a harmed ref came back")
+                self.assertTrue(r.json()["detail"].startswith(
+                    f"{ghosts} of the named harmed members "),
+                    "the refusal does not state the count")
+        with self.subTest(control="every named person resolves"):
+            real = [f"member-{_mark()}@example.edu" for _ in range(2)]
+            r, _ = self._confess(real, real)
+            self.assertEqual(r.status_code, 200, r.text)
+
+    def test_A3_the_ACT_refuses_a_BLANK_ref_among_named_ones_value_free(
+            self):
+        """Door 4479 A3: the route refuses a blank ref among named ones at
+        its model (U2h), but `issue_correction` itself filtered one away in
+        silence for a direct caller. The act refuses it now, in a sentence
+        that carries no value, and stages nothing; the same list without the
+        blank still stages."""
+        mark = _mark()
+        real = f"member-{mark}@example.edu"
+        path, body = self._correction()
+        act = dict(tenant_id=T, card_id=path.split("/")[-2],
+                   corrects_event_id=body["corrects_event_id"],
+                   reason=body["reason"], actor_ref=SEAT)
+        staged = ("SELECT count(*) FROM spine.event_staging WHERE tenant_id "
+                  "= %s AND literal = 'correction.issued'")
+        before = self._q(staged, T)[0][0]
+        for blank in ("", "   ", "\u200b"):
+            with self.subTest(blank=repr(blank)):
+                with self.assertRaises(ValueError) as caught:
+                    issue_correction(self.conn, **act,
+                                     harmed_recipients=[real, blank])
+                said = str(caught.exception)
+                self.assertIn("a ref among them is empty", said)
+                self.assertEqual([p for p in _pieces(mark) if p in said], [])
+        self.assertEqual(self._q(staged, T)[0][0], before,
+                         "a refused correction was staged")
+        self.assertTrue(issue_correction(self.conn, harmed_recipients=[real],
+                                         **act))
 
     # ── the sweep ──────────────────────────────────────────────────────────
     #: every field the door listed, the fixture for the route that reads it

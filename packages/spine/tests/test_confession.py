@@ -288,9 +288,18 @@ class Confession(unittest.TestCase):
             mint_correction_audience(
                 self.conn, tenant_id=T, card_id=card,
                 corrected_notice_id=notice, harmed_recipients=[ref, ghost])
-        self.assertIn(ghost, str(caught.exception),
-                      "the refusal does not name the unreachable harmed "
-                      "member — a silent drop is exactly what it forbids")
+        # ~~self.assertIn(ghost, str(caught.exception),
+        #               "the refusal does not name the unreachable harmed "
+        #               "member — a silent drop is exactly what it forbids")~~
+        # — RETIRED 2026-09-24 (U2i, door 4479 A1): no refusal names a ref;
+        # the operator has their own input in front of them. It COUNTS the
+        # unreachable instead, and names neither person.
+        said = str(caught.exception)
+        self.assertEqual([r for r in (ghost, ref) if r in said], [],
+                         "the refusal names a ref")
+        self.assertTrue(said.startswith("1 of the named harmed members "),
+                        "the refusal does not count the unreachable harmed "
+                        "member — a silent drop is exactly what it forbids")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.impact_snapshots WHERE "
                         "card_id=%s", (card,))
@@ -3007,15 +3016,24 @@ class Confession(unittest.TestCase):
                 corrected_notice_id=notice,
                 harmed_recipients=[ghost, ref, ghost])
         said = str(caught.exception)
-        self.assertEqual(said.count(ghost), 1,
-                         "the refusal names one person twice — the harmed "
-                         "set reached the message un-deduped")
+        # ~~self.assertEqual(said.count(ghost), 1,
+        #                  "the refusal names one person twice — the harmed "
+        #                  "set reached the message un-deduped")
         # POSITIVE CONTROL: the resolvable person is NOT in the refusal,
         # so the assertion above is reading the unresolvable list and not
         # a coincidence of the sentence.
-        self.assertNotIn(ref, said,
-                         "the refusal names a member who DOES resolve — it "
-                         "is not the unresolvable list being counted")
+        # self.assertNotIn(ref, said,
+        #                  "the refusal names a member who DOES resolve — it "
+        #                  "is not the unresolvable list being counted")~~
+        # — RETIRED 2026-09-24 (U2i, door 4479 A1): the refusal names no ref,
+        # so the set is read through the COUNT it states. The ghost named
+        # twice beside one member who resolves is 1; the ghost counted twice
+        # is 2, and so is the named set counted in place of the unresolvable.
+        self.assertEqual([r for r in (ghost, ref) if r in said], [],
+                         "the refusal names a ref")
+        self.assertTrue(said.startswith("1 of the named harmed members "),
+                        "the refusal's count is not the deduped set of the "
+                        "unresolvable")
 
     def test_the_below_floor_refusal_is_C1bs_OWN_and_not_the_constructors(
             self):
