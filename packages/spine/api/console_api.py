@@ -956,9 +956,13 @@ _OVERLAY_REFUSAL = (
 def _a_refusal(exc: Exception) -> str:
     """The refusal a person reads, never the driver's sentence."""
     text = str(exc)
-    if "overlay_blocks_terminals" in text:
+    # R-1: the engine now refuses these two holds itself, by the statespec's
+    # `terminals_unblocked`, before the CHECKs behind it could; `holds`
+    # names them, so the person reads the same sentence either way.
+    holds = getattr(exc, "holds", ())
+    if "overlay_blocks_terminals" in text or "overlay" in holds:
         return _OVERLAY_REFUSAL
-    if "stale_blocks_terminals" in text:
+    if "stale_blocks_terminals" in text or "escalation" in holds:
         return ("this card carries an OPEN escalation — the clock noticed "
                 "silence, and a named human must answer it before the card "
                 "can close (resolve its stale task first). The store's "
@@ -1217,6 +1221,13 @@ def console_dispose_not_campus(
     anywhere in `web/src`. This 409 is now the FIRST of four an operator
     can answer rather than a wall, and `GET /cards/{id}/holds` is the read
     that says which of the four is speaking.
+
+    **R-1 (2026-09-24, door 4471 A3): all four holds refuse HERE now, by
+    the statespec.** The engine reads the whole card under its lock, so
+    `early_not_campus`'s `terminals_unblocked` refuses the overlay and the
+    escalation before their CHECKs could, and the owed audience and live
+    notice that no CHECK ever held; `_a_refusal` keeps the first two
+    sentences, and the other two speak the engine's own.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:

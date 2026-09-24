@@ -61,13 +61,28 @@ class OverlayRelease(unittest.TestCase):
     # ── the wall, still a wall ────────────────────────────────────────
     def test_a_LIVE_overlay_still_blocks_the_terminal_at_the_STORE(self):
         """I2 is untouched by this movement: an engaged card cannot be
-        disposed — the wall this arc RELEASES lawfully, never removes."""
+        disposed — the wall this arc RELEASES lawfully, never removes.
+
+        **R-1 (2026-09-24, door 4471 A3): TWO walls now, each pinned.** The
+        engine reads the real card, so the statespec's own
+        `terminals_unblocked` refuses the disposal first (a `ValueError`
+        naming the overlay, where the CHECK's `CheckViolation` used to be
+        the first refusal); and 0003's `overlay_blocks_terminals` still
+        stands behind it, driven by a write that skips the engine."""
         for held in ("engaged", "contact_attempted"):
             card = self._card(held)
-            with self.assertRaises(CheckViolation, msg=held):
+            # ~~with self.assertRaises(CheckViolation, msg=held):~~ (R-1)
+            with self.assertRaises(ValueError, msg=held) as caught:
                 dispose_not_campus(self.conn, tenant_id=T, card_id=card,
                                    actor_ref="op.reyes",
                                    reason="wrong campus entirely")
+            self.assertIn(f"the emergency overlay ({held})",
+                          str(caught.exception))
+            with self.assertRaises(CheckViolation, msg=held):
+                with self.conn.cursor() as cur:
+                    cur.execute("UPDATE spine.cards SET base = "
+                                "'closed_not_campus' WHERE tenant_id = %s "
+                                "AND card_id = %s", (T, card))
 
     # ── the human release ─────────────────────────────────────────────
     def test_the_handoff_needs_a_NAME_and_a_REASON(self):

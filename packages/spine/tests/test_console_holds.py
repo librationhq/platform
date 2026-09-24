@@ -827,6 +827,13 @@ class Holds(unittest.TestCase):
         writer in this platform's history until `protect.py` and
         `_end_notice`'s serve write, so an I1 CHECK was unwritable before
         this arc and is writable after it.
+
+        **2026-09-24 (R-1, door 4471 A3): INVERTED, as the assertion's own
+        message asked.** The engine hydrates the real card under its lock,
+        so the statespec's `terminals_unblocked` refuses this card by its
+        owed audience and its live notice — no CHECK was added. The test
+        keeps its name so the record shows one witness changing its verdict,
+        not one deleted and another born.
         """
         self._sign_in()
         card = self._card(base="triage_review")
@@ -837,20 +844,34 @@ class Holds(unittest.TestCase):
         self.assertEqual(len(got["in_flight"]), 1)
         r = self.client.post(f"/api/console/cards/{card}/not-campus",
                              json={"reason": "the city's road, not ours"})
+        # ~~self.assertEqual(r.status_code, 200, "GOOD NEWS AND A SURPRISE:
+        # the store now refuses a terminal over an unserved audience or a
+        # live notice. If a 0124 added those CHECKs, this assertion is the
+        # one to invert — deliberately, …")~~ — INVERTED 2026-09-24 (R-1,
+        # door 4471 A3), deliberately and as that message asked: the engine
+        # now reads the real card under its lock, so `early_not_campus`'s
+        # own `terminals_unblocked` refuses here. No CHECK was added; the
+        # refusal is the statespec's, at the one engine every mover rides.
         self.assertEqual(
-            r.status_code, 200,
-            "GOOD NEWS AND A SURPRISE: the store now refuses a terminal over "
-            "an unserved audience or a live notice. If a 0124 added those "
-            "CHECKs, this assertion is the one to invert — deliberately, "
-            "with the migration, and `Holds.tsx`'s four holds become four "
-            "enforced holds rather than two")
+            r.status_code, 409,
+            "the engine let a card reach a terminal over an OWED audience "
+            f"and a LIVE notice — the vacuity is back: {r.text[:300]}")
+        detail = r.json()["detail"]
+        self.assertIn("1 audience(s) still owed", detail)
+        self.assertIn("1 notice(s) in flight", detail)
+        self.assertNotIn("the city's road", detail,
+                         "the refusal echoed the operator's reason")
         with self.conn.cursor() as cur:
             cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",
                         (card,))
-            self.assertEqual(cur.fetchone()[0], "closed_not_campus")
-        # AND THE HOLDS STAND ON A CLOSED CARD, which is the shape of the
-        # gap in one line: the read still reports two holds against a card
-        # that has already terminated over them.
+            self.assertEqual(cur.fetchone()[0], "triage_review")
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'report.dispositioned'", (TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a refused disposition sealed its word")
+        # AND THE HOLDS STAND ON AN OPEN CARD — the two the store never
+        # enforced now hold it as the other two always did.
         after = self._holds(card)
         self.assertEqual((len(after["unserved"]), len(after["in_flight"])),
                          (1, 1))

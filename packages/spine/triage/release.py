@@ -18,7 +18,11 @@ Like `escalation.py` (M2's precedent, named in its module voice):
 deliberately outside it — so this performs the CAS and the seal directly,
 in ONE transaction. The CAS is the authority: rowcount 0 means the card
 is not at `contact_attempted`, and the refusal reads the actual overlay
-to say WHICH wrong state, rather than guessing."""
+to say WHICH wrong state, rather than guessing.
+
+**(R-1, 2026-09-24: the engine now reads the whole card and CAN write the
+overlay axis; this act was not one of the four movers R-1 migrated, and its
+own CAS stays the authority.)**"""
 from __future__ import annotations
 
 import json

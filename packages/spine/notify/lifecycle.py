@@ -62,6 +62,9 @@ guard clause reading `overlay`, `audiences`, `notices` or `stale_pending` is
 evaluated against a fiction and passes vacuously"*; `triage/ratify.py` and
 `api/console_api.py` each carry the same correction, struck the same way).
 A clause that never fires is not a reader of `spine.audiences.status`.
+**(R-1, 2026-09-24, door 4471 A3: `commit_action` hydrates the whole card
+now — every slot and notice, under the card lock — so at every engine write
+the clause reads real rows; `complete_protect` below is one of them.)**
 
 **THE TRUE ARGUMENT WAS AVAILABLE AND IS THE ONE THIS SLICE RESTS ON:
 `packages/spine/console/holds.py` — this same arc's own read — gives the
@@ -104,8 +107,7 @@ from __future__ import annotations
 import json
 
 from packages.spine.reasons import has_visible_character
-from packages.spine.statespec.model import (
-    NOTICE_IN_FLIGHT, Aud, Base, CardState, Protect, actions)
+from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.tenancy import assert_session_tenant
 
 # 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
@@ -161,12 +163,6 @@ _ACTS = {
 #: terminate the DRAFT, never the audience obligation.
 _SERVES = frozenset({"notice_resolved", "expired"})
 
-#: THE PROTECT-DISCHARGE LAW's row clauses, spelled as the store spells them
-#: and DERIVED from the statespec, never restated (`console/holds.py`'s and
-#: `protect.py`'s rule): what still OWES, and what is still in flight.
-_OWED = Aud.UNSERVED.value
-_IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
-
 
 def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     """`guiding → protect_complete` when THE PROTECT-DISCHARGE LAW holds over
@@ -178,17 +174,22 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     `protect_complete` is INTERNAL in the statespec, and the serve and
     discharge seals that ended each obligation are its record.
 
-    **THE ROW CLAUSES RIDE IN THE COMPARE-AND-SWAP, NOT IN A `CardState`.**
+    ~~**THE ROW CLAUSES RIDE IN THE COMPARE-AND-SWAP, NOT IN A `CardState`.**
     `route/apply.py::commit_action` evaluates guards on a default-axes
-    fiction, where `obligations_met` is `all()` over nothing. Handed
-    `protect_complete` it refuses outright — the fiction's protect is `none`,
-    never `guiding` — so it cannot complete a card falsely, and neither can
-    it complete one truly. Hydrating the real audiences and notices into it
-    would reshape the engine every action shares for one sealless move; one
-    statement carrying the clauses is smaller, and atomic (`protect.py`'s
-    reason: a check-then-write releases between its two halves, and a notice
-    could go live in the gap). The from-state and the target stay the
-    statespec's: `before` is the CAS's own expectation, `after` its effect.
+    fiction, where `obligations_met` is `all()` over nothing. … one
+    statement carrying the clauses is smaller, and atomic …~~ **R-1
+    (2026-09-24, door 4471 A3): it rides the engine, which now reads the
+    real card.** `commit_action` locks the card, hydrates every slot and
+    notice, and asks the statespec's own `protect_complete` guard of them;
+    the check-then-write is safe under that lock because every act that
+    puts a notice in flight (`record_approval`, the confession) or seats a
+    slot takes the same lock first, so nothing goes live in the gap. **The
+    one strengthening stays, as the engine's `belt=`:** a RATIFIED slot
+    must exist (door 4450: `all()` over none is the vacuity itself, and a
+    zero-slot estimate ends by `no_impact_determination`, a named operator's
+    act). A refusal is `False`, and the engine raises it only after its own
+    savepoint has closed, so the caller's transaction keeps the lock — the
+    second of two evaluators still waits for the first to commit.
 
     **NEVER ON DRAFT DISPOSAL.** A withdrawn or rejected draft ends the
     DRAFT (§5.9 B-4), ~~so the only callers are the acts that END an
@@ -196,43 +197,20 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     `protect.py::discharge_audience`, which does not call this yet.~~
     **and still never completes a card on its own account (U11f, doors
     4450 A3/A4): the callers are now `_end_notice` after EVERY ending and
-    `protect.py::discharge_audience`.** The statement carries the whole law,
+    `protect.py::discharge_audience`.** ~~The statement~~ **The guard (R-1)**
+    carries the whole law,
     so evaluating after a disposal is safe: a draft-side ending moves no
     audience and no flight, and completes only a card whose law was already
     met. And it is needed: a recall (`withdraw_approved`, approved →
     withdrawn) serves nobody yet can take the LAST notice out of flight —
     the act that makes the law true over obligations already ended.
     """
-    act = next(a for a in actions() if a.name == "protect_complete")
-    before = CardState(base=Base.ACTIVE, protect=Protect.GUIDING)
-    after = act.effect(before)
-    # ONE EVALUATOR PER CARD AT A TIME. Two acts ending a card's last two
-    # obligations at once would each read the other's notice as still live
-    # and neither would complete — a strand with the law met. The lock makes
-    # the second wait for the first to commit, then read with a fresh
-    # snapshot; NO KEY UPDATE is the strength the write below takes anyway.
-    cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
-    cur.execute(
-        "UPDATE spine.cards c SET protect = %s "
-        "WHERE c.tenant_id = %s AND c.card_id = %s "
-        "AND c.base = %s AND c.protect = %s "
-        # a RATIFIED audience exists: `all()` over none is the vacuity
-        # itself, and zero audiences end by `no_impact_determination`.
-        "AND EXISTS (SELECT 1 FROM spine.audiences a "
-        "    WHERE a.tenant_id = %s AND a.card_id = c.card_id) "
-        # `obligations_met`: none still owed.
-        "AND NOT EXISTS (SELECT 1 FROM spine.audiences a "
-        "    WHERE a.tenant_id = %s AND a.card_id = c.card_id "
-        "    AND a.status = %s) "
-        # `not live_notice`: nothing in flight.
-        "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
-        "    WHERE n.tenant_id = %s AND n.card_id = c.card_id "
-        "    AND n.state = ANY(%s))",
-        (after.protect.value, tenant_id, card_id, before.base.value,
-         before.protect.value, tenant_id, tenant_id, _OWED, tenant_id,
-         _IN_FLIGHT))
-    return cur.rowcount == 1
+    try:
+        commit_action(cur.connection, tenant_id, card_id, "protect_complete",
+                      None, belt=lambda s: len(s.audiences) > 0)
+    except ActionRefused:
+        return False
+    return True
 
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
