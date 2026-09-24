@@ -46,6 +46,11 @@ from packages.spine.notify.provider import (  # noqa: F401
 
 
 class EmailAdapter(Protocol):
+    #: WHICH WIRE THIS IS (ruling 71; N2b) — `sms.py`'s rule: `"fake"` on
+    #: a fake, `"ses"` on the real SES adapter when it lands at the wire
+    #: gate; declared, never defaulted.
+    wire: str
+
     def send(self, *, endpoint: str, subject: str, body: str,
              client_ref: str) -> str:
         """Deliver `body` to `endpoint`; return the provider's message ref.

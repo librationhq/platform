@@ -49,6 +49,8 @@ TZ = "America/Los_Angeles"
 
 
 class SmsAdapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 
@@ -58,6 +60,8 @@ class SmsAdapter:
 
 
 class EmailAdapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 

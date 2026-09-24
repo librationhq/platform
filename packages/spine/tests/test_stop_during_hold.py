@@ -59,6 +59,8 @@ PHONE = {s: f"+155501{60 + i}" for i, s in enumerate(SUFFIXES)}
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 

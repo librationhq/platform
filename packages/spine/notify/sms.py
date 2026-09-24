@@ -34,6 +34,15 @@ from packages.spine.notify.provider import (  # noqa: F401
 
 
 class SmsAdapter(Protocol):
+    #: WHICH WIRE THIS IS, sealed on every answer out of `sending` so the
+    #: export says who answered (ruling 71; N2b): `"fake"` on a fake, and
+    #: `"twilio"` on the real Twilio adapter when it lands at the wire
+    #: gate. Declared, never defaulted — a seam without it is refused
+    #: before any row moves (`send._drive_queued`), and a default HERE
+    #: would be inherited by any fake that subclassed this Protocol,
+    #: sealing "twilio" over a fake's accept.
+    wire: str
+
     def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
         """Deliver `body` to `endpoint`; return the provider's message ref.
         Raise `SendRefused` on a clean refusal, `SendAmbiguous` on a

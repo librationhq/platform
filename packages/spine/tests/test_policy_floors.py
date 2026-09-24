@@ -186,6 +186,8 @@ class _Adapter:
     """The wire, recorded. `run_send` calls this or it does not, and which
     one it did is floor 1's whole question."""
 
+    wire = "fake"
+
     def __init__(self):
         self.sent: list[str] = []
 

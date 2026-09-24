@@ -36,6 +36,8 @@ NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 
