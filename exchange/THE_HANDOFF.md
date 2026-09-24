@@ -1997,7 +1997,7 @@ shasum -a 256 1_Vision.md
 
 `CARD_SHA256` must be
 `e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a`; the
-vision's sha must begin `19c6fc0a82a088af`. **Drift = STOP and report.**
+vision's sha must begin `512407f882187748`. **Drift = STOP and report.**
 
 `session.py status` prints both pins **pasted, with the value found beside the
 value wanted**, so step 9.2 does this for you. Doing it by hand once, on
