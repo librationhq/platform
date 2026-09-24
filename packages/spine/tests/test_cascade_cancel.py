@@ -60,11 +60,13 @@ described smaller than it is teaches the next reader to trust a weaker
 proof than the one that actually ran).
 """
 import json
+import logging
 import os
 import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -781,6 +783,90 @@ class CascadeCancel(unittest.TestCase):
             self._hook("SES-nothing-here", "Rendering Failure").status_code,
             422, "an unknown event word answered differently for an "
                  "unknown ref — the refusal became an oracle")
+
+    # ── U2f: THE DOOR's VALIDATION REFUSALS (doors 4455 A5, 4449 A4) ──
+
+    def _written(self):
+        """Every row this door can move or write, fingerprinted for the
+        tenant."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.event_staging WHERE "
+                "tenant_id = %s), (SELECT count(*) FROM "
+                "spine.channel_suppressions WHERE tenant_id = %s), (SELECT "
+                "string_agg(state, ',' ORDER BY delivery_id) FROM "
+                "spine.delivery_projections WHERE tenant_id = %s)",
+                (T1, T1, T1))
+            return cur.fetchone()
+
+    def test_a_BAD_BODY_is_refused_422_with_nothing_echoed_under_a_root_path_too(
+            self):
+        """Door 4455 A5: `{"d4455": "\\ud800"}` answered 500, because
+        FastAPI's default refusal echoed the surrogate and could not encode
+        it. On the base, a NUL in `provider_ref` also opened a connection,
+        and one in `event` came back quoted in the unknown-word 422. Each
+        text field's NUL and lone surrogate (raw and escaped), an extra
+        field and malformed JSON now get the handler's 422 list. Every
+        field in it is the server's own: no `input`, no `ctx`, no piece of
+        the body, and every `msg` is one of the server's own sentences (a
+        NUL's is our validator's). Nothing is logged, no connection is
+        opened and no row moves, with or without a `root_path`."""
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        nul = "Value error, Text contains an unsupported null character."
+        # every sentence the handler may send here (a surrogate is refused
+        # by pydantic's bound or by our check, whichever runs first)
+        ours = {"Invalid input.", nul,
+                "Value error, Text is not encodable as UTF-8."}
+        probes = (
+            (b'{"d4455":"\\ud800"}', "d4455", None),
+            (b'{"provider_ref":"SES-u2f-nul\\u0000","event":"Delivery"}',
+             "SES-u2f-nul", nul),
+            (b'{"provider_ref":"SES-x","event":"Delivery\\u0000u2f-nulev"}',
+             "u2f-nulev", nul),
+            (b'{"provider_ref":"SES-u2f-raw\xed\xa0\x80","event":"Delivery"}',
+             "SES-u2f-raw", None),
+            (b'{"provider_ref":"SES-x","event":"Delivery\xed\xa0\x80u2f-rawev"}',
+             "u2f-rawev", None),
+            (b'{"provider_ref":"SES-u2f-esc\\ud800","event":"Delivery"}',
+             "SES-u2f-esc", None),
+            (b'{"provider_ref":"SES-x","event":"Delivery\\ud800u2f-escev"}',
+             "u2f-escev", None),
+            (b'{"provider_ref":"SES-x","event":"Delivery",'
+             b'"u2f-extra":"\\ud800u2f-extraval"}', "u2f-extra", None),
+            (b'{"provider_ref":"SES-u2f-json",', "SES-u2f-json", None),
+        )
+        for root_path in ("", "/spine"):
+            client = TestClient(api.app, raise_server_exceptions=False,
+                                root_path=root_path)
+            for raw, mark, sentence in probes:
+                with self.subTest(root_path=root_path, mark=mark):
+                    before = self._written()
+                    with mock.patch.object(api, "_conn",
+                                           wraps=api._conn) as opened, \
+                            self.assertLogs(level="DEBUG") as logs:
+                        logging.getLogger(__name__).debug("probe")
+                        r = client.post(
+                            root_path + "/webhooks/email/events", content=raw,
+                            headers={"content-type": "application/json"})
+                    self.assertEqual(r.status_code, 422, r.text)
+                    self.assertNotIn(mark, r.text,
+                                     "the refusal echoed the input")
+                    self.assertNotIn(mark, "\n".join(logs.output),
+                                     "a log line echoed the input")
+                    detail = r.json()["detail"]
+                    self.assertTrue(detail, r.text)
+                    for err in detail:
+                        self.assertEqual(set(err), {"type", "loc", "msg"},
+                                         f"not only the server's own: {err}")
+                    msgs = {e["msg"] for e in detail}
+                    self.assertLessEqual(msgs, ours, r.text)
+                    if sentence:
+                        self.assertIn(sentence, msgs, r.text)
+                    self.assertFalse(opened.called, "a refused body opened "
+                                     "a database connection")
+                    self.assertEqual(self._written(), before,
+                                     "a refused body moved or wrote a row")
 
 
 class TheExhaustionBoundIsPinned(unittest.TestCase):
