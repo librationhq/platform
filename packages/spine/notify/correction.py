@@ -73,15 +73,17 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                 raise ValueError(
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
-        given = harmed_recipients or []
-        harmed = [h for h in given if has_visible_character(h)]
-        if given and not harmed:
+        harmed = list(harmed_recipients or [])
+        if not all(map(has_visible_character, harmed)):
             # A caller who NAMED harmed people but handed only empty refs
             # is a bug, and this is the safety floor — it must fail loud,
             # never silently declass a harm_correction to a routine one.
+            # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
+            # ones is refused too, never filtered away in silence: the
+            # route's law, held once here, where every caller routes through.
             raise ValueError(
-                "harmed_recipients were named but every ref is empty — a "
-                "confession must know who it is owed to")
+                "harmed_recipients were named but a ref among them is empty "
+                "— a confession must know who it is owed to")
         payload = {
             "corrects_event_id": corrects_event_id,
             "reason": reason,

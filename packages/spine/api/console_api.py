@@ -2470,11 +2470,15 @@ def console_issue_correction(
       * a body naming an actor → 422 (`extra="forbid"`);
       * a blank/whitespace reason → 422 (a correction states why);
       * ~~harmed refs that are all blank → 422, refused HERE as well as in
-        the act~~ — RETIRED (U2h, door 4472 A4): no input reaches it now. A
-        ref that is not a member ref (0050's CHECK: printable ASCII, no
-        spaces, at most 64) → 422 at the model, so a blank ref among named
-        ones is refused rather than filtered, and empty strings still
-        cannot declass a harm_correction to a routine one;
+        the act~~ — RETIRED 2026-09-24 (U2h, door 4472 A4): no input reaches
+        it now. A ref that is not a member ref (0050's CHECK: printable
+        ASCII, no spaces, at most 64) → 422 at the model, so a blank ref
+        among named ones is refused rather than filtered, and empty strings
+        still cannot declass a harm_correction to a routine one;
+        ~~because a caller who named harmed people and handed empty strings
+        must never silently declass a harm_correction to a routine one~~ —
+        RETIRED 2026-09-24 (U2h, door 4472 A4) with the refusal it gave the
+        reason for; struck here rather than paraphrased (U2i, door 4479 A4);
       * an event or notice that is not on this card, in this campus → 404,
         FLAT. **The 404/409 boundary is structural, not a string match:**
         after the three edge refusals above, the only `ValueError` arms left
@@ -2483,7 +2487,10 @@ def console_issue_correction(
         `require_operator`, the blank-reason arm is refused above, and the
         empty-harmed arm is unreachable: no ref that meets the model's rule
         is blank). So this route does not have to guess which sentence it
-        caught.
+        caught. ~~and the blank-reason and empty-harmed arms are refused
+        above~~ — RETIRED 2026-09-24 (U2h, door 4472 A4): the empty-harmed
+        arm is no longer refused above, because no ref the model admits can
+        reach it; struck here rather than rewritten (U2i, door 4479 A4).
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.reason):
