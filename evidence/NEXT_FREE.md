@@ -100,3 +100,25 @@ driver; this one now has both.
 **Spent 2026-09-24 14:52 IST by the same session, appended:** **4483** (door: P-1 the verifiers). **Next free id for a new agent here: 4484.**
 
 **Spent 2026-09-24 14:53 IST by the same session, appended:** **4484** (door: the fourth records landing). **Next free id for a new agent here: 4485.**
+
+**Spent 2026-09-24 15:05 IST by the same session, appended:** **4485** (maker: U2i the confession refusal names the count). **Next free id for a new agent here: 4486.**
+
+**Spent 2026-09-24 15:09 IST by the same session, appended:** **4486** (maker: U11f-b the reopen rides the mint's own seal — the conservative reading). **Next free id for a new agent here: 4487.**
+
+**Spent 2026-09-24 15:20 IST by the same session, appended:** **4487** (maker: U11e-c the seal names a verified checkpoint). **Next free id for a new agent here: 4488.**
+
+**Spent 2026-09-24 15:22 IST by the same session, appended:** **4488** (maker: U11j reopened drafts and the discharge race). **Next free id for a new agent here: 4489.**
+
+**Spent 2026-09-24 15:27 IST by the same session, appended:** **4489** (door: U2i). **Next free id for a new agent here: 4490.**
+
+**Spent 2026-09-24 15:35 IST by the same session, appended:** **4490** (door: U11f-b — reserved, dispatched after the follow-on) · **4491** (maker: P-2 the chartered verify reads the signed token). **Next free id for a new agent here: 4492.**
+
+**Spent 2026-09-24 15:45 IST by the same session, appended:** **4492** (door: the founder's enacting pull request 203). **Next free id for a new agent here: 4493.**
+
+**Spent 2026-09-24 15:47 IST by the same session, appended:** **4493** (door: U11e-c). **Next free id for a new agent here: 4494.**
+
+**Spent 2026-09-24 15:53 IST by the same session, appended:** **4494** (door: P-2). **Next free id for a new agent here: 4495.**
+
+**Spent 2026-09-24 15:54 IST by the same session, appended:** **4495** (door: U11j). **Next free id for a new agent here: 4496.**
+
+**Spent 2026-09-24 15:59 IST by the same session, appended:** **4496** (maker: T-1 the session-template copy flake). **Next free id for a new agent here: 4497.**

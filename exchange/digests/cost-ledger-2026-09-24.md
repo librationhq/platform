@@ -68,3 +68,18 @@
 | 4475 | maker: U11e-b the terminal verifies first and anchors only through _seal; the authority pinned at boot (ec659138; ten modules OK; S1–S3 + four clause sabotages; resumed after the network drop) | Opus 5.5 xhigh | 373,965 (+ the pre-drop run) | 19 | 11.1 min after resume |
 | 4478 | maker: U11h a resting draft off the live span refused; the confession refuses before it mints (8f821b5d; twelve modules OK; three sabotages) | Opus 5.5 xhigh | 284,781 | 98 | 40.1 min |
 | 4474 | maker: P-1 the export ordered; any verifying checkpoint anchors; failed checkpoints named; the earliest genTime (f0f6d09a; ten modules OK; S1–S3 + S2b; resumed after the network drop) | Opus 5.5 xhigh | 356,780 (+ the pre-drop run) | 39 | 13.7 min after resume |
+| 4480 | door: W-1 the console's refusal readers — SAFE | Opus 5.5 xhigh | 186,885 | 74 | 29.5 min |
+| 4479 | door: U2h no-echo refusals — SAFE (resumed after the network drop) | Opus 5.5 xhigh | 290,452 | 64 | 26.8 min |
+| 4484 | door: the fourth records landing — SAFE; A2: ruling 33's own limit makes the reopen word his fork | Opus 5.5 xhigh | 170,567 | 72 | 13.8 min |
+| 4483 | door: P-1 the verifiers — REFUSED on B1 (the reported genTime forgeable from the reply's unsigned status; driven) | Opus 5.5 xhigh | 207,744 | 74 | 25.1 min |
+| 4481 | door: U11e-b terminal anchoring and the pin — SAFE; A1 the seal's pointer must verify (with P-1) | Opus 5.5 xhigh | 358,251 | 96 | 29.7 min |
+| 4482 | door: U11h off-span draft refusal — SAFE; O1 closed on the normal path with the real organ | Opus 5.5 xhigh | 342,905 | 118 | 30.3 min |
+| 4485 | maker: U2i the confession refusal names the count; the act refuses a blank ref (358e1f26; ten modules OK; three sabotages) | Opus 5.5 xhigh | 224,698 | 76 | 21.5 min |
+| 4486 | maker: U11f-b the reopen edge rides the mint's impact.assessed, renamed audience_added (974c7f9e; twelve modules OK; two sabotages) | Opus 5.5 xhigh | 301,504 (+ the follow-on commit) | 122 | 23.0 min |
+| 4474 (cure) | maker: P-1 cure of B1 and the CLI ESS sibling (e9a6f1b2; ten modules OK; S4a–S4c) | Opus 5.5 xhigh | 433,271 (cumulative) | 26 | 16.4 min |
+| 4486 (follow-on) | maker: U11f-b comment-basis commit (5159d6f7; two modules OK) | Opus 5.5 xhigh | 344,357 (cumulative) | 145 | 29.6 min |
+| 4487 | maker: U11e-c the seal names a verified checkpoint; held details trimmed; unverified rows surfaced (a49ce80e; nine modules OK; S1–S3; driven against P-1's verifier too) | Opus 5.5 xhigh | 249,637 | 52 | 26.4 min |
+| 4491 | maker: P-2 the chartered verify reads the signed token (b4b853c6; four modules OK; RED-first; the sabotage red) | Opus 5.5 xhigh | 158,991 | 40 | 14.9 min |
+| 4489 | door: U2i — SAFE | Opus 5.5 xhigh | 238,089 | 87 | 25.2 min |
+| 4488 | maker: U11j reopened-card drafts refused; the discharge race closed (85c43276; fourteen modules OK; S1–S3) | Opus 5.5 xhigh | 303,318 | 85 | 31.4 min |
+| 4483 (re-check) | door: P-1 cure e9a6f1b2 — SAFE; the sibling confirmed cured; U11e-c strictly before P-1 | Opus 5.5 xhigh | 276,026 (cumulative) | 36 | 20.2 min |
