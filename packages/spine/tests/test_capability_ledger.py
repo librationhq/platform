@@ -46,6 +46,21 @@
 # stays a door's judgment (the ledger's header cites the inventory that names
 # both).
 #
+# ponytail: four deliberate ceilings, each with its upgrade path —
+#   (a) E*/carve-out membership of a GREEN row's witness is a door's reading,
+#       not machine-checked: the inventory's lists are prose; upgrade by reading
+#       `exchange/investigations/testing-inventory-INV-4507.md` §3b once it lands
+#       and refusing a GREEN whose witnesses are all outside it;
+#   (b) a DELETED row is caught only as counts drift, so a hand that regenerates
+#       the counts can delete a row unseen; upgrade by refusing an id present in
+#       the ledger at the merge base and absent here (needs the base in the CI
+#       checkout);
+#   (c) the integration rule is a whole-word match on docstrings; upgrade to a
+#       declared constant per adapter module (`INTEGRATION_CLASS = "…"`) when the
+#       first qualified adapter lands;
+#   (d) a measured floor's positive path has no fixture, because no record exists
+#       under `evidence/floors/` yet; add one with the first record.
+#
 # No container, no network, no subprocess; stdlib plus the app's own route
 # table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
 # with no edit to `evals/`.
