@@ -12,14 +12,19 @@ import subprocess
 WIDE = "sha256,sha384,sha512,sha3-256,sha512-256"
 
 
-def _generate_local_tsa(d, digests="sha256"):
+def _generate_local_tsa(d, digests="sha256", name="Export TSA"):
+    """The authority `name` in `d`: its CA is `CN=<name> CA`. Every one made
+    with the default name shares that subject, so a witness that asks WHICH
+    CA openssl trusts names its second authority apart: openssl looks a
+    subject up in `-CAfile` first, and a same-named CA there masks every
+    other place it would look (measured, P-2c)."""
     def run(*args):
         subprocess.run(["openssl", *args], check=True, capture_output=True,
                        cwd=d, timeout=30)
     run("req", "-x509", "-newkey", "rsa:2048", "-keyout", "ca.key",
-        "-out", "ca.crt", "-days", "1", "-nodes", "-subj", "/CN=Export TSA CA")
+        "-out", "ca.crt", "-days", "1", "-nodes", "-subj", f"/CN={name} CA")
     run("req", "-newkey", "rsa:2048", "-keyout", "tsa.key",
-        "-out", "tsa.csr", "-nodes", "-subj", "/CN=Export TSA")
+        "-out", "tsa.csr", "-nodes", "-subj", f"/CN={name}")
     with open(os.path.join(d, "ext.cnf"), "w") as f:
         f.write("[ext]\nextendedKeyUsage=critical,timeStamping\n")
     run("x509", "-req", "-in", "tsa.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
