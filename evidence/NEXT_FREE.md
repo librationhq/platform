@@ -104,3 +104,5 @@ driver; this one now has both.
 **Spent 2026-09-24 15:05 IST by the same session, appended:** **4485** (maker: U2i the confession refusal names the count). **Next free id for a new agent here: 4486.**
 
 **Spent 2026-09-24 15:09 IST by the same session, appended:** **4486** (maker: U11f-b the reopen rides the mint's own seal — the conservative reading). **Next free id for a new agent here: 4487.**
+
+**Spent 2026-09-24 15:20 IST by the same session, appended:** **4487** (maker: U11e-c the seal names a verified checkpoint). **Next free id for a new agent here: 4488.**
