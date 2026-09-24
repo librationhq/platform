@@ -6,7 +6,7 @@
 
 *It records no commit and no date: a generated file that changed with every commit would fight its own drift test. The tree it describes is the tree it is committed in. It reads only `packages/spine/` and `db/migrations/`, and prints symbols, names and counts only.*
 
-*`## Could not read`, at the end, lists every route, router prefix, mount or `organ()` shape the generator found and did not read — by file:line and kind, never its value. What it lists is absent from sections 4 and 5; `none` there means nothing of those kinds was dropped.*
+*What sections 4 and 5 READ: a route as a decorator `@<name>.<verb>("<literal path>")` with the verb one of `get`, `post`, `put`, `patch`, `delete`, `head`, `options` on a bare-name receiver, the literal `prefix=` of a module-level `APIRouter(…)` prepended; a mount as `.mount("<literal path>", …)`; an organ as a bare top-level `organ("<literal name>", …)` statement of `beat()`. What `## Could not read`, at the end, LISTS by file:line and kind, never its value: a `prefix=` or path that is not a literal and the routes on such a router; a verb decorator on a dotted receiver; the decorators `api_route`, `route`, `websocket`, `websocket_route`; the calls `add_api_route`, `add_route`, `add_websocket_route`, `api_route`, `websocket`, `websocket_route`; a verb called on a module-level router outside a decorator; an `include_router` with a `prefix=`; a mount whose path is not a literal; any other `organ()` call in `beat()`. A shape on neither list — an aliased verb, a `getattr`, a router built by a factory or given its routes another way — is NOT SEEN: absent from sections 4 and 5 and from that list alike. `none` there means only that nothing on the second list was found.*
 
 ## 1 · The modules — `packages/spine/`
 
@@ -1145,7 +1145,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ## 4 · The routes
 
-*Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound at module level to `APIRouter(prefix=…)` has its literal prefix prepended; `include_router` is read as prefix-free. Any other registration shape — a `prefix=` or a path that is not a literal, a dotted receiver, `api_route`, `add_api_route`, a `prefix=` on `include_router` — is listed under *Could not read*, never dropped. Sorted by path, then method.*
+*Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound at module level to `APIRouter(prefix=…)` has its literal prefix prepended; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
 **50 routes** — `api/app.py::app` 9 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
 
