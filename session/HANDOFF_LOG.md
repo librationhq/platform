@@ -1366,3 +1366,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 18:41 IST — landing T-1 (re-cut of #209): the session-tool test template stops git's maintenance daemon before its first commit (door 4500 SAFE), cut from main cc207fd5; ruling 89's one line; moved ahead of L3 because the race it cures went red on shard 6 in #203 (runs 35977812352 and 35986119552) and in #208 (run 35999977415, attempts 1 and 2)
 
 ## 2026-09-24 18:58 IST — landing L2 (third cut): U11h + U11e + U11e-b + U11e-c (doors 4482, 4470, 4481, 4493, all SAFE), cut from main d54b97b9 after T-1 landed (the shard-6 race that failed #208 three times is cured on this base); ruling 89's one line
+
+## 2026-09-24 19:24 IST — landing L3: the proof chain — P-1 (f0f6d09a + the cure e9a6f1b2), P-2 (b4b853c6), P-2b (a20742df), P-1b (096edf1d), P-2c (17b4a13e, f143af81); doors 4483 (REFUSED → re-check SAFE), 4494, 4501, 4504, 4506; cut from main bd48f85c after L2 (door 4483 A2 ordered U11e-c before P-1); ruling 89's one line
