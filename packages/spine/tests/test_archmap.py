@@ -11,8 +11,12 @@ its witness:
      Linux line endings or separators. The generator sorts, writes `\\n` and
      `as_posix()`, and stamps nothing; F1's test is the cross-machine witness
      (CI regenerates on Linux / 3.12 against bytes committed elsewhere).
-  F3 THE GENERATOR READS A WALLED PATH.
-     -> `test_the_generator_reads_only_its_walk`.
+  F3 THE GENERATOR READS A WALLED PATH — by name, by a `..` spelling, by a
+     symlink, or by a read primitive that bypasses `_read` (doors 4531 A2,
+     4532 A1).
+     -> `test_the_generator_reads_only_its_walk`,
+        `test_read_resolves_before_it_opens`,
+        `test_every_read_goes_through_read`.
   F4 A PRIVATE SYMBOL, A PERSON-SHAPED VALUE, AN ABSOLUTE PATH OR A STAMP
      LEAKS INTO THE MAP.
      -> `test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp`.
@@ -21,18 +25,34 @@ its witness:
      -> `test_only_the_explorer_is_imported`.
   F6 THE EXPLORER'S COST — measured at under a second at its defaults; not
      a test.
+  F7 A REFUSAL ENDS THE SHARD — a `SystemExit` raised while `setUpClass`
+     generates escapes unittest and kills the whole shard child, so every
+     module after this one goes unreported (doors 4531 A5, 4532 A4).
+     -> `test_a_refusal_is_this_modules_own_failure`.
+  F8 A SHAPE THE GENERATOR DOES NOT READ IS DROPPED SILENTLY — a router
+     prefix that is not a literal, a dotted receiver, a nested `organ()` —
+     and the map is then false by omission while every tooth is green
+     (doors 4531 A3 A4, 4532 A5).
+     -> `test_an_unread_shape_is_listed_never_dropped`.
 
-No database, no network. A failure message names a line NUMBER and a shape's
-CLASS, never the matched text: a person-data leak is not repeated into a log.
+No database, no network; the planted trees live under `tempfile` and never
+in the repository. F4's failure messages name a line NUMBER and a shape's
+CLASS, never the matched text. F1's names the whole differing lines: they are
+the committed map's own, and nothing in it is secret.
 """
 from __future__ import annotations
 
+import ast
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -49,11 +69,36 @@ def _archmap():
     return module
 
 
+#: The least tree the generator can map: every anchor it reads, nothing else.
+#: Fictional throughout; planted under `tempfile`, never in the repository.
+_ANCHORS = {
+    "packages/spine/worker.py": (
+        '"""W.\n\n## WHAT THIS PROCESS MAY NOT INVENT — planted\n\nx\n"""\n'
+        "def beat():\n"
+        "    organ('top', lambda: f())\n"),
+    "packages/spine/proof/verify.py": '"""V.\n\n  (a) CANONICAL — x\n"""\n',
+    "packages/spine/walk.py": '"""Walk."""\n',
+    "packages/spine/tests/test_walk_join.py": '"""Join."""\n',
+    "db/migrations/0001_planted.sql": "SELECT 1;\n",
+}
+
+
 class ArchitectureMapTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.am = _archmap()
         cls.text = cls.am.generate()
+
+    def _planted(self, files: dict):
+        """A fresh generator pointed at a planted tree under `tempfile`."""
+        root = pathlib.Path(tempfile.mkdtemp(prefix="archmap-")).resolve()
+        self.addCleanup(shutil.rmtree, root)
+        for rel, text in {**_ANCHORS, **files}.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        am = _archmap()
+        am.ROOT = root
+        return am, root
 
     def test_the_committed_map_is_the_tree(self):
         """F1: the committed bytes ARE a fresh regeneration, or RED."""
@@ -87,8 +132,87 @@ class ArchitectureMapTest(unittest.TestCase):
                        "exchange/sealed-lane/x.md", "crucible/ANSWERS.md",
                        ".env", "evidence/x.md", "packages/spine/.env",
                        "packages/spine/X_DOSSIER.md", "START_HERE.md"):
-            with self.assertRaises(PermissionError, msg=walled):
+            with self.assertRaises(self.am.Refused, msg=walled):
                 self.am._read(walled)
+
+    def test_read_resolves_before_it_opens(self):
+        """F3: `_read` resolves a path BEFORE it opens it. A `..` spelling
+        or a symlink that leaves the walk is refused, and nothing is read."""
+        am, root = self._planted({})
+        (root / "outside.py").write_text('"""planted outside"""\n')
+        (root / "packages/spine/zz_link.py").symlink_to(root / "outside.py")
+        with mock.patch.object(pathlib.Path, "read_text", autospec=True) as spy:
+            for rel in ("packages/spine/zz_link.py",
+                        "packages/spine/../../outside.py",
+                        "db/migrations/../../outside.py"):
+                with self.assertRaises(am.Refused, msg=rel):
+                    am._read(rel)
+        self.assertEqual(spy.call_count, 0, "a refused path was opened")
+
+    def test_every_read_goes_through_read(self):
+        """F3: `_read` is the only door. No `open(`, `.open(`,
+        `.read_text(` or `.read_bytes(` anywhere in the generator outside
+        `_read` itself — read by `ast`, so a new primitive cannot slip in."""
+        tree = ast.parse(TOOL.read_text(encoding="utf-8"))
+        door = next(n for n in tree.body
+                    if isinstance(n, ast.FunctionDef) and n.name == "_read")
+        inside = {id(n) for n in ast.walk(door)}
+        bad = [n.lineno for n in ast.walk(tree)
+               if isinstance(n, ast.Call) and id(n) not in inside
+               and (getattr(n.func, "id", None) == "open"
+                    or getattr(n.func, "attr", None) in (
+                        "open", "read_text", "read_bytes"))]
+        self.assertEqual(bad, [], "tools/archmap.py reads outside `_read` "
+                                  "at these lines")
+
+    def test_a_refusal_is_this_modules_own_failure(self):
+        """F7: a planted refused shape — a module that is a symlink out of
+        the walk — raises `Refused`, an ordinary `Exception` that unittest
+        contains inside this module, never a `SystemExit`; `main()` maps it
+        to exit 2 with its message."""
+        am, root = self._planted({})
+        (root / "outside.py").write_text('"""planted outside"""\n')
+        (root / "packages/spine/zz_planted.py").symlink_to(root / "outside.py")
+        self.assertTrue(issubclass(am.Refused, Exception))
+        with self.assertRaises(am.Refused):
+            am.generate()
+        err = io.StringIO()
+        with mock.patch.object(am, "generate", side_effect=am.Refused("planted")), \
+                contextlib.redirect_stderr(err):
+            self.assertEqual(am.main(["archmap.py"]), 2)
+        self.assertIn("planted", err.getvalue())
+
+    def test_an_unread_shape_is_listed_never_dropped(self):
+        """F8: every route, router-prefix or organ shape the generator does
+        not read is listed under `## Could not read` by file:line and kind —
+        never dropped, and never its value."""
+        worker = (_ANCHORS["packages/spine/worker.py"]
+                  + "    if x:\n"
+                    "        organ('zz-planted-organ', lambda: g())\n")
+        api = ("from fastapi import APIRouter\n"                          # 1
+               "_P = '/zz-planted-prefix'\n"                              # 2
+               "router = APIRouter(prefix=_P)\n"                          # 3
+               "@router.get('/a')\n"                                      # 4
+               "def a(): ...\n"                                           # 5
+               "@ns.router.post('/zz-planted-dotted')\n"                  # 6
+               "def b(): ...\n"                                           # 7
+               "@app.get(_P)\n"                                           # 8
+               "def c(): ...\n"                                           # 9
+               "@app.api_route('/zz-planted-api-route')\n"                # 10
+               "def d(): ...\n"                                           # 11
+               "app.add_api_route('/zz-planted-added', a)\n"              # 12
+               "app.include_router(router, prefix='/zz-planted-include')\n")  # 13
+        am, _ = self._planted({"packages/spine/worker.py": worker,
+                               "packages/spine/api/zz.py": api})
+        text = am.generate()
+        self.assertNotIn("zz-planted", text,
+                         "a value the generator could not read reached the map")
+        self.assertIn("\n## Could not read\n", text)
+        unread = [ln for ln in text.split("\n## Could not read\n", 1)[1].splitlines()
+                  if ln.startswith("- `")]
+        want = [f"- `packages/spine/api/zz.py:{n}`" for n in (3, 4, 6, 8, 10, 12, 13)]
+        want.append("- `packages/spine/worker.py:10`")
+        self.assertEqual([ln.split(" — ")[0] for ln in unread], want)
 
     def test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp(self):
         """F4, by the map's own bytes."""
