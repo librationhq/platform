@@ -1442,3 +1442,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 21:24 IST — landing L5b: W-1b (4ba676ce) — a class guard so no console reader renders a raw detail; the stale comments; the old literal; ReportPage's raw body (door 4514 SAFE); cut from main 6feb8eb8 after N1d; ruling 89's one line
 
 ## 2026-09-24 22:11 IST — landing L6: R-1 (64b004d7) — the engine unit: commit_action moves every axis under the lock; the four hand-rolled movers migrate onto it; _arm_approved never arms on OFF_SPAN (door 4522 SAFE); cut from main 74c5ea62 after W-1b; ruling 89's one line
+
+## 2026-09-25 03:23 IST — landing M-3: the architecture map generated from the tree (tools/archmap.py, ARCHITECTURE_MAP.md, test_archmap.py; maker 4529; door 4531 SAFE, bypass door 4532 NO; register entry 3) — cut from main 2a52b6a9; rulings 64 and 89
