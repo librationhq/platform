@@ -14,6 +14,7 @@ never silently grow a dependency on the producers it checks.
 """
 import ast
 import base64
+import hashlib
 import json
 import os
 import pathlib
@@ -39,6 +40,8 @@ from packages.spine.proof.export import export_card, write_export  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
+from packages.spine.tests.test_proof_verify import (  # noqa: E402
+    PLANTED, _restatus)
 
 TENANT = "00000000-0000-4000-8000-0000000000d7"
 RELEASE = "third-party-verifier-graph/v1"
@@ -187,6 +190,51 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertIn(f"unverified: checkpoint "
                       f"{self._checkpoint()['checkpoint_id']} [timestamp] "
                       f"over card {self.card}'s root", r.stdout)
+
+    def test_a_PLANTED_imprint_in_the_replys_status_is_REFUSED_on_the_ESS_path(
+            self):
+        """Door 4483 B1's sibling, on layer 4's SECOND way (the composed ESS
+        path). An `openssl` whose `ts -verify` refuses exactly as Sectigo's
+        tokens do forces it (the honest bundle then passes BY that path —
+        asserted, or this measures nothing). The forgery: a genuine token
+        from the PINNED authority over ANOTHER digest, its reply's UNSIGNED
+        status carrying a hexdump of this bundle's digest. `cms -verify`
+        passes (the token is genuine), so only the imprint read decides.
+        RED-first (2026-09-24): reading the reply's rendering, the planted
+        imprint passed — GREEN over a digest no token signed."""
+        shim = os.path.join(self.workdir, "openssl-ess")
+        with open(shim, "w") as f:
+            f.write('#!/bin/sh\nif [ "$1" = ts ] && [ "$2" = -verify ]; then\n'
+                    '  echo "ess cert id not found" >&2; exit 1\nfi\n'
+                    f'exec {shutil.which("openssl")} "$@"\n')
+        os.chmod(shim, 0o755)
+
+        def run(bundle):
+            return subprocess.run(
+                [sys.executable, VERIFIER, bundle, "--ca", self.ca_path,
+                 "--openssl", shim, "--explain"],
+                capture_output=True, text=True, timeout=120)
+
+        honest = run(self.bundle)
+        self.assertEqual(honest.returncode, 0, honest.stdout + honest.stderr)
+        self.assertIn("the ESS wrinkle path", honest.stdout)
+        cp = self._checkpoint()
+        digest = checkpoint_digest(base64.b64decode(cp["root_hash"]),
+                                   cp["seq_from"], cp["seq_to"])
+        rows = "\n".join(
+            f"    {o:04x} - " + " ".join(f"{b:02x}" for b in digest[o:o + 8])
+            + "-" + " ".join(f"{b:02x}" for b in digest[o + 8:o + 16])
+            + "   ................" for o in (0, 16))
+        other = local_tsa_signer(self.tsa_dir)(
+            make_query(hashlib.sha256(b"the forged history").digest()))
+
+        def m(o):
+            o["checkpoints"][0]["tsa1_ref"] = base64.b64encode(
+                _restatus(other, "ok\n" + rows)).decode()
+        r = run(self._tampered(m, "t_ess_imprint.json"))
+        self.assertEqual(r.returncode, 1, "a PLANTED imprint anchored a "
+                         f"digest no token signed: {r.stdout}{r.stderr}")
+        self.assertIn("RED [timestamp]", r.stdout)
 
     def test_an_UNANCHORED_event_is_refused_by_name(self):
         def m(o):
@@ -362,6 +410,35 @@ class TheStandaloneVerifier(unittest.TestCase):
                             f"{order}: genTime {at} is not the first token's "
                             f"({self.opened} .. {self.closed})")
             self.assertNotIn(f"checkpoint {LATER_ID} [", r.stdout)
+
+    def test_y_the_WHEN_is_the_SIGNED_genTime_never_one_PLANTED_in_the_status(
+            self):
+        """Door 4483 B1, in the stranger's tool: the genuine reply re-wrapped
+        so its UNSIGNED status carries `Time stamp: Jan  1 00:00:00 2001 GMT`
+        (`test_proof_verify.py`'s twin asserts the reply's text shows it
+        first). Both verify; both must report the SIGNED genTime. RED-first:
+        the first reader printed `at 2001-01-01T00:00:00Z`."""
+        cp = self._checkpoint()
+        genuine = base64.b64decode(cp["tsa1_ref"])
+        whens = {}
+        for name, token in (("genuine", genuine),
+                            ("forged", _restatus(genuine, PLANTED))):
+            def m(o, token=token):
+                o["checkpoints"][0]["tsa1_ref"] = base64.b64encode(
+                    token).decode()
+            r = self._run(self._tampered(m, f"p1_b1_{name}.json"))
+            self.assertEqual(r.returncode, 0, f"{name}: {r.stdout}{r.stderr}")
+            found = re.search(rf"(?m)^anchored: card {self.card} at (\S+) "
+                              rf"\(checkpoint {cp['checkpoint_id']}\)$",
+                              r.stdout)
+            self.assertIsNotNone(found, f"{name}: no 'when': {r.stdout}")
+            whens[name] = found.group(1)
+        at = datetime.fromisoformat(whens["genuine"].replace("Z", "+00:00"))
+        self.assertTrue(self.opened <= at <= self.closed,
+                        f"the genuine 'when' {at} is not its signed genTime")
+        self.assertEqual(whens["forged"], whens["genuine"], "the BUNDLE chose "
+                         "the time: a line in the reply's UNSIGNED status was "
+                         "reported as the card's genTime")
 
     # ── ONLY THEN, THE PASS ───────────────────────────────────────────
     def test_z_the_UNTAMPERED_bundle_is_GREEN(self):
