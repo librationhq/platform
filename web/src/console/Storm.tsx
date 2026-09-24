@@ -209,7 +209,8 @@ export function Storm() {
       .then(async (r) => {
         if (r.ok) return r.json()
         const body = await r.json().catch(() => null)
-        throw new Error(body?.detail || `the read failed (${r.status})`)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
+        throw new Error(detail || `the read failed (${r.status})`)
       })
       .then((d) => {
         if (!live) return

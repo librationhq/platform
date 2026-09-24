@@ -200,7 +200,8 @@ export function Ledger(
         // it does not say whether the card is absent, foreign, or merely
         // unsealed — so this surface must not narrow it either.
         const body = await r.json().catch(() => null)
-        throw new Error(body?.detail || `the read failed (${r.status})`)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
+        throw new Error(detail || `the read failed (${r.status})`)
       })
       // A 200 whose parsed body is FALSY answers nothing. Both branches
       // below are gated on a value, so without this the screen would sit

@@ -355,10 +355,11 @@ function FreezeSwitch(
       )
       if (!r.ok) {
         const body = await r.json().catch(() => null)
+        const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that a colleague already stopped the
         // campus, and why, is the most useful thing this surface can say.
-        throw new Error(body?.detail || `the switch was refused (${r.status})`)
+        throw new Error(detail || `the switch was refused (${r.status})`)
       }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the

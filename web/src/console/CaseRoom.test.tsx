@@ -1090,3 +1090,78 @@ describe('§5.3 — the draft well shows the words, and composes none of them',
     expect(container.querySelector('.well.draftwell')).toBeNull()
   })
 })
+
+// ── W-1 · a LIST-shaped `detail` is no sentence (doors 4466 A5, 4472 A1) ────
+//
+// A validation 422's `detail` is a LIST (`[{type, loc, msg}]`, U2f/U2g), and a
+// reader written `body?.detail || …` put it on screen as "[object Object]".
+// Only a STRING detail is the server's own words; a list earns the reader's
+// EXISTING fallback, unchanged. Each leg: `[leg, body, status, shown]`.
+const SERVER_SAID = 'this was refused for a reason the server names'
+const refusalLegs = (fallback: string): Array<[string, unknown, number, string]> => [
+  ['a LIST detail earns the existing fallback',
+   { detail: [{ type: 'missing', loc: ['body'], msg: 'Invalid input.' }] },
+   422, fallback],
+  ['a STRING detail is still the server\'s own words',
+   { detail: SERVER_SAID }, 409, SERVER_SAID],
+]
+
+/** The wire, answering ONE act's path with `[body, status]` and every read
+ *  with `read` — a fresh `Response` per call. */
+function actRefusedWith(act: string, read: unknown, body: unknown,
+                        status: number) {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string) => {
+    const acting = String(url).includes(act)
+    return Promise.resolve(new Response(
+      JSON.stringify(acting ? body : read),
+      { status: acting ? status : 200,
+        headers: { 'Content-Type': 'application/json' } }))
+  }) as typeof fetch)
+}
+
+describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => {
+  it.each(refusalLegs('the read failed (422)'))(
+    'the case read: %s', async (_leg, body, status, shown) => {
+      const { container } = await withNotices(body, status)
+      await waitFor(() => expect(container.textContent).toContain(shown))
+      expect(container.textContent).not.toContain('[object Object]')
+    })
+
+  it.each(refusalLegs('the approval was refused (422)'))(
+    'the signature: %s', async (_leg, body, status, shown) => {
+      actRefusedWith('/approve', notices([draft()]), body, status)
+      const { container } = render(
+        <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+      )
+      await waitFor(() =>
+        expect(container.querySelector('.signhold')).toBeTruthy())
+      fireEvent.change(container.querySelector('.reasonin')!,
+                       { target: { value: 'a reason' } })
+      fireEvent.pointerDown(container.querySelector('.signhold')!)
+      await waitFor(() =>
+        expect(container.querySelector('.theact .refused')).toBeTruthy(),
+                    { timeout: HOLD_MS * 3 })
+      const said = container.querySelector('.theact .refused')!.textContent
+      expect(said).toContain(shown)
+      expect(said).not.toContain('[object Object]')
+    })
+
+  it.each(refusalLegs('the refusal was refused (422)'))(
+    'the refusal: %s', async (_leg, body, status, shown) => {
+      actRefusedWith('/reject', notices([pending()]), body, status)
+      const { container } = render(
+        <main className="console"><CaseRoom cardId={CARD} seat={SEAT} /></main>,
+      )
+      await waitFor(() =>
+        expect(container.querySelector('.refuseact .signhold')).toBeTruthy())
+      fireEvent.change(container.querySelector('.refuseact .reasonin')!,
+                       { target: { value: 'a reason' } })
+      fireEvent.pointerDown(container.querySelector('.refuseact .signhold')!)
+      await waitFor(() =>
+        expect(container.querySelector('.refuseact .refused')).toBeTruthy(),
+                    { timeout: HOLD_MS * 3 })
+      const said = container.querySelector('.refuseact .refused')!.textContent
+      expect(said).toContain(shown)
+      expect(said).not.toContain('[object Object]')
+    })
+})
