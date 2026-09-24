@@ -34,6 +34,15 @@ already JSON; the RFC-3161 `tsa1_ref` token is already base64 text.
 `read_export` reconstitutes the bytes so `verify_export` consumes the file with
 no code change, and decodes with `validate=True` so a corrupted bundle is
 REPORTED (raised), never silently munged into a wrong-but-decodable value.
+
+**ORDER (P-1, door 4470 §7, 2026-09-24).** Every list is read in ONE stable
+order — events by `seq`, `card_merkle` by `(card_id, event_id)`,
+checkpoints by `(issued_at, checkpoint_id)` — so the same store yields the
+same bytes, and `write_export`'s sha256 is a fact about the record, not
+about the heap. Before this the two later reads had no ORDER BY: a
+`CLUSTER` moved the file's bytes with no row changed, and the verifiers'
+"last checkpoint per root" then chose a different one. Each checkpoint
+now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 """
 from __future__ import annotations
 
@@ -100,19 +109,24 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
                 f"card {card_id} has no events in tenant {tenant_id} — "
                 "there is nothing to export")
         cur.execute("SELECT card_id, event_id, leaf_hash FROM "
-                    "spine.card_merkle WHERE tenant_id = %s", (tenant_id,))
+                    "spine.card_merkle WHERE tenant_id = %s "
+                    "ORDER BY card_id, event_id", (tenant_id,))
         card_merkle = [{"card_id": str(c), "event_id": str(e),
                         "leaf_hash": _enc(bytes(le))}
                        for c, e, le in cur.fetchall()]
-        cur.execute("SELECT root_hash, tsa1_ref, seq_from, seq_to FROM "
-                    "spine.checkpoints WHERE tenant_id = %s", (tenant_id,))
+        cur.execute("SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
+                    "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
+                    "ORDER BY issued_at, checkpoint_id", (tenant_id,))
         # seq_from/seq_to travel so the verifier can recompute the signed
         # checkpoint digest (D-141): the token binds the root TO its range,
         # so a fabricated bundle cannot relabel the range without the token
         # refusing. They are plain integers, not bytea — no base64 transit.
-        checkpoints = [{"root_hash": _enc(bytes(r)), "tsa1_ref": t,
-                        "seq_from": sf, "seq_to": st}
-                       for r, t, sf, st in cur.fetchall()]
+        # `checkpoint_id` travels as a NAME only (no digest covers it, like
+        # `event_id`); `issued_at` orders the list and stays home — it is
+        # our clock, and the time a reader believes is the token's genTime.
+        checkpoints = [{"checkpoint_id": str(k), "root_hash": _enc(bytes(r)),
+                        "tsa1_ref": t, "seq_from": sf, "seq_to": st}
+                       for k, r, t, sf, st in cur.fetchall()]
     if not checkpoints:
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
