@@ -307,8 +307,14 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     every direct caller is unchanged and its confession honestly records
     no correction: none drove it.
 
-    **AND IT REOPENS A COMPLETED PROTECT TRACK (U11f, door 4450 A1 — a
-    presumed ruling under SR-7).** The fresh slot is an audience owed a
+    **AND IT REOPENS A COMPLETED PROTECT TRACK (U11f, door 4450 A1 — ~~a
+    presumed ruling under SR-7~~).** **2026-09-24: the edge was acted on
+    under ruling 33 (the hand never blocks on the founder), recorded as a
+    written assumption in `exchange/PRESUMED_RULINGS.md` PR-10 with two
+    dated corrections; the word it seals is the founder's to rule (his
+    fork under Set Two's ruling 20), and until then it rides the mint's
+    `impact.assessed` and claims no canon word.**
+    The fresh slot is an audience owed a
     notice AFTER the estimate — the statespec's `audience_added` edge. On
     (active, guiding | protect_complete) the card's protect axis moves to
     `guiding` in this transaction, under the card lock, ~~and
@@ -502,7 +508,9 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     "audience_idx) VALUES (%s, %s, %s)",
                     (tenant_id, card_id, audience_idx))
                 # ── THE STATESPEC'S `audience_added` (U11f, door 4450 A1;
-                # a PRESUMED RULING under SR-7): ~~a named human's claim that
+                # ~~a PRESUMED RULING under SR-7~~ **2026-09-24: acted on
+                # under ruling 33, recorded at PR-10 — the docstring's dated
+                # sentence**): ~~a named human's claim that
                 # people beyond the rules' set are owed~~ **U11f-b: the
                 # confession's harmed are owed**. On the track's live
                 # span — (active, guiding | protect_complete), read off the
