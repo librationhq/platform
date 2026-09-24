@@ -126,3 +126,5 @@ driver; this one now has both.
 **Spent 2026-09-24 16:08 IST by the same session, appended:** **4497** (door: the fifth records landing) · **4498** (preparer: the enacting package's cure for the CI door's four grounds). **Next free id for a new agent here: 4499.**
 
 **Spent 2026-09-24 16:10 IST by the same session, appended:** **4499** (maker: P-2b exact imprint equality on both fallbacks). **Next free id for a new agent here: 4500.**
+
+**Spent 2026-09-24 16:15 IST by the same session, appended:** **4500** (door: T-1). **Next free id for a new agent here: 4501.**
