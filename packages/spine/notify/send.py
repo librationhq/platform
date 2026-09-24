@@ -120,6 +120,7 @@ from packages.spine.notify.compose import artifact_hash
 from packages.spine.notify.dispatch import (
     EpochStale, claim_for_send, proceed_to_wire, verify_hold_epoch)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 _ACTOR = {"type": "system_job", "ref": "notify.send"}
@@ -160,16 +161,20 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
 
-    **THE SEAL SAYS WHICH WIRE ANSWERED (N2b; ruling 71; door 4448 A1).**
-    `_drive_queued` passes `wire` + `channel` on its three moves OUT OF
-    `sending` — accept, refusal, ambiguity: the wire's own answer — and
-    they ride the PAYLOAD, so an export read alone says "a fake took it"
-    where it used to read exactly like a provider's accept. Never
-    `_actor`: the fold quarantines any `_actor` that is not exactly
-    `{type, ref}` (`store/fold.py`). No migration: `delivery.state_changed`
-    carries no ruled payload band (0002's literal row, note NULL).
-    `mark_ambiguous`'s sweep passes neither — it holds no seam, and its
-    move is the sweeper's inference, not a wire's answer.
+    **THE SEAL SAYS WHICH WIRE ANSWERED (N2b; ruling 71; door 4448 A1),
+    AND WHICH WIRE THE ROW WAS HANDED TO (N2c; door 4457 A1).**
+    `_drive_queued` passes `wire` + `channel` on every move it makes INTO
+    and OUT OF `sending` — the hand-off `queued → sending`, then the
+    wire's own answer: accept, refusal, ambiguity — and they ride the
+    PAYLOAD, so an export read alone says "a fake took it" where it used
+    to read exactly like a provider's accept. The move IN carries them
+    because a row can stop there: a worker that dies between the wire
+    and the record strands it `sending`, and the sweep out of it holds no
+    seam. Never `_actor`: the fold quarantines any `_actor` that is not
+    exactly `{type, ref}` (`store/fold.py`). No migration:
+    `delivery.state_changed` carries no ruled payload band (0002's
+    literal row, note NULL). `mark_ambiguous`'s sweep passes neither —
+    its move is the sweeper's inference, not a wire's answer.
 
     **THE FREEZE RIDES THE SENDING MOVE ITSELF (the D1 door's F2):** the
     kill switch fences AUTHORIZATION at the outbox — but the worker
@@ -478,6 +483,37 @@ def _signed_audience(cur, *, tenant_id, traces):
     return signed_people, members, withdrawn
 
 
+def _declared_wires(adapters) -> dict:
+    """`{channel: wire}` for every seam on a pass — or the refusal, by
+    name, of a seam that cannot say which wire it is.
+
+    **EVERY SEAM SAYS WHICH WIRE IT IS, OR NOTHING MOVES (N2b; ruling 71;
+    N2c — door 4457 A2, A4).** `_move` seals `wire` on every move the
+    drive makes into and out of `sending`, so a seam must declare one a
+    reader can SEE — `"fake"` for a fake, the provider's own name for a
+    real one. Missing, empty, whitespace or invisible
+    (`reasons.has_visible_character`, the predicate the fold and the
+    worker already use) is no wire, and it is refused loudly, never
+    defaulted to "unknown" — a guessed wire would be the undisclosed
+    answer the refusal below names. The three doors into the drive
+    (`run_send`, `resume_send`, `release_deferred`) ask this FIRST, so a
+    refused pass has claimed no outbox item, moved no notice and no
+    delivery, and sealed nothing; `_drive_queued` asks again as the
+    belt."""
+    wires = {ch: getattr(seam, "wire", None)
+             for ch, seam in adapters.items() if seam is not None}
+    bare = sorted(ch for ch, w in wires.items()
+                  if not (isinstance(w, str) and has_visible_character(w)))
+    if bare:
+        raise ValueError(
+            f"the {'/'.join(bare)} seam declares no visible `wire`: the "
+            "export must say which wire answered each send (ruling 71 — a "
+            "fake's states disclosed as a fake's), and a guessed wire would "
+            "be that undisclosed answer; refusing before this pass claims, "
+            "moves or seals anything")
+    return wires
+
+
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
@@ -497,6 +533,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     multiplicity, where the old subtraction went NEGATIVE the moment one
     person carried two rows; `withdrawn` is the subset withheld by the
     member's own revocation."""
+    # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
+    # pass leaves the item `pending`, the notice `approved`, no row
+    # minted and nothing sealed.
+    _declared_wires({"sms": adapter, "email": email_adapter})
     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
                    claimant=claimant, lease_seconds=60)
     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
@@ -815,24 +855,17 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     keeps the last-inch queue from chasing them.
 
     **EVERY SEAM SAYS WHICH WIRE IT IS, OR NOTHING MOVES (N2b; ruling
-    71).** Each seam on this pass must declare `wire` — `"fake"` for a
-    fake, the provider's own name for a real one — because `_move` seals
-    it on every answer out of `sending`. A seam that declares none (or
-    an empty one) is REFUSED here, before any row moves on ANY channel,
-    the way `_ACCEPT_STATE` refuses an unknown channel: loudly, never a
-    default of "unknown". Checked up front because a lazy read at the
-    answer would come after the bytes left — a sent message whose row
-    is stranded `sending`."""
-    wires = {ch: getattr(seam, "wire", None)
-             for ch, seam in adapters.items() if seam is not None}
-    bare = sorted(ch for ch, w in wires.items()
-                  if not (isinstance(w, str) and w))
-    if bare:
-        raise ValueError(
-            f"the {'/'.join(bare)} seam declares no `wire`: the export must "
-            "say which wire answered each send (ruling 71 — a fake's "
-            "states disclosed as a fake's), and a guessed wire would be "
-            "that undisclosed answer; refusing before any row moves")
+    71).** Each seam on this pass must declare a visible `wire`, because
+    `_move` seals it on every move this loop makes into and out of
+    `sending`. The three doors into this loop ask `_declared_wires`
+    before they touch anything (N2c; door 4457 A2); it is asked again
+    HERE as the belt, so a caller that reaches this loop by any other
+    road is refused on ANY channel before this loop moves or seals
+    anything — the way `_ACCEPT_STATE` refuses an unknown channel:
+    loudly, never a default of "unknown". Never a lazy read at the
+    answer: that would come after the bytes left — a sent message whose
+    row is stranded `sending`."""
+    wires = _declared_wires(adapters)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.artifact, a.rendering_hash, n.urgency, "
@@ -970,7 +1003,8 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
         body = f"{rendered}\n{base}/n/{page_token}"
         said = {"wire": wires[channel], "channel": channel}
         _move(conn, tenant_id=tenant_id, card_id=card_id,
-              delivery_id=delivery_id, expect="queued", to="sending")
+              delivery_id=delivery_id, expect="queued", to="sending",
+              **said)
         try:
             if channel == "email":
                 ref = seam.send(endpoint=endpoint, subject=subject,
@@ -1027,6 +1061,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
     fresh outbox item), never around it."""
+    # N2c (door 4457 A2): the seams first, before anything is read.
+    _declared_wires({"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT state, card_id FROM spine.notices WHERE "
@@ -1102,6 +1138,9 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     but the worker must not attempt one, and a loop that re-defers on each
     pass is the shape that turns a clock into a hold forever.
     """
+    # N2c (door 4457 A2): the seams first, before the scan — an epoch
+    # refusal below writes and seals, and a bare seam must not reach it.
+    _declared_wires({"sms": adapter, "email": email_adapter})
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # Due rows only, and their notices' identities — one statement, so
@@ -1570,7 +1609,9 @@ def mark_ambiguous(conn, *, tenant_id: str,
     `outcome_ambiguous`, each sealed. **The threshold is the operator's
     promise: `older_than_seconds` MUST exceed the adapter's slowest
     possible call**, or this steals a row whose provider may still
-    answer. Returns the count swept."""
+    answer. It holds no seam and seals no `wire`: the disclosure a swept
+    row needs is on its own `queued → sending` move (N2c), which an
+    auditor reads beside this one. Returns the count swept."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(

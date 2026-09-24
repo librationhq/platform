@@ -1115,25 +1115,30 @@ class LivingLoop(unittest.TestCase):
         # sealed moves, and the member withheld on both, in the bundle a
         # skeptic verifies — served by the route, never assembled here.
         # N2b (door 4448 A1): READ FROM THE EXPORT ALONE, no database join.
-        # Every move out of `sending` in the bundle — the wire's own answer,
-        # accept or refusal, on every card — names its channel and says the
-        # wire was a FAKE; the into-`sending` moves are attributed through
-        # those same sealed answers, delivery by delivery.
+        # N2c (door 4457 A1): every move INTO and OUT OF `sending` in the
+        # bundle — the drive's hand-off `queued → sending`, and the wire's
+        # own answer, accept or refusal, on every card — names its channel
+        # and says the wire was a FAKE, so a row later stranded or swept
+        # out of `sending` already carries its disclosure.
         self._sign_in()
         exported = self.client.get(f"/api/console/cards/{second}/export")
         self.assertEqual(exported.status_code, 200, exported.text)
         events = exported.json()["events"]
-        answered = [e["payload"] for e in events
-                    if e["literal"] == "delivery.state_changed"
-                    and e["payload"]["from"] == "sending"]
+        wired = [e["payload"] for e in events
+                 if e["literal"] == "delivery.state_changed"
+                 and "sending" in (e["payload"]["from"], e["payload"]["to"])]
         self.assertEqual(
-            {(p.get("channel"), p["to"], p.get("wire")) for p in answered},
-            {("sms", "gateway_accepted", "fake"), ("sms", "failed", "fake"),
-             ("email", "dispatched", "fake")},
-            "a move out of `sending` in the export does not say which wire "
-            "answered it — a reader of the bundle alone would take a "
-            "fake's accept for a provider's")
-        channel_of = {p["delivery_id"]: p["channel"] for p in answered}
+            {(p.get("channel"), p["from"], p["to"], p.get("wire"))
+             for p in wired},
+            {("sms", "queued", "sending", "fake"),
+             ("email", "queued", "sending", "fake"),
+             ("sms", "sending", "gateway_accepted", "fake"),
+             ("sms", "sending", "failed", "fake"),
+             ("email", "sending", "dispatched", "fake")},
+            "a move into or out of `sending` in the export does not say "
+            "which wire moved it — a reader of the bundle alone would take "
+            "a fake's accept for a provider's")
+        channel_of = {p["delivery_id"]: p["channel"] for p in wired}
         moved, withheld = {}, set()
         for e in events:
             p = e["payload"]
