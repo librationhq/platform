@@ -13,7 +13,10 @@ boot, another authority's signer — or a WHOLE other authority, its signer
 and its `ca.crt` together (door 4465 A2) — swapped into the directory:
 every token is verified against the PIN read at boot before it is stored,
 so the next beat stores NOTHING and says so in `errors["chain"]`, and once
-the files are restored the following beat anchors the same card. A
+the files are restored the following beat anchors the same card. The
+refused beat still REPORTS what moved (door 4465 A1): the fold's counts
+beside the refusal, and a card anchored before the refusal in the same
+beat stays counted — the beat line and the store agree. A
 `ca.crt` swapped in ALONE changes nothing, because the directory is never
 consulted for trust after boot. THE PIN (door 4470 A5): `SPINE_TSA_CA`
 that is not a certificate, is another authority's, or cannot be read
@@ -26,6 +29,7 @@ import base64
 import contextlib
 import hashlib
 import io
+import json
 import os
 import pathlib
 import shutil
@@ -61,24 +65,25 @@ def _local_tsa(cls):
     return d
 
 
-def _campus(conn, tenant, slug, name):
-    """A fictional campus with ONE card and ONE staged event on it — what
-    the next beat folds, and then has to anchor."""
+def _campus(conn, tenant, slug, name, cards=1):
+    """A fictional campus with `cards` cards (ONE by default), ONE staged
+    event on each — what the next beat folds, and then has to anchor."""
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
             "synthetic) VALUES (%s,%s,%s,true)", (tenant, slug, name))
         cur.execute("SELECT set_config('app.tenant_id',%s,false)",
                     (tenant,))
-        cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                    "(%s,'triaged') RETURNING card_id", (tenant,))
-        card = str(cur.fetchone()[0])
-        cur.execute(
-            "INSERT INTO spine.event_staging (tenant_id, card_id, "
-            "literal, payload) VALUES (%s,%s,"
-            "'understand.pipeline_completed',%s)",
-            (tenant, card, '{"degraded": false, "_actor": '
-             '{"type": "ai_run", "ref": "understand.pipeline"}}'))
+        for _ in range(cards):
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (tenant,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,"
+                "'understand.pipeline_completed',%s)",
+                (tenant, card, '{"degraded": false, "_actor": '
+                 '{"type": "ai_run", "ref": "understand.pipeline"}}'))
 
 
 class AssembleSigner(unittest.TestCase):
@@ -303,12 +308,12 @@ class ProcessEntryAnchors(unittest.TestCase):
                 checkpoint_digest(bytes(root), seq_from, seq_to),
                 os.path.join(self.tsa_dir, "ca.crt")))
 
-    def _booted(self, tenant, slug):
+    def _booted(self, tenant, slug, cards=1):
         """A campus of its own and a GOOD boot over a private copy of the
         authority — the directory a later swap is made in."""
         conn = psycopg.connect(db_util.DSN, autocommit=True)
         self.addCleanup(conn.close)
-        _campus(conn, tenant, slug, "Worker Seams Swap College")
+        _campus(conn, tenant, slug, "Worker Seams Swap College", cards)
         tsa = os.path.join(tempfile.mkdtemp(prefix="libration-seams-swap-"),
                            "tsa")
         self.addCleanup(shutil.rmtree, os.path.dirname(tsa),
@@ -326,6 +331,21 @@ class ProcessEntryAnchors(unittest.TestCase):
                         (tenant,))
             return cur.fetchall()
 
+    @staticmethod
+    def _events(conn, tenant):
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.events "
+                        "WHERE tenant_id = %s", (tenant,))
+            return cur.fetchone()[0]
+
+    def _line(self, out):
+        """The beat line `run_forever` logs for `out` (`_log_beat`), read
+        back as the JSON an operator reads."""
+        with self.assertLogs(worker.log, "INFO") as logged:
+            worker._log_beat(out)
+        [line] = logged.output
+        return json.loads(line.split("beat: ", 1)[1])
+
     def _swapped_after_boot(self, tenant, slug, swapped):
         """A GOOD boot, then `swapped` replaced by ANOTHER authority's (door
         4460; door 4465 A2): the next beat stores NO checkpoint and says so
@@ -337,10 +357,17 @@ class ProcessEntryAnchors(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=sign)
         self.assertEqual(out["errors"], {
             "chain": "ValueError: the pinned authority refused the token"})
-        # `_seal` is untouched and raised, so `beat` carries no `chain`
-        # report at all — no count claims an anchor that is not there.
-        self.assertNotIn("chain", out)
+        # ~~`_seal` is untouched and raised, so `beat` carries no `chain`
+        # report at all — no count claims an anchor that is not there.~~
+        # F1, F7 (door 4465 A1): the fold COMMITTED before the refusal, so
+        # the refused beat still counts it — and still claims no anchor.
+        self.assertEqual(out["chain"], {"sealed": 1, "quarantined": 0,
+                                        "anchored": 0, "anchoring": "on"})
         self.assertEqual(self._stored(conn, tenant), [])
+        line = self._line(out)  # the line an operator reads, as the store
+        self.assertEqual((line["chain"], line["errors"]),
+                         (out["chain"], out["errors"]))
+        self.assertEqual(self._events(conn, tenant), line["chain"]["sealed"])
         for name in swapped:  # restored: the same card, the next beat
             shutil.copy(os.path.join(self.tsa_dir, name), tsa)
         out = worker.beat(conn, tenant_id=tenant, sign=sign)
@@ -370,6 +397,46 @@ class ProcessEntryAnchors(unittest.TestCase):
         self._swapped_after_boot("00000000-0000-4000-8000-0000000000a8",
                                  "worker-seams-authority",
                                  ("tsa.crt", "tsa.key", "ca.crt"))
+
+    def test_card_1_ANCHORED_card_2_REFUSED_card_1_STAYS_COUNTED(self):
+        """F3, F5, F10 (door 4465 A1, the mid-loop case): one beat, two
+        cards; the first is anchored and COMMITTED, then the authority is
+        swapped, so the second is refused by the pin. The first card's
+        anchor stays in the report, the refusal is named, the beat line's
+        counts are the store's — and the next beat, restored, anchors only
+        the card that was refused."""
+        tenant = "00000000-0000-4000-8000-0000000000aa"
+        conn, tsa, sign = self._booted(tenant, "worker-seams-midloop", 2)
+
+        def first_then_swapped(query):
+            token = sign(query)  # card 1: the booted authority, verified
+            for name in ("tsa.crt", "tsa.key"):
+                shutil.copy(os.path.join(self.other_tsa, name), tsa)
+            return token
+
+        out = worker.beat(conn, tenant_id=tenant, sign=first_then_swapped)
+        self.assertEqual(out["errors"], {
+            "chain": "ValueError: the pinned authority refused the token"})
+        self.assertEqual(out["chain"], {"sealed": 2, "quarantined": 0,
+                                        "anchored": 1, "anchoring": "on"})
+        [(root, seq_from, seq_to, token)] = self._stored(conn, tenant)
+        self.assertTrue(verify_token(
+            base64.b64decode(token),
+            checkpoint_digest(bytes(root), seq_from, seq_to),
+            os.path.join(self.tsa_dir, "ca.crt")))
+        line = self._line(out)
+        self.assertEqual((line["chain"], line["errors"]),
+                         (out["chain"], out["errors"]))
+        self.assertEqual((self._events(conn, tenant), 1),
+                         (line["chain"]["sealed"], line["chain"]["anchored"]))
+
+        for name in ("tsa.crt", "tsa.key"):  # restored: the refused card
+            shutil.copy(os.path.join(self.tsa_dir, name), tsa)
+        out = worker.beat(conn, tenant_id=tenant, sign=sign)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["chain"], {"sealed": 0, "quarantined": 0,
+                                        "anchored": 1, "anchoring": "on"})
+        self.assertEqual(len(self._stored(conn, tenant)), 2)
 
     def test_ANOTHER_ca_alone_after_boot_is_NOT_trusted_the_PIN_is(self):
         """~~"another CA after boot stores NOTHING until restored"~~ — true
