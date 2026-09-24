@@ -88,6 +88,7 @@
 # tracked tree; stdlib plus the app's own route table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
 # with no edit to `evals/`.
 import ast
+import copy
 import datetime
 import importlib
 import pathlib
@@ -704,6 +705,12 @@ class CapabilityLedger(unittest.TestCase):
                                  required[0] if required else {"AC-1"})
                 self.assertTrue(any(fragment in r for r in refusals),
                                 f"{lie}: not refused — got {refusals}")
+        with self.subTest(lie="a tree git cannot list (rule 12 fails closed)"):
+            blind = copy.copy(self.tree)
+            blind.tracked = set()
+            refusals = check(_render(_ROWS), blind, {"AC-1"})
+            self.assertTrue(any("listed nothing" in r for r in refusals),
+                            f"not refused — got {refusals}")
 
     def test_the_LEDGER_tells_the_truth(self):
         self.assertTrue(LEDGER.is_file(), f"{LEDGER} does not exist")
