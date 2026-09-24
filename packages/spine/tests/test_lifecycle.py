@@ -49,9 +49,10 @@ import psycopg  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
-    expire_notice, reject_notice, resolve_notice, withdraw_notice,
-    withdraw_from_approved_notice)
+    complete_protect, expire_notice, reject_notice, resolve_notice,
+    withdraw_notice, withdraw_from_approved_notice)
 from packages.spine.notify.send import release_deferred  # noqa: E402
+from packages.spine.route.apply import commit_action  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -59,6 +60,9 @@ RELEASE = "lifecycle-graph/v1"
 NOW = datetime(2026, 8, 6, 14, 0, tzinfo=timezone.utc)
 #: The seeded sandbox password (migration 0092), for the acting-route tests.
 PW = "meridian-sandbox"
+#: The tuple `routing_success` leaves — (base, resolve, protect) — where
+#: `assess_and_draft` meets a real card (D-6's witnesses start here).
+ROUTED = ("active", "owner_assigned", "impact_assessing")
 
 
 class Adapter:
@@ -104,7 +108,10 @@ class Lifecycle(unittest.TestCase):
                         # safety fork #1 (withdraw-from-approved) fixtures:
                         "wfa", "fly", "cas1", "cas2", "blank", "route",
                         "noauth", "bodyname", "route409", "route422",
-                        "forbidbody"):
+                        "forbidbody",
+                        # D-6 (the protect track): "nobody" is a place no
+                        # member is attached to — a zero-audience estimate.
+                        "served", "fx1", "nobody", "offtrack"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -119,11 +126,14 @@ class Lifecycle(unittest.TestCase):
     def tearDownClass(cls):
         cls.conn.close()
 
-    def _drafted(self, sfx, phone="+15550190"):
+    def _drafted(self, sfx, phone="+15550190", routed=False):
         space = f"space-d6-{sfx}"
         with self.conn.cursor() as cur:
-            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
+            base, resolve, protect = (
+                ROUTED if routed else ("triaged", "none", "none"))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,%s,%s,%s) RETURNING card_id",
+                        (T1, base, resolve, protect))
             card = str(cur.fetchone()[0])
             ref = f"d6-{sfx}-00"
             cur.execute(
@@ -145,9 +155,9 @@ class Lifecycle(unittest.TestCase):
                                    now=NOW)
         return drafted["notice_id"], card, ref
 
-    def _active(self, sfx, phone="+15550190", held_until=None):
+    def _active(self, sfx, phone="+15550190", held_until=None, routed=False):
         """A notice_active notice, optionally with one still-held row."""
-        notice, card, ref = self._drafted(sfx, phone)
+        notice, card, ref = self._drafted(sfx, phone, routed=routed)
         record_approval(self.conn, tenant_id=T1, notice_id=notice,
                         approver_ref="dean-rivera",
                         reason="the outage affects Lifecycle Hall")
@@ -539,6 +549,195 @@ class Lifecycle(unittest.TestCase):
                                 json={"reason": "   "})
         self.assertEqual(blank.status_code, 422, blank.text)
 
+    # ── D-6: THE PROTECT TRACK MOVES, AND COMPLETION IS REAL ────────────────
+    def _protect(self, card):
+        """The card's protect axis and its audience slots' statuses."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT protect FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (T1, card))
+            protect = cur.fetchone()[0]
+            cur.execute("SELECT status FROM spine.audiences WHERE "
+                        "tenant_id = %s AND card_id = %s "
+                        "ORDER BY audience_idx", (T1, card))
+            return protect, [r[0] for r in cur.fetchall()]
+
+    def _staged(self, card):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            return sorted(r[0] for r in cur.fetchall())
+
+    def _redraft(self, card, sfx):
+        """Another draft on the SAME card and slot — `assess_and_draft`'s own
+        named residual (F4: a second call drafts a second notice on slot 0)."""
+        return assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                                entities=[f"space-d6-{sfx}"],
+                                owner_ref="ops-lead", now=NOW)["notice_id"]
+
+    def test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete(self):
+        """D-6's positive witness over REAL rows. A card where routing leaves
+        it is drafted, and the protect track MOVES — impact_assessing →
+        impact_estimated → guiding, by the statespec's own effects, riding
+        the `impact.assessed` the assessment staged and sealing nothing more.
+        Approved and flown, it HOLDS at guiding (a notice is live). A named
+        human resolves it: the audience is SERVED and, in the same act, the
+        card reaches protect_complete — the resolve its only new seal."""
+        notice, card, _ = self._active("served", phone="+15550180",
+                                       routed=True)
+        self.assertEqual(self._protect(card), ("guiding", ["unserved"]),
+                         "the draft did not move the protect track to "
+                         "guiding, or a live notice did not hold it there")
+        self.assertEqual(
+            self._staged(card),
+            ["impact.assessed", "notice.approved", "notice.drafted"],
+            "the move re-sealed or minted a word: it rides the "
+            "assessment's own impact.assessed and seals nothing more")
+        resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
+                       actor_ref="ops-lead",
+                       reason="the lifts in Lifecycle Hall are back")
+        self.assertEqual(self._protect(card),
+                         ("protect_complete", ["served"]),
+                         "the notice's honest end served the card's only "
+                         "audience and the protect track did not complete")
+        self.assertEqual(
+            self._staged(card),
+            ["impact.assessed", "notice.approved", "notice.drafted",
+             "notice.resolved"],
+            "completion sealed a word of its own — protect_complete is "
+            "INTERNAL; the resolve is its record")
+
+    def test_REJECTING_every_draft_NEVER_completes_the_protect_track(self):
+        """**AC-1's D-057 NEGATIVE LEG — THE PROTECT-DISCHARGE LAW (§5.9,
+        cures FX-1).** *"Reject/withdraw every draft on a card with a
+        ratified audience and run completion — a card that completes its
+        protect track on draft disposal alone is red."* Every disposal edge
+        the lifecycle has is driven on ONE guiding card — rejected, withdrawn
+        from draft, withdrawn after approval — and completion is then run by
+        hand. The audience stays owed and the track stays `guiding` after
+        each. Any re-mint of FX-1 turns this red: a disposal that serves the
+        audience (`_SERVES` widened), or a completion predicate that reads
+        the drafts instead of the obligations.
+
+        **AND IT IS NOT VACUOUS.** The same card's obligation, ended
+        honestly — a fourth draft, approved, flown and resolved — completes
+        the track, so a completion that never fires cannot pass here."""
+        first, card, _ = self._drafted("fx1", phone="+15550181", routed=True)
+        owed = ("guiding", ["unserved"])
+        self.assertEqual(self._protect(card), owed)
+        reject_notice(self.conn, tenant_id=T1, notice_id=first,
+                      actor_ref="dean-rivera",
+                      reason="the draft names the wrong wing")
+        self.assertEqual(self._protect(card), owed,
+                         "FX-1 RE-MINTED: a REJECTED draft ended the "
+                         "audience's obligation")
+        second = self._redraft(card, "fx1")
+        withdraw_notice(self.conn, tenant_id=T1, notice_id=second,
+                        actor_ref="ops-lead", reason="superseded draft")
+        self.assertEqual(self._protect(card), owed,
+                         "FX-1 RE-MINTED: a WITHDRAWN draft ended the "
+                         "audience's obligation")
+        third = self._redraft(card, "fx1")
+        record_approval(self.conn, tenant_id=T1, notice_id=third,
+                        approver_ref="dean-rivera",
+                        reason="the outage affects Lifecycle Hall")
+        withdraw_from_approved_notice(
+            self.conn, tenant_id=T1, notice_id=third,
+            actor_ref="dean-rivera", reason="recalled before it flew")
+        self.assertEqual(self._protect(card), owed,
+                         "FX-1 RE-MINTED: an approval RECALLED before "
+                         "flight ended the audience's obligation")
+        # AND RUN COMPLETION — the law's own leg, by hand.
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            self.assertFalse(
+                complete_protect(cur, tenant_id=T1, card_id=card),
+                "FX-1 RE-MINTED: completion ran over three disposed drafts "
+                "and an audience nobody told, and completed")
+        self.assertEqual(self._protect(card), owed)
+
+        # THE ANCHOR: the obligation ended honestly completes the track.
+        fourth = self._redraft(card, "fx1")
+        record_approval(self.conn, tenant_id=T1, notice_id=fourth,
+                        approver_ref="dean-rivera",
+                        reason="the outage affects Lifecycle Hall")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = COALESCE(expiry, now() + interval '7 days') "
+                "WHERE notice_id = %s", (fourth,))
+            cur.execute("UPDATE spine.notices SET state = 'notice_active' "
+                        "WHERE notice_id = %s", (fourth,))
+        resolve_notice(self.conn, tenant_id=T1, notice_id=fourth,
+                       actor_ref="ops-lead", reason="the wing is lit again")
+        self.assertEqual(self._protect(card),
+                         ("protect_complete", ["served"]),
+                         "the anchor failed: an obligation SERVED did not "
+                         "complete the track, so the negatives above prove "
+                         "nothing")
+
+    def test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved(self):
+        """The mover's two quiet cases. An estimate that names nobody moves
+        the track to impact_estimated and STOPS: `guide` needs an audience,
+        and the zero-audience ending is a named operator's
+        `no_impact_determination`, never this orchestrator's. And the move
+        is a compare-and-swap: a card not at (active, impact_assessing) is
+        drafted and left exactly where it was."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,%s,%s,%s) RETURNING card_id",
+                        (T1, *ROUTED))
+            card = str(cur.fetchone()[0])
+        out = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
+                               entities=["space-d6-nobody"],
+                               owner_ref="ops-lead", now=NOW)
+        self.assertEqual((out["recipient_count"], out["notice_id"]), (0, None))
+        self.assertEqual(self._protect(card), ("impact_estimated", []),
+                         "a zero-audience estimate did not rest at "
+                         "impact_estimated")
+        self.assertEqual(self._staged(card), ["impact.assessed"])
+        _, triaged, _ = self._drafted("offtrack", phone="+15550182")
+        self.assertEqual(self._protect(triaged), ("none", ["unserved"]),
+                         "the mover wrote over a card it had no edge from")
+
+    def test_NEITHER_path_completes_protect_VACUOUSLY(self):
+        """`obligations_met` is `all()` over the audiences, and `all()` over
+        nothing is True — the vacuity every hand on this law has met.
+
+        **The generic engine refuses.** `commit_action` guards on a
+        default-axes fiction (`route/apply.py`'s ⚠), so handed
+        `protect_complete` on a card whose audience is still OWED it must
+        REFUSE rather than complete it falsely — and it does, because the
+        fiction's protect is `none`. That is why the law lives in
+        `complete_protect`'s own statement.
+
+        **And that statement refuses a card with NO audience row.** A
+        `guiding` card with none is a state no mover makes (`guide` needs an
+        audience); completing it would be the vacuity itself, and a
+        zero-audience estimate ends by `no_impact_determination`, a named
+        operator's act — never by this one."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,'active','owner_assigned',"
+                        "'guiding') RETURNING card_id", (T1,))
+            owed = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,0)", (T1, owed))
+            cur.execute("INSERT INTO spine.cards (tenant_id, base, resolve, "
+                        "protect) VALUES (%s,'active','owner_assigned',"
+                        "'guiding') RETURNING card_id", (T1,))
+            empty = str(cur.fetchone()[0])
+        with self.assertRaises(ValueError) as caught:
+            commit_action(self.conn, T1, owed, "protect_complete", None,
+                          expect_base="active")
+        self.assertIn("forbids", str(caught.exception))
+        self.assertEqual(self._protect(owed), ("guiding", ["unserved"]),
+                         "the generic engine completed a card whose "
+                         "audience is still owed — the vacuity, live")
+        with self.conn.transaction(), self.conn.cursor() as cur:
+            self.assertFalse(
+                complete_protect(cur, tenant_id=T1, card_id=empty),
+                "completion ran over NO audience at all — all() over "
+                "nothing, sealed as a met obligation")
+        self.assertEqual(self._protect(empty), ("guiding", []))
 
 if __name__ == "__main__":
     unittest.main()
