@@ -89,7 +89,7 @@ top = git("rev-parse", "--show-toplevel")
 if top.returncode != 0: die("not inside a git repository")
 if pathlib.Path(top.stdout.strip()).resolve() != ROOT.resolve(): die("run this from the worktree's top level")
 if git("status", "--porcelain").stdout.strip():
-    die("the tree is not clean; act 10 runs FIRST (step 0), on a fresh branch of origin/main, before step 1 copies the record files")
+    die("the tree is not clean; act 10 runs FIRST (step 0), on a fresh branch of origin/main, before step 1 checks that every cited record is on main")
 
 # ── the pinned inputs: the two reviewed patches, bound by derivation.json ─────────────────
 D = json.loads((PREP / "section22-preparation/derivation.json").read_bytes())
