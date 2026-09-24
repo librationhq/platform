@@ -27,6 +27,17 @@ Add `--explain` for the per-layer transcript. Exit 0 and a line starting
 first guarantee that failed; exit 2 means the bundle or your environment
 was unusable.
 
+After that first line come two kinds of line (added 2026-09-24):
+- `anchored: card <id> at <time> (checkpoint <id>)` — one per anchored
+  card: the earliest time an authority YOU trust signed that card's root
+  (ISO 8601 UTC, the genTime of a token that verified), and the checkpoint
+  carrying it.
+- `unverified: checkpoint <id> [<layer>] over card <id>'s root` — one per
+  checkpoint over a card's root that did NOT verify, and the layer it
+  failed. A card is anchored if ANY checkpoint over its root verifies, so
+  this line under `GREEN:` is a stray or tampered checkpoint the card does
+  not rest on — shown to you, never hidden.
+
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own
    fields (deterministic JSON).
@@ -47,7 +58,9 @@ was unusable.
    timestampsign` (signature + chain) plus the root digest's
    byte-for-byte presence in the token's rendered
    messageImprint (for sha256 tokens the imprint is exactly those 32
-   bytes). The transcript names which path ran.
+   bytes). The transcript names which path ran. Where several
+   checkpoints carry a card's root, ANY one verifying anchors the card;
+   each one that does not is named (see "Run it").
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored.
 6. **head** (only with `--head`) — genesis-rooting proves the chain's

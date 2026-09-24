@@ -51,7 +51,16 @@ limit of what that rule can promise, are in EXPORT_FORMAT.md's "Reading a
 supersession". This tool checks none of it, and a reader who needs that
 answer resolves it themselves from the `events[]` this tool has verified.
 
-Verdict: ONE line on stdout. Exit 0 = GREEN, 1 = RED, 2 = unusable input.
+~~Verdict: ONE line on stdout.~~ — WIDENED 2026-09-24 (P-1, door 4470
+§7): the verdict is the FIRST line on stdout, its shape unchanged; after it,
+one `anchored: card C at GENTIME (checkpoint K)` line per anchored card —
+the earliest genTime among the tokens over its root that verified — and one
+`unverified: checkpoint K [layer] over card C's root` line per checkpoint
+over a card's root that did not. A card is anchored if ANY checkpoint over
+its root verifies: layers 3+4 used to read only the LAST one per root, so a
+reversed list, or one garbage row, turned an intact card RED, and a tampered
+checkpoint that was not last was never read. UNUSABLE stays one line.
+Exit 0 = GREEN, 1 = RED, 2 = unusable input.
 
 Usage:
     python3 verify_libration_export.py EXPORT.json --ca CA_BUNDLE.pem
@@ -74,6 +83,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 TIMEOUT = 30
@@ -173,8 +183,33 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
     return False
 
 
+def gen_time(openssl, token_resp_der):
+    """The token's genTime — when the authority signed — as openssl renders
+    it (`ts -reply -text`, the `Time stamp:` line), in UTC; None if none
+    renders. Read only from a token that has VERIFIED, so the time is the
+    authority's signed word, never the bundle's."""
+    with tempfile.TemporaryDirectory() as td:
+        tp = Path(td) / "resp.tsr"
+        tp.write_bytes(token_resp_der)
+        r = subprocess.run([openssl, "ts", "-reply", "-in", str(tp), "-text"],
+                           capture_output=True, timeout=TIMEOUT)
+    m = re.search(r"^Time stamp: (.+) GMT\r?$",
+                  r.stdout.decode("ascii", "replace"), re.M)
+    if m is None:
+        return None
+    t = m.group(1)  # "Sep 24 08:23:01 2026", or "…:01.863 2026" if the TSA
+    try:            # carries fractions (openssl pads the day with a space)
+        return datetime.strptime(
+            t, "%b %d %H:%M:%S.%f %Y" if "." in t else "%b %d %H:%M:%S %Y"
+        ).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
 def verify_export(path, ca_paths, openssl, log, expected_head=None):
-    """Returns (ok: bool, one_line: str). `expected_head`, when given, is
+    """Returns (ok: bool, verdict: str) — the verdict's FIRST line is the
+    one-line verdict; P-1's `anchored:`/`unverified:` lines follow it (an
+    UNUSABLE bundle is still one line). `expected_head`, when given, is
     the tenant's true chain head pinned OUT OF BAND (as the CA is pinned):
     {"seq": int, "row_hash": bytes}. Genesis-rooting binds the chain's
     prefix, not its head, so a whole trailing card can be deleted and the
@@ -250,8 +285,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                            "have been deleted after export")
         log("  head: reaches the pinned head")
 
-    # 3+4 · MERKLE + TIMESTAMP, per card
-    by_root = {c["root_hash"]: c for c in checkpoints}
+    # 3+4 · MERKLE + TIMESTAMP, per card — anchored if ANY checkpoint over
+    # the card's root verifies; each one that does not is NAMED (P-1)
     leaves_by_card = {}
     for m in merkle:
         leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = m["leaf_hash"]
@@ -260,29 +295,48 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if e["card_id"] is not None:
             cards.setdefault(e["card_id"], []).append(e)
 
-    verified = set()
+    verified, lines = set(), []  # lines: the verdict's lines after its first
+
+    def said(first):
+        return "\n".join([first, *lines])
+
     for card_id, card_events in cards.items():
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, lf in zip(card_events, recomputed):
             if stored.get(e["event_id"]) != lf:
-                return False, (f"RED [merkle]: card {card_id} — a stored "
-                               "leaf does not equal sha256(0x00 ‖ row_hash)")
+                return False, said(f"RED [merkle]: card {card_id} — a stored "
+                                   "leaf does not equal sha256(0x00 ‖ row_hash)")
         root = merkle_root(recomputed)
-        cp = by_root.get(root)
-        if cp is None:
-            return False, (f"RED [merkle]: card {card_id} — no checkpoint "
-                           "carries this card's recomputed Merkle root")
-        if cp.get("seq_from") is None or cp.get("seq_to") is None:
-            return False, (f"RED [timestamp]: card {card_id} — the checkpoint "
-                           "carries no signed seq range (D-141); its head is "
-                           "unbound and cannot be pinned")
-        digest = checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
-        if not verify_token(openssl, cp["_token"], digest, ca_paths, log):
-            return False, (f"RED [timestamp]: card {card_id} — the RFC-3161 "
-                           "token does not verify over the root+range digest "
-                           "against your CA bundle(s), by either path")
+        # every checkpoint over this root, by NAME (its id; its position when
+        # the bundle carries none) — so no line depends on the list's order
+        over = sorted(((str(c.get("checkpoint_id") or f"#{i}"), c)
+                       for i, c in enumerate(checkpoints)
+                       if c["root_hash"] == root), key=lambda o: o[0])
+        if not over:
+            return False, said(f"RED [merkle]: card {card_id} — no checkpoint "
+                               "carries this card's recomputed Merkle root")
+        anchored, failed = [], []
+        for name, cp in over:
+            digest = checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
+            if verify_token(openssl, cp["_token"], digest, ca_paths, log):
+                anchored.append((gen_time(openssl, cp["_token"]), name))
+            else:
+                failed.append(name)
+        if anchored:
+            # the EARLIEST verifying genTime; an unreadable one sorts last
+            at, name = min(anchored, key=lambda a: (a[0] is None, a))
+            when = (at.isoformat().replace("+00:00", "Z") if at
+                    else "an unreadable genTime")
+            lines.append(f"anchored: card {card_id} at {when} "
+                         f"(checkpoint {name})")
+        lines.extend(f"unverified: checkpoint {name} [timestamp] over card "
+                     f"{card_id}'s root" for name in failed)
+        if not anchored:
+            return False, said(f"RED [timestamp]: card {card_id} — the RFC-3161 "
+                               "token does not verify over the root+range digest "
+                               "against your CA bundle(s), by either path")
         verified.add(card_id)
     log(f"  merkle+timestamp: {len(verified)} card(s) anchored")
 
@@ -291,14 +345,14 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         return False, "RED [coverage]: no checkpoint verified — this proves nothing"
     for e in events:
         if e["card_id"] not in verified:
-            return False, (f"RED [coverage]: event seq {e['seq']} rides "
-                           "under no verified checkpoint")
+            return False, said(f"RED [coverage]: event seq {e['seq']} rides "
+                               "under no verified checkpoint")
     head_note = (" (head pinned and reached)" if expected_head is not None
                  else " (HEAD NOT PINNED — a deleted trailing card is "
                  "undetectable; pass --head SEQ:ROWHASH_HEX to close it)")
-    return True, (f"GREEN: {len(verified)} anchored card(s); all "
-                  f"{len(events)} events covered and verified against "
-                  f"your CA bundle(s){head_note}")
+    return True, said(f"GREEN: {len(verified)} anchored card(s); all "
+                      f"{len(events)} events covered and verified against "
+                      f"your CA bundle(s){head_note}")
 
 
 def main():
