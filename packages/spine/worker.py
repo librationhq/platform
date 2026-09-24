@@ -46,8 +46,10 @@ replaced by this one; the two are siblings.
      card at `(active, verified_resolved, protect_complete)` whose guard
      holds on its REAL rows moves to `resolved_pending_proof`; the
      tenant's export is verified against the PINNED authority, and only a
-     GREEN verdict seals `card.proof_finalized` and reaches `resolved`.
-     Anything less holds there, named with the layer that failed.
+     GREEN verdict seals `card.proof_finalized` — naming a checkpoint over
+     the card's root whose token verifies against the pin — and reaches
+     `resolved`. Anything less holds there, named with the layer that
+     failed.
 
 Fold is LAST on purpose: everything the beat sealed lands in the chain
 before the process sleeps, and a correction a human staged through the
@@ -235,6 +237,7 @@ died on its first bad card would stop folding the chain for a campus.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import logging
@@ -267,8 +270,9 @@ from packages.spine.route.resolve import Assignment
 from packages.spine.statespec.model import (Aud, Base, CardState, Notice,
                                             NoticeObj, Overlay, Protect,
                                             Resolve)
-from packages.spine.store.anchor import (checkpoint_card, local_tsa_signer,
-                                         make_query, verify_reply)
+from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
+                                         local_tsa_signer, make_query,
+                                         verify_reply, verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
@@ -1166,19 +1170,57 @@ def _real_state(conn, *, tenant_id: str, card_id: str) -> CardState:
         stale_pending=stale or bool(holds.open_tasks))
 
 
-def _checkpoint_over(conn, *, tenant_id: str, card_id: str) -> str:
-    """The checkpoint whose root IS the card's current root —
-    `checkpoint_card`'s own root, recomputed and never re-signed; the latest
-    `issued_at` where one root was anchored twice, chosen here explicitly
-    rather than by any export's order."""
+class _Unsealable(Exception):
+    """No checkpoint the seal may name: the card holds at `seal`, and the
+    reason is this sentence, said in words (door 4481 A5)."""
+
+
+def _checkpoint_over(conn, *, tenant_id: str, card_id: str,
+                     trusted_ca_pem: bytes) -> str:
+    """The checkpoint the seal names: its root IS the card's current root
+    (`checkpoint_card`'s own root, recomputed, never re-signed) AND its
+    token VERIFIES against the pin — newest first by `issued_at`, then
+    `checkpoint_id`, so two rows at one instant still have an order.
+
+    **A POINTER INSIDE A SEALED EVENT IS CHECKED BEFORE IT IS WRITTEN**
+    (door 4481 A1). The first cut named the newest row and checked nothing:
+    one INSERT into `spine.checkpoints` put a token that does not verify
+    into the append-only `card.proof_finalized` while the verdict beside it
+    was honest. Each candidate is checked as the verifier checks it — the
+    token over `checkpoint_digest(root, seq_from, seq_to)` against the pin,
+    written to a scratch file as `assemble_signer`'s `sign` writes it. A row
+    that does not verify, or cannot be decoded, is passed over;
+    `_Unsealable` says in words when none is left, or none was there."""
     with conn.cursor() as cur:
         cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s ORDER BY seq", (tenant_id, card_id))
         root = merkle_root([leaf_hash(bytes(h)) for (h,) in cur.fetchall()])
-        cur.execute("SELECT checkpoint_id::text FROM spine.checkpoints WHERE "
-                    "tenant_id = %s AND root_hash = %s "
-                    "ORDER BY issued_at DESC LIMIT 1", (tenant_id, root))
-        return cur.fetchone()[0]
+        cur.execute("SELECT checkpoint_id::text, seq_from, seq_to, tsa1_ref "
+                    "FROM spine.checkpoints WHERE tenant_id = %s "
+                    "AND root_hash = %s "
+                    "ORDER BY issued_at DESC, checkpoint_id DESC",
+                    (tenant_id, root))
+        candidates = cur.fetchall()
+    if not candidates:
+        raise _Unsealable("no checkpoint is over this card's current root")
+    # ponytail: one openssl per candidate walked, and a root normally
+    # carries one; a flood of rows over one root costs CPU, never a false
+    # seal (the same INSERT reaches event_staging, a larger power). A bound
+    # on the walk lands with the first measured flood.
+    with tempfile.TemporaryDirectory() as d:  # openssl reads a file
+        pinned = os.path.join(d, "pin.crt")
+        with open(pinned, "wb") as f:
+            f.write(trusted_ca_pem)
+        for checkpoint_id, seq_from, seq_to, token in candidates:
+            try:
+                der = base64.b64decode(token)
+                digest = checkpoint_digest(root, seq_from, seq_to)
+            except (TypeError, ValueError, OverflowError):
+                continue  # this row proves nothing; another may
+            if verify_token(der, digest, pinned):
+                return checkpoint_id
+    raise _Unsealable("no checkpoint over this card's root verifies against "
+                      "the pinned authority")
 
 
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
@@ -1210,9 +1252,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     TSA sign every beat. So the export is the chain as the chain organ left
     it (no fold here: a row folded now is unanchored and would hold the
     card), a verdict short of GREEN re-anchors nothing, and the seal names
-    the checkpoint whose root IS the card's current root. The only anchor
-    this organ causes is `_seal`'s, after a seal — `_unanchored_cards`'
-    rule, which anchors what is not yet anchored and nothing else.
+    a checkpoint whose root IS the card's current root and whose token
+    verifies against the pin (`_checkpoint_over`). The only anchor this
+    organ causes is `_seal`'s, after a seal — `_unanchored_cards`' rule,
+    which anchors what is not yet anchored and nothing else.
+
+    **EACH HOLD CARRIES ITS OWN LINES; A STRAY ROW IS NEVER SILENT** (door
+    4481 A2). After its first line a verdict may name cards line by line
+    (the any-verifies verifier's `anchored:` and `unverified:`). A hold
+    carries the first line and only its own card's lines, never every
+    card's in every hold. On GREEN, an `unverified:` line naming a card
+    this beat seals — a garbage or tampered row over its root — is
+    reported under `unverified`, a key present only when there is one.
     """
     # ponytail: every attempt exports and verifies the WHOLE tenant (one
     # openssl per card) and the gate has no per-beat bound (a bound would
@@ -1259,10 +1310,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     resolved = 0
+    first, *lines = verdict.detail.split("\n")
     for card_id in pending:
         if not verdict.ok:
             held.append({"card_id": card_id, "layer": verdict.failed_layer,
-                         "detail": verdict.detail})
+                         "detail": "\n".join(
+                             [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
             with conn.transaction():
@@ -1274,18 +1327,28 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                     continue
                 commit_action(conn, tenant_id, card_id, "seal_proof",
                               {"checkpoint_id": _checkpoint_over(
-                                  conn, tenant_id=tenant_id, card_id=card_id),
+                                  conn, tenant_id=tenant_id, card_id=card_id,
+                                  trusted_ca_pem=trusted_ca_pem),
                                "export_sha256": export_sha256,
                                **_actor("worker.terminal")},
                               expect_base="resolved_pending_proof",
                               expect_resolve="verified_resolved")
             resolved += 1
+        except _Unsealable as exc:
+            held.append({"card_id": card_id, "layer": "seal",
+                         "detail": str(exc)})
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
     if resolved:  # the seal just staged, folded and anchored in this beat
         _seal(conn, tenant_id=tenant_id, sign=sign)
-    return {"resolved": resolved, "held": held}
+    out = {"resolved": resolved, "held": held}
+    unverified = [ln for ln in lines if verdict.ok
+                  and ln.startswith("unverified:")
+                  and any(c in ln for c in pending)]
+    if unverified:
+        out["unverified"] = unverified
+    return out
 
 
 # ── the mark the beat leaves ─────────────────────────────────────────────

@@ -22,7 +22,13 @@ ways it must not:
   * EVERY OTHER CLAUSE the two guards read off the rows (door 4470 A4): an
     approved notice, a live notice, an unserved audience, an engaged
     overlay, an open task with the `stale_pending` column clear — each
-    holds its own card at its own gate, beside a control that resolves.
+    holds its own card at its own gate, beside a control that resolves;
+  * TWO CHECKPOINTS over one root, one tampered, in either order (door
+    4481 A1): the seal names the one that verifies against the pin, never
+    the tampered one; a root no checkpoint over verifies, or none is over,
+    holds at `seal` in words (A5);
+  * a verdict that names cards LINE BY LINE (A2): each hold carries only
+    its own lines, and a stray row over a sealing card's root is reported.
 
 Each leg has its own tenant, because a flipped byte is permanent: the store
 is INSERT-only, so the flip is made the one way it can be — the insert-only
@@ -38,6 +44,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -45,6 +52,8 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.escalation import resolve_stale_task  # noqa: E402
+from packages.spine.proof.verify import VerifyResult  # noqa: E402
+from packages.spine.store.anchor import checkpoint_card  # noqa: E402
 # The producer's own canonical form and leaf, IMPORTED: a launder built on
 # re-typed copies would prove a test-local claim (the CA ceremony's rule).
 from packages.spine.store.fold import _canonical  # noqa: E402
@@ -134,15 +143,39 @@ class TheTerminalHolds(unittest.TestCase):
             return cur.fetchone()[0]
 
     @staticmethod
-    def _flip(conn, tenant, card):
-        """The last byte of `card`'s own stored token, flipped at rest."""
+    def _named(conn, tenant):
+        """The checkpoint each staged seal names."""
+        with conn.cursor() as cur:
+            cur.execute("SELECT payload->>'checkpoint_id' FROM "
+                        "spine.event_staging WHERE tenant_id = %s "
+                        "AND literal = 'card.proof_finalized'", (tenant,))
+            return [c for (c,) in cur.fetchall()]
+
+    @staticmethod
+    def _over(conn, tenant, card):
+        """`card`'s checkpoints, oldest first."""
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.checkpoint_id::text FROM spine.checkpoints c "
+                "JOIN spine.events e ON e.tenant_id = c.tenant_id "
+                "AND e.seq = c.seq_from WHERE c.tenant_id = %s "
+                "AND e.card_id = %s ORDER BY c.issued_at, c.checkpoint_id",
+                (tenant, card))
+            return [c for (c,) in cur.fetchall()]
+
+    @staticmethod
+    def _flip(conn, tenant, card, checkpoint=None):
+        """The last byte of `card`'s own stored token, flipped at rest — the
+        `checkpoint` named, where its root carries two."""
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(
-                "SELECT c.checkpoint_id, c.tsa1_ref FROM spine.checkpoints c "
+                "SELECT c.checkpoint_id::text, c.tsa1_ref "
+                "FROM spine.checkpoints c "
                 "JOIN spine.events e ON e.tenant_id = c.tenant_id "
                 "AND e.seq = c.seq_from WHERE c.tenant_id = %s "
                 "AND e.card_id = %s", (tenant, card))
-            [(checkpoint, token)] = cur.fetchall()
+            [(checkpoint, token)] = [row for row in cur.fetchall()
+                                     if checkpoint in (None, row[0])]
             der = bytearray(base64.b64decode(token))
             der[-1] ^= 0x01  # the signature's last byte
             cur.execute("ALTER TABLE spine.checkpoints "
@@ -389,6 +422,143 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
+
+    def test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order(
+            self):
+        """Door 4481 A1: the seal named the NEWEST checkpoint over the
+        card's root and checked nothing, so a row whose token does not
+        verify could sit in `card.proof_finalized` for ever while the
+        verdict beside it was honest. Two checkpoints over one root, the
+        tampered one first older, then newer; the seal names the one that
+        verifies. Older tampered, newer verifying: driven through this
+        base's verifier, which keeps the LAST row per root in heap order
+        (the newer row, written after the flip, is last). Older
+        verifying, newer tampered: that verifier holds the card at
+        `timestamp`, so the any-verifies verdict (P-1, landing separately)
+        is stood in by a stub carrying its lines — and its `unverified:`
+        line over the sealing card is reported, never dropped."""
+        tenant = "00000000-0000-4000-8000-0000000000e7"
+        conn, _, card = self._gate(tenant, "terminal-seal-newer")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        self._flip(conn, tenant, card)  # its only checkpoint, now the OLDER
+        newer = checkpoint_card(conn, tenant_id=tenant, card_id=card,
+                                sign=self.sign)
+        self.assertEqual(worker._checkpoint_over(
+            conn, tenant_id=tenant, card_id=card, trusted_ca_pem=self.ca),
+            newer)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual((out["terminal"]["resolved"],
+                          out["terminal"]["held"]), (1, []))
+        self.assertEqual(self._named(conn, tenant), [newer])
+
+        tenant = "00000000-0000-4000-8000-0000000000e8"
+        conn, bystander, card = self._gate(tenant, "terminal-seal-older")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        [older] = self._over(conn, tenant, card)
+        newer = checkpoint_card(conn, tenant_id=tenant, card_id=card,
+                                sign=self.sign)
+        self._flip(conn, tenant, card, newer)  # the NEWER row, tampered
+        self.assertEqual(worker._checkpoint_over(
+            conn, tenant_id=tenant, card_id=card, trusted_ca_pem=self.ca),
+            older)
+        stray = (f"unverified: checkpoint {newer} [timestamp] over card "
+                 f"{card}'s root")
+        green = VerifyResult(True, None, "\n".join([
+            "2 anchored card(s); all 2 events covered and verified (HEAD "
+            "NOT PINNED)",
+            f"anchored: card {bystander} at 2026-09-24T09:00:00Z "
+            "(checkpoint 00000000-0000-4000-8000-00000000c0a1)",
+            f"anchored: card {card} at 2026-09-24T09:00:00Z "
+            f"(checkpoint {older})", stray]))
+        with mock.patch.object(worker, "verify_export", return_value=green):
+            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                              trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 1, "held": [], "unverified": [stray]})
+        self.assertEqual(self._named(conn, tenant), [older],
+                         "the seal named a checkpoint that does not verify")
+
+    def test_a_ROOT_no_checkpoint_over_VERIFIES_HOLDS_at_seal_IN_WORDS(self):
+        """Door 4481 A5: with no checkpoint over the card's root the seal's
+        hold read `TypeError: 'NoneType' object is not subscriptable`. A
+        root whose ONLY checkpoint is tampered holds at `timestamp` under
+        the verifier — and, were a verdict to say GREEN anyway (a stub
+        stands in for a verifier that erred), at `seal` under the seal's
+        own check, in words; so does a root no checkpoint is over. Nothing
+        is sealed either way."""
+        tenant = "00000000-0000-4000-8000-0000000000e9"
+        conn = self._campus(tenant, "terminal-seal-words")
+        tampered = self._card(conn, tenant)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        self._flip(conn, tenant, tampered)
+        unsigned = self._card(conn, tenant)
+        worker._seal(conn, tenant_id=tenant, sign=None)  # folded, unanchored
+
+        out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+                               trusted_ca_pem=self.ca)
+        self.assertEqual([(h["card_id"], h["layer"]) for h in out["held"]],
+                         [(tampered, "timestamp"), (unsigned, "timestamp")])
+        green = VerifyResult(True, None, "2 anchored card(s)")
+        with mock.patch.object(worker, "verify_export", return_value=green):
+            out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+                                   trusted_ca_pem=self.ca)
+        self.assertEqual(out, {"resolved": 0, "held": [
+            {"card_id": tampered, "layer": "seal",
+             "detail": "no checkpoint over this card's root verifies "
+                       "against the pinned authority"},
+            {"card_id": unsigned, "layer": "seal",
+             "detail": "no checkpoint is over this card's current root"}]})
+        self.assertEqual(self._sealed(conn, tenant), 0)
+        self.assertEqual({self._base(conn, tenant, c)
+                          for c in (tampered, unsigned)},
+                         {"resolved_pending_proof"})
+
+    def test_a_HOLD_carries_ONLY_ITS_OWN_LINES_and_a_STRAY_ROW_is_REPORTED(
+            self):
+        """Door 4481 A2, against the any-verifies verifier's line shapes
+        (P-1: after the first line, `anchored: card C at T (checkpoint K)`
+        and `unverified: checkpoint K [layer] over card C's root`), stood in
+        by stub verdicts. RED: each held card carries the first line and
+        only its own lines — never every card's in every hold, every beat.
+        GREEN: an `unverified:` line over a card this beat seals is
+        reported under `unverified`; one over a card it does not seal, and
+        an `anchored:` line, are not. A verdict with no such lines — this
+        base's — adds no key: the witnesses above assert the whole dict."""
+        tenant = "00000000-0000-4000-8000-0000000000ea"
+        conn, bystander, a = self._gate(tenant, "terminal-lines")
+        b = self._card(conn, tenant)
+        first = (f"card {bystander}: the RFC-3161 token does not verify over "
+                 "the root+range digest against the pinned CA")
+        own = {a: f"anchored: card {a} at 2026-09-24T09:00:00Z (checkpoint "
+                  "00000000-0000-4000-8000-00000000c0a1)",
+               b: "unverified: checkpoint 00000000-0000-4000-8000-"
+                  f"00000000c0b2 [timestamp] over card {b}'s root"}
+        other = ("unverified: checkpoint 00000000-0000-4000-8000-"
+                 f"00000000c0c3 [timestamp] over card {bystander}'s root")
+        red = VerifyResult(False, "timestamp",
+                           "\n".join([first, own[a], own[b], other]))
+        with mock.patch.object(worker, "verify_export", return_value=red):
+            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                              trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 0, "held": [
+            {"card_id": a, "layer": "timestamp",
+             "detail": f"{first}\n{own[a]}"},
+            {"card_id": b, "layer": "timestamp",
+             "detail": f"{first}\n{own[b]}"}]})
+
+        green = VerifyResult(True, None, "\n".join([
+            "3 anchored card(s); all 3 events covered and verified (HEAD "
+            "NOT PINNED)", own[a], own[b], other]))
+        with mock.patch.object(worker, "verify_export", return_value=green):
+            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                              trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 2, "held": [], "unverified": [own[b]]})
 
 
 if __name__ == "__main__":
