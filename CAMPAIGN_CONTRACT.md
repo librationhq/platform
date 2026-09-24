@@ -125,7 +125,7 @@ amendment, with the affected pins re-seated in the same act:**
 |---|---|
 | `CAMPAIGN_CONTRACT.md` (this file, incl. this manifest) | `CONTRACT_SHA256` in `evals/check_pins.py`; the post-amendment value is recorded in the append-only D-078 |
 | The Card (the canon's §0 block) | `CARD_SHA256` in `evals/run_evals.py` — `e6859954…` |
-| `1_Vision.md` | `VISION_SHA256` in `evals/check_pins.py` — `19c6fc0a…` |
+| `1_Vision.md` | `VISION_SHA256` in `evals/check_pins.py` — `512407f8…` |
 | The acceptance-oracle core — and every other §22 `EXECUTABLE` block (`evals/run_evals.py` · `evals/statespec_shards.py` · `loop.sh` · `.github/workflows/ai-code-gates.yml` · `.gitignore`) | `CANON_SECTION22_SHA256` in `evals/check_pins.py` — the founder's sealed sha256 of the canonical §22 manifest, seated by his hand in the vault's §18 Registry and repo-keyed to `librationhq/platform` (FO-1 resolution, 2026-08-19). **This row used to read "drift-guarded byte-exact against the canon's §22 on every run" — a relation, not a number.** The canon in that sentence was the repo's own traveling copy, so a hand that edited an embedded block and re-materialized its file moved BOTH sides of the comparison and the check stayed green; it did so five times across two days without objecting. A traveling copy's §22 may now lawfully evolve, and its evolution is lawful only when the founder re-seals this manifest in the same act that lands it |
 | `evals/check_pins.py` (the enforcement root) | its post-amendment sha256 is recorded in the append-only D-078 — the two-file circularity (the contract pins the checker's record; the checker pins the contract) resolves through the ledger: either file changing alone breaks the loop, changing both coherently requires the founder's written amendment, and both witness offices recompute every pin from bytes on every run |
 | `exchange/MERGED_FLOORS_PROPOSAL.md` (the ratified AC floors, D-058) | `FLOORS_SHA256` in `evals/check_pins.py` |
@@ -192,3 +192,37 @@ Done, per phase: every AC green against its ratified floor · oracle green · te
 
 Break this into steps, tasks, sub-tasks — each preceded by care, each followed by proof. The pride is not a feeling I'm asking you to chase; it is what the proof will produce. **GO.**
 ```
+
+## Amendment 2 — the software buildout sequence (2026-09-24)
+
+*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24), executed by the
+accountable hand under his supervised exception, ruling 98, the words adopted by him: the
+contract addendum answer 30 of 2026-09-14 approved for enactment
+(`exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md`, sha256
+`c5de9fac…`), verbatim from its heading, followed by his READ WITH note.*
+
+## Software buildout sequence amendment — 2026-09-14
+
+**Authority and effect.** This amendment implements the explicit selections recorded in `fix_plan.md`, “Buildout sequence and execution — selections recorded 2026-09-14” (D1 answer 1, D2 answer 2, D9 answer 28 and D2 clarification answer 29). That record must predate the landing citing it under standing-authority rule 36. The amendment takes effect through the founder's written enactment, with this contract and its affected pins recorded together under D-078. The broader execution grant begins after the decision session; recording selections or preparing this amendment is not a declaration that the session has closed.
+
+**Software sequence.** The functional software capabilities committed in GROUNDWORK §6, Phases 1–5, may be implemented, integrated and qualified before the separate comprehensive adversarial examination, using fictional data and specifically authorized development or vendor-sandbox services. For software build sequencing, this supersedes the preceding-phase-acceptance prerequisite in this file's deliverables summary and charter §V. The bounded post-session execution grant applies across that functional software scope, superseding the Phase-1-only scope of the pre-authorization description above; its per-act tier, plan and existing-class requirements survive. The older description of all fictional Phase-1 work as T0/T1 does not determine an act's actual tier. This amendment does not waive a phase's acceptance or authorize any real-data, real-person, provider, infrastructure, spend, signing or deployment crossing.
+
+**The pre-examination completion claim.** The agreed functional buildout is complete and ready for the separate comprehensive adversarial examination only when a finite capability-to-acceptance map covers the committed scope, applicable ratified floors hold, every claimed integration has current evidence, the full oracle is green, required independent reviews are complete, and the member, operator, recipient, maintainer and verifier can complete their operational journeys within the declared scope. A simulator or unqualified adapter is identified as such and cannot earn a vendor-integration claim. No essential in-scope defect is deferred to the comprehensive examination.
+
+**Field acceptance remains separate.** Actual campus shadow, limited live use and expansion acceptance remain sovereign gates, earned in their committed order. Shadow retains zero sends and joint founder/campus acceptance on measured coverage, quality and response/override evidence. Counterpart-specific duration, samples, operating coverage and failure conditions are ratified when a real counterpart exists. No campus or date is selected here. Perception and the reserved horizon retain their existing conditions. Full program completion still requires acceptance of every committed phase; software completion and the comprehensive examination do not substitute for field evidence or authorize real use.
+
+**Continuing controls.** Ordinary testing, independent review, security checks, slice reviews and pre-gate reviews continue throughout. Each task retains its actual cliff/tier classification, plan requirements and applicable pre-authorization class; fictional data alone does not assign its tier. This amendment creates or enlarges no §18 class and does not waive the newer explicit exclusions on an existing class. It grants no authority over sealed amendments, reserved gate/safeguard changes, actual refusals, consequential policy conflicts, activation, real-person/data crossings, freeze/stamp, repository settings or the four parked packages. Doctrine's §4.8b HOLD remains the founder's alone to lift. Acceptance floors and their lowering protections remain in force except for separately identified founder amendments. Every other clause of the historical charter remains in force to the extent it is not expressly superseded here.
+
+**READ WITH — the founder's note of 2026-09-24; it changes no approved word.** Later rulings,
+recorded in `exchange/RULINGS_2026-09-24.md`, bear on the addendum above as follows:
+- "Doctrine's §4.8b HOLD remains the founder's alone to lift" is moot: doctrine-min landed as
+  `50e5fd61` (#176), and ruling 89's process has no banner door, so no HOLD can arise; the
+  parked amendment's status is his (his selections of 03:40 and 04:09).
+- "the four parked packages": of the four, P0 landed as `555d21e4` (#177), restraint as
+  `187deac9` (#174) and doctrine-min as `50e5fd61` (#176), and item 1 was handed to the build
+  hand by his 04:09 selection. The ceremony amendment (his 04:09 selection) and the stamp, the
+  evidence landing, the thirteen-file cure and the handoff note (his 03:40 selection) are
+  parked; their status is his.
+- The `fix_plan.md` record it cites, "Buildout sequence and execution — selections recorded
+  2026-09-14", resolves to `exchange/decision-enactment-2026-09-14/public-selections-preview.md`
+  (D1 answer 1, D2 answers 2 and 29, D9 answer 28), landed with the records.

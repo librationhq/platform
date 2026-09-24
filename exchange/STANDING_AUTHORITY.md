@@ -23,6 +23,13 @@ below therefore carries its provenance, and **the three are not equivalent**:
 
 If that does not name the founder, this file is a proposal and nothing more.
 
+*Amended 2026-09-24 (ruling 66): from that date a change enacted by selection is
+authoritative when the RULED entry it cites exists in the rulings file of its date; the
+command above then names the hand, and the file is not thereby a proposal. The last
+founder-authored change is the 2026-09-24 enactment (executed by the accountable hand under
+his supervised exception, ruling 98, the words adopted by him); every later change cites
+its ruling.*
+
 *Carve-out, stated because rule 37 would otherwise forbid this paragraph: a document may
 specify how its own authority is checked. Rule 37 bars a maker from directing a checker's
 attention to or away from any part of a change; it does not bar an instrument from naming
@@ -171,8 +178,15 @@ selected.** The remainder below are his session rulings as the hand recorded the
 
 ## AMENDMENT
 
-A hand may draft an amendment. Only a commit authored by him enacts it. Run the
-verification command against the amending commit, not this one.
+A hand may draft an amendment. Until 2026-09-24 only a commit authored by him enacted
+one, and this file's first two enactments (2026-09-13 and 2026-09-24) are his commits, the
+second executed by the accountable hand under his supervised exception, ruling 98, the
+words adopted by him. From ruling 66 of 2026-09-24: his selection in session, recorded verbatim as a RULED entry
+in that day's rulings file, plus the hand's commit carrying his words verbatim and the
+session reference, enacts a standing amendment. The covenant (`1_Vision.md`), the Card and
+the §22 blocks move only by his hand and the vault's pin ceremony. Run the verification
+command against the amending commit, not this one; for an enactment by selection the
+authority is the RULED entry it cites, not the committer.
 
 ## THE LEDGER
 
@@ -183,3 +197,148 @@ overturned only by him. Five fields per entry. No entry is ever deleted.
 
 A GitHub issue mirroring this file **has not yet been created**. When it is, its URL is
 recorded on this line and it becomes an admissible source under rule 36.
+
+---
+
+## THE RULINGS OF 2026-09-24 — THE BUILD-PHASE AMENDMENTS (enacted by the founder's commit, by the hand under ruling 98, his words adopted)
+
+*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24), executed by the
+accountable hand under his supervised exception, ruling 98, the words adopted by him: R2,
+the standing addendum answer 30 of 2026-09-14 approved for enactment
+(`exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md`, sha256
+`18f25e79…`), verbatim from its heading except one sentence, which ruling 67 struck and
+replaced with ruling 13's rule; the approved text read
+"Delegated or unattended landings retain the approving independent `libration-door` identity that the maker cannot wear".
+His READ WITH note and this file's entries for the rulings of 2026-09-24 follow it.*
+
+## Buildout execution and checker scope amendment — 2026-09-14
+
+**Basis and enactment.** This amendment implements D2 answers 2 and 29 in the prior `fix_plan.md` record, “Buildout sequence and execution — selections recorded 2026-09-14”. It is a clarification and bounded extension of rules 19 and 27, subject to the selected software sequence. The existing authorship test still applies: only a commit genuinely authored by the founder enacts an amendment to this file. A draft or an agent-authored commit does not supply that authorship. A merge click alone does not establish the resulting commit's author identity.
+
+After the decision session, the accepted functional buildout carries sustained ordinary feature/cure implementation and technical milestone progression, subject to its recorded boundaries and the required sequence amendment. Ordinary product regression tests that preserve existing acceptance rules, thresholds, required-check selection and safeguards may accompany an independently reviewed feature or cure under the ordinary merge authority.
+
+The founder-reserved checker-change exception covers gate/reviewer machinery, acceptance rules or thresholds, required-check selection, and anything that weakens or replaces a safeguard. Every sealed-file change remains reserved regardless of whether it is placed in a test, implementation file or record. Calling a change a regression test does not exempt a change to a safeguard.
+
+Ordinary merges still require the full oracle, a declared retrievable basis, at least two independent approving checkers who built none of the change, and no refusal by a checker that actually judged it. Could-not-judge remains a distinct recorded result, never an approval. Delegated or unattended landings declare their basis and carry the review of a checker that built none of it (ruling 13 of 2026-09-12; ruling 67 of 2026-09-24). Rule 27's prohibited merge modes and rule 36's prior-artifact requirement remain.
+
+All other expressly reserved acts and all four parked packages remain excluded; doctrine's §4.8b HOLD is not lifted. Per-act cliff, tier, plan and pre-authorization requirements remain; this amendment creates no new §18 class. Silence does not approve a consequential choice, and rule 33 cannot supply a missing answer to a consequential question reserved to the founder or pending in this decision session. Preparation or recording of this amendment does not itself close the session or establish any acceptance, appointment, setup, spend or activation.
+
+**READ WITH — the founder's note of 2026-09-24; it changes no approved word.** Later rulings,
+recorded in `exchange/RULINGS_2026-09-24.md`, bear on the addendum above as follows:
+- "only a commit genuinely authored by the founder enacts an amendment to this file" is
+  amended by ruling 66's second step: after this commit, his selection in session, plus the
+  hand's commit carrying his words verbatim and the session reference, enacts a standing
+  amendment (§AMENDMENT above, as this commit amends it); the covenant, the Card and the five
+  §22 blocks stay his own hand.
+- "at least two independent approving checkers" is narrowed for the build phase by ruling 89
+  to one review by an agent that built none of it, in which only a behaviour or security
+  finding blocks. The founder-reserved checker-change exception is narrowed by ruling 64: an
+  instrument change lands by the hand with one more door charged only with the bypass
+  question, its register entry, a revert path and his digest, while the five §22 blocks, the
+  Card, `1_Vision.md`, the contract's manifest, `evals/check_pins.py`, branch protection and
+  every sealed file stay his (entries 64 and 89 below).
+- "doctrine's §4.8b HOLD is not lifted" is moot: doctrine-min landed as `50e5fd61` (#176),
+  and ruling 89's process has no banner door, so no HOLD can arise; the parked amendment's
+  status is his (his selections of 03:40 and 04:09).
+- "rule 33 cannot supply a missing answer to a consequential question reserved to the founder"
+  stands whole: SR-7 (ruling 88) presumes only a finding that collides with a ruling, after 72
+  hours of silence and only where a revert restores the prior state, nothing reaches a person,
+  no anchor moves and no never-line item is touched; it supplies no answer to a question
+  reserved to him.
+- "all four parked packages remain excluded": of the four, P0 landed as `555d21e4` (#177),
+  restraint as `187deac9` (#174) and doctrine-min as `50e5fd61` (#176), and item 1 was handed
+  to the build hand by his 04:09 selection. The ceremony amendment (his 04:09 selection) and
+  the stamp, the evidence landing, the thirteen-file cure and the handoff note (his 03:40
+  selection) are parked; their status is his.
+- The `fix_plan.md` record it cites, "Buildout sequence and execution — selections recorded
+  2026-09-14", resolves to `exchange/decision-enactment-2026-09-14/public-selections-preview.md`
+  (D2 answers 2 and 29), landed with the records.
+
+## THE 2026-09-24 ENTRIES AGAINST THIS FILE
+
+Given in session on 2026-09-24 and recorded verbatim, question, options and selection, in
+`exchange/RULINGS_2026-09-24.md` (rulings 63–98; each RULED, except 91 and 98, which he gave
+in his own words). The entries below say what each changes in THIS file and nothing else; the
+record is there.
+
+**63 · THE SCANNER'S MACHINE EXCEPTION — RULED 2026-09-24; narrows 20.** The repository's
+unmodified person-data scanner, run by machine as part of the oracle, may read every
+tracked path, the never-open set included, and reports file names and violation classes
+only. No hand reads, prints or relays what it scanned; the hand still never opens the
+never-open set. Changing the scanner is a checker change.
+
+**64 · INSTRUMENT CHANGES LAND BY THE HAND — RULED 2026-09-24; narrows 27's EXCEPT.** A
+change to a checker, gate, guard, workflow or `tools/` instrument lands by the hand when a
+door of a different vantage, charged only with "enumerate every check before and after;
+does any weaken or gain a bypass?", answers NO in writing; the change is entered in the
+append-only `exchange/CHECKER_CHANGES.md` (what changed, why, the doors, the revert
+command); a revert path exists; and he is told in the digest. The five §22 blocks, the
+Card, `1_Vision.md`, `CAMPAIGN_CONTRACT.md`'s manifest, `evals/check_pins.py`, branch
+protection and every sealed file stay his — read with 95 below, which narrows the pin constants
+`VISION_SHA256` and `CONTRACT_SHA256` to the hand's mechanical re-seat when his selection enacts
+a text he ratified by digest.
+
+**66 · ENACTMENT — RULED 2026-09-24; amends §AMENDMENT above.**
+
+**68 · THE VAULT'S ONE WIDTH — RULED 2026-09-24; narrows 20.** The session he personally
+drives may read the whole vault, read-only, and writes nothing in it. A delegated agent
+receives no vault path in any brief. Hold-close never enters this repository or a report
+except cited by path and section. 20's clause reads "opens the never-open set".
+
+**87 · THE PERSON-DATA REPORT RULE — RULED 2026-09-24; standing.** A document about a
+person-data violation names the class and the cure, never the value.
+
+**88 · SEVEN STANDING RULES — RULED 2026-09-24.** SR-2(ii) the scanner's subject is the
+tracked tree of the commit under test, never the filesystem (a checker change). SR-2(iii)
+raw rehearsal records stay on pushed evidence branches, pinned by digest from the landed
+report, never on `main`; no per-record exemption is asked. SR-3 migration numbers are
+allocated at landing time by the landing hand; never a founder act. SR-6 rulings 18 of
+2026-09-12 and 56 of 2026-09-23 are standing. SR-7 extends 33: on a collision with a ruling
+the hand files the fork and takes the conservative reading; after 72 hours from the digest
+naming it, and only where a revert restores the prior state, nothing reaches a person, no
+anchor moves and no never-line item is touched, it proceeds under its first recommendation
+as a PRESUMED RULING and says so; the never-line is never crossed by silence. SR-10 a
+one-page digest daily at 09:00 IST; the weekly batch in Monday's digest; a phase-gate
+digest; a page only for a P0 or a never-line collision. SR-11 the three stages of "done" as
+the brief states them.
+
+**89 · THE LIGHTER PROCESS — RULED 2026-09-24; narrows 27, 61 of 2026-09-23, and 64 for the
+build phase.** A product or records landing needs green CI (the oracle and the deterministic
+checker, three trailers), one review by an agent that built none of it in which only a
+behaviour or security finding blocks, a declared basis, a short commit body and a one-line
+log entry; the CI door is advisory; the build hand merges on green. An instrument change
+needs the same and one more door charged only with the bypass question, its register entry,
+a revert path and his digest. Maker ≠ checker by agent is unchanged; the sealed set, branch
+protection, the freeze and the stamp stay his (20).
+
+**94 · THE ADDENDA'S SHAPE — RULED 2026-09-24.** The two addenda answer 30 bound by digest
+are enacted verbatim, with 67's one substitution and dated READ WITH notes that change no
+approved word.
+
+**95 · SR-12 — RULED 2026-09-24; extends 66's second step, narrows 64.** A text he ratified by
+digest in session is enacted by the hand's commit carrying the bytes verbatim, the session
+reference and a dated READ WITH note, reviewed by one independent door, the pin constants
+the enactment moves (`VISION_SHA256`, `CONTRACT_SHA256`, `VISION_SHA_PREFIX`, the seven
+Vision pin sites) re-seated by the same script his own commit (by the hand under ruling 98,
+his words adopted) uses. Not covered: `1_Vision.md`, the Card, the five §22 blocks and their
+seal, `FLOORS_SHA256` and any narrowing of a floor.
+
+**96 · FLOORS LAW 4 FOR PHASE 1 — RULED 2026-09-24.** His amendment under floors law 7,
+enacted by his own hand (act 11; by the hand under ruling 98, his words adopted): the timed
+and load floors run on the pinned small box for Phase 1 and again on production-shaped
+staging at Phase 2's exit; no floor number changes.
+
+**97 · THE SES SANDBOX GRANT — RULED 2026-09-24; a bounded grant under 20.** One fictional
+send per rehearsal to his own verified recipient, SES in its sandbox, the key in his `.env`
+read by the application process only, each row disclosed in the export as a real wire; on
+his word "the SES domain is verified" (85).
+
+**98 · THE SUPERVISED ONE-TIME EXCEPTION — RULED 2026-09-24, in session by remote control;
+amends 20 and 66 for one sitting only.** The hand runs the enacting package's steps in his
+checkout under his live watch, the commit authored under his identity with the words adopted
+by him in the session; not a new default; the merge and the vault acts on his word.
+
+**Also RULED that day, recorded there and not repeated here:** 65 (one accountable hand per
+repository at a time), 69–86, 90, 92 and 93 — readings of the floors, the plan, the clocks,
+the words, the offices and the §22 seal, not of this file — and 91, the mind at the top and
+the hands below, which he gave in his own words.

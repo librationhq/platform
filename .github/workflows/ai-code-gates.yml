@@ -61,6 +61,18 @@ jobs:
             "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
             "httpx==0.28.1"
 
+      # D10 keeps the copy tooth in the standalone Python oracle and gives
+      # its single syntax extractor the same locked toolchain as web-tests.
+      # Missing Node/TypeScript refuses; no skip or second copy definition.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the console syntax toolchain for the oracle
+        run: npm ci
+        working-directory: web
+
       # THE MATRIX AND THE PARTITION WIDTH MUST BE THE SAME NUMBER, and one
       # of the two ways they can disagree is SILENT. A matrix LARGER than
       # SPINE_SHARDS already refuses loudly — the runner rejects an index
