@@ -899,6 +899,99 @@ stranger would.
 - **A finding versus a ruling is a fork.** When evidence collides with canon,
   it goes to the founder with a first and second recommendation and their
   reasoning bare. You do not decide it.
+
+*The four laws below were added 2026-09-25 (unit M-1, from the measuring system's
+design, `exchange/THE_MEASURING_SYSTEM-2026-09-25.md` §3, adopted by the founder's
+rulings 100–113 in `exchange/RULINGS_2026-09-25.md`). Every one of them was bought
+on 2026-09-24, in the records; 3.17, 3.18 and 3.20 each extend a law above (§3.5,
+§3.14, §3.10) that did not stop the slip. `D24:<n>` is line n of
+`exchange/DOCKET-2026-09-24.md`; §8.8 says where those lines stand.*
+
+### 3.17 The hedge is never promoted — a door's could-not-verify is restated only as could-not-verify
+
+*Cost: #209, refused by the CI records door (D24:141).*
+
+§3.5 was already law, and it broke again on a single relay. Door 4500's report on
+T-1 listed a fact about CI's git under **Could not verify**, with the words "I did
+not observe it". The landing's commit message said the door had *measured* that it
+holds on CI's git and not on Apple Git; the door had measured Apple Git only. The CI
+records door's words: "a could-not-verify rewritten as a measurement … the
+contradiction is the erasure of a checker's hedge." #209 was closed and re-cut as
+#210 with the sentence in the door's own words.
+
+**The rule.** A door's could-not-verify travels as could-not-verify, in the door's
+words, into every commit body, pull-request body, docket line and digest that
+restates it. However plausible the inference, the hedge is part of the finding.
+
+### 3.18 Figures are copied, never summarised — every number in a record comes from its source table by a command
+
+*Cost: #218 and #219, refused by records door 4515 (D24:174, D24:178). The landing
+they belonged to took five cuts (#216–#220) and, in the docket's own figure,
+"384,122 tokens over one review and three re-checks" of its records door (D24:179).*
+
+On #218 a docket line said the test inventory measured "means 611–678 s per shard"
+and put all four red CI runs on the template race. The inventory's own table gives
+step means of 524.1–661.2 s and job means of 538.5–678.3 s, and one of the four red
+runs was a database-startup failure on shard 2, which the race's cure does not touch
+(D24:173). On #219 the line that corrected a phrase said the docket had carried the
+words "the public remote"; the docket never had (D24:175). The first was, in the
+docket's words, figures "written from memory instead of copied from the source"
+(D24:174); the second was a claim about the docket that one search of the docket
+refutes. It was not the first time that day: #202's first refusal was a count of five advisories taken from the first five
+lines of a section that held seven (D24:92).
+
+**The rule.** A figure in a record is produced by a command over its source — `awk`,
+`grep -c`, `gh … --json` — and the command is kept beside the figure (in the report,
+the body, or under the table). A range is stated as the source states it; a cause is
+attributed only as the source attributes it. The docket's own words: "every figure
+written into this docket is copied from the source table, never summarised from
+memory" (D24:173). §3.14 says prefer the quantity that has an oracle; this law says
+where every other figure comes from.
+
+### 3.19 The exit status is never hidden — a push is gated on the checker's own exit status, never through a pipe
+
+*Cost: #216 — a branch the checker had refused was pushed and a pull request opened
+(D24:164).*
+
+The first cut of the sixth records landing was refused by the local deterministic
+checker on check 5, a phone-shaped string on an added line of a door report. The
+command chain ran `check_landing … | tail`, and a pipeline's status is its last
+command's: tail's zero. The chain pushed the branch and opened #216 anyway — in the
+docket's words, "the zsh pipestatus lesson, a second time, this time with a
+consequence". The string was a review id, a false positive by shape (D24:172); the
+refusal stood as the law regardless, and #216's bytes persist on GitHub under the
+closed pull request's ref (door 4515's A9, D24:169).
+
+**The rule.** Every script that pushes runs the checker as its own command and gates
+the push on that command's exit status — `python3 evals/check_landing.py --base
+origin/main --head HEAD || exit 1`, then the push. A pipeline kept for reading runs
+under `set -o pipefail` and never decides a push.
+
+### 3.20 Records by absolute path, one landing at a time
+
+*Cost: #223 carried a docket commit out of the docket's order (D24:177); #212 was lost
+to a conflict on the shared log line (D24:157).*
+
+Two slips of one shape: a record act that depended on where the hand was standing,
+and two landings each built as if the other were not there.
+
+- **The path.** A `cd` did not take. The record command ran in the L6 landing
+  worktree instead of the evidence branch's, and a docket line and a NEXT_FREE line
+  were pushed to #223's branch, merged with it, and reached main out of the
+  docket's order (D24:177). GitHub shows the push: #223's branch carries a
+  second ai-code-gates run, on the slip's commit `ef9cdd41`, five seconds after the
+  run on the head it replaced.
+- **The order.** L3 (#212) and L4 (#213) were opened beside each other from the same
+  main (D24:151). Each appended ruling 89's one-line entry at the end of
+  `session/HANDOFF_LOG.md`; when #213 merged, #212 read CONFLICTING — "a conflict by
+  construction, not by content" — and was re-cut as #214. One CI cycle (D24:157).
+
+**The rule.** Every record command names its files by absolute path and its
+repository by `git -C`, never by the working directory. The next landing opens only
+after the previous one has merged: the log line makes any second open landing
+conflict the moment the first merges. §3.10 says one land at a time for the local
+gate; this is the same law at the pull request.
+
 ---
 
 ## §4 · CEREMONY — the exact mechanics, verbatim
@@ -1975,6 +2068,46 @@ Book II — and the door had to correct me while doing the work I had misdescrib
 **My first assembly of the founder's letter swallowed the sheet.** Because Book
 I has no blank between one question and the next, each question block ran on
 into every question after it. A read-back of the block sizes caught it.
+
+### 8.8 · The curated index — 2026-09-24/25
+
+*Added 2026-09-25 (unit M-1, from the measuring system's design,
+`exchange/THE_MEASURING_SYSTEM-2026-09-25.md` §2.2, adopted by rulings 100–113). The
+paragraphs above stay the ledger; this is its index — one row per mistake, fork or
+dead end, one sentence each, in the same voice, drafted from the docket's facts for
+the hand to read and own before it lands. A records door checks each row against its
+evidence.* **Read this before you write a record or a command chain.**
+
+- **Evidence** is a line of the record: `D24:<n>` is line n of
+  `exchange/DOCKET-2026-09-24.md`, `D25:<n>` of `exchange/DOCKET-2026-09-25.md`,
+  `R24:<n>` of `exchange/RULINGS_2026-09-24.md`, each as it stands at the evidence
+  branch's `40ab54c6`. `main` carries D24's first 176 lines and R24 whole; D24's later
+  lines and D25 reach `main` with the seventh records landing. Both dockets are
+  append-only, so the numbers hold.
+- **CI cycles** are counted from GitHub: one ai-code-gates run on a pull-request head
+  that did not merge. **Tokens** are copied from the cost ledger
+  (`exchange/digests/cost-ledger-2026-09-24.md`) where a re-check row exists — the
+  re-check the refusal forced — and are otherwise `unmeasured`, never a guess.
+- **The rule** names the §3 law the row became, or `memory: <slug>` where the docket
+  says a memory was written, or the docket's own rule line.
+- Ids run on across days; the next index begins at E-13. A row is never edited; a
+  wrong row is corrected by a later dated line pointing back to it.
+
+| id | date | class | what happened | evidence | cost | the rule it produced |
+|---|---|---|---|---|---|---|
+| E-1 | 2026-09-24 | record | I copied door accounts wrong four times: #202 was refused twice (a count taken from a truncated read, then another door's words), my extractor then printed `advisories: 0` for advisory shapes it did not match and I copied the zeros into #207, and one zero I never corrected in the docket refused #217. | D24:92, D24:96, D24:132, D24:105, D24:169 | 4 CI cycles (#202 two, #207, #217); tokens 79,084 (door 4515's re-check of #218, forced by #217's refusal); the rest unmeasured | §3.18; memory: libration-door-accounts-copied (D24:132, "Memory updated") |
+| E-2 | 2026-09-24 | tooling | I piped the checker into `tail`, so my chain read tail's exit status: check 5 refused a phone-shaped token (a review id, a false positive by shape) and the script pushed the branch and opened #216 anyway. | D24:164, D24:172, D24:169 | 1 CI cycle (#216); tokens unmeasured | §3.19 |
+| E-3 | 2026-09-24 | record | A `cd` that did not take ran my record command in the L6 landing worktree, so a docket line and a NEXT_FREE line were pushed to #223's branch and merged with it, out of the docket's order. | D24:177, D24:188 | 1 CI cycle (the run on #223's replaced head; the slip's commit `ef9cdd41` started the second); tokens unmeasured | §3.20 |
+| E-4 | 2026-09-24 | record | I wrote the test inventory's baseline from memory ("means 611–678 s", all four red runs the template race) and #218 was refused; my correction then corrected words the docket never carried and #219 was refused. | D24:173, D24:174, D24:175, D24:178 | 2 CI cycles (#218, #219); tokens 39,881 (door 4515's second re-check, #219) and 23,332 (its third, #220) | §3.18; memory: libration-door-accounts-copied (D24:174, "the rule is in the docket and in memory") |
+| E-5 | 2026-09-24 | record | I wrote that door 4500 measured on CI's git what its report listed under could-not-verify ("I did not observe it"), and the CI records door refused #209 for the erasure of a checker's hedge. | D24:141 | 1 CI cycle (#209); tokens unmeasured | §3.17 (and §3.5 before it) |
+| E-6 | 2026-09-24 | process | My worktree sweep matched and removed `inv-4507`, the worktree of investigator 4507 while it was still running; it re-created the worktree at the same sha and resumed, and the docket records nothing lost. | D24:153, D24:168, D24:175 | 0 CI cycles; tokens unmeasured | D24:168: never remove a worktree that belongs to a running agent — read the agent list first |
+| E-7 | 2026-09-24 | process | I opened L3 (#212) and L4 (#213) beside each other; both appended ruling 89's line at the end of `session/HANDOFF_LOG.md`, so when #213 merged #212 conflicted by construction and was re-cut as #214. | D24:151, D24:157 | 1 CI cycle (#212); tokens unmeasured | §3.20 |
+| E-8 | 2026-09-24 | tooling | When I ran step 0 of the sealed-set applier, the harness's auto-mode classifier refused it twice (Self-Modification; 15:26 and 16:36 IST); I took no other route, and each block ended only on his word (15:37 and 16:45 IST). | R24:1411, R24:1413, R24:1423, R24:1425, D24:87, D24:112, D24:115 | 0 CI cycles; tokens unmeasured | §12, the classifier row |
+| E-9 | 2026-09-24 | process | After the founder restored my conversation to an earlier point, I re-recorded his words as new and told him #205 was still waiting on door 4502 when it had already merged at 17:23 IST. | D24:131, R24:1439 | 0 CI cycles; tokens unmeasured | D24:131: after any restore, read the docket tail before speaking |
+| E-10 | 2026-09-24 | process | I ran nine sub-agents at once against the 2026-09-23 resume note's budget lesson; the session limit struck at about 23:3x IST and eight sub-agents died mid-run. | D25:3 | 0 CI cycles; eight runs interrupted; tokens unmeasured | §12, the concurrency row (ruling 105) |
+| E-11 | 2026-09-24 | record | I wrote time labels by estimate: one label (#185's merge) was corrected three times before it was right, and the same slip came back that evening ("Cured at 21:1x" where the clock said 20:48). | D24:33, D24:34, D24:35, D24:179 | 0 CI cycles; tokens unmeasured | D24:33: the label is read from `date` before it is written |
+| E-12 | 2026-09-24 | doctrine | I recorded the reopen edge as presumed under SR-7 after it had already landed (#194), before the digest that starts SR-7's clock; records door 4473 showed SR-7's conditions unmet, and only afterwards did I take the conservative reading SR-7 asks for first (U11f-b). | D24:71, D24:72, D24:83 | 0 CI cycles; tokens unmeasured (no re-check row) | memory: libration-sr7-presumed-ruling-process (D24:72); ruling 101 now sets the clock |
+
 ---
 
 ## §9 · THE FIRST FIVE MINUTES
@@ -2366,3 +2499,56 @@ campaign's own refusals are the only boundary that exists** — see the end of
 > **If it starts narrating progress:** Define what you count or report no number, and
 > prefer the quantity that has an oracle. Open the module that would have to be true
 > and quote its own docstring back to me.
+
+---
+
+## §12 · THE METHODS, MEASURED
+
+*Added 2026-09-25 (unit M-1, from the measuring system's design,
+`exchange/THE_MEASURING_SYSTEM-2026-09-25.md` §2.3, adopted by the founder's rulings
+100–113). The design calls this section §9; §9, §10 and §11 already exist, so it is
+§12.*
+
+One row per way of working: the method, the measurement that shows whether it works,
+and a verdict — `keep`, `retire`, `conditional` or `unmeasured`. **Every verdict names
+its measurement; a method with no measurement is `unmeasured`, never "works".** Every
+figure is copied from its source by a command printed under the table (§3.18);
+pointers read as in §8.8. The hand re-derives the table weekly from the worker
+register (the cost ledger), and the digest cites it.
+
+| method | the measurement | verdict |
+|---|---|---|
+| A re-check goes to the door that refused, resumed with its context intact | Cost ledger rows 4492–4526: 16 fresh door rows cost 121,821 (4514) – 487,494 (4492) tokens; the 3 same-agent re-check rows cost 23,332 – 79,084 (all door 4515, on the records cuts #218–#220). No code unit's re-check is in the population. | keep |
+| A unit is sized for one maker | Cost ledger rows 4492–4526: 9 maker rows cost 148,834 (4496, T-1) – 548,960 (4513, R-1) tokens. | keep |
+| One landing at a time | #212 was opened beside #213 (D24:151); when #213 merged, #212 conflicted on the shared log line and was re-cut as #214: one CI cycle lost (D24:157; on GitHub #212 is closed unmerged, its one run green). | keep |
+| The account extractor (`door-account.sh`) with the doors' fixed report shape | Seven cures recorded after its output was found wrong or short (D24:111, D24:127, D24:132, D24:138, D24:150, D24:162, D24:170); its zeros refused two pull requests (#207, D24:132; #217, D24:169); no defect recorded after the cure of D24:170. Right only after its misses, and the report shape it reads is fixed by the door definition (D24:132). | conditional |
+| T-1 against the shard-6 race (git maintenance off in the session-template repository) | Before T-1 merged (#210, 2026-09-24T13:27:40Z) the docket names six race failures on pull requests (#199 once, D24:76; #203 twice, D24:101, D24:139; #208 three times, D24:135, D24:139, D24:143), and GitHub's ai-code-gates runs from 2026-09-24T00:00Z to the merge carry 4 extra attempts over 61 runs; from the merge to 18:30Z (that day's end in IST), 23 runs and 0 extra attempts, and the docket names no race failure (D24:149: "shard 6 green at last"). | keep |
+| A sealed-set act waits for his lifting of the harness classifier | Step 0 of the sealed-set applier was refused twice by the auto-mode classifier (Self-Modification; R24:1411, R24:1423) and ran only after his word (R24:1413, R24:1425); no other route was taken. Needed only when the hand keys a sealed-set act under an exception like ruling 98; under ruling 103 the sealed set's keystrokes stay his. | conditional |
+| Concurrency of sub-agents | Nine at once met the harness's session limit at about 23:3x IST on 2026-09-24 and eight sub-agents died mid-run (D25:3); the four-agent cap set after it (D25:3) has no measurement in the record. Ruling 105 then put resources outside the bound, and the hand's recorded reading of it (`exchange/RULINGS_2026-09-25.md`, ruling 105) bounds concurrency by the machine, one owner per unit and the orchestrator's capacity to read every report — never by cost. The bound is the machine, not a cap. | conditional |
+
+**The commands.** The ledger ranges, over `exchange/digests/cost-ledger-2026-09-24.md`
+as it stood at 119 lines (`26204fb5…`; `main` carries its first 112 until the seventh
+records landing, and the ranges read there differ until then). A re-check row's
+figure is its increment, never its cumulative:
+
+```bash
+awk -F'|' '{ w = $2; t = $5; k = $3; sub(/^ +/, "", t); sub(/^ +/, "", k); id = w + 0 }
+id >= 4492 && id <= 4526 && t ~ /^[0-9]/ && t !~ /tokens/ {
+  match(t, /^[0-9,]+/); n = substr(t, 1, RLENGTH); v = n; gsub(/,/, "", v); v += 0
+  c = (w ~ /re-check/) ? "re-check" : (k ~ /^(records )?door:/) ? "door" : (k ~ /^maker:/) ? "maker" : "other"
+  if (!(c in lo) || v < lo[c]) { lo[c] = v; L[c] = n " (" id ")" }
+  if (!(c in hi) || v > hi[c]) { hi[c] = v; H[c] = n " (" id ")" }
+  N[c]++ }
+END { for (c in N) print c ": " N[c] " rows, " L[c] " – " H[c] }' exchange/digests/cost-ledger-2026-09-24.md
+```
+
+The shard-6 race's re-runs, before and after T-1's merge (UTC windows; `attempt` is
+GitHub's own re-run counter):
+
+```bash
+gh run list --repo librationhq/platform --workflow ai-code-gates --limit 300 --json createdAt,attempt \
+  --jq '[.[] | select(.createdAt >= "2026-09-24T00:00:00Z" and .createdAt < "2026-09-24T18:30:00Z")]
+        | group_by(.createdAt > "2026-09-24T13:27:40Z")
+        | map({after_T1_merge: (.[0].createdAt > "2026-09-24T13:27:40Z"), runs: length,
+               extra_attempts: (map(.attempt - 1) | add)})'
+```
