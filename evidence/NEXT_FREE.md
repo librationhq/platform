@@ -169,3 +169,5 @@ driver; this one now has both.
 
 
 **Spent 2026-09-24 23:13 IST by the same session, appended:** **4525** (door: U11i 672b6e05, base 64b004d7). **Next free id for a new agent here: 4526.**
+
+**Spent 2026-09-24 23:29 IST by the same session, appended:** **4526** (investigator: the capability-to-acceptance map — the completion instrument of Amendment 2, first draft from the record). **Next free id for a new agent here: 4527.**
