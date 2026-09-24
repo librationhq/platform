@@ -218,6 +218,6 @@ Environment: Python 3.14.3 on this machine. CI installs 3.12, and this is not th
 - One commit on `claude/j2-organ-arm-4422`: the five files above plus this report.
 - Its message ends with three contiguous trailers:
   - `Landing-Basis: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md (work branch, not a landing)`
-  - `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+  - `Co-Authored-By: Claude Opus 5.5 <the attribution address every commit carries; elided here because the person-data gate admits it under evidence/ only>`
   - `Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc`
 - Pushed with `git push origin claude/j2-organ-arm-4422`. The pushed sha is in the hand-back message and readable from `git rev-parse origin/claude/j2-organ-arm-4422`.
