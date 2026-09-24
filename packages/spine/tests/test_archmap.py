@@ -405,6 +405,10 @@ class ArchitectureMapTest(unittest.TestCase):
                          "the generator prints a date, a time or a sha at these "
                          "lines of a tree that carries none — the map must "
                          "record none, or it fights its own drift test")
+        # and the committed map's own header, as before: a stamp the
+        # generator makes only for the real tree is caught there too
+        self.assertFalse(bool(stamp.search(self.text.split("\n## ", 1)[0])),
+                         "the header carries a date, a time or a sha")
 
     def test_only_the_explorer_is_imported(self):
         """F5: a generation in a fresh interpreter imports no project module
