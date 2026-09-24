@@ -1224,7 +1224,10 @@ That is the whole reason the door sits where it does.
   retry-quietly.** He ordered the thing to land; he is entitled to know it
   did not, and why, the same day.
 
-### 4.9 Attribution, and what git actually parses
+#
+
+*Superseded 2026-09-24 by the landing that carries this note (ruling 88, SR-2(ii); the checker-change register's entry 1): the register's subject is the TRACKED tree of the commit under test — `git ls-files` from the repository root, read with the operator's own environment so it is the index `scripts/land.sh` binds — never the working tree's untracked or ignored files. Where this section says the register scans the working tree, read that.*
+## 4.9 Attribution, and what git actually parses
 
 Every commit ends with **three** trailers in **one unbroken final paragraph**:
 
