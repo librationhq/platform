@@ -117,6 +117,9 @@ already refused to default, and the refusals are not mine:
   * `sign` — the RFC-3161 TSA. `anchor.py`: *"which TSA is trusted is a
     FOUNDER/config choice, named here and never invented"*. Unconfigured ⇒
     the beat still FOLDS (the chain advances) and simply does not anchor.
+    `main()` assembles a LOCAL test authority when `SPINE_LOCAL_TSA_DIR`
+    names one (`assemble_signer`, D-8) and says `unconfigured` aloud when
+    it does not; which REAL authority is trusted stays his configuration.
   * `understanding.health` — the provider breaker, and it rides the SAME
     bundle rather than being derived here. **That is a measured choice, not
     tidiness:** the obvious version built `DbProviderHealth` from
@@ -243,7 +246,7 @@ from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _card_is_elevated, route_card
 from packages.spine.route.resolve import Assignment
-from packages.spine.store.anchor import checkpoint_card
+from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
 from packages.spine.store.fold import fold_staging
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
@@ -1594,6 +1597,42 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
         provider=provider)
 
 
+def assemble_signer(env=os.environ):
+    """`(sign, None)` or `(None, the-honest-reason)` — the TSA seam (D-8:
+    *"a local test-TSA when configured, `unconfigured` when not"*).
+
+    `SPINE_LOCAL_TSA_DIR` names a LOCAL test authority for the fictional
+    campus — `anchor.local_tsa_signer`, `openssl ts -reply` against the
+    `tsa.cnf` in that directory — and the beat then anchors every card whose
+    folded events no leaf covers. Unset, the beat still folds and reports
+    `anchoring: unconfigured`, and `main()` prints the reason. Which REAL
+    authority is trusted is his configuration (`proof/TSA_CHARTER.md`'s
+    ruled pair), never a default here.
+
+    **NAMED BUT BROKEN REFUSES THE BOOT.** A worker told to anchor that
+    runs unanchored is a lie, so a directory with no `tsa.cnf` raises
+    `SystemExit` rather than degrading to `unconfigured`. The path is made
+    absolute FIRST, and that is measured rather than tidy:
+    `local_tsa_signer` runs openssl INSIDE the directory and names `tsa.cnf`
+    through it, so a relative spelling passed the existence check and then
+    failed every sign.
+    """
+    tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
+    if not tsa_dir:
+        return None, ("no SPINE_LOCAL_TSA_DIR (a local test authority for "
+                      "the fictional campus; the production authority is "
+                      "the founder's configuration — proof/TSA_CHARTER.md)")
+    tsa_dir = os.path.abspath(tsa_dir)
+    if not os.path.isfile(os.path.join(tsa_dir, "tsa.cnf")):
+        raise SystemExit(
+            f"worker: SPINE_LOCAL_TSA_DIR names {tsa_dir!r}, which holds no "
+            "tsa.cnf — a worker told to anchor refuses to run unanchored")
+    # ponytail: the boot proves `tsa.cnf` EXISTS, not that it signs — a
+    # broken key or cert fails loudly on the first anchoring beat, in
+    # `errors["chain"]`. A trial sign here is the upgrade if that bites.
+    return local_tsa_signer(tsa_dir), None
+
+
 def _log_beat(out: dict) -> None:
     """One line per beat, and only when something moved or something
     failed — a heartbeat that printed on every idle tick would bury the
@@ -1729,9 +1768,16 @@ def main(argv=None) -> int:  # pragma: no cover
         understanding = assemble_understanding(conn, window_at=window_at)
     finally:
         conn.close()
+    # THE ANCHOR, SAID ALOUD LIKE THE CALENDAR (D-8): a local test authority
+    # when one is named, the reason when not — and a named one that is not
+    # there ends the boot inside `assemble_signer`. `None` is `beat`'s own
+    # default, so the unconfigured campus runs exactly as it did before.
+    sign, sign_reason = assemble_signer()
+    if sign_reason:
+        print(f"worker: anchoring unconfigured — {sign_reason}", flush=True)
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
-                window_at=window_at)
+                window_at=window_at, sign=sign)
     return 0
 
 
