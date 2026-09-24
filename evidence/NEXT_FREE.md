@@ -160,3 +160,5 @@ driver; this one now has both.
 **Correction, 2026-09-24 20:36 IST (records door 4515, A7):** worker id **4507** (investigator: the test inventory) was spent at 18:57 IST and never recorded here; the sequence 4507 → 4508 is complete.
 
 **Spent 2026-09-24 21:15 IST by the same session, appended:** **4522** (door: R-1 the engine unit, 64b004d7, base b53a775a). **Next free id for a new agent here: 4523.**
+
+**Spent 2026-09-24 22:18 IST by the same session, appended:** **4524** (ruling 99 fan-out, wave 2 — G7 oracle + tooling dispositions). **Next free id for a new agent here: 4525.**
