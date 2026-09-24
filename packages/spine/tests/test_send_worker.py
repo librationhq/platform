@@ -53,7 +53,8 @@ from packages.spine.notify.compose import (  # noqa: E402
     artifact_hash, record_approval)
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.send import (  # noqa: E402
-    _drive_queued, mark_ambiguous, record_dlr, resume_send, run_send)
+    _drive_queued, mark_ambiguous, record_dlr, release_deferred,
+    resume_send, run_send)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused  # noqa: E402
 from packages.spine.notify.dispatch import EpochStale  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -126,7 +127,8 @@ class SendWorker(unittest.TestCase):
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
             for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
                         "mfrz", "ceil", "rev", "tup", "byp", "mail",
-                        "byt", "leg", "tmp", "bla", "blb", "wir"):
+                        "byt", "leg", "tmp", "bla", "blb", "wir",
+                        "wrs", "blk"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -340,6 +342,21 @@ class SendWorker(unittest.TestCase):
                         "WHERE notice_id=%s AND state='sending'", (notice2,))
         swept = mark_ambiguous(self.conn, tenant_id=T1, older_than_seconds=300)
         self.assertEqual(swept, 1, "the stale sending row was not swept")
+        # N2c (door 4457 A1): the stranded row said which wire it was
+        # handed to ON ITS MOVE IN, and the sweep's move out — which holds
+        # no seam — adds nothing.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT payload->>'from', payload->>'to', payload->>'wire', "
+                "payload->>'channel' FROM spine.event_staging WHERE "
+                "tenant_id = %s AND card_id = %s AND literal = "
+                "'delivery.state_changed'", (T1, card2))
+            self.assertEqual(
+                set(cur.fetchall()),
+                {("queued", "sending", "fake", "sms"),
+                 ("sending", "outcome_ambiguous", None, None)},
+                "a row stranded in `sending` and swept discloses no wire "
+                "in its sealed record")
 
     def test_NO_ENDPOINT_or_opt_out_is_SUPPRESSED_and_sealed(self):
         card, notice, outbox = self._authorized("gap", people=3,
@@ -873,16 +890,18 @@ class SendWorker(unittest.TestCase):
             f"Campus notice about Send Hall bla. "),
             "the lawful send does not carry the signed words")
 
-    def test_a_seam_that_declares_NO_WIRE_is_refused_before_ANY_row_moves(
+    def test_a_seam_that_declares_NO_WIRE_is_refused_BEFORE_THE_FENCE(
             self):
         """**N2b (ruling 71; door 4448 A1): the export says which wire
-        answered, so a seam that cannot say drives nothing.** The SMS seam
-        is declared and the email seam is not, and both channels' rows are
-        due (urgent: no cascade hold). The refusal names the seam and lands
-        before ANY row moves on EITHER channel — no partial dispatch, no
-        bytes, no `delivery.state_changed` — leaving every minted row
-        `queued` under a `dispatching` notice (crash schedule (i)'s
-        recoverable shape), which the declared pair then drives."""
+        answered, so a seam that cannot say drives nothing — and since N2c
+        (door 4457 A2) it is asked BEFORE THE FENCE.** The SMS seam is
+        declared and the email seam is not, and both channels would be due
+        (urgent: no cascade hold). `run_send` refuses by name before
+        `claim_for_send`: the notice is never moved to `dispatching`, the
+        outbox item is never claimed, no delivery row is minted on EITHER
+        channel, no bytes leave and nothing is sealed. The declared pair
+        then takes the SAME item through the fence and drives all four
+        rows."""
         card, notice, outbox = self._authorized("wir", people=2)
         with self.conn.cursor() as cur:
             for i in range(2):
@@ -896,6 +915,13 @@ class SendWorker(unittest.TestCase):
             cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
                         "WHERE tenant_id = %s AND notice_id = %s",
                         (T1, notice))
+            cur.execute("SELECT state, claimant, attempt_count FROM "
+                        "spine.outbox WHERE tenant_id = %s AND "
+                        "outbox_id = %s", (T1, outbox))
+            item = cur.fetchone()
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s", (T1,))
+            sealed = cur.fetchone()[0]
 
         class Undeclared:   # FakeEmailAdapter's shape, minus `wire`
             def __init__(self):
@@ -909,31 +935,123 @@ class SendWorker(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             run_send(self.conn, tenant_id=T1, outbox_id=outbox,
                      claimant="w-wire", adapter=sms, email_adapter=bare)
-        self.assertIn("email seam declares no `wire`", str(caught.exception))
+        self.assertIn("email seam declares no visible `wire`",
+                      str(caught.exception))
         self.assertEqual((sms.sent, bare.sent), ([], []),
                          "bytes left on a pass whose email seam cannot say "
                          "which wire it is")
         with self.conn.cursor() as cur:
-            cur.execute("SELECT channel, state FROM "
-                        "spine.delivery_projections WHERE tenant_id = %s "
-                        "AND notice_id = %s ORDER BY channel, recipient_ref",
-                        (T1, notice))
-            self.assertEqual(cur.fetchall(),
-                             [("email", "queued")] * 2
-                             + [("sms", "queued")] * 2,
-                             "a row moved before the refusal — the declared "
-                             "SMS leg dispatched without its sibling")
-            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
-                        "tenant_id = %s AND card_id = %s AND literal = "
-                        "'delivery.state_changed'", (T1, card))
-            self.assertEqual(cur.fetchone()[0], 0,
-                             "a move was sealed before the refusal")
             cur.execute("SELECT state FROM spine.notices WHERE "
                         "tenant_id = %s AND notice_id = %s", (T1, notice))
-            self.assertEqual(cur.fetchone()[0], "dispatching")
-        out = resume_send(self.conn, tenant_id=T1, notice_id=notice,
-                          adapter=sms, email_adapter=FakeEmailAdapter())
+            self.assertEqual(cur.fetchone()[0], "approved",
+                             "the notice was moved to `dispatching` before "
+                             "the seams were asked — the refusal sits below "
+                             "the fence")
+            cur.execute("SELECT state, claimant, attempt_count FROM "
+                        "spine.outbox WHERE tenant_id = %s AND "
+                        "outbox_id = %s", (T1, outbox))
+            self.assertEqual(cur.fetchone(), item,
+                             "the fence claimed or moved the outbox item "
+                             "before the refusal")
+            cur.execute("SELECT count(*) FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a delivery row was minted before the refusal")
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s", (T1,))
+            self.assertEqual(cur.fetchone()[0], sealed,
+                             "something was sealed before the refusal")
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-wire", adapter=sms,
+                       email_adapter=FakeEmailAdapter())
         self.assertEqual(out["accepted"], 4, out)
+
+    def test_RESUME_and_RELEASE_ask_the_seams_FIRST_too(self):
+        """**N2c (door 4457 A2): the other two doors into the drive ask
+        the seams before they read anything.** A freeze thrown by the
+        wire's first accept strands a `dispatching` notice with its second
+        row `queued` and due — the world `resume_send` and
+        `release_deferred` exist for — and the freeze is LEFT ON, so a door
+        that asked only at the drive would meet the epoch first:
+        `resume_send` would raise `EpochStale`, and `release_deferred`
+        would write its refusal onto the row and seal
+        `delivery.release_refused`. Asked first, each refuses the
+        undeclared seam by name: no notice, outbox item or delivery row in
+        the tenant moves, and nothing is sealed. Thawed and declared, the
+        resume finishes."""
+        card, notice, outbox = self._authorized("wrs", people=2)
+        freezer = self._tenant_freeze
+
+        class FreezesOnFirst(FakeAdapter):
+            def send(self, *, endpoint, body, client_ref):
+                freezer(True)   # the emergency stop, after these bytes
+                return super().send(endpoint=endpoint, body=body,
+                                    client_ref=client_ref)
+
+        with self.assertRaises(EpochStale):
+            run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                     claimant="w-wrs", adapter=FreezesOnFirst())
+        self.assertEqual(sorted(s for _, s, _ in self._deliveries(notice)),
+                         ["gateway_accepted", "queued"],
+                         "the world under witness is not one row stranded")
+
+        class Undeclared:   # FakeAdapter's shape, minus `wire`
+            def send(self, *, endpoint, body, client_ref):
+                raise AssertionError("bytes handed to a seam with no wire")
+
+        def world():
+            reads = (
+                "SELECT notice_id, state FROM spine.notices "
+                "WHERE tenant_id = %s ORDER BY notice_id",
+                "SELECT outbox_id, state, claimant, attempt_count FROM "
+                "spine.outbox WHERE tenant_id = %s ORDER BY outbox_id",
+                "SELECT delivery_id, state, detail, updated_at FROM "
+                "spine.delivery_projections WHERE tenant_id = %s "
+                "ORDER BY delivery_id",
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s")
+            with self.conn.cursor() as cur:
+                return [cur.execute(q, (T1,)).fetchall() for q in reads]
+
+        before = world()
+        for door, call in (
+                ("resume_send", lambda: resume_send(
+                    self.conn, tenant_id=T1, notice_id=notice,
+                    adapter=Undeclared())),
+                ("release_deferred", lambda: release_deferred(
+                    self.conn, tenant_id=T1, adapter=Undeclared()))):
+            with self.assertRaises(ValueError, msg=door) as caught:
+                call()
+            self.assertIn("sms seam declares no visible `wire`",
+                          str(caught.exception), door)
+            self.assertEqual(world(), before,
+                             f"{door} moved a notice, an outbox item or a "
+                             "delivery row, or sealed, before the refusal")
+        self._tenant_freeze(False)
+        out = resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                          adapter=FakeAdapter())
+        self.assertEqual(out["accepted"], 1, out)
+
+    def test_a_BLANK_wire_is_NO_wire_refused_by_name(self):
+        """**N2c (door 4457 A4): a `wire` no reader can see would seal a
+        blank disclosure.** Whitespace passed the old truthiness test.
+        `reasons.has_visible_character` refuses it by name at the door —
+        and the zero-width space `.strip()` would have let through. The
+        declared seam then takes the same item through the fence."""
+        card, notice, outbox = self._authorized("blk", people=1)
+        for blank in ("   ", "\u200b"):
+            seam = FakeAdapter()
+            seam.wire = blank
+            with self.assertRaises(ValueError, msg=repr(blank)) as caught:
+                run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                         claimant="w-blank", adapter=seam)
+            self.assertIn("sms seam declares no visible `wire`",
+                          str(caught.exception))
+            self.assertEqual(seam.sent, [], f"bytes left on {blank!r}")
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-blank", adapter=FakeAdapter())
+        self.assertEqual(out["accepted"], 1, out)
 
 
 if __name__ == "__main__":
