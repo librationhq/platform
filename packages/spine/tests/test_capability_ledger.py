@@ -53,6 +53,23 @@
 #      and no `FAIL` (door 4533's B1, its own run-marker scan) — refuse;
 #  14. a GREEN row whose every witness is one a door could not verify where CI
 #      runs it (`HEDGED`; door 4533's A7) — refuse: the hedge is never promoted.
+#  15. (door 4533's A13) rule 13's marker met by a name that is not the
+#      witness module's: its SHORT name (`intake` inside a container's name,
+#      `spine-intake-test-pg-4494 … rc=0`) or a LONGER module's name
+#      (`test_console` inside `test_console_holds`) — refuse: the marker is
+#      the module's full name as a whole token, never a bare short name;
+#  16. (door 4533's A14) a lie that a surviving sabotage of this checker lets
+#      through: counts whose `rows:` line is right and one `state` line wrong;
+#      a door line `test_console_holds rc=1 Ran 27 tests FAILED`; a line
+#      naming the module with no run marker; a GREEN whose only witness is a
+#      third party's (a module-wide `HEDGED` key) — refuse each;
+#  17. (door 4533's A15) a row leaves RED on no ground its columns show, on
+#      ANY row, not only a pinned one: SCOPE-PHASE-n on an `ac`, `loop`,
+#      `journey` or `refusal` row or on a map gap (`G-`), or on an `SC-P<n>.`
+#      row naming another phase; `SUPERSEDED→<id>` onto a row whose
+#      capability does not name this one; `unsettled:` on a row the record did
+#      not leave unsettled (`UNSETTLED`, a set that only shrinks); AMBER
+#      naming a mechanism with no witness — refuse.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -518,14 +535,21 @@ _OK_WITNESS = "tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES"
 _OK_DOOR = "evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md"
 _HEDGED = ("tests/test_living_loop.py::LivingLoop::"
            "test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT")
+_THIRD_PARTY = ("tests/test_third_party_verifier.py::TheStandaloneVerifier::"
+                "test_a_CANONICAL_tamper_is_refused_by_name")
+#: Door 4533's A13 example: this door never names `test_intake`; its
+#: line 114 carries `spine-intake-test-pg-4494` beside `rc=0`.
+_INTAKE = "tests/test_intake.py::IntakeSliceTest::test_report_lands_atomically"
+_DOOR_4494 = "evidence/doors/p2-tsa-token-read-2026-09-24/DOOR-4494.md"
 _ROWS = [
     ("AC-1", "ac", "the loop to resolved", "packages.spine.worker::beat",
      _OK_WITNESS, "UNMEASURED", "", "AMBER"),
-    ("L-1", "loop", "intake", "route:POST /api/reports; organ:terminal; "
+    ("L-1", "loop", "intake (supersedes R-1)", "route:POST /api/reports; "
+     "organ:terminal; "
      "migration:0084_the_assignment_learns_its_words.sql",
      _OK_WITNESS, "n/a", _OK_DOOR, "GREEN"),
     ("I-1", "integration", "[seam] SMS out", "packages.spine.notify.sms::"
-     "SmsAdapter", "", "n/a", "unsettled: a reason", "AMBER"),
+     "SmsAdapter", _OK_WITNESS, "n/a", "", "AMBER"),
     ("SC-1", "scope", "phase two", "—", "", "n/a", "", "SCOPE-PHASE-2"),
     ("R-1", "refusal", "old", "—", "", "n/a",
      "exchange/MERGED_FLOORS_PROPOSAL.md", "SUPERSEDED→L-1"),
@@ -536,6 +560,12 @@ _ROWS = [
      "UNMEASURED", "exchange/MERGED_FLOORS_PROPOSAL.md", "WAITS-FOUNDER"),
     ("SC-standing", "scope", "the member's standing surface", "—", "", "n/a",
      "", "RED"),
+    ("G-LS-3", "loop", "the criteria engine step", "—", "", "n/a",
+     "unsettled: a reason", "AMBER"),
+    ("G-I-2", "integration", "[absent] a vendor adapter", "—", "", "n/a", "",
+     "RED"),
+    ("SC-P1.register", "scope", "the dependency register", "—", "", "n/a", "",
+     "RED"),
 ]
 
 
@@ -607,7 +637,7 @@ LIES = [
     ("GREEN with an unmeasured floor", _render(_with(
         "L-1", floor="UNMEASURED")), "UNMEASURED floor"),
     ("an unsettled row that is not AMBER", _render(_with(
-        "I-1", state="RED")), "AMBER, never"),
+        "G-LS-3", state="RED")), "AMBER, never"),
     ("an integration that claims qualified over a seam", _render(_with(
         "I-1", capability="[qualified] SMS out")), "while the code says"),
     ("an integration tag the code never says", _render(_with(
@@ -641,7 +671,7 @@ LIES = [
     ("X6 a supersession naming no landing", _render(_with(
         "R-1", evidence="")), "names the landing that superseded it"),
     ("X7 unsettled with no reason", _render(_with(
-        "I-1", evidence="unsettled:")), "names no reason"),
+        "G-LS-3", evidence="unsettled:")), "names no reason"),
     ("X8 a mechanism in no form", _render(_with(
         "L-1", mechanism="packages/spine/worker.py")), "is in no form"),
     ("X9 a witness not in the id form", _render(_with(
@@ -687,7 +717,66 @@ LIES = [
         "G-A9-a", state="WAITS-FOUNDER")), "not one of the map's thirteen"),
     ("OWN-6 a Phase-1 row moved to a later phase", _render(_with(
         "SC-standing", state="SCOPE-PHASE-2")), "Phase 1 by"),
+    # ── door 4533's A13: the marker is the module's own name ──
+    ("A13 the short name inside a container's name (DOOR-4494:114)",
+     _render(_with("L-1", witness=_INTAKE, evidence=_DOOR_4494)),
+     "shows no green run"),
+    # ── door 4533's A14: a lie for each sabotage that survived ──
+    ("A14 counts whose rows line is right and one state line wrong",
+     _render(_ROWS, counts=counts_block(
+         [dict(zip(COLUMNS, r)) for r in _ROWS]).replace(
+             "state AMBER: ", "state AMBER: 9")), "differs from the table"),
+    ("A14 GREEN resting only on a third party's witness",
+     _render(_with("L-1", witness=_THIRD_PARTY)), "could not verify"),
+    # ── door 4533's A15: every row earns leaving RED, pinned or not ──
+    ("NEW-1 a gap of an ac moved to a later phase", _render(_with(
+        "G-A9-a", state="SCOPE-PHASE-2")), "never names a later phase"),
+    ("NEW-2 an ac moved to a later phase", _render(_with(
+        "AC-1", state="SCOPE-PHASE-3")), "never names a later phase"),
+    ("NEW-3 a loop gap moved to a later phase", _render(_with(
+        "G-LS-1", state="SCOPE-PHASE-2")), "never names a later phase"),
+    ("NEW-3b an integration gap moved to a later phase", _render(_with(
+        "G-I-2", state="SCOPE-PHASE-2")), "never names a later phase"),
+    ("NEW-3c a Phase-1 scope item moved to a later phase", _render(_with(
+        "SC-P1.register", state="SCOPE-PHASE-2")), "its id names Phase 1"),
+    ("NEW-4 superseded by a row that does not name it", _render(_with(
+        "G-A9-a", state="SUPERSEDED→AC-1",
+        evidence="exchange/MERGED_FLOORS_PROPOSAL.md")), "does not name"),
+    ("NEW-5 an unbuilt gap made AMBER by an unsettled reason", _render(_with(
+        "G-A9-a", state="AMBER", evidence="unsettled: x")),
+     "not one the record left unsettled"),
+    ("NEW-6 an unbuilt gap made AMBER by an unrelated mechanism",
+     _render(_with("G-A9-a", state="AMBER",
+                   mechanism="packages.spine.worker::beat")),
+     "AMBER names a mechanism and no witness"),
 ]
+
+#: Door 4533's A13/A14 run-marker lies need a door line the tree does not
+#: hold: the self-check plants it IN MEMORY at this path (never on disk),
+#: and its control proves the planted line is read, not refused unread.
+_PLANT = "evidence/doors/planted-by-the-self-check.md"
+_CONSOLE = ("tests/test_console.py::ConsoleReadPathTest::"
+            "test_the_reader_is_SEALED_OUT_of_the_base_table_yet_still_works")
+#: (the lie, the planted door text, the fixture's L-1 witness, the fragment)
+PLANTED = [
+    ("A14 a door line naming the module beside a FAILED run",
+     "test_console_holds rc=1 Ran 27 tests FAILED", _OK_WITNESS,
+     "shows no green run"),
+    ("A14 a line naming the module with no run marker",
+     "test_console_holds was read, never run", _OK_WITNESS,
+     "shows no green run"),
+    ("A13 a longer module's green run", "test_console_holds | Ran 27 tests | OK",
+     _CONSOLE, "shows no green run"),
+]
+_PLANT_OK = "test_console_holds | Ran 27 tests | OK"
+
+
+def _planted(tree: Tree, text: str) -> Tree:
+    t = copy.copy(tree)
+    t.tracked = tree.tracked | {_PLANT}
+    t._texts = {**tree._texts, _PLANT: text}
+    return t
+
 
 
 class CapabilityLedger(unittest.TestCase):
@@ -703,6 +792,17 @@ class CapabilityLedger(unittest.TestCase):
             with self.subTest(lie=lie):
                 refusals = check(text, self.tree,
                                  required[0] if required else {"AC-1"})
+                self.assertTrue(any(fragment in r for r in refusals),
+                                f"{lie}: not refused — got {refusals}")
+        with self.subTest(lie="the planted door line is read (control)"):
+            self.assertEqual(check(_render(_with("L-1", evidence=_PLANT)),
+                                   _planted(self.tree, _PLANT_OK), {"AC-1"}),
+                             [])
+        for lie, line, witness, fragment in PLANTED:
+            with self.subTest(lie=lie):
+                refusals = check(_render(_with("L-1", witness=witness,
+                                               evidence=_PLANT)),
+                                 _planted(self.tree, line), {"AC-1"})
                 self.assertTrue(any(fragment in r for r in refusals),
                                 f"{lie}: not refused — got {refusals}")
         with self.subTest(lie="a tree git cannot list (rule 12 fails closed)"):
