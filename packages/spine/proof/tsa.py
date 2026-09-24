@@ -171,8 +171,9 @@ def verify(tsr: Path, digest_hex: str) -> str:
             [OPENSSL, "ts", "-reply", "-in", str(tsr), "-token_out",
              "-out", str(token)], check=True, capture_output=True)
         # the pin ONLY: `-no-CApath -no-CAstore` keep openssl from adding
-        # its default certificate directory and store beside `-CAfile`
-        # (P-2c: the system bundle is never consulted)
+        # its default certificate directory and store beside `-CAfile` —
+        # measured: without them a token chaining to a root in that
+        # directory (`SSL_CERT_DIR`) passed here (P-2c)
         r = subprocess.run(
             [OPENSSL, "cms", "-verify", "-inform", "DER", "-in",
              str(token), "-CAfile", ca, "-no-CApath", "-no-CAstore",

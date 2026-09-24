@@ -76,7 +76,9 @@ its own); such a row is `malformed` and named by its position.
    presence let a longer signed stamp holding the digest pass where
    `openssl ts -verify` refused. And both paths read the verified token's
    algorithm: `ts -verify` compares the imprint's bytes, never its
-   algorithm, so a sha3-256 stamp over the digest passed it.)
+   algorithm, so a sha3-256 stamp over the digest passed it. And the
+   composed proof trusts only YOUR bundle: openssl's default certificate
+   directory, which `cms -verify` adds beside `-CAfile`, is switched off.)
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored.
 6. **head** (only with `--head`) — genesis-rooting proves the chain's
