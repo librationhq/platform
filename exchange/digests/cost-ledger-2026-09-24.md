@@ -83,3 +83,28 @@
 | 4489 | door: U2i — SAFE | Opus 5.5 xhigh | 238,089 | 87 | 25.2 min |
 | 4488 | maker: U11j reopened-card drafts refused; the discharge race closed (85c43276; fourteen modules OK; S1–S3) | Opus 5.5 xhigh | 303,318 | 85 | 31.4 min |
 | 4483 (re-check) | door: P-1 cure e9a6f1b2 — SAFE; the sibling confirmed cured; U11e-c strictly before P-1 | Opus 5.5 xhigh | 276,026 (cumulative) | 36 | 20.2 min |
+| 4490 | door: U11f-b the conservative sealing — SAFE | Opus 5.5 xhigh | 291,451 | 108 | 25.6 min |
+| 4494 | door: P-2 — SAFE | Opus 5.5 xhigh | 173,219 | 61 | 16.4 min |
+| 4493 | door: U11e-c — SAFE | Opus 5.5 xhigh | 307,961 | 71 | 25.5 min |
+| 4496 | maker: T-1 the template copy flake — root cause git maintenance --detach; two config lines (51ebe7dd; 186 tests OK twice) | Opus 5.5 xhigh | 148,834 | 50 | 14.9 min |
+| 4497 | door: the fifth records landing — SAFE; A1 the hold narrowed on the record first | Opus 5.5 xhigh | 181,817 | 77 | 14.7 min |
+| 4495 | door: U11j — SAFE | Opus 5.5 xhigh | 336,493 tokens · 117 tool uses · 32 min | | |
+| 4492 | door: the enactment content (E17.1 charter) on 263fca86 / PR #203 — SAFE | Opus 5.5 xhigh | 487,494 | 181 | 42.1 min |
+| 4498 | preparer: cure the enacting package for the CI door's grounds; dry run green, 13 files | Opus 5.5 xhigh | 265,705 | 62 | 20.2 min |
+| 4499 | maker: P-2b — both composed fallbacks require sha256 + exact imprint equality (a20742df; red-first; 2 sabotages) | Opus 5.5 xhigh | 271,700 | 84 | 23.2 min |
+| 4500 | door: T-1 the template copy flake cure — SAFE | Opus 5.5 xhigh | 178,896 | 44 | 21.1 min |
+| 4501 | door: P-2b exact imprint equality — SAFE (general-purpose type on Opus; effort not settable) | Opus 5.5 (effort NOT ESTABLISHED) | 302,434 | 76 | 35.8 min |
+| 4502 | door: the re-made enacting commit 03c90be2 / #205 (E17.1 charter) — SAFE; bypass NO | Opus 5.5 xhigh | 246,188 | 95 | 29.4 min |
+| 4503 | maker: P-1b — the CLI names a malformed row and continues; both verifiers agree on 45 shapes (096edf1d; red-first; sabotage) | Opus 5.5 xhigh | 266,996 | 50 | 26.3 min |
+| 4504 | door: P-1b — SAFE; 10 advisories; the combined stack (U11e chain + P-1b) green on ten modules | Opus 5.5 xhigh | 270,483 | 83 | 23.9 min |
+| 4505 | maker: P-2c — path one reads the algorithm on four readers; signer-crafted witnesses; the operator tool's anchor pinned; the id-newline forgery closed; the CLI fallback's default-cert-directory leak (17b4a13e, f143af81; 10 sabotages red) | Opus 5.5 xhigh | 443,229 | 109 | 50.1 min |
+| 4506 | door: P-2c path one strict — SAFE; 9 advisories; 7 could not verify | Opus 5.5 xhigh | 217,005 | 60 | 22.3 min |
+| 4508 | maker: P-2d — the act resolves its anchor before any egress; the CLI's OpenSSL-3 gate says why; the path-one witness (435a85d9; 7 sabotages red) | Opus 5.5 xhigh | 201,439 | 49 | 17.4 min |
+| 4510 | door: P-2d — SAFE; advisories as extracted; 5 could not verify | Opus 5.5 xhigh | 159,683 | 67 | 15.9 min |
+| 4509 | maker: N1d — a refused beat keeps its counts; the mid-loop anchor reported; the terminal names its refusal; A2 measured already cured by U11e-b (9968470e; 5 sabotages red) | Opus 5.5 xhigh | 183,895 | 55 | 20.0 min |
+| 4511 | maker: W-1b — the console readers' class guard (a lexer-backed scan beside the ?? pin; 15 readers pinned), the stale comments, the old literal, ReportPage's raw body (4ba676ce; red-first; sabotage) | Opus 5.5 xhigh | 180,066 | 57 | 15.3 min |
+| 4514 | door: W-1b — SAFE; 7 advisories; 8 could not verify | Opus 5.5 xhigh | 121,821 | 50 | 13.2 min |
+| 4512 | door: N1d — SAFE; 6 advisories; 9 could not verify | Opus 5.5 xhigh | 158,709 | 55 | 18.6 min |
+| 4507 | investigator: the test inventory for ruling 99 — 122 modules, 2,464 tests, E* 171 tests in 25 modules, carve-out 658 firm + 346 candidate, baseline measured as far as the record allows, 11-group fan-out | Opus 5.5 xhigh | 524,149 | 317 | 92.7 min |
+| 4515 | records door: the sixth records landing #217 — REFUSED (B1 a false count in the docket, door 4493 "advisories: 0"); 13 advisories | Opus 5.5 xhigh | 241,825 | 107 | 20.9 min |
+| 4495 (corrected row; the 16:3x row above has shifted columns) | door: U11j — SAFE | Opus 5.5 xhigh | 336,493 | 117 | 32.3 min |

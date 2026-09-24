@@ -1,0 +1,77 @@
+# THE TESTING DOCTRINE — ruling 99 of 2026-09-24 (append-only; the hand's transcription of the founder's program, his rules verbatim)
+
+*Written 2026-09-24 by the accountable hand under ruling 99 (`exchange/RULINGS_2026-09-24.md`), before any test is touched. The three rules in §4 are the founder's words. Everything else is the hand's method for carrying them out, written so that any reader can re-derive every verdict. This file grows by dated appends; nothing in it is deleted. The one-line pointer to it in `AGENTS.md` and `CLAUDE.md` is the founder's act on the sealed set (`exchange/enacting-testing-doctrine-2026-09-24/`).*
+
+## 1. Signal — the definition, before any test is touched
+
+A test **T** covers a set of product code **C(T)**: the functions and modules T imports and calls, and the writes and reads it asserts on. A **sabotage σ** of C(T) is a minimal, named, one-hunk change to product bytes — an inverted condition, a removed guard, a wrong constant, a skipped write, a swallowed error, a dropped lock — kept as a diff in evidence.
+
+**T has SIGNAL if and only if**
+
+- **(S1)** some sabotage σ of C(T) turns T red, and
+- **(S2)** no end-to-end test already refuses that σ: running the end-to-end set **E\*** (§2) on σ leaves every end-to-end test green.
+
+If (S1) holds but every σ that reddens T also reddens some end-to-end test E, T is **REDUNDANT with E**. If no sabotage of C(T) reddens T, T **asserts nothing about the product** (it decorates).
+
+## 2. End-to-end tests — what counts
+
+An end-to-end test drives a feature through its public entry — the console API, the worker's beat, the stranger's CLI — to a **verifiable, repeatable artifact**: the export a stranger verifies with the published verifier is the model; a sealed proof, a stored record read back through its own reader, or a refusal returned at the boundary also count. The set **E\*** is named, not assumed: the inventory of ruling 99's program lists it by module and test name, and the list grows only by a dated append here.
+
+## 3. Dispositions, and the method that produces them (re-derivable)
+
+For every test T, in this order, with every step's evidence kept:
+
+1. **Name C(T)** — the product modules and functions T exercises (from its imports and calls; the coverage map the investigators build).
+2. **Enumerate sabotages σ₁…σₖ** of C(T): at least one per assertion class T makes; each a one-hunk diff, named, in evidence.
+3. **Run T on each σ.** Record red or green, with the run line.
+4. **For each σ that reddened T, run E\* on σ.** Record which end-to-end tests redden, with their run lines.
+5. **Disposition by the table:**
+
+| Finding | Disposition |
+|---|---|
+| Some σ reddens T and no E reddens on it | **KEEP** — T is the only witness of that failure |
+| Every σ that reddens T also reddens some E | **FOLD** into E (T's distinct assertions, if any, move into E as a named witness; then T is deleted) — or **DELETE**, naming E |
+| No σ of C(T) reddens T, or C(T) no longer exists | **DELETE** (asserts nothing about the product) |
+| T is in the carve-out (§5) | **KEEP**, whatever the table says |
+
+6. **Every verdict cites** σ's diff, T's run line, and the end-to-end run lines. Nothing is deleted on opinion; a disposition without its evidence is not a disposition.
+
+## 4. The rules for every future agent — the founder's words
+
+> - Enumerate the ways a thing can fail before writing it; then write the code; then the witness that bites — red first, then green.
+> - End-to-end tests are the primary verdict on whether a feature works. Every end-to-end run ends in a verifiable, repeatable artifact — the export a stranger can verify with our published verifier is the model.
+> - A test that exercises a part in isolation exists only as the named witness of a written failure mode, written before the code. No test is written after the fact to decorate finished code.
+
+These bind every maker, door, investigator and witness from 2026-09-24; every agent definition carries them; every brief cites this file.
+
+## 5. Carve-outs — never deleted (the founder's list)
+
+- The guards that are themselves the law: the person-data scanner (`packages/spine/tests/test_fictional_register.py`), the seal and pin tests (`test_section22_seal.py`, `evals/check_pins.py` and its witnesses), the mirror test (`test_door_files.py`), the drift and Card guards (`evals/run_evals.py`'s rows).
+- Any test that witnesses a **security refusal** or a **privacy boundary**.
+- Any test that is the **only witness of a ratified floor** (`exchange/MERGED_FLOORS_PROPOSAL.md`).
+
+The inventory names each carved-out test by module and name; a test joins the carve-out by a dated append here, never silently.
+
+## 6. Deletions are checker changes (ruling 64 · ruling 89 · ruling 99)
+
+- Makers delete **in batches on branches**; one batch is one landing.
+- Each batch gets **one ordinary door** and **one door charged only with the bypass question** ("enumerate every check before and after; does any weaken, skip or acquire a bypass?"), a **register entry** in `exchange/CHECKER_CHANGES.md`, a **revert path** (`git revert` of the batch, restoring every deleted test), and **a line in the founder's digest**.
+- **The oracle stays green throughout.** No batch lands on a red oracle, and no batch lands while a previous batch's revert is in question.
+- **Runtime and flake rate, by definition:** runtime = the wall-clock of each oracle shard's `spine-statespec` row, mean and max over the last ten CI runs on `main`; flake rate = the number of runs in which a shard failed and a re-run of the same bytes passed, divided by the number of runs, over the same window. Measured before the first batch and after each batch; reported in the batch's landing body and the digest with the window named.
+
+## 7. The program's steps
+
+1. This file (done at its first commit).
+2. The inventory (an investigator): every test module, its tests, its runtime, the code it covers, its shard; the end-to-end set E\* named; the carve-out list named by test; the baseline runtime and flake rate; the fan-out partition and the sabotage method per group.
+3. The fan-out: investigators in parallel, one owner per module group, each returning per-test dispositions with the evidence of §3.
+4. The batches: makers delete or fold per the dispositions; two doors each; register; revert; digest; the oracle green; the measures after each.
+5. The founder's act: the pointer line in `AGENTS.md` and `CLAUDE.md` (his commit on the sealed set).
+
+## 8. Dated appends
+
+### 8.1 · 2026-09-24 20:32 IST — the inventory (investigator 4507) and what it changes here
+- **The inventory:** `exchange/investigations/testing-inventory-INV-4507.md` (landed with the seventh records landing; the hand's scratchpad copy until then). At its tree (main `cc207fd5`): 122 Python test modules, 2,464 tests (the loader's count), all green locally in 2,117 s serial one module per process; 94 modules build PostgreSQL; no test reaches the network; 10 vitest files, 281 tests; 945 distinct product functions traced.
+- **The end-to-end set E\* is named** by the inventory's §3, by the letter of §2 above: 171 tests in 25 modules (106 of them refusals at the console boundary). The inventory notes that the published verifier never sees a console-served export; closing that gap is a product unit, not a test. E\* grows only by a dated append here.
+- **The carve-out list is named** by the inventory's §4: 658 tests firm, 346 candidate (candidates are decided by the group's investigator, by the rule of §5 above, and named in its report); AC-9 and AC-13 have no witness at all (a finding for the founder's digest); every single-witness floor leg is carved.
+- **§6's runtime definition is amended to what the record can measure.** The spine-statespec row's own wall-clock is not in the CI record on a green run (the runner prints it only in the failure tail; stdout is block-buffered under Actions). Runtime is therefore measured as the per-shard **"Run the oracle" step duration** (and the job duration) from the jobs API, mean and max over the ten most recent completed runs on main, the run ids named. **Baseline (the inventory's §5, window ending at run 35997344679):** step mean per shard 611.6 / 661.2 / 524.1 / 543.5 / 548.1 / 569.0 s; max 663 / 733 / 606 / 645 / 615 / 696 s. **Flake rate by the letter: 0/10** (no run in the window was re-run); **4 of the 10 runs had a red shard** (three on shard 6 with the template race T-1 has since cured; one on shard 2), said plainly so the zero is not read as stability. After each deletion batch both are re-measured on the same definitions.
+- **The fan-out (the inventory's §6):** eleven groups, ownership by product function (one σ per owned function at least), the method one recipe re-runnable by a stranger (the tracer `per_test.py` in the report's appendix; sabotage classes a–e; the reverse coverage map decides which modules run; fixture-red is not signal; no σ touches a sealed path even uncommitted). The orchestrator splits G1 and G2 by sub-package for wall time and dispatches in two waves of at most six concurrent groups (the runner's memory cap). **The orchestrator's ruling on G7 (oracle + tooling), asked by the inventory's §4a:** the group proceeds under the method; every test that witnesses a law guard is KEEP by §5 whatever the table says; sabotages of `evals/check_landing.py`, `evals/check_record.py`, `tools/door.py`, `tools/mirror_check.py` and `tools/session.py` are allowed only in the group's scratch worktree and never land; the 22 functions in sealed files get no σ.
