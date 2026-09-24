@@ -3126,13 +3126,15 @@ def console_attest_verification(
 
     ONE transaction, card lock FOR UPDATE first: the reason code is checked
     against the six `verification_params` rows (data, never a Python set),
-    the card's ratified leaf is read off its chain and its class off the
-    map, `verification.class_selected` seals `{class, leaf, reason_code,
-    evidence, actor}` — plus `{old, new, actor, reason, evidence}` when the
-    map's class was a person-facing one and this act WEAKENS it to the
-    floor, which the store refuses without the operator's typed
-    `override_reason` — and the statespec's own engine moves
-    `work_done → verified_resolved`, sealing `verification.confirmed`.
+    the card's leaf is read off its chain — the newest ratification's, or,
+    only when it carries none, the newest routing seal's (F-010 (A)) — and
+    its class off the map, `verification.class_selected` seals `{class,
+    leaf, leaf_source, reason_code, evidence, actor}` — plus `{old, new,
+    actor, reason, evidence}` when the map's class was a person-facing one
+    and this act WEAKENS it to the floor, which the store refuses without
+    the operator's typed `override_reason` — and the statespec's own
+    engine moves `work_done → verified_resolved`, sealing
+    `verification.confirmed`.
 
     **WHAT THIS DOOR DOES NOT KNOW, said at the store at length:** whether
     a person COULD have been asked. §5.4's *never the default where a
@@ -3146,9 +3148,11 @@ def console_attest_verification(
     evidence line or override reason → 422 beneath it, with words; a card
     this seat cannot see → 404 FLAT (`_FLAT_MISS`); everything the store
     refuses → 409 carrying its own sentence — a card not at
-    `('active', 'work_done')`, a reason code outside the six, `unknown` or
-    an unratified leaf, a weakening with no override reason, an override
-    reason where the map's class is already the floor.
+    `('active', 'work_done')`, a reason code outside the six, `unknown`, a
+    leaf the store cannot attribute (a newest ratification naming none; or,
+    with no ratification, no routed leaf, or a routed leaf whose seal names
+    no run), a weakening with no override reason, an override reason where
+    the map's class is already the floor.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     if not has_visible_character(body.evidence):
