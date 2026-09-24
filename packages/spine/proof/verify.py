@@ -47,6 +47,20 @@ COVERAGE floor so nothing rides unanchored:
       exists, such an export fails COVERAGE rather than passing a partial
       proof as whole.
 
+**ANY CHECKPOINT OVER THE ROOT (P-1, door 4470 §7 + A2, 2026-09-24).** A
+card's root may be carried by several checkpoints — a card re-anchored with
+no new event, or a row anyone who can INSERT has added. (c)+(d) used to
+keep only the LAST checkpoint per root (`by_root = {…}`, RETIRED here):
+"last" was heap order, so the same export with its list reversed, or a
+`CLUSTER`, turned an intact card RED; one garbage row over a card's root
+turned every export of the tenant RED; and a tampered checkpoint that was
+not last was never read. Now EVERY checkpoint over the root is verified:
+ANY one verifying anchors the card, each one that does not is NAMED (an
+`unverified:` line in `detail`), and the EARLIEST verifying token's genTime
+— the authority's signed time, read from the verified token — is the
+card's "when" (an `anchored:` line). `detail`'s FIRST line keeps its shape;
+the new lines follow it.
+
 **THE EXPORT** is a plain dict:
   {
     "events": [ {tenant_id:str, seq:int, card_id:str|None, literal:str,
@@ -55,7 +69,8 @@ COVERAGE floor so nothing rides unanchored:
                  row_hash:bytes, event_id:str}, ... ],   # genesis-rooted
     "card_merkle": [ {card_id:str, event_id:str, leaf_hash:bytes}, ... ],
     "checkpoints": [ {root_hash:bytes, tsa1_ref:str(base64),
-                      seq_from:int, seq_to:int}, ... ],
+                      seq_from:int, seq_to:int,
+                      checkpoint_id:str (a name only; optional)}, ... ],
     # (a "ca_cert_pem" may ride along for inspection; it is NOT trusted)
   }
 """
@@ -65,9 +80,11 @@ import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 _TIMEOUT = 30
 
@@ -77,7 +94,10 @@ class VerifyResult:
     """`ok` iff every layer passed AND every event is covered by a
     verified anchor. On failure, `failed_layer`
     (`canonical`/`chain`/`merkle`/`timestamp`/`coverage`) names the FIRST
-    guarantee that broke; `detail` says where."""
+    guarantee that broke; `detail` says where. After `detail`'s first line
+    (P-1): one `anchored: card C at GENTIME (checkpoint K)` line per anchored
+    card and one `unverified: checkpoint K [layer] over card C's root` line
+    per checkpoint over a card's root that did not verify."""
     ok: bool
     failed_layer: str | None  # canonical/chain/truncation/merkle/timestamp/coverage
     detail: str
@@ -140,6 +160,30 @@ def _verify_rfc3161(token_der: bytes, digest: bytes, ca_pem: bytes) -> bool:
     return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
 
 
+def _gen_time(token_der: bytes) -> datetime | None:
+    """The token's genTime — the instant the authority signed — as openssl
+    renders it (`ts -reply -text`, the `Time stamp:` line), in UTC; None if
+    none renders. Read ONLY from a token that has verified, so it is the
+    authority's signed word, never the bundle's."""
+    with tempfile.TemporaryDirectory() as d:
+        tp = os.path.join(d, "token.tsr")
+        with open(tp, "wb") as f:
+            f.write(token_der)
+        r = subprocess.run(["openssl", "ts", "-reply", "-in", tp, "-text"],
+                           capture_output=True, timeout=_TIMEOUT)
+    m = re.search(r"^Time stamp: (.+) GMT$",
+                  r.stdout.decode("ascii", "replace"), re.M)
+    if m is None:
+        return None
+    t = m.group(1)  # "Sep 24 08:23:01 2026", or "…:01.863 2026" if the TSA
+    try:            # carries fractions (openssl pads the day with a space)
+        return datetime.strptime(
+            t, "%b %d %H:%M:%S.%f %Y" if "." in t else "%b %d %H:%M:%S %Y"
+        ).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
 def verify_export(export: dict, *, trusted_ca_pem: bytes,
                   expected_head: dict | None = None) -> VerifyResult:
     """Verify an export end to end against a PINNED, caller-supplied CA.
@@ -200,8 +244,8 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
 
     # (c) MERKLE + (d) TIMESTAMP — per card; a card is VERIFIED only when
     #     its recomputed root matches a checkpoint whose token verifies
-    #     against the PINNED CA.
-    by_root = {c["root_hash"]: c for c in export["checkpoints"]}
+    #     against the PINNED CA — ANY checkpoint over that root (P-1; the
+    #     header says why "the last one" was retired).
     leaves_by_card = {}
     for m in export["card_merkle"]:
         leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
@@ -212,28 +256,65 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             cards.setdefault(e["card_id"], []).append(e)
 
     verified_cards = set()
+    lines = []  # the verdict's lines after its first (P-1)
+
+    def said(first):
+        return "\n".join([first, *lines])
+
     for card_id, card_events in cards.items():
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [_leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, leaf in zip(card_events, recomputed):
             if stored.get(e["event_id"]) != leaf:
-                return _fail("merkle", f"card {card_id}: a card_merkle leaf "
-                             "does not match sha256(0x00 ‖ row_hash)")
+                return _fail("merkle", said(
+                    f"card {card_id}: a card_merkle leaf does not match "
+                    "sha256(0x00 ‖ row_hash)"))
         root = _merkle_root(recomputed)
-        cp = by_root.get(root)
-        if cp is None:
-            return _fail("merkle", f"card {card_id}: no checkpoint whose "
-                         "root_hash is this card's Merkle root")
-        if cp.get("seq_from") is None or cp.get("seq_to") is None:
-            return _fail("merkle", f"card {card_id}: the checkpoint carries "
-                         "no signed seq range (D-141) — its head is unbound")
-        digest = _checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
-        if not _verify_rfc3161(base64.b64decode(cp["tsa1_ref"]), digest,
-                               trusted_ca_pem):
-            return _fail("timestamp", f"card {card_id}: the RFC-3161 token "
-                         "does not verify over the root+range digest against "
-                         "the pinned CA")
+        # every checkpoint over this root, by NAME (its id; its position
+        # when the bundle carries none) — so no line depends on list order
+        over = sorted(((str(cp.get("checkpoint_id") or f"#{i}"), cp)
+                       for i, cp in enumerate(export["checkpoints"])
+                       if cp["root_hash"] == root), key=lambda o: o[0])
+        if not over:
+            return _fail("merkle", said(
+                f"card {card_id}: no checkpoint whose root_hash is this "
+                "card's Merkle root"))
+        anchored, failed = [], []
+        for name, cp in over:
+            if cp.get("seq_from") is None or cp.get("seq_to") is None:
+                failed.append((name, "merkle"))
+                continue
+            try:
+                token = base64.b64decode(cp["tsa1_ref"])
+                digest = _checkpoint_digest(root, cp["seq_from"],
+                                            cp["seq_to"])
+            except (TypeError, ValueError, OverflowError, AttributeError):
+                # a null or undecodable token, a range no 8-byte digest
+                # holds: THIS checkpoint fails; the card may rest on another
+                failed.append((name, "timestamp"))
+                continue
+            if _verify_rfc3161(token, digest, trusted_ca_pem):
+                anchored.append((_gen_time(token), name))
+            else:
+                failed.append((name, "timestamp"))
+        if anchored:
+            # the EARLIEST verifying genTime; an unreadable one sorts last
+            at, name = min(anchored, key=lambda a: (a[0] is None, a))
+            when = (at.isoformat().replace("+00:00", "Z") if at
+                    else "an unreadable genTime")
+            lines.append(f"anchored: card {card_id} at {when} "
+                         f"(checkpoint {name})")
+        lines.extend(f"unverified: checkpoint {name} [{layer}] over card "
+                     f"{card_id}'s root" for name, layer in failed)
+        if not anchored:
+            if any(layer == "timestamp" for _, layer in failed):
+                return _fail("timestamp", said(
+                    f"card {card_id}: the RFC-3161 token does not verify "
+                    "over the root+range digest against the pinned CA"))
+            return _fail("merkle", said(
+                f"card {card_id}: the checkpoint carries no signed seq "
+                "range (D-141) — its head is unbound"))
         verified_cards.add(card_id)
 
     # (e) COVERAGE — nothing rides unanchored, and something WAS anchored.
@@ -242,14 +323,16 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                      "anchors nothing, so it proves nothing")
     for e in events:
         if e["card_id"] not in verified_cards:
-            return _fail("coverage", f"event seq {e['seq']} (card "
-                         f"{e['card_id']!r}) is covered by no verified "
-                         "checkpoint — it cannot ride inside a green proof")
+            return _fail("coverage", said(
+                f"event seq {e['seq']} (card {e['card_id']!r}) is covered by "
+                "no verified checkpoint — it cannot ride inside a green "
+                "proof"))
 
     head_note = ("head pinned and reached" if expected_head is not None else
                  "HEAD NOT PINNED — a deleted trailing card is undetectable; "
                  "pin the head out of band to close it")
     return VerifyResult(
         ok=True, failed_layer=None,
-        detail=f"{len(verified_cards)} anchored card(s); all {len(events)} "
-        f"events covered and verified ({head_note})")
+        detail=said(f"{len(verified_cards)} anchored card(s); all "
+                    f"{len(events)} events covered and verified "
+                    f"({head_note})"))
