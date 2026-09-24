@@ -79,8 +79,19 @@ def make_query(digest: bytes) -> bytes:
 def verify_token(token_der: bytes, digest: bytes, ca_path: str) -> bool:
     """True iff `token_der` is a valid RFC-3161 token over `digest` (the
     checkpoint digest since D-141) that chains to the CA at `ca_path` —
-    exactly what a standalone verifier runs. A tampered digest, or a token
-    from a TSA outside this CA, returns False."""
+    exactly what a standalone verifier runs. A tampered digest, a token
+    from a TSA outside this CA, or a stamp under any algorithm but sha256
+    (P-2c) returns False; `token_refusal` says which."""
+    return token_refusal(token_der, digest, ca_path) is None
+
+
+def token_refusal(token_der: bytes, digest: bytes,
+                  ca_path: str) -> str | None:
+    """Why `verify_token` refuses — `ts-verify failed`, or `imprint algorithm
+    not sha256` — or None. `-digest` compares the imprint's BYTES, never its
+    algorithm (a sha3-256 or sha512-256 stamp over the digest verified), so
+    the VERIFIED token's own `Hash Algorithm:` line — the one right before
+    its first `Message data:` — must say sha256 (P-2c, door 4501 A1)."""
     digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as d:
         tpath = os.path.join(d, "resp.tsr")
@@ -90,7 +101,16 @@ def verify_token(token_der: bytes, digest: bytes, ca_path: str) -> bool:
             ["openssl", "ts", "-verify", "-digest", digest_hex, "-in", tpath,
              "-CAfile", ca_path],
             capture_output=True, timeout=_TIMEOUT)
-    return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
+        if (r.returncode != 0
+                or b"Verification: OK" not in r.stdout + r.stderr):
+            return "ts-verify failed"
+        text = subprocess.run(
+            ["openssl", "ts", "-reply", "-in", tpath, "-token_out", "-text"],
+            capture_output=True, text=True, timeout=_TIMEOUT).stdout
+    if not text.partition("\nMessage data:\n")[0].endswith(
+            "\nHash Algorithm: sha256"):
+        return "imprint algorithm not sha256"
+    return None
 
 
 def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:

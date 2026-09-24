@@ -32,6 +32,17 @@ oracle, offline.
 CONTAINMENT, not the byte-equality written above — a longer signed stamp
 holding the digest passed it — and now compares equality and requires
 the imprint's algorithm to be sha256, the only one the platform asks for.
+2026-09-24 (P-2c, door 4501 A1 and A3): the native path now requires it
+too — `ts -verify -digest` compares the imprint's bytes, never its
+algorithm, so a sha3-256 or sha512-256 stamp over the digest verified
+there; the verified token's own `Hash Algorithm:` line is read after
+openssl's OK and must say sha256. And the CA both paths verify against is
+the PIN — `SPINE_TSA_CA`, else `<SPINE_LOCAL_TSA_DIR>/ca.crt`, the one the
+terminal's `verify_export` uses — never the system root bundle, which
+made any publicly trusted timeStamping key a "pinned" signer; openssl's
+default certificate locations are switched off beside it. The chartered
+act passes `--ca` naming the bundle that holds the two authorities' roots:
+an explicit override, logged as one each time it is used.
 
 THE FIRST CHARTERED STAMP (2026-08-26): sha256 of `fix_plan.md` at the
 Ninth Council tip — the campaign sealed its own ledger to the world
