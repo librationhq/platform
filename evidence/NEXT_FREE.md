@@ -130,3 +130,5 @@ driver; this one now has both.
 **Spent 2026-09-24 16:15 IST by the same session, appended:** **4500** (door: T-1). **Next free id for a new agent here: 4501.**
 
 **Spent 2026-09-24 16:36 IST by the same session, appended:** **4501** (door: P-2b exact imprint equality). **Next free id for a new agent here: 4502.**
+
+**Spent 2026-09-24 16:51 IST by the same session, appended:** **4502** (door: the founder's re-made enacting commit 03c90be2, E17.1 charter). **Next free id for a new agent here: 4503.**
