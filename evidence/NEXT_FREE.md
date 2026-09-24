@@ -136,3 +136,5 @@ driver; this one now has both.
 **Spent 2026-09-24 17:00 IST by the same session, appended:** **4503** (maker: P-1b — the stranger's CLI names a malformed checkpoint row and continues; base a20742df). **Next free id for a new agent here: 4504.**
 
 **Spent 2026-09-24 17:27 IST by the same session, appended:** **4504** (door: P-1b 096edf1d). **Next free id for a new agent here: 4505.**
+
+**Spent 2026-09-24 17:52 IST by the same session, appended:** **4505** (maker: P-2c — path one algorithm-strict, the signer-crafted witnesses, the operator tool's CA pinned, the id-newline forgery closed; base 096edf1d). **Next free id for a new agent here: 4506.**
