@@ -316,7 +316,8 @@ class NoticePage(unittest.TestCase):
         # notice_id into the payload match, which made it unfailable by
         # construction: `_seal` builds `delivery.state_changed` payloads as
         # {delivery_id, from, to, detail, _actor} (+ `wire` and `channel`
-        # on a move out of `sending`, since N2b) and never puts a
+        # on the drive's moves into and out of `sending` — out since N2b,
+        # in since N2c) and never puts a
         # notice_id in one, so the two ILIKEs could not both match and the
         # count was 0 forever. Too broad became too narrow. The scope that
         # actually intersects the seal shape is the `card_id` COLUMN
