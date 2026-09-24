@@ -2,22 +2,37 @@
 """Apply the hand's DRAFTS of the founder's 2026-09-24 enactment to a clean checkout.
 
 The founder runs this himself, on his own fresh branch, reads `git diff`, and edits every
-line in his own words before committing. It refuses to run on a dirty tree, refuses if any
-anchor is missing (so a moved line is never silently skipped), and touches exactly the five
-files named below. It is a draft applier, not an authority: nothing here enacts anything.
+line in his own words before committing. It refuses to run on a tree dirty beyond act 10's
+three files (apply_section22.py, step 0), refuses if any anchor is missing (so a moved line is
+never silently skipped), and touches exactly the six files named below. It is a draft
+applier, not an authority: nothing here enacts anything.
+
+Acts 1 and 2a carry the two addenda answer 30 of 2026-09-14 approved, VERBATIM from their
+`## ` headings: read at run time from `exchange/buildout-sequence-preparation-2026-09-14/`
+beside this package, and refused unless each file's sha256 is the one answer 30's record
+(`exchange/decision-enactment-2026-09-14/public-selections-preview.md`) binds. The only change
+to an approved word is ruling 67's one substitution, disclosed in the R2 lead-in. After each
+addendum comes a dated READ WITH note (his, drafted for him) that changes no approved word.
 
 Rulings it drafts for (exchange/RULINGS_2026-09-24.md): 66, 67 (R1/R2 with the substitution),
-72 (the 6.0 s seed), 77 (lock 1's words), 87 (the five files; the co-keeper's seat).
+72 (the 6.0 s seed), 77 (lock 1's words), 87 (the five files; the co-keeper's seat), 96 (floors
+law 4 for Phase 1: his amendment under floors law 7, appended; law 4's words never rewritten).
 """
 from __future__ import annotations
-import pathlib, subprocess, sys
+import hashlib, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path.cwd()
+HERE = pathlib.Path(__file__).resolve().parent
 def die(msg): print("REFUSED:", msg); sys.exit(2)
 
 st = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
 if st.returncode != 0: die("not inside a git repository (git status failed)")
-if st.stdout.strip(): die("the tree is not clean; start from a fresh branch of origin/main")
+# Step 0 (apply_section22.py, act 10) runs before this and changes exactly these paths; any
+# other difference means the tree is not a fresh origin/main. The records land on main before
+# the branch is cut (README, step 1), so no record file may differ here.
+MAY_DIFFER = {"3_Engineering.md", "evals/check_pins.py", ".github/workflows/ai-code-gates.yml"}
+if {ln[3:] for ln in st.stdout.splitlines()} - MAY_DIFFER:
+    die("the tree differs from origin/main beyond act 10's three files; start from a fresh branch of origin/main")
 
 EDITS = []  # every edit is queued; every anchor is verified before the first byte is written
 def edit(path, old, new, count=1): EDITS.append(("edit", path, old, new, count))
@@ -39,26 +54,45 @@ def run():
             if not t.endswith("\n"): t += "\n"
             p.write_text(t + old, encoding="utf-8"); print("appended:", path)
 
-# ── 1. CAMPAIGN_CONTRACT.md — R1, the buildout addendum (answer 30; rulings 66) ───────────
-R1 = """
+# ── the approved texts (answer 30 of 2026-09-14), verified by the digests its record binds ─
+def approved(name):
+    """Answer 30's addendum `name`, from its `## ` heading to its end, and its sha256; refuses
+    unless the file hashes to the value public-selections-preview.md records for it."""
+    rel = f"exchange/buildout-sequence-preparation-2026-09-14/{name}"
+    psp, src = HERE.parent / "decision-enactment-2026-09-14/public-selections-preview.md", HERE.parent.parent / rel
+    if not (psp.is_file() and src.is_file()): die(f"answer 30's record or {rel} is missing beside this package ({HERE.parent})")
+    bound = re.findall(rf"`{re.escape(rel)}` — SHA-256 `([0-9a-f]{{64}})`", psp.read_text(encoding="utf-8"))
+    if len(bound) != 1: die(f"answer 30's binding for {rel} should occur once in public-selections-preview.md; found {len(bound)}")
+    raw = src.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != bound[0]: die(f"{rel} is not the text answer 30 approved (its sha256 is not {bound[0][:8]}…)")
+    body = raw.decode("utf-8")
+    if body.count("\n## ") != 1: die(f"{rel}: expected exactly one `## ` heading")
+    return body[body.index("\n## ") + 1:], bound[0]
+
+# ── 1. CAMPAIGN_CONTRACT.md — R1, the buildout addendum (answer 30; ruling 66) ──────────────
+CONTRACT_ADDENDUM, C_SHA = approved("contract-addendum.md")
+R1 = f"""
 ## Amendment 2 — the software buildout sequence (2026-09-24)
 
-**Authority:** answer 30 of 2026-09-14 (the exact addendum, approved for enactment) and
-ruling 66 of 2026-09-24 (`exchange/RULINGS_2026-09-24.md`), enacted by the founder's own
-commit. The charter in §C stands verbatim; where this amendment and the clauses above
-differ, this amendment governs; every other clause of this contract stands unchanged.
+*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24): the contract
+addendum answer 30 of 2026-09-14 approved for enactment
+(`exchange/buildout-sequence-preparation-2026-09-14/contract-addendum.md`, sha256
+`{C_SHA[:8]}…`), verbatim from its heading, followed by his READ WITH note.*
 
-> **Software buildout sequence amendment.** The functional software capabilities committed in GROUNDWORK §6, Phases 1–5, may be implemented, integrated and qualified before the comprehensive adversarial examination, using fictional data and specifically authorized development or vendor-sandbox services. This is an exception to the previous requirement that next-phase software build wait for the preceding phase's acceptance. It is not an exception to any real-data, real-person, provider, infrastructure, spend, signing or deployment crossing.
->
-> The pre-examination completion claim is "the agreed functional buildout is complete and ready for the separate comprehensive adversarial examination." It requires a finite capability-to-acceptance map, the applicable ratified floors, current evidence for each claimed integration, the full oracle, independent review and complete operational journeys within the declared scope. A simulator or unqualified adapter is identified as such and cannot earn a vendor-integration claim. No essential in-scope defect is deferred to that examination.
->
-> Actual campus shadow, limited live use and expansion acceptance remain separate, sovereign gates, earned in their committed order. Shadow retains zero sends and joint founder/campus acceptance. Counterpart-specific duration, samples, operating coverage and failure conditions are ratified when a counterpart exists. Perception and the reserved horizon retain their existing conditions. Full program completion still requires every committed phase to be accepted; software completion and the comprehensive examination do not substitute for field evidence.
->
-> Review after completed slices and before phase gates continues. The amendment grants no authority over sealed amendments, safeguard/checker changes reserved by the current ruling, actual refusals, consequential policy conflicts, activation, real-person/data crossings, freeze/stamp, repository settings or the four parked packages. The actual acceptance floors and their lowering protections remain in force except for separately identified founder amendments.
-
-*The one change from the approved text: its title read "candidate for ratification"; it is
-enacted. `CONTRACT_SHA256` is re-seated in this same act (`reseat_pins.py`) and the post-act
-digests are appended to D-078.*
+{CONTRACT_ADDENDUM}
+**READ WITH — the founder's note of 2026-09-24; it changes no approved word.** Later rulings,
+recorded in `exchange/RULINGS_2026-09-24.md`, bear on the addendum above as follows:
+- "Doctrine's §4.8b HOLD remains the founder's alone to lift" is moot: doctrine-min landed as
+  `50e5fd61` (#176), and ruling 89's process has no banner door, so no HOLD can arise; the
+  parked amendment's status is his (his selections of 03:40 and 04:09).
+- "the four parked packages": of the four, P0 landed as `555d21e4` (#177), restraint as
+  `187deac9` (#174) and doctrine-min as `50e5fd61` (#176), and item 1 was handed to the build
+  hand by his 04:09 selection. The ceremony amendment (his 04:09 selection) and the stamp, the
+  evidence landing, the thirteen-file cure and the handoff note (his 03:40 selection) are
+  parked; their status is his.
+- The `fix_plan.md` record it cites, "Buildout sequence and execution — selections recorded
+  2026-09-14", resolves to `exchange/decision-enactment-2026-09-14/public-selections-preview.md`
+  (D1 answer 1, D2 answers 2 and 29, D9 answer 28), landed with the records.
 """
 append("CAMPAIGN_CONTRACT.md", R1)
 
@@ -86,32 +120,66 @@ command above then names the hand, and the file is not thereby a proposal. The l
 founder-authored change is the 2026-09-24 enactment; every later change cites its ruling.*
 """)
 
-R2_AND_RULINGS = """
+STANDING_ADDENDUM, S_SHA = approved("standing-addendum.md")
+# Ruling 67's one substitution, the only change to an approved word (disclosed in the lead-in).
+STRUCK = ("Delegated or unattended landings retain the approving independent `libration-door` "
+          "identity that the maker cannot wear.")
+IN_ITS_PLACE = ("Delegated or unattended landings declare their basis and carry the review of a "
+                "checker that built none of it (ruling 13 of 2026-09-12; ruling 67 of 2026-09-24).")
+if STANDING_ADDENDUM.count(STRUCK) != 1: die("the sentence ruling 67 strikes is not found exactly once in the approved standing addendum")
+STANDING_ADDENDUM = STANDING_ADDENDUM.replace(STRUCK, IN_ITS_PLACE)
+
+R2_AND_RULINGS = f"""
 ---
 
 ## THE RULINGS OF 2026-09-24 — THE BUILD-PHASE AMENDMENTS (enacted by the founder's commit)
 
-Given in session on 2026-09-24 and recorded verbatim, question, options and selection, in
-`exchange/RULINGS_2026-09-24.md` (rulings 63–90, each RULED). The entries below say what
-each changes in THIS file and nothing else; the record is there.
+*Enacted 2026-09-24 by the founder's own commit (ruling 66 of 2026-09-24): R2, the standing
+addendum answer 30 of 2026-09-14 approved for enactment
+(`exchange/buildout-sequence-preparation-2026-09-14/standing-addendum.md`, sha256
+`{S_SHA[:8]}…`), verbatim from its heading except one sentence, which ruling 67 struck and
+replaced with ruling 13's rule; the approved text read
+"{STRUCK[:-1]}".
+His READ WITH note and this file's entries for the rulings of 2026-09-24 follow it.*
 
-**R2 — Standing execution and checker scope (answer 30 of 2026-09-14; enacted with ruling
-67's substitution, disclosed here).** *The accepted functional buildout carries sustained
-ordinary feature/cure implementation and technical milestone progression, subject to its
-recorded boundaries. Ordinary product regression tests that preserve existing acceptance
-rules, thresholds, required-check selection and safeguards may accompany an independently
-reviewed feature or cure under the ordinary merge authority. The reserved checker-change
-exception covers gate/reviewer machinery, acceptance rules or thresholds, required-check
-selection, and anything that weakens or replaces a safeguard. Every sealed-file change
-remains reserved regardless of this classification. Ordinary merges still require the full
-oracle, declared retrievable basis, at least two independent approving checkers and no
-actual refusal. Delegated or unattended landings declare their basis and carry the review
-of a checker that built none of it (ruling 13 of 2026-09-12). The four parked packages and
-all other expressly reserved acts remain excluded.* — The sentence "Delegated or unattended
-landings retain the required independent `libration-door` approval identity" of the
-approved text is struck by ruling 67 and replaced by the sentence in its place; the
-checker-change exception and the two-checker floor in this text are narrowed by 64 and 89
-below for the build phase.
+{STANDING_ADDENDUM}
+**READ WITH — the founder's note of 2026-09-24; it changes no approved word.** Later rulings,
+recorded in `exchange/RULINGS_2026-09-24.md`, bear on the addendum above as follows:
+- "only a commit genuinely authored by the founder enacts an amendment to this file" is
+  amended by ruling 66's second step: after this commit, his selection in session, plus the
+  hand's commit carrying his words verbatim and the session reference, enacts a standing
+  amendment (§AMENDMENT above, as this commit amends it); the covenant, the Card and the five
+  §22 blocks stay his own hand.
+- "at least two independent approving checkers" is narrowed for the build phase by ruling 89
+  to one review by an agent that built none of it, in which only a behaviour or security
+  finding blocks. The founder-reserved checker-change exception is narrowed by ruling 64: an
+  instrument change lands by the hand with one more door charged only with the bypass
+  question, its register entry, a revert path and his digest, while the five §22 blocks, the
+  Card, `1_Vision.md`, the contract's manifest, `evals/check_pins.py`, branch protection and
+  every sealed file stay his (entries 64 and 89 below).
+- "doctrine's §4.8b HOLD is not lifted" is moot: doctrine-min landed as `50e5fd61` (#176),
+  and ruling 89's process has no banner door, so no HOLD can arise; the parked amendment's
+  status is his (his selections of 03:40 and 04:09).
+- "rule 33 cannot supply a missing answer to a consequential question reserved to the founder"
+  stands whole: SR-7 (ruling 88) presumes only a finding that collides with a ruling, after 72
+  hours of silence and only where a revert restores the prior state, nothing reaches a person,
+  no anchor moves and no never-line item is touched; it supplies no answer to a question
+  reserved to him.
+- "all four parked packages remain excluded": of the four, P0 landed as `555d21e4` (#177),
+  restraint as `187deac9` (#174) and doctrine-min as `50e5fd61` (#176), and item 1 was handed
+  to the build hand by his 04:09 selection. The ceremony amendment (his 04:09 selection) and
+  the stamp, the evidence landing, the thirteen-file cure and the handoff note (his 03:40
+  selection) are parked; their status is his.
+- The `fix_plan.md` record it cites, "Buildout sequence and execution — selections recorded
+  2026-09-14", resolves to `exchange/decision-enactment-2026-09-14/public-selections-preview.md`
+  (D2 answers 2 and 29), landed with the records.
+
+## THE 2026-09-24 ENTRIES AGAINST THIS FILE
+
+Given in session on 2026-09-24 and recorded verbatim, question, options and selection, in
+`exchange/RULINGS_2026-09-24.md` (rulings 63–93; each RULED, except 91, which he gave in his
+own words). The entries below say what each changes in THIS file and nothing else; the record
+is there.
 
 **63 · THE SCANNER'S MACHINE EXCEPTION — RULED 2026-09-24; narrows 20.** The repository's
 unmodified person-data scanner, run by machine as part of the oracle, may read every
@@ -162,8 +230,9 @@ a revert path and his digest. Maker ≠ checker by agent is unchanged; the seale
 protection, the freeze and the stamp stay his (20).
 
 **Also RULED that day, recorded there and not repeated here:** 65 (one accountable hand per
-repository at a time), 69–86 and 90 — readings of the floors, the plan, the clocks, the
-words and the offices, not of this file.
+repository at a time), 69–86, 90, 92 and 93 — readings of the floors, the plan, the clocks,
+the words, the offices and the §22 seal, not of this file — and 91, the mind at the top and
+the hands below, which he gave in his own words.
 """
 append("exchange/STANDING_AUTHORITY.md", R2_AND_RULINGS)
 
@@ -214,6 +283,45 @@ edit("1_Vision.md",
 """Declarations: `1_Truth/decisions/2026-07-30-vision-amendment-3.md`.*
 
 *Amended 24 September 2026 — the fourth amendment: the co-keeper's seat named before it is filled, and the day plural hands become permanent fixed to the earlier of a second keeper's acceptance or the first authorization of real reports or real data. A restraint added, nothing loosened. Chosen by the founder in session (answer 36 of 14 September 2026; ruling 87 of 24 September 2026) and enacted by his own hand; declarations: `1_Truth/decisions/2026-09-24-vision-amendment-4.md`.*
+""")
+
+# ── 6. exchange/MERGED_FLOORS_PROPOSAL.md — law 4 for Phase 1 (ruling 96), by his amendment under law 7
+# APPENDED: law 4's words are never rewritten; they read with this amendment. Refused unless law 4
+# and AC-12's "the pinned small box", both of which the amendment reads with, each stand exactly once.
+FLOORS = "exchange/MERGED_FLOORS_PROPOSAL.md"
+LAW4 = """4. Timed/load tests: separate load generator, production-shaped staging,
+   warm-up, preloaded data at scale, three runs with the worst complete run
+   graded (founder-lane law 4; sealed §4 environment pinning)."""
+floors_text = (ROOT / FLOORS).read_text(encoding="utf-8") if (ROOT / FLOORS).is_file() else ""
+for words in (LAW4, "the pinned small box"):
+    if floors_text.count(words) != 1: die(f"{FLOORS}: expected exactly once and found {floors_text.count(words)}×:\n{words[:120]!r}")
+append(FLOORS, """
+## Amendment — 2026-09-24 (floors law 7; ruling 96)
+
+*Recorded by the founder under law 7 above and enacted by his own hand in
+his commit of 2026-09-24 (ruling 96, `exchange/RULINGS_2026-09-24.md`).
+Law 4's words above stand unedited; from this date law 4 reads with this
+amendment and with the words AC-12's merged floor already carries:
+"the pinned small box".*
+
+**Law 4, for Phase 1.** For Phase 1, the timed and load floors — AC-5,
+AC-12's throughput and freshness legs, and AC-15's restore leg — run on
+the pinned small box: one container on the build machine with pinned CPU
+and memory, the pins recorded in every run's record. The separate load
+generator, warm-up, preloaded data at scale and three runs with the worst
+complete run graded are kept as law 4 says.
+
+**Again on staging, before any real use.** The same floors are run again
+on production-shaped staging at Phase 2's exit, before any real use.
+
+**No floor number changes.** Every number in the merged floor table
+stands as ratified (D-058); this amendment changes where Phase 1 measures
+the timed and load floors, not the numbers they must meet.
+
+**Why.** Law 4 put these runs on production-shaped staging, which is
+Gate A's cloud; ruling 85 keeps AWS/ECS in Phase 2 and ruling 81 puts
+Phase 1's sixteen floors first, so as ruled, Phase 1's gate could not be
+met inside Phase 1.
 """)
 
 run()
