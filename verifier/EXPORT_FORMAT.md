@@ -395,6 +395,12 @@ for its own imprint — its algorithm, or bytes that do not equal the digest —
 is refused whatever other `--ca` bundle is tried: "any one of the supplied
 bundles" holds for genuine tokens only. A re-implementation must match: a
 token under any algorithm but sha256 is RED, on whichever path reads it.
+And the composed path trusts the bundles you supply and nothing else: `openssl
+cms -verify` adds its default certificate directory beside `-CAfile` unless
+given `-no-CApath -no-CAstore` (measured on OpenSSL 3.6.3 through
+`SSL_CERT_DIR`: a token chaining to a root there passed), so on a system
+whose directory holds roots the fallback trusted more than your `--ca`. It
+passes both now; `openssl ts -verify` adds nothing of its own.
 
 **2026-09-24, P-2c (door 4504 A2) — a `checkpoint_id` is printed only when it
 is printable one-line text.** No digest covers `checkpoint_id`, and the

@@ -462,15 +462,22 @@ class TheTsaCharterHolds(unittest.TestCase):
         openssl finds it (`SSL_CERT_FILE`, `SSL_CERT_DIR`) made UNREADABLE,
         and then made to trust ONLY a second authority: the pinned
         authority's token verifies on both paths, the second's is refused
-        on both. With no pin at all nothing is consulted (no openssl runs),
-        and an explicit override is LOGGED. RED-first (096edf1d): the pinned
-        token was refused — the system bundle was the anchor."""
+        on both — and so in the stranger's CLI, `--ca` the pin: `cms
+        -verify` adds openssl's default certificate directory beside
+        `-CAfile` unless told not to (the second authority is NAMED apart,
+        or the pin's same-named CA masks that lookup). With no pin at all
+        nothing is consulted (no openssl runs), and an explicit override is
+        LOGGED. RED-first (096edf1d): the pinned token was refused — the
+        system bundle was the anchor — and the second authority's token
+        VERIFIED on the composed path of both tools where the directory
+        trusted it."""
         d = hashlib.sha256(b"a fictional checkpoint digest (P-2c pin)").hexdigest()
         with tempfile.TemporaryDirectory() as pinned, \
                 tempfile.TemporaryDirectory() as other, \
                 tempfile.TemporaryDirectory() as system:
             _generate_local_tsa(pinned)
-            _generate_local_tsa(other)
+            _generate_local_tsa(other, name="Other TSA")
+            pinned_ca = str(Path(pinned) / "ca.crt")
             ours, theirs = Path(system) / "ours.tsr", Path(system) / "theirs.tsr"
             ours.write_bytes(_stamped(pinned, "sha256", d))
             theirs.write_bytes(_stamped(other, "sha256", d))
@@ -494,18 +501,27 @@ class TheTsaCharterHolds(unittest.TestCase):
                     "SSL_CERT_FILE": other_ca, "SSL_CERT_DIR": str(trusting)}}
             pins = {"SPINE_LOCAL_TSA_DIR": {"SPINE_LOCAL_TSA_DIR": pinned},
                     "SPINE_TSA_CA over another dir": {
-                        "SPINE_TSA_CA": str(Path(pinned) / "ca.crt"),
+                        "SPINE_TSA_CA": pinned_ca,
                         "SPINE_LOCAL_TSA_DIR": other}}
+            paths = {"path one": tsa.OPENSSL, "composed": _ess_shim(system)}
             said = {}
             try:
                 for system_is, env in systems.items():
+                    with mock.patch.dict(os.environ, env):
+                        for path, shim in paths.items():
+                            for token in (ours, theirs):
+                                said[(system_is, "the CLI, --ca the pin",
+                                      path, token.stem)] = (
+                                    "ACCEPT" if cli.verify_token(
+                                        shim, token.read_bytes(),
+                                        bytes.fromhex(d), [pinned_ca],
+                                        lambda *_: None) else "REFUSE")
                     for pin_is, pin in pins.items():
                         with mock.patch.dict(os.environ, {**env, **pin}), \
                                 mock.patch.object(tsa, "CA_BUNDLE", None):
                             if "SPINE_TSA_CA" not in pin:
                                 os.environ.pop("SPINE_TSA_CA", None)
-                            for path, shim in (("path one", tsa.OPENSSL),
-                                               ("composed", _ess_shim(system))):
+                            for path, shim in paths.items():
                                 for token in (ours, theirs):
                                     with mock.patch.object(tsa, "OPENSSL",
                                                            shim):
@@ -531,10 +547,11 @@ class TheTsaCharterHolds(unittest.TestCase):
                     ("composed", "ours"): composed,
                     ("composed", "theirs"):
                         "openssl cms -verify: certificate verify error",
-                }[(path, token)]
-                for system_is in systems for pin_is in pins
-                for path in ("path one", "composed")
-                for token in ("ours", "theirs")})
+                }[(path, token)] if pin_is in pins else (
+                    "ACCEPT" if token == "ours" else "REFUSE")
+                for system_is in systems
+                for pin_is in (*pins, "the CLI, --ca the pin")
+                for path in paths for token in ("ours", "theirs")})
 
             # no pin, no override: refused before any openssl runs
             with mock.patch.dict(os.environ), \
