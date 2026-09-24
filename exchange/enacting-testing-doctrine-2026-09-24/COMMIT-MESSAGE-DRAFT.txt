@@ -1,0 +1,10 @@
+the founder's act of 2026-09-24: the testing doctrine's pointer in AGENTS.md and CLAUDE.md (ruling 99)
+
+One paragraph, byte-identical in the mirrored pair, placed after "The constitution binds first.": the testing doctrine
+(exchange/TESTING_DOCTRINE.md) binds every agent — enumerate the failure modes, then the code, then the witness that
+bites; end-to-end tests are the primary verdict and end in a verifiable artifact; an isolated test exists only as the
+named witness of a written failure mode; deletions are checker changes. Given in session on 2026-09-24 in my own words
+(exchange/RULINGS_2026-09-24.md, ruling 99).
+
+Landing-Basis: founder 2026-09-24 · ruling 99 · exchange/RULINGS_2026-09-24.md
+# append the two attribution trailers directly under the Landing-Basis line, no blank line between
