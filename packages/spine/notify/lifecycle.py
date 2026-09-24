@@ -72,6 +72,10 @@ column was write-dead AND read-dead and this write would have been a rider
 on nothing; after it, an audience left `unserved` by the notice that served
 it is a hold an operator is looking at, on a card they are being asked to
 close. That is why the write belongs here — not the vacuous clause.
+**Since 2026-09-24 (D-6) the column has a second reader, and the first that
+ACTS on it:** `complete_protect` below reads it inside the compare-and-swap
+that commits `protect_complete` — the law's row clauses over real rows,
+where the vacuous clause still reads nothing.
 
 **AND THE MEASUREMENT WAS RIGHT BUT THE CLAIM OVERREACHED (F11).** *"No
 trigger … anywhere in 0003–0123"* is too wide: `0047`'s deliberately
@@ -100,6 +104,8 @@ from __future__ import annotations
 import json
 
 from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import (
+    NOTICE_IN_FLIGHT, Aud, Base, CardState, Protect, actions)
 from packages.spine.tenancy import assert_session_tenant
 
 # 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
@@ -154,6 +160,76 @@ _ACTS = {
 #: (`withdrawn`, `rejected`) are deliberately absent — §5.9 B-4: they
 #: terminate the DRAFT, never the audience obligation.
 _SERVES = frozenset({"notice_resolved", "expired"})
+
+#: THE PROTECT-DISCHARGE LAW's row clauses, spelled as the store spells them
+#: and DERIVED from the statespec, never restated (`console/holds.py`'s and
+#: `protect.py`'s rule): what still OWES, and what is still in flight.
+_OWED = Aud.UNSERVED.value
+_IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
+
+
+def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
+    """`guiding → protect_complete` when THE PROTECT-DISCHARGE LAW holds over
+    the card's REAL rows (ARCHITECTURE §5.9, cures FX-1; D-6): a ratified
+    audience exists, NONE is still `unserved` — each was SERVED by a notice's
+    honest end or DISCHARGED by a named human's seal — and no notice is in
+    flight. `cur` rides the caller's transaction, whose session tenant the
+    caller has asserted. Returns whether the card moved. It seals nothing:
+    `protect_complete` is INTERNAL in the statespec, and the serve and
+    discharge seals that ended each obligation are its record.
+
+    **THE ROW CLAUSES RIDE IN THE COMPARE-AND-SWAP, NOT IN A `CardState`.**
+    `route/apply.py::commit_action` evaluates guards on a default-axes
+    fiction, where `obligations_met` is `all()` over nothing. Handed
+    `protect_complete` it refuses outright — the fiction's protect is `none`,
+    never `guiding` — so it cannot complete a card falsely, and neither can
+    it complete one truly. Hydrating the real audiences and notices into it
+    would reshape the engine every action shares for one sealless move; one
+    statement carrying the clauses is smaller, and atomic (`protect.py`'s
+    reason: a check-then-write releases between its two halves, and a notice
+    could go live in the gap). The from-state and the target stay the
+    statespec's: `before` is the CAS's own expectation, `after` its effect.
+
+    **NEVER ON DRAFT DISPOSAL.** A withdrawn or rejected draft ends the
+    DRAFT (§5.9 B-4), so the only callers are the acts that END an
+    obligation: `_end_notice` on `_SERVES`, and — by D-6 —
+    `protect.py::discharge_audience`, which does not call this yet.
+    """
+    # ponytail: the discharge half is unwired (U11d's file ownership left
+    # `protect.py` out). Until `discharge_audience` calls this inside its own
+    # transaction, a card whose LAST obligation ends by discharge rests at
+    # `guiding` with the law met; wire that call (or sweep `guiding` cards
+    # from a worker organ) to close it.
+    act = next(a for a in actions() if a.name == "protect_complete")
+    before = CardState(base=Base.ACTIVE, protect=Protect.GUIDING)
+    after = act.effect(before)
+    # ONE EVALUATOR PER CARD AT A TIME. Two acts ending a card's last two
+    # obligations at once would each read the other's notice as still live
+    # and neither would complete — a strand with the law met. The lock makes
+    # the second wait for the first to commit, then read with a fresh
+    # snapshot; NO KEY UPDATE is the strength the write below takes anyway.
+    cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
+    cur.execute(
+        "UPDATE spine.cards c SET protect = %s "
+        "WHERE c.tenant_id = %s AND c.card_id = %s "
+        "AND c.base = %s AND c.protect = %s "
+        # a RATIFIED audience exists: `all()` over none is the vacuity
+        # itself, and zero audiences end by `no_impact_determination`.
+        "AND EXISTS (SELECT 1 FROM spine.audiences a "
+        "    WHERE a.tenant_id = %s AND a.card_id = c.card_id) "
+        # `obligations_met`: none still owed.
+        "AND NOT EXISTS (SELECT 1 FROM spine.audiences a "
+        "    WHERE a.tenant_id = %s AND a.card_id = c.card_id "
+        "    AND a.status = %s) "
+        # `not live_notice`: nothing in flight.
+        "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+        "    WHERE n.tenant_id = %s AND n.card_id = c.card_id "
+        "    AND n.state = ANY(%s))",
+        (after.protect.value, tenant_id, card_id, before.base.value,
+         before.protect.value, tenant_id, tenant_id, _OWED, tenant_id,
+         _IN_FLIGHT))
+    return cur.rowcount == 1
 
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
@@ -311,6 +387,11 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "  AND n.tenant_id = %s AND n.notice_id = %s "
                     "  AND a.status = 'unserved'",
                     (tenant_id, notice_id))
+                # ── AND THE LAW, the moment an obligation ends (D-6): if
+                # this was the card's last owed audience and nothing else
+                # is in flight, the protect track completes — same
+                # transaction, over the rows this very act just wrote.
+                complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
             payload = {
                 "notice_id": str(notice_id),
                 "actor_ref": actor_ref.strip(),
