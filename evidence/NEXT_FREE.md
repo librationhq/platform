@@ -76,3 +76,5 @@ driver; this one now has both.
 **Spent 2026-09-24 12:44 IST by the same session, appended:** **4469** (maker: U2g the console text boundary — the login route's NUL, `harmed_recipients`, the unruled text fields). **Next free id for a new agent here: 4470.**
 
 **Spent 2026-09-24 13:06 IST by the same session, appended:** **4470** (door: U11e the terminal organ). **Next free id for a new agent here: 4471.**
+
+**Spent 2026-09-24 13:08 IST by the same session, appended:** **4471** (door: U11g the reopen performer and the off-span guard). **Next free id for a new agent here: 4472.**
