@@ -33,11 +33,13 @@ this slice — the webhook RETURNS the reply text and the outbound seam
 carries it at the wire gate. No invented sends.
 """
 import json
+import logging
 import os
 import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -265,6 +267,92 @@ class SmsInbound(unittest.TestCase):
             cur.execute("SELECT count(*) FROM spine.reports WHERE "
                         "reporter_ref = %s", (ref,))
             return cur.fetchone()[0]
+
+    # ── U2e: THE TEXT BOUNDARY (door 4447 advisory 7) ─────────────────────
+    # A NUL or a lone surrogate in either field this route reads
+    # (`from_number`, `body`) answered 500. It is refused at the model, in
+    # U2b's fixed-body shape, before the handler can open a connection.
+
+    def _rows(self):
+        """Every row this webhook can write, counted for this tenant."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT (SELECT count(*) FROM spine.member_contacts "
+                "WHERE tenant_id = %s), (SELECT count(*) FROM "
+                "spine.channel_suppressions WHERE tenant_id = %s), "
+                "(SELECT count(*) FROM spine.reports WHERE tenant_id = %s)",
+                (T1, T1, T1))
+            return cur.fetchone()
+
+    def _refused(self, raw: bytes, mark: str):
+        """The fixed 400; `mark` (a piece of the input) in neither the
+        answer nor any log line; no connection opened; nothing written. A
+        server error is ANSWERED here, not raised, because a 500 is what
+        the provider would read."""
+        from fastapi.testclient import TestClient
+        import packages.spine.api.app as api
+        client = TestClient(api.app, raise_server_exceptions=False)
+        before = self._rows()
+        with mock.patch.object(api, "_conn", wraps=api._conn) as opened, \
+                self.assertLogs(level="DEBUG") as logs:
+            logging.getLogger(__name__).debug("probe")  # assertLogs needs one
+            r = client.post("/webhooks/sms/inbound", content=raw,
+                            headers={"content-type": "application/json"})
+        self.assertEqual(r.status_code, 400, r.text)
+        self.assertNotIn(mark, r.text, "the refusal echoed the input")
+        self.assertNotIn(mark, "\n".join(logs.output),
+                         "a log line echoed the input")
+        self.assertEqual(r.json(), {"detail": "Invalid inbound message."})
+        self.assertFalse(opened.called,
+                         "a refused body opened a database connection")
+        self.assertEqual(self._rows(), before, "a refused body wrote a row")
+
+    def test_a_NUL_is_REFUSED_400_and_a_well_formed_STOP_still_opts_out(self):
+        """A NUL in `body` died at the report INSERT; in `from_number` it
+        died at the consent write. The member is this test's own, so a STOP
+        has a real row to change — and the well-formed STOP after the
+        refusals still writes both halves exactly as before."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+                "channel, endpoint, source, as_of, mirrored_at) VALUES "
+                "(%s,'u2e-member-00','sms','+15550142','sis.contacts',%s,%s)",
+                (T1, NOW - timedelta(hours=1), NOW))
+        for from_number, body, mark in (
+                ("+15550142", "STOP\x00u2e-nul-body", "u2e-nul-body"),
+                ("+15550142\x00", "STOP", "+15550142")):
+            with self.subTest(mark=mark):
+                self._refused(json.dumps({"from_number": from_number,
+                                          "body": body}).encode(), mark)
+        r = self._post("+15550142", "STOP")
+        self.assertEqual(r.json()["disposition"], "consent", r.text)
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT opted_out, source FROM spine.member_contacts WHERE "
+                "tenant_id = %s AND member_ref = 'u2e-member-00' AND "
+                "channel = 'sms' AND superseded_at IS NULL", (T1,))
+            self.assertEqual(cur.fetchall(), [(True, "member_sms_stop")])
+            cur.execute(
+                "SELECT suppressed, source FROM spine.channel_suppressions "
+                "WHERE tenant_id = %s AND channel = 'sms' AND endpoint = %s "
+                "AND superseded_at IS NULL", (T1, "+15550142"))
+            self.assertEqual(cur.fetchall(), [(True, "sms_stop")])
+
+    def test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written(
+            self):
+        """Invalid UTF-8 on the wire (a surrogate's 3-byte form, which JSON
+        decodes with `surrogatepass`) and a `\\ud800` escape both arrive
+        as a lone surrogate. The default refusal tried to echo it, could
+        not encode it, and answered 500."""
+        for raw, mark in (
+                (b'{"from_number":"+15550142",'
+                 b'"body":"STOP\xed\xa0\x80u2e-sur-raw"}', "u2e-sur-raw"),
+                (b'{"from_number":"+15550142",'
+                 b'"body":"STOP\\ud800u2e-sur-esc"}', "u2e-sur-esc"),
+                (b'{"from_number":"+15550142\xed\xb0\x80","body":"STOP"}',
+                 "+15550142")):
+            with self.subTest(mark=mark):
+                self._refused(raw, mark)
 
 
 if __name__ == "__main__":
