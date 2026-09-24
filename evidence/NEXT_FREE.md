@@ -146,3 +146,5 @@ driver; this one now has both.
 **Spent 2026-09-24 19:26 IST by the same session, appended:** **4509** (maker: N1d — a refused beat keeps its counts; a mid-loop refusal hides no earlier anchor; A2's disposition measured on the landed chain; base origin/main). **Next free id for a new agent here: 4510.**
 
 **Spent 2026-09-24 19:29 IST by the same session, appended:** **4510** (door: P-2d 435a85d9, base f143af81). **Next free id for a new agent here: 4511.**
+
+**Spent 2026-09-24 19:31 IST by the same session, appended:** **4511** (maker: W-1b — the console readers' class guard, the stale comments, the old literal; base origin/main). **Next free id for a new agent here: 4512.**
