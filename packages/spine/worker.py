@@ -1133,19 +1133,48 @@ def _unanchored_cards(conn, *, tenant_id: str) -> list[str]:
         return [str(c) for (c,) in cur.fetchall()]
 
 
+class _Partial(Exception):
+    """An organ moved SOME rows and was then refused: `report` is what
+    moved, and the sentence is why the rest did not. `organ` records both
+    (door 4465 A1)."""
+
+    def __init__(self, report: dict, sentence: str):
+        super().__init__(sentence)
+        self.report = report
+
+
 def _seal(conn, *, tenant_id: str, sign) -> dict:
     """Fold, then anchor. Folding always runs; anchoring runs only when a
     TSA signer is configured (`anchor.py`: which authority is trusted is a
-    founder/config choice)."""
-    folded = fold_staging(conn, tenant_id=tenant_id)
-    anchored = 0
-    if sign is not None:
+    founder/config choice).
+
+    **A REFUSAL KEEPS WHAT MOVED** (door 4465 A1). The fold commits before
+    the first sign, and each card's checkpoint commits on its own, so a
+    refusal at card N leaves the fold and cards 1..N-1 in the record. The
+    first cut raised through, and the beat dropped every count: measured,
+    events went 0 to 1 and no beat line ever said `sealed`. Now `_Partial`
+    carries the counts of what committed beside the refusal. The sentence
+    is `sign`'s own when the refusal is a plain `ValueError` (worded here,
+    fixed); otherwise it is the class alone, as at the boot: never
+    openssl's argv (the authority's directory), never a driver's DETAIL.
+    """
+    report = {**fold_staging(conn, tenant_id=tenant_id), "anchored": 0,
+              "anchoring": "on" if sign is not None else "unconfigured"}
+    if sign is None:
+        return report
+    # ponytail: stops at the first refusal. Every refusal measured is the
+    # authority's, and each later card would meet it too (one openssl each);
+    # the rest stay unanchored and `_unanchored_cards` retries them. A
+    # skip-and-continue lands with the first card-shaped refusal.
+    try:
         for card_id in _unanchored_cards(conn, tenant_id=tenant_id):
             checkpoint_card(conn, tenant_id=tenant_id, card_id=card_id,
                             sign=sign)
-            anchored += 1
-    return {**folded, "anchored": anchored,
-            "anchoring": "on" if sign is not None else "unconfigured"}
+            report["anchored"] += 1
+    except Exception as exc:  # noqa: BLE001 — what moved is still reported
+        raise _Partial(report, f"ValueError: {exc}" if type(exc) is ValueError
+                       else type(exc).__name__) from exc
+    return report
 
 
 # ── organ 10: the terminal (D-7) ─────────────────────────────────────────
@@ -1340,14 +1369,19 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
-    if resolved:  # the seal just staged, folded and anchored in this beat
-        _seal(conn, tenant_id=tenant_id, sign=sign)
     out = {"resolved": resolved, "held": held}
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
                   and any(c in ln for c in pending)]
     if unverified:
         out["unverified"] = unverified
+    if resolved:  # the seal just staged, folded and anchored in this beat
+        try:
+            _seal(conn, tenant_id=tenant_id, sign=sign)
+        except Exception as exc:  # noqa: BLE001 — the seals stand, and so
+            # does their count; the chain organ retries what was refused
+            raise _Partial(out, str(exc) if isinstance(exc, _Partial)
+                           else type(exc).__name__) from exc
     return out
 
 
@@ -1392,7 +1426,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     `try`, and a failure lands in `errors` under the organ's own name with
     the exception TYPE and its sentence. The beat continues: a campus whose
     chain stopped folding because one card's model call raised would be a
-    worse machine than one that says so and keeps going.
+    worse machine than one that says so and keeps going. An organ that
+    moved some rows and was then refused (`_Partial`) keeps its report
+    beside its error, because both are true (door 4465 A1).
     """
     now = now or datetime.now(timezone.utc)
     claimant = claimant or f"spine.worker:{os.getpid()}"
@@ -1411,6 +1447,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             return
         try:
             out[name] = fn()
+        except _Partial as exc:  # some moved, then refused: both are true
+            out[name] = exc.report
+            out["errors"][name] = str(exc)
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
             out["errors"][name] = f"{type(exc).__name__}: {exc}"
 

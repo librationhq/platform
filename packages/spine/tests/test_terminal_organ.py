@@ -28,7 +28,11 @@ ways it must not:
     the tampered one; a root no checkpoint over verifies, or none is over,
     holds at `seal` in words (A5);
   * a verdict that names cards LINE BY LINE (A2): each hold carries only
-    its own lines, and a stray row over a sealing card's root is reported.
+    its own lines, and a stray row over a sealing card's root is reported;
+  * the ANCHOR REFUSED AFTER THE SEAL (door 4465 A1's shape in this organ):
+    the card stays `resolved` and COUNTED, the refusal is named in
+    `errors["terminal"]` by its class alone, and the next beat's chain
+    organ anchors what was refused.
 
 Each leg has its own tenant, because a flipped byte is permanent: the store
 is INSERT-only, so the flip is made the one way it can be — the insert-only
@@ -73,6 +77,7 @@ class TheTerminalHolds(unittest.TestCase):
         _generate_local_tsa(tsa)
         sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
         cls.sign = staticmethod(sign)  # a function, never bound to `self`
+        cls.tsa = tsa  # copied, for the leg whose authority loses its key
         with open(pathlib.Path(tsa) / "ca.crt", "rb") as f:
             cls.ca = f.read()
 
@@ -559,6 +564,44 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"],
                          {"resolved": 2, "held": [], "unverified": [own[b]]})
+
+    def test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it(
+            self):
+        """F8 (door 4465 A1's shape in organ 10): the card seals, and the
+        anchor the seal itself needs is refused — its authority lost its
+        key after a good boot. The first cut raised out of the terminal and
+        the beat dropped `resolved: 1` for a card that WAS resolved; a
+        `_seal` that returned instead would have been swallowed here, and
+        one that raised its carrier through would have filed the chain's
+        counts under `terminal`. Now: the terminal's own report, the
+        refusal by its CLASS alone (F6: openssl's argv carries the
+        directory), and the next beat's chain organ anchors what waited."""
+        tenant = "00000000-0000-4000-8000-0000000000eb"
+        conn, _, card = self._gate(tenant, "terminal-anchor-refused")
+        tsa = pathlib.Path(tempfile.mkdtemp(prefix="libration-terminal-"
+                                            "keyloss-")) / "tsa"
+        self.addCleanup(shutil.rmtree, tsa.parent, ignore_errors=True)
+        shutil.copytree(self.tsa, tsa)
+        sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": str(tsa)})
+        worker.beat(conn, tenant_id=tenant, sign=sign)  # both anchored
+        anchored = self._checkpoints(conn, tenant)
+        self.assertEqual(anchored, 2)
+
+        (tsa / "tsa.key").unlink()
+        out = worker.beat(conn, tenant_id=tenant, sign=sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {"terminal": "CalledProcessError"})
+        self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        self.assertEqual(self._checkpoints(conn, tenant), anchored)
+
+        shutil.copy(pathlib.Path(self.tsa) / "tsa.key", tsa)
+        out = worker.beat(conn, tenant_id=tenant, sign=sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["chain"], {"sealed": 0, "quarantined": 0,
+                                        "anchored": 1, "anchoring": "on"})
+        self.assertEqual(self._checkpoints(conn, tenant), anchored + 1)
 
 
 if __name__ == "__main__":
