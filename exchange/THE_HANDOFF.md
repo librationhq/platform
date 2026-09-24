@@ -1224,10 +1224,7 @@ That is the whole reason the door sits where it does.
   retry-quietly.** He ordered the thing to land; he is entitled to know it
   did not, and why, the same day.
 
-#
-
-*Superseded 2026-09-24 by the landing that carries this note (ruling 88, SR-2(ii); the checker-change register's entry 1): the register's subject is the TRACKED tree of the commit under test — `git ls-files` from the repository root, read with the operator's own environment so it is the index `scripts/land.sh` binds — never the working tree's untracked or ignored files. Where this section says the register scans the working tree, read that.*
-## 4.9 Attribution, and what git actually parses
+### 4.9 Attribution, and what git actually parses
 
 Every commit ends with **three** trailers in **one unbroken final paragraph**:
 
@@ -1249,6 +1246,8 @@ this file, `fix_plan.md` and `session/HANDOFF_LOG.md` may not, and a landing tha
 adds the literal address outside `evidence/` and outside that exemption reds the
 gate.
 Use the commit's own sha and let a reader run `git log`.
+
+*Superseded 2026-09-24 by the landing that carries this note (ruling 88, SR-2(ii); the checker-change register's entry 1): the register's subject is now the TRACKED tree of the commit under test — `git ls-files` from the repository root, read with the operator's own environment so it is the index `scripts/land.sh` binds — never the working tree's untracked or ignored files. The exclusions, the `_COMMIT_TRAILER` exemption and everything else in this paragraph stand.*
 
 Codex runs carry Codex's own attribution; keep the shape, change the name — the
 checker reads the session trailer by shape (`<hand>-Session`), not by name. The

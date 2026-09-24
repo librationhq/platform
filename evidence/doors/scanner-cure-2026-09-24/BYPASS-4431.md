@@ -1,3 +1,5 @@
+*Model attribution, added by the orchestrator when this report was copied into the tree: worker 4431 was dispatched with `model: opus` (Claude Opus 5.5 at extra-high effort) under the founder's standing principle of 2026-09-24; the report's own text carries no model line.*
+
 # BYPASS DOOR 4431: scanner cure `3d713137` (the register's subject becomes the tracked tree)
 
 **The question (rulings 64 and 89 of 2026-09-24):** enumerate every check before and after. Does any check weaken, skip, or acquire a bypass?
