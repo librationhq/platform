@@ -120,7 +120,14 @@ and routed after. The fallback selects on the PRESENCE OF THE KEY, not
 on the literal: `manual_route` (§5.2's override) refines to
 `route.resolved` too and seals NO leaf, so an excepted-then-overridden
 card has a newer leafless `route.resolved` standing in front of the
-`route.exception` that holds its leaf.
+`route.exception` that holds its leaf. A ratification ROW, not a
+ratification LEAF, is what stops the fallback (item 1's door, advisory
+A2, 2026-09-24): a newest ratification that names no leaf is REFUSED,
+never skipped — skipping it would hand the class to the machine's leaf,
+or to an older ratification it superseded. And `"machine"` is READ OFF
+THE SEAL (advisory A5): the routing seal that supplied the leaf names
+the `ai_runs` row that chose it, and a routed leaf whose seal names no
+run is refused, because then nothing on the record says who chose it.
 
 **AND A CARD WITH NEITHER IS STILL REFUSED — his ruling, same day.**
 A card routed BEFORE the leaf was sealed carries the leaf only in
@@ -187,9 +194,10 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     with its own sentence: a blank name or evidence; a card not at
     `('active', 'work_done')`; a reason code outside the six rows; ~~no
     ratified leaf~~ — AMENDED for F-010 (A) — no leaf AT ALL, neither
-    ratified nor routed, or a leaf the map has no row for (`unknown`); a
-    weakening with no override reason, or an override reason where the
-    map's class is already the floor.
+    ratified nor routed, a newest ratification that names no leaf, a
+    routed leaf whose seal names no run, or a leaf the map has no row for
+    (`unknown`); a weakening with no override reason, or an override
+    reason where the map's class is already the floor.
     """
     if not has_visible_character(actor_ref):
         raise ValueError(
@@ -255,8 +263,13 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             # time, no `created_at` comparison and no "newest of both"
             # can put a machine's leaf over a human's: the human's read
             # runs first and returns, or it found nothing at all.
+            # ~~`found is None or not found[0]`~~ — **"came back empty"
+            # means NO ROW** (item 1's door, A2): the old test let a
+            # ratification whose leaf is null or empty fall through to the
+            # machine's leaf, so "always wins" held only for the rows
+            # `ratify` happens to write. A leafless one is refused below.
             leaf_source = "ratified"
-            if found is None or not found[0]:
+            if found is None:
                 # **ON THE KEY, NOT ON THE LITERAL.** `manual_route`
                 # (§5.2's override) refines to `route.resolved` — the
                 # same word `routing_success` seals — and seals no leaf,
@@ -269,14 +282,40 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                 # sealed with a JSON null is not a leaf either, and the
                 # two spellings disagree on exactly that row.
                 cur.execute(
-                    "SELECT payload->>'issue_class' FROM spine.event_staging "
+                    "SELECT payload->>'issue_class', "
+                    "payload->>'issue_class_run' FROM spine.event_staging "
                     "WHERE tenant_id = %s AND card_id = %s "
                     "AND literal = ANY(%s) "
                     "AND payload->>'issue_class' IS NOT NULL "
                     "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
                     (tenant_id, card_id, list(ROUTING_LITERALS)))
                 found = cur.fetchone()
+                # **`"machine"` IS READ OFF THE SEAL, NEVER INFERRED FROM
+                # THE MISSING RATIFICATION** (item 1's door, A5). A routed
+                # leaf is the machine's only when its seal names the
+                # `ai_runs` row that chose it. `route_card` seals a null
+                # run for a leaf a named human ratified (`worker.py::
+                # _route_ratified`), and that ratification answers the read
+                # above — so a null run HERE names nobody, and is refused.
+                if found is not None and not found[1]:
+                    raise ValueError(
+                        "this card carries no ratification, and its newest "
+                        f"routing seal names the leaf {found[0]!r} but no "
+                        "`ai_runs` row that chose it — so nothing on its "
+                        "record says who chose this class. F-010 (A) lets a "
+                        "routed leaf stand only as the MACHINE's, recorded "
+                        "as such, and this act reads that off the seal's "
+                        "run, never off a missing ratification")
                 leaf_source = "machine"
+            elif not found[0]:
+                raise ValueError(
+                    "this card's newest ratification names no issue class, "
+                    "and a ratification always wins (F-010 (A)): a leafless "
+                    "one is refused, never skipped — skipping it would hand "
+                    "the class to the machine's routed leaf, or to an older "
+                    "ratification the newest one superseded. `ratify` "
+                    "refuses an issue class with no visible character, so "
+                    "no ratification it seals today looks like this")
             if found is None or not found[0]:
                 raise ValueError(
                     "this card carries neither a ratified issue class nor a "
@@ -312,13 +351,15 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                 "class": FLOOR_CLASS,
                 "leaf": leaf,
                 # **WHO CHOSE THE CLASS, IN THE RECORD — the second half
-                # of F-010 (A).** The founder's weight was never on
-                # withholding the end of the loop until a second human
-                # repeats the machine; it was on the record being honest
-                # about who chose. `"machine"` here means no human ever
-                # named this card's issue class: the leaf is U2's, routed
-                # on, and `route.resolved` names the `ai_runs` row that
-                # produced it.
+                # of F-010 (A), selected by the founder; the reasoning is
+                # the recommendation's** (`FORKS.md`, F-010: its
+                # Recommendation, then its Ruling): the record honest about
+                # who chose, rather than the end of the loop withheld until
+                # a second human repeats the machine. `"machine"` here
+                # means no ratification is on the card's chain and the
+                # routing seal that supplied the leaf names the `ai_runs`
+                # row that chose it — read off that seal above, never
+                # inferred.
                 "leaf_source": leaf_source,
                 "reason_code": reason_code,
                 # AS TYPED — `triage/ratify.py`'s law: refuse or accept,
