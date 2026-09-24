@@ -301,6 +301,8 @@ the name off your signed cookie.
 
 No send worker runs and no route drives one. Drive it by hand:
 
+> *Dated note, 2026-09-24 (N2b, ruling 71): every seam now declares `wire`. Add `wire = "fake"` inside the `class Wire:` below before running this block, or `run_send` refuses the seam by name; a refused notice is left `dispatching` with its rows `queued`, and `resume_send` drives them. The block itself is kept as measured.*
+
 ```bash
 python3 - <<'PY'
 import json, os, psycopg
@@ -351,6 +353,8 @@ The guidance was wrong and it harmed people. A named human says so, and the
 correction is sealed into the chain; the apology is then bound to exactly
 the people that human named — and it is the one class of message that will
 **not** ride past a member's STOP.
+
+> *Dated note, 2026-09-24 (N2b, ruling 71): every seam now declares `wire`. Add `wire = "fake"` inside the `class Wire:` below before running this block, or `run_send` refuses the seam by name; a refused notice is left `dispatching` with its rows `queued`, and `resume_send` drives them. The block itself is kept as measured.*
 
 ```bash
 python3 - <<'PY'
@@ -523,6 +527,8 @@ your reason and the time.
 
 **Now prove the switch is real:**
 
+> *Dated note, 2026-09-24 (N2b, ruling 71): every seam now declares `wire`. Add `wire = "fake"` inside the `class Wire:` below before running this block, or `run_send` refuses the seam by name; a refused notice is left `dispatching` with its rows `queued`, and `resume_send` drives them. The block itself is kept as measured.*
+
 ```bash
 python3 - <<'PY'
 import os, psycopg
@@ -587,6 +593,8 @@ refusal the ledger showed before anything was sealed. So anchor it first.
 A sandbox has no production TSA, so mint a local one — this is
 `test_full_loop_rehearsal.py::_generate_local_tsa`, verbatim, and the CA it
 writes is what you pin as the skeptic:
+
+> *Dated note, 2026-09-24 (door 4460 A2): this recipe issues one-day certificates. A sitting, an export verification or a standing worker that crosses 24 hours then fails every anchor under this authority (`verify_export`'s timestamp layer). For anything longer than a day, mint the authority with `-days 30`; the recipe below is kept as measured.*
 
 ```bash
 mkdir -p /tmp/rehearsal-tsa && cd /tmp/rehearsal-tsa
