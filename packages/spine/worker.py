@@ -252,10 +252,10 @@ from functools import partial
 
 import psycopg
 
-from packages.spine.console.holds import read_holds
 from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import sweep_stale
 from packages.spine.paging import sweep_pages
+from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
@@ -264,12 +264,10 @@ from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import (_action, _actor, _card_is_elevated,
-                                        commit_action, route_card)
+from packages.spine.route.apply import (ActionRefused, _actor,
+                                        _card_is_elevated, commit_action,
+                                        route_card)
 from packages.spine.route.resolve import Assignment
-from packages.spine.statespec.model import (Aud, Base, CardState, Notice,
-                                            NoticeObj, Overlay, Protect,
-                                            Resolve)
 from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
                                          local_tsa_signer, make_query,
                                          verify_reply, verify_token)
@@ -755,6 +753,15 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
     it with a new act. DECIDE and DRIVE are separate powers (C3-2), and a
     machine that DRIVES an apology no human finished authorizing is the
     worst shape either power can take.
+
+    **AND IT READS THE CARD (R-1, door 4482 A5).** An ordinary notice is
+    armed only while its card is on the live span — never on the proof wait
+    or a §5.9 terminal (`compose.py`'s `OFF_SPAN`, the set `record_approval`
+    refuses by). `record_approval` was the only wall; this is the rail's
+    own, for a second writer of `approved` or of the base.
+    ponytail: `OFF_SPAN`, not the model's `active | reopened_for_correction`
+    — the suite arms notices on `triaged` fixture cards (door 4471 W1's
+    ceiling); take the model's set when the fixtures route their cards.
     """
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -764,14 +771,18 @@ def _arm_approved(conn, *, tenant_id: str) -> int:
             "SELECT n.tenant_id, 'notice.dispatch', "
             "       jsonb_build_object('notice_id', n.notice_id::text) "
             "FROM spine.notices n "
-            "WHERE n.tenant_id = %s AND n.state = 'approved' "
+            "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
+            "  AND c.card_id = n.card_id "
+            "WHERE n.tenant_id = %s AND c.tenant_id = %s "
+            "  AND n.state = 'approved' "
             "  AND NOT n.harm_correction "
+            "  AND c.base <> ALL(%s) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.outbox o "
             "                  WHERE o.tenant_id = n.tenant_id "
             "                    AND o.side_effect_type = 'notice.dispatch' "
             "                    AND o.payload_ref->>'notice_id' = "
             "                        n.notice_id::text)",
-            (tenant_id,))
+            (tenant_id, tenant_id, sorted(OFF_SPAN)))
         return cur.rowcount
 
 
@@ -1178,27 +1189,6 @@ def _seal(conn, *, tenant_id: str, sign) -> dict:
 
 
 # ── organ 10: the terminal (D-7) ─────────────────────────────────────────
-def _real_state(conn, *, tenant_id: str, card_id: str) -> CardState:
-    """The card's tuple from ITS ROWS, the card row locked FOR UPDATE first:
-    the axes `commit_action`'s default-axes fiction cannot see (its ⚠
-    paragraph), so the statespec's own guard is asked about the real card.
-    `terminals_unblocked`'s four clauses are `console/holds.py`'s read,
-    reused; the stale axis is the column OR an open task."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT base, resolve, protect, stale_pending FROM "
-                    "spine.cards WHERE tenant_id = %s AND card_id = %s "
-                    "FOR UPDATE", (tenant_id, card_id))
-        base, resolve, protect, stale = cur.fetchone()
-    holds = read_holds(conn, tenant_id=tenant_id, card_id=card_id)
-    return CardState(
-        base=Base(base), resolve=Resolve(resolve), protect=Protect(protect),
-        overlay=Overlay(holds.overlay),
-        audiences=tuple(Aud(a.status) for a in holds.unserved),
-        notices=tuple(NoticeObj(Notice(n.state), n.audience_idx)
-                      for n in holds.in_flight),
-        stale_pending=stale or bool(holds.open_tasks))
-
-
 class _Unsealable(Exception):
     """No checkpoint the seal may name: the card holds at `seal`, and the
     reason is this sentence, said in words (door 4481 A5)."""
@@ -1260,12 +1250,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     (§5.9: a terminal that cannot finalize holds visibly) and retried next
     beat — never skipped, never sealed on a verdict that was not GREEN.
 
-    `resolve_pending_proof` is written HERE, not through `commit_action`:
+    ~~`resolve_pending_proof` is written HERE, not through `commit_action`:
     its guard reads protect, and the engine's fiction reads protect `none`
     and refuses it outright — the same wall D-6's `complete_protect`
     (U11d) meets. The guard is still the statespec's, asked of the real
     rows under the card's lock, and the write is a CAS on the base it
-    read. `seal_proof` rides the engine, after the same real guard.
+    read. `seal_proof` rides the engine, after the same real guard.~~
+    **R-1 (2026-09-24, door 4471 A3): both moves ride the engine, which
+    reads the real card under its lock.** `resolve_pending_proof` moves
+    `(active, verified_resolved, protect_complete)` and nothing else — the
+    expectations and the guard, asked of the card as read — and seals
+    nothing (INTERNAL); `seal_proof` names its checkpoint only once its
+    guard has passed. Either refusal holds the card at `guard`.
 
     ONE export per beat: it carries the tenant's whole chain, so one GREEN
     verdict proves every pending card, and one refusal holds them all.
@@ -1311,18 +1307,15 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     held, pending = [], []
     for card_id, base in rows:
         if base == "active":
-            act = _action("resolve_pending_proof")
-            with conn.transaction():
-                state = _real_state(conn, tenant_id=tenant_id, card_id=card_id)
-                if not act.guard(state):
-                    held.append({"card_id": card_id, "layer": "guard",
-                                 "detail": act.name})
-                    continue
-                with conn.cursor() as cur:
-                    cur.execute("UPDATE spine.cards SET base = %s WHERE "
-                                "tenant_id = %s AND card_id = %s AND base = %s",
-                                (act.effect(state).base.value, tenant_id,
-                                 card_id, base))
+            try:
+                commit_action(conn, tenant_id, card_id,
+                              "resolve_pending_proof", None,
+                              expect_base="active",
+                              expect_resolve="verified_resolved")
+            except ActionRefused:
+                held.append({"card_id": card_id, "layer": "guard",
+                             "detail": "resolve_pending_proof"})
+                continue
         pending.append(card_id)
     if not pending:
         return {"resolved": 0, "held": held}
@@ -1347,22 +1340,22 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                              [first, *(ln for ln in lines if card_id in ln)])})
             continue
         try:
-            with conn.transaction():
-                if not _action("seal_proof").guard(
-                        _real_state(conn, tenant_id=tenant_id,
-                                    card_id=card_id)):
-                    held.append({"card_id": card_id, "layer": "guard",
-                                 "detail": "seal_proof"})
-                    continue
-                commit_action(conn, tenant_id, card_id, "seal_proof",
-                              {"checkpoint_id": _checkpoint_over(
+            # the checkpoint is named only for a card the guard admits
+            # (a payload function runs after it): a held card holds at
+            # `guard`, never at `seal`.
+            commit_action(conn, tenant_id, card_id, "seal_proof",
+                          lambda _card: {
+                              "checkpoint_id": _checkpoint_over(
                                   conn, tenant_id=tenant_id, card_id=card_id,
                                   trusted_ca_pem=trusted_ca_pem),
-                               "export_sha256": export_sha256,
-                               **_actor("worker.terminal")},
-                              expect_base="resolved_pending_proof",
-                              expect_resolve="verified_resolved")
+                              "export_sha256": export_sha256,
+                              **_actor("worker.terminal")},
+                          expect_base="resolved_pending_proof",
+                          expect_resolve="verified_resolved")
             resolved += 1
+        except ActionRefused:
+            held.append({"card_id": card_id, "layer": "guard",
+                         "detail": "seal_proof"})
         except _Unsealable as exc:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": str(exc)})

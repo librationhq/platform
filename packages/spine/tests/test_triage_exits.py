@@ -567,6 +567,11 @@ class TriageExits(unittest.TestCase):
         def racer(actor, urgency, safety_adjacent):
             conn = psycopg.connect(db_util.DSN, autocommit=True)
             try:
+                # R-1: the engine reads the card whole and asserts the
+                # session's tenant first (tenancy.py) — the context every
+                # production connection seats (`console_api._conn`).
+                conn.execute("SELECT set_config('app.tenant_id', %s, false)",
+                             (TENANT,))
                 barrier.wait(timeout=30)
                 ratify(conn, tenant_id=TENANT, card_id=card,
                        issue_class="access.egress_blocked",

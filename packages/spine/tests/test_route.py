@@ -691,6 +691,49 @@ class RouteSealAndStateTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             _guard_and_effect("routing_success", "received")
 
+    def test_the_ENGINE_refuses_WHOLE_an_effect_it_cannot_write(self):
+        """R-1 (door 4471 A3), failure mode E4, written before the engine
+        was widened. The engine writes the card's scalar axes and appends
+        owed slots; an effect that moves the escalation axis (its waiting
+        task is `escalation.py`'s) or an existing slot's status (0003's
+        `discharge_is_sealed` needs a reason and a name) cannot be written
+        here, and half of it would be a seal with no move. RED on the base:
+        the default-axes fiction admitted `stale_escalate`, wrote the
+        fiction's `none` over the card's real resolve and protect, staged
+        `report.stale_escalated`, and never raised the axis it names."""
+        from packages.spine.route.apply import commit_action
+        card = self._triaged_card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'active', "
+                        "resolve = 'owner_assigned', protect = 'guiding' "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s, %s, 0)", (T1, card))
+
+        def world():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT c.base, c.resolve, c.protect, "
+                            "c.stale_pending, a.status FROM spine.cards c "
+                            "JOIN spine.audiences a ON a.tenant_id = "
+                            "c.tenant_id AND a.card_id = c.card_id "
+                            "WHERE c.tenant_id = %s AND c.card_id = %s",
+                            (T1, card))
+                return cur.fetchone(), self._events(card)
+
+        before = world()
+        self.assertEqual(before, (("active", "owner_assigned", "guiding",
+                                   False, "unserved"), []))
+        for action in ("stale_escalate", "discharge_audience_0"):
+            with self.subTest(action=action):
+                with self.assertRaises(ValueError):
+                    commit_action(self.conn, T1, card, action,
+                                  {"_actor": {"type": "system_job",
+                                              "ref": "r1.witness"}},
+                                  expect_base="active")
+                self.assertEqual(world(), before,
+                                 f"{action} was half-applied: the card or "
+                                 "its seals moved without the axis it names")
+
     def test_a_human_OVERRIDE_records_its_reason_and_a_named_actor(self):
         card = self._triaged_card()
         route_card(self.conn, tenant_id=T1, card_id=card,

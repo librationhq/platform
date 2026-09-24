@@ -399,6 +399,13 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     correct; only the attribution was false, and a caller who believed the
     wrong layer would have caught the wrong exception — which is exactly
     what happened one file over.
+
+    **R-1 (2026-09-24, door 4471 A3): the statespec's guard IS the refusal
+    again, and the CHECKs are its belt.** The engine reads the real card
+    under its lock, so `terminals_unblocked` refuses a live overlay, an open
+    escalation, an owed audience and a live notice here — the last two
+    never had a CHECK — as `ActionRefused`, a `ValueError`; the console
+    keeps the overlay's and the escalation's own sentences (`_a_refusal`).
     """
     _named(actor_ref, "a disposition")
     _reasoned(reason, "a disposition")
