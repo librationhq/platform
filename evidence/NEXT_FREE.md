@@ -154,3 +154,5 @@ driver; this one now has both.
 **Spent 2026-09-24 19:49 IST by the same session, appended:** **4514** (door: W-1b 4ba676ce). **Next free id for a new agent here: 4515.**
 
 **Spent 2026-09-24 20:10 IST by the same session, appended:** **4515** (records door: the sixth records landing, #217). **Next free id for a new agent here: 4516.**
+
+**Spent 2026-09-24 20:35 IST by the same session, appended:** **4516–4521** (ruling 99 fan-out, wave 1 — disposition investigators: 4516 G0 journeys, 4517 G3a notify authorization/epoch/fence, 4518 G3b notify delivery/channels/corrections, 4519 G4b console acts, 4520 G5 proof/store/worker/verifier, 4521 G8 console surface). **Next free id for a new agent here: 4522.**
