@@ -29,7 +29,10 @@ WITHOUT any network:
     authority's `ca.crt`), never the system bundle; an override is logged
     (P-2c, door 4501 A3). The two captures chain to the PUBLIC
     authorities' roots, so the legs reading them override the pin with the
-    system bundle, by name, as the chartered act does with `--ca`.
+    system bundle, by name, as the chartered act does with `--ca`;
+  · the chartered act itself resolves that anchor BEFORE any egress: with
+    no pin, or a pin that is no readable file, it sends nothing and writes
+    nothing (P-2d, door 4506 A1).
 No test here performs egress; the captures are the fixtures. If the
 captures are missing this module FAILS loudly — the chartered act is
 part of the record, and a record that vanished should never look green.
@@ -37,6 +40,7 @@ part of the record, and a record that vanished should never look green.
 import hashlib
 import importlib.util
 import os
+import runpy
 import shlex
 import subprocess
 import sys
@@ -358,8 +362,12 @@ class TheTsaCharterHolds(unittest.TestCase):
         containment (c1, c2, c4) or an every-row read (c11). Each token
         below is read by every reader: `tsa.verify` (path one; the composed
         path, forced), the CLI's `verify_token` (the same two, and a CA
-        LOOP whose first bundle is forced composed), the in-tree verifier
-        and `store/anchor`. The two sha256-over-D controls verify
+        LOOP whose first bundle is forced composed, and a path-one loop
+        `--ca CA --ca COPY` whose transcript after a refusal of the token's
+        OWN imprint shows exactly ONE CA consulted (P-2d, door 4506 A2: a
+        `continue` there read every later CA, the verdict unchanged, the
+        `--explain` transcript not)), the in-tree verifier and
+        `store/anchor`. The two sha256-over-D controls verify
         everywhere, or this measures nothing. RED-first (096edf1d): sha3-256
         and sha512-256 VERIFIED on path one on every reader, and the CLI's
         loop ACCEPTED them on its second bundle after the composed refusal."""
@@ -412,6 +420,7 @@ class TheTsaCharterHolds(unittest.TestCase):
                         by_tsa(tsa.OPENSSL), by_tsa(forced),
                         by_cli(tsa.OPENSSL, [ca]), by_cli(forced, [ca]),
                         by_cli(forced_one, [copy, ca]),
+                        by_cli(tsa.OPENSSL, [ca, copy]),
                         in_tree._token_refusal(reply, d, Path(ca).read_bytes())
                         or "VERIFIED",
                         anchor.token_refusal(reply, d, ca) or "VERIFIED")
@@ -423,6 +432,7 @@ class TheTsaCharterHolds(unittest.TestCase):
               "path; CA <CA>)",
               "ACCEPT | token: cms-verify + imprint-bytes OK (the ESS wrinkle "
               "path; CA <COPY>)",
+              "ACCEPT | token: ts-verify OK (CA <CA>)",
               "VERIFIED", "VERIFIED")
         algorithm = ("ts-verify: imprint algorithm not sha256",
                      "imprint-check: imprint algorithm not sha256",
@@ -431,6 +441,9 @@ class TheTsaCharterHolds(unittest.TestCase):
                      "REFUSE | token: cms chain OK but imprint algorithm not "
                      "sha256",
                      "REFUSE | token: cms chain OK but imprint algorithm not "
+                     "sha256",
+                     # ONE line: the token's own imprint refused, COPY unread
+                     "REFUSE | token: ts-verify OK but imprint algorithm not "
                      "sha256",
                      "imprint algorithm not sha256",
                      "imprint algorithm not sha256")
@@ -442,6 +455,11 @@ class TheTsaCharterHolds(unittest.TestCase):
                    "the digest",
                    "REFUSE | token: cms chain OK but imprint does not equal "
                    "the digest",
+                   # openssl's own imprint mismatch is not classed as the
+                   # token's content, so path one moves on (named, P-2d)
+                   "REFUSE | token: ts-verify failed vs <CA> (not the known "
+                   "ESS wrinkle) / token: ts-verify failed vs <COPY> (not the "
+                   "known ESS wrinkle)",
                    "ts-verify failed", "ts-verify failed")
         self.maxDiff = None  # a RED shows the whole table, every reader
         self.assertEqual(said, {
@@ -575,6 +593,64 @@ class TheTsaCharterHolds(unittest.TestCase):
             self.assertEqual(len(logged.records), 2)
             self.assertIn(f"CA OVERRIDE — verifying against {other_ca}",
                           logged.output[0])
+
+    def test_the_chartered_ACT_resolves_its_anchor_BEFORE_any_egress(self):
+        """P-2d (door 4506 A1): run with no `--ca` and no pin, the act made
+        its query, POSTed it to DigiCert, wrote `digicert.tsr`, and only
+        then refused (`anchor: no pinned CA`). Run here as `python3 tsa.py`
+        runs it, in-process, with `urlopen` replaced by a recorder that sends
+        nothing: with no pin, or a pin or `--ca` that is no readable file,
+        the act exits with the anchor refusal before any request and before
+        `outdir` exists; a readable pin reaches the recorder, or this
+        measures nothing. RED-first (f143af81): every leg hit DigiCert and
+        created `outdir`."""
+        hits = []
+
+        def recorder(req, *_, **__):
+            hits.append(req.full_url)
+            raise OSError("the witness sends nothing")
+
+        with tempfile.TemporaryDirectory() as td:
+            target, pin = Path(td) / "record.md", Path(td) / "pin.crt"
+            target.write_text("a fictional record\n")
+            pin.write_text("readable; the recorder stops the act first\n")
+            (Path(td) / "no-ca").mkdir()
+            legs = {"no pin, no --ca": ({}, []),
+                    "SPINE_LOCAL_TSA_DIR without ca.crt": (
+                        {"SPINE_LOCAL_TSA_DIR": str(Path(td) / "no-ca")}, []),
+                    "--ca a directory": ({}, ["--ca", td]),
+                    "a readable pin (control)": (
+                        {"SPINE_TSA_CA": str(pin)}, [])}
+            said = {}
+            for leg, (env, extra) in legs.items():
+                hits.clear()
+                outdir = Path(td) / f"out-{len(said)}"
+                argv = ["tsa.py", str(target), str(outdir), *extra]
+                with mock.patch.dict(os.environ, env), \
+                        mock.patch("urllib.request.urlopen", recorder), \
+                        mock.patch.object(sys, "argv", argv):
+                    for k in {"SPINE_TSA_CA", "SPINE_LOCAL_TSA_DIR"} - {*env}:
+                        os.environ.pop(k, None)
+                    try:
+                        runpy.run_path(tsa.__file__, run_name="__main__")
+                        out = "ran to the end"
+                    except SystemExit as e:
+                        out = f"exit: {e.code}"
+                    except OSError as e:
+                        out = str(e)
+                said[leg] = (out.replace(td, "<td>"), [*hits], outdir.exists())
+        self.maxDiff = None
+        self.assertEqual(said, {
+            "no pin, no --ca": (
+                "exit: anchor: no pinned CA: set SPINE_TSA_CA or "
+                "SPINE_LOCAL_TSA_DIR, or override with --ca", [], False),
+            "SPINE_LOCAL_TSA_DIR without ca.crt": (
+                "exit: anchor: CA <td>/no-ca/ca.crt is not a readable file",
+                [], False),
+            "--ca a directory": (
+                "exit: anchor: CA <td> is not a readable file", [], False),
+            "a readable pin (control)": (
+                "the witness sends nothing", [tsa.AUTHORITIES[0][1]], True)})
 
 
 if __name__ == "__main__":

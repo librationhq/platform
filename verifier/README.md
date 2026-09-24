@@ -10,6 +10,9 @@ The file itself is specified field-by-field, from the reader's side, in
 ## What you need
 - python3 (3.10+, standard library only)
 - openssl (the ordinary CLI; 3.x)
+  — checked first: any other (LibreSSL, as stock macOS ships; OpenSSL
+  1.1.1) is one `UNUSABLE:` line naming the version found, exit 2, and
+  `--openssl PATH` names a 3.x binary.
 - a CA bundle you trust for the timestamp authorities (e.g. your OS's
   bundle, or the authority's published roots). **Never** use a CA file
   that came with the export.
