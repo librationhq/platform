@@ -43,7 +43,7 @@ export function ReportPage() {
           content_text: text,
         }),
       })
-      if (!r.ok) throw new Error(await r.text())
+      if (!r.ok) throw new Error(r.statusText)
       setResult(await r.json())
       setState('done')
     } catch {

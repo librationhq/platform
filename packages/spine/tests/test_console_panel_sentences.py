@@ -80,7 +80,7 @@
 #     `esc:401` carries BOTH chunks, so tooth 1 holds the half tooth 4 cannot
 #     see; the arm was left un-folded and the instance named instead, which
 #     is the sheet's own §5.2 choice.
-#   * the same shape, one level over: a `new Error(body?.detail || …)`
+#   * the same shape, one level over: a `new Error(detail || …)`
 #     FALLBACK is invisible to the Error arm, because what follows `Error(`
 #     is an identifier and not a quote. **This was already true on the A43
 #     bound and nobody had said so** — three of its own rows sat in it.

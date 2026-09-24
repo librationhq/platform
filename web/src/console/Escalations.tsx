@@ -183,8 +183,9 @@ function ResolveAct(
         // a 409 telling this operator that a colleague already walked it is
         // the most useful thing this surface can say, and narrowing it to
         // "refused" would throw that away.
-        // The FALLBACK only — reached when a response carries no `detail` at
-        // all. A43 §2.4 ruled the family as ONE CLASS and this instance owed
+        // The FALLBACK only — reached when a response carries no string
+        // `detail`: none at all, or a validation 422's LIST (the typeof line
+        // above). A43 §2.4 ruled the family as ONE CLASS and this instance owed
         // only its cite.
         // A44 close:fallback · A44-RAT 2026-08-16
         throw new Error(detail || `the close was refused (${r.status})`)
