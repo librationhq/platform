@@ -19,6 +19,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -715,6 +716,62 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertEqual(whens["forged"], whens["genuine"], "the BUNDLE chose "
                          "the time: a line in the reply's UNSIGNED status was "
                          "reported as the card's genTime")
+
+    def test_y_an_openssl_NOT_3x_is_UNUSABLE_and_SAYS_so_before_reading_anything(
+            self):
+        """P-2d (door 4506 A4): on LibreSSL (stock macOS's `openssl`) path
+        one refuses genuine tokens and the composed path dies on
+        `-no-CAstore`, and the stranger read `RED [timestamp]` — the bundle
+        blamed for their openssl. The tool now asks `openssl version` once,
+        honouring `--openssl`, and anything but OpenSSL 3.x is ONE
+        `UNUSABLE:` line naming what it found, exit 2, nothing verified.
+        Each stub below answers `version` as named and IS the real openssl
+        for every other call, so without the check each would read GREEN;
+        its call log shows `version` was all it was asked. RED-first
+        (f143af81): every stub read GREEN, and a missing `--openssl` was a
+        traceback."""
+        def stub(name, says):
+            path = os.path.join(self.workdir, f"openssl-{name}")
+            with open(path, "w") as f:
+                f.write(f'#!/bin/sh\necho "$1" >> {shlex.quote(path)}.calls\n'
+                        f'if [ "$1" = version ]; then printf \'%s\\n\' '
+                        f'{shlex.quote(says)}; exit 0; fi\n'
+                        f'exec {shutil.which("openssl")} "$@"\n')
+            os.chmod(path, 0o755)
+            return path
+
+        legs = {"LibreSSL 3.3.6": stub("libre", "LibreSSL 3.3.6"),
+                "OpenSSL 1.1.1w": stub("111", "OpenSSL 1.1.1w  11 Sep 2023"),
+                "a banner first, not printable": stub(
+                    "banner", "\x1b[2Kjunk\nOpenSSL 3.6.3"),
+                "echo": shutil.which("echo"),
+                "no such file": os.path.join(self.workdir, "no-such-openssl"),
+                "OpenSSL 3.6.3 (proceeds)": stub("363", "OpenSSL 3.6.3")}
+        said = {}
+        for leg, openssl in legs.items():
+            r = subprocess.run(
+                [sys.executable, VERIFIER, self.bundle, "--ca", self.ca_path,
+                 "--openssl", openssl], capture_output=True, text=True,
+                timeout=120)
+            calls = (pathlib.Path(openssl + ".calls").read_text().split()
+                     if os.path.exists(openssl + ".calls") else [])
+            said[leg] = (r.returncode, r.stdout if r.returncode == 2
+                         else r.stdout.split(":")[0], calls[:1], len(calls) > 1)
+
+        def unusable(found):
+            return (2, f"UNUSABLE: this verifier requires OpenSSL 3.x (found "
+                       f"{found}); name one with --openssl PATH\n")
+        self.maxDiff = None
+        self.assertEqual(said, {
+            "LibreSSL 3.3.6": (*unusable("LibreSSL 3.3.6"), ["version"], False),
+            "OpenSSL 1.1.1w": (*unusable("OpenSSL 1.1.1w  11 Sep 2023"),
+                               ["version"], False),
+            "a banner first, not printable": (
+                *unusable("'\\x1b[2Kjunk'"), ["version"], False),
+            "echo": (*unusable("version"), [], False),
+            "no such file": (*unusable("nothing runnable: FileNotFoundError"),
+                             [], False),
+            "OpenSSL 3.6.3 (proceeds)": (0, "GREEN", ["version"], True)})
 
     # ── ONLY THEN, THE PASS ───────────────────────────────────────────
     def test_z_the_UNTAMPERED_bundle_is_GREEN(self):

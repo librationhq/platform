@@ -100,7 +100,8 @@ Options:
     --head SEQ:ROWHASH_HEX
                    pin the tenant's true chain head (out of band, as the
                    CA); closes tail-truncation. Optional but recommended.
-    --openssl PATH openssl binary (default: found on PATH).
+    --openssl PATH openssl binary, OpenSSL 3.x (default: found on PATH);
+                   any other is UNUSABLE, and says what it found.
     --explain      print the per-layer transcript before the verdict.
 """
 import argparse
@@ -500,6 +501,27 @@ def main():
     openssl = args.openssl or shutil.which("openssl")
     if not openssl:
         print("UNUSABLE: no openssl binary found (pass --openssl)")
+        return 2
+    # asked ONCE, before anything is read (P-2d, door 4506 A4): LibreSSL's
+    # `ts -verify` refuses genuine tokens and its `cms` has no `-no-CAstore`
+    # (nor, by its docs, has OpenSSL 1.1.1; not measured), so the verdict
+    # was a RED that blamed the bundle for the stranger's openssl. Only
+    # the FIRST line is read, and printed as `ascii()` unless printable:
+    # the verdict stays one line.
+    # ponytail: 3.x only, as measured; widen once 4.x is measured on
+    # `ts -verify` and `cms -verify -no-CAstore`
+    try:
+        r = subprocess.run([openssl, "version"], capture_output=True,
+                           text=True, errors="replace",
+                           stdin=subprocess.DEVNULL, timeout=TIMEOUT)
+        ver = r.stdout.partition("\n")[0]
+        found = ver if ver and ver.isprintable() else ascii(ver)
+        usable = r.returncode == 0 and re.match(r"OpenSSL 3\.", ver)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        found, usable = f"nothing runnable: {type(e).__name__}", False
+    if not usable:
+        print(f"UNUSABLE: this verifier requires OpenSSL 3.x (found {found}); "
+              "name one with --openssl PATH")
         return 2
     for ca in args.ca:
         if not Path(ca).is_file():

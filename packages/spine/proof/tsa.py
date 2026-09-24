@@ -70,6 +70,26 @@ def pinned_ca() -> str | None:
     return ca or None
 
 
+def _anchor() -> str:
+    """The CA this module verifies against: `CA_BUNDLE` (an override,
+    logged) or `pinned_ca()`, and a readable file, or an `anchor` refusal
+    before any openssl runs. The chartered act asks it BEFORE its egress
+    (P-2d, door 4506 A1): it POSTed to DigiCert and wrote the reply, and
+    only then found it had no CA to verify against."""
+    ca = CA_BUNDLE or pinned_ca()
+    if CA_BUNDLE:
+        log.warning("tsa: CA OVERRIDE — verifying against %s, not the pin "
+                    "(SPINE_TSA_CA / SPINE_LOCAL_TSA_DIR)", CA_BUNDLE)
+    if not ca:
+        raise subprocess.CalledProcessError(
+            1, "anchor", stderr="no pinned CA: set SPINE_TSA_CA or "
+            "SPINE_LOCAL_TSA_DIR, or override with --ca")
+    if not (os.path.isfile(ca) and os.access(ca, os.R_OK)):
+        raise subprocess.CalledProcessError(
+            1, "anchor", stderr=f"CA {ca} is not a readable file")
+    return ca
+
+
 def _signed_imprint(*source: str) -> tuple[bool, str]:
     """The SIGNED token's messageImprint as openssl renders it: whether its
     algorithm is sha256, and its bytes as lowercase hex. `ts -reply …
@@ -144,14 +164,7 @@ def verify(tsr: Path, digest_hex: str) -> str:
     raises. Either path returns a transcript naming itself — a tampered
     token, a wrong digest, a broken chain, an algorithm other than sha256
     all refuse loudly on both paths (witnessed RED-first)."""
-    ca = CA_BUNDLE or pinned_ca()
-    if CA_BUNDLE:
-        log.warning("tsa: CA OVERRIDE — verifying against %s, not the pin "
-                    "(SPINE_TSA_CA / SPINE_LOCAL_TSA_DIR)", CA_BUNDLE)
-    if not ca:
-        raise subprocess.CalledProcessError(
-            1, "anchor", stderr="no pinned CA: set SPINE_TSA_CA or "
-            "SPINE_LOCAL_TSA_DIR, or override with --ca")
+    ca = _anchor()
     try:
         r = subprocess.run(
             [OPENSSL, "ts", "-verify", "-digest", digest_hex, "-sha256",
@@ -219,6 +232,10 @@ if __name__ == "__main__":  # the chartered act, run by a hand, never a gate
     args = ap.parse_args()
     logging.basicConfig(format="%(message)s")
     CA_BUNDLE = args.ca
+    try:  # no CA, no egress: nothing sent, nothing written (P-2d)
+        _anchor()
+    except subprocess.CalledProcessError as no:
+        raise SystemExit(f"{no.cmd}: {no.stderr}")
     target, outdir = Path(args.target), Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
