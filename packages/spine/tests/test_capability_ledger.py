@@ -97,9 +97,19 @@
 #       added; upgrade by deriving it from the witnesses' imports of the
 #       openssl-calling symbols once a second hedge class exists;
 #   (f) rule 13's run marker is the door's own scan: a line that names the
-#       module (or its name without `test_`) beside a green marker. It proves a
-#       door recorded the module green at the door's tree, not that the tree
-#       is `main`; the oracle re-runs every witness on every landing.
+#       module by its full name as a whole token (every spelling of its path
+#       carries it: `tests/test_x.py`, `packages.spine.tests.test_x`,
+#       `test_x::Class`; never the short name without `test_`) beside a green
+#       marker, with no `FAIL` on the line. It reads one line at a time, so a
+#       `Ran N tests` whose verdict sits on the next line counts as green. It
+#       proves a door recorded the module green at the door's tree, not that
+#       the tree is `main`; the oracle re-runs every witness on every landing;
+#   (g) rule 17 checks that a row's columns SHOW a ground for leaving RED, not
+#       that the ground is true: an AMBER naming a real mechanism and a real
+#       witness unrelated to its capability passes, and so does an
+#       `integration` or `scope` row moved to a later phase (its phase is the
+#       ruling its evidence cites). Both stay a door's reading; upgrade by
+#       refusing a witness module that imports none of the mechanism's modules.
 #
 # No container, no network; one subprocess, `git ls-files`, to read the
 # tracked tree; stdlib plus the app's own route table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
@@ -149,6 +159,14 @@ WAITS_FOUNDER = frozenset({
     "G-I-1g", "G-I-3g", "G-I-6g", "G-I-7g", "G-FM-1", "G-FM-2"})
 #: Rows the founder's rulings put in Phase 1: never SCOPE-PHASE-n.
 PHASE_ONE = {"SC-standing": "ruling 113 of 2026-09-25"}
+#: The only classes whose rows may name a later phase: an `ac`, `loop`,
+#: `journey` or `refusal` row, and every map gap (`G-`), is Phase 1 by what it
+#: is (door 4533's A15).
+LATER_PHASE_CLASSES = ("scope", "integration")
+#: The rows the record left `unsettled:` when the ledger was written (door 4533
+#: judged each honest). A row leaves this set by a landing that settles it;
+#: none joins — a new unsettled row is a checker change a door reads.
+UNSETTLED = frozenset({"G-LS-3", "G-A2-d", "SC-P1.judge-charter"})
 _OPENSSL = ("doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x "
             "(`ubuntu-latest`)")
 #: Witnesses a door could not verify where CI runs them. A module path covers
@@ -179,11 +197,9 @@ def _hedge(witness: str) -> str | None:
 
 
 def _ran_green(text: str, module: str) -> bool:
-    short = re.compile(r"(?<![\w])" + re.escape(module[len("test_"):])
-                       + r"(?![\w])")
-    return any((module in line or short.search(line))
-               and GREEN_RUN.search(line) and "FAIL" not in line
-               for line in text.splitlines())
+    name = re.compile(r"(?<!\w)" + re.escape(module) + r"(?!\w)")
+    return any(name.search(line) and GREEN_RUN.search(line)
+               and "FAIL" not in line for line in text.splitlines())
 
 
 def _tracked() -> set[str]:
@@ -310,7 +326,7 @@ def _symbol(spec: str):
                                                    or "")
 
 
-def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
+def _check_row(r: dict, by_id: dict[str, dict], tree: Tree) -> list[str]:
     rid, bad = r["id"], []
 
     def no(reason):
@@ -431,8 +447,11 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
             no(f"`{state}`: a scope row names Phase 2..5 (Phase 1 is the "
                "ledger's own scope)")
     elif sup:
-        if sup.group(1) not in ids or sup.group(1) == rid:
+        if sup.group(1) not in by_id or sup.group(1) == rid:
             no(f"`{state}` points at no other row of this ledger")
+        elif not _word(rid, by_id[sup.group(1)]["capability"]):
+            no(f"`{state}`: that row's capability does not name {rid} — the "
+               "row that supersedes says so in its own words")
         if not ev or unsettled:
             no("a superseded row names the landing that superseded it in "
                "`evidence`")
@@ -441,6 +460,12 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
            "SCOPE-PHASE-<n> + SUPERSEDED→<id>")
     if unsettled and state != "AMBER":
         no("an `unsettled:` row is AMBER, never another state")
+    if unsettled and rid not in UNSETTLED:
+        no("`unsettled:` on a row that is not one the record left unsettled "
+           "(`UNSETTLED`) — an unbuilt row is RED")
+    if state == "AMBER" and mech != "—" and not r["witness"]:
+        no("AMBER names a mechanism and no witness — a built part is "
+           "witnessed, or the row is RED")
     if state == "AMBER" and mech == "—" and not unsettled:
         no("AMBER with no mechanism and no `unsettled:` reason — an unbuilt "
            "row is RED (RED over AMBER)")
@@ -453,6 +478,13 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
            "(`WAITS_FOUNDER`)")
     if scope_m and rid in PHASE_ONE:
         no(f"`{state}`: this row is Phase 1 by {PHASE_ONE[rid]}")
+    elif scope_m and (r["class"] not in LATER_PHASE_CLASSES
+                      or rid.startswith("G-")):
+        no(f"`{state}`: a `{r['class']}` row or a map gap is Phase 1 and "
+           f"never names a later phase (only {LATER_PHASE_CLASSES} rows do)")
+    elif scope_m and (idp := re.match(r"^SC-P(\d+)\.", rid)) \
+            and idp.group(1) != scope_m.group(1):
+        no(f"`{state}`: its id names Phase {idp.group(1)}")
     if state == "GREEN":
         if not r["witness"]:
             no("GREEN with no witness")
@@ -507,8 +539,9 @@ def check(text: str, tree: Tree, required_acs: set[str] | None = None
     ids = Counter(r["id"] for r in rows)
     refusals += [f"{i}: the id is used {n} times" for i, n in ids.items()
                  if n > 1]
+    by_id = {r["id"]: r for r in rows}
     for r in rows:
-        refusals += _check_row(r, set(ids), tree)
+        refusals += _check_row(r, by_id, tree)
     if not tree.tracked:
         refusals.append("tree: `git ls-files` listed nothing — no evidence "
                         "path can be checked (fail closed)")
