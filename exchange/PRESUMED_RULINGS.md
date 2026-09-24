@@ -302,3 +302,39 @@ through two more landings for no gain.
 time.
 
 **How to undo it.** Do not re-gate doctrine-min until the amendment has merged.
+
+## PR-10 · A confession reopens a completed protect track — 2026-09-24
+
+**The question.** When harm is confessed after the harming notice's lifecycle has ended, the
+card's protect track already reads `protect_complete`; the model had no action that grows the
+audience after the estimate, so the ordinary confession timeline stored a card violating its
+own invariants I1 and I6 (door 4450, driven), and U11e's terminal organ would have sealed proof
+over a protection falsely complete. Should the model gain a reopen edge, and which sealed word
+should it carry?
+
+**What the hand assumed.** Under SR-7 (ruling 88) the hand presumed one action,
+`impact_expanded`: on an active card whose track is `guiding` or `protect_complete`, it appends
+one owed (`unserved`) audience and returns protect to `guiding`; it refines to the closed
+literal `impact.expanded` (no new literal, no migration); the store performs it inside the
+confession's own transaction under the card lock and seals `impact.expanded{audience_ref,
+snapshot_id, by, reason}` in the naming human's name (U11f, landed as pull request 194; door
+4463 judged the edge minimal and self-describing — no new explorer state at either bound).
+
+**Its reasoning.** The covenant's obligation is not in doubt (a newly found audience is
+protected); only the model's shape was, and that is engineering. Waiting for Monday would have
+held the critical path (U11e, the ending) for days over a question whose answer the doors had
+already driven.
+
+**The reversal cost.** NOT a bare revert (door 4463 A3): the U11f landing also carries five
+non-presumed cures, and removing the reopen edge alone while the completed-track refusal stands
+would refuse every confession on a completed card. A reversal needs a replacement answer —
+the smaller alternative the door names: the confession rides the mint's own `impact.assessed`
+with no new seal, and the completed track stays complete. Low cost either way on the fictional
+campus; no real data exists under the presumption.
+
+**How to undo it.** Say so within 72 hours of the 2026-09-25 09:00 IST digest (the clock runs
+to 2026-09-28 09:00 IST); the hand then lands the replacement shape as one doored unit. Two
+things ride with this entry for his eye (door 4463 A4): canon gives `impact.expanded` to people
+"beyond the rules", while a confession's harmed are usually people the notice already reached;
+and `web/src/console/lexicon.ts` maps `event:impact.expanded` to null, so the ledger shows the
+raw word until he seats a sentence.

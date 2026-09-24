@@ -26,3 +26,36 @@
 | 4431b | bypass door re-answer: scanner follow-up ebfd2216 | Opus 5.5 xhigh | 452,736 | 24 | 14.1 min |
 | 4440 | preparer: five package cures + second dry run (overlays A–D), all green | Opus 5.5 xhigh | 400,095 | 101 | 30.3 min |
 | 4438b | scanner maker, third cure 66b55da6: the walks read the bound index; leg 6; checker clean | Opus 5.5 xhigh | 403,110 | 21 | 8.4 min |
+| 4430c | door re-check: scanner third cure 66b55da6 (SAFE) | Opus 5.5 xhigh | 448,449 | 11 | 4.8 min |
+| 4431c | bypass door re-answer: scanner third cure 66b55da6 (NO) | Opus 5.5 xhigh | 512,183 | 21 | 9.4 min |
+| 4429b | J2 maker: tenancy-guard cure 3718a6a1 on the landing branch | Opus 5.5 xhigh | 344,295 | 26 | 5.7 min |
+| 4441 | preparer: act 11 (floors law 4) + third dry run, 13 files green | Opus 5.5 xhigh | 270,505 | 47 | 16.8 min |
+| 4426c | door re-check: J2 tenancy cure 3718a6a1 (SAFE) | Opus 5.5 xhigh | 312,948 | 11 | 2.4 min |
+| 4442 | door: records landing #182 (SAFE; 8 advisories) | Opus 5.5 xhigh | 416,946 | 121 | 28.6 min |
+| 4446 | maker: U2/U2b/U2c onto main (U2b re-based off an R3 base; review owed) | Opus 5.5 xhigh | 289,824 | 92 | 19.4 min |
+| 4445 | maker: N2 both fake wires (drives R1–R4 fail without the change) | Opus 5.5 xhigh | 329,670 | 105 | 20.0 min |
+| 4443 | maker: U11c, F-008 (A) typed close cause + console close (c1d042fc; ten modules OK; six sabotages) | Opus 5.5 xhigh | 393,793 | 156 | 29.8 min |
+| 4444 | maker: U11d (D-6) protect-track movers + protect_complete over real rows (5e44bab4; eight modules OK; M1–M7) | Opus 5.5 xhigh | 445,613 | 137 | 36.0 min |
+| 4448 | door: N2 both fake wires — SAFE, A1–A5 | Opus 5.5 xhigh | 267,042 | 91 | 20.6 min |
+| 4447 | door: U2/U2b/U2c on main | Opus 5.5 xhigh | 237,092 | 97 | 22.3 min |
+| 4449 | door: U11c typed close cause — SAFE, A1–A7 | Opus 5.5 xhigh | 266,011 | 123 | 27.7 min |
+| 4451 | maker: N1 local test-TSA signer in the process entry (34e859fe; six modules OK; four sabotages) | Opus 5.5 xhigh | 175,426 | 58 | 14.5 min |
+| 4453 | maker: U2e the SMS inbound webhook text boundary (8f831ce3; eight modules OK; six sabotages) | Opus 5.5 xhigh | 161,935 | 48 | 16.7 min |
+| 4450 | door: U11d protect track — SAFE, A1–A10 (two probes; 35 container lifecycles) | Opus 5.5 xhigh | 362,454 | 139 | 33.4 min |
+| 4452 | maker: N2b the export discloses the wire (acf9e123; 20 modules OK; four sabotages) | Opus 5.5 xhigh | 297,228 | 112 | 31.0 min |
+| 4454 | door: N1 local test-TSA signer — SAFE, A1–A5 | Opus 5.5 xhigh | 169,978 | 58 | 19.0 min |
+| 4455 | door: U2e SMS webhook text boundary — SAFE, A1–A8 | Opus 5.5 xhigh | 196,495 | 86 | 26.6 min |
+| 4458 | maker: N1b the signer seam polish (b1df72fa; nine modules OK; every sabotage red) | Opus 5.5 xhigh | 167,209 | 58 | 13.8 min |
+| 4457 | door: N2b the export discloses the wire — SAFE, A1–A7 (23 modules; two minted exports through both verifiers) | Opus 5.5 xhigh | 316,349 | 130 | 27.8 min |
+| 4460 | door: N1b the signer seam polish — SAFE, A1–A5 (three post-boot authority swaps driven; landing order proved) | Opus 5.5 xhigh | 206,422 | 78 | 23.3 min |
+| 4456 | maker: U11f the protect track's remaining laws + the reopen edge (4cf9788f; 42 modules / 1056 tests OK; S1–S6) | Opus 5.5 xhigh | 451,309 | 160 | 45.9 min |
+| 4461 | maker: N2c the wire sealed on the way in, the refusal before the fence (298078c5; thirteen modules OK; six sabotages) | Opus 5.5 xhigh | 287,565 | 97 | 24.7 min |
+| 4462 | maker: N1c every stored token verified first (11a5981f; nine modules OK; RED-first reproduced the door) | Opus 5.5 xhigh | 191,303 | 50 | 18.6 min |
+| 4459 | maker: U2f the validation handler at the root (62644f37; fifteen modules OK; a dozen sabotages) | Opus 5.5 xhigh | 383,652 | 124 | 49.2 min |
+| 4464 | door: N2c the wire on the way in — SAFE | Opus 5.5 xhigh | 261,814 | 102 | 20.8 min |
+| 4463 | door: U11f the protect track's remaining laws — SAFE, A1–A7 (the model edge judged minimal; races driven on two connections) | Opus 5.5 xhigh | 417,936 | 152 | 36.2 min |
+| 4465 | door: N1c every stored token verified first — SAFE | Opus 5.5 xhigh | 202,563 | 63 | 20.5 min |
+| 4466 | door: U2f the validation handler at the root — SAFE; the login echo on main confirmed in seven shapes, cured on the tip | Opus 5.5 xhigh | 289,569 | 113 | 31.2 min |
+| 4467 | maker: U11e the terminal organ, D-7 (701a7d00; twelve modules OK; the standalone verifier GREEN as a subprocess; three sabotages) | Opus 5.5 xhigh | 456,925 | 141 | 43.7 min |
+| 4468 | maker: U11g the off-span guard, the reopen performer and its console act, reassess evaluates (92bed13b; sixteen modules OK; four sabotages) | Opus 5.5 xhigh | 451,597 | 149 | 36.9 min |
+| 4469 | maker: U2g the console text boundary (2964a05c; 24 modules OK; three sabotages; 17 tests red against U2f's own code) | Opus 5.5 xhigh | 319,471 | 111 | 36.4 min |
