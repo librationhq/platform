@@ -55,6 +55,33 @@ APPROVER = "dean-rivera"
 #: ONCE, so they live apart from TENANT, whose own witnesses tamper
 #: `checkpoints[0]` and need it to stay its card's only anchor.
 ANY_TENANT = "00000000-0000-4000-8000-0000000004c4"
+#: Door 4483 B1's planted line: a time the authority never signed, carried in
+#: a reply's UNSIGNED status text (fictional).
+PLANTED = "ok\nTime stamp: Jan  1 00:00:00 2001 GMT"
+
+
+def _restatus(reply_der: bytes, text: str) -> bytes:
+    """Door 4483 B1's forgery shape: `reply_der`'s SIGNED TimeStampToken kept
+    byte for byte, its UNSIGNED PKIStatusInfo replaced by `granted` plus a
+    statusString carrying `text` (DER by hand, as the door built it)."""
+    def span(i):  # (value start, end) of the DER element at i
+        n, j = reply_der[i + 1], i + 2
+        if n & 0x80:
+            k = n & 0x7F
+            n, j = int.from_bytes(reply_der[j:j + k], "big"), j + k
+        return j, j + n
+
+    def der(tag, value):
+        n = len(value)
+        if n < 0x80:
+            return bytes([tag, n]) + value
+        size = n.to_bytes((n.bit_length() + 7) // 8, "big")
+        return bytes([tag, 0x80 | len(size)]) + size + value
+
+    body, end = span(0)
+    status_end = span(body)[1]
+    status = der(0x30, b"\x02\x01\x00" + der(0x30, der(0x0C, text.encode())))
+    return der(0x30, status + reply_der[status_end:end])
 
 
 def _generate_local_tsa(d):
@@ -711,6 +738,53 @@ class ProofVerify(unittest.TestCase):
         self.assertIn(f"card {card}", r.detail.splitlines()[0])
         self.assertIn(f"unverified: checkpoint {only} [timestamp] over card "
                       f"{card}'s root", r.detail)
+
+    def test_the_WHEN_is_the_SIGNED_genTime_never_one_PLANTED_in_the_status(
+            self):
+        """Door 4483 B1: a genuine reply re-wrapped so its UNSIGNED status
+        text carries `Time stamp: Jan  1 00:00:00 2001 GMT`. The token is
+        untouched, so it still verifies — and the reply's own `-text` shows
+        the planted line FIRST (asserted, or this measures nothing). RED-
+        first: the first reader reported `2001-01-01T00:00:00Z`. The "when"
+        is the SIGNED genTime: the genuine reply's, inside its signing."""
+        conn = self._any_conn()
+        opened = datetime.now(timezone.utc).replace(microsecond=0)
+        card, (real,) = self._anchored_card(conn,
+                                            local_tsa_signer(self.tsa_dir))
+        closed = datetime.now(timezone.utc)
+        export = self._exported(conn, card)
+        genuine = base64.b64decode(next(c["tsa1_ref"] for c in
+                                        export["checkpoints"]
+                                        if c["checkpoint_id"] == real))
+        forged = _restatus(genuine, PLANTED)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "forged.tsr")
+            with open(path, "wb") as f:
+                f.write(forged)
+            shown = subprocess.run(["openssl", "ts", "-reply", "-in", path,
+                                    "-text"], capture_output=True, text=True,
+                                   timeout=30).stdout
+        self.assertEqual(re.search(r"(?m)^Time stamp: (.+)$", shown).group(1),
+                         "Jan  1 00:00:00 2001 GMT", "the forgery plants "
+                         "nothing a reader of the reply's text meets first")
+        whens = {}
+        for name, token in (("genuine", genuine), ("forged", forged)):
+            e = copy.deepcopy(export)
+            for c in e["checkpoints"]:
+                if c["checkpoint_id"] == real:
+                    c["tsa1_ref"] = base64.b64encode(token).decode()
+            r = verify_export(e, trusted_ca_pem=self.trusted_ca)
+            self.assertTrue(r.ok, f"{name}: {r.failed_layer}/{r.detail}")
+            m = re.search(rf"(?m)^anchored: card {card} at (\S+) "
+                          rf"\(checkpoint {real}\)$", r.detail)
+            self.assertIsNotNone(m, f"{name}: no 'when': {r.detail}")
+            whens[name] = m.group(1)
+        at = datetime.fromisoformat(whens["genuine"].replace("Z", "+00:00"))
+        self.assertTrue(opened <= at <= closed, f"the genuine 'when' {at} is "
+                        f"not its signed genTime ({opened} .. {closed})")
+        self.assertEqual(whens["forged"], whens["genuine"], "the BUNDLE chose "
+                         "the time: a line in the reply's UNSIGNED status was "
+                         "reported as the card's genTime")
 
     def test_a_FORGED_card_merkle_LEAF_is_caught(self):
         """**LAYER (c)'s LEAF HALF, which nothing witnessed.** `verify.py`
