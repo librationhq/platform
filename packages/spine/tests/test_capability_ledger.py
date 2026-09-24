@@ -37,7 +37,22 @@
 #      an unknown id (or at itself, or with no landing named in `evidence`) —
 #      refuse;
 #  10. an AC the floors file ratifies has no row — refuse (the scope cannot
-#      shrink by omission).
+#      shrink by omission); a floors file that yields no AC at all — refuse
+#      (the rule fails closed, it never goes vacuous);
+#  11. a state that its own columns do not earn (door 4533's A1): AMBER on a
+#      row with no mechanism and no `unsettled:` reason (an unbuilt row is RED:
+#      RED over AMBER); RED on a row whose mechanism the tree has, unless its
+#      capability says the unit is in flight or not on `main`; WAITS-FOUNDER on
+#      any row outside the map's thirteen F-gated gaps (`WAITS_FOUNDER`);
+#      SCOPE-PHASE-n on a row the rulings put in Phase 1 (`PHASE_ONE`) — refuse;
+#  12. evidence that is not a tracked file (`git ls-files`: an untracked local
+#      file or a bare directory is not evidence), that climbs out of the tree,
+#      or that is behind a wall (`tools/session.py`'s `NEVER_OPEN`) — refuse;
+#  13. a GREEN row whose evidence shows no green run of a witness's module: a
+#      line naming the module beside `OK`, `Ran N tests`, `rc=0` or `all OK`,
+#      and no `FAIL` (door 4533's B1, its own run-marker scan) — refuse;
+#  14. a GREEN row whose every witness is one a door could not verify where CI
+#      runs it (`HEDGED`; door 4533's A7) — refuse: the hedge is never promoted.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -59,20 +74,30 @@
 #       declared constant per adapter module (`INTEGRATION_CLASS = "…"`) when the
 #       first qualified adapter lands;
 #   (d) a measured floor's positive path has no fixture, because no record exists
-#       under `evidence/floors/` yet; add one with the first record.
+#       under `evidence/floors/` yet; add one with the first record;
+#   (e) `HEDGED` is kept by hand from the doors' could-not-verify sections, so a
+#       new witness that drives the same OpenSSL path is not caught until it is
+#       added; upgrade by deriving it from the witnesses' imports of the
+#       openssl-calling symbols once a second hedge class exists;
+#   (f) rule 13's run marker is the door's own scan: a line that names the
+#       module (or its name without `test_`) beside a green marker. It proves a
+#       door recorded the module green at the door's tree, not that the tree
+#       is `main`; the oracle re-runs every witness on every landing.
 #
-# No container, no network, no subprocess; stdlib plus the app's own route
-# table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
+# No container, no network; one subprocess, `git ls-files`, to read the
+# tracked tree; stdlib plus the app's own route table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
 # with no edit to `evals/`.
 import ast
 import datetime
 import importlib
 import pathlib
 import re
+import subprocess
 import unittest
 from collections import Counter
 
 from packages.spine.tests.test_console_route_guard import _resolved
+from tools.session import NEVER_OPEN, NEVER_OPEN_SUBSTR
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 LEDGER = REPO / "exchange" / "CAPABILITY_LEDGER.md"
@@ -99,6 +124,57 @@ TAG = re.compile(r"^\[([^\]]+)\]")
 CLAIMS_REAL = ("qualified", "real")
 STAND_IN = ("simulator", "fake", "stub", "seam", "test-TSA", "unconfigured",
             "sandbox")
+#: The map's thirteen F-gated gaps (INV-4526 §3.3), the only rows that may read
+#: WAITS-FOUNDER. A row leaves this set by a landing that moves it; none joins.
+WAITS_FOUNDER = frozenset({
+    "G-A6-c", "G-A7-d", "G-A13-a", "G-A14-b", "G-A15-e", "G-A16-b", "G-J1-b",
+    "G-I-1g", "G-I-3g", "G-I-6g", "G-I-7g", "G-FM-1", "G-FM-2"})
+#: Rows the founder's rulings put in Phase 1: never SCOPE-PHASE-n.
+PHASE_ONE = {"SC-standing": "ruling 113 of 2026-09-25"}
+_OPENSSL = ("doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x "
+            "(`ubuntu-latest`)")
+#: Witnesses a door could not verify where CI runs them. A module path covers
+#: every test in it. Such a witness may be listed beside a clean one; it never
+#: carries a GREEN alone.
+HEDGED = {
+    "tests/test_living_loop.py::LivingLoop::"
+    "test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT":
+        _OPENSSL,
+    "tests/test_third_party_verifier.py": _OPENSSL,
+    "tests/test_proof_verify.py": _OPENSSL,
+    "tests/test_tsa_charter.py": _OPENSSL,
+    "tests/test_worker_seams.py": _OPENSSL,
+}
+IN_FLIGHT = re.compile(r"in flight|not on `main`|unlanded", re.I)
+GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
+
+
+def _walled(path: str) -> bool:
+    """The walls' one definition, applied as `evals/check_landing.py` does."""
+    return (any(w in "/" + path for w in NEVER_OPEN)
+            or any(w in path for w in NEVER_OPEN_SUBSTR))
+
+
+def _hedge(witness: str) -> str | None:
+    return next((why for key, why in HEDGED.items()
+                 if witness == key or witness.startswith(key + "::")), None)
+
+
+def _ran_green(text: str, module: str) -> bool:
+    short = re.compile(r"(?<![\w])" + re.escape(module[len("test_"):])
+                       + r"(?![\w])")
+    return any((module in line or short.search(line))
+               and GREEN_RUN.search(line) and "FAIL" not in line
+               for line in text.splitlines())
+
+
+def _tracked() -> set[str]:
+    """The tracked tree, as a fresh clone has it. Empty when git cannot say —
+    and `check` then refuses every evidence path (fail closed)."""
+    run = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"],
+                         capture_output=True)
+    return {p for p in run.stdout.decode("utf-8", "replace").split("\0")
+            if p} if run.returncode == 0 else set()
 
 
 def _word(word: str, text: str) -> bool:
@@ -171,7 +247,16 @@ class Tree:
         self.acs = set(re.findall(r"^\| \*\*(AC-\d+)",
                                   FLOORS_FILE.read_text(encoding="utf-8"),
                                   re.M))
+        self.tracked = _tracked()
         self._asts: dict[str, ast.Module | None] = {}
+        self._texts: dict[str, str] = {}
+
+    def text(self, path: str) -> str:
+        """A tracked, unwalled evidence file's text, read once."""
+        if path not in self._texts:
+            self._texts[path] = (REPO / path).read_text(encoding="utf-8",
+                                                        errors="replace")
+        return self._texts[path]
 
     def module_ast(self, name: str):
         if name not in self._asts:
@@ -291,7 +376,7 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
             except ValueError:
                 no(f"floor date `{day}` is not a date")
             if not record.startswith(FLOOR_RECORDS) or ".." in record \
-                    or not (REPO / record).is_file():
+                    or record not in tree.tracked:
                 no(f"floor value has no dated record: `{record}` is not a "
                    f"file under {FLOOR_RECORDS}")
             if re.match(r"^AC-\d+$", rid) and ac != rid:
@@ -306,11 +391,19 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
     if unsettled:
         if not ev[len("unsettled:"):].strip():
             no("`unsettled:` names no reason")
-    else:
+    readable = []
+    if not unsettled:
         for path in _items(ev):
-            if path.startswith("/") or ".." in path.split("/") \
-                    or not (REPO / path).exists():
-                no(f"evidence `{path}` is not a path in this tree")
+            if path.startswith("/") or ".." in path.split("/"):
+                no(f"evidence `{path}` is not a relative tree path")
+            elif _walled(path):
+                no(f"evidence `{path}` is behind a wall (`tools/session.py` "
+                   "NEVER_OPEN) — cite a walled path by name, never as evidence")
+            elif path not in tree.tracked:
+                no(f"evidence `{path}` is not a tracked file (`git ls-files`; "
+                   "a directory or an untracked file is not evidence)")
+            else:
+                readable.append(path)
 
     # ── state ──
     state = r["state"]
@@ -330,6 +423,18 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
            "SCOPE-PHASE-<n> + SUPERSEDED→<id>")
     if unsettled and state != "AMBER":
         no("an `unsettled:` row is AMBER, never another state")
+    if state == "AMBER" and mech == "—" and not unsettled:
+        no("AMBER with no mechanism and no `unsettled:` reason — an unbuilt "
+           "row is RED (RED over AMBER)")
+    if state == "RED" and mech != "—" and not IN_FLIGHT.search(
+            r["capability"]):
+        no("RED names a mechanism the tree has — a built row is AMBER or "
+           "GREEN, unless its capability says the unit is in flight")
+    if state == "WAITS-FOUNDER" and rid not in WAITS_FOUNDER:
+        no("WAITS-FOUNDER is not one of the map's thirteen F-gated gaps "
+           "(`WAITS_FOUNDER`)")
+    if scope_m and rid in PHASE_ONE:
+        no(f"`{state}`: this row is Phase 1 by {PHASE_ONE[rid]}")
     if state == "GREEN":
         if not r["witness"]:
             no("GREEN with no witness")
@@ -339,6 +444,15 @@ def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
             no("GREEN with no mechanism")
         if floor == "UNMEASURED":
             no("GREEN with an UNMEASURED floor")
+        wits = _items(r["witness"])
+        if wits and all(_hedge(w) for w in wits):
+            no(f"GREEN resting only on witnesses a door could not verify: "
+               f"{_hedge(wits[0])}")
+        for module in sorted({m.group(1) for m in map(WITNESS.match, wits)
+                              if m}):
+            if not any(_ran_green(tree.text(p), module) for p in readable):
+                no(f"GREEN evidence shows no green run of `{module}` (a line "
+                   "naming it beside `OK`, `Ran N tests`, `rc=0` or `all OK`)")
 
     # ── integration: the class is the code's own word ──
     if r["class"] == "integration":
@@ -377,7 +491,13 @@ def check(text: str, tree: Tree, required_acs: set[str] | None = None
                  if n > 1]
     for r in rows:
         refusals += _check_row(r, set(ids), tree)
+    if not tree.tracked:
+        refusals.append("tree: `git ls-files` listed nothing — no evidence "
+                        "path can be checked (fail closed)")
     required = tree.acs if required_acs is None else required_acs
+    if not required:
+        refusals.append("floors: the floors file yields no AC-n row — rule 10 "
+                        "cannot run, so it refuses (fail closed)")
     refusals += [f"{ac}: ratified in the floors file and has no row"
                  for ac in sorted(required - set(ids))]
     typed = _counts_in(text)
