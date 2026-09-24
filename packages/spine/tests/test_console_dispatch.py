@@ -42,7 +42,7 @@ properties the surface cannot hold for itself:
  10. (the terminal-orphan cure, same arc) a terminal'd card's stuck
      assignment VANISHES from the lane — the read mirrors the
      escalation arm's terminal exclusion — while the row itself stands
-     untouched in the table, its no-honest-end residue ⚑ on the sheet;
+     untouched in the table, its no-honest-end residue ⚑ on the sheet.
  11. (F-008 (A), 2026-09-24) the console close seals the SESSION's human
      with its typed cause, walks a `done` to `work_done` and no further,
      and refuses as its siblings do (401 · 422 · 404 flat · 409).
