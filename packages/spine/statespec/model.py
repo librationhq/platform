@@ -503,7 +503,13 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         lambda s: _set(s, protect=Protect.PROTECT_COMPLETE),
     ))
     add(Action(
-        # U11f (door 4450 A1) — a PRESUMED RULING under SR-7 (ruling 88);
+        # U11f (door 4450 A1) — ~~a PRESUMED RULING under SR-7 (ruling 88);~~
+        # **2026-09-24: the edge was acted on under ruling 33 (the hand never
+        # blocks on the founder), recorded as a written assumption in
+        # `exchange/PRESUMED_RULINGS.md` PR-10 with two dated corrections;
+        # the word it seals is the founder's to rule (his fork under Set
+        # Two's ruling 20), and until then it rides the mint's
+        # `impact.assessed` and claims no canon word.**
         # ~~reversal is a revert of U11f.~~ **2026-09-24 (U11f-b; doors
         # 4463 A3, 4473): the edge stays whatever he rules — only the word
         # it seals is his, and no bare revert undoes it.** The confession
@@ -531,9 +537,13 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         "a confession's harmed, sealed by its mint as impact.assessed in the "
         "harm_correction lineage (0086), are one more OWED audience while the "
         "track is live: guiding stays guiding and protect_complete REOPENS to "
-        "guiding, so I1 and I6 hold on the confession timeline (U11f; "
-        "presumed ruling, SR-7). It seals no word of its own until the "
-        "founder rules which word the reopen carries (U11f-b)",
+        "guiding, so I1 and I6 hold on the confession timeline (U11f). "
+        "2026-09-24: the edge was acted on under ruling 33 (the hand never "
+        "blocks on the founder), recorded as a written assumption in "
+        "exchange/PRESUMED_RULINGS.md PR-10 with two dated corrections; the "
+        "word it seals is the founder's to rule (his fork under Set Two's "
+        "ruling 20), and until then it rides the mint's impact.assessed and "
+        "claims no canon word (U11f-b)",
         lambda s: s.base is Base.ACTIVE
         and s.protect in {Protect.GUIDING, Protect.PROTECT_COMPLETE}
         and len(s.audiences) < max_audiences,
