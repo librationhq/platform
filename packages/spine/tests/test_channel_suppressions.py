@@ -40,6 +40,8 @@ CLEAN_EP = "+15550177"          # never suppressed — the control
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 

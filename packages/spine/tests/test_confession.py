@@ -88,6 +88,8 @@ class SmsAdapter:
     this repo, so what a witness can see is the endpoint the worker handed
     over and the reference it recorded."""
 
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 
@@ -101,6 +103,8 @@ class EmailAdapter:
     means the ESP ACCEPTED the message — §5.6a's `dispatched` rung, not
     the recipient MX's 250 — which is exactly what the tally must not
     read as reach."""
+
+    wire = "fake"
 
     def __init__(self):
         self.sent = []

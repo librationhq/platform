@@ -80,6 +80,8 @@ PAIR_STAYS = "+15550178"    # (iv): the other member's own number
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 

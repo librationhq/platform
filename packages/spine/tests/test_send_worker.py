@@ -67,6 +67,8 @@ APPROVER = "dean-rivera"
 class FakeAdapter:
     """The seam's fake: per-endpoint scripted behavior, all in-process."""
 
+    wire = "fake"
+
     def __init__(self, refuse=(), ambiguous=()):
         self.refuse = set(refuse)
         self.ambiguous = set(ambiguous)
@@ -86,6 +88,8 @@ class FakeEmailAdapter:
     part of it). Its returned id means the ESP ACCEPTED the message and
     nothing more: SES bounces arrive minutes or hours later on a webhook,
     long after this call returned success."""
+
+    wire = "fake"
 
     def __init__(self):
         self.sent = []
@@ -122,7 +126,7 @@ class SendWorker(unittest.TestCase):
                  '{"source":"synthetic fixture","ingestion_run":"d1"}'))
             for sfx in ("ok", "ref", "amb", "amb2", "gap", "frz", "dep",
                         "mfrz", "ceil", "rev", "tup", "byp", "mail",
-                        "byt", "leg", "tmp", "bla", "blb"):
+                        "byt", "leg", "tmp", "bla", "blb", "wir"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -322,6 +326,8 @@ class SendWorker(unittest.TestCase):
         card2, notice2, outbox2 = self._authorized("amb2", people=1)
 
         class Dies:
+            wire = "fake"
+
             def send(self, *, endpoint, body, client_ref):
                 raise RuntimeError("worker death mid-call")
 
@@ -454,6 +460,8 @@ class SendWorker(unittest.TestCase):
         tenant_freezer = self._tenant_freeze
 
         class FreezesAfterFirst:
+            wire = "fake"
+
             def __init__(self):
                 self.sent = []
 
@@ -864,6 +872,68 @@ class SendWorker(unittest.TestCase):
         self.assertTrue(adapter.sent[0][1].startswith(
             f"Campus notice about Send Hall bla. "),
             "the lawful send does not carry the signed words")
+
+    def test_a_seam_that_declares_NO_WIRE_is_refused_before_ANY_row_moves(
+            self):
+        """**N2b (ruling 71; door 4448 A1): the export says which wire
+        answered, so a seam that cannot say drives nothing.** The SMS seam
+        is declared and the email seam is not, and both channels' rows are
+        due (urgent: no cascade hold). The refusal names the seam and lands
+        before ANY row moves on EITHER channel — no partial dispatch, no
+        bytes, no `delivery.state_changed` — leaving every minted row
+        `queued` under a `dispatching` notice (crash schedule (i)'s
+        recoverable shape), which the declared pair then drives."""
+        card, notice, outbox = self._authorized("wir", people=2)
+        with self.conn.cursor() as cur:
+            for i in range(2):
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'email',%s,'sis.contacts',"
+                    "%s,%s)",
+                    (T1, f"d1-wir-{i:02d}", f"d1-wir-{i:02d}@example.edu",
+                     NOW - timedelta(hours=1), NOW))
+            cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+
+        class Undeclared:   # FakeEmailAdapter's shape, minus `wire`
+            def __init__(self):
+                self.sent = []
+
+            def send(self, *, endpoint, subject, body, client_ref):
+                self.sent.append(endpoint)
+                return f"SES-{client_ref[:8]}"
+
+        sms, bare = FakeAdapter(), Undeclared()
+        with self.assertRaises(ValueError) as caught:
+            run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                     claimant="w-wire", adapter=sms, email_adapter=bare)
+        self.assertIn("email seam declares no `wire`", str(caught.exception))
+        self.assertEqual((sms.sent, bare.sent), ([], []),
+                         "bytes left on a pass whose email seam cannot say "
+                         "which wire it is")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, state FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND notice_id = %s ORDER BY channel, recipient_ref",
+                        (T1, notice))
+            self.assertEqual(cur.fetchall(),
+                             [("email", "queued")] * 2
+                             + [("sms", "queued")] * 2,
+                             "a row moved before the refusal — the declared "
+                             "SMS leg dispatched without its sibling")
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'delivery.state_changed'", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a move was sealed before the refusal")
+            cur.execute("SELECT state FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, notice))
+            self.assertEqual(cur.fetchone()[0], "dispatching")
+        out = resume_send(self.conn, tenant_id=T1, notice_id=notice,
+                          adapter=sms, email_adapter=FakeEmailAdapter())
+        self.assertEqual(out["accepted"], 4, out)
 
 
 if __name__ == "__main__":

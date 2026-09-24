@@ -138,6 +138,8 @@ class FakeWire:
     """The SMS seam's fake — `sms.py`'s Protocol, nothing more. There is no
     provider, no credential and no network anywhere behind it."""
 
+    wire = "fake"
+
     def __init__(self, refuse=()):
         self.refuse = set(refuse)
         self.sent = []
@@ -152,6 +154,8 @@ class FakeWire:
 class FakeMail:
     """The EMAIL seam's fake — `email.py`'s Protocol, nothing more: no
     provider, no credential and no network behind it (ruling 71)."""
+
+    wire = "fake"
 
     def __init__(self):
         self.sent = []
@@ -1110,19 +1114,31 @@ class LivingLoop(unittest.TestCase):
         # ── N2 · BOTH WIRES IN THE EXPORT (ruling 71): each channel's
         # sealed moves, and the member withheld on both, in the bundle a
         # skeptic verifies — served by the route, never assembled here.
+        # N2b (door 4448 A1): READ FROM THE EXPORT ALONE, no database join.
+        # Every move out of `sending` in the bundle — the wire's own answer,
+        # accept or refusal, on every card — names its channel and says the
+        # wire was a FAKE; the into-`sending` moves are attributed through
+        # those same sealed answers, delivery by delivery.
         self._sign_in()
         exported = self.client.get(f"/api/console/cards/{second}/export")
         self.assertEqual(exported.status_code, 200, exported.text)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT delivery_id::text, channel FROM "
-                        "spine.delivery_projections WHERE tenant_id=%s "
-                        "AND notice_id=%s", (T1, followup))
-            channel_of = dict(cur.fetchall())
+        events = exported.json()["events"]
+        answered = [e["payload"] for e in events
+                    if e["literal"] == "delivery.state_changed"
+                    and e["payload"]["from"] == "sending"]
+        self.assertEqual(
+            {(p.get("channel"), p["to"], p.get("wire")) for p in answered},
+            {("sms", "gateway_accepted", "fake"), ("sms", "failed", "fake"),
+             ("email", "dispatched", "fake")},
+            "a move out of `sending` in the export does not say which wire "
+            "answered it — a reader of the bundle alone would take a "
+            "fake's accept for a provider's")
+        channel_of = {p["delivery_id"]: p["channel"] for p in answered}
         moved, withheld = {}, set()
-        for e in exported.json()["events"]:
+        for e in events:
             p = e["payload"]
             if (e["literal"] == "delivery.state_changed"
-                    and p["delivery_id"] in channel_of):
+                    and e["card_id"] == second):
                 moved.setdefault(channel_of[p["delivery_id"]],
                                  set()).add(p["to"])
             elif (e["literal"] == "delivery.endpoint_suppressed"

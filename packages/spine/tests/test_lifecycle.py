@@ -66,6 +66,8 @@ ROUTED = ("active", "owner_assigned", "impact_assessing")
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 

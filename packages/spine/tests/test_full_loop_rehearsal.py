@@ -231,6 +231,8 @@ class FakeWire:
     them (`SendRefused` is what a carrier rejection looks like at this
     boundary)."""
 
+    wire = "fake"
+
     def __init__(self, refuse=()):
         self.refuse = set(refuse)
         self.sent = []
