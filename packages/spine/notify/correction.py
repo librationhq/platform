@@ -26,7 +26,8 @@ from __future__ import annotations
 import json
 
 from packages.spine.notify.confession import confession_reach
-from packages.spine.notify.restore_reach import _ENDING_MARKS
+from packages.spine.notify.restore_reach import (_ENDING_MARKS,
+                                                 _OBLIGATION_ENDED)
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE
@@ -167,20 +168,31 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 
 #: WHY A REOPENED CARD'S RETURN HOLDS — machine words, one per hold, carried
 #: on the card's own read (`console/holds.py`, `GET /cards/{id}/holds`) with
-#: ids and a count, never a person (U11i, door 4525 B1/B2).
+#: ids and a count, never a person (U11i, door 4525 B1/B2; B3/A6/A10).
 #:   `reopen_not_sealed`  the reopen is staged, not yet in the chain;
-#:   `awaiting_confession` a harm correction sealed since the latest reopen
-#:        (or, with no id, none at all) has no confession whose honest end
-#:        is sealed since that reopen;
+#:   `correction_not_sealed` a harm correction is staged on this card and not
+#:        yet in the chain — it has no event id until the fold (A6);
+#:   `awaiting_confession` a harm correction on this card — sealed before
+#:        the reopen or after it (B3) — has no confession whose honest end
+#:        is sealed; or, with no id, no confession has ended since the
+#:        latest reopen at all;
 #:   `last_inch_open`     harmed people unreached, a last-inch task open;
 #:   `never_sent`         harmed people whose confession row was withdrawn
 #:        unsent at its end, and no last-inch task — what they are owed is
 #:        the founder's question (ruling 100), so the return only HOLDS;
-#:   `unreached`          harmed people unreached, no task yet (the clock
-#:        or the machine is still running);
+#:   `no_last_inch`       harmed people unreached whom NOTHING in the machine
+#:        will ever task: every row withdrawn by their own
+#:        `declaration_revoked`, or no delivery row at all (A10). Beside
+#:        `never_sent`: no act in this tree clears it — only his ruling on
+#:        what they are owed, or a later act that puts them back on the
+#:        ladder;
+#:   `unreached`          harmed people unreached with a channel still live
+#:        and no task yet — the clock or the machine IS still running, and
+#:        the last-inch sweep opens their task when it runs out;
 #:   `reach_unreadable`   the confession's sealed harmed set cannot be read.
-RETURN_HOLDS = ("reopen_not_sealed", "awaiting_confession", "last_inch_open",
-                "never_sent", "unreached", "reach_unreadable")
+RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",
+                "awaiting_confession", "last_inch_open", "never_sent",
+                "no_last_inch", "unreached", "reach_unreadable")
 
 
 def correction_holds(conn, *, tenant_id: str,
@@ -195,13 +207,28 @@ def correction_holds(conn, *, tenant_id: str,
     card two ways.
 
     **CANON'S WHOLE CONDITION** (ARCHITECTURE.md:1443): *"every
-    correction-notice terminal + confession-ordering guard satisfied"*. Read
-    over the stretch since the card's LATEST `card.reopened`:
-      * every harm correction sealed in that stretch has a confession whose
-        honest end (`notice.resolved` by a named human, or `notice.expired`
-        on the clock a human set) is sealed in it — and at least one
-        confession ended in it at all (a reopen nobody has confessed on
-        does not return);
+    correction-notice terminal + confession-ordering guard satisfied"*:
+      * ~~every harm correction sealed in that stretch~~ **EVERY harm
+        correction on the card, sealed before the latest reopen or after it
+        (door 4525 B3: the one sealed on the terminal card is canon's own
+        trigger for the reopen, ARCHITECTURE.md:1442)**, has a confession
+        whose honest end (`notice.resolved` by a named human, or
+        `notice.expired` on the clock a human set) is sealed — 0087's one
+        confession per correction settles what "confessed" means across
+        stretches — and at least one confession ended since the LATEST
+        `card.reopened` (a reopen nobody has confessed on does not return;
+        F1b);
+      * **a harm correction STAGED and not yet folded holds too (door 4525
+        A6):** `issue_correction` only stages, the chain organ folds before
+        this is read, and a correction posted inside that window would
+        otherwise let the card return in the very beat whose chain then
+        carries it before the return. It holds as `correction_not_sealed`
+        (no event id exists until the fold). A re-read under the card lock
+        would NOT close this — the correction takes no card lock and the
+        read is of folded events — so the staged row is read here, in the
+        one function both sides use. A correction staged AFTER this read is
+        a correction on a card that has returned: its confession is refused
+        off the live span and routes to a reopen, where this rule holds it;
       * for every confession that ended in the stretch, each HARMED person
         of its sealed set (`confession_reach`, the approval's own snapshot,
         never the delivery rows) is reached at gateway-accepted-or-better,
@@ -245,6 +272,8 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND n.correction_event_id IS NOT NULL AND e.seq > %s "
             "ORDER BY e.seq", (tenant_id, tenant_id, card_id, reopened))
         ended = cur.fetchall()
+        # every harm correction on the card with no confession whose honest
+        # end is sealed — in ANY stretch (B3)
         cur.execute(
             "SELECT e.event_id::text, "
             "  jsonb_array_length(e.payload->'harmed_recipients'), "
@@ -253,15 +282,31 @@ def correction_holds(conn, *, tenant_id: str,
             "    AND n.correction_event_id = e.event_id "
             "    ORDER BY n.created_at DESC LIMIT 1) "
             "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
-            "AND e.literal = 'correction.issued' AND e.seq > %s "
+            "AND e.literal = 'correction.issued' "
             "AND jsonb_array_length(e.payload->'harmed_recipients') > 0 "
-            "ORDER BY e.seq", (tenant_id, tenant_id, card_id, reopened))
+            "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+            "  JOIN spine.events x ON x.tenant_id = %s "
+            "  AND x.card_id = n.card_id "
+            "  AND x.literal IN ('notice.resolved', 'notice.expired') "
+            "  AND x.payload->>'notice_id' = n.notice_id::text "
+            "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
+            "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
+            "ORDER BY e.seq",
+            (tenant_id, tenant_id, card_id, tenant_id, tenant_id))
         named = cur.fetchall()
-    served = {correction for _notice, correction in ended}
-    holds = [_hold(correction, notice, "awaiting_confession", people)
-             for correction, people, notice in named
-             if correction not in served]
-    if not ended and not named:
+        # …and every one STAGED here and not yet in the chain (A6)
+        cur.execute(
+            "SELECT jsonb_array_length(payload->'harmed_recipients') "
+            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "AND literal = 'correction.issued' AND NOT folded "
+            "AND jsonb_array_length(payload->'harmed_recipients') > 0 "
+            "ORDER BY created_at, staging_seq", (tenant_id, card_id))
+        staged = [people for (people,) in cur.fetchall()]
+    holds = [_hold(None, None, "correction_not_sealed", people)
+             for people in staged]
+    holds += [_hold(correction, notice, "awaiting_confession", people)
+              for correction, people, notice in named]
+    if not ended and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
     for notice, correction in ended:
         holds += _reach_holds(conn, tenant_id, notice, correction)
@@ -295,22 +340,33 @@ def _reach_holds(conn, tenant_id, notice, correction) -> list[dict]:
             "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
             (tenant_id, notice, unreached))
         walked = dict(cur.fetchall())
+        # per person: withdrawn unsent at the end (`never_sent`), or every
+        # row withdrawn by their own revoked declaration (`no_last_inch`) —
+        # the two shapes `derive_unreached` never tasks
         cur.execute(
-            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
-            "WHERE tenant_id = %s AND notice_id = %s "
-            "AND recipient_ref = ANY(%s) AND state = 'endpoint_suppressed' "
-            "AND detail LIKE ANY(%s)",
-            (tenant_id, notice, unreached,
-             [f"%{mark}%" for mark in _ENDING_MARKS]))
-        withdrawn = {m for (m,) in cur.fetchall()}
+            "SELECT recipient_ref, "
+            "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
+            "  bool_and(state = 'endpoint_suppressed' AND detail = ANY(%s)) "
+            "FROM spine.delivery_projections WHERE tenant_id = %s "
+            "AND notice_id = %s AND recipient_ref = ANY(%s) "
+            "GROUP BY recipient_ref",
+            ([f"%{mark}%" for mark in _ENDING_MARKS],
+             list(_OBLIGATION_ENDED), tenant_id, notice, unreached))
+        rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
     counts: dict[str, int] = {}
     for member in unreached:
         if walked.get(member):
             continue  # a named human resolved their last inch: the terminal
         if member in walked:
             reason = "last_inch_open"
+        elif member not in rows:
+            reason = "no_last_inch"  # no delivery row: nothing will task them
+        elif rows[member][0]:
+            reason = "never_sent"
+        elif rows[member][1]:
+            reason = "no_last_inch"  # their own revoked declaration
         else:
-            reason = "never_sent" if member in withdrawn else "unreached"
+            reason = "unreached"  # a channel still live: the clock is running
         counts[reason] = counts.get(reason, 0) + 1
     return [_hold(correction, notice, reason, n)
             for reason, n in sorted(counts.items())]

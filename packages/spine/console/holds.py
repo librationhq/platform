@@ -154,7 +154,8 @@ class CorrectionHold(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: The sealed `correction.issued` this hold is about; `None` only for
-    #: a reopen with no confession yet (or a reopen not yet sealed).
+    #: a reopen with no confession yet, a reopen not yet sealed, or a
+    #: correction STAGED and not yet sealed (it has no id until the fold).
     correction_event_id: str | None
     #: The confession notice it concerns, where one exists.
     notice_id: str | None
