@@ -127,7 +127,9 @@ class Lifecycle(unittest.TestCase):
                         # U11g (off the live span, the reopen, reassess).
                         "offspan", "reopen", "reas",
                         # U11h (a draft off the span; the orphan; P6).
-                        "livectl", "left0", "left1", "orphan", "p6"):
+                        "livectl", "left0", "left1", "orphan", "p6",
+                        # U11j (a reopened card's stale draft; the race).
+                        "reop0", "reop1", "race0", "race1"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -1286,6 +1288,221 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(cur.fetchone()[0], 1,
                              "the refusal left a confession approval")
         self._lawful(card)
+
+    # ── U11j — on a reopened card only the correction's notices approve; a
+    # discharge and an approval on one slot cannot both pass (door 4482) ──
+    def test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved(self):
+        """Door 4482 A1, settled on canon's letter: §5.9's reopen opens *"a
+        fresh notice lifecycle on the (frozen) sealed audience-of-record"* —
+        a correction's. O1's road to `resolved`: the draft rests, a named
+        human discharges its slot, the card resolves and is reopened. Before
+        U11j `record_approval` took the reopened base as live, approved that
+        stale ORDINARY draft, and the worker armed it toward the audience the
+        human had discharged. Refused now by name, in the store and at the
+        console's door, with nothing written. A second card — its signed
+        notice served the slot, a later draft rests — is refused the same
+        way, and on it the correction's own notice still approves, flies and
+        resolves (U11g's frozen path), and the stale draft still takes the
+        end its sentence names."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        stale0, card0, _ = self._drafted("reop0", phone="+15550170",
+                                         routed=True)
+        discharge_audience(self.conn, tenant_id=T1, card_id=card0,
+                           audience_idx=0, actor_ref="dean-rivera",
+                           reason="the wing emptied before anyone was told")
+        signed, card1, ref = self._completed("reop1", "+15550171")
+        stale1 = self._redraft(card1, "reop1")
+        for stale, card in ((stale0, card0), (stale1, card1)):
+            self._leave_active(card, "resolved")
+            reopen_for_correction(
+                self.conn, tenant_id=T1, card_id=card,
+                actor_ref="dean-rivera",
+                reason="residents were sent toward the closed stair")
+            self._lawful(card)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                            "tenant_id = %s AND card_id = %s", (T1, card))
+                approvals = cur.fetchone()[0]
+            try:
+                record_approval(self.conn, tenant_id=T1, notice_id=stale,
+                                approver_ref="dean-rivera",
+                                reason="the outage affects the hall")
+                said = "APPROVED"
+            except ValueError as e:
+                said = str(e)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.notices WHERE "
+                            "tenant_id = %s AND notice_id = %s", (T1, stale))
+                state = cur.fetchone()[0]
+            self.assertEqual(
+                (state, self._would_arm(stale)), ("draft", 0),
+                f"a stale ORDINARY draft was approved and armed on a "
+                f"reopened card: {said}")
+            self.assertIn("is 'reopened_for_correction': ", said)
+            self.assertIn("its only lawful ends are reject or withdraw", said)
+            r = self.client.post(
+                f"/api/console/notices/{stale}/approve",
+                json={"reason": "the outage affects the hall"})
+            self.assertEqual(r.status_code, 409, r.text)
+            self.assertIn("only the correction's own notice",
+                          r.json()["detail"])
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state, approval_id FROM spine.notices "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (T1, stale))
+                self.assertEqual(cur.fetchone(), ("draft", None))
+                cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                            "tenant_id = %s AND card_id = %s", (T1, card))
+                self.assertEqual(cur.fetchone()[0], approvals,
+                                 "the refusal left an approval row behind")
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card1,
+            corrected_notice_id=signed, harmed_recipients=[ref])
+        confession = compose_and_approve_confession(
+            self.conn, tenant_id=T1, card_id=card1,
+            confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+            reason="the notice sent residents toward the closed stair")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, audience_idx, harm_correction FROM "
+                        "spine.notices WHERE tenant_id = %s AND "
+                        "notice_id = %s", (T1, confession))
+            self.assertEqual(cur.fetchone(), ("approved", 0, True))
+        self._fly(confession)
+        resolve_notice(self.conn, tenant_id=T1, notice_id=confession,
+                       actor_ref="ops-lead",
+                       reason="the harmed residents were told in person")
+        reject_notice(self.conn, tenant_id=T1, notice_id=stale1,
+                      actor_ref="dean-rivera",
+                      reason="the correction told them; this draft is stale")
+        self.assertEqual(self._protect(card1),
+                         ("protect_complete", ["served"]))
+        self._lawful(card1)
+
+    def _race(self, sfx, phone, approve_first):
+        """Door 4482 P9 on two connections: a named human approves slot 0's
+        draft while another discharges slot 0. The first act pauses inside
+        its transaction, after its locks, until the second is seen WAITING
+        on a lock (or has finished); both connections carry a statement
+        timeout, so a deadlock or a hang fails rather than stalls. Slot 1 is
+        owed beside slot 0 (written, `test_console_holds`' two-slot shape),
+        so the discharge never completes the track and the approval must
+        meet the slot itself. Returns each act's result or exception."""
+        import threading
+        import time
+        from unittest import mock
+
+        from packages.spine import protect
+        from packages.spine.notify import compose
+        draft, card, _ = self._drafted(sfx, phone=phone, routed=True)
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx) VALUES (%s,%s,1)", (T1, card))
+        self._lawful(card)
+        conns = {k: psycopg.connect(db_util.DSN, autocommit=True)
+                 for k in ("approve", "discharge", "watch")}
+        for k in ("approve", "discharge"):
+            with conns[k].cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (T1,))
+                cur.execute("SET statement_timeout = '20s'")
+        acts = {
+            "approve": lambda c: record_approval(
+                c, tenant_id=T1, notice_id=draft, approver_ref="dean-rivera",
+                reason="the outage affects the hall"),
+            "discharge": lambda c: discharge_audience(
+                c, tenant_id=T1, card_id=card, audience_idx=0,
+                actor_ref="ops-lead",
+                reason="the wing emptied before anyone was told")}
+        out = {"waited": False, "draft": draft, "card": card}
+
+        def run(name):
+            try:
+                out[name] = acts[name](conns[name])
+            except Exception as exc:  # the outcome IS the assertion
+                out[name] = exc
+
+        first, second = (("approve", "discharge") if approve_first
+                         else ("discharge", "approve"))
+        racer = threading.Thread(target=run, args=(second,))
+        # each act's last call before it writes, with its locks held
+        where = ((compose, "snapshot_commitment") if approve_first
+                 else (protect, "complete_protect"))
+        real = getattr(*where)
+
+        def hold_then_proceed(*a, **kw):
+            racer.start()
+            pid = conns[second].info.backend_pid
+            for _ in range(200):
+                with conns["watch"].cursor() as cur:
+                    cur.execute("SELECT wait_event_type FROM "
+                                "pg_stat_activity WHERE pid = %s", (pid,))
+                    if cur.fetchone()[0] == "Lock":
+                        out["waited"] = True
+                        break
+                if not racer.is_alive():
+                    break
+                time.sleep(0.05)
+            return real(*a, **kw)
+
+        try:
+            with mock.patch.object(*where, hold_then_proceed):
+                run(first)
+            racer.join(30)
+        finally:
+            for c in conns.values():
+                c.close()
+        self.assertFalse(racer.is_alive(), "the second act never finished")
+        return out
+
+    def test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse(
+            self):
+        """Door 4482 A2, its P9 exactly. Before U11j the discharge's
+        in-flight predicate read its statement's snapshot, so an approval
+        holding its locks was invisible: the CAS passed, the discharge
+        waited only at `complete_protect`'s card lock, and BOTH committed —
+        a notice approved and armed toward an audience whose sealed
+        discharge says it will never be told. The discharge now takes the
+        card lock before its CAS: it waits, then meets the approved notice
+        in flight and refuses by name, writing nothing."""
+        out = self._race("race0", "+15550172", approve_first=True)
+        self.assertIsInstance(out["discharge"], ValueError,
+                              f"BOTH acts passed on one slot: {out}")
+        self.assertIsInstance(out["approve"], str, out)
+        self.assertIn("has a notice in flight (approved)",
+                      str(out["discharge"]))
+        self.assertTrue(out["waited"], "the discharge was never seen waiting "
+                        "on a lock — the interleaving was not forced")
+        self.assertEqual(self._protect(out["card"]),
+                         ("guiding", ["unserved", "unserved"]))
+        self.assertEqual(
+            self._seal_of(out["card"], "protect.obligation_discharged"), [])
+        self._lawful(out["card"])
+
+    def test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse(
+            self):
+        """The other order. The discharge holds the card lock through its
+        CAS; the approval waits at the same lock, then reads the slot — now
+        discharged — and refuses by name: no approval row, the draft rests,
+        nothing armed. Without the slot read it approved over the seal."""
+        out = self._race("race1", "+15550173", approve_first=False)
+        self.assertIsInstance(out["approve"], ValueError,
+                              f"BOTH acts passed on one slot: {out}")
+        self.assertIsInstance(out["discharge"], dict, out)
+        self.assertIn("was discharged by a named human", str(out["approve"]))
+        self.assertTrue(out["waited"], "the approval was never seen waiting "
+                        "on a lock — the interleaving was not forced")
+        self.assertEqual(self._protect(out["card"]),
+                         ("guiding", ["discharged", "unserved"]))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, approval_id FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (T1, out["draft"]))
+            self.assertEqual(cur.fetchone(), ("draft", None))
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, out["card"]))
+            self.assertEqual(cur.fetchone()[0], 0)
+        self.assertEqual(self._would_arm(out["draft"]), 0)
+        self._lawful(out["card"])
 
 
 if __name__ == "__main__":
