@@ -50,6 +50,10 @@
 #      sentence alive (the fate row's tail, which was not a map entry and so
 #      was nobody's to cite); row 12's ratification retired it and this
 #      refuses the next one structurally.
+#   6. NO RAW DETAIL (door 4480 A3, 2026-09-24) — every `detail` the web
+#      code touches passes W-1's typeof rule first, so a validation 422's
+#      LIST never reaches a page as "[object Object]"; the guarded readers
+#      are pinned by equality, so a scan over nothing goes red.
 #
 # No container, no network, stdlib only — it costs its shard nothing, and it
 # rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
@@ -1120,6 +1124,211 @@ class TheMapIsTheOnlyHome(unittest.TestCase):
                                 "`d.channel` sites — the delivery panel writes "
                                 "4, so a rung or a fate has lost its channel "
                                 "read entirely")
+
+
+def _code_of(text: str) -> str:
+    """`text` with every comment and every string or template CHARACTER
+    blanked to a space — newlines kept, so an offset still names its line —
+    and the code inside a template's `${…}` kept as code. Two quoted words
+    stay visible because they are the rule's own: `'string'` (so `===
+    'string'` is read, not assumed) and `'detail'` (so `body['detail']`
+    cannot hide a read behind a quote).
+
+    ponytail: a hand lexer, not a TypeScript parser. A `'` or `"` with no
+    partner before its line ends is taken for JSX text (`can't`) and passed
+    over; JSX text whose apostrophe DOES pair with a later quote on its line,
+    a `//` in JSX text, or a regex literal holding a quote or `//` could
+    blank code to that line's end. None is on the tree at `bd48f85c`
+    (measured); the upgrade is TypeScript's own scanner, in the vitest suite.
+    """
+    out, n = list(text), len(text)
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, b):
+            if out[k] != "\n":
+                out[k] = " "
+
+    def template(i: int) -> int:  # i: just past the opening backtick
+        start = i
+        while i < n:
+            if text[i] == "\\":
+                i += 2
+            elif text[i] == "`":
+                blank(start, i)
+                return i + 1
+            elif text.startswith("${", i):
+                blank(start, i)
+                i = start = code(i + 2, hole=True)
+            else:
+                i += 1
+        blank(start, n)
+        return n
+
+    def code(i: int, hole: bool = False) -> int:
+        depth = 0
+        while i < n:
+            c = text[i]
+            if text.startswith("//", i):
+                j = text.find("\n", i)
+                j = n if j < 0 else j
+                blank(i, j)
+                i = j
+            elif text.startswith("/*", i):
+                j = text.find("*/", i + 2)
+                j = n if j < 0 else j + 2
+                blank(i, j)
+                i = j
+            elif c in "'\"":
+                j = i + 1
+                while j < n and text[j] not in (c, "\n"):
+                    j += 2 if text[j] == "\\" else 1
+                if j < n and text[j] == c:
+                    if text[i + 1:j] not in ("string", "detail"):
+                        blank(i + 1, j)
+                    i = j + 1
+                else:
+                    i += 1  # no partner on its line: JSX text, not a string
+            elif c == "`":
+                i = template(i + 1)
+            elif hole and c == "{":
+                depth += 1
+                i += 1
+            elif hole and c == "}":
+                if depth == 0:
+                    return i + 1
+                depth -= 1
+                i += 1
+            else:
+                i += 1
+        return n
+
+    code(0)
+    return "".join(out)
+
+
+#: W-1's rule exactly as its fourteen throw sites spell it (the first is
+#: `Dispatch.tsx:223-224`): the typeof line, then — nothing between them but
+#: whitespace and comments — the throw it guards, falling back to a template.
+_GUARDED_THROW = re.compile(
+    r"const\s+detail\s*=\s*typeof\s+(\w+)\?\.detail\s*===\s*'string'\s*"
+    r"\?\s*\1\.detail\s*:\s*null\s*"
+    r"throw\s+new\s+Error\(\s*detail\s*\|\|\s*(`[^`]*`)\s*\)")
+#: The sign-in's 410 (`ConsoleShell.tsx`), guarded before W-1: the same
+#: typeof test, its fallback a fixed sentence instead of `null`.
+_GUARDED_TERNARY = re.compile(
+    r"typeof\s+(\w+)\.detail\s*===\s*'string'\s*\?\s*\1\.detail\s*:\s*"
+    r"('[^'\n]*')")
+#: The one type that may name the field: `unknown`, which forces the typeof.
+_UNKNOWN_TYPE = re.compile(r"\{\s*detail\?:\s*unknown\s*\}")
+_DETAIL = re.compile(r"\bdetail\b")
+
+
+def _raw_detail_reads(text: str) -> tuple[list[int], list[str]]:
+    """`(lines, sites)` for one source: every line whose CODE touches
+    `detail` outside the three shapes above (default deny — a helper, a
+    destructure, `body['detail']` all land here), and the fallback of every
+    guarded reader, read from the source at the matched span."""
+    code = _code_of(text)
+    covered, sites = set(), []
+    for shape in (_GUARDED_THROW, _GUARDED_TERNARY):
+        for m in shape.finditer(code):
+            covered.update(range(*m.span()))
+            sites.append(text[m.start(2) + 1:m.end(2) - 1])
+    for m in _UNKNOWN_TYPE.finditer(code):
+        covered.update(range(*m.span()))
+    lines = sorted({code.count("\n", 0, m.start()) + 1
+                    for m in _DETAIL.finditer(code)
+                    if m.start() not in covered})
+    return lines, sites
+
+
+class NoReaderRendersARawDetail(unittest.TestCase):
+    """**DOOR 4480 A3 — A CLASS GUARD FOR THE NEXT REFUSAL READER.**
+
+    W-1 (`c8a1c90e`) gave twelve readers the rule the two `post()` helpers
+    already kept — `const detail = typeof body?.detail === 'string' ?
+    body.detail : null`, then `throw new Error(detail || <fallback>)` — so a
+    validation 422's LIST earns the fallback instead of `[object Object]`.
+    Its 24 vitest witnesses hold those twelve sites; a THIRTEENTH written
+    `body?.detail ||` passed every one of them. This scan is default deny:
+    every `detail` the web code touches must sit inside the rule, the
+    sign-in's guarded ternary or an `unknown` type, and the guarded readers
+    are pinned by equality beside the `??` pin's own sites.
+
+    It reads CODE, not comments or strings (`_code_of`), over every
+    non-test `.ts`/`.tsx` under `web/src` — the console and the member
+    surface both, so a helper in another file is read too.
+    """
+
+    WEB_SRC = REPO / "web" / "src"
+    SOURCES = sorted(p for p in WEB_SRC.rglob("*")
+                     if p.suffix in (".ts", ".tsx") and not p.name.endswith(
+                         (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")))
+
+    #: `(file, fallback)` for every guarded reader, measured at `bd48f85c`.
+    #: Adding a row here is the second half of adding a reader.
+    READER_SITES = sorted([
+        ("console/CaseRoom.tsx", "the approval was refused (${r.status})"),
+        ("console/CaseRoom.tsx", "the refusal was refused (${r.status})"),
+        ("console/CaseRoom.tsx", "the read failed (${r.status})"),
+        ("console/ConsoleShell.tsx",
+         "This campus signs in through its identity provider."),
+        ("console/ConsoleShell.tsx", "the switch was refused (${r.status})"),
+        ("console/Dispatch.tsx", "${fallback} (${r.status})"),
+        ("console/Dispatch.tsx", "the read failed (${r.status})"),
+        ("console/Escalations.tsx", "the close was refused (${r.status})"),
+        ("console/Escalations.tsx", "the read failed (${r.status})"),
+        ("console/Holds.tsx", "${fallback} (${r.status})"),
+        ("console/Holds.tsx", "the read failed (${r.status})"),
+        ("console/Ledger.tsx", "the read failed (${r.status})"),
+        ("console/Quarantine.tsx",
+         "the re-admission was refused (${r.status})"),
+        ("console/Quarantine.tsx", "the read failed (${r.status})"),
+        ("console/Storm.tsx", "the read failed (${r.status})"),
+    ])
+
+    def test_the_scan_reads_code_not_comments_or_strings(self):
+        """The witness of the scan's own failure mode: a comment or string
+        QUOTING a reader is no reader, a commented-out rule licenses nothing,
+        and code inside a template's `${…}` is code."""
+        rule = ("const detail = typeof body?.detail === 'string' ? "
+                "body.detail : null\n"
+                "throw new Error(detail || `the read failed (${r.status})`)\n")
+        self.assertEqual(_raw_detail_reads(rule),
+                         ([], ["the read failed (${r.status})"]))
+        self.assertEqual(_raw_detail_reads(
+            "// was `body?.detail ||`\n/* parsed.detail || */\n"
+            "const s = 'body?.detail || x'\n"), ([], []))
+        self.assertEqual(_raw_detail_reads("// " + rule)[0], [2])
+        self.assertEqual(_raw_detail_reads(
+            rule.replace("'string'", "'object'"))[0], [1, 2])
+        self.assertEqual(_raw_detail_reads(
+            "throw new Error(`${body.detail}`)\n")[0], [1])
+        self.assertEqual(_raw_detail_reads(
+            "throw new Error(body['detail'] || 'x')\n")[0], [1])
+
+    def test_every_detail_a_page_can_render_passed_the_typeof_rule(self):
+        console = [p for p in self.SOURCES
+                   if p.parent.name == "console" and p.suffix == ".tsx"]
+        self.assertTrue(console, "no `web/src/console/*.tsx` found — a scan "
+                        "over nothing passes exactly like one that scanned")
+        bad, sites = [], []
+        for path in self.SOURCES:
+            text = path.read_text()
+            name = path.relative_to(self.WEB_SRC).as_posix()
+            lines, found = _raw_detail_reads(text)
+            bad += [f"{name}:{i}: {text.splitlines()[i - 1].strip()[:70]}"
+                    for i in lines]
+            sites += [(name, s) for s in found]
+        self.assertEqual([], bad, "a reader touches `detail` without W-1's "
+                         "typeof rule — a validation 422's LIST would render "
+                         "as \"[object Object]\" (door 4480 A3). Read it "
+                         "through `typeof body?.detail === 'string' ? "
+                         "body.detail : null` directly above its throw")
+        self.assertEqual(sorted(sites), self.READER_SITES,
+                         "the guarded readers are not the pinned set: one "
+                         "VANISHED (a file moved, renamed or skipped) or one "
+                         "APPEARED and is owed a row")
 
 
 if __name__ == "__main__":

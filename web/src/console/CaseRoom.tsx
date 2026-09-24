@@ -427,8 +427,9 @@ function SignPanel(
         const body = await r.json().catch(() => null)
         const detail = typeof body?.detail === 'string' ? body.detail : null
         // The server's own sentence, never narrowed (§7.3: mark + reason).
-        // The FALLBACK only — reached when a response carries no `detail` at
-        // all. A43 §2.4 ruled the family as ONE CLASS; this instance owed
+        // The FALLBACK only — reached when a response carries no string
+        // `detail`: none at all, or a validation 422's LIST (the typeof line
+        // above). A43 §2.4 ruled the family as ONE CLASS; this instance owed
         // only its cite, and the A44 seating pays it.
         // A44 sign:fallback · A44-RAT 2026-08-16
         throw new Error(detail || `the approval was refused (${r.status})`)
@@ -723,8 +724,9 @@ function RefusePanel(
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that the notice was signed while they
         // typed is the most useful thing this surface can say.
-        // The FALLBACK only — reached when a response carries no `detail`
-        // at all (a proxy page, a 502). Ruled as one class with its five
+        // The FALLBACK only — reached when a response carries no string
+        // `detail`: none at all (a proxy page, a 502), or a validation 422's
+        // LIST (the typeof line above). Ruled as one class with its five
         // siblings.  A43 refuse:fallback · A43-RAT 2026-08-15
         throw new Error(detail || `the refusal was refused (${r.status})`)
       }
