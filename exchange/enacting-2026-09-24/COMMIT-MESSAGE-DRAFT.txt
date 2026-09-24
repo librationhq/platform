@@ -1,14 +1,17 @@
-the founder's enactment of 2026-09-24: the buildout addenda, the build-phase amendments, the 6 s seed, the first lock's words, the five files, the co-keeper's seat
+the founder's enactment of 2026-09-24: the buildout addenda, the build-phase amendments, the 6 s seed, the first lock's words, the five files, the co-keeper's seat, the §22 workflow re-sealed, and floors law 4 for Phase 1
 
 Enacted by my own hand, on drafts the accountable hand prepared from my selections in
-session on 2026-09-24 (exchange/RULINGS_2026-09-24.md, rulings 63–90), each read and
+session on 2026-09-24 (exchange/RULINGS_2026-09-24.md, rulings 63–96), each read and
 amended by me before this commit.
 
-- CAMPAIGN_CONTRACT.md: Amendment 2, the software buildout sequence (answer 30 of
-  2026-09-14; ruling 66). CONTRACT_SHA256 re-seated; post-act digests appended to D-078.
-- exchange/STANDING_AUTHORITY.md: §AMENDMENT amended (ruling 66); R2 enacted with the
-  door-identity sentence struck for ruling 13's rule (ruling 67); the 2026-09-24 entries
-  (63, 64, 68, 87, 88, 89) recorded against this file.
+- CAMPAIGN_CONTRACT.md: Amendment 2, the software buildout sequence: the addendum answer 30
+  of 2026-09-14 approved (contract-addendum.md), verbatim, with my READ WITH note (ruling 66).
+  CONTRACT_SHA256 re-seated after the START MANIFEST's Vision row; post-act digests appended
+  to D-078.
+- exchange/STANDING_AUTHORITY.md: §AMENDMENT amended (ruling 66); R2, the approved standing
+  addendum (standing-addendum.md), verbatim but for the door-identity sentence, struck for
+  ruling 13's rule (ruling 67), with my READ WITH note; the 2026-09-24 entries (63, 64, 66,
+  68, 87, 88, 89) recorded against this file.
 - ARCHITECTURE.md: the first-progress seed reads 6.0 s as ratified (ruling 72; ruling 26
   item 4 of 2026-09-03 discharged); §5.6 lock 1 names the symbols the tree carries
   (ruling 77), the replaced words kept in the AS BUILT note.
@@ -17,9 +20,28 @@ amended by me before this commit.
   my hand after this lands.
 - 1_Vision.md: the fourth amendment, the co-keeper's seat (answer 36; ruling 87).
   VISION_SHA256 re-seated. Declarations placed in the vault by my hand after this lands.
+- The §22 workflow re-sealed (rulings 70, 92, 93; act 10): the six oracle shards gain the
+  locked Node 22 toolchain (`npm ci` in web/) for the D10 copy guard's extractor; §22's
+  workflow block and §18's row in 3_Engineering.md; CANON_SECTION22_MANIFEST and
+  CANON_SECTION22_SHA256 in evals/check_pins.py; the other four blocks and the Card
+  unchanged. Prepared 2026-09-14, read by two doors of bounded scope. The vault's §18 row
+  and the master's template block by my hand after this lands.
+- exchange/MERGED_FLOORS_PROPOSAL.md: my amendment of floors law 4 for Phase 1, recorded
+  under floors law 7 (ruling 96) and appended; law 4's words stand, read with AC-12's
+  "the pinned small box". For Phase 1 the timed and load floors (AC-5, AC-12's throughput
+  and freshness legs, AC-15's restore leg) run on one container on the build machine with
+  pinned CPU and memory, the pins recorded in every run's record, the rest of law 4 kept;
+  they run again on production-shaped staging at Phase 2's exit, before any real use. No
+  floor number changes. FLOORS_SHA256 re-seated in evals/check_pins.py, its one live site;
+  D-078's post-act block carries it.
+- The Vision pin re-seated at all seven live sites: evals/check_pins.py (VISION_SHA256),
+  tools/session.py (VISION_SHA_PREFIX), 3_Engineering.md §18's covenant file pin (dated, the
+  prior kept in its history), CAMPAIGN_CONTRACT.md's START MANIFEST row, AGENTS.md and
+  CLAUDE.md INITIATE step 1 (the mirrored pair), exchange/THE_HANDOFF.md §9.1.
 
 Nothing here is live. No real person or real data is touched.
 
-Landing-Basis: founder 2026-09-24 · rulings 66 67 72 77 87 · exchange/RULINGS_2026-09-24.md
-# Append the two attribution trailers exactly as every commit carries them, directly under the
-# Landing-Basis line with no blank line between (copy them: git log -1 --format=%B origin/main | tail -2).
+Landing-Basis: founder 2026-09-24 · rulings 66 67 72 77 87 92 93 94 96 · exchange/RULINGS_2026-09-24.md
+# Append the two attribution trailers directly under the Landing-Basis line, with no blank line
+# between. This prints exactly those two lines to copy:
+# git log -1 --format=%B origin/claude/checkpoint-continuation-20260923 | git interpret-trailers --parse | grep -E '^(Co-Authored-By|Claude-Session):'
