@@ -1,20 +1,22 @@
 the founder's enactment of 2026-09-24: the buildout addenda, the build-phase amendments, the 6 s seed, the first lock's words, the five files, the co-keeper's seat, the §22 workflow re-sealed, and floors law 4 for Phase 1
 
 Enacted by my own hand, on drafts the accountable hand prepared from my selections in
-session on 2026-09-24 (exchange/RULINGS_2026-09-24.md, rulings 63–96), each read and
-amended by me before this commit.
+session on 2026-09-24 (exchange/RULINGS_2026-09-24.md, rulings 63–98), each read to me
+and accepted by me before this commit.
 
 - CAMPAIGN_CONTRACT.md: Amendment 2, the software buildout sequence: the addendum answer 30
   of 2026-09-14 approved (contract-addendum.md), verbatim, with my READ WITH note (ruling 66).
   CONTRACT_SHA256 re-seated after the START MANIFEST's Vision row; post-act digests appended
-  to D-078.
+  to D-078 in DECISIONS.md.
 - exchange/STANDING_AUTHORITY.md: §AMENDMENT amended (ruling 66); R2, the approved standing
   addendum (standing-addendum.md), verbatim but for the door-identity sentence, struck for
   ruling 13's rule (ruling 67), with my READ WITH note; the 2026-09-24 entries (63, 64, 66,
-  68, 87, 88, 89) recorded against this file.
+  68, 87, 88, 89, 94, 95, 96, 97, 98) recorded against this file.
 - ARCHITECTURE.md: the first-progress seed reads 6.0 s as ratified (ruling 72; ruling 26
-  item 4 of 2026-09-03 discharged); §5.6 lock 1 names the symbols the tree carries
-  (ruling 77), the replaced words kept in the AS BUILT note.
+  item 4 of 2026-09-03 discharged), and its sentence now names the per-card landing
+  deadline (card_landing_seconds = 4.5 s, D-135) as what lands the card inside the ≤5 s
+  promise; §5.6 lock 1 names the symbols the tree carries (ruling 77), the replaced words,
+  its label included, kept in the AS BUILT note.
 - 3_Engineering.md: §22's bootstrap sentence says five files, which is what it
   materializes (FORK_SECTION22_2026-09-05; ruling 87). Mirrored to the vault master by
   my hand after this lands.
@@ -41,7 +43,10 @@ amended by me before this commit.
 
 Nothing here is live. No real person or real data is touched.
 
-Landing-Basis: founder 2026-09-24 · rulings 66 67 72 77 87 92 93 94 96 · exchange/RULINGS_2026-09-24.md
+Executed by the accountable hand under my supervised one-time exception, ruling 98 of
+2026-09-24, while I watched by remote control; the words are mine.
+
+Landing-Basis: founder 2026-09-24 · rulings 66 67 70 72 77 87 92 93 94 96 98 · exchange/RULINGS_2026-09-24.md
 # Append the two attribution trailers directly under the Landing-Basis line, with no blank line
 # between. This prints exactly those two lines to copy:
 # git log -1 --format=%B origin/claude/checkpoint-continuation-20260923 | git interpret-trailers --parse | grep -E '^(Co-Authored-By|Claude-Session):'

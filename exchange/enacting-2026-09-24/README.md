@@ -86,8 +86,9 @@ there).
     #    `git ls-tree origin/main exchange/RULINGS_2026-09-24.md` prints nothing, STOP and tell the hand.
     git ls-tree origin/main exchange/RULINGS_2026-09-24.md
     #    #179 put that file on `main` ending at ruling 91; your commit also rests on rulings
-    #    92–93 and 96 and the 2026-09-14 records the drafts cite. Any MISSING line: STOP and tell the hand.
-    for r in 93 96; do git show origin/main:exchange/RULINGS_2026-09-24.md | grep -q "^## $r " || echo "MISSING ruling $r"; done
+    #    92–93, 96 and 98 (the supervised exception, #204) and the 2026-09-14 records the drafts
+    #    cite. Any MISSING line: STOP and tell the hand.
+    for r in 93 96 98; do git show origin/main:exchange/RULINGS_2026-09-24.md | grep -q "^## $r " || echo "MISSING ruling $r"; done
     for p in exchange/decision-enactment-2026-09-14/public-selections-preview.md \
         exchange/buildout-sequence-preparation-2026-09-14/{contract,standing}-addendum.md \
         exchange/wording-enactment-2026-09-14/section22-preparation/{README,independent-review-one,independent-review-two}.md
