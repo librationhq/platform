@@ -72,7 +72,12 @@ clauses and every one of them had a performer somewhere and a button nowhere:
      last obligation completes the track itself; a RECALL that lands the last
      notice out of flight over ended obligations completes it too (every
      ending evaluates); and a serving end moves only an (active, guiding)
-     card, never one routed-but-unestimated, in triage, or reopened.
+     card, never one routed-but-unestimated, in triage, or reopened;
+  12. **THE REOPEN (U11g, door 4463 A1)** — §5.9's reopen row gets its
+     performer and its door: a resolved card reopens in the session's name,
+     keeping what 0003's I3 needs for the return, and the door refuses the
+     family's four ways plus the store's own (a card outside the row's
+     From-column), writing nothing.
 
 **WHAT THIS FILE DELIBERATELY DOES NOT CLAIM, and the report says it
 louder.** Releasing every hold on an `active` card still leaves it with no
@@ -178,8 +183,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.api.console_api import (  # noqa: E402
-    DischargeIn, ResolveNoticeIn, console_card_holds,
-    console_discharge_audience, console_resolve_notice)
+    DischargeIn, ReopenIn, ResolveNoticeIn, console_card_holds,
+    console_discharge_audience, console_reopen_for_correction,
+    console_resolve_notice)
 from packages.spine.api.session import require_operator  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT  # noqa: E402
@@ -235,13 +241,13 @@ class Holds(unittest.TestCase):
 
     # ── fixtures ─────────────────────────────────────────────────────────
     def _card(self, *, conn=None, tenant=TENANT, base="triaged",
-              overlay="none", stale=False, protect="none"):
+              overlay="none", stale=False, protect="none", resolve="none"):
         with (conn or self.conn).cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, overlay, "
-                "stale_pending, protect) VALUES (%s,%s,%s,%s,%s) "
+                "stale_pending, protect, resolve) VALUES (%s,%s,%s,%s,%s,%s) "
                 "RETURNING card_id",
-                (tenant, base, overlay, stale, protect))
+                (tenant, base, overlay, stale, protect, resolve))
             return str(cur.fetchone()[0])
 
     def _protect(self, card_id):
@@ -1080,6 +1086,91 @@ class Holds(unittest.TestCase):
                 self.assertEqual(self._protect(card), protect,
                                  f"a serving end moved a {base} card's "
                                  f"protect axis off {protect}")
+
+
+    # ── 12 · THE REOPEN (U11g, door 4463 A1) ─────────────────────────────
+    def _resolved(self, *, conn=None, tenant=TENANT):
+        """Written directly: no production writer commits
+        `resolve_pending_proof` or `seal_proof` yet (U11e's organ), and
+        0003's I3 demands verified work and a completed track."""
+        return self._card(conn=conn, tenant=tenant, base="resolved",
+                          resolve="verified_resolved",
+                          protect="protect_complete")
+
+    def _state(self, card_id, *, conn=None, tenant=TENANT):
+        with (conn or self.conn).cursor() as cur:
+            cur.execute("SELECT base, prior_terminal, resolve, protect FROM "
+                        "spine.cards WHERE tenant_id = %s AND card_id = %s",
+                        (tenant, card_id))
+            return cur.fetchone()
+
+    def test_the_REOPEN_door_reopens_a_RESOLVED_card_in_the_SESSIONS_name(
+            self):
+        """§5.9's reopen row, performed: the base moves, the prior terminal
+        is kept, `verified_resolved` and `protect_complete` stay where 0003's
+        I3 needs them for the return, and `card.reopened` FOLDS into the
+        chain as a HUMAN act naming the session's operator."""
+        self._sign_in()
+        card = self._resolved()
+        why = "the notice sent residents toward the closed stair"
+        r = self.client.post(f"/api/console/cards/{card}/reopen",
+                             json={"reason": why})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {
+            "card_id": card, "base": "reopened_for_correction",
+            "prior_terminal": "resolved", "reopened_by": HANDLE})
+        self.assertEqual(self._state(card),
+                         ("reopened_for_correction", "resolved",
+                          "verified_resolved", "protect_complete"))
+        self.assertEqual(self._staged(card), ["card.reopened"])
+        self._fold_clean()
+        self.assertEqual(self._sealed(card, "card.reopened"),
+                         [("human", HANDLE,
+                           {"prior_terminal": "resolved", "reason": why})])
+
+    def test_the_REOPEN_door_refuses_401_422_404_FLAT_409_writing_nothing(
+            self):
+        """The family's four refusals, and the store's own: a card outside
+        the reopen row's From-column (`triaged` here) is 409 in the store's
+        sentence; an absent id and a rival campus's resolved card are ONE
+        flat 404; nothing moves and nothing stages on any of them."""
+        card = self._resolved()
+        triaged = self._card()
+        theirs = self._resolved(conn=self.rival, tenant=RIVAL)
+        body = {"reason": "found after it closed"}
+        self.client.cookies.clear()
+        r = self.client.post(f"/api/console/cards/{card}/reopen", json=body)
+        self.assertEqual(r.status_code, 401, r.text)
+        self._sign_in()
+        for bad in ({"reason": "ok", "reopened_by": "ghost-in-the-body"},
+                    {"reason": "   "}, {"reason": "two\nlines"}, {}):
+            with self.subTest(body=bad):
+                r = self.client.post(f"/api/console/cards/{card}/reopen",
+                                     json=bad)
+                self.assertEqual(r.status_code, 422, r.text)
+        a = self.client.post(f"/api/console/cards/{uuid.uuid4()}/reopen",
+                             json=body)
+        b = self.client.post(f"/api/console/cards/{theirs}/reopen", json=body)
+        self.assertEqual((a.status_code, b.status_code), (404, 404),
+                         f"{a.text} / {b.text}")
+        self.assertEqual(a.json()["detail"], b.json()["detail"],
+                         "absent and cross-campus answer DIFFERENTLY — an "
+                         "enumeration oracle")
+        r = self.client.post(f"/api/console/cards/{triaged}/reopen",
+                             json=body)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("reopens for correction only from",
+                      r.json()["detail"])
+        self.assertEqual(self._state(card)[0], "resolved")
+        self.assertEqual(self._state(triaged)[0], "triaged")
+        self.assertEqual(self._state(theirs, conn=self.rival,
+                                     tenant=RIVAL)[0], "resolved",
+                         "this seat's act reached across the campus wall")
+        self.assertEqual(self._staged(card) + self._staged(triaged), [])
+        self.assertIs(inspect.signature(console_reopen_for_correction)
+                      .parameters["operator"].default.dependency,
+                      require_operator)
+        self.assertEqual(ReopenIn.model_config.get("extra"), "forbid")
 
 
 if __name__ == "__main__":

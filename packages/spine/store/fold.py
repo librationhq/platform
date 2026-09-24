@@ -141,6 +141,11 @@ HUMAN_ACT_LITERALS = frozenset({
     # naming of people owed a notice beyond the rules' set, sealed with the
     # confession slot it seats. Its first producer, and a human's alone.
     "impact.expanded",
+    # notify/correction.py (U11g, 2026-09-24) — §5.9's reopen row, its first
+    # producer: a named human reopening a closed card so the harm found
+    # after it closed can be confessed. A human's alone — nothing reopens a
+    # card on the machine's own account.
+    "card.reopened",
     "notice.approved",         # notify/compose.py — the covenant's signature
     "notice.rejected",         # notify/lifecycle.py — the refusal
     "notice.withdrawn",        # notify/lifecycle.py — both withdrawals
