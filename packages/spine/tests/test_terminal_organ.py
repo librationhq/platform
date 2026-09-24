@@ -707,6 +707,14 @@ class TheTerminalHolds(unittest.TestCase):
                     "notice_id, recipient_ref, channel, state) "
                     "VALUES (%s,%s,%s,'sms',%s)",
                     (tenant, notice, member, reach))
+            if member and reach == "declaration_revoked":
+                # `send.py`'s own shape for a member who withdrew their
+                # declaration: suppressed, with the one INSERT-time word
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, state, detail) "
+                    "VALUES (%s,%s,%s,'sms','endpoint_suppressed',"
+                    "'declaration_revoked')", (tenant, notice, member))
         if state == "notice_resolved":
             self._stage(conn, tenant, card, "notice.resolved", {
                 "notice_id": notice, "actor_ref": "dean-rivera",
@@ -716,7 +724,8 @@ class TheTerminalHolds(unittest.TestCase):
 
     def _reopened(self, conn, tenant, served_before_reopen=False,
                   prior="resolved", resolve="verified_resolved",
-                  overlay="none", reach="gateway_accepted"):
+                  overlay="none", reach="gateway_accepted",
+                  sealed_before_reopen=False):
         """A card reopened from `prior` as U11g's row writes it — its one
         slot served at the terminal, `card.reopened` sealed by a named human
         — carrying ONE confession served AFTER the reopen, or, with
@@ -738,12 +747,32 @@ class TheTerminalHolds(unittest.TestCase):
             "_actor": {"type": "ai_run", "ref": "understand.pipeline"}})
         if served_before_reopen:
             correction = self._confession(conn, tenant, card, reach=reach)
+        if sealed_before_reopen:
+            # canon's own trigger (ARCHITECTURE.md:1442): the harm found
+            # after the card closed, sealed on the terminal card, and never
+            # confessed — `correction.py::issue_correction`'s payload shape
+            self._stage(conn, tenant, card, "correction.issued",
+                        self._harm_correction())
         self._stage(conn, tenant, card, "card.reopened", {
             "prior_terminal": prior, "reason": f"harm {self.MARK}",
             "_actor": {"type": "human", "ref": "dean-rivera"}})
         if not served_before_reopen:
             correction = self._confession(conn, tenant, card, reach=reach)
         return card, correction
+
+    def _harm_correction(self):
+        return {"corrects_event_id": str(uuid.uuid4()),
+                "reason": f"harm {self.MARK}",
+                "harmed_recipients": [f"rt-{uuid.uuid4().hex[:8]}"],
+                "_actor": {"type": "human", "ref": "dean-rivera"}}
+
+    @staticmethod
+    def _sealed_corrections(conn, tenant, card):
+        with conn.cursor() as cur:
+            cur.execute("SELECT event_id::text FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = "
+                        "'correction.issued' ORDER BY seq", (tenant, card))
+            return [e for (e,) in cur.fetchall()]
 
     @staticmethod
     def _returned(conn, tenant):
@@ -1013,6 +1042,100 @@ class TheTerminalHolds(unittest.TestCase):
                                 for p in self._returned(conn, tenant)),
                          ["closed_not_campus", "closed_unverified",
                           "resolved_pending_proof"])
+
+    def test_a_correction_sealed_BEFORE_the_REOPEN_and_never_CONFESSED_holds_the_return(  # noqa: E501
+            self):
+        """B3 (door 4525's re-check, its D4 shape): the harm found after the
+        card closed is sealed ON the terminal card — the corrections route
+        has no base check, and it is canon's own trigger for the reopen
+        (ARCHITECTURE.md:1442) — and THEN the card is reopened. A second
+        correction's confession is served and reaches its resident. The
+        first correction's harmed resident has never been told: the card
+        HOLDS, and its own read names that correction."""
+        tenant = "00000000-0000-4000-8000-0000000000f8"
+        conn = self._campus(tenant, "terminal-return-sealed-before")
+        card, served = self._reopened(conn, tenant, sealed_before_reopen=True)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over the very correction that "
+                         "reopened it, never confessed")
+        self.assertEqual(self._returned(conn, tenant), [])
+        [first] = self._sealed_corrections(conn, tenant, card)
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(first, "awaiting_confession", 1)])
+
+    def test_a_correction_STAGED_after_the_FOLD_holds_the_return_that_BEAT(
+            self):
+        """A6 (door 4525's re-check, `RC.test_r5_staged_window`): the chain
+        organ folds, then a named human posts a correction — `issue_correction`
+        only STAGES it — and then the terminal organ reads. A read of the
+        folded chain alone cannot see it, and the card would return in the
+        very beat whose chain then carries the correction before the return.
+        It holds, as `correction_not_sealed` (no event id exists until the
+        fold); the next beat's fold turns it into the sealed correction
+        awaiting its confession."""
+        tenant = "00000000-0000-4000-8000-0000000000f9"
+        conn = self._campus(tenant, "terminal-return-staged")
+        card, _ = self._reopened(conn, tenant)
+        worker._seal(conn, tenant_id=tenant, sign=self.sign)  # the fold
+        self._stage(conn, tenant, card, "correction.issued",
+                    self._harm_correction())
+        out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+                               trusted_ca_pem=self.ca)
+        self.assertEqual(out, {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over a correction staged in the "
+                         "beat's own window")
+        self.assertEqual(self._returned(conn, tenant), [])
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(None, "correction_not_sealed", 1)])
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        [staged] = self._sealed_corrections(conn, tenant, card)
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(staged, "awaiting_confession", 1)])
+
+    def test_a_harmed_resident_the_machine_will_NEVER_TASK_holds_as_NO_LAST_INCH(  # noqa: E501
+            self):
+        """A10 (door 4525's re-check): `unreached` says the machine is still
+        working — a live channel whose clock has not run out, whose task
+        WILL open. Two harmed residents are unreached where it will not:
+        one whose every row is withdrawn by their own `declaration_revoked`
+        (`restore_reach.py`'s `_OBLIGATION_ENDED`), and one with no delivery
+        row at all. Neither ever gets a last-inch task, so neither may be
+        read as `unreached`: each HOLDS as `no_last_inch`, beside
+        `never_sent` — a hold nothing in the machine clears."""
+        tenant = "00000000-0000-4000-8000-0000000000fa"
+        conn = self._campus(tenant, "terminal-return-no-last-inch")
+        revoked, c_revoked = self._reopened(conn, tenant,
+                                            reach="declaration_revoked")
+        rowless, c_rowless = self._reopened(conn, tenant, reach=None)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, sweep
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.restore_reach_tasks "
+                        "WHERE tenant_id = %s", (tenant,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "the machine tasked a person it says it never "
+                             "will")
+        self.assertEqual(self._holds(conn, tenant, revoked),
+                         [(c_revoked, "no_last_inch", 1)])
+        self.assertEqual(self._holds(conn, tenant, rowless),
+                         [(c_rowless, "no_last_inch", 1)])
 
 
 if __name__ == "__main__":
