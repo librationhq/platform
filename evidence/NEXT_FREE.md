@@ -134,3 +134,5 @@ driver; this one now has both.
 **Spent 2026-09-24 16:51 IST by the same session, appended:** **4502** (door: the founder's re-made enacting commit 03c90be2, E17.1 charter). **Next free id for a new agent here: 4503.**
 
 **Spent 2026-09-24 17:00 IST by the same session, appended:** **4503** (maker: P-1b — the stranger's CLI names a malformed checkpoint row and continues; base a20742df). **Next free id for a new agent here: 4504.**
+
+**Spent 2026-09-24 17:27 IST by the same session, appended:** **4504** (door: P-1b 096edf1d). **Next free id for a new agent here: 4505.**
