@@ -82,3 +82,5 @@ driver; this one now has both.
 **Spent 2026-09-24 13:21 IST by the same session, appended:** **4472** (door: U2g the console text boundary). **Next free id for a new agent here: 4473.**
 
 **Spent 2026-09-24 13:41 IST by the same session, appended:** **4473** (door: the third records landing). **Next free id for a new agent here: 4474.**
+
+**Spent 2026-09-24 13:43 IST by the same session, appended:** **4474** (maker: P-1 the verifiers accept any verifying checkpoint, the export ordered) · **4475** (maker: U11e-b the terminal anchors only what is unanchored and verifies before it re-anchors; the boot pin). **Next free id for a new agent here: 4476.**
