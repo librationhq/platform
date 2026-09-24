@@ -15,7 +15,11 @@ WITHOUT any network:
   · the composed path reads the imprint from the SIGNED token only: the
     recorded Sectigo reply re-wrapped so its UNSIGNED status plants a
     fabricated digest's hexdump REFUSES that digest (P-2, door 4483 B1's
-    sibling), and a planted `Time stamp:` changes nothing `verify` says.
+    sibling), and a planted `Time stamp:` changes nothing `verify` says;
+  · the composed path compares that imprint by EXACT bytes and requires
+    sha256: a LOCAL authority's signed stamps over longer values holding
+    a digest, or over the digest under another algorithm, REFUSE it (P-2b,
+    door 4494 A1).
 No test here performs egress; the captures are the fixtures. If the
 captures are missing this module FAILS loudly — the chartered act is
 part of the record, and a record that vanished should never look green.
@@ -32,6 +36,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from packages.spine.proof import tsa  # noqa: E402
+from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
+from packages.spine.tests.test_proof_export import (  # noqa: E402
+    _generate_local_tsa)
 
 _ROOT = Path(__file__).resolve().parents[3]
 _REC = _ROOT / "evals" / "records" / "tsa"
@@ -91,6 +98,40 @@ def _composed_only(td: str):
                     f'exec {shlex.quote(tsa.OPENSSL)} "$@"\n')
     shim.chmod(0o755)
     return mock.patch.object(tsa, "OPENSSL", str(shim))
+
+
+def _authority(td: str) -> str:
+    """A LOCAL authority in `td`, by the repo's own recipe (imported — it
+    needs no database), its `digests` widened as door 4494 widened it: a
+    public authority signs sha384/sha512 (and sha3-256) queries too. Its
+    keys live and die with `td`. Returns its CA's path."""
+    _generate_local_tsa(td)
+    cnf = Path(td) / "tsa.cnf"
+    cnf.write_text(cnf.read_text().replace(
+        "digests=sha256\n", "digests=sha256,sha384,sha512,sha3-256\n"))
+    return str(Path(td) / "ca.crt")
+
+
+def _stamped(td: str, alg: str, imprint_hex: str) -> bytes:
+    """A reply from `_authority(td)`, signing `imprint_hex` as an `alg`."""
+    query = subprocess.run(
+        ["openssl", "ts", "-query", "-digest", imprint_hex, f"-{alg}",
+         "-cert"], check=True, capture_output=True, timeout=30).stdout
+    return local_tsa_signer(td)(query)
+
+
+def _shapes(d: str) -> dict[str, tuple[str, str]]:
+    """Door 4494 A1's signed shapes over the digest `d` (hex), by name:
+    (algorithm, the imprint the authority signs). Three LONGER imprints
+    whose hex holds `d` — what anyone may ask a public authority to stamp
+    — the same 32 bytes under another algorithm, and two sha256 controls."""
+    pad = hashlib.sha256(b"a fictional pad").hexdigest()
+    return {"sha512 over D‖pad": ("sha512", d + pad),
+            "sha512 over pad‖D": ("sha512", pad + d),
+            "sha512, D at a nibble offset": ("sha512", "0" + d + "0" * 63),
+            "sha3-256 over D itself": ("sha3-256", d),
+            "sha256 over another digest": ("sha256", pad),
+            "sha256 over D, genuine": ("sha256", d)}
 
 
 class TheTsaCharterHolds(unittest.TestCase):
@@ -186,6 +227,42 @@ class TheTsaCharterHolds(unittest.TestCase):
             self.assertEqual(said, tsa.verify(genuine, real))
             self.assertIn("path: cms-verify", said)
             self.assertNotIn("2001", said)
+
+    def test_a_LONGER_signed_imprint_holding_the_digest_refuses_composed(
+            self):
+        """Door 4494 A1 (P-2b): the composed path compared the SIGNED
+        imprint by CONTAINMENT (our digest's hex anywhere in its dump) and
+        never read its algorithm — so a stamp anyone can ask a public
+        authority for, over a chosen 64-byte value holding the digest,
+        verified it where path one refused. Each of `_shapes` is SIGNED by
+        a local authority, and the composed path is forced against that
+        authority's CA — so `cms -verify` passes and only the imprint read
+        decides (the genuine stamp verifying is asserted, or this measures
+        nothing). RED-first (2026-09-24): all three sha512 shapes and the
+        sha3-256 one answered `imprint == digest: OK`."""
+        d = hashlib.sha256(b"a fictional checkpoint digest").hexdigest()
+        said = {}
+        with tempfile.TemporaryDirectory() as td, _composed_only(td), \
+                mock.patch.object(tsa, "CA_BUNDLE", _authority(td)):
+            for name, (alg, imprint) in _shapes(d).items():
+                tsr = Path(td) / f"{alg}-{len(said)}.tsr"
+                tsr.write_bytes(_stamped(td, alg, imprint))
+                try:
+                    out = tsa.verify(tsr, d)
+                    said[name] = ("VERIFIED" if "path: cms-verify" in out
+                                  and "imprint == digest: OK" in out else out)
+                except subprocess.CalledProcessError as no:
+                    said[name] = f"{no.cmd}: {no.stderr}"
+        refused = "imprint-check: imprint algorithm not sha256"
+        self.maxDiff = None  # a RED shows the whole table, every shape
+        self.assertEqual(said, {
+            "sha512 over D‖pad": refused,
+            "sha512 over pad‖D": refused,
+            "sha512, D at a nibble offset": refused,
+            "sha3-256 over D itself": refused,
+            "sha256 over another digest":
+                "imprint-check: imprint does not equal the digest",
+            "sha256 over D, genuine": "VERIFIED"})
 
 
 if __name__ == "__main__":

@@ -62,6 +62,10 @@ After that first line come two kinds of line (added 2026-09-24):
    bytes). The transcript names which path ran. Where several
    checkpoints carry a card's root, ANY one verifying anchors the card;
    each one that does not is named (see "Run it").
+   (Since 2026-09-24 the composed proof's "presence" is EQUALITY: the
+   imprint must be exactly the digest, its hash algorithm sha256 —
+   presence let a longer signed stamp holding the digest pass where
+   `openssl ts -verify` refused.)
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored.
 6. **head** (only with `--head`) — genesis-rooting proves the chain's

@@ -28,6 +28,10 @@ byte-equality of the messageImprint. Both paths refuse a tampered
 token, a wrong digest, and a broken chain — witnessed RED-first before
 the first wire call, and standing in `test_tsa_charter.py` on every
 oracle, offline.
+2026-09-24 (P-2b, door 4494 A1): the fallback's code had compared
+CONTAINMENT, not the byte-equality written above — a longer signed stamp
+holding the digest passed it — and now compares equality and requires
+the imprint's algorithm to be sha256, the only one the platform asks for.
 
 THE FIRST CHARTERED STAMP (2026-08-26): sha256 of `fix_plan.md` at the
 Ninth Council tip — the campaign sealed its own ledger to the world
