@@ -81,7 +81,7 @@ from packages.spine.notify.templates import (
     as_json, render_body, select_and_fill)
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.reasons import has_visible_character
-from packages.spine.statespec.model import Base, Protect, TERMINALS
+from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
 from packages.spine.tenancy import assert_session_tenant
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
@@ -592,6 +592,15 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     red (door 4471 W1: their fixtures approve on `triaged` cards, where
     production never drafts). Adopt the full set once those fixtures route
     their cards.
+
+    **ON A REOPENED CARD ONLY THE CORRECTION'S NOTICE APPROVES, AND NO DRAFT
+    APPROVES OVER A DISCHARGED SLOT (U11j, door 4482 A1, A2).** §5.9's reopen
+    opens a fresh correction lifecycle on the frozen audience-of-record; an
+    ordinary draft that rested through the terminal is not one (reject or
+    withdraw end it). The slot is read under the card lock
+    `protect.py::discharge_audience` now takes before its CAS, so the two acts
+    serialize; the reopened card's correction rides its frozen slot whatever
+    its status (`notice_draft_aud{i}`).
     """
     if not has_visible_character(approver_ref):
         # §5.6 names *"the approver's identity ref (a named human in the
@@ -617,7 +626,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         row = cur.fetchone()
         if row is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
-        card_id, _idx, state, harm_correction = (
+        card_id, audience_idx, state, harm_correction = (
             str(row[0]), row[1], row[2], row[3])
         if harm_correction:
             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
@@ -779,6 +788,18 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"active or reopened for correction), so notice "
                 f"{notice_id!r} rests as it is and is never approved toward "
                 f"dispatch")
+        reopened = base == Base.REOPENED_FOR_CORRECTION.value
+        if reopened and not harm_correction:
+            # U11j (door 4482 A1), canon's reopen row read literally: the
+            # reopen opens a CORRECTION lifecycle, and a pre-terminal ordinary
+            # draft is not one. The door drove it approved here and armed
+            # toward an audience a named human had discharged.
+            raise ValueError(
+                f"card {card_id!r} is {base!r}: §5.9's reopen opens a fresh "
+                f"correction lifecycle on the frozen audience-of-record, so "
+                f"only the correction's own notice is approved here — "
+                f"ordinary notice {notice_id!r} is not one, and its only "
+                f"lawful ends are reject or withdraw")
         if (base, protect) == (Base.ACTIVE.value,
                                Protect.PROTECT_COMPLETE.value):
             raise ValueError(
@@ -789,6 +810,22 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"protect completes a resting draft is disposed of, never "
                 f"advanced; only a newly owed audience — a confession's — "
                 f"reopens the track)")
+        # U11j (door 4482 A2): THE SLOT, read under the card lock
+        # `discharge_audience` takes before its CAS — whichever act locks the
+        # card first, the other sees its write. A discharge seals that these
+        # people are never told; an approval over it arms exactly that. The
+        # reopened card's correction rides its frozen slot whatever its status
+        # (§5.9; the model's `notice_draft_aud{i}`).
+        cur.execute("SELECT status FROM spine.audiences WHERE "
+                    "tenant_id = %s AND card_id = %s AND audience_idx = %s",
+                    (tenant_id, card_id, audience_idx))
+        if cur.fetchone()[0] == Aud.DISCHARGED.value and not reopened:
+            raise ValueError(
+                f"audience {audience_idx} of card {card_id!r} was discharged "
+                f"by a named human — the sealed record that this campus "
+                f"never told these people and never will — so notice "
+                f"{notice_id!r} may be withdrawn or rejected, never approved "
+                f"toward them (§5.9: a discharge is permanent)")
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
             "reason, rendering_hash, artifact, snapshot_digest) "

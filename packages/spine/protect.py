@@ -117,6 +117,21 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            # THE CARD LOCK, FIRST (U11j, door 4482 A2 — card first, as C1b and
+            # the reopen take it). The in-flight predicate below reads its
+            # statement's snapshot, so an approval between its locks and its
+            # commit was invisible to it: the door drove both acts passing, a
+            # notice approved and armed toward an audience sealed as never to
+            # be told. `record_approval` reads the slot under this lock, so the
+            # two serialize and the loser sees the winner's write. No wait-for
+            # cycle: the one act that holds an audience row while it waits for
+            # the card (`_end_notice`'s serve) serves only a slot whose notice
+            # is in flight, which the CAS skips before it would lock the row. A
+            # card this tenant cannot read locks nothing, and the CAS still
+            # answers LookupError.
+            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s FOR NO KEY UPDATE",
+                        (tenant_id, card_id))
             # 0003's `discharge_is_sealed` CHECK demands the reason and the
             # name land WITH the status; all three move in one statement so
             # the constraint can never be the thing that discovers a
@@ -212,6 +227,10 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                 # of both: it names a notice leaving flight, not a
                 # particular way of leaving. Say that rather than invent a
                 # state.
+                # **(U11j: under the card lock above, no edge named here can
+                # land between the CAS and this re-read — each commits only
+                # after `complete_protect` takes the lock this act holds. It
+                # stays the belt for a writer that leaves flight without it.)**
                 raise ValueError(
                     f"audience {audience_idx} moved while this discharge "
                     "was being written — its notice left flight in the same "
@@ -233,8 +252,9 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                     "_actor": {"type": "human", "ref": actor_ref.strip()}})))
             # ── AND THE LAW, the moment an obligation ends (U11f, door 4450
             # A3 — D-6's discharge half): the evaluation `_end_notice` runs,
-            # over the row this seal just wrote, in its transaction. Lock
-            # order stays audience, then card — `_end_notice`'s own.
+            # over the row this seal just wrote, in its transaction. ~~Lock
+            # order stays audience, then card — `_end_notice`'s own.~~ The
+            # card is locked first since U11j (above); this re-takes it.
             complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
     return {"card_id": str(card_id), "audience_idx": audience_idx,
             "status": "discharged", "discharged_by": actor_ref.strip()}
