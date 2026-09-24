@@ -64,3 +64,5 @@ driver; this one now has both.
 **Spent 2026-09-24 11:50 IST by the same session, appended:** **4463** (door: U11f the protect track's remaining laws). **Next free id for a new agent here: 4464.**
 
 **Spent 2026-09-24 12:00 IST by the same session, appended:** **4464** (door: N2c the wire on the way in). **Next free id for a new agent here: 4465.**
+
+**Spent 2026-09-24 12:08 IST by the same session, appended:** **4465** (door: N1c every stored token verified first). **Next free id for a new agent here: 4466.**
