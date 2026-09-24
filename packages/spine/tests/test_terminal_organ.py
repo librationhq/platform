@@ -34,6 +34,23 @@ ways it must not:
     `errors["terminal"]` by its class alone, and the next beat's chain
     organ anchors what was refused.
 
+And the RETURN (U11i, door 4471 A4) — a reopened card goes back to the base
+it left only once a confession's honest end is sealed AFTER its reopen, and
+only over the same verified export:
+
+  * a confession served BEFORE the reopen (door 4471 P7's active-time
+    confession) is not the reopened stretch's correction: the card waits,
+    and returns only once one served after it is sealed (F1b);
+  * a second confession approved while the export is being verified holds
+    the card at `guard` — the statespec's guard, asked of the card under the
+    engine's lock, not the selection made before it (F4a);
+  * a flipped byte holds the reopened card at `timestamp` and stages no
+    `card.reterminalized` (F7a);
+  * a card reopened from `resolved_pending_proof` returns THERE, and its
+    word says so; its proof seals on the next beat, over a checkpoint that
+    covers the return, so the chain reads the return before the proof
+    (F7c).
+
 Each leg has its own tenant, because a flipped byte is permanent: the store
 is INSERT-only, so the flip is made the one way it can be — the insert-only
 trigger disabled and re-enabled INSIDE ONE TRANSACTION, the schema back
@@ -48,6 +65,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -602,6 +620,210 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(out["chain"], {"sealed": 0, "quarantined": 0,
                                         "anchored": 1, "anchoring": "on"})
         self.assertEqual(self._checkpoints(conn, tenant), anchored + 1)
+
+
+    # ── U11i · the return from a correction (door 4471 A4) ──────────────
+    MARK = "zq4523mark"  # the humans' reasons carry it; no hold may echo it
+
+    @staticmethod
+    def _stage(conn, tenant, card, literal, payload):
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.event_staging (tenant_id, card_id, "
+                        "literal, payload) VALUES (%s,%s,%s,%s)",
+                        (tenant, card, literal, json.dumps(payload)))
+
+    def _confession(self, conn, tenant, card, state="notice_resolved"):
+        """One confession on slot 0, tied to a sealed correction's id, at
+        `state` — and, when that is its honest end, the named human's
+        `notice.resolved` staged now. Returns the correction's id."""
+        correction = str(uuid.uuid4())
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s,%s,'dean-rivera',%s,'\\x00'::bytea,'{}'::jsonb) "
+                "RETURNING approval_id", (tenant, card, f"sorry {self.MARK}"))
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id, expiry, harm_correction, "
+                "correction_event_id) VALUES (%s,%s,0,%s,'facilities-day',%s,"
+                "now() + interval '2 days',true,%s) RETURNING notice_id::text",
+                (tenant, card, state, cur.fetchone()[0], correction))
+            notice = cur.fetchone()[0]
+        if state == "notice_resolved":
+            self._stage(conn, tenant, card, "notice.resolved", {
+                "notice_id": notice, "actor_ref": "dean-rivera",
+                "reason": f"told {self.MARK}", "held_rows_withdrawn": 0,
+                "_actor": {"type": "human", "ref": "dean-rivera"}})
+        return correction
+
+    def _reopened(self, conn, tenant, served_before_reopen=False,
+                  prior="resolved"):
+        """A card reopened from `prior` as U11g's row writes it — its one
+        slot served at the terminal, `card.reopened` sealed by a named human
+        — carrying ONE confession served AFTER the reopen, or, with
+        `served_before_reopen`, only one served BEFORE it. Returns the card
+        and that confession's correction id."""
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, protect, "
+                "prior_terminal) VALUES (%s,'reopened_for_correction',"
+                "'verified_resolved','protect_complete',%s) "
+                "RETURNING card_id::text", (tenant, prior))
+            card = cur.fetchone()[0]
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx, status) VALUES (%s,%s,0,'served')",
+                        (tenant, card))
+        self._stage(conn, tenant, card, "understand.pipeline_completed", {
+            "degraded": False,
+            "_actor": {"type": "ai_run", "ref": "understand.pipeline"}})
+        if served_before_reopen:
+            correction = self._confession(conn, tenant, card)
+        self._stage(conn, tenant, card, "card.reopened", {
+            "prior_terminal": prior, "reason": f"harm {self.MARK}",
+            "_actor": {"type": "human", "ref": "dean-rivera"}})
+        if not served_before_reopen:
+            correction = self._confession(conn, tenant, card)
+        return card, correction
+
+    @staticmethod
+    def _returned(conn, tenant):
+        """The `card.reterminalized` payloads staged in this tenant."""
+        with conn.cursor() as cur:
+            cur.execute("SELECT payload FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = 'card.reterminalized'",
+                        (tenant,))
+            return [p for (p,) in cur.fetchall()]
+
+    def test_a_CONFESSION_served_BEFORE_the_REOPEN_does_not_RETURN_the_card(
+            self):
+        """F1b: the statespec's guard is true the moment a card is reopened
+        (every slot ended at the terminal, nothing in flight), so the store
+        says when the correction COMPLETED: a confession whose honest end is
+        sealed after the card's latest `card.reopened`. One served while the
+        card was still active is history, not this correction — the card
+        waits; the one served after the reopen returns it."""
+        tenant = "00000000-0000-4000-8000-0000000000f1"
+        conn = self._campus(tenant, "terminal-return-early")
+        card, _ = self._reopened(conn, tenant, served_before_reopen=True)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "a confession served BEFORE the reopen returned the "
+                         "card — the reopened stretch's correction never flew")
+        self.assertEqual(self._returned(conn, tenant), [])
+
+        correction = self._confession(conn, tenant, card)  # served after
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "held": [], "returned": 1})
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        [back] = self._returned(conn, tenant)
+        self.assertEqual(back["from_correction"], [correction])
+
+    def test_a_SECOND_CONFESSION_approved_in_the_EXPORT_WINDOW_holds_at_guard(
+            self):
+        """F4a: the organ picks its returning cards, then spends seconds on
+        the export and the verifier before it writes. A second confession a
+        named human approves in that window is a notice IN FLIGHT: the
+        return must be refused by the statespec's own guard, asked of the
+        card under the engine's lock — never by the selection made before
+        it. The hold names the card, the layer and the act, and no human's
+        words."""
+        tenant = "00000000-0000-4000-8000-0000000000f2"
+        conn = self._campus(tenant, "terminal-return-race")
+        card, _ = self._reopened(conn, tenant)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        real = worker.verify_export
+
+        def approved_meanwhile(*args, **kwargs):
+            self._confession(conn, tenant, card, state="approved")
+            return real(*args, **kwargs)
+
+        with mock.patch.object(worker, "verify_export",
+                               side_effect=approved_meanwhile):
+            out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                              trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 0, "held": [
+            {"card_id": card, "layer": "guard", "detail": "reterminalize"}]})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over a confession in flight")
+        self.assertEqual(self._returned(conn, tenant), [])
+        self.assertNotIn(self.MARK, json.dumps(out))
+
+    def test_a_FLIPPED_BYTE_holds_a_RETURNING_card_and_stages_NO_WORD(self):
+        """F7a — X-11 for the return: every `card.reterminalized` commits
+        only over an export its pinned authority verifies. A flipped byte in
+        a bystander's stored token holds the reopened card at `timestamp`,
+        and no word is staged."""
+        tenant = "00000000-0000-4000-8000-0000000000f3"
+        conn = self._campus(tenant, "terminal-return-tamper")
+        bystander = self._card(conn, tenant, "triaged", "none", "none")
+        card, _ = self._reopened(conn, tenant)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        self._flip(conn, tenant, bystander)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        [held] = out["terminal"]["held"]
+        self.assertEqual((held["card_id"], held["layer"]),
+                         (card, "timestamp"), held)
+        self.assertNotIn("returned", out["terminal"])
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over an export that does not "
+                         "verify")
+        self.assertEqual(self._returned(conn, tenant), [])
+
+    def test_a_card_reopened_at_PENDING_PROOF_returns_THERE_then_SEALS_after(
+            self):
+        """F7c: §5.9's reopen row includes `resolved_pending_proof`, and the
+        return goes back to the base the card LEFT — here the antechamber,
+        not `resolved` — and the sealed word says which. The proof then
+        seals on the NEXT beat: the returns run after the pending leg's
+        selection, so `card.proof_finalized` names a checkpoint over a root
+        that already carries `card.reterminalized`, and the chain reads the
+        return before the proof."""
+        tenant = "00000000-0000-4000-8000-0000000000f4"
+        conn = self._campus(tenant, "terminal-return-pending")
+        card, _ = self._reopened(conn, tenant,
+                                 prior="resolved_pending_proof")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "held": [], "returned": 1})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "resolved_pending_proof")
+        [back] = self._returned(conn, tenant)
+        self.assertEqual(back["prior_terminal"], "resolved_pending_proof",
+                         "the sealed return names a base the card never "
+                         "left")
+        self.assertEqual(self._sealed(conn, tenant), 0,
+                         "the proof sealed in the beat that returned the "
+                         "card, over a checkpoint that cannot cover it")
+
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        with conn.cursor() as cur:
+            cur.execute("SELECT literal FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal IN "
+                        "('card.reterminalized', 'card.proof_finalized') "
+                        "ORDER BY seq", (tenant, card))
+            self.assertEqual([lit for (lit,) in cur.fetchall()],
+                             ["card.reterminalized", "card.proof_finalized"])
 
 
 if __name__ == "__main__":
