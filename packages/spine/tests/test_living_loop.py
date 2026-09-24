@@ -23,10 +23,10 @@ chain, because a clock ticked four times.
   * the FIXTURE (the campus, its graph, its residents) — the mirror of an
     institution's own systems, which no organ in this repo writes; and
   * the SEAMS the worker takes as arguments and may never invent — the
-    stubbed model, the fake wire, a fake TSA signer. Every one is a seam
-    `packages/` already declares (`run_pipeline`'s `call`, `sms.py`'s
-    adapter Protocol, `anchor.py`'s injected `sign`), and each is passed to
-    the worker exactly as production would pass a real one.
+    stubbed model, the two fake wires, a fake TSA signer. Every one is a
+    seam `packages/` already declares (`run_pipeline`'s `call`, `sms.py`'s
+    and `email.py`'s adapter Protocols, `anchor.py`'s injected `sign`), and
+    each is passed to the worker exactly as production would pass a real one.
 
 Anything else — a `run_send`, an `assess_and_draft`, a `fold_staging` — is a
 test driving the machine, and the presence of one in this file would make
@@ -62,8 +62,13 @@ rather than in the one a reader happens to open). The anchor's TSA is a
 fake signer: what is witnessed here is the worker's CADENCE (anchor what is
 not yet anchored, and nothing on the next beat), never the token — a REAL
 RFC-3161 token is `test_proof_verify.py`'s subject and the rehearsal's ⑩.
+And BOTH WIRES ARE FAKES (founder ruling 71 of 2026-09-24): every
+`gateway_accepted` and `dispatched` below is a fake's accept, disclosed here
+as one — nothing left this machine, and real reach waits on his Twilio
+account and SES domain (ruling 85).
 """
 import contextlib
+import io
 import json
 import os
 import pathlib
@@ -115,10 +120,12 @@ DESK = "seat-loop-desk"
 
 WREN = "loop-wren"          # high-need; the carrier REFUSES the number
 OKAFOR = "loop-okafor"      # reached
-NADIA = "loop-nadia"        # said STOP months ago; suppressed
+NADIA = "loop-nadia"        # said STOP, opted out of email; suppressed
 TAM = "loop-tam"            # reached
 EP = {WREN: "+15550151", OKAFOR: "+15550152", NADIA: "+15550153",
       TAM: "+15550154"}
+#: The second wire's addresses (ruling 71).
+MAIL = {ref: f"{ref}@example.edu" for ref in EP}
 
 
 class _Rolled(Exception):
@@ -140,6 +147,18 @@ class FakeWire:
             raise SendRefused("the carrier refused this number")
         self.sent.append(endpoint)
         return f"SM-{client_ref[:8]}"
+
+
+class FakeMail:
+    """The EMAIL seam's fake — `email.py`'s Protocol, nothing more: no
+    provider, no credential and no network behind it (ruling 71)."""
+
+    def __init__(self):
+        self.sent = []
+
+    def send(self, *, endpoint, subject, body, client_ref):
+        self.sent.append(endpoint)
+        return f"EM-{client_ref[:8]}"
 
 
 def _confident(step):
@@ -417,6 +436,13 @@ class LivingLoop(unittest.TestCase):
                     "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
                     "%s,%s)",
                     (T1, ref, EP[ref], NOW - timedelta(hours=1), NOW))
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at, opted_out) VALUES (%s,%s,'email',%s,"
+                    "'sis.contacts',%s,%s,%s)",
+                    (T1, ref, MAIL[ref], NOW - timedelta(hours=1), NOW,
+                     ref == NADIA))
             # **THE CAMPUS'S OWN CLOCK (Q-31), and it is a FIXTURE fact
             # like the roster.** `run_send` REFUSES to evaluate the
             # ratified quiet-hours window without it — *"refusing to send
@@ -494,12 +520,12 @@ class LivingLoop(unittest.TestCase):
             health=DbProviderHealth(
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
 
-    def _beat(self, *, wire=None, understanding=True, sign=None,
+    def _beat(self, *, wire=None, mail=None, understanding=True, sign=None,
               urgency="elevated"):
         """ONE beat of the real worker, on a real autocommit connection —
         the same shape `run_forever` gives it."""
         return worker.beat(
-            self.conn, tenant_id=T1, adapter=wire,
+            self.conn, tenant_id=T1, adapter=wire, email_adapter=mail,
             understanding=(self._understanding(urgency) if understanding
                            else None),
             sign=sign, now=NOW)
@@ -615,11 +641,12 @@ class LivingLoop(unittest.TestCase):
             # JSON body or is compared against one the routes returned.
             return (str(row[0]), row[1]) if row else None
 
-    def _rows(self, notice_id):
+    def _rows(self, notice_id, channel="sms"):
         with self.conn.cursor() as cur:
             cur.execute("SELECT recipient_ref, state, detail FROM "
                         "spine.delivery_projections WHERE tenant_id=%s AND "
-                        "notice_id=%s ORDER BY recipient_ref", (T1, notice_id))
+                        "notice_id=%s AND channel=%s ORDER BY recipient_ref",
+                        (T1, notice_id, channel))
             return {m: (s, d) for m, s, d in cur.fetchall()}
 
     def _chain(self, card_id=None):
@@ -849,8 +876,8 @@ class LivingLoop(unittest.TestCase):
             "/api/console/send-posture/freeze/lift",
             json={"reason": "the main is capped and the crews are clear"})
         self.assertEqual(lifted.status_code, 200, lifted.text)
-        thawed = FakeWire()
-        b5 = self._beat(wire=thawed)
+        thawed, mail = FakeWire(), FakeMail()
+        b5 = self._beat(wire=thawed, mail=mail)
         self.assertEqual(b5["dispatch"]["armed"], 0,
                          "the beat armed a SECOND item for a notice already "
                          "on the rail — the refused item must survive the "
@@ -860,6 +887,32 @@ class LivingLoop(unittest.TestCase):
             sorted([EP[OKAFOR], EP[WREN], EP[TAM]]),
             "the lift did not re-open the fence — or the member who said "
             "STOP was reached by the follow-up")
+        # ── N2 · THE SECOND WIRE (ruling 71). `elevated` STAGGERS the
+        # fallback behind the primary by the ratified cascade window (slate
+        # G), so that beat minted the emails HELD. The window elapses
+        # (pulling a clock earlier is lawful; 0075 refuses only a push-back)
+        # and the next beat's release drives them over the email seam.
+        self.assertEqual(mail.sent, [], "the fallback fired with the primary")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.delivery_projections SET deferred_until = "
+                "now() - interval '1 minute' WHERE tenant_id=%s AND "
+                "notice_id=%s AND channel='email' AND state='queued'",
+                (T1, followup))
+            self.assertEqual(cur.rowcount, 3, "no held email leg per person")
+        self.assertEqual(self._beat(wire=FakeWire(), mail=mail)["errors"], {})
+        self.assertEqual(sorted(mail.sent),
+                         sorted(MAIL[m] for m in (OKAFOR, WREN, TAM)))
+        for channel, rung in (("sms", "gateway_accepted"),
+                              ("email", "dispatched")):
+            rows = self._rows(followup, channel)
+            # each fake's accept earns its OWN channel's rung and never a
+            # higher one: an ESP's "yes" is `dispatched` (`email.py`).
+            self.assertEqual({m: s for m, (s, _) in rows.items()},
+                             {OKAFOR: rung, WREN: rung, TAM: rung,
+                              NADIA: "endpoint_suppressed"}, channel)
+            self.assertEqual(rows[NADIA], ("endpoint_suppressed",
+                                           "opted_out"), channel)
 
         # ── ⑧ THE CORRECTION — a named human says our guidance harmed
         # people, through the route that had never existed. It STAGES; only
@@ -1053,6 +1106,31 @@ class LivingLoop(unittest.TestCase):
                          "the beat re-anchored a card with nothing new — a "
                          "cadence that re-signs an unchanged card burns a "
                          "TSA request per beat, forever")
+
+        # ── N2 · BOTH WIRES IN THE EXPORT (ruling 71): each channel's
+        # sealed moves, and the member withheld on both, in the bundle a
+        # skeptic verifies — served by the route, never assembled here.
+        self._sign_in()
+        exported = self.client.get(f"/api/console/cards/{second}/export")
+        self.assertEqual(exported.status_code, 200, exported.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT delivery_id::text, channel FROM "
+                        "spine.delivery_projections WHERE tenant_id=%s "
+                        "AND notice_id=%s", (T1, followup))
+            channel_of = dict(cur.fetchall())
+        moved, withheld = {}, set()
+        for e in exported.json()["events"]:
+            p = e["payload"]
+            if (e["literal"] == "delivery.state_changed"
+                    and p["delivery_id"] in channel_of):
+                moved.setdefault(channel_of[p["delivery_id"]],
+                                 set()).add(p["to"])
+            elif (e["literal"] == "delivery.endpoint_suppressed"
+                    and p["notice_id"] == followup):
+                withheld.add((p["member_ref"], p["channel"]))
+        self.assertEqual(moved, {"sms": {"sending", "gateway_accepted"},
+                                 "email": {"sending", "dispatched"}})
+        self.assertEqual(withheld, {(NADIA, "sms"), (NADIA, "email")})
 
         # ── THE FAILURE LEGS ───────────────────────────────────────────
         # AN ORGAN DIES INSIDE THE WORKER. The beat must SURVIVE, report it
@@ -1567,7 +1645,10 @@ class LivingLoop(unittest.TestCase):
                for s in (_signal.SIGTERM, _signal.SIGINT)}
         self.addCleanup(lambda: [_signal.signal(s, h)
                                  for s, h in old.items()])
-        self.assertEqual(worker.main(["--once"]), 0)
+        with contextlib.redirect_stdout(io.StringIO()) as boot:
+            self.assertEqual(worker.main(["--once"]), 0)
+        self.assertIn("wires unconfigured — sms (no provider), "
+                      "email (no provider)", boot.getvalue())
         out = worker.run_forever(db_util.DSN, tenant_id=T1, once=True)
         self.assertIn("unconfigured", out["understanding"])
         self.assertIn("unconfigured", out["dispatch"])

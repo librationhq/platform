@@ -77,11 +77,12 @@ understand · assess/draft · dispatch · confession. Measured at tip:
     triad requires and nothing may default). Between them sits this
     worker's fold, which is what makes the correction a sealed event.
 
-## WHAT THIS PROCESS MAY NOT INVENT — THE FOUR INJECTED SEAMS
+## WHAT THIS PROCESS MAY NOT INVENT — THE FIVE INJECTED SEAMS
 
 Every seam below is an ARGUMENT with no default, and an unconfigured seam
 makes its organ report `unconfigured` rather than pretend (§8.4: *"honest
-visibility, never a pretended NOC"*). Each one is a value this repo has
+visibility, never a pretended NOC"*; the email seam is named at boot
+instead — its bullet says why). Each one is a value this repo has
 already refused to default, and the refusals are not mine:
 
   * `understanding` — the model `call`, the per-card prompts, `model_for`
@@ -103,6 +104,16 @@ already refused to default, and the refusals are not mine:
     network behind it in this repo (`sms.py`); the real Twilio adapter
     lands at the wire gate. Unconfigured ⇒ nothing is claimed, nothing is
     driven, and the rail is left exactly where it was.
+  * `email_adapter` — the email seam (`email.py`), the fallback channel
+    `cascade.py` staggers behind SMS unless the class fires in parallel.
+    Founder ruling 71 of 2026-09-24 reads AC-1's two Phase-1 channels as
+    these two, shown on fakes whose states are disclosed as a fake's; no
+    provider here either (the SES adapter lands at the wire gate). It
+    rides the SAME fence: `_dispatch` hands it to `run_send` and
+    `release_deferred` beside the SMS seam. Unconfigured ⇒ `run_send`
+    mints no email row (a row with no seam is stranded the day it is
+    born) and the organ runs on SMS alone — so `main()`'s boot line
+    names this gap, not the beat.
   * `sign` — the RFC-3161 TSA. `anchor.py`: *"which TSA is trusted is a
     FOUNDER/config choice, named here and never invented"*. Unconfigured ⇒
     the beat still FOLDS (the chain advances) and simply does not anchor.
@@ -752,8 +763,10 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
         return [str(o) for (o,) in cur.fetchall()]
 
 
-def _dispatch(conn, *, tenant_id: str, adapter, claimant: str) -> dict:
-    """Arm, drain, release. Every send rides the REAL fence.
+def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
+              email_adapter=None) -> dict:
+    """Arm, drain, release. Every send rides the REAL fence — on BOTH
+    wires (ruling 71): the email seam goes wherever the SMS seam goes.
 
     The pending set is read ONCE per beat and each item is attempted at
     most once, so an item the fence permanently refuses cannot spin inside
@@ -766,7 +779,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str) -> dict:
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
         try:
             out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                           claimant=claimant, adapter=adapter)
+                           claimant=claimant, adapter=adapter,
+                           email_adapter=email_adapter)
         except EpochStale as exc:
             # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
             # lost claim. It is a refusal to send, never an ending: the
@@ -782,7 +796,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str) -> dict:
     # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
     # per-notice isolation is the one that matters and this call needs no
     # loop of its own.
-    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter)
+    # In this worker it is also the only door to a CASCADING notice's
+    # email leg: `run_send` mints it held behind SMS, and this drives it
+    # once due.
+    released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
+                                email_adapter=email_adapter)
     return {"armed": armed, "dispatched": dispatched, "refused": refused,
             "released": released}
 
@@ -1126,7 +1144,7 @@ def _mark_beat(conn, *, tenant_id: str) -> None:
 
 
 # ── the beat ─────────────────────────────────────────────────────────────
-def beat(conn, *, tenant_id: str, adapter=None,
+def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
          understanding: Understanding | None = None, sign=None,
          window_at=None,
          now: datetime | None = None, claimant: str | None = None) -> dict:
@@ -1171,9 +1189,13 @@ def beat(conn, *, tenant_id: str, adapter=None,
     # chance at the wire on this beat. The fence would refuse it anyway —
     # this is the half that ENDS it instead of leaving it refused forever.
     organ("lifecycle", lambda: _expire(conn, tenant_id=tenant_id))
+    # ponytail: gated on the SMS seam alone. SMS is the primary and
+    # `run_send` mints an SMS row for every person, so an email-only
+    # campus would strand them `unroutable`; an email-only gate lands with
+    # the first campus that has no SMS provider.
     organ("dispatch",
           lambda: _dispatch(conn, tenant_id=tenant_id, adapter=adapter,
-                            claimant=claimant),
+                            email_adapter=email_adapter, claimant=claimant),
           adapter, "adapter (the SMS seam — no provider exists at T0)")
     organ("last_inch",
           lambda: _sweep(conn, tenant_id=tenant_id))
@@ -1696,6 +1718,12 @@ def main(argv=None) -> int:  # pragma: no cover
     if window_reason:
         print(f"worker: calendar unconfigured — {window_reason}",
               flush=True)
+    # BOTH WIRES, UNCONFIGURED, AND SAID SO: no provider exists for either
+    # seam (ruling 71: fakes disclosed as fakes, no real wire without his
+    # word; 85: Twilio and the SES domain are his), so `run_forever` gets
+    # neither and nothing sends before a provider.
+    print("worker: wires unconfigured — sms (no provider), "
+          "email (no provider)", flush=True)
     conn = _connect(dsn, tenant_id)
     try:
         understanding = assemble_understanding(conn, window_at=window_at)
