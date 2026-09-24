@@ -13,10 +13,12 @@ its witness:
      (CI regenerates on Linux / 3.12 against bytes committed elsewhere).
   F3 THE GENERATOR READS A WALLED PATH — by name, by a `..` spelling, by a
      symlink, or by a read primitive that bypasses `_read` (doors 4531 A2,
-     4532 A1).
+     4532 A1), including one the AST cannot name: an alias, `linecache`, a
+     helper module, `importlib`, `open.__call__` (door 4532 A10, T1-T5).
      -> `test_the_generator_reads_only_its_walk`,
         `test_read_resolves_before_it_opens`,
-        `test_every_read_goes_through_read`.
+        `test_every_read_goes_through_read`,
+        `test_no_read_or_process_escapes_at_run_time`.
   F4 A PRIVATE SYMBOL, A PERSON-SHAPED VALUE, AN ABSOLUTE PATH OR A STAMP
      LEAKS INTO THE MAP.
      -> `test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp`.
@@ -152,7 +154,10 @@ class ArchitectureMapTest(unittest.TestCase):
     def test_every_read_goes_through_read(self):
         """F3: `_read` is the only door. No `open(`, `.open(`,
         `.read_text(` or `.read_bytes(` anywhere in the generator outside
-        `_read` itself — read by `ast`, so a new primitive cannot slip in."""
+        `_read` itself. By `ast`, this names those four spellings and no
+        others: a read through an alias, `linecache`, a helper module,
+        `importlib` or `open.__call__` passes it, and is caught at run time
+        by `test_no_read_or_process_escapes_at_run_time` instead."""
         tree = ast.parse(TOOL.read_text(encoding="utf-8"))
         door = next(n for n in tree.body
                     if isinstance(n, ast.FunctionDef) and n.name == "_read")
@@ -186,9 +191,10 @@ class ArchitectureMapTest(unittest.TestCase):
         """F8: every route, router-prefix or organ shape the generator does
         not read is listed under `## Could not read` by file:line and kind —
         never dropped, and never its value."""
-        worker = (_ANCHORS["packages/spine/worker.py"]
-                  + "    if x:\n"
-                    "        organ('zz-planted-organ', lambda: g())\n")
+        worker = (_ANCHORS["packages/spine/worker.py"]                   # 1-8
+                  + "    r = organ('zz-planted-assigned', lambda: h())\n"    # 9
+                    "    if x:\n"                                            # 10
+                    "        organ('zz-planted-organ', lambda: g())\n")      # 11
         api = ("from fastapi import APIRouter\n"                          # 1
                "_P = '/zz-planted-prefix'\n"                              # 2
                "router = APIRouter(prefix=_P)\n"                          # 3
@@ -201,7 +207,15 @@ class ArchitectureMapTest(unittest.TestCase):
                "@app.api_route('/zz-planted-api-route')\n"                # 10
                "def d(): ...\n"                                           # 11
                "app.add_api_route('/zz-planted-added', a)\n"              # 12
-               "app.include_router(router, prefix='/zz-planted-include')\n")  # 13
+               "app.include_router(router, prefix='/zz-planted-include')\n"   # 13
+               "app.api_route('/zz-planted-call-api-route')(a)\n"          # 14
+               "app.websocket('/zz-planted-call-ws')(a)\n"                 # 15
+               "app.websocket_route('/zz-planted-call-ws-route')(a)\n"     # 16
+               "app.add_api_route('/zz-planted-x', a); "
+               "app.add_api_route('/zz-planted-y', a)\n"                   # 17
+               "engine.route('/zz-planted-plain-call')\n"                  # 18
+               "api = APIRouter()\n"                                       # 19
+               "api.get('/zz-planted-verb-call')(a)\n")                    # 20
         am, _ = self._planted({"packages/spine/worker.py": worker,
                                "packages/spine/api/zz.py": api})
         text = am.generate()
@@ -210,9 +224,65 @@ class ArchitectureMapTest(unittest.TestCase):
         self.assertIn("\n## Could not read\n", text)
         unread = [ln for ln in text.split("\n## Could not read\n", 1)[1].splitlines()
                   if ln.startswith("- `")]
-        want = [f"- `packages/spine/api/zz.py:{n}`" for n in (3, 4, 6, 8, 10, 12, 13)]
-        want.append("- `packages/spine/worker.py:10`")
+        # B1: the call forms of api_route/websocket/websocket_route (14-16)
+        # are listed as their decorator forms are; A9: two on one line are
+        # two (17); a plain `.route(` call is not a route shape (18); a verb
+        # called on a module-level router outside a decorator is listed (20).
+        want = [f"- `packages/spine/api/zz.py:{n}`"
+                for n in (3, 4, 6, 8, 10, 12, 13, 14, 15, 16, 17, 17, 20)]
+        want += ["- `packages/spine/worker.py:9`", "- `packages/spine/worker.py:11`"]
         self.assertEqual([ln.split(" — ")[0] for ln in unread], want)
+        self.assertIn(f"**{len(want)} shapes**", text)
+        # A9: `r = organ(…)` sits AT the top level; its kind must not say
+        # otherwise.
+        self.assertEqual({ln.split(" — ", 1)[1] for ln in unread[-2:]},
+                         {"an `organ()` call that is not a bare top-level "
+                          "statement of `beat()`"})
+
+    def test_no_read_or_process_escapes_at_run_time(self):
+        """F3 at run time (door 4532 A10; door 4531 A2's residual): a fresh
+        interpreter installs `sys.addaudithook` BEFORE it loads the
+        generator, then runs `--check`. Every `open` event on a path inside
+        the repository must be inside the walk, the tool's own source, the
+        empty `packages/__init__` (and their bytecode) or the map; any
+        `subprocess.*`, `socket.*` or `os.system`/`exec`/`spawn` event is
+        refused. One hook sees every read primitive, the ones the AST
+        tooth cannot name included. Ceiling: an `open` outside the
+        repository is not judged here (the interpreter's own stdlib reads
+        look the same)."""
+        probe = (
+            "import contextlib, importlib.util, io, json, os, sys\n"
+            f"REPO = {str(REPO)!r}\n"
+            "EXACT = {'packages/__init__.py', 'tools/archmap.py', "
+            "'ARCHITECTURE_MAP.md'}\n"
+            "PREFIX = ('packages/spine/', 'db/migrations/', "
+            "'packages/__pycache__/__init__.', 'tools/__pycache__/archmap.')\n"
+            "BAD = ('subprocess.', 'socket.', 'os.system', 'os.exec', "
+            "'os.posix_spawn', 'os.spawn')\n"
+            "seen = []\n"
+            "def hook(event, args):\n"
+            "    if event == 'open' and isinstance(args[0], (str, bytes)):\n"
+            "        p = os.path.normpath(os.path.join(REPO, os.fsdecode(args[0])))\n"
+            "        rel = p[len(REPO) + 1:]\n"
+            "        if p.startswith(REPO + os.sep) and rel not in EXACT "
+            "and not rel.startswith(PREFIX):\n"
+            "            seen.append(rel)\n"
+            "    elif event.startswith(BAD):\n"
+            "        seen.append(event)\n"
+            "sys.addaudithook(hook)\n"
+            "spec = importlib.util.spec_from_file_location("
+            "'a', os.path.join(REPO, 'tools', 'archmap.py'))\n"
+            "m = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(m)\n"
+            "with contextlib.redirect_stdout(io.StringIO()):\n"
+            "    m.main(['archmap.py', '--check'])\n"
+            "print(json.dumps(sorted(set(seen))))\n")
+        out = subprocess.run([sys.executable, "-c", probe], cwd=REPO,
+                             capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.returncode, 0, out.stderr[-2000:])
+        self.assertEqual(json.loads(out.stdout), [],
+                         "a generation read outside its walk, or started a "
+                         "process or a socket, at run time")
 
     def test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp(self):
         """F4, by the map's own bytes."""
