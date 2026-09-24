@@ -144,3 +144,5 @@ driver; this one now has both.
 **Spent 2026-09-24 19:11 IST by the same session, appended:** **4508** (maker: P-2d — the chartered act checks its CA before any egress; the CLI's OpenSSL-3 gate says why; the path-one refusal witness; base f143af81). **Next free id for a new agent here: 4509.**
 
 **Spent 2026-09-24 19:26 IST by the same session, appended:** **4509** (maker: N1d — a refused beat keeps its counts; a mid-loop refusal hides no earlier anchor; A2's disposition measured on the landed chain; base origin/main). **Next free id for a new agent here: 4510.**
+
+**Spent 2026-09-24 19:29 IST by the same session, appended:** **4510** (door: P-2d 435a85d9, base f143af81). **Next free id for a new agent here: 4511.**
