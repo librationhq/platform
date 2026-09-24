@@ -46,18 +46,21 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import worker  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
     compose_and_approve_confession, mint_correction_audience)
 from packages.spine.notify.correction import (  # noqa: E402
-    reopen_for_correction)
+    issue_correction, reopen_for_correction)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
     complete_protect, expire_notice, reject_notice, resolve_notice,
     withdraw_notice, withdraw_from_approved_notice)
 from packages.spine.notify.reassess import reassess_notice  # noqa: E402
 from packages.spine.notify.send import release_deferred  # noqa: E402
+from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.route.apply import commit_action  # noqa: E402
+from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -120,7 +123,9 @@ class Lifecycle(unittest.TestCase):
                         # U11f (the protect track's remaining laws).
                         "apprv", "conf", "confg", "rerun",
                         # U11g (off the live span, the reopen, reassess).
-                        "offspan", "reopen", "reas"):
+                        "offspan", "reopen", "reas",
+                        # U11h (a draft off the span; the orphan; P6).
+                        "livectl", "left0", "left1", "orphan", "p6"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -1063,6 +1068,180 @@ class Lifecycle(unittest.TestCase):
                             approver_ref="dean-rivera",
                             reason="re-seen after the criteria change")
         self.assertIn("completed its protect track", str(caught.exception))
+
+    # ── U11h — off the live span: a resting draft, the orphan, terminals
+    # (door 4471 O1, A1, A2) ──────────────────────────────────────────────
+    def _would_arm(self, notice):
+        """How many rail items `worker._arm_approved` puts up for THIS
+        notice — driven for real, inside a transaction that rolls back, so
+        no other witness's rail moves."""
+        with self.conn.transaction(force_rollback=True):
+            worker._arm_approved(self.conn, tenant_id=T1)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.outbox WHERE "
+                            "tenant_id = %s AND payload_ref->>'notice_id' = "
+                            "%s", (T1, notice))
+                return cur.fetchone()[0]
+
+    def _mints(self, card):
+        """C1a's irreversible traces on this card — sealed snapshots and
+        staged `impact.assessed` — each counted under the tenant."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.impact_snapshots WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            snapshots = cur.fetchone()[0]
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'impact.assessed'", (T1, card))
+            return snapshots, cur.fetchone()[0]
+
+    def test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED(
+            self):
+        """Door 4471 O1, its §6(1) normal path. A routed card is drafted to
+        `guiding` with the draft resting; a named human discharges the slot
+        (a draft is not in flight), so the track completes and U11f's
+        refusal holds while the card is active. Attestation takes `resolve`
+        to `verified_resolved` and U11e's organ moves the base — written
+        here as they write them. Before U11h `record_approval` refused only
+        `(active, protect_complete)`: it approved this draft, the worker
+        armed it, and it flew to an audience a named human had discharged
+        (I5 broken on `resolved`). Refused now by name, in the store and at
+        the console's door; the same door still approves a live card."""
+        self.assertEqual(self._sign_in().status_code, 200)
+        live, _, _ = self._drafted("livectl", phone="+15550160", routed=True)
+        r = self.client.post(f"/api/console/notices/{live}/approve",
+                             json={"reason": "the outage affects the hall"})
+        self.assertEqual(r.status_code, 200, r.text)
+        for i, base in enumerate(("resolved_pending_proof", "resolved")):
+            draft, card, _ = self._drafted(
+                f"left{i}", phone=f"+1555016{i + 1}", routed=True)
+            self.assertEqual(self._protect(card), ("guiding", ["unserved"]))
+            discharge_audience(self.conn, tenant_id=T1, card_id=card,
+                               audience_idx=0, actor_ref="dean-rivera",
+                               reason="the wing emptied before anyone "
+                                      "was told")
+            self.assertEqual(self._protect(card),
+                             ("protect_complete", ["discharged"]))
+            with self.assertRaises(ValueError) as caught:
+                record_approval(self.conn, tenant_id=T1, notice_id=draft,
+                                approver_ref="dean-rivera",
+                                reason="the outage affects the hall")
+            self.assertIn("completed its protect track", str(caught.exception))
+            self._leave_active(card, base)
+            self._lawful(card)
+            try:
+                record_approval(self.conn, tenant_id=T1, notice_id=draft,
+                                approver_ref="dean-rivera",
+                                reason="the outage affects the hall")
+                said = "APPROVED"
+            except ValueError as e:
+                said = str(e)
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT state FROM spine.notices WHERE "
+                            "tenant_id = %s AND notice_id = %s", (T1, draft))
+                state = cur.fetchone()[0]
+            self.assertEqual(
+                (state, self._would_arm(draft)), ("draft", 0),
+                f"on {base!r} a resting draft was approved and armed toward "
+                f"an audience a named human discharged: {said}")
+            self.assertIn(f"is {base!r}: it has left the live span", said)
+            r = self.client.post(
+                f"/api/console/notices/{draft}/approve",
+                json={"reason": "the outage affects the hall"})
+            self.assertEqual(r.status_code, 409, r.text)
+            self.assertIn("it has left the live span", r.json()["detail"])
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                            "tenant_id = %s AND card_id = %s", (T1, card))
+                approvals = cur.fetchone()[0]
+                cur.execute("SELECT count(*) FROM spine.outbox WHERE "
+                            "tenant_id = %s AND payload_ref->>'notice_id' = "
+                            "%s", (T1, draft))
+                armed = cur.fetchone()[0]
+                cur.execute("SELECT state FROM spine.notices WHERE "
+                            "tenant_id = %s AND notice_id = %s", (T1, draft))
+                self.assertEqual((cur.fetchone()[0], approvals, armed),
+                                 ("draft", 0, 0))
+            self._lawful(card)
+
+    def test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first(self):
+        """Door 4471 A1, its C1 driven through the console. A completed card
+        with a sealed correction leaves `active` for
+        `resolved_pending_proof`. U11g refused the confession by name, but
+        in C1b — after C1c's `mint_correction_audience` had written the one
+        irreversible row, so every refused attempt left an orphan
+        `impact_snapshots` row and a staged `impact.assessed`. The read now
+        sits above the mint: 409 with the route, and neither count moves."""
+        notice, card, ref = self._completed("orphan", "+15550163")
+        fold_staging(self.conn, tenant_id=T1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'notice.approved'", (T1, card))
+            approved_event = str(cur.fetchone()[0])
+        issue_correction(self.conn, tenant_id=T1, card_id=card,
+                         corrects_event_id=approved_event,
+                         reason="the notice sent residents toward the "
+                                "closed stair",
+                         actor_ref="dean-rivera", harmed_recipients=[ref],
+                         corrects_notice_id=notice)
+        fold_staging(self.conn, tenant_id=T1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT event_id FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'correction.issued'", (T1, card))
+            correction = str(cur.fetchone()[0])
+        self._leave_active(card, "resolved_pending_proof")
+        before = (self._mints(card), self._rows(card))
+        self.assertEqual(self._sign_in().status_code, 200)
+        r = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": correction,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertIn("POST /cards/{id}/reopen", r.json()["detail"])
+        self.assertEqual((self._mints(card), self._rows(card)), before,
+                         "the refused confession sealed an orphan snapshot "
+                         "or staged an impact.assessed before it refused")
+        self._lawful(card)
+
+    def test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED(self):
+        """Door 4471 A2, its P6 shape: `(closed_not_campus, guiding,
+        [served])`, model-reachable by `late_not_campus` and written here as
+        the door wrote it (no production mover reaches it today). U11g's
+        refusal read only a complete track, so a confession minted while the
+        card was active seated an owed slot, sealed `impact.expanded` and
+        approved a notice on a terminal — I5 broken. The confession's own
+        refusal now covers every terminal, by name with the route, before
+        any slot is seated (not merely `record_approval`'s later belt)."""
+        notice, card, ref = self._completed("p6", "+15550164")
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card,
+            corrected_notice_id=notice, harmed_recipients=[ref])
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'closed_not_campus', "
+                        "protect = 'guiding' WHERE tenant_id = %s AND "
+                        "card_id = %s", (T1, card))
+        self._lawful(card)
+        before = self._rows(card)
+        with self.assertRaises(ValueError) as caught:
+            compose_and_approve_confession(
+                self.conn, tenant_id=T1, card_id=card,
+                confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+                reason="the notice sent residents toward the closed stair")
+        self.assertIn("is 'closed_not_campus' with its protect track at "
+                      "'guiding'", str(caught.exception))
+        self.assertIn("reopen_for_correction", str(caught.exception))
+        self.assertEqual(self._rows(card), before,
+                         "the refused confession seated a slot on a terminal")
+        self.assertEqual(self._seal_of(card, "impact.expanded"), [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refusal left a confession approval")
+        self._lawful(card)
 
 
 if __name__ == "__main__":

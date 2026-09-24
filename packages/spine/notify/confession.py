@@ -59,7 +59,8 @@ from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.reasons import has_visible_character
-from packages.spine.statespec.model import Base, CardState, Protect, actions
+from packages.spine.statespec.model import (
+    TERMINALS, Base, CardState, Protect, actions)
 from packages.spine.tenancy import assert_session_tenant
 
 #: The keys a sealed `threshold_versions` carries that THIS audience supplies
@@ -322,6 +323,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     being `correction.py::reopen_for_correction`; on the card that act
     reopens, the confession composes on the frozen audience-of-record it
     already carries: no slot, no `impact.expanded`, `protect` untouched.
+    (U11h, door 4471 A2: a terminal is refused whatever its track.)
 
     **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
     ARE OWED RATHER THAN FORGOTTEN:**
@@ -530,8 +532,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     "AND card_id = %s AND base = %s AND protect = ANY(%s)",
                     (reopened.protect.value, tenant_id, card_id,
                      Base.ACTIVE.value, live))
-                if (cur.rowcount == 0
-                        and protect == Protect.PROTECT_COMPLETE.value):
+                if cur.rowcount == 0:
                     # ── OFF THE LIVE SPAN (U11g, door 4463 A1): the card
                     # has LEFT `active` with its track complete —
                     # `resolved_pending_proof` (0003's I3 forces the
@@ -540,17 +541,11 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     # sit owed under `protect_complete` (I1 broken), and no
                     # notice advances off `active` or the reopened state.
                     # Raising rolls the whole act back: no slot, no seal,
-                    # no approval.
-                    raise ValueError(
-                        f"card {card_id!r} is {base!r} with its protect "
-                        "track complete: a confession seats a newly owed "
-                        "audience only while the card is active, and here it "
-                        "would owe people a notice on a track that reads "
-                        "complete. The route is reopen_for_correction (POST "
-                        "/cards/{id}/reopen; a merged card reopens through "
-                        "its survivor): a named human reopens the card and "
-                        "the confession rides its frozen audience-of-record. "
-                        "Nothing was written — no slot, no seal, no approval")
+                    # no approval. U11h (door 4471 A2): a terminal is
+                    # refused whatever its track; C1c reads the same
+                    # refusal above C1a's mint (A1), and this locked read
+                    # stays the belt.
+                    _refuse_off_span(card_id, base, protect)
                 cur.execute(
                     "INSERT INTO spine.event_staging (tenant_id, card_id, "
                     "literal, payload) VALUES (%s, %s, 'impact.expanded', %s)",
@@ -778,6 +773,9 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
       * a `urgency` below canon's safety floor, and an ACTIVE send-freeze:
         both are C1b's laws, READ HERE TOO because C1b is reached only
         after C1a has sealed. See the two paragraphs below.
+      * a card off the live span — C1b's refusal, READ HERE TOO since
+        U11h (door 4471 A1) for the same reason: C1b meets it only after
+        C1a has sealed;
       * a correction that has ALREADY been confessed. See the next
         paragraph.
 
@@ -975,6 +973,8 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     reopen_for_correction` moves the card to `reopened_for_correction`,
     which is not terminal, and the confession then rides its frozen
     audience-of-record; the terminal card itself still fails loud here.)**
+    **(U11h: it now fails loud above C1a, at the off-span read, which names
+    that route.)**
 
     **ONE RESIDUAL, NAMED.** If the expiry write or the arming fails after
     C1b has committed, the confession is left APPROVED, unexpired and
@@ -1363,6 +1363,18 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
             "refusal that hid them would be a partial account of the one "
             "record that has to be whole")
 
+    # ── OFF THE LIVE SPAN, ABOVE THE SEAL (U11h, door 4471 A1) ──
+    # C1b's refusal lands after C1a has minted: one orphan snapshot and one
+    # staged `impact.assessed` per refused attempt. This unlocked read
+    # refuses first; C1b's locked read stays the belt for a card that moves
+    # in between (that one orphans honestly, like every refusal below the
+    # seal).
+    with conn.cursor() as cur:
+        cur.execute("SELECT base, protect FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (tenant_id, card_id))
+        _refuse_off_span(card_id, *(cur.fetchone() or (None, None)))
+
     # C1a — the harmed people, sealed against the corrected notice's own
     # signed release. C1b — the correction's human signs their own words.
     snapshot_id = mint_correction_audience(
@@ -1645,3 +1657,27 @@ def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
         (tenant_id, notice_id))
     row = cur.fetchone()
     return row[0] if row else None
+
+
+def _refuse_off_span(card_id: str, base: str | None,
+                     protect: str | None) -> None:
+    """Refuse a confession on a card off the live span — the ONE predicate
+    and sentence both sites read (U11h, door 4471 A1/A2): C1c above C1a's
+    irreversible mint, so the refusal seals nothing, and C1b under the card
+    lock, as the belt. Off the span is neither `active` nor
+    `reopened_for_correction`, with the track complete (U11g) or on a §5.9
+    terminal whatever its track (A2 — door 4471's P6 approved a confession
+    and seated an owed slot on `(closed_not_campus, guiding)`, I5 broken)."""
+    if (base not in (Base.ACTIVE.value, Base.REOPENED_FOR_CORRECTION.value)
+            and (protect == Protect.PROTECT_COMPLETE.value
+                 or base in {b.value for b in TERMINALS})):
+        raise ValueError(
+            f"card {card_id!r} is {base!r} with its protect track at "
+            f"{protect!r}: a confession seats a newly owed audience only "
+            "while the card is active, and off that span it would owe "
+            "people a notice on a track that reads complete or on a §5.9 "
+            "terminal. The route is reopen_for_correction (POST "
+            "/cards/{id}/reopen; a merged card reopens through its "
+            "survivor): a named human reopens the card and the confession "
+            "rides its frozen audience-of-record. Nothing was written — no "
+            "slot, no seal, no approval")
