@@ -1368,3 +1368,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 18:58 IST — landing L2 (third cut): U11h + U11e + U11e-b + U11e-c (doors 4482, 4470, 4481, 4493, all SAFE), cut from main d54b97b9 after T-1 landed (the shard-6 race that failed #208 three times is cured on this base); ruling 89's one line
 
 ## 2026-09-24 19:24 IST — landing L4: U2i (358e1f26), U11f-b (974c7f9e, 5159d6f7), U11j (85c43276); doors 4489, 4490, 4495, all SAFE; cut from main bd48f85c after L2 (U11f-b was built on U11h, U2i on U2h); ruling 89's one line
+
+## 2026-09-24 19:37 IST — landing L3 (re-cut of #212): the proof chain — P-1 (f0f6d09a + the cure e9a6f1b2), P-2 (b4b853c6), P-2b (a20742df), P-1b (096edf1d), P-2c (17b4a13e, f143af81); doors 4483 (REFUSED → re-check SAFE), 4494, 4501, 4504, 4506; cut from main 6a4ff229 after L4 (#212 conflicted on this log after L4 landed beside it); ruling 89's one line
