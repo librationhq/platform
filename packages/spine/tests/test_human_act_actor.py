@@ -151,6 +151,12 @@ MIXED_ACTOR_LITERALS = frozenset({
     # a human keys in a `push_failed` order (`manually_entered`); the wire
     # links every other one.
     "workorder.linked",
+    # F-008 (A), 2026-09-24: the console close seals the SESSION's human;
+    # their close (`record_poll`), an abandoned draft and the store's own
+    # machine close (`close_work_order` with no `actor_ref`) are
+    # `system_job`, each true. Whether `done` must be a human's word is
+    # not in the ruling's text — his, not this set's.
+    "workorder.closed",
     # it inherits the notice-ending's actor in `lifecycle.py` (human when a
     # person resolved, system_job when the sweeper expired); `send.py`'s own
     # is always the sweep.
@@ -271,7 +277,9 @@ HUMAN_ACTOR_SITES = {
     # block says why).**
     "verification.py": (1, ("verification.class_selected",
                             "verification.confirmed")),
-    "workorder/store.py": (1, ("workorder.linked",)),
+    # TWO since F-008 (A) (2026-09-24): the manual entry's keying human,
+    # and `close_work_order`'s `actor_ref` — the console close's human.
+    "workorder/store.py": (2, ("workorder.linked", "workorder.closed")),
     # ── NOT staging writers: the ENFORCER and a READ ──
     # `store/fold.py` is the refusal itself — the one site that ASKS the
     # question rather than answering it. The scan found it on its first

@@ -42,7 +42,10 @@ properties the surface cannot hold for itself:
  10. (the terminal-orphan cure, same arc) a terminal'd card's stuck
      assignment VANISHES from the lane — the read mirrors the
      escalation arm's terminal exclusion — while the row itself stands
-     untouched in the table, its no-honest-end residue ⚑ on the sheet.
+     untouched in the table, its no-honest-end residue ⚑ on the sheet;
+ 11. (F-008 (A), 2026-09-24) the console close seals the SESSION's human
+     with its typed cause, walks a `done` to `work_done` and no further,
+     and refuses as its siblings do (401 · 422 · 404 flat · 409).
 
 The campus is this file's OWN (a fresh tenant uuid, unclaimed across the
 suite — the tenant-squatting a door once caught), its seat minted the way
@@ -989,6 +992,132 @@ class Dispatch(unittest.TestCase):
                   "reason": "trying to move a closed card's work"})
         self.assertEqual(r.status_code, 409, r.text)
         self.assertIn("TERMINAL", r.json()["detail"])
+
+    # ── F-008 (A): the human's console close (2026-09-24) ─────────────
+
+    def _work_order(self, card, *, conn=None, tenant=TENANT):
+        """A `linked` work order through the REAL own-store path — the
+        lease, the packet, the three seals — so the close meets the row
+        production would hand it."""
+        from packages.spine.workorder.contract import Created
+        from packages.spine.workorder.store import OwnStore, draft_work_order
+        conn = conn or self.conn
+        wo, out = draft_work_order(conn, tenant_id=tenant, card_id=card,
+                                   port=OwnStore(conn, tenant))
+        self.assertIsInstance(out, Created)
+        return wo
+
+    def _wo_state(self, wo, *, conn=None, tenant=TENANT):
+        with (conn or self.conn).cursor() as cur:
+            cur.execute("SELECT state FROM spine.work_orders "
+                        "WHERE tenant_id = %s AND wo_id = %s", (tenant, wo))
+            return cur.fetchone()[0]
+
+    def test_the_CLOSE_route_seals_the_SESSIONS_human_and_refuses_like_its_siblings(
+            self):
+        """**F-008 (A)'s DOOR — the "console close, AC-7 debt"
+        `workorder/store.py` named.** A witnessed seat closes a work order
+        with a typed cause: the row closes, `workorder.closed {cause,
+        reason}` seals with the SESSION's human as its actor — never
+        `system_job` — and folds as a human act, and a `done` cause walks
+        the card to `work_done` (and not one step past: no
+        `verification.*` word). The refusals are the siblings': 401 flat
+        with nothing written; 422 for a cause outside the set, a missing
+        cause, a body naming the closer, a note that is not one visible
+        plain line; 404 FLAT for an absent and a rival campus's id alike,
+        the rival's row untouched; 409 with the store's own sentence for
+        a work order no longer closable."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, "
+                "protect) VALUES (%s,'active','owner_assigned',"
+                "'impact_assessing') RETURNING card_id", (TENANT,))
+            card = str(cur.fetchone()[0])
+        wo = self._work_order(card)
+        url = f"/api/console/work-orders/{wo}/close"
+        # ── 401: no session, nothing written ─────────────────────────
+        self.client.cookies.clear()
+        r = self.client.post(url, json={"cause": "done"})
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertIn("no witnessed session", r.json()["detail"])
+        self.assertEqual(self._wo_state(wo), "linked",
+                         "an unwitnessed caller CLOSED a work order")
+        # ── 422: the body is the cause and a note, and nothing else ──
+        self._sign_in()
+        for body in ({"cause": "finished"}, {},
+                     {"cause": "done", "closed_by": "somebody-else"},
+                     {"cause": "done", "note": "​"},
+                     {"cause": "done", "note": "line one\nline two"}):
+            r = self.client.post(url, json=body)
+            self.assertEqual(r.status_code, 422, f"{body}: {r.text}")
+        self.assertEqual(self._wo_state(wo), "linked",
+                         "a refused body CLOSED the work order")
+        self.assertEqual(self._staged("workorder.closed", "wo_id", wo), [],
+                         "a refused body sealed a close")
+        # ── 404 FLAT: absent and cross-campus are one answer ─────────
+        rival_wo = self._work_order(self._card(conn=self.rival,
+                                               tenant=RIVAL),
+                                    conn=self.rival, tenant=RIVAL)
+        a = self.client.post(f"/api/console/work-orders/{uuid.uuid4()}"
+                             "/close", json={"cause": "done"})
+        b = self.client.post(f"/api/console/work-orders/{rival_wo}/close",
+                             json={"cause": "done"})
+        self.assertEqual((a.status_code, b.status_code), (404, 404))
+        self.assertEqual(a.json()["detail"], b.json()["detail"],
+                         "absent and cross-campus answer DIFFERENTLY — an "
+                         "enumeration oracle")
+        self.assertEqual(self._wo_state(rival_wo, conn=self.rival,
+                                        tenant=RIVAL), "linked",
+                         "this seat CLOSED a rival campus's work order")
+        # ── the human's close: assigned, acknowledged, then done ─────
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": HANDLE,
+                                   "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.client.post(f"/api/console/assignments/"
+                             f"{r.json()['assignment_id']}/acknowledge",
+                             json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        note = "the opener cycles on power and by hand"
+        r = self.client.post(url, json={"cause": "done", "note": note})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"wo_id": wo, "state": "closed",
+                                    "cause": "done", "closed_by": HANDLE})
+        self.assertEqual(self._wo_state(wo), "closed")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (TENANT, card))
+            self.assertEqual(cur.fetchone(), ("active", "work_done"),
+                             "the human's done close did not walk the "
+                             "card to work_done")
+        staged = self._staged("workorder.closed", "wo_id", wo)
+        self.assertEqual(len(staged), 1)
+        self.assertEqual(staged[0]["_actor"], {"type": "human",
+                                               "ref": HANDLE},
+                         "the close sealed a machine actor — the human who "
+                         "closed it is missing from the record")
+        self.assertEqual((staged[0]["cause"], staged[0]["reason"]),
+                         ("done", note))
+        self._fold_clean()
+        sealed = self._sealed("workorder.closed", "wo_id", wo)
+        self.assertEqual(len(sealed), 1)
+        self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE),
+                         "the close folded as system_job")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging "
+                        "WHERE tenant_id = %s AND card_id = %s "
+                        "AND literal LIKE 'verification.%%'",
+                        (TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "a close sealed a verification word")
+        # ── 409: a closed work order is not closable again ───────────
+        again = self.client.post(url, json={"cause": "released"})
+        self.assertEqual(again.status_code, 409, again.text)
+        self.assertIn("was not in", again.json()["detail"],
+                      "the 409 does not carry the store's own sentence")
+        self.assertEqual(len(self._staged("workorder.closed", "wo_id", wo)),
+                         1, "a refused second close still sealed")
 
 
 if __name__ == "__main__":
