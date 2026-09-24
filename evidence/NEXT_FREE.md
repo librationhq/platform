@@ -66,3 +66,5 @@ driver; this one now has both.
 **Spent 2026-09-24 12:00 IST by the same session, appended:** **4464** (door: N2c the wire on the way in). **Next free id for a new agent here: 4465.**
 
 **Spent 2026-09-24 12:08 IST by the same session, appended:** **4465** (door: N1c every stored token verified first). **Next free id for a new agent here: 4466.**
+
+**Spent 2026-09-24 12:10 IST by the same session, appended:** **4466** (door: U2f the validation handler at the root). **Next free id for a new agent here: 4467.**
