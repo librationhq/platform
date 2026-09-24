@@ -10,3 +10,5 @@
     git push -u origin <branch>; gh pr create --fill; one door; CI green; merge on his word
 
 The two files carry no digest pin; the mirror test (`packages/spine/tests/test_door_files.py`) is the guard, and the deterministic checker requires his dated word in the commit's `Landing-Basis` for a sealed path.
+
+*Note, 2026-09-24 20:36 IST (records door 4515, A13): `COMMIT-MESSAGE-DRAFT.txt` is the hand's proposal of his words in his first person, for him to adopt or rewrite; nothing in it is his until he adopts it in session, as with the enacting commit of this day.*

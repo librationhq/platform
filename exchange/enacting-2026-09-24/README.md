@@ -164,3 +164,5 @@ in the vault. The person-data screen, re-run after the records door's refusal of
 no key, account or domain appears in this package; the commit-message draft carries no
 attribution address (you append the two attribution trailers yourself, step 4), so the
 repository's own scanner is green on it.
+
+*Note, 2026-09-24 20:36 IST (records door 4515, A3): the "Before the vault command" caution above was written before the vault was measured; `vault-mirror.py` in this package records the measurement of 18:1x IST — nothing in the vault commits or pushes on a write; the only automation is a six-hourly stall checker and the pre-commit pin hook. The vault acts completed at 15246b26; the caution stays as written, superseded by the measurement.*
