@@ -80,3 +80,23 @@ driver; this one now has both.
 **Spent 2026-09-24 13:08 IST by the same session, appended:** **4471** (door: U11g the reopen performer and the off-span guard). **Next free id for a new agent here: 4472.**
 
 **Spent 2026-09-24 13:21 IST by the same session, appended:** **4472** (door: U2g the console text boundary). **Next free id for a new agent here: 4473.**
+
+**Spent 2026-09-24 13:41 IST by the same session, appended:** **4473** (door: the third records landing). **Next free id for a new agent here: 4474.**
+
+**Spent 2026-09-24 13:43 IST by the same session, appended:** **4474** (maker: P-1 the verifiers accept any verifying checkpoint, the export ordered) · **4475** (maker: U11e-b the terminal anchors only what is unanchored and verifies before it re-anchors; the boot pin). **Next free id for a new agent here: 4476.**
+
+**Spent 2026-09-24 13:51 IST by the same session, appended:** **4476** (maker: W-1 the console's refusal readers — a list-shaped 422 reads as no sentence, never "[object Object]") · **4477** (maker: U2h the last two refusals that quote a caller's word; the ref bound at the edge). **Next free id for a new agent here: 4478.**
+
+**Spent 2026-09-24 14:09 IST by the same session, appended:** **4478** (maker: U11h a resting draft on an off-span card is refused; the confession's read hoisted above the mint). **Next free id for a new agent here: 4479.**
+
+**Spent 2026-09-24 14:19 IST by the same session, appended:** **4479** (door: U2h no-echo refusals). **Next free id for a new agent here: 4480.**
+
+**Spent 2026-09-24 14:23 IST by the same session, appended:** **4480** (door: W-1 the console's refusal readers). **Next free id for a new agent here: 4481.**
+
+**Spent 2026-09-24 14:49 IST by the same session, appended:** **4481** (door: U11e-b terminal anchoring and the pin). **Next free id for a new agent here: 4482.**
+
+**Spent 2026-09-24 14:51 IST by the same session, appended:** **4482** (door: U11h off-span draft refusal). **Next free id for a new agent here: 4483.**
+
+**Spent 2026-09-24 14:52 IST by the same session, appended:** **4483** (door: P-1 the verifiers). **Next free id for a new agent here: 4484.**
+
+**Spent 2026-09-24 14:53 IST by the same session, appended:** **4484** (door: the fourth records landing). **Next free id for a new agent here: 4485.**
