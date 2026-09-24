@@ -23,10 +23,12 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
@@ -40,6 +42,15 @@ from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
 app = FastAPI(title="Libration spine", version="0.1.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def report_validation_error(request: Request, exc: RequestValidationError):
+    # The default error may echo an invalid string that cannot itself be encoded.
+    # Keep report content out of this response; unrelated routes retain their API.
+    if request.method == "POST" and request.url.path == "/api/reports":
+        return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
+    return await request_validation_exception_handler(request, exc)
 
 # PILOT ARC A — the operator console's read edge lives in its OWN module, so
 # every console route from here on costs this shared file nothing. Imported
@@ -155,6 +166,13 @@ class ReportIn(BaseModel):
     # was the same class one field over, and it was being SEALED. What
     # this channel's provenance is, the server knows and the client does
     # not get to claim.
+
+    @field_validator('content_text', 'reporter_ref')
+    @classmethod
+    def storable_text(cls, value: str | None) -> str | None:
+        if value is not None and '\x00' in value:
+            raise ValueError('Text contains an unsupported null character.')
+        return value
 
 
 SMS_CHANNEL = "member_sms"
