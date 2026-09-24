@@ -177,3 +177,7 @@ driver; this one now has both.
 **Spent 2026-09-25 01:51 IST by the same session, appended:** **4529** (maker: M-3 — `tools/archmap.py`, the generated `ARCHITECTURE_MAP.md` and its drift test; an instrument under ruling 64). **Next free id for a new agent here: 4530.**
 
 **Spent 2026-09-25 01:54 IST by the same session, appended:** **4530** (investigator: the parked packages read against the current tree — one-line verdicts for the digest, ruling 104; the closed-unmerged pull requests and the detached worktrees classified). **Next free id for a new agent here: 4531.**
+
+**Spent 2026-09-25 02:12 IST by the same session, appended:** **4531** (door: M-3 `eb58d6f3`, ordinary review), **4532** (bypass door: M-3 `eb58d6f3`, the bypass question only). **Next free id for a new agent here: 4533.**
+
+**Spent 2026-09-25 02:42 IST by the same session, appended:** **4533** (door: M-2 `c797b721`, the capability ledger and its test). **Next free id for a new agent here: 4534.**
