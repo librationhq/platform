@@ -19,12 +19,24 @@ WITHOUT any network:
   · the composed path compares that imprint by EXACT bytes and requires
     sha256: a LOCAL authority's signed stamps over longer values holding
     a digest, or over the digest under another algorithm, REFUSE it (P-2b,
-    door 4494 A1).
+    door 4494 A1);
+  · path one reads the VERIFIED token's algorithm too, and stamps the
+    authority's own key signed — imprints no TSA software mints — refuse
+    on all four readers of a token: `tsa.verify`, the stranger's CLI, the
+    in-tree `verify_export` and `store/anchor.verify_token` (P-2c, door
+    4501 A1 and A2);
+  · `tsa.verify` trusts the PIN (`SPINE_TSA_CA`, else the local
+    authority's `ca.crt`), never the system bundle; an override is logged
+    (P-2c, door 4501 A3). The two captures chain to the PUBLIC
+    authorities' roots, so the legs reading them override the pin with the
+    system bundle, by name, as the chartered act does with `--ca`.
 No test here performs egress; the captures are the fixtures. If the
 captures are missing this module FAILS loudly — the chartered act is
 part of the record, and a record that vanished should never look green.
 """
 import hashlib
+import importlib.util
+import os
 import shlex
 import subprocess
 import sys
@@ -36,12 +48,25 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from packages.spine.proof import tsa  # noqa: E402
+from packages.spine.proof import verify as in_tree  # noqa: E402
+from packages.spine.store import anchor  # noqa: E402
 from packages.spine.store.anchor import local_tsa_signer  # noqa: E402
-from packages.spine.tests.test_proof_export import (  # noqa: E402
-    _generate_local_tsa)
+from packages.spine.tests.local_tsa import (  # noqa: E402
+    WIDE, _generate_local_tsa)
 
 _ROOT = Path(__file__).resolve().parents[3]
 _REC = _ROOT / "evals" / "records" / "tsa"
+#: The captures chain to the two ruled PUBLIC authorities' roots, which no
+#: pin of the platform's holds: the legs reading them name the system bundle
+#: as an explicit OVERRIDE (P-2c) — the one place it is ever consulted.
+_PUBLIC = next((p for p in ("/opt/homebrew/etc/openssl@3/cert.pem",
+                            "/etc/ssl/certs/ca-certificates.crt",
+                            "/etc/pki/tls/certs/ca-bundle.crt")
+                if Path(p).exists()), "/etc/ssl/certs/ca-certificates.crt")
+_spec = importlib.util.spec_from_file_location(
+    "verify_libration_export", _ROOT / "verifier" / "verify_libration_export.py")
+cli = importlib.util.module_from_spec(_spec)  # the stranger's tool, as code
+_spec.loader.exec_module(cli)
 
 
 def _recorded_digest() -> str:
@@ -86,29 +111,36 @@ def _imprint_rows(digest: bytes) -> str:
                      for o in (0, 16))
 
 
-def _composed_only(td: str):
-    """A patch forcing `verify` onto its COMPOSED path in any environment:
-    an openssl whose `ts -verify` refuses exactly as Sectigo's tokens do on
-    Homebrew. Whether the real one trips the wrinkle varies by version
-    (CI's may not) — and a witness of the fallback that never reaches it
-    measures nothing."""
-    shim = Path(td) / "openssl-ess"
-    shim.write_text('#!/bin/sh\nif [ "$1" = ts ] && [ "$2" = -verify ]; then\n'
+def _ess_shim(td: str, only_for: str | None = None) -> str:
+    """An openssl whose `ts -verify` refuses exactly as Sectigo's tokens do
+    on Homebrew — for every CA, or only when it is handed `-CAfile only_for`
+    (so a CA loop can be forced onto the composed path for ONE bundle).
+    Whether the real one trips the wrinkle varies by version (CI's may
+    not) — and a witness of the fallback that never reaches it measures
+    nothing."""
+    cond = '[ "$1" = ts ] && [ "$2" = -verify ]'
+    if only_for:
+        cond += (f' && case "$*" in *"-CAfile {only_for}"*) true;; '
+                 '*) false;; esac')
+    shim = Path(td) / ("openssl-ess" if only_for is None else "openssl-ess-1")
+    shim.write_text(f'#!/bin/sh\nif {cond}; then\n'
                     '  echo "ess cert id not found" >&2; exit 1\nfi\n'
                     f'exec {shlex.quote(tsa.OPENSSL)} "$@"\n')
     shim.chmod(0o755)
-    return mock.patch.object(tsa, "OPENSSL", str(shim))
+    return str(shim)
+
+
+def _composed_only(td: str):
+    """A patch forcing `tsa.verify` onto its COMPOSED path (`_ess_shim`)."""
+    return mock.patch.object(tsa, "OPENSSL", _ess_shim(td))
 
 
 def _authority(td: str) -> str:
-    """A LOCAL authority in `td`, by the repo's own recipe (imported — it
-    needs no database), its `digests` widened as door 4494 widened it: a
-    public authority signs sha384/sha512 (and sha3-256) queries too. Its
-    keys live and die with `td`. Returns its CA's path."""
-    _generate_local_tsa(td)
-    cnf = Path(td) / "tsa.cnf"
-    cnf.write_text(cnf.read_text().replace(
-        "digests=sha256\n", "digests=sha256,sha384,sha512,sha3-256\n"))
+    """A LOCAL authority in `td`, by the repo's own recipe (DB-free), its
+    `digests` widened as door 4494 widened it: a public authority signs
+    sha384/sha512 (and sha3-256, sha512-256) queries too. Its keys live and
+    die with `td`. Returns its CA's path."""
+    _generate_local_tsa(td, digests=WIDE)
     return str(Path(td) / "ca.crt")
 
 
@@ -134,7 +166,57 @@ def _shapes(d: str) -> dict[str, tuple[str, str]]:
             "sha256 over D, genuine": ("sha256", d)}
 
 
+def _tstinfo(imprint: bytes, tsa_uri: str | None = None) -> bytes:
+    """A DER TSTInfo no TSA software mints: a sha256-LABELLED imprint of
+    any length, and a TSA name (a URI) of the forger's choosing — door
+    4501's recipe (policy 1.2.3.4.1, serial 7, a fixed genTime)."""
+    sha256 = bytes.fromhex("0609608648016503040201")  # 2.16.840.1.101.3.4.2.1
+    body = (b"\x02\x01\x01" + bytes.fromhex("06042a030401")
+            + _der(0x30, _der(0x30, sha256 + b"\x05\x00")
+                   + _der(0x04, imprint))
+            + b"\x02\x01\x07" + _der(0x18, b"20260924111720Z"))
+    if tsa_uri is not None:
+        body += _der(0xA0, _der(0x86, tsa_uri.encode()))
+    return _der(0x30, body)
+
+
+def _crafted(td: str, tst: bytes) -> bytes:
+    """`tst` SIGNED by the local authority's OWN key as an id-smime-ct-TSTInfo
+    CMS — the pinned signer's power, which a TSA's refusal to mint does not
+    bound (door 4501 A2) — wrapped as a granted reply. `-cades` adds the ESS
+    signingCertificateV2 attribute, so path one reaches its imprint compare
+    rather than stopping at a missing attribute (measured: without it path
+    one refuses even the sha256-over-D control there)."""
+    (Path(td) / "tst.der").write_bytes(tst)
+    subprocess.run(
+        ["openssl", "cms", "-sign", "-binary", "-nodetach", "-in", "tst.der",
+         "-signer", "tsa.crt", "-inkey", "tsa.key", "-certfile", "ca.crt",
+         "-outform", "DER", "-out", "crafted.der", "-econtent_type",
+         "1.2.840.113549.1.9.16.1.4", "-md", "sha256", "-nosmimecap",
+         "-cades"], check=True, capture_output=True, timeout=30, cwd=td)
+    return _der(0x30, _der(0x30, b"\x02\x01\x00")
+                + (Path(td) / "crafted.der").read_bytes())
+
+
+def _refused(no: subprocess.CalledProcessError) -> str:
+    """A `tsa.verify` refusal's class: ours by its name; openssl's own by
+    the reason it gives."""
+    if isinstance(no.cmd, str):
+        return f"{no.cmd}: {no.stderr}"
+    why = next((w for w in ("message imprint mismatch",
+                            "certificate verify error")
+                if w in (no.stderr or "")), "refused")
+    return f"openssl {no.cmd[1]} {no.cmd[2]}: {why}"
+
+
 class TheTsaCharterHolds(unittest.TestCase):
+    def setUp(self):
+        # every leg reads the captures unless it says otherwise: the public
+        # roots, as an override (a leg testing the pin patches it away)
+        public = mock.patch.object(tsa, "CA_BUNDLE", _PUBLIC)
+        public.start()
+        self.addCleanup(public.stop)
+
     def test_the_verifier_refuses_garbage_and_emptiness(self):
         import tempfile
         with tempfile.TemporaryDirectory() as td:
@@ -263,6 +345,219 @@ class TheTsaCharterHolds(unittest.TestCase):
             "sha256 over another digest":
                 "imprint-check: imprint does not equal the digest",
             "sha256 over D, genuine": "VERIFIED"})
+
+    def test_PATH_ONE_reads_the_algorithm_and_SIGNER_CRAFTED_imprints_refuse_EVERYWHERE(
+            self):
+        """P-2c (door 4501 A1, A2). Path one — `ts -verify -digest` — compares
+        the imprint's BYTES, never its algorithm: a sha3-256 or sha512-256
+        stamp over D verified on all four readers of a token. And P-2b's
+        equality and first-block rules had no witness that bit: a stamp the
+        authority's OWN key signs (`cms -sign`; no TSA software mints these)
+        with a sha256-labelled imprint of 64 or 33 bytes holding D, or an
+        EMPTY one with D's rows planted in its TSA name, verified under
+        containment (c1, c2, c4) or an every-row read (c11). Each token
+        below is read by every reader: `tsa.verify` (path one; the composed
+        path, forced), the CLI's `verify_token` (the same two, and a CA
+        LOOP whose first bundle is forced composed), the in-tree verifier
+        and `store/anchor`. The two sha256-over-D controls verify
+        everywhere, or this measures nothing. RED-first (096edf1d): sha3-256
+        and sha512-256 VERIFIED on path one on every reader, and the CLI's
+        loop ACCEPTED them on its second bundle after the composed refusal."""
+        d = hashlib.sha256(b"a fictional checkpoint digest (P-2c)").digest()
+        pad = hashlib.sha256(b"a fictional pad").digest()
+        with tempfile.TemporaryDirectory() as td:
+            ca = _authority(td)
+            copy = str(Path(td) / "ca-copy.crt")  # the same CA, forced composed
+            Path(copy).write_bytes(Path(ca).read_bytes())
+            tokens = {
+                "sha256 over D, genuine": _stamped(td, "sha256", d.hex()),
+                "sha3-256 over D": _stamped(td, "sha3-256", d.hex()),
+                "sha512-256 over D": _stamped(td, "sha512-256", d.hex()),
+                "crafted, sha256 over D (control)": _crafted(td, _tstinfo(d)),
+                "c1 crafted, sha256-labelled 64 bytes D‖pad":
+                    _crafted(td, _tstinfo(d + pad)),
+                "c2 crafted, sha256-labelled 33 bytes D‖00":
+                    _crafted(td, _tstinfo(d + b"\0")),
+                "c4 crafted, sha256-labelled 64 bytes pad‖D":
+                    _crafted(td, _tstinfo(pad + d)),
+                "c11 crafted, EMPTY imprint, D's rows in the TSA name":
+                    _crafted(td, _tstinfo(b"", "x\nMessage data:\n"
+                                          + _imprint_rows(d) + "\n")),
+            }
+            forced, forced_one = _ess_shim(td), _ess_shim(td, only_for=copy)
+            tsr = Path(td) / "read.tsr"
+
+            def by_tsa(openssl):
+                with mock.patch.object(tsa, "OPENSSL", openssl):
+                    try:
+                        return "VERIFIED " + tsa.verify(tsr, d.hex()).split(
+                            "\n")[0]
+                    except subprocess.CalledProcessError as no:
+                        return _refused(no)
+
+            def by_cli(openssl, cas):
+                said = []
+                ok = cli.verify_token(openssl, tsr.read_bytes(), d, cas,
+                                      said.append)
+                return (("ACCEPT" if ok else "REFUSE") + " | " + " / ".join(
+                    s.strip() for s in said)).replace(copy, "<COPY>").replace(
+                        ca, "<CA>")
+
+            said = {}
+            with mock.patch.dict(os.environ, {"SPINE_TSA_CA": ca}), \
+                    mock.patch.object(tsa, "CA_BUNDLE", None):
+                for name, reply in tokens.items():
+                    tsr.write_bytes(reply)
+                    said[name] = (
+                        by_tsa(tsa.OPENSSL), by_tsa(forced),
+                        by_cli(tsa.OPENSSL, [ca]), by_cli(forced, [ca]),
+                        by_cli(forced_one, [copy, ca]),
+                        in_tree._token_refusal(reply, d, Path(ca).read_bytes())
+                        or "VERIFIED",
+                        anchor.token_refusal(reply, d, ca) or "VERIFIED")
+        ok = ("VERIFIED path: ts-verify",
+              "VERIFIED path: cms-verify + imprint-bytes (the ESS-id wrinkle, "
+              "documented above)",
+              "ACCEPT | token: ts-verify OK (CA <CA>)",
+              "ACCEPT | token: cms-verify + imprint-bytes OK (the ESS wrinkle "
+              "path; CA <CA>)",
+              "ACCEPT | token: cms-verify + imprint-bytes OK (the ESS wrinkle "
+              "path; CA <COPY>)",
+              "VERIFIED", "VERIFIED")
+        algorithm = ("ts-verify: imprint algorithm not sha256",
+                     "imprint-check: imprint algorithm not sha256",
+                     "REFUSE | token: ts-verify OK but imprint algorithm not "
+                     "sha256",
+                     "REFUSE | token: cms chain OK but imprint algorithm not "
+                     "sha256",
+                     "REFUSE | token: cms chain OK but imprint algorithm not "
+                     "sha256",
+                     "imprint algorithm not sha256",
+                     "imprint algorithm not sha256")
+        crafted = ("openssl ts -verify: message imprint mismatch",
+                   "imprint-check: imprint does not equal the digest",
+                   "REFUSE | token: ts-verify failed vs <CA> (not the known "
+                   "ESS wrinkle)",
+                   "REFUSE | token: cms chain OK but imprint does not equal "
+                   "the digest",
+                   "REFUSE | token: cms chain OK but imprint does not equal "
+                   "the digest",
+                   "ts-verify failed", "ts-verify failed")
+        self.maxDiff = None  # a RED shows the whole table, every reader
+        self.assertEqual(said, {
+            "sha256 over D, genuine": ok,
+            "sha3-256 over D": algorithm,
+            "sha512-256 over D": algorithm,
+            "crafted, sha256 over D (control)": ok,
+            "c1 crafted, sha256-labelled 64 bytes D‖pad": crafted,
+            "c2 crafted, sha256-labelled 33 bytes D‖00": crafted,
+            "c4 crafted, sha256-labelled 64 bytes pad‖D": crafted,
+            "c11 crafted, EMPTY imprint, D's rows in the TSA name": crafted})
+
+    def test_the_trust_anchor_is_the_PIN_never_the_system_bundle(self):
+        """P-2c (door 4501 A3): `tsa.verify` trusted the system root bundle
+        (192 roots here), so any publicly trusted timeStamping key was a
+        "pinned" signer. Now: `SPINE_TSA_CA`, else the local authority's
+        `ca.crt` — the terminal's pin. Driven with the system bundle as
+        openssl finds it (`SSL_CERT_FILE`, `SSL_CERT_DIR`) made UNREADABLE,
+        and then made to trust ONLY a second authority: the pinned
+        authority's token verifies on both paths, the second's is refused
+        on both. With no pin at all nothing is consulted (no openssl runs),
+        and an explicit override is LOGGED. RED-first (096edf1d): the pinned
+        token was refused — the system bundle was the anchor."""
+        d = hashlib.sha256(b"a fictional checkpoint digest (P-2c pin)").hexdigest()
+        with tempfile.TemporaryDirectory() as pinned, \
+                tempfile.TemporaryDirectory() as other, \
+                tempfile.TemporaryDirectory() as system:
+            _generate_local_tsa(pinned)
+            _generate_local_tsa(other)
+            ours, theirs = Path(system) / "ours.tsr", Path(system) / "theirs.tsr"
+            ours.write_bytes(_stamped(pinned, "sha256", d))
+            theirs.write_bytes(_stamped(other, "sha256", d))
+            other_ca = str(Path(other) / "ca.crt")
+            locked_file, locked_dir, trusting = (
+                Path(system) / "cert.pem", Path(system) / "certs",
+                Path(system) / "trusts-other")
+            locked_file.write_text("")
+            locked_dir.mkdir()
+            trusting.mkdir()
+            h = subprocess.run(["openssl", "x509", "-hash", "-noout", "-in",
+                                other_ca], check=True, capture_output=True,
+                               text=True, timeout=30).stdout.split()[0]
+            (trusting / f"{h}.0").write_bytes(Path(other_ca).read_bytes())
+            locked_file.chmod(0)
+            locked_dir.chmod(0)
+            systems = {
+                "unreadable": {"SSL_CERT_FILE": str(locked_file),
+                               "SSL_CERT_DIR": str(locked_dir)},
+                "trusting only the other authority": {
+                    "SSL_CERT_FILE": other_ca, "SSL_CERT_DIR": str(trusting)}}
+            pins = {"SPINE_LOCAL_TSA_DIR": {"SPINE_LOCAL_TSA_DIR": pinned},
+                    "SPINE_TSA_CA over another dir": {
+                        "SPINE_TSA_CA": str(Path(pinned) / "ca.crt"),
+                        "SPINE_LOCAL_TSA_DIR": other}}
+            said = {}
+            try:
+                for system_is, env in systems.items():
+                    for pin_is, pin in pins.items():
+                        with mock.patch.dict(os.environ, {**env, **pin}), \
+                                mock.patch.object(tsa, "CA_BUNDLE", None):
+                            if "SPINE_TSA_CA" not in pin:
+                                os.environ.pop("SPINE_TSA_CA", None)
+                            for path, shim in (("path one", tsa.OPENSSL),
+                                               ("composed", _ess_shim(system))):
+                                for token in (ours, theirs):
+                                    with mock.patch.object(tsa, "OPENSSL",
+                                                           shim):
+                                        try:
+                                            out = "VERIFIED " + tsa.verify(
+                                                token, d).split("\n")[0]
+                                        except subprocess.CalledProcessError \
+                                                as no:
+                                            out = _refused(no)
+                                    said[(system_is, pin_is, path,
+                                          token.stem)] = out
+            finally:
+                locked_file.chmod(0o600)
+                locked_dir.chmod(0o700)
+            composed = ("VERIFIED path: cms-verify + imprint-bytes (the "
+                        "ESS-id wrinkle, documented above)")
+            self.maxDiff = None
+            self.assertEqual(said, {
+                (system_is, pin_is, path, token): {
+                    ("path one", "ours"): "VERIFIED path: ts-verify",
+                    ("path one", "theirs"):
+                        "openssl ts -verify: certificate verify error",
+                    ("composed", "ours"): composed,
+                    ("composed", "theirs"):
+                        "openssl cms -verify: certificate verify error",
+                }[(path, token)]
+                for system_is in systems for pin_is in pins
+                for path in ("path one", "composed")
+                for token in ("ours", "theirs")})
+
+            # no pin, no override: refused before any openssl runs
+            with mock.patch.dict(os.environ), \
+                    mock.patch.object(tsa, "CA_BUNDLE", None), \
+                    mock.patch.object(tsa, "OPENSSL", "/nonexistent/openssl"):
+                os.environ.pop("SPINE_TSA_CA", None)
+                os.environ.pop("SPINE_LOCAL_TSA_DIR", None)
+                with self.assertRaises(subprocess.CalledProcessError) as no:
+                    tsa.verify(ours, d)
+            self.assertEqual(_refused(no.exception), "anchor: no pinned CA: "
+                             "set SPINE_TSA_CA or SPINE_LOCAL_TSA_DIR, or "
+                             "override with --ca")
+
+            # an explicit override is possible, and says so every time
+            with mock.patch.dict(os.environ, {"SPINE_LOCAL_TSA_DIR": pinned}), \
+                    mock.patch.object(tsa, "CA_BUNDLE", other_ca), \
+                    self.assertLogs(tsa.log, "WARNING") as logged:
+                self.assertIn("path: ts-verify", tsa.verify(theirs, d))
+                with self.assertRaises(subprocess.CalledProcessError):
+                    tsa.verify(ours, d)
+            self.assertEqual(len(logged.records), 2)
+            self.assertIn(f"CA OVERRIDE — verifying against {other_ca}",
+                          logged.output[0])
 
 
 if __name__ == "__main__":

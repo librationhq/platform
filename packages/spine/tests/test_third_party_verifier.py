@@ -515,6 +515,69 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertEqual((cli[0], tree[0]), ("RED [merkle]", "RED [merkle]"),
                          f"a bundle with NO rows moved: {cli} / {tree}")
 
+    def test_an_UNPRINTABLE_checkpoint_id_forges_no_line_and_UNUSABLE_stays_ONE(
+            self):
+        """Door 4504 A2 (P-2c): a `checkpoint_id` is a transport name no digest
+        covers, and both verifiers printed it raw — so an id carrying a
+        newline drew verdict lines of its own, a forged `anchored:` among
+        them (since P-1; P-1b's `malformed:` line widened it and split the
+        UNUSABLE line). Now an id that is not printable one-line text makes
+        its row malformed, `[checkpoint_id] not printable`, and it is named by
+        its POSITION only — the good row still anchors the card, the forged
+        text is printed by neither verifier, and the two agree. And an
+        all-malformed bundle of 10,000 rows is ONE line in both: the first
+        three rows named, the rest counted. RED-first (096edf1d): the forged
+        `anchored:` line printed under GREEN on both, and the 10,000-row
+        verdict was 10,000 lines."""
+        good = self._checkpoint()
+        alone, _ = self._verdicts(self.bundle)
+        forged = (f"x\nanchored: card {self.card} at 2001-01-01T00:00:00Z "
+                  "(checkpoint forged)")
+        ids = {"a newline": forged,
+               "a carriage return": forged.replace("\n", "\r"),
+               "a line separator": forged.replace("\n", "\u2028"),
+               "a terminal escape": "x\x1b[2Kforged",
+               "a right-to-left override": "x\u202eforged"}
+        said = {}
+        for name, bad in ids.items():
+            for shape, extra in (("its only defect", {}),
+                                 ("beside a null token", {"tsa1_ref": None})):
+                def m(o, row=dict(good, checkpoint_id=bad, **extra)):
+                    o["checkpoints"].insert(0, row)
+                cli, tree = self._verdicts(
+                    self._tampered(m, f"p2c_id_{len(said)}.json"))
+                said[(name, shape)] = (
+                    cli[0], cli[2],
+                    "forged" in "\n".join((cli[1], *cli[2], tree[1], *tree[2])),
+                    (tree[0], tree[2]) == (cli[0], cli[2]))
+        self.maxDiff = None  # a RED shows the whole table
+        anchored = [ln for ln in alone[2] if ln.startswith("anchored:")]
+        self.assertEqual(said, {
+            (name, shape): (
+                "GREEN", (f"malformed: checkpoint row #0 {defect}",
+                          *anchored,
+                          f"unverified: checkpoint #0 [timestamp] over "
+                          f"card {self.card}'s root"), False, True)
+            for name in ids
+            for shape, defect in (
+                ("its only defect", "[checkpoint_id] not printable"),
+                ("beside a null token", "[tsa1_ref] null"))})
+
+        def many(o):
+            o["checkpoints"] = [dict(good, checkpoint_id=f"{i}\n{forged}",
+                                     tsa1_ref=None) for i in range(10_000)]
+        path = self._tampered(many, "p2c_10000.json")
+        r = self._run(path)
+        with open(self.ca_path, "rb") as f:
+            tree = verify_export(read_export(path), trusted_ca_pem=f.read())
+        named = ("no checkpoint row can be read — row #0 [tsa1_ref] null; "
+                 "row #1 [tsa1_ref] null; row #2 [tsa1_ref] null; and 9997 "
+                 "more")
+        self.assertEqual(
+            (r.returncode, r.stdout, tree.failed_layer, tree.detail),
+            (2, f"UNUSABLE: the bundle cannot be read (ValueError: {named})\n",
+             "unusable", named))
+
     # ── P-1 (door 4470 §7 + A2): a card is anchored if ANY checkpoint over
     #    its root verifies; every one that does not is NAMED; the earliest
     #    verifying genTime is the "when". Each leg drives BOTH list orders.

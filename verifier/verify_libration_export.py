@@ -5,7 +5,7 @@ by us" — not the covenant's sentence.)
 
 STANDALONE ON PURPOSE: python3 stdlib + the openssl CLI, nothing else. No
 Libration code is imported; every rule is restated here so a skeptic
-audits ~300 lines and the openssl they already trust. The five layers, in
+audits this one file and the openssl they already trust. The five layers, in
 the order a forger would have to beat them:
 
   1. CANONICAL  — each event's canonical_bytes reflect its own columns
@@ -20,7 +20,11 @@ the order a forger would have to beat them:
                   range, D-141, so a relabelled range is refused) against
                   the CA bundle YOU supply (never one the
                   export carries). Two paths: openssl's native
-                  `ts -verify`; and, ONLY on its known ESS-certificate-id
+                  `ts -verify`, then the verified token's own hash
+                  algorithm, which must be sha256 (since 2026-09-24,
+                  P-2c: `-digest` compares the imprint's bytes, never its
+                  algorithm, and a sha3-256 stamp over the digest passed);
+                  and, ONLY on its known ESS-certificate-id
                   interop failure ("ess cert id not found" — measured on
                   Sectigo tokens 2026-08-26), a composed proof:
                   `cms -verify -purpose timestampsign` (signature+chain)
@@ -32,6 +36,9 @@ the order a forger would have to beat them:
                   4494 A1): it was the digest's PRESENCE in the imprint,
                   and a longer signed stamp (sha512 over the digest plus
                   32 more bytes) passed where `ts -verify` refused.
+                  A token refused for its own imprint is refused whatever
+                  CA is tried next: only a genuine token may rest on
+                  "any one of the supplied bundles".
   5. COVERAGE   — every event lies under a verified card; at least one
                   card verified. Nothing rides unanchored.
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
@@ -45,8 +52,8 @@ the order a forger would have to beat them:
 
 NOT A LAYER, AND SAID SO RATHER THAN LEFT TO BE DISCOVERED: `payload` is
 OPAQUE here. Layer 1 BINDS it — change one byte inside it and CANONICAL
-fails — and nothing in this file INTERPRETS it; `payload` appears in these
-~300 lines exactly once, inside the envelope layer 1 re-serializes. That
+fails — and nothing in this file INTERPRETS it; `payload` appears in this
+file's code exactly once, inside the envelope layer 1 re-serializes. That
 matters for one Libration word in particular: `claim.reratified` (a named
 human's second or later ratification of a card) carries a `supersedes_seq`
 naming the act it replaced, and that pointer is `null` whenever the
@@ -74,6 +81,13 @@ and the verdict is any-verifies over the rows that can. One such row made
 the WHOLE bundle UNUSABLE, so a single INSERT denied a stranger every card
 of the campus, while the in-tree verifier named it and read on. Only a
 bundle with checkpoint rows and NOT ONE readable is UNUSABLE now.
+
+A `checkpoint_id` IS PRINTED ONLY WHEN IT IS PRINTABLE ONE-LINE TEXT (P-2c,
+door 4504 A2, 2026-09-24): an id carrying a newline, a carriage return or
+any other non-printable character drew verdict lines of its own (a forged
+`anchored:` among them). Such a row is malformed, `[checkpoint_id] not
+printable`, and is named by its position alone. The UNUSABLE line names
+the first three rows and counts the rest, so it stays ONE line.
 
 Usage:
     python3 verify_libration_export.py EXPORT.json --ca CA_BUNDLE.pem
@@ -108,11 +122,18 @@ def b64(s):
     return base64.b64decode(s, validate=True)
 
 
+def printable(k):
+    """`k` as the verdict may print it — None when it is not printable
+    one-line text (a newline in it would draw a line of its own)."""
+    return k if k is not None and str(k).isprintable() else None
+
+
 def row_defect(c):
     """Why a checkpoint ROW cannot be read — "[field] defect" — or None.
     The in-tree verifier's `_defect` asks the same questions, in the same
     order, in the same words (P-1b): a `[row]` or `[root_hash]` defect
-    leaves no root to read, so that row can lie over no card's root."""
+    leaves no root to read, so that row can lie over no card's root. The
+    id is asked LAST (P-2c), and is never printed unless printable."""
     if not isinstance(c, dict):
         return "[row] not a JSON object"
     for k in ("root_hash", "tsa1_ref", "seq_from", "seq_to"):
@@ -128,6 +149,9 @@ def row_defect(c):
             return f"[{k}] not an integer"
         elif not 0 <= v < 2**64:
             return f"[{k}] out of range"
+    if c.get("checkpoint_id") is not None and printable(
+            c["checkpoint_id"]) is None:
+        return "[checkpoint_id] not printable"
     return None
 
 
@@ -166,9 +190,34 @@ def checkpoint_digest(root, seq_from, seq_to):
         + int(seq_to).to_bytes(8, "big")).digest()
 
 
+def signed_imprint(openssl, tp):
+    """The SIGNED token's messageImprint as openssl renders it: whether its
+    algorithm is sha256, and its bytes as lowercase hex. The TOKEN's
+    rendering (`-token_out`), never the reply's: the reply's `-text` prints
+    its UNSIGNED status first, where a planted hexdump passed for a digest
+    the token never signed (measured 2026-09-24, door 4483 B1's sibling).
+    The imprint's own lines only: the `Hash Algorithm:` line right before
+    the FIRST `Message data:` (only the version and policy OID lines
+    precede it) and the dump lines right after it: indent + 4 hex digits +
+    " - ". Token-chosen text (TSA name, extensions) prints later."""
+    r = subprocess.run([openssl, "ts", "-reply", "-in", str(tp),
+                        "-token_out", "-text"],
+                       capture_output=True, text=True, timeout=TIMEOUT)
+    head, _, rest = r.stdout.partition("\nMessage data:\n")
+    rows = []
+    for ln in rest.splitlines():
+        if not re.match(r"\s*[0-9a-fA-F]{4} - ", ln):
+            break
+        rows.append(ln[11:59].replace(" ", "").replace("-", ""))
+    return head.endswith("\nHash Algorithm: sha256"), "".join(rows).lower()
+
+
 def verify_token(openssl, token_resp_der, digest, ca_paths, log):
     """True iff the RFC-3161 response verifies over `digest` against ANY
-    of the supplied CA bundles, by either documented path."""
+    of the supplied CA bundles, by either documented path, and its imprint
+    is sha256. Per bundle: path one, then — only on the ESS wrinkle — the
+    composed path. A token refused for its OWN imprint (algorithm, bytes)
+    is refused outright: no other bundle can change what it signed."""
     digest_hex = digest.hex()
     with tempfile.TemporaryDirectory() as td:
         tp = Path(td) / "resp.tsr"
@@ -180,6 +229,12 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
                  "-sha256", "-in", str(tp), "-CAfile", str(ca)],
                 capture_output=True, text=True, timeout=TIMEOUT)
             if r.returncode == 0 and "Verification: OK" in (r.stdout + r.stderr):
+                # `-digest` compares the imprint's BYTES, never its
+                # algorithm: the verified token's own line decides (P-2c)
+                if not signed_imprint(openssl, tp)[0]:
+                    log("    token: ts-verify OK but imprint algorithm not "
+                        "sha256")
+                    return False
                 log(f"    token: ts-verify OK (CA {ca})")
                 return True
             if "ess cert id not found" not in (r.stderr or ""):
@@ -203,36 +258,21 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
             if r3.returncode != 0:
                 log(f"    token: cms-verify failed vs {ca}")
                 continue
-            # the TOKEN's rendering (`-token_out`), never the reply's: the
-            # reply's `-text` prints its UNSIGNED status first, where a
-            # planted hexdump passed this check for a digest the token never
-            # signed (measured 2026-09-24, door 4483 B1's sibling)
-            r4 = subprocess.run(
-                [openssl, "ts", "-reply", "-in", str(tp), "-token_out",
-                 "-text"], capture_output=True, text=True, timeout=TIMEOUT)
-            # the imprint's own lines only: the `Hash Algorithm:` line right
-            # before the FIRST `Message data:` (only the version and policy
-            # OID lines precede it) and the dump lines right after it:
-            # indent + 4 hex digits + " - ".
-            head, _, rest = r4.stdout.partition("\nMessage data:\n")
-            rows = []
-            for ln in rest.splitlines():
-                if not re.match(r"\s*[0-9a-fA-F]{4} - ", ln):
-                    break
-                rows.append(ln[11:59].replace(" ", "").replace("-", ""))
             # sha256 — the only algorithm Libration ever asks a stamp over —
             # and EQUAL to the digest: this was the digest's hex CONTAINED
             # in the dump, algorithm unread, and a longer signed stamp
             # holding it passed (2026-09-24, door 4494 A1)
-            if not head.endswith("\nHash Algorithm: sha256"):
+            sha256, imprint = signed_imprint(openssl, tp)
+            if not sha256:
                 log("    token: cms chain OK but imprint algorithm not sha256")
-            elif "".join(rows).lower() == digest_hex.lower():
-                log(f"    token: cms-verify + imprint-bytes OK "
-                    f"(the ESS wrinkle path; CA {ca})")
-                return True
-            else:
+                return False
+            if imprint != digest_hex:
                 log("    token: cms chain OK but imprint does not equal the "
                     "digest")
+                return False
+            log(f"    token: cms-verify + imprint-bytes OK "
+                f"(the ESS wrinkle path; CA {ca})")
+            return True
     return False
 
 
@@ -284,25 +324,27 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         # each checkpoint ROW is read on its own (P-1b): a malformed one is
         # NAMED and the next is read; one with a readable root stays in the
         # list, so over a card's root it is named there too, as in-tree
-        checkpoints, malformed = [], []  # (position, row, defect)
+        checkpoints, malformed = [], []  # (name, row, defect)
         for i, c in enumerate(export["checkpoints"]):
             defect = row_defect(c)
+            # its id only when printable one-line text (P-2c)
+            k = (printable(c.get("checkpoint_id")) if isinstance(c, dict)
+                 else None)
             if defect:
-                k = c.get("checkpoint_id") if isinstance(c, dict) else None
                 malformed.append(f"row #{i}" + (f" (checkpoint {k})" if k
                                                 else "") + f" {defect}")
                 if defect.startswith(("[row]", "[root_hash]")):
                     continue
             c["root_hash"] = b64(c["root_hash"])
             c["_token"] = None if defect else b64(c["tsa1_ref"])
-            checkpoints.append((i, c, defect))
+            checkpoints.append((str(k or f"#{i}"), c, defect))
         if malformed and len(malformed) == len(export["checkpoints"]):
             # not one row to verify: ONE verdict line, never a stack-trace
-            # (the door's F-1), naming every row. ponytail: the line grows
-            # with the rows; cap it at the first few plus a count if a bundle
-            # ever carries thousands of malformed rows
+            # (the door's F-1) — the first three rows named, the rest counted
             raise ValueError("no checkpoint row can be read — "
-                             + "; ".join(malformed))
+                             + "; ".join(malformed[:3])
+                             + (f"; and {len(malformed) - 3} more"
+                                if len(malformed) > 3 else ""))
     except (KeyError, ValueError, TypeError, OverflowError,
             binascii.Error, OSError) as e:
         return None, f"UNUSABLE: the bundle cannot be read ({type(e).__name__}: {e})"
@@ -373,10 +415,10 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                                    "leaf does not equal sha256(0x00 ‖ row_hash)")
         root = merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position when
-        # the bundle carries none) — so no line depends on the list's order
-        over = sorted(((str(c.get("checkpoint_id") or f"#{i}"), c, defect)
-                       for i, c, defect in checkpoints
-                       if c["root_hash"] == root), key=lambda o: o[0])
+        # the bundle carries none, or none printable) — so no line depends
+        # on the list's order
+        over = sorted((o for o in checkpoints if o[1]["root_hash"] == root),
+                      key=lambda o: o[0])
         if not over:
             return False, said(f"RED [merkle]: card {card_id} — no checkpoint "
                                "carries this card's recomputed Merkle root")

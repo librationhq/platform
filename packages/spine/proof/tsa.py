@@ -16,15 +16,17 @@ WHY OPENSSL AND NOT PURE PYTHON: the environment carries no `cryptography`
 package and hand-rolled CMS verification is exactly the kind of clever
 this repo refuses. `openssl ts` (resolved by discovery; the measured
 local instance is Homebrew 3.6.2, CI's is ubuntu's) builds the query and
-performs FULL verification — signature over the token, chain to the CA
-bundle, messageImprint equality — in two audited commands.
+performs FULL verification — signature over the token, chain to the PINNED
+CA, messageImprint equality — in two audited commands.
 The standalone third-party verifier (ruling 3, the next arc after the 62
 fires) makes this same check runnable by a stranger.
 
-ponytail: four functions, stdlib + the openssl CLI, no daemon, no state.
+ponytail: six functions, stdlib + the openssl CLI, no daemon, no state.
 """
 from __future__ import annotations
 
+import logging
+import os
 import re
 import shutil
 import subprocess
@@ -48,12 +50,49 @@ AUTHORITIES: tuple[tuple[str, str], ...] = (
 OPENSSL = next(
     (p for p in ("/opt/homebrew/bin/openssl",) if Path(p).exists()),
     None) or shutil.which("openssl") or "openssl"
-CA_BUNDLE = next(
-    (p for p in ("/opt/homebrew/etc/openssl@3/cert.pem",
-                 "/etc/ssl/certs/ca-certificates.crt",
-                 "/etc/pki/tls/certs/ca-bundle.crt")
-     if Path(p).exists()),
-    "/etc/ssl/certs/ca-certificates.crt")
+# THE TRUST ANCHOR IS THE PIN, never the system root bundle (P-2c, door 4501
+# A3): that bundle held 192 roots here, so any publicly trusted
+# timeStamping key was a "pinned" signer. `pinned_ca()` is the pin the
+# terminal's `verify_export` reads; `CA_BUNDLE` is an explicit OVERRIDE (the
+# chartered act's `--ca`, which the two PUBLIC authorities' roots need) and
+# is logged as one every time it is used.
+CA_BUNDLE: str | None = None
+log = logging.getLogger(__name__)
+
+
+def pinned_ca() -> str | None:
+    """`SPINE_TSA_CA`, else `<SPINE_LOCAL_TSA_DIR>/ca.crt` — the pin the
+    worker's terminal verifies every export against (door 4460 A3) — or None
+    when neither is set. Never a system path."""
+    ca = os.environ.get("SPINE_TSA_CA")
+    if not ca and os.environ.get("SPINE_LOCAL_TSA_DIR"):
+        ca = os.path.join(os.environ["SPINE_LOCAL_TSA_DIR"], "ca.crt")
+    return ca or None
+
+
+def _signed_imprint(*source: str) -> tuple[bool, str]:
+    """The SIGNED token's messageImprint as openssl renders it: whether its
+    algorithm is sha256, and its bytes as lowercase hex. `ts -reply …
+    -token_out -text` prints the token's TSTInfo alone — never the reply's
+    UNSIGNED status, where a planted hexdump matched a digest no token
+    signed (P-2, door 4483 B1's sibling). The imprint's own lines and
+    nothing else: the `Hash Algorithm:` line right before the FIRST
+    `Message data:` (only fixed-form lines, version and policy OID, precede
+    it) and the dump lines right after it, which openssl renders as indent +
+    a 4-hex-digit offset + " - " — matched by that exact shape, not by
+    `.strip()`, which the corpus census (D-105) bans as an emptiness
+    spelling blind to zero-width characters. Every token-chosen text (TSA
+    name, extensions) prints after `Serial number:`, which ends the block."""
+    text = subprocess.run(
+        [OPENSSL, "ts", "-reply", *source, "-token_out", "-text"],
+        check=True, capture_output=True, text=True).stdout
+    head, _, rest = text.partition("\nMessage data:\n")
+    rows = []
+    for ln in rest.splitlines():
+        if not re.match(r"\s*[0-9a-fA-F]{4} - ", ln):
+            break
+        rows.append(ln[11:59].replace(" ", "").replace("-", ""))
+    return head.endswith("\nHash Algorithm: sha256"), "".join(rows).lower()
 
 
 def make_query(digest_hex: str, out_tsq: Path) -> None:
@@ -77,16 +116,22 @@ def stamp(endpoint: str, tsq: Path, out_tsr: Path, timeout: int = 30) -> None:
 
 
 def verify(tsr: Path, digest_hex: str) -> str:
-    """FULL verification. Path one is openssl's own `ts -verify` (token
-    signature, chain to the CA bundle, messageImprint, ESS id — the
+    """FULL verification against the PINNED CA (`pinned_ca()`; `CA_BUNDLE`
+    overrides it, logged — never the system root bundle, since P-2c: door
+    4501 A3). Path one is openssl's own `ts -verify` (token
+    signature, chain to the CA, messageImprint bytes, ESS id — the
     nonce is NOT compared as invoked with `-digest`; a door measured
-    that, and the word was removed rather than left overstating).
+    that, and the word was removed rather than left overstating), then
+    the VERIFIED token's own `Hash Algorithm:` line, which must be sha256:
+    `-digest` compares the imprint's bytes, never its algorithm, and a
+    sha3-256 or sha512-256 stamp over our digest passed it (measured by
+    maker 4499; made strict in P-2c, door 4501 A1).
     Path two exists because of a MEASURED interop wrinkle (2026-08-26):
     Sectigo's tokens fail `ts -verify` at exactly ONE routine — the ESS
     certificate-id matcher (`ess_lib.c: ess cert id not found`) — while
     every substantive property verifies by other means. The composed
     path proves the same facts a different way: `cms -verify` (the
-    token's SIGNATURE and CHAIN to the bundle, timestampsign purpose)
+    token's SIGNATURE and CHAIN to the pin, timestampsign purpose)
     plus a byte-equality check of the messageImprint against our digest,
     read from the VERIFIED token's own TSTInfo — never from the reply's
     `-text`, whose UNSIGNED status prints first (P-2, 2026-09-24: a status
@@ -94,62 +139,57 @@ def verify(tsr: Path, digest_hex: str) -> str:
     sibling, measured by maker 4474). EQUAL, and its algorithm sha256,
     since P-2b the same day (door 4494 A1): the check had been our
     digest's hex CONTAINED in the dump, and a longer signed stamp holding
-    it verified here where path one refused. (Path one, as invoked with
-    `-digest`, compares the imprint's bytes, not its algorithm: a sha3-256
-    stamp over our digest passes it — measured by maker 4499.) Either path
-    returns a transcript naming itself; BOTH failing raises — a tampered
-    token, a wrong digest, a broken chain all refuse loudly on both paths
-    (witnessed RED-first)."""
+    it verified here where path one refused. Path one decides first; only
+    its ESS-id failure reaches the composed path, and a refusal on either
+    raises. Either path returns a transcript naming itself — a tampered
+    token, a wrong digest, a broken chain, an algorithm other than sha256
+    all refuse loudly on both paths (witnessed RED-first)."""
+    ca = CA_BUNDLE or pinned_ca()
+    if CA_BUNDLE:
+        log.warning("tsa: CA OVERRIDE — verifying against %s, not the pin "
+                    "(SPINE_TSA_CA / SPINE_LOCAL_TSA_DIR)", CA_BUNDLE)
+    if not ca:
+        raise subprocess.CalledProcessError(
+            1, "anchor", stderr="no pinned CA: set SPINE_TSA_CA or "
+            "SPINE_LOCAL_TSA_DIR, or override with --ca")
     try:
         r = subprocess.run(
             [OPENSSL, "ts", "-verify", "-digest", digest_hex, "-sha256",
-             "-in", str(tsr), "-CAfile", CA_BUNDLE],
+             "-in", str(tsr), "-CAfile", ca],
             check=True, capture_output=True, text=True)
-        return "path: ts-verify\n" + r.stdout + r.stderr
     except subprocess.CalledProcessError as e:
         if "ess cert id not found" not in (e.stderr or ""):
             raise
+    else:
+        if not _signed_imprint("-in", str(tsr))[0]:
+            raise subprocess.CalledProcessError(
+                1, "ts-verify", stderr="imprint algorithm not sha256")
+        return "path: ts-verify\n" + r.stdout + r.stderr
     with tempfile.TemporaryDirectory() as td:
         token = Path(td) / "token.der"
         subprocess.run(
             [OPENSSL, "ts", "-reply", "-in", str(tsr), "-token_out",
              "-out", str(token)], check=True, capture_output=True)
+        # the pin ONLY: `-no-CApath -no-CAstore` keep openssl from adding
+        # its default certificate directory and store beside `-CAfile`
+        # (P-2c: the system bundle is never consulted)
         r = subprocess.run(
             [OPENSSL, "cms", "-verify", "-inform", "DER", "-in",
-             str(token), "-CAfile", CA_BUNDLE, "-purpose",
-             "timestampsign", "-out", "/dev/null"],
+             str(token), "-CAfile", ca, "-no-CApath", "-no-CAstore",
+             "-purpose", "timestampsign", "-out", "/dev/null"],
             check=True, capture_output=True, text=True)
-        # the SIGNED token's TSTInfo only (it starts at `Version: 1`), read
-        # from the very bytes `cms -verify` just passed — `-token_out` too,
-        # or openssl synthesizes a status block. NEVER `reply_text`: a
-        # bundle writes the reply's unsigned statusString, and it prints
-        # first — a hexdump planted there matched a digest no token signed.
-        text = subprocess.run(
-            [OPENSSL, "ts", "-reply", "-in", str(token), "-token_in",
-             "-token_out", "-text"],
-            check=True, capture_output=True, text=True).stdout
-        # the imprint's own lines and nothing else: the `Hash Algorithm:`
-        # line right before the FIRST `Message data:` (only fixed-form
-        # lines, version and policy OID, precede it) and the dump lines
-        # right after it, which openssl renders as indent + a 4-hex-digit
-        # offset + " - ". Matched by that exact shape — not by `.strip()`,
-        # which the corpus census (D-105) bans as an emptiness spelling
-        # blind to zero-width characters.
-        head, _, rest = text.partition("\nMessage data:\n")
-        rows = []
-        for ln in rest.splitlines():
-            if not re.match(r"\s*[0-9a-fA-F]{4} - ", ln):
-                break
-            rows.append(ln[11:59].replace(" ", "").replace("-", ""))
+        # read from the very bytes `cms -verify` just passed — `-token_in`
+        # and `-token_out` both, or openssl synthesizes a status block
+        sha256, imprint = _signed_imprint("-in", str(token), "-token_in")
         # sha256 is the only algorithm this platform ever asks a stamp for
         # (`make_query` above, `store/anchor.py`'s too), and the imprint
         # must EQUAL our digest. P-2b (door 4494 A1): this was containment
         # of our digest's hex anywhere in the dump, algorithm unread — a
         # sha512 stamp over D‖pad, pad‖D or D at a nibble offset verified.
-        if not head.endswith("\nHash Algorithm: sha256"):
+        if not sha256:
             raise subprocess.CalledProcessError(
                 1, "imprint-check", stderr="imprint algorithm not sha256")
-        if "".join(rows).lower() != digest_hex.lower():
+        if imprint != digest_hex.lower():
             raise subprocess.CalledProcessError(
                 1, "imprint-check", stderr="imprint does not equal the digest")
         return ("path: cms-verify + imprint-bytes (the ESS-id wrinkle, "
@@ -168,10 +208,17 @@ def reply_text(tsr: Path) -> str:
 
 
 if __name__ == "__main__":  # the chartered act, run by a hand, never a gate
+    import argparse
     import hashlib
-    import sys
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("fix_plan.md")
-    outdir = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("evals/records/tsa")
+    ap = argparse.ArgumentParser(description="the chartered act (D-128 r10)")
+    ap.add_argument("target", nargs="?", default="fix_plan.md")
+    ap.add_argument("outdir", nargs="?", default="evals/records/tsa")
+    ap.add_argument("--ca", help="the CA bundle holding the two ruled "
+                    "authorities' roots — an OVERRIDE of the pin, logged")
+    args = ap.parse_args()
+    logging.basicConfig(format="%(message)s")
+    CA_BUNDLE = args.ca
+    target, outdir = Path(args.target), Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     print(f"digest sha256({target}) = {digest}")
