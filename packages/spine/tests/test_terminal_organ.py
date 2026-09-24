@@ -49,7 +49,14 @@ only over the same verified export:
   * a card reopened from `resolved_pending_proof` returns THERE, and its
     word says so; its proof seals on the next beat, over a checkpoint that
     covers the return, so the chain reads the return before the proof
-    (F7c).
+    (F7c);
+  * (door 4525) a confession whose sealed harmed set the record cannot
+    read holds the return — an EMPTY confession is never a complete one
+    (C7); a harmed resident whose only row the sweeper's expiry withdrew
+    unsent holds it too, with the reason on the card's own read and no
+    person in it (C2, C3); and the returns to `closed_unverified` and
+    `closed_not_campus` land there, while a live overlay holds a return
+    to a terminal and rides beneath a return to pending proof.
 
 Each leg has its own tenant, because a flipped byte is permanent: the store
 is INSERT-only, so the flip is made the one way it can be — the insert-only
@@ -66,6 +73,7 @@ import sys
 import tempfile
 import unittest
 import uuid
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -73,6 +81,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.console.holds import read_holds  # noqa: E402
 from packages.spine.escalation import resolve_stale_task  # noqa: E402
 from packages.spine.proof.verify import VerifyResult  # noqa: E402
 from packages.spine.store.anchor import checkpoint_card  # noqa: E402
@@ -361,7 +370,7 @@ class TheTerminalHolds(unittest.TestCase):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
             self.assertEqual(out["errors"], {})
-            self.assertEqual(out["terminal"], {"resolved": 0, "held": [
+            self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
                 {"card_id": card, "layer": "guard", "detail": "seal_proof"}]})
             counts.append(self._checkpoints(conn, tenant))
         self.assertEqual(counts, [2, 2, 2],
@@ -432,7 +441,7 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "held": [
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
             {"card_id": card, "layer": "guard",
              "detail": "resolve_pending_proof"}]})
         self.assertEqual(self._base(conn, tenant, card), "active")
@@ -443,7 +452,7 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
 
     def test_the_SEAL_names_only_a_checkpoint_that_VERIFIES_in_either_order(
@@ -500,7 +509,7 @@ class TheTerminalHolds(unittest.TestCase):
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"],
-                         {"resolved": 1, "held": [], "unverified": [stray]})
+                         {"resolved": 1, "returned": 0, "held": [], "unverified": [stray]})
         self.assertEqual(self._named(conn, tenant), [older],
                          "the seal named a checkpoint that does not verify")
 
@@ -528,7 +537,7 @@ class TheTerminalHolds(unittest.TestCase):
         with mock.patch.object(worker, "verify_export", return_value=green):
             out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
                                    trusted_ca_pem=self.ca)
-        self.assertEqual(out, {"resolved": 0, "held": [
+        self.assertEqual(out, {"resolved": 0, "returned": 0, "held": [
             {"card_id": tampered, "layer": "seal",
              "detail": "no checkpoint over this card's root verifies "
                        "against the pinned authority"},
@@ -567,7 +576,7 @@ class TheTerminalHolds(unittest.TestCase):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "held": [
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
             {"card_id": a, "layer": "timestamp",
              "detail": f"{first}\n{own[a]}"},
             {"card_id": b, "layer": "timestamp",
@@ -581,7 +590,7 @@ class TheTerminalHolds(unittest.TestCase):
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"],
-                         {"resolved": 2, "held": [], "unverified": [own[b]]})
+                         {"resolved": 2, "returned": 0, "held": [], "unverified": [own[b]]})
 
     def test_the_ANCHOR_REFUSED_after_the_SEAL_keeps_RESOLVED_and_NAMES_it(
             self):
@@ -609,7 +618,7 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {"terminal": "CalledProcessError"})
-        self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         self.assertEqual(self._checkpoints(conn, tenant), anchored)
 
@@ -632,24 +641,72 @@ class TheTerminalHolds(unittest.TestCase):
                         "literal, payload) VALUES (%s,%s,%s,%s)",
                         (tenant, card, literal, json.dumps(payload)))
 
-    def _confession(self, conn, tenant, card, state="notice_resolved"):
+    @staticmethod
+    def _harmed(conn, tenant, card):
+        """ONE harmed resident's sealed set, the shape C1a seals: a
+        membership row, and a harm_correction snapshot whose trace names it
+        by reference (no person in the trace; the `high_need` key present,
+        as `criteria/people.py` writes it). Returns the member and the
+        snapshot. Fictional throughout."""
+        member = f"rt-{uuid.uuid4().hex[:8]}"
+        release = f"terminal-return/{tenant[-2:]}"
+        day = datetime(2026, 8, 12, 14, 0, tzinfo=timezone.utc)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"
+                "'2026-08-07','the return campus') "
+                "ON CONFLICT (release_id) DO NOTHING", (release,))
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, "
+                "mirrored_at) VALUES (%s,%s,'space-rt','residence',%s,"
+                "'sis.housing',%s,%s) RETURNING membership_id::text",
+                (tenant, member, day - timedelta(days=30),
+                 day - timedelta(hours=1), day))
+            trace = [{"reason_refs": [cur.fetchone()[0]], "high_need": False}]
+            cur.execute(
+                "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+                "criteria_version, graph_release_ref, memberships_digest, "
+                "threshold_versions, recipient_count, inclusion_traces, "
+                "harm_correction) VALUES (%s,%s,'criteria/v1',%s,%s,'{}',1,"
+                "%s,true) RETURNING snapshot_id::text",
+                (tenant, card, release, b"\x00" * 32, json.dumps(trace)))
+            return member, cur.fetchone()[0]
+
+    def _confession(self, conn, tenant, card, state="notice_resolved",
+                    reach="gateway_accepted", expiry="2 days"):
         """One confession on slot 0, tied to a sealed correction's id, at
-        `state` — and, when that is its honest end, the named human's
-        `notice.resolved` staged now. Returns the correction's id."""
+        `state`, bound to ONE harmed resident's sealed set whose one row is
+        at `reach` (`None`: no row; `"unreadable"`: an approval that binds
+        no snapshot at all) — and, when `state` is its honest end, the
+        named human's `notice.resolved` staged now. Returns the
+        correction's id."""
         correction = str(uuid.uuid4())
+        member, artifact = None, "{}"
+        if reach != "unreadable":
+            member, snapshot = self._harmed(conn, tenant, card)
+            artifact = json.dumps({"snapshot_id": snapshot})
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.approvals (tenant_id, card_id, "
                 "approver_ref, reason, rendering_hash, artifact) "
-                "VALUES (%s,%s,'dean-rivera',%s,'\\x00'::bytea,'{}'::jsonb) "
-                "RETURNING approval_id", (tenant, card, f"sorry {self.MARK}"))
+                "VALUES (%s,%s,'dean-rivera',%s,'\\x00'::bytea,%s::jsonb) "
+                "RETURNING approval_id",
+                (tenant, card, f"sorry {self.MARK}", artifact))
             cur.execute(
                 "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
                 "state, owner_ref, approval_id, expiry, harm_correction, "
                 "correction_event_id) VALUES (%s,%s,0,%s,'facilities-day',%s,"
-                "now() + interval '2 days',true,%s) RETURNING notice_id::text",
-                (tenant, card, state, cur.fetchone()[0], correction))
+                "now() + %s::interval,true,%s) RETURNING notice_id::text",
+                (tenant, card, state, cur.fetchone()[0], expiry, correction))
             notice = cur.fetchone()[0]
+            if member and reach in ("gateway_accepted", "queued"):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections (tenant_id, "
+                    "notice_id, recipient_ref, channel, state) "
+                    "VALUES (%s,%s,%s,'sms',%s)",
+                    (tenant, notice, member, reach))
         if state == "notice_resolved":
             self._stage(conn, tenant, card, "notice.resolved", {
                 "notice_id": notice, "actor_ref": "dean-rivera",
@@ -658,18 +715,20 @@ class TheTerminalHolds(unittest.TestCase):
         return correction
 
     def _reopened(self, conn, tenant, served_before_reopen=False,
-                  prior="resolved"):
+                  prior="resolved", resolve="verified_resolved",
+                  overlay="none", reach="gateway_accepted"):
         """A card reopened from `prior` as U11g's row writes it — its one
         slot served at the terminal, `card.reopened` sealed by a named human
         — carrying ONE confession served AFTER the reopen, or, with
-        `served_before_reopen`, only one served BEFORE it. Returns the card
-        and that confession's correction id."""
+        `served_before_reopen`, only one served BEFORE it; its one harmed
+        resident's row at `reach`. Returns the card and that confession's
+        correction id."""
         with conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, resolve, protect, "
-                "prior_terminal) VALUES (%s,'reopened_for_correction',"
-                "'verified_resolved','protect_complete',%s) "
-                "RETURNING card_id::text", (tenant, prior))
+                "overlay, prior_terminal) VALUES (%s,'reopened_for_correction',"
+                "%s,'protect_complete',%s,%s) "
+                "RETURNING card_id::text", (tenant, resolve, overlay, prior))
             card = cur.fetchone()[0]
             cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
                         "audience_idx, status) VALUES (%s,%s,0,'served')",
@@ -678,12 +737,12 @@ class TheTerminalHolds(unittest.TestCase):
             "degraded": False,
             "_actor": {"type": "ai_run", "ref": "understand.pipeline"}})
         if served_before_reopen:
-            correction = self._confession(conn, tenant, card)
+            correction = self._confession(conn, tenant, card, reach=reach)
         self._stage(conn, tenant, card, "card.reopened", {
             "prior_terminal": prior, "reason": f"harm {self.MARK}",
             "_actor": {"type": "human", "ref": "dean-rivera"}})
         if not served_before_reopen:
-            correction = self._confession(conn, tenant, card)
+            correction = self._confession(conn, tenant, card, reach=reach)
         return card, correction
 
     @staticmethod
@@ -710,7 +769,7 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
                          "a confession served BEFORE the reopen returned the "
@@ -722,7 +781,7 @@ class TheTerminalHolds(unittest.TestCase):
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"],
-                         {"resolved": 0, "held": [], "returned": 1})
+                         {"resolved": 0, "returned": 1, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         [back] = self._returned(conn, tenant)
         self.assertEqual(back["from_correction"], [correction])
@@ -743,7 +802,7 @@ class TheTerminalHolds(unittest.TestCase):
         real = worker.verify_export
 
         def approved_meanwhile(*args, **kwargs):
-            self._confession(conn, tenant, card, state="approved")
+            self._confession(conn, tenant, card, state="approved", reach=None)
             return real(*args, **kwargs)
 
         with mock.patch.object(worker, "verify_export",
@@ -751,7 +810,7 @@ class TheTerminalHolds(unittest.TestCase):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "held": [
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": [
             {"card_id": card, "layer": "guard", "detail": "reterminalize"}]})
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
@@ -776,7 +835,7 @@ class TheTerminalHolds(unittest.TestCase):
         [held] = out["terminal"]["held"]
         self.assertEqual((held["card_id"], held["layer"]),
                          (card, "timestamp"), held)
-        self.assertNotIn("returned", out["terminal"])
+        self.assertEqual(out["terminal"]["returned"], 0)
         self.assertEqual(self._base(conn, tenant, card),
                          "reopened_for_correction",
                          "the card returned over an export that does not "
@@ -801,7 +860,7 @@ class TheTerminalHolds(unittest.TestCase):
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
         self.assertEqual(out["terminal"],
-                         {"resolved": 0, "held": [], "returned": 1})
+                         {"resolved": 0, "returned": 1, "held": []})
         self.assertEqual(self._base(conn, tenant, card),
                          "resolved_pending_proof")
         [back] = self._returned(conn, tenant)
@@ -815,7 +874,7 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                           trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         with conn.cursor() as cur:
             cur.execute("SELECT literal FROM spine.events WHERE "
@@ -824,6 +883,136 @@ class TheTerminalHolds(unittest.TestCase):
                         "ORDER BY seq", (tenant, card))
             self.assertEqual([lit for (lit,) in cur.fetchall()],
                              ["card.reterminalized", "card.proof_finalized"])
+
+    def _holds(self, conn, tenant, card):
+        """The card's own read — `GET /cards/{id}/holds`'s reader — as
+        `(correction, reason, people)`, the notice left out because each
+        fixture confession is the only one on its correction."""
+        return [(h.correction_event_id, h.reason, h.people) for h in
+                read_holds(conn, tenant_id=tenant, card_id=card)
+                .correction_holds]
+
+    def test_a_confession_whose_HARMED_SET_cannot_be_READ_holds_the_return(
+            self):
+        """C7 (door 4525 B1's family): the return reads each harmed
+        person's reach off the confession's SEALED harmed set
+        (`confession_reach`), and a confession whose approval binds no
+        snapshot has no set to read. An empty confession is never a
+        complete one: the card holds, and its read says why."""
+        tenant = "00000000-0000-4000-8000-0000000000f5"
+        conn = self._campus(tenant, "terminal-return-unreadable")
+        card, correction = self._reopened(conn, tenant, reach="unreadable")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over a confession whose harmed "
+                         "set nobody can read")
+        self.assertEqual(self._returned(conn, tenant), [])
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(correction, "reach_unreadable", 0)])
+
+    def test_a_harmed_resident_NEVER_SENT_at_the_sweepers_EXPIRY_holds_the_return_IN_WORDS(  # noqa: E501
+            self):
+        """C2 + C3 (door 4525's B1 by the sweeper, and its could-not-verify
+        `": never sent"` shape), driven by the worker's own lifecycle organ.
+        The confession's one harmed resident has a row still queued when the
+        clock a human set runs out; the expiry withdraws it unsent, and
+        `restore_reach.py`'s `_ENDING_MARKS` opens no last-inch task for
+        it. What that person is promised is the founder's question (ruling
+        100: a promise to a person is never presumed), so the return
+        decides nothing: it HOLDS, and the card's own read names the reason
+        — ids, a count and a machine word, never the person."""
+        tenant = "00000000-0000-4000-8000-0000000000f6"
+        conn = self._campus(tenant, "terminal-return-never-sent")
+        card, _ = self._reopened(conn, tenant, served_before_reopen=True)
+        # this stretch's confession: in flight, one row still queued, and
+        # its human-set clock already past
+        mine = self._confession(conn, tenant, card, state="notice_active",
+                                reach="queued", expiry="-1 minute")
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["lifecycle"], {"expired": 1})
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT d.recipient_ref, d.state, d.detail FROM "
+                "spine.delivery_projections d JOIN spine.notices n "
+                "ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
+                "WHERE d.tenant_id = %s AND n.correction_event_id = %s",
+                (tenant, mine))
+            [(member, state, detail)] = cur.fetchall()
+            cur.execute("SELECT count(*) FROM spine.restore_reach_tasks "
+                        "WHERE tenant_id = %s", (tenant,))
+            tasks = cur.fetchone()[0]
+        self.assertEqual(state, "endpoint_suppressed")
+        self.assertIn(": never sent", detail)
+        self.assertEqual(tasks, 0, "the never-sent shape opened a task")
+
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over a harmed resident whose "
+                         "confession was never sent")
+        self.assertEqual(self._returned(conn, tenant), [])
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(mine, "never_sent", 1)])
+        read = read_holds(conn, tenant_id=tenant, card_id=card)
+        self.assertNotIn(member, read.model_dump_json(),
+                         "the card's read named the person")
+        self.assertNotIn(self.MARK, read.model_dump_json())
+
+    def test_the_RETURNS_to_the_CLOSED_BASES_and_the_OVERLAY_clause(self):
+        """Door 4525's could-not-verify drive. A card reopened from
+        `closed_unverified` or `closed_not_campus` returns THERE, its tracks
+        as the reopen kept them. The statespec's overlay clause, asked of the
+        real card under the engine's lock: a live overlay holds a return to
+        a TERMINAL at `guard`, and rides beneath a return to the
+        pending-proof antechamber, exactly as its first entry did."""
+        tenant = "00000000-0000-4000-8000-0000000000f7"
+        conn = self._campus(tenant, "terminal-return-closed")
+        cu, _ = self._reopened(conn, tenant, prior="closed_unverified",
+                               resolve="closed_unverified")
+        cnc, _ = self._reopened(conn, tenant, prior="closed_not_campus",
+                                resolve="in_progress")
+        held, _ = self._reopened(conn, tenant, prior="closed_not_campus",
+                                 resolve="in_progress", overlay="engaged")
+        under, _ = self._reopened(conn, tenant,
+                                  prior="resolved_pending_proof",
+                                  overlay="engaged")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 3,
+                                           "held": [
+            {"card_id": held, "layer": "guard", "detail": "reterminalize"}]})
+        with conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, base, resolve, protect, "
+                        "overlay, prior_terminal FROM spine.cards "
+                        "WHERE tenant_id = %s", (tenant,))
+            rows = {c: rest for c, *rest in cur.fetchall()}
+        self.assertEqual(rows[cu], ["closed_unverified", "closed_unverified",
+                                    "protect_complete", "none", None])
+        self.assertEqual(rows[cnc], ["closed_not_campus", "in_progress",
+                                     "protect_complete", "none", None])
+        self.assertEqual(rows[held], ["reopened_for_correction", "in_progress",
+                                      "protect_complete", "engaged",
+                                      "closed_not_campus"])
+        self.assertEqual(rows[under], ["resolved_pending_proof",
+                                       "verified_resolved", "protect_complete",
+                                       "engaged", None])
+        self.assertEqual(sorted(p["prior_terminal"]
+                                for p in self._returned(conn, tenant)),
+                         ["closed_not_campus", "closed_unverified",
+                          "resolved_pending_proof"])
 
 
 if __name__ == "__main__":

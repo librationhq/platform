@@ -259,6 +259,7 @@ from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
+from packages.spine.notify.correction import correction_holds
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.proof.export import export_card, read_export, write_export
@@ -1245,52 +1246,44 @@ def _checkpoint_over(conn, *, tenant_id: str, card_id: str,
 def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
     """The reopened cards whose correction has COMPLETED, each with the
     sealed corrections it returns from (U11i, door 4471 A4) — §5.9's row
-    (ARCHITECTURE.md:1443): *"the correction completes … → the card
-    re-terminalizes to the state it reopened from, sealed
-    `card.reterminalized{from_correction}`"*.
+    (ARCHITECTURE.md:1443): *"every correction-notice terminal +
+    confession-ordering guard satisfied → the card re-terminalizes to the
+    state it reopened from, sealed `card.reterminalized{from_correction}`"*.
 
-    **THE STATESPEC'S GUARD CANNOT SAY WHEN; THE CHAIN CAN.** `reterminalize`
-    is already enabled the instant a card is reopened — every slot ended at
-    the terminal and nothing is in flight — so a performer that asked only
-    the model would return every reopened card on the next beat, before
-    anyone confessed anything. A card is listed here once a confession tied
-    to a sealed correction (`notices.correction_event_id`, 0087) has its
-    honest end — `notice.resolved` by a named human, or `notice.expired` on
-    the clock a human set — sealed AFTER the card's latest `card.reopened`.
-    A confession served before the reopen is history, not this correction.
-    Both seals are FOLDED rows, so a card whose end is still staged waits a
-    beat, and the order read is the chain's own.
+    **THE STATESPEC'S GUARD CANNOT SAY WHEN; THE CHAIN AND THE REACH CAN.**
+    `reterminalize` is already enabled the instant a card is reopened —
+    every slot ended at the terminal and nothing is in flight — so a
+    performer that asked only the model would return every reopened card on
+    the next beat. ~~A card is listed here once a confession tied to a
+    sealed correction has its honest end sealed AFTER the card's latest
+    `card.reopened`.~~ **Door 4525 (B1, B2) refused that as half of canon's
+    condition: it read neither the harmed person's reach nor a second
+    correction sealed in the same stretch.** A card is listed here now only
+    when `notify/correction.py::correction_holds` — the ONE read the card's
+    own `GET /cards/{id}/holds` also shows — finds nothing holding it: every
+    harm correction sealed since the latest reopen confessed and ended, and
+    every harmed person of every confession that ended reached, or their
+    last inch resolved by a named human. A card held there is not at the
+    gate and is not in this organ's `held`; its reason is on its own read.
 
     ponytail: read before the engine's lock. It is monotone while the card
-    stays reopened (sealed rows are append-only, and only this organ ends a
-    reopened stretch — one worker per campus, door 4522 A1), and the
-    statespec's guard is asked again under the lock. Re-read it under the
-    card lock if a second performer or worker process ever returns cards.
-    ponytail: canon's confession-ordering reach clause (each harmed person
-    reached, or the last inch accepted by a name — ARCHITECTURE.md:1125)
-    is not read here; the confession's honest end is. Add
-    `confession_reach` and the open `restore_reach_tasks` to this read when
-    the last inch of a confession has a terminal of its own."""
+    stays reopened only as long as ONE worker per campus ends reopened
+    stretches (door 4522 A1; door 4525 A1 drove the two-process window: a
+    second worker's return and a human's re-reopen inside this read's
+    window). The statespec's guard is asked again under the lock; re-read
+    this under the card lock (a caller transaction around `commit_action`)
+    if a second worker process may ever run on a campus."""
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id::text, n.correction_event_id::text "
-            "FROM spine.cards c "
-            "JOIN spine.notices n ON n.tenant_id = %s "
-            "  AND n.card_id = c.card_id AND n.harm_correction "
-            "  AND n.correction_event_id IS NOT NULL "
-            "JOIN spine.events e ON e.tenant_id = %s "
-            "  AND e.card_id = c.card_id "
-            "  AND e.literal IN ('notice.resolved', 'notice.expired') "
-            "  AND e.payload->>'notice_id' = n.notice_id::text "
-            "WHERE c.tenant_id = %s AND c.base = 'reopened_for_correction' "
-            "  AND e.seq > (SELECT max(r.seq) FROM spine.events r "
-            "    WHERE r.tenant_id = %s AND r.card_id = c.card_id "
-            "    AND r.literal = 'card.reopened') "
-            "ORDER BY c.created_at, c.card_id, e.seq", (tenant_id,) * 4)
-        out: dict[str, list[str]] = {}
-        for card_id, correction in cur.fetchall():
-            if correction not in out.setdefault(card_id, []):
-                out[card_id].append(correction)
+        cur.execute("SELECT card_id::text FROM spine.cards "
+                    "WHERE tenant_id = %s AND base = 'reopened_for_correction' "
+                    "ORDER BY created_at, card_id", (tenant_id,))
+        reopened = [c for (c,) in cur.fetchall()]
+    out: dict[str, list[str]] = {}
+    for card_id in reopened:
+        corrections, holds = correction_holds(conn, tenant_id=tenant_id,
+                                              card_id=card_id)
+        if not holds:
+            out[card_id] = corrections
     return out
 
 
@@ -1388,7 +1381,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         pending.append(card_id)
     returning = _corrected(conn, tenant_id=tenant_id)
     if not pending and not returning:
-        return {"resolved": 0, "held": held}
+        return {"resolved": 0, "returned": 0, "held": held}
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
@@ -1444,9 +1437,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
     resolved, returned = done["seal_proof"], done["reterminalize"]
-    out = {"resolved": resolved, "held": held}
-    if returned:  # a key present only when there is one, as `unverified`
-        out["returned"] = returned
+    # `returned` beside `resolved`, at zero too (door 4525 A3): a beat line
+    # that omitted it could not say whether the return leg ran at all.
+    out = {"resolved": resolved, "returned": returned, "held": held}
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
                   and any(c in ln for c, *_ in moves)]
