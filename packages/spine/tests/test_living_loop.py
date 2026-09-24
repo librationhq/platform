@@ -1645,7 +1645,10 @@ class LivingLoop(unittest.TestCase):
                for s in (_signal.SIGTERM, _signal.SIGINT)}
         self.addCleanup(lambda: [_signal.signal(s, h)
                                  for s, h in old.items()])
-        with contextlib.redirect_stdout(io.StringIO()) as boot:
+        with contextlib.redirect_stdout(io.StringIO()) as boot, \
+                mock.patch.dict(os.environ, {}):
+            # NOTHING configured means no developer shell's local TSA either.
+            os.environ.pop("SPINE_LOCAL_TSA_DIR", None)
             self.assertEqual(worker.main(["--once"]), 0)
         self.assertIn("wires unconfigured — sms (no provider), "
                       "email (no provider)", boot.getvalue())

@@ -224,10 +224,12 @@ died on its first bad card would stop folding the chain for a campus.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
 import signal
+import subprocess
 import time
 from collections import namedtuple
 from datetime import datetime, timezone
@@ -246,7 +248,8 @@ from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _card_is_elevated, route_card
 from packages.spine.route.resolve import Assignment
-from packages.spine.store.anchor import checkpoint_card, local_tsa_signer
+from packages.spine.store.anchor import (checkpoint_card, local_tsa_signer,
+                                         make_query, verify_token)
 from packages.spine.store.fold import fold_staging
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
@@ -1611,26 +1614,39 @@ def assemble_signer(env=os.environ):
 
     **NAMED BUT BROKEN REFUSES THE BOOT.** A worker told to anchor that
     runs unanchored is a lie, so a directory with no `tsa.cnf` raises
-    `SystemExit` rather than degrading to `unconfigured`. The path is made
-    absolute FIRST, and that is measured rather than tidy:
-    `local_tsa_signer` runs openssl INSIDE the directory and names `tsa.cnf`
-    through it, so a relative spelling passed the existence check and then
-    failed every sign.
+    `SystemExit` rather than degrading to `unconfigured` — and so does one
+    whose authority cannot sign (a missing key, no `openssl`) or signs a
+    token its own `ca.crt` does not verify: ONE TRIAL SIGN over a fixed
+    digest, at boot, is what makes this heading true of more than a file.
+    (A relative spelling is cured inside `local_tsa_signer`, where the
+    `cwd` that needs it lives.)
     """
     tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
     if not tsa_dir:
         return None, ("no SPINE_LOCAL_TSA_DIR (a local test authority for "
                       "the fictional campus; the production authority is "
                       "the founder's configuration — proof/TSA_CHARTER.md)")
-    tsa_dir = os.path.abspath(tsa_dir)
     if not os.path.isfile(os.path.join(tsa_dir, "tsa.cnf")):
         raise SystemExit(
             f"worker: SPINE_LOCAL_TSA_DIR names {tsa_dir!r}, which holds no "
             "tsa.cnf — a worker told to anchor refuses to run unanchored")
-    # ponytail: the boot proves `tsa.cnf` EXISTS, not that it signs — a
-    # broken key or cert fails loudly on the first anchoring beat, in
-    # `errors["chain"]`. A trial sign here is the upgrade if that bites.
-    return local_tsa_signer(tsa_dir), None
+    sign = local_tsa_signer(tsa_dir)
+    digest = hashlib.sha256(b"boot").digest()
+    try:
+        ok = verify_token(sign(make_query(digest)), digest,
+                          os.path.join(tsa_dir, "ca.crt"))
+        failure = None if ok else "its ca.crt refused the token"
+    except (subprocess.SubprocessError, OSError) as exc:
+        failure = type(exc).__name__  # the class only, never openssl's bytes
+    if failure:
+        raise SystemExit(
+            f"worker: SPINE_LOCAL_TSA_DIR names {tsa_dir!r}, whose trial sign "
+            f"failed ({failure}) — a worker told to anchor refuses to run on "
+            "a broken authority")
+    # ponytail: proven AT BOOT, like every boot fact here — a key lost later
+    # fails the next card it anchors (`errors["chain"]`), but the beat does
+    # not re-verify its tokens; verifying in `_seal` is the upgrade.
+    return sign, None
 
 
 def _log_beat(out: dict) -> None:
@@ -1735,6 +1751,15 @@ def main(argv=None) -> int:  # pragma: no cover
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    # THE ANCHOR, SAID ALOUD LIKE THE CALENDAR (D-8), and FIRST: a local
+    # test authority when one is named, the reason when not — and a named
+    # one that is absent or cannot sign ends the boot inside
+    # `assemble_signer` BEFORE any connection, so a broken authority never
+    # touches the database. `None` is `beat`'s own default, so the
+    # unconfigured campus runs exactly as it did before.
+    sign, sign_reason = assemble_signer()
+    if sign_reason:
+        print(f"worker: anchoring unconfigured — {sign_reason}", flush=True)
     # **THE CALENDAR IS ITS OWN SEAM** — and it LANDED (R-3, ruled
     # 2026-08-28: "Prep + on-call page"), FOR BOTH ORGANS (the R-3
     # door's B2: a first cut handed the clock to routing alone and left
@@ -1768,13 +1793,6 @@ def main(argv=None) -> int:  # pragma: no cover
         understanding = assemble_understanding(conn, window_at=window_at)
     finally:
         conn.close()
-    # THE ANCHOR, SAID ALOUD LIKE THE CALENDAR (D-8): a local test authority
-    # when one is named, the reason when not — and a named one that is not
-    # there ends the boot inside `assemble_signer`. `None` is `beat`'s own
-    # default, so the unconfigured campus runs exactly as it did before.
-    sign, sign_reason = assemble_signer()
-    if sign_reason:
-        print(f"worker: anchoring unconfigured — {sign_reason}", flush=True)
     run_forever(dsn, tenant_id=tenant_id, interval=args.interval,
                 once=args.once, understanding=understanding,
                 window_at=window_at, sign=sign)
