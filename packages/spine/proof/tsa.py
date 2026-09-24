@@ -87,8 +87,11 @@ def verify(tsr: Path, digest_hex: str) -> str:
     every substantive property verifies by other means. The composed
     path proves the same facts a different way: `cms -verify` (the
     token's SIGNATURE and CHAIN to the bundle, timestampsign purpose)
-    plus a byte-equality check of the messageImprint against our digest
-    from the parsed reply. Either path returns a transcript naming
+    plus a byte-equality check of the messageImprint against our digest,
+    read from the VERIFIED token's own TSTInfo — never from the reply's
+    `-text`, whose UNSIGNED status prints first (P-2, 2026-09-24: a status
+    hexdump planted there verified a fabricated digest — door 4483 B1's
+    sibling, measured by maker 4474). Either path returns a transcript naming
     itself; BOTH failing raises — a tampered token, a wrong digest, a
     broken chain all refuse loudly on both paths (witnessed RED-first)."""
     try:
@@ -110,7 +113,15 @@ def verify(tsr: Path, digest_hex: str) -> str:
              str(token), "-CAfile", CA_BUNDLE, "-purpose",
              "timestampsign", "-out", "/dev/null"],
             check=True, capture_output=True, text=True)
-        text = reply_text(tsr)
+        # the SIGNED token's TSTInfo only (it starts at `Version: 1`), read
+        # from the very bytes `cms -verify` just passed — `-token_out` too,
+        # or openssl synthesizes a status block. NEVER `reply_text`: a
+        # bundle writes the reply's unsigned statusString, and it prints
+        # first — a hexdump planted there matched a digest no token signed.
+        text = subprocess.run(
+            [OPENSSL, "ts", "-reply", "-in", str(token), "-token_in",
+             "-token_out", "-text"],
+            check=True, capture_output=True, text=True).stdout
         # the two imprint dump lines and nothing else: openssl renders
         # them as indent + a 4-hex-digit offset + " - ". Matched by that
         # exact shape — not by `.strip()`, which the corpus census (D-105)
@@ -130,7 +141,8 @@ def verify(tsr: Path, digest_hex: str) -> str:
 
 def reply_text(tsr: Path) -> str:
     """The token, human-readable — status, policy, imprint, serial, time,
-    TSA name — for the record beside the bytes."""
+    TSA name — for the record beside the bytes. The RECORD only, never a
+    verification input: its status block is unsigned and prints first."""
     r = subprocess.run(
         [OPENSSL, "ts", "-reply", "-in", str(tsr), "-text"],
         check=True, capture_output=True, text=True)
