@@ -58,3 +58,5 @@ driver; this one now has both.
 **Spent 2026-09-24 11:23 IST by the same session, appended:** **4460** (door: N1b the signer seam polish). **Next free id for a new agent here: 4461.**
 
 **Spent 2026-09-24 11:34 IST by the same session, appended:** **4461** (maker: N2c the wire sealed on the way in, the refusal before the fence, a blank wire refused). **Next free id for a new agent here: 4462.**
+
+**Spent 2026-09-24 11:48 IST by the same session, appended:** **4462** (maker: N1c the verifying signer wrapper, the tripwire pinned). **Next free id for a new agent here: 4463.**
