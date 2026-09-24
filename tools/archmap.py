@@ -23,8 +23,9 @@ under a second at its default bounds, so its counts are measured, never copied.
 **WHAT IT PRINTS.** Symbols, names and counts: never a row of data, an
 environment value, an absolute path, a commit or a clock. Everything is sorted
 or in the source's own order, so the same tree gives the same bytes on every
-machine. A route, prefix, mount or organ shape it does not read is never
-dropped: it is listed under `## Could not read` by file:line and kind.
+machine. A route, prefix, mount or organ shape it RECOGNISES and does not read
+is listed under `## Could not read` by file:line and kind; a shape it does not
+recognise is not seen, and the map's header names which are which.
 
 **WHAT IT REFUSES.** A read outside the walk, or a missing anchor (`beat()`,
 the worker's seam section, `proof/verify.py`), raises `Refused`: an ordinary
@@ -58,9 +59,13 @@ LAWS = (("CREATE POLICY", r"\bCREATE\s+POLICY\b"),
         ("FORCE ROW LEVEL SECURITY", r"\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b"),
         ("GRANT", r"\bGRANT\b"))
 _VERBS = ("get", "post", "put", "patch", "delete", "head", "options")
-#: Route registrations this map does not read — listed, never dropped.
+#: Route registrations this map recognises and does not read — listed. The
+#: call list carries the call forms of the decorator names too (bypass door
+#: 4532 B1); only `route` stays decorator-only, because `x.route(…)` is this
+#: product's own verb (door 4531 A5).
 _UNREAD_DECORATORS = ("api_route", "route", "websocket", "websocket_route")
-_UNREAD_CALLS = ("add_api_route", "add_route", "add_websocket_route")
+_UNREAD_CALLS = ("add_api_route", "add_route", "add_websocket_route",
+                 "api_route", "websocket", "websocket_route")
 _SEAM_HEADING = "## WHAT THIS PROCESS MAY NOT INVENT"
 
 
@@ -234,12 +239,19 @@ def routes(trees: dict, unread: list) -> list[str]:
                 for name in names:
                     prefix[name] = _literal(kw.get("prefix")) or ""
 
+        decos: set = set()  # decorator Calls: judged as decorators, once
+
         def visit(node, inside: str | None) -> None:
             for c in ast.iter_child_nodes(node):
-                if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute):
+                if (isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+                        and id(c) not in decos):
                     attr = c.func.attr
                     if attr in _UNREAD_CALLS:
                         unread.append((rel, c.lineno, f"a route registered by `{attr}`"))
+                    elif (attr in _VERBS and isinstance(c.func.value, ast.Name)
+                          and c.func.value.id in prefix):
+                        unread.append((rel, c.lineno, "a route verb called on a "
+                                                      "router outside a decorator"))
                     elif attr == "include_router" and any(
                             k.arg == "prefix" for k in c.keywords):
                         unread.append((rel, c.lineno, "an `include_router` with a "
@@ -253,6 +265,7 @@ def routes(trees: dict, unread: list) -> list[str]:
                             mounts.append(f"- `{at}` — `{rel.removeprefix(SPINE + '/')}`"
                                           + (f" (inside `{inside}`)" if inside else ""))
                 if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    decos.update(id(d) for d in c.decorator_list)
                     for d in c.decorator_list:
                         if not (isinstance(d, ast.Call)
                                 and isinstance(d.func, ast.Attribute)):
@@ -297,11 +310,10 @@ def routes(trees: dict, unread: list) -> list[str]:
         "catch-all only when a console build exists on disk, so an import "
         "would make this list depend on the machine. A receiver bound at "
         "module level to `APIRouter(prefix=…)` has its literal prefix "
-        "prepended; `include_router` is read as prefix-free. Any other "
-        "registration shape — a `prefix=` or a path that is not a literal, a "
-        "dotted receiver, `api_route`, `add_api_route`, a `prefix=` on "
-        "`include_router` — is listed under *Could not read*, never dropped. "
-        "Sorted by path, then method.*", "",
+        "prepended; `include_router` is read as prefix-free. The shapes the "
+        "header names as listed go under *Could not read*; a shape this reader "
+        "does not recognise is not seen at all (the header says which are "
+        "which). Sorted by path, then method.*", "",
         f"**{len(rows)} routes** — " + " · ".join(
             f"{w} {k}" for w, k in sorted(by.items())), "",
         "| Method | Path | Router | Handler |", "|---|---|---|---|",
@@ -323,8 +335,8 @@ def organs(trees: dict, unread: list) -> list[str]:
     top = [st.value for st in beat.body if isinstance(st, ast.Expr)
            and isinstance(st.value, ast.Call)
            and getattr(st.value.func, "id", "") == "organ"]
-    unread += [(worker, n.lineno, "an `organ()` call not at the top level of "
-                                  "`beat()`")
+    unread += [(worker, n.lineno, "an `organ()` call that is not a bare "
+                                  "top-level statement of `beat()`")
                for n in ast.walk(beat) if isinstance(n, ast.Call)
                and getattr(n.func, "id", "") == "organ" and n not in top]
     for c in top:
@@ -456,16 +468,29 @@ def generate() -> str:
         "every commit would fight its own drift test. The tree it describes is "
         "the tree it is committed in. It reads only `packages/spine/` and "
         "`db/migrations/`, and prints symbols, names and counts only.*", "",
-        "*`## Could not read`, at the end, lists every route, router prefix, "
-        "mount or `organ()` shape the generator found and did not read — by "
-        "file:line and kind, never its value. What it lists is absent from "
-        "sections 4 and 5; `none` there means nothing of those kinds was "
-        "dropped.*", ""]
+        "*What sections 4 and 5 READ: a route as a decorator "
+        "`@<name>.<verb>(\"<literal path>\")` with the verb one of "
+        + ", ".join(f"`{v}`" for v in _VERBS) + " on a bare-name receiver, "
+        "the literal `prefix=` of a module-level `APIRouter(…)` prepended; a "
+        "mount as `.mount(\"<literal path>\", …)`; an organ as a bare "
+        "top-level `organ(\"<literal name>\", …)` statement of `beat()`. What "
+        "`## Could not read`, at the end, LISTS by file:line and kind, never "
+        "its value: a `prefix=` or path that is not a literal and the routes "
+        "on such a router; a verb decorator on a dotted receiver; the "
+        "decorators " + ", ".join(f"`{d}`" for d in _UNREAD_DECORATORS)
+        + "; the calls " + ", ".join(f"`{c}`" for c in _UNREAD_CALLS)
+        + "; a verb called on a module-level router outside a decorator; an "
+        "`include_router` with a `prefix=`; a mount whose path is not a "
+        "literal; any other `organ()` call in `beat()`. A shape on neither "
+        "list — an aliased verb, a `getattr`, a router built by a factory or "
+        "given its routes another way — is NOT SEEN: absent from sections 4 "
+        "and 5 and from that list alike. `none` there means only that nothing "
+        "on the second list was found.*", ""]
     unread: list = []
     parts = [head, modules(trees), migrations(), state_model(),
              routes(trees, unread), organs(trees, unread), seams(trees),
              chain(trees), exclusions()]
-    shapes = sorted(set(unread))
+    shapes = sorted(unread)  # by occurrence: two on one line are two
     parts.append([
         "## Could not read", "",
         f"**{len(shapes)} shapes**", "",

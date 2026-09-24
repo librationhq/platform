@@ -31,10 +31,12 @@ its witness:
      generates escapes unittest and kills the whole shard child, so every
      module after this one goes unreported (doors 4531 A5, 4532 A4).
      -> `test_a_refusal_is_this_modules_own_failure`.
-  F8 A SHAPE THE GENERATOR DOES NOT READ IS DROPPED SILENTLY — a router
-     prefix that is not a literal, a dotted receiver, a nested `organ()` —
-     and the map is then false by omission while every tooth is green
-     (doors 4531 A3 A4, 4532 A5).
+  F8 A SHAPE THE GENERATOR RECOGNISES AND DOES NOT READ IS DROPPED
+     SILENTLY — a router prefix that is not a literal, a dotted receiver, a
+     call-form `api_route`, a nested `organ()` — and the map is then false by
+     omission while every tooth is green (doors 4531 A3 A4, 4532 A5 B1 A9).
+     A shape it does not recognise at all is not seen; the map's header says
+     so, and no tooth here can see it either.
      -> `test_an_unread_shape_is_listed_never_dropped`.
 
 No database, no network; the planted trees live under `tempfile` and never
@@ -188,9 +190,10 @@ class ArchitectureMapTest(unittest.TestCase):
         self.assertIn("planted", err.getvalue())
 
     def test_an_unread_shape_is_listed_never_dropped(self):
-        """F8: every route, router-prefix or organ shape the generator does
-        not read is listed under `## Could not read` by file:line and kind —
-        never dropped, and never its value."""
+        """F8: every shape the header names as listed — route, router prefix,
+        mount, `organ()` — that the generator meets and does not read is
+        listed under `## Could not read` by file:line and kind, once per
+        occurrence, and never its value."""
         worker = (_ANCHORS["packages/spine/worker.py"]                   # 1-8
                   + "    r = organ('zz-planted-assigned', lambda: h())\n"    # 9
                     "    if x:\n"                                            # 10
