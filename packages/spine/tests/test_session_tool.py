@@ -148,6 +148,13 @@ def template_repo():
         write(os.path.join(repo, "a.txt"), "one\n")
         write(os.path.join(repo, "session", "STATE.toml"), STATE_DECLARING_A_LANDING)
         git(repo, "init", "-q", "-b", "main")
+        # BEFORE THE COMMIT, because the commit is what schedules it (T-1): it
+        # starts `git maintenance run --auto --detach`, whose daemon creates and
+        # drops .git/objects/maintenance.lock AFTER the commit has returned — and
+        # make_repo's copytree walked straight into it. gc.auto=0 is the same
+        # switch for a git that runs `gc --auto` instead. Copies inherit both.
+        git(repo, "config", "maintenance.auto", "false")
+        git(repo, "config", "gc.auto", "0")
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "one")
         _TEMPLATE.append((root, repo))
@@ -630,6 +637,19 @@ class TestAgainstRealGit(unittest.TestCase):
         self.assertTrue(w.handoff_log["dirty"])
         self.assertEqual(w.handoff_log["deleted"], 0)
         self.assertGreaterEqual(w.handoff_log["entries"], 1)
+
+    def test_the_template_is_built_with_git_maintenance_off(self):
+        """T-1, CI shard 6 red twice on 2026-09-24 (runs 35977812352 and
+        35986119552): `make_repo`'s copytree listed the template's
+        `.git/objects/maintenance.lock` and found it gone. The template's own
+        commit had started a DETACHED `git maintenance run --auto` that still
+        held the lock after the commit returned. This proves the template
+        carries the off-switch; it cannot see that the switch came BEFORE the
+        commit, which is the half that matters — `template_repo` shows the
+        order."""
+        for key, want in (("maintenance.auto", "false"), ("gc.auto", "0")):
+            got = git(template_repo(), "config", "--get", key)
+            self.assertEqual(got.stdout.decode().strip(), want, key)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
