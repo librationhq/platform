@@ -452,7 +452,8 @@ class TestGeneratedTable(unittest.TestCase):
 
 class TestConfessionReopens(unittest.TestCase):
     """U11f (door 4450 A1; a PRESUMED RULING under SR-7): a confession seats
-    a NEW owed audience after the estimate, and `impact_expanded` is the
+    a NEW owed audience after the estimate, and `audience_added` (U11f's
+    `impact_expanded`, renamed by U11f-b) is the
     model's edge for it. On a completed track it REOPENS to guiding, so the
     discharge law (I1) and "guiding holds while any notice is live" (I6)
     hold across the whole confession timeline, and the confession's notice
@@ -480,7 +481,7 @@ class TestConfessionReopens(unittest.TestCase):
             "notice_dispatch_0", "notice_active_0", "notice_resolved_0",
             "protect_complete")
         self.assertIs(done.protect, Protect.PROTECT_COMPLETE)
-        reopened = self._walk_lawful(done, acts, "impact_expanded")
+        reopened = self._walk_lawful(done, acts, "audience_added")
         self.assertIs(reopened.protect, Protect.GUIDING,
                       "a completed track took an owed audience and stayed "
                       "complete")
@@ -507,26 +508,34 @@ class TestConfessionReopens(unittest.TestCase):
         acts = actions(**self.BOUNDS)
         guiding = _walk(INITIAL, acts, "u_pipeline_start", "pipeline_complete",
                         "routing_success", "impact_estimated_1aud", "guide")
-        s = self._walk_lawful(guiding, acts, "impact_expanded")
+        s = self._walk_lawful(guiding, acts, "audience_added")
         self.assertIs(s.protect, Protect.GUIDING)
         self.assertEqual(s.audiences, (Aud.UNSERVED, Aud.UNSERVED))
 
     def test_the_edge_runs_only_on_the_LIVE_track_and_refines_to_a_closed_literal(
             self):
         from packages.spine.statespec.model import CLOSED_LITERALS
-        act = _act(actions(**self.BOUNDS), "impact_expanded")
+        act = _act(actions(**self.BOUNDS), "audience_added")
         for protect in Protect:
             self.assertEqual(
                 act.guard(CardState(base=Base.ACTIVE, protect=protect)),
                 protect in (Protect.GUIDING, Protect.PROTECT_COMPLETE),
-                f"impact_expanded at (active, {protect.value})")
+                f"audience_added at (active, {protect.value})")
         for base in Base:
             if base is not Base.ACTIVE:
                 self.assertFalse(act.guard(CardState(
                     base=base, protect=Protect.PROTECT_COMPLETE)),
-                    f"impact_expanded fired on a {base.value} card")
-        self.assertEqual(REFINEMENT["impact_expanded"], ("impact.expanded",))
-        self.assertIn("impact.expanded", CLOSED_LITERALS)
+                    f"audience_added fired on a {base.value} card")
+        # ~~self.assertEqual(REFINEMENT["impact_expanded"], ("impact.expanded",))
+        # self.assertIn("impact.expanded", CLOSED_LITERALS)~~ — RETIRED
+        # 2026-09-24 (U11f-b; doors 4463 A4, 4484 A2): the edge rides the
+        # confession mint's `impact.assessed`, the SAME word the ordinary
+        # estimate rides, until the founder rules which word the reopen
+        # carries.
+        self.assertEqual(REFINEMENT["audience_added"], ("impact.assessed",))
+        self.assertEqual(REFINEMENT["audience_added"],
+                         REFINEMENT["impact_estimated_"])
+        self.assertIn("impact.assessed", CLOSED_LITERALS)
 
     def test_every_reachable_state_is_lawful_at_TWO_audiences(self):
         """The default bound fires the edge only from a zero-audience
@@ -536,7 +545,7 @@ class TestConfessionReopens(unittest.TestCase):
         r = explore(max_audiences=2, max_notices=1)
         self.assertEqual(r.invariant_violations, [])
         self.assertEqual(r.commutation_violations, [])
-        self.assertGreater(r.fired["impact_expanded"], 0)
+        self.assertGreater(r.fired["audience_added"], 0)
 
 
 if __name__ == "__main__":
