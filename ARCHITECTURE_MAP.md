@@ -6,7 +6,7 @@
 
 *It records no commit and no date: a generated file that changed with every commit would fight its own drift test. The tree it describes is the tree it is committed in. It reads only `packages/spine/` and `db/migrations/`, and prints symbols, names and counts only.*
 
-*What sections 4 and 5 READ: a route as a decorator `@<name>.<verb>("<literal path>")` with the verb one of `get`, `post`, `put`, `patch`, `delete`, `head`, `options` on a bare-name receiver, the literal `prefix=` of a module-level `APIRouter(…)` prepended; a mount as `.mount("<literal path>", …)`; an organ as a bare top-level `organ("<literal name>", …)` statement of `beat()`. What `## Could not read`, at the end, LISTS by file:line and kind, never its value: a `prefix=` or path that is not a literal and the routes on such a router; a verb decorator on a dotted receiver; the decorators `api_route`, `route`, `websocket`, `websocket_route`; the calls `add_api_route`, `add_route`, `add_websocket_route`, `api_route`, `websocket`, `websocket_route`; a verb called on a module-level router outside a decorator; an `include_router` with a `prefix=`; a mount whose path is not a literal; any other `organ()` call in `beat()`. A shape on neither list — an aliased verb, a `getattr`, a router built by a factory or given its routes another way — is NOT SEEN: absent from sections 4 and 5 and from that list alike. `none` there means only that nothing on the second list was found.*
+*What sections 4 and 5 READ: a route as a decorator `@<name>.<verb>("<literal path>")` with the verb one of `get`, `post`, `put`, `patch`, `delete`, `head`, `options` on a receiver that is a name bound once, at module level, to `APIRouter(…)` or `FastAPI(…)` (its literal `prefix=` prepended) or a parameter annotated `FastAPI` (an app: no prefix); a mount as `.mount("<literal path>", …)`; an organ as a bare top-level `organ("<literal name>", …)` statement of `beat()`. What `## Could not read`, at the end, LISTS by file:line and kind, never its value: a `prefix=` or path that is not a literal, an assignment to any `.prefix`, and a router's name bound again after its construction — with every route on a router of that module so changed; a verb decorator on any other receiver (a router built by a factory, bound inside a function, imported or passed in) or on a dotted one; the decorators `api_route`, `route`, `websocket`, `websocket_route`, and a decorator named as one of the calls, `mount` or `include_router`; the calls `add_api_route`, `add_route`, `add_websocket_route`, `api_route`, `websocket`, `websocket_route`; a verb called on a module-level router outside a decorator; an `include_router` with a `prefix=`; a mount whose path is not a literal; any other `organ()` call in `beat()`. So a router built by a factory or given a prefix after construction is NOT SEEN as a router: its routes are listed, never printed without the prefix. A shape on neither list — an aliased verb, a `getattr`, a prefix given by `setattr`, a router given its routes another way, and the routes (in their own module) of a router whose `.prefix` another module assigns — is NOT SEEN at all: absent from sections 4 and 5 and from that list alike. `none` there means only that nothing on the second list was found.*
 
 ## 1 · The modules — `packages/spine/`
 
@@ -1146,7 +1146,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ## 4 · The routes
 
-*Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound at module level to `APIRouter(prefix=…)` has its literal prefix prepended; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
+*Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
 **50 routes** — `api/app.py::app` 9 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
 
@@ -1321,13 +1321,13 @@ already refused to default, and the refusals are not mine:
 
 ## 7 · The proof store's chain — by names only
 
-*The modules under `packages/spine/store/` and `packages/spine/proof/`: the `hashlib` constructors each calls, the `openssl` verbs it runs (the first three words of each argument list), and the `spine.*` tables its non-docstring strings (its SQL) name.*
+*The modules under `packages/spine/store/` and `packages/spine/proof/`: the `hashlib` constructors each calls, the `openssl` verbs it runs (the first three words of each argument list whose first element is the literal `"openssl"`, or a name the module binds at its top level to an expression in which that literal appears), and the `spine.*` tables its non-docstring strings (its SQL) name.*
 
 | Module | hashlib | openssl | Tables its SQL names |
 |---|---|---|---|
 | `proof/__init__.py` | — | — | — |
 | `proof/export.py` | — | — | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |
-| `proof/tsa.py` | `sha256` | — | — |
+| `proof/tsa.py` | `sha256` | `openssl cms -verify`, `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | — |
 | `proof/verify.py` | `sha256` | `openssl ts -reply`, `openssl ts -verify` | — |
 | `store/__init__.py` | — | — | — |
 | `store/anchor.py` | `sha256` | `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |
