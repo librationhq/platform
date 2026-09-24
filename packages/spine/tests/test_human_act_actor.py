@@ -288,7 +288,10 @@ HUMAN_ACTOR_SITES = {
     "store/fold.py": (1, ()),
     # `confession.py:1106` refuses a correction whose SEALED actor_type is
     # not human — the boundary, one layer above this fold.
-    "notify/confession.py": (1, ()),
+    # ~~"notify/confession.py": (1, ()),~~ — TWO since U11f (2026-09-24):
+    # the confession's own `impact.expanded` seal, in the naming human's
+    # name. The second tooth fired on it, and this is its answer.
+    "notify/confession.py": (2, ("impact.expanded",)),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
@@ -377,6 +380,13 @@ _HUMAN_ACT_PAYLOADS = {
     "verification.confirmed": {
         "class": "operator_attestation", "leaf": "utility.fuel_gas",
         "reason_code": "effect_requires_instrumented_or_regulated_test"},
+    # U11f: §5.5's `{by, reason}`, shaped as `compose_and_approve_confession`
+    # seals it beside the confession slot it seats.
+    "impact.expanded": {
+        "audience_ref": "1",
+        "snapshot_id": "00000000-0000-4000-8000-00000000e11f",
+        "by": "dean-rivera",
+        "reason": "the notice sent residents toward the closed stair"},
 }
 
 

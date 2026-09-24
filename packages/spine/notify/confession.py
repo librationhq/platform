@@ -59,6 +59,7 @@ from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import Base, CardState, Protect, actions
 from packages.spine.tenancy import assert_session_tenant
 
 #: The keys a sealed `threshold_versions` carries that THIS audience supplies
@@ -305,6 +306,17 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
     every direct caller is unchanged and its confession honestly records
     no correction: none drove it.
 
+    **AND IT REOPENS A COMPLETED PROTECT TRACK (U11f, door 4450 A1 — a
+    presumed ruling under SR-7).** The fresh slot is an audience owed a
+    notice AFTER the estimate — the statespec's `impact_expanded` edge. On
+    (active, guiding | protect_complete) the card's protect axis moves to
+    `guiding` in this transaction, under the card lock, and
+    `impact.expanded` seals the human's claim beside the slot. Without it a
+    completed card carried an `unserved` slot and an approved confession
+    under `protect_complete` — I1 and I6 broken in stored state — and
+    `record_approval` now refuses to advance a draft on a completed track,
+    so the reopen must land before the approval does.
+
     **WHAT THIS PIECE DOES NOT DO — THE SEAMS IT CARRIES, NAMED SO THEY
     ARE OWED RATHER THAN FORGOTTEN:**
 
@@ -420,6 +432,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # audience nobody granted.
             assert_session_tenant(cur, tenant_id)
             _refuse_under_freeze(cur, tenant_id, composed=False)
+            # THE CARD LOCK, FIRST (U11f): this act moves the protect axis
+            # below, and every mover of that axis holds this lock while it
+            # reads (`complete_protect`'s law) — so an evaluation racing
+            # this confession waits, then sees the owed slot.
+            cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s FOR NO KEY UPDATE",
+                        (tenant_id, card_id))
             # A FRESH slot, never the harming notice's (slot 0). The
             # `impact_snapshots` audience is CARD-scoped, so the slot does
             # not change what `record_approval` binds — but a confession on
@@ -434,18 +453,55 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # `notices.audience_idx` is an FK into `spine.audiences`; seat the
             # slot before composing, the same seat `assess_and_draft` makes
             # for slot 0. MAX+1 is fresh by construction, so a plain INSERT.
-            # ponytail: no ON CONFLICT — a concurrent second confession
+            # ponytail: no ON CONFLICT — ~~a concurrent second confession
             # racing the same idx BLOCKS on the first transaction's lock and
             # THEN aborts this one if that transaction committed (door P3-3;
             # PostgreSQL's unique-index wait, not an immediate error). The
             # earlier note said "hits the PK and aborts", which skipped the
             # WAIT — a caller reading it would expect a fast refusal and get
-            # a stall for as long as the other confession takes. Either way
-            # the outcome is a loud refusal, never a silently reused slot.
+            # a stall for as long as the other confession takes.~~ **since
+            # U11f a second confession on this card waits at the card lock
+            # above, BEFORE its MAX read, and then seats the next slot
+            # fresh.** Any other writer seating this idx still meets a loud
+            # refusal, never a silently reused slot.
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, "
                 "audience_idx) VALUES (%s, %s, %s)",
                 (tenant_id, card_id, audience_idx))
+            # ── THE STATESPEC'S `impact_expanded` (U11f, door 4450 A1; a
+            # PRESUMED RULING under SR-7): a named human's claim that people
+            # beyond the rules' set are owed. On the track's live span —
+            # (active, guiding | protect_complete), read off the action's
+            # own guard — the protect axis moves to the action's effect: a
+            # completed track REOPENS to guiding, so it never reads
+            # `protect_complete` over this owed slot (I1) or over the notice
+            # approved below (I6); `guiding` stays `guiding`. Elsewhere the
+            # compare-and-swap misses and moves nothing, as
+            # `draft.py::_estimate_and_guide`'s does. The seal is the ACT's
+            # and lands with every slot this seats — the model maps the edge
+            # to `impact.expanded`, and canon (§5.9 G-4) runs that word in
+            # the reopened state too. Actor: the human the approval names.
+            expand = next(a for a in actions() if a.name == "impact_expanded")
+            live = [p.value for p in Protect
+                    if expand.guard(CardState(base=Base.ACTIVE, protect=p))]
+            reopened = expand.effect(CardState(
+                base=Base.ACTIVE, protect=Protect.PROTECT_COMPLETE))
+            cur.execute(
+                "UPDATE spine.cards SET protect = %s WHERE tenant_id = %s "
+                "AND card_id = %s AND base = %s AND protect = ANY(%s)",
+                (reopened.protect.value, tenant_id, card_id,
+                 Base.ACTIVE.value, live))
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s, %s, 'impact.expanded', %s)",
+                (tenant_id, card_id, json.dumps({
+                    # §5.5's `{by, reason}`; `audience_ref` is the slot
+                    # (`protect.py`'s disclosed reading) and `snapshot_id`
+                    # the sealed audience of the people named.
+                    "audience_ref": str(audience_idx),
+                    "snapshot_id": str(confession_snapshot_id),
+                    "by": approver_ref, "reason": reason,
+                    "_actor": {"type": "human", "ref": approver_ref}})))
 
         notice_id = compose_notice(
             conn, tenant_id=tenant_id, card_id=card_id,

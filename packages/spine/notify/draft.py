@@ -165,9 +165,21 @@ def _estimate_and_guide(conn, *, tenant_id: str, card_id: str,
     card anywhere else — a re-run on a card already guiding, a triage-stage
     fixture — is not this function's to move.
     """
-    # ponytail: the seal and this move are two transactions (walk.py's own
+    # ponytail: ~~the seal and this move are two transactions (walk.py's own
     # residual) — a crash between leaves a sealed card at impact_assessing;
-    # move this UPDATE inside `seal_assessment`'s transaction if one is seen.
+    # move this UPDATE inside `seal_assessment`'s transaction if one is seen.~~
+    # FOUR transactions on an autocommit connection (U11f, door 4450 A6):
+    # the seal, the slot-0 INSERT, this move, the draft. A crash after the
+    # seal leaves a sealed card at impact_assessing — with an owed slot row
+    # too if the INSERT landed — and a crash after this move leaves an
+    # honest `guiding` card owing a notice nobody drafted. NO automated
+    # recovery exists, unlike walk.py's seal/move gap (`worker.py::
+    # _recover_sealed_strand`); re-running `assess_and_draft` heals the axis
+    # (the slot INSERT is ON CONFLICT DO NOTHING, this CAS still matches) at
+    # the cost of F4's second snapshot. One transaction would mean moving
+    # the slot and this UPDATE into `seal_assessment`, which the reassessment
+    # and the confession mint share — do it (or add a recovery beside that
+    # one) if a strand is ever seen.
     acts = {a.name: a for a in actions(max_audiences=audiences)}
     s = CardState(base=Base.ACTIVE, protect=Protect.IMPACT_ASSESSING)
     for name in (f"impact_estimated_{audiences}aud", "guide"):

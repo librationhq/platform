@@ -502,6 +502,32 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
         and obligations_met(s) and not live_notice(s),
         lambda s: _set(s, protect=Protect.PROTECT_COMPLETE),
     ))
+    add(Action(
+        # U11f (door 4450 A1) — a PRESUMED RULING under SR-7 (ruling 88);
+        # reversal is a revert of U11f. The confession (`notify/
+        # confession.py`) seats a NEW owed audience on a card whose estimate
+        # is long past, and nothing here could say so: `impact_estimated_`
+        # is guarded on `impact_assessing`. Stored state then read
+        # `protect_complete` over an `unserved` slot and an approved notice
+        # — I1 and I6 broken. The literal is `impact.expanded`, NOT
+        # `impact.reassessed`: 0007 gives `reassessed` to the RULES
+        # recomputing an audience (its additions ride unratified) and
+        # `expanded` to "an EXPANSION beyond the rules ... a claim the
+        # operator ratifies" — a confession's audience is a named human's
+        # naming, never the rules' answer. The audience bound is a MODEL
+        # bound (the `impact_estimated_` note's F-6), not a §5.9 citation.
+        "impact_expanded",
+        "§5.5 impact.expanded{by, reason}: a named human's claim that people "
+        "beyond the rules' set are owed (a confession's harmed) appends one "
+        "OWED audience while the track is live — guiding stays guiding, and "
+        "protect_complete REOPENS to guiding, so I1 and I6 hold on the "
+        "confession timeline (U11f; presumed ruling, SR-7)",
+        lambda s: s.base is Base.ACTIVE
+        and s.protect in {Protect.GUIDING, Protect.PROTECT_COMPLETE}
+        and len(s.audiences) < max_audiences,
+        lambda s: _set(s, protect=Protect.GUIDING,
+                       audiences=s.audiences + (Aud.UNSERVED,)),
+    ))
     for i in range(max_audiences):
         add(Action(
             f"discharge_audience_{i}",
@@ -780,6 +806,9 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "overlay_reengage": ("redirect.deflection_sealed",),
     "resolve_verified": ("verification.confirmed",),
     "no_impact_determination": ("impact.assessed",),
+    # U11f: the confession's own transaction seals it, beside the slot and
+    # the reopen (`notify/confession.py::compose_and_approve_confession`).
+    "impact_expanded": ("impact.expanded",),
     # parameterized families (prefix-matched):
     "impact_estimated_": ("impact.assessed",),
     "discharge_audience_": ("protect.obligation_discharged",),

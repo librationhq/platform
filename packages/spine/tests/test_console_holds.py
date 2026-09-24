@@ -67,7 +67,12 @@ clauses and every one of them had a performer somewhere and a button nowhere:
      a resolve, no notice left in flight), the card's `protect` column reads
      `protect_complete`, and two last endings at the same moment still get
      there; a REJECTED draft ends only the draft, and the column still reads
-     `guiding` over an audience still owed.
+     `guiding` over an audience still owed;
+  11. **THE REMAINING LAWS (U11f, door 4450)** — a DISCHARGE that ends the
+     last obligation completes the track itself; a RECALL that lands the last
+     notice out of flight over ended obligations completes it too (every
+     ending evaluates); and a serving end moves only an (active, guiding)
+     card, never one routed-but-unestimated, in triage, or reopened.
 
 **WHAT THIS FILE DELIBERATELY DOES NOT CLAIM, and the report says it
 louder.** Releasing every hold on an `active` card still leaves it with no
@@ -140,12 +145,17 @@ struck-through paragraph about.
 assessment's already-staged `impact.assessed`; `notify/lifecycle.py::
 complete_protect` commits `protect_complete` under THE PROTECT-DISCHARGE
 LAW, the clauses read from the real `spine.audiences` / `spine.notices` rows
-inside its compare-and-swap, and `_end_notice` runs it whenever a notice's
-honest end serves an audience (leg 10). Those are two writers of
-`cards.protect` besides the two named above, whose "still those two" now
-holds of `cards.resolve` alone. So both tracks can now reach what 0003's
-CHECK asks, and `resolved` stays unreachable for a narrower reason: no
-production caller commits `resolve_pending_proof` or `seal_proof`.
+inside its compare-and-swap, and `_end_notice` runs it ~~whenever a notice's
+honest end serves an audience~~ **after EVERY notice ending, and
+`protect.py::discharge_audience` after every discharge (U11f, leg 11)** (leg
+10). Those are two writers of `cards.protect` besides the two named above,
+whose "still those two" now holds of `cards.resolve` alone. **A third since
+U11f: `notify/confession.py::compose_and_approve_confession` reopens a
+completed track to `guiding` as it seats the confession's owed slot (the
+statespec's `impact_expanded`; a presumed ruling, SR-7).** So both tracks
+can now reach what 0003's CHECK asks, and `resolved` stays unreachable for
+a narrower reason: no production caller commits `resolve_pending_proof` or
+`seal_proof`.
 
 Leg 8 therefore closes the loop for a TRIAGE-stage card — which is exactly
 the card the finding named — and the rest is the founder's ruling, not this
@@ -980,6 +990,96 @@ class Holds(unittest.TestCase):
         self.assertEqual(self._audience_row(card)[0], "unserved")
         self.assertEqual([a["audience_idx"] for a in
                           self._holds(card)["unserved"]], [0])
+
+    # ── 7 · THE REMAINING LAWS (U11f, door 4450) ─────────────────────────
+    def test_the_DISCHARGE_that_ends_the_LAST_obligation_completes_the_track(
+            self):
+        """Door 4450 A3, driven. Slot 0 is SERVED by its notice's honest end
+        while slot 1 is still owed, so the axis holds. Then a named human
+        DISCHARGES slot 1 — the act that makes the law true — and the
+        discharge runs the law in its own transaction: `protect_complete`.
+        Before U11f the card rested at `guiding` with every obligation ended
+        and nothing left to re-run the law."""
+        self._sign_in()
+        card = self._card(base="active", protect="guiding")
+        self._audience(card, 0)
+        self._audience(card, 1)
+        notice = self._live_notice(card, 0)
+        r = self.client.post(f"/api/console/notices/{notice}/resolve",
+                             json={"reason": "the east lift is back"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._protect(card), "guiding",
+                         "the track completed while slot 1 was still owed")
+        r = self.client.post(
+            f"/api/console/cards/{card}/audiences/1/discharge",
+            json={"reason": "the west wing was empty the whole week"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([self._audience_row(card, i)[0] for i in (0, 1)],
+                         ["served", "discharged"])
+        self.assertEqual(self._protect(card), "protect_complete",
+                         "the discharge ended the card's LAST obligation "
+                         "and the protect track did not move")
+
+    def test_a_RECALL_that_lands_the_LAST_notice_out_of_flight_completes_the_track(
+            self):
+        """Door 4450 A4, probe K's shape: the law can turn true on an act
+        that serves nobody. Slot 1 is discharged; slot 0 carries a flown
+        notice AND an approved one. The flown one resolves — slot 0 served,
+        every obligation ended — but the approved one is still in flight, so
+        the axis holds. A named human RECALLS the approved one (approved →
+        withdrawn): nothing is owed, nothing flies, and the recall is the act
+        that must evaluate. Before U11f only `_SERVES` evaluated, and the card
+        stranded at `guiding` with the law met."""
+        self._sign_in()
+        card = self._card(base="active", protect="guiding")
+        self._audience(card, 0)
+        self._audience(card, 1)
+        r = self.client.post(
+            f"/api/console/cards/{card}/audiences/1/discharge",
+            json={"reason": "the west wing was empty the whole week"})
+        self.assertEqual(r.status_code, 200, r.text)
+        flown = self._live_notice(card, 0)
+        approved = self._live_notice(card, 0, state="approved")
+        r = self.client.post(f"/api/console/notices/{flown}/resolve",
+                             json={"reason": "the east lift is back"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._audience_row(card, 0)[0], "served")
+        self.assertEqual(self._protect(card), "guiding",
+                         "§5.9: guiding holds while any notice is live")
+        r = self.client.post(f"/api/console/notices/{approved}/withdraw",
+                             json={"reason": "recalled before it flew"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self._protect(card), "protect_complete",
+                         "the recall took the last notice out of flight "
+                         "over ended obligations and the track stranded "
+                         "at guiding, law met")
+
+    def test_a_SERVING_end_moves_ONLY_an_ACTIVE_GUIDING_card(self):
+        """Door 4450 A5 (ii): `complete_protect`'s compare-and-swap is the
+        statespec's own edge, (active, guiding) → protect_complete. A serving
+        end that meets the law on a card anywhere else — routed but not yet
+        estimated, still in triage, or reopened for correction — serves the
+        audience and leaves the protect axis exactly where it stood."""
+        from packages.spine.notify.lifecycle import resolve_notice
+        for base, protect, prior in (
+                ("active", "impact_assessing", None),
+                ("triaged", "none", None),
+                ("reopened_for_correction", "guiding", "closed_not_campus")):
+            with self.subTest(base=base, protect=protect):
+                with self.conn.cursor() as cur:
+                    cur.execute(
+                        "INSERT INTO spine.cards (tenant_id, base, protect, "
+                        "prior_terminal) VALUES (%s,%s,%s,%s) "
+                        "RETURNING card_id", (TENANT, base, protect, prior))
+                    card = str(cur.fetchone()[0])
+                self._audience(card, 0)
+                notice = self._live_notice(card, 0)
+                resolve_notice(self.conn, tenant_id=TENANT, notice_id=notice,
+                               actor_ref=HANDLE, reason="the outage is over")
+                self.assertEqual(self._audience_row(card)[0], "served")
+                self.assertEqual(self._protect(card), protect,
+                                 f"a serving end moved a {base} card's "
+                                 f"protect axis off {protect}")
 
 
 if __name__ == "__main__":

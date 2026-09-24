@@ -81,6 +81,7 @@ from packages.spine.notify.templates import (
     as_json, render_body, select_and_fill)
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.reasons import has_visible_character
+from packages.spine.statespec.model import Base, Protect
 from packages.spine.tenancy import assert_session_tenant
 
 #: **RATIFIED, NOT INVENTED.** GROUNDWORK §7d row 21 — *"k-threshold
@@ -731,6 +732,31 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
     #
     # One transaction makes the refusal and the row atomic.
     with conn.transaction(), conn.cursor() as cur:
+        # **A COMPLETED TRACK ADVANCES NO DRAFT (U11f, door 4450 A2)** — the
+        # statespec's `_prog`: once protect completes in ACTIVE, a resting
+        # draft may be disposed of, never advanced toward dispatch (I6).
+        # The card is read under the lock `complete_protect` takes, so an
+        # evaluation racing this approval either commits first (and this
+        # refuses) or waits and then sees this notice in flight. The
+        # notice's own row is locked FIRST, keeping `_end_notice`'s order
+        # (notice, then card): a reject racing this approval on the same
+        # draft waits instead of deadlocking.
+        cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+                    "AND notice_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, notice_id))
+        cur.execute("SELECT base, protect FROM spine.cards WHERE "
+                    "tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+        if cur.fetchone() == (Base.ACTIVE.value,
+                              Protect.PROTECT_COMPLETE.value):
+            raise ValueError(
+                f"card {card_id!r} has completed its protect track — every "
+                f"audience it owes was served or discharged and nothing is "
+                f"in flight — so notice {notice_id!r} may be withdrawn or "
+                f"rejected, never approved toward dispatch (§5.9: once "
+                f"protect completes a resting draft is disposed of, never "
+                f"advanced; only a newly owed audience — a confession's — "
+                f"reopens the track)")
         cur.execute(
             "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
             "reason, rendering_hash, artifact, snapshot_digest) "

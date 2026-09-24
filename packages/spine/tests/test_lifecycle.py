@@ -47,6 +47,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.confession import (  # noqa: E402
+    compose_and_approve_confession, mint_correction_audience)
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.lifecycle import (  # noqa: E402
     complete_protect, expire_notice, reject_notice, resolve_notice,
@@ -111,7 +113,9 @@ class Lifecycle(unittest.TestCase):
                         "forbidbody",
                         # D-6 (the protect track): "nobody" is a place no
                         # member is attached to — a zero-audience estimate.
-                        "served", "fx1", "nobody", "offtrack"):
+                        "served", "fx1", "nobody", "offtrack",
+                        # U11f (the protect track's remaining laws).
+                        "apprv", "conf", "confg", "rerun"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -738,6 +742,162 @@ class Lifecycle(unittest.TestCase):
                 "completion ran over NO audience at all — all() over "
                 "nothing, sealed as a met obligation")
         self.assertEqual(self._protect(empty), ("guiding", []))
+
+    # ── U11f — the protect track's remaining laws (doors 4450, 4449) ─────
+    def _lawful(self, card):
+        """The STORED card, hydrated into the statespec's tuple and held to
+        every invariant the explorer proves — I1 (the discharge law) and I6
+        (guiding holds while any notice is live) the ones in play here."""
+        from packages.spine.statespec.explore import INVARIANTS
+        from packages.spine.statespec.model import (
+            Aud, Base, CardState, Notice, NoticeObj, Protect, Resolve)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, resolve, protect FROM spine.cards "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+            base, resolve, protect = cur.fetchone()
+            cur.execute("SELECT status FROM spine.audiences WHERE "
+                        "tenant_id = %s AND card_id = %s "
+                        "ORDER BY audience_idx", (T1, card))
+            audiences = tuple(Aud(r[0]) for r in cur.fetchall())
+            cur.execute("SELECT state, audience_idx FROM spine.notices "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+            notices = tuple(NoticeObj(Notice(st), i)
+                            for st, i in cur.fetchall())
+        s = CardState(base=Base(base), resolve=Resolve(resolve),
+                      protect=Protect(protect), audiences=audiences,
+                      notices=notices)
+        self.assertEqual([inv.__name__ for inv in INVARIANTS if not inv(s)],
+                         [], f"the stored card breaks the statespec: {s}")
+
+    def _fly(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching', "
+                "expiry = COALESCE(expiry, now() + interval '7 days') "
+                "WHERE tenant_id = %s AND notice_id = %s", (T1, notice))
+            cur.execute("UPDATE spine.notices SET state = 'notice_active' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+
+    def test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft(self):
+        """Door 4450 A2, probe G's shape. A routed card is drafted to
+        `guiding`; notice 1 is approved and flown; a second draft rests on
+        the same slot; resolving notice 1 serves the slot and completes the
+        track. The statespec's `_prog` enables no submit or approve from
+        (active, protect_complete) — a resting draft is disposed of, never
+        advanced — and `record_approval` never read the card: the second
+        draft was approvable and would have flown under `protect_complete`
+        (I6). Refused now, in the store's own ValueError (the console's 409),
+        with nothing written; and disposal stays lawful."""
+        first, card, _ = self._active("apprv", phone="+15550183",
+                                      routed=True)
+        second = self._redraft(card, "apprv")
+        resolve_notice(self.conn, tenant_id=T1, notice_id=first,
+                       actor_ref="ops-lead", reason="the east lift is back")
+        done = ("protect_complete", ["served"])
+        self.assertEqual(self._protect(card), done)
+        with self.assertRaises(ValueError) as caught:
+            record_approval(self.conn, tenant_id=T1, notice_id=second,
+                            approver_ref="dean-rivera",
+                            reason="the outage affects Lifecycle Hall")
+        self.assertIn("completed its protect track", str(caught.exception))
+        self.assertEqual(self._protect(card), done,
+                         "the refused approval moved the protect axis")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, approval_id FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s", (T1, second))
+            self.assertEqual(cur.fetchone(), ("draft", None),
+                             "a draft ADVANCED on a completed track")
+            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the refusal left an approval row behind")
+        self._lawful(card)
+        reject_notice(self.conn, tenant_id=T1, notice_id=second,
+                      actor_ref="dean-rivera",
+                      reason="the incident is over; nobody left to tell")
+        self.assertEqual(self._protect(card), done)
+
+    def test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful(
+            self):
+        """Door 4450 A1, probe H's shape — the presumed ruling (SR-7). A
+        card drafted, approved, flown and resolved reaches
+        `protect_complete`. A confession is minted and approved: it seats a
+        fresh OWED slot and an approved notice, and before U11f the card
+        still read `protect_complete` over both — I1 and I6 broken in stored
+        state. The statespec's `impact_expanded` now reopens the track in
+        the confession's own transaction and `impact.expanded` records the
+        naming human's claim. The confession flies and resolves: complete
+        again, every step lawful."""
+        notice, card, ref = self._active("conf", phone="+15550184",
+                                         routed=True)
+        resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
+                       actor_ref="ops-lead", reason="the lifts are back")
+        self.assertEqual(self._protect(card), ("protect_complete", ["served"]))
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card,
+            corrected_notice_id=notice, harmed_recipients=[ref])
+        confession = compose_and_approve_confession(
+            self.conn, tenant_id=T1, card_id=card,
+            confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+            reason="the notice sent residents toward the closed stair")
+        self.assertEqual(self._protect(card),
+                         ("guiding", ["served", "unserved"]),
+                         "a completed track took an owed audience and an "
+                         "approved notice and stayed complete")
+        self._lawful(card)
+        sealed = self._seal_of(card, "impact.expanded")
+        self.assertEqual(len(sealed), 1, "the edge refines to "
+                         "impact.expanded and the act sealed no such word")
+        self.assertEqual(
+            {k: sealed[0][0][k] for k in
+             ("audience_ref", "snapshot_id", "by", "_actor")},
+            {"audience_ref": "1", "snapshot_id": snapshot,
+             "by": "dean-rivera",
+             "_actor": {"type": "human", "ref": "dean-rivera"}})
+        self._fly(confession)
+        self._lawful(card)
+        resolve_notice(self.conn, tenant_id=T1, notice_id=confession,
+                       actor_ref="ops-lead",
+                       reason="the harmed residents were told in person")
+        self.assertEqual(self._protect(card),
+                         ("protect_complete", ["served", "served"]),
+                         "the confession served its audience and the "
+                         "reopened track did not complete again")
+        self._lawful(card)
+
+    def test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect(
+            self):
+        """The other half of the edge: `guiding` stays `guiding` — the
+        confession's slot is owed beside the one still being served."""
+        notice, card, ref = self._active("confg", phone="+15550185",
+                                         routed=True)
+        self.assertEqual(self._protect(card), ("guiding", ["unserved"]))
+        snapshot = mint_correction_audience(
+            self.conn, tenant_id=T1, card_id=card,
+            corrected_notice_id=notice, harmed_recipients=[ref])
+        compose_and_approve_confession(
+            self.conn, tenant_id=T1, card_id=card,
+            confession_snapshot_id=snapshot, approver_ref="dean-rivera",
+            reason="the notice sent residents toward the closed stair")
+        self.assertEqual(self._protect(card),
+                         ("guiding", ["unserved", "unserved"]))
+        self._lawful(card)
+
+    def test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis(
+            self):
+        """Door 4450 A5 (i): `_estimate_and_guide` is a compare-and-swap on
+        (active, impact_assessing), so a second `assess_and_draft` on a
+        completed card drafts (F4's named residual) and moves nothing."""
+        notice, card, _ = self._active("rerun", phone="+15550186",
+                                       routed=True)
+        resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
+                       actor_ref="ops-lead", reason="the lifts are back")
+        done = ("protect_complete", ["served"])
+        self.assertEqual(self._protect(card), done)
+        self.assertIsNotNone(self._redraft(card, "rerun"))
+        self.assertEqual(self._protect(card), done,
+                         "a re-run assessment moved a completed track")
 
 if __name__ == "__main__":
     unittest.main()

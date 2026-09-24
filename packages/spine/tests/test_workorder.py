@@ -2668,6 +2668,42 @@ class WorkOrderTest(unittest.TestCase):
                           out["failures"], out)
             self.assertNotIn("555-0199", repr(out))
 
+    def test_a_HUMAN_seat_named_like_the_POLL_cannot_walk_the_card_with_a_RELEASE(
+            self):
+        """Door 4449 A1 (U11f). Since F-008 (A) the console close seals the
+        SESSION's human in `_actor.ref` — the same field the ack reads to
+        recognise THEIR close (`workorder.record_poll`, a `system_job`). A
+        seat whose handle IS `workorder.record_poll` releasing the lease
+        must not read as their record closing: the ack now asks the actor's
+        TYPE too, so a human close walks only on `done`. Before, this
+        released close walked the card to `work_done`."""
+        seat = "workorder.record_poll"
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, %s, "
+                "crypt('meridian-sandbox', gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING", (T1, seat, "Poll-Named Seat"))
+        card, wo, _ref = self._linked()
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo, cause="released",
+                         reason="the campus CMMS went quiet", actor_ref=seat)
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual(
+            (lit, payload["cause"], payload["_actor"]),
+            ("workorder.closed", "released",
+             {"type": "human", "ref": "workorder.record_poll"}),
+            "the fixture is not a HUMAN release under the poll's name, so "
+            "this witness guards nothing")
+        before = self._literals(card)
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card),
+                         ("active", "acknowledged", "impact_assessing"),
+                         "a HUMAN's released close, under a handle spelled "
+                         "like the poll's, walked the card as if THEIR "
+                         "record had closed it")
+        self.assertEqual(self._literals(card),
+                         before + ["assign.assigned", "assign.acknowledged"])
+
 
 if __name__ == "__main__":
     unittest.main()
