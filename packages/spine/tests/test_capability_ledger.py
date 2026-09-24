@@ -1,0 +1,508 @@
+# THE CAPABILITY LEDGER'S TEETH (ruling 107 of 2026-09-25; the measuring
+# system's design, §2.1 and §2.9).
+#
+# `exchange/CAPABILITY_LEDGER.md` is one fixed-shape table: one row per
+# committed capability, and "complete" is the state in which no row within the
+# committed scope is RED. A ledger nothing checks is a hand's word, so this
+# module parses the table and REFUSES every way the ledger can lie. Each
+# refusal names the row id and the reason. The parser never guesses: a shape it
+# cannot read is a refusal, not a skip.
+#
+# **HOW THE LEDGER CAN LIE — enumerated before this module was written; each
+# line is one `_check` rule and one planted lie in `LIES` below:**
+#   1. the table's shape breaks (a renamed column, a row with the wrong number
+#      of cells, a second table, a row stranded outside the table) — refuse;
+#   2. an id is duplicated, malformed, or a class or state word is outside the
+#      closed vocabulary — refuse;
+#   3. a `witness` names a test module that does not exist, or a class or test
+#      the module does not define (STATIC: the module's syntax tree; nothing is
+#      imported or collected, no database, no pytest) — refuse;
+#   4. a `mechanism` names a symbol that does not import, a route the app does
+#      not serve, an organ the worker's beat does not run, a migration that is
+#      not there — refuse (a claim outrunning the tree);
+#   5. a `floor` carries a measured value with no dated record under
+#      `evidence/floors/` — refuse; an `ac` row claims its floor is `n/a` —
+#      refuse (every acceptance row answers to a ratified floor);
+#   6. a GREEN row has no witness, no evidence, no mechanism, or an
+#      UNMEASURED floor — refuse; an `unsettled:` row is anything but AMBER —
+#      refuse; an evidence path that does not exist — refuse;
+#   7. an `integration` row's class tag is not a word its own code uses, or it
+#      claims `[qualified]`/`[real]` while the code's docstring says
+#      simulator / fake / stub / seam / test-TSA / unconfigured / sandbox —
+#      refuse;
+#   8. the `## Counts` block differs from the counts recomputed from the table
+#      — refuse (it is generated, never typed:
+#      `python3 -m packages.spine.tests.test_capability_ledger` prints it);
+#   9. `SCOPE-PHASE-<n>` with n outside 2..5, or `SUPERSEDED→<id>` pointing at
+#      an unknown id (or at itself, or with no landing named in `evidence`) —
+#      refuse;
+#  10. an AC the floors file ratifies has no row — refuse (the scope cannot
+#      shrink by omission).
+#
+# **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
+# mechanical half of every claim: that the named things exist and that the
+# words fit the vocabulary. Whether a named witness really proves the
+# capability, and whether it is in the end-to-end set E* or the carve-out list,
+# stays a door's judgment (the ledger's header cites the inventory that names
+# both).
+#
+# No container, no network, no subprocess; stdlib plus the app's own route
+# table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
+# with no edit to `evals/`.
+import ast
+import datetime
+import importlib
+import pathlib
+import re
+import unittest
+from collections import Counter
+
+from packages.spine.tests.test_console_route_guard import _resolved
+
+REPO = pathlib.Path(__file__).resolve().parents[3]
+LEDGER = REPO / "exchange" / "CAPABILITY_LEDGER.md"
+TESTS = REPO / "packages" / "spine" / "tests"
+WORKER = REPO / "packages" / "spine" / "worker.py"
+MIGRATIONS = REPO / "db" / "migrations"
+FLOORS_FILE = REPO / "exchange" / "MERGED_FLOORS_PROPOSAL.md"
+FLOOR_RECORDS = "evidence/floors/"
+
+HEADER = "| id | class | capability | mechanism | witness | floor | evidence | state |"
+COLUMNS = ("id", "class", "capability", "mechanism", "witness", "floor",
+           "evidence", "state")
+CLASSES = ("loop", "ac", "journey", "integration", "refusal", "scope")
+STATES = ("GREEN", "AMBER", "RED", "WAITS-FOUNDER")
+ID = re.compile(r"^[A-Z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)*$")
+SCOPE = re.compile(r"^SCOPE-PHASE-(\d+)$")
+SUPERSEDED = re.compile(r"^SUPERSEDED→(\S+)$")
+WITNESS = re.compile(r"^tests/(test\w*)\.py::(?:(\w+)::)?(test\w*)$")
+FLOOR = re.compile(r"^(AC-\d{1,2}): (\S.*?) measured (\d{4}-\d{2}-\d{2}) "
+                   r"box=(\S+) record=(\S+)$")
+TAG = re.compile(r"^\[([^\]]+)\]")
+#: A tag that claims a real vendor behind the code; refused while the code's
+#: own docstring says any word of STAND_IN (Amendment 2's bar, mechanical).
+CLAIMS_REAL = ("qualified", "real")
+STAND_IN = ("simulator", "fake", "stub", "seam", "test-TSA", "unconfigured",
+            "sandbox")
+
+
+def _word(word: str, text: str) -> bool:
+    return re.search(r"(?<![\w-])" + re.escape(word) + r"(?![\w])", text,
+                     re.I) is not None
+
+
+def parse(text: str) -> tuple[list[dict], list[str]]:
+    """`(rows, refusals)`: the one table, or the reasons it cannot be read.
+
+    A table line is any line whose first non-blank character is `|`. Exactly
+    one must be the fixed header, the next the separator, and every table
+    line must sit in that one contiguous block — a row stranded after a blank
+    line would otherwise be silently dropped from every count."""
+    lines = text.splitlines()
+    pipes = [i for i, line in enumerate(lines) if line.lstrip().startswith("|")]
+    heads = [i for i in pipes if lines[i].strip() == HEADER]
+    if len(heads) != 1:
+        return [], [f"table: {len(heads)} header line(s) `{HEADER}` — the "
+                    "ledger holds exactly one table with exactly these columns"]
+    start = heads[0]
+    sep = lines[start + 1].strip() if start + 1 < len(lines) else ""
+    if [c.strip() for c in sep.strip("|").split("|")] != ["---"] * len(COLUMNS):
+        return [], ["table: the line after the header is not the `|---|` "
+                    "separator of eight columns"]
+    end = start + 2
+    while end < len(lines) and lines[end].lstrip().startswith("|"):
+        end += 1
+    refusals = [f"table: line {i + 1} is a table line OUTSIDE the one table "
+                f"(a second table, or a row stranded after a gap)"
+                for i in pipes if not start <= i < end]
+    rows = []
+    for n in range(start + 2, end):
+        line = lines[n].strip()
+        cells = [c.strip() for c in line[1:-1].split("|")] \
+            if line.endswith("|") else []
+        if len(cells) != len(COLUMNS):
+            refusals.append(f"table: line {n + 1} has {len(cells)} cells, not "
+                            f"{len(COLUMNS)} (a `|` inside a cell breaks the "
+                            "shape) — refused, never guessed")
+            continue
+        rows.append(dict(zip(COLUMNS, cells), line=n + 1))
+    return rows, refusals
+
+
+def counts_block(rows: list[dict]) -> str:
+    """The `## Counts` block's body, from the table alone."""
+    by_class = Counter(r["class"] for r in rows)
+    by_state = Counter("SUPERSEDED" if r["state"].startswith("SUPERSEDED→")
+                       else r["state"] for r in rows)
+    out = [f"rows: {len(rows)}"]
+    out += [f"class {c}: {by_class[c]}" for c in CLASSES]
+    fixed = list(STATES) + sorted(s for s in by_state if s.startswith("SCOPE-"))
+    fixed += ["SUPERSEDED"]
+    out += [f"state {s}: {by_state[s]}" for s in fixed]
+    return "\n".join(out)
+
+
+def _counts_in(text: str) -> str | None:
+    m = re.search(r"^## Counts\s*$.*?^```[a-z]*\n(.*?)^```", text, re.M | re.S)
+    return m.group(1).rstrip("\n") if m else None
+
+
+class Tree:
+    """What the tree offers a claim to be checked against, read once."""
+
+    def __init__(self):
+        self.routes = {verb_path for verb_path, _dep, _shape in _resolved()[0]}
+        self.organs = _organs()
+        self.acs = set(re.findall(r"^\| \*\*(AC-\d+)",
+                                  FLOORS_FILE.read_text(encoding="utf-8"),
+                                  re.M))
+        self._asts: dict[str, ast.Module | None] = {}
+
+    def module_ast(self, name: str):
+        if name not in self._asts:
+            path = TESTS / f"{name}.py"
+            self._asts[name] = ast.parse(path.read_text(encoding="utf-8")) \
+                if path.is_file() else None
+        return self._asts[name]
+
+
+def _organs() -> set[str]:
+    """The organ table IS the `organ("<name>", …)` calls inside
+    `worker.beat` — the same source the beat runs, read by its syntax tree."""
+    tree = ast.parse(WORKER.read_text(encoding="utf-8"))
+    beat = next(n for n in tree.body
+                if isinstance(n, ast.FunctionDef) and n.name == "beat")
+    return {c.args[0].value for c in ast.walk(beat)
+            if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)
+            and c.func.id == "organ" and c.args
+            and isinstance(c.args[0], ast.Constant)}
+
+
+def _items(cell: str) -> list[str]:
+    return [i.strip() for i in cell.split(";") if i.strip()]
+
+
+def _symbol(spec: str):
+    """`dotted.module::Name.attr` → (object, docstrings) or raise."""
+    module_name, _, attr = spec.partition("::")
+    obj = module = importlib.import_module(module_name)
+    for part in attr.split("."):
+        obj = getattr(obj, part)
+    return obj, (module.__doc__ or "") + "\n" + (getattr(obj, "__doc__", "")
+                                                   or "")
+
+
+def _check_row(r: dict, ids: set[str], tree: Tree) -> list[str]:
+    rid, bad = r["id"], []
+
+    def no(reason):
+        bad.append(f"{rid}: {reason}")
+
+    if not ID.match(rid):
+        no("the id is not of the fixed form (a capital, then letters, digits, "
+           "`.` or `-`)")
+    if r["class"] not in CLASSES:
+        no(f"class `{r['class']}` is outside {CLASSES}")
+    if not r["capability"]:
+        no("the capability is empty")
+
+    # ── mechanism: every named thing must exist in the tree ──
+    docs = []
+    mech = r["mechanism"]
+    if mech != "—":
+        if not mech:
+            no("mechanism is empty — write `—` when nothing exists yet")
+        for item in _items(mech):
+            if item.startswith("route:"):
+                if item[6:].strip() not in tree.routes:
+                    no(f"route `{item[6:].strip()}` is not in the app's "
+                       "served routes")
+            elif item.startswith("organ:"):
+                if item[6:].strip() not in tree.organs:
+                    no(f"organ `{item[6:].strip()}` is not run by "
+                       "`worker.beat`")
+            elif item.startswith("migration:"):
+                if not (MIGRATIONS / item[10:].strip()).is_file():
+                    no(f"migration `{item[10:].strip()}` is not in "
+                       "db/migrations")
+            elif "::" in item:
+                try:
+                    docs.append(_symbol(item)[1])
+                except Exception as exc:  # noqa: BLE001 — any failure is the refusal
+                    no(f"mechanism `{item}` does not import "
+                       f"({type(exc).__name__})")
+            else:
+                no(f"mechanism `{item}` is in no form (`module::symbol`, "
+                   "`route:`, `organ:`, `migration:`)")
+
+    # ── witness: static, by each module's syntax tree ──
+    for item in _items(r["witness"]):
+        m = WITNESS.match(item)
+        if not m:
+            no(f"witness `{item}` is not `tests/<module>.py::[<Class>::]"
+               "<test_name>`")
+            continue
+        module, cls, test = m.groups()
+        tree_ = tree.module_ast(module)
+        if tree_ is None:
+            no(f"witness module `tests/{module}.py` does not exist")
+            continue
+        scope = tree_.body
+        if cls:
+            found = [n for n in tree_.body
+                     if isinstance(n, ast.ClassDef) and n.name == cls]
+            if not found:
+                no(f"witness class `{cls}` is not defined in "
+                   f"`tests/{module}.py`")
+                continue
+            scope = found[0].body
+        if not any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                   and n.name == test for n in scope):
+            no(f"witness `{test}` is not defined "
+               f"{'in class ' + cls if cls else 'at module level'} of "
+               f"`tests/{module}.py`")
+
+    # ── floor ──
+    floor = r["floor"]
+    if floor not in ("UNMEASURED", "n/a"):
+        m = FLOOR.match(floor)
+        if not m:
+            no("floor is not `UNMEASURED`, `n/a` or `AC-n: <value> measured "
+               "<date> box=<name> record=evidence/floors/…`")
+        else:
+            ac, _value, day, _box, record = m.groups()
+            try:
+                datetime.date.fromisoformat(day)
+            except ValueError:
+                no(f"floor date `{day}` is not a date")
+            if not record.startswith(FLOOR_RECORDS) or ".." in record \
+                    or not (REPO / record).is_file():
+                no(f"floor value has no dated record: `{record}` is not a "
+                   f"file under {FLOOR_RECORDS}")
+            if re.match(r"^AC-\d+$", rid) and ac != rid:
+                no(f"floor names {ac} on the {rid} row")
+    if r["class"] == "ac" and floor == "n/a":
+        no("an `ac` row answers to a ratified floor — `UNMEASURED` until a "
+           "record exists, never `n/a`")
+
+    # ── evidence ──
+    ev = r["evidence"]
+    unsettled = ev.startswith("unsettled:")
+    if unsettled:
+        if not ev[len("unsettled:"):].strip():
+            no("`unsettled:` names no reason")
+    else:
+        for path in _items(ev):
+            if path.startswith("/") or ".." in path.split("/") \
+                    or not (REPO / path).exists():
+                no(f"evidence `{path}` is not a path in this tree")
+
+    # ── state ──
+    state = r["state"]
+    scope_m, sup = SCOPE.match(state), SUPERSEDED.match(state)
+    if scope_m:
+        if not 2 <= int(scope_m.group(1)) <= 5:
+            no(f"`{state}`: a scope row names Phase 2..5 (Phase 1 is the "
+               "ledger's own scope)")
+    elif sup:
+        if sup.group(1) not in ids or sup.group(1) == rid:
+            no(f"`{state}` points at no other row of this ledger")
+        if not ev or unsettled:
+            no("a superseded row names the landing that superseded it in "
+               "`evidence`")
+    elif state not in STATES:
+        no(f"state `{state}` is outside the vocabulary {STATES} + "
+           "SCOPE-PHASE-<n> + SUPERSEDED→<id>")
+    if unsettled and state != "AMBER":
+        no("an `unsettled:` row is AMBER, never another state")
+    if state == "GREEN":
+        if not r["witness"]:
+            no("GREEN with no witness")
+        if not ev or unsettled:
+            no("GREEN with no evidence a stranger can open")
+        if mech == "—":
+            no("GREEN with no mechanism")
+        if floor == "UNMEASURED":
+            no("GREEN with an UNMEASURED floor")
+
+    # ── integration: the class is the code's own word ──
+    if r["class"] == "integration":
+        tag = TAG.match(r["capability"])
+        if not tag:
+            no("an integration row's capability begins `[<the code's own "
+               "word>]` (seam, fake, stub, test-TSA, unconfigured, …)")
+        elif tag.group(1) == "absent":
+            if mech != "—":
+                no("`[absent]` with a mechanism named")
+        elif not docs:
+            no(f"`[{tag.group(1)}]` names no `module::symbol` whose "
+               "docstring can be read")
+        else:
+            said = "\n".join(docs)
+            if not _word(tag.group(1), said):
+                no(f"`[{tag.group(1)}]` is not a word the named code's "
+                   "docstring uses")
+            if tag.group(1).lower() in CLAIMS_REAL:
+                stand = [w for w in STAND_IN if _word(w, said)]
+                if stand:
+                    no(f"claims `[{tag.group(1)}]` while the code says "
+                       f"{stand}")
+    return bad
+
+
+def check(text: str, tree: Tree, required_acs: set[str] | None = None
+          ) -> list[str]:
+    """Every refusal the ledger text earns. `[]` means it tells the truth
+    as far as a machine can see."""
+    rows, refusals = parse(text)
+    if not rows and refusals:
+        return refusals
+    ids = Counter(r["id"] for r in rows)
+    refusals += [f"{i}: the id is used {n} times" for i, n in ids.items()
+                 if n > 1]
+    for r in rows:
+        refusals += _check_row(r, set(ids), tree)
+    required = tree.acs if required_acs is None else required_acs
+    refusals += [f"{ac}: ratified in the floors file and has no row"
+                 for ac in sorted(required - set(ids))]
+    typed = _counts_in(text)
+    if typed is None:
+        refusals.append("counts: no `## Counts` heading with a fenced block")
+    elif typed != counts_block(rows):
+        refusals.append("counts: the `## Counts` block differs from the table "
+                        "— regenerate it with `python3 -m "
+                        "packages.spine.tests.test_capability_ledger`")
+    return refusals
+
+
+# ── the self-check: one planted lie per failure mode ──────────────────────
+_OK_WITNESS = ("tests/test_capability_ledger.py::CapabilityLedger::"
+               "test_the_LEDGER_tells_the_truth")
+_ROWS = [
+    ("AC-1", "ac", "the loop to resolved", "packages.spine.worker::beat",
+     _OK_WITNESS, "UNMEASURED", "", "AMBER"),
+    ("L-1", "loop", "intake", "route:POST /api/reports; organ:terminal; "
+     "migration:0084_the_assignment_learns_its_words.sql",
+     _OK_WITNESS, "n/a", "exchange/MERGED_FLOORS_PROPOSAL.md", "GREEN"),
+    ("I-1", "integration", "[seam] SMS out", "packages.spine.notify.sms::"
+     "SmsAdapter", "", "n/a", "unsettled: a reason", "AMBER"),
+    ("SC-1", "scope", "phase two", "—", "", "n/a", "", "SCOPE-PHASE-2"),
+    ("R-1", "refusal", "old", "—", "", "n/a",
+     "exchange/MERGED_FLOORS_PROPOSAL.md", "SUPERSEDED→L-1"),
+]
+
+
+def _render(rows, counts=None, header=HEADER) -> str:
+    table = [header, "|" + "---|" * len(COLUMNS)]
+    table += ["| " + " | ".join(r) + " |" for r in rows]
+    parsed = [dict(zip(COLUMNS, r)) for r in rows]
+    body = counts if counts is not None else counts_block(parsed)
+    return ("# fixture\n\n## Counts\n```text\n" + body + "\n```\n\n"
+            + "\n".join(table) + "\n")
+
+
+def _with(rid, **cells):
+    return [tuple(cells.get(c, v) for c, v in zip(COLUMNS, r))
+            if r[0] == rid else r for r in _ROWS]
+
+
+#: (the lie, the fixture text, a fragment its refusal must carry)
+LIES = [
+    ("a renamed column", _render(_ROWS, header=HEADER.replace("witness",
+                                                             "test")),
+     "header line"),
+    ("a row with seven cells", _render(_ROWS).replace(
+        "| scope | phase two | — |", "| scope | phase two |"), "cells"),
+    ("a row stranded after the table", _render(_ROWS) + "\n| X-9 | loop |\n",
+     "OUTSIDE the one table"),
+    ("a duplicate id", _render(_ROWS + [_ROWS[1]]), "used 2 times"),
+    ("a malformed id", _render(_with("SC-1", id="sc 1")), "fixed form"),
+    ("an unknown class", _render(_with("SC-1", **{"class": "phase"})),
+     "outside"),
+    ("a witness module that does not exist",
+     _render(_with("L-1", witness="tests/test_no_such_module.py::X::test_x")),
+     "does not exist"),
+    ("a witness test not defined", _render(_with(
+        "L-1", witness="tests/test_capability_ledger.py::CapabilityLedger::"
+                       "test_nothing_by_this_name")), "is not defined"),
+    ("a witness class not defined", _render(_with(
+        "L-1", witness="tests/test_capability_ledger.py::NoSuchClass::"
+                       "test_the_LEDGER_tells_the_truth")),
+     "class `NoSuchClass`"),
+    ("a mechanism module that does not import", _render(_with(
+        "AC-1", mechanism="packages.spine.no_such::beat")), "does not import"),
+    ("a mechanism symbol that does not exist", _render(_with(
+        "AC-1", mechanism="packages.spine.worker::no_such_symbol")),
+     "does not import"),
+    ("a route the app does not serve", _render(_with(
+        "L-1", mechanism="route:DELETE /api/reports")), "served routes"),
+    ("an organ the beat does not run", _render(_with(
+        "L-1", mechanism="organ:telepathy")), "not run by"),
+    ("a migration that is not there", _render(_with(
+        "L-1", mechanism="migration:9999_never.sql")), "not in db/migrations"),
+    ("a floor value with no record", _render(_with(
+        "AC-1", floor="AC-1: 30 runs measured 2026-09-25 box=pinned "
+                      "record=evidence/floors/none.md")), "no dated record"),
+    ("a floor record outside evidence/floors", _render(_with(
+        "AC-1", floor="AC-1: 30 runs measured 2026-09-25 box=pinned "
+                      "record=exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "no dated record"),
+    ("an ac row whose floor is n/a", _render(_with("AC-1", floor="n/a")),
+     "never `n/a`"),
+    ("GREEN with no witness", _render(_with("L-1", witness="")),
+     "GREEN with no witness"),
+    ("GREEN with no evidence", _render(_with("L-1", evidence="")),
+     "GREEN with no evidence"),
+    ("an evidence path that does not exist", _render(_with(
+        "L-1", evidence="evidence/doors/no-such-door.md")),
+     "not a path in this tree"),
+    ("GREEN with an unmeasured floor", _render(_with(
+        "L-1", floor="UNMEASURED")), "UNMEASURED floor"),
+    ("an unsettled row that is not AMBER", _render(_with(
+        "I-1", state="RED")), "AMBER, never"),
+    ("an integration that claims qualified over a seam", _render(_with(
+        "I-1", capability="[qualified] SMS out")), "while the code says"),
+    ("an integration tag the code never says", _render(_with(
+        "I-1", capability="[simulator] SMS out")), "not a word"),
+    ("a state outside the vocabulary", _render(_with("SC-1", state="DONE")),
+     "outside the vocabulary"),
+    ("a scope row naming Phase 1", _render(_with(
+        "SC-1", state="SCOPE-PHASE-1")), "Phase 2..5"),
+    ("a scope row naming Phase 6", _render(_with(
+        "SC-1", state="SCOPE-PHASE-6")), "Phase 2..5"),
+    ("a supersession pointing nowhere", _render(_with(
+        "R-1", state="SUPERSEDED→R-404")), "points at no other row"),
+    ("a counts block typed by hand", _render(_ROWS, counts="rows: 5"),
+     "differs from the table"),
+    ("an AC with no row", _render([r for r in _ROWS if r[0] != "AC-1"]),
+     "has no row"),
+]
+
+
+class CapabilityLedger(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tree = Tree()
+
+    def test_the_SELF_CHECK_the_honest_fixture_is_clean(self):
+        self.assertEqual(check(_render(_ROWS), self.tree, {"AC-1"}), [])
+
+    def test_the_SELF_CHECK_every_planted_lie_is_refused_by_name(self):
+        for lie, text, fragment in LIES:
+            with self.subTest(lie=lie):
+                refusals = check(text, self.tree, {"AC-1"})
+                self.assertTrue(any(fragment in r for r in refusals),
+                                f"{lie}: not refused — got {refusals}")
+
+    def test_the_LEDGER_tells_the_truth(self):
+        self.assertTrue(LEDGER.is_file(), f"{LEDGER} does not exist")
+        refusals = check(LEDGER.read_text(encoding="utf-8"), self.tree)
+        self.assertEqual(refusals, [], "the capability ledger lies:\n  "
+                         + "\n  ".join(refusals))
+
+
+if __name__ == "__main__":
+    # The Counts block, regenerated from the table: paste it under
+    # `## Counts` after any row change.
+    rows, problems = parse(LEDGER.read_text(encoding="utf-8"))
+    print("\n".join(problems) if problems else counts_block(rows))
