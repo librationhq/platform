@@ -1260,10 +1260,13 @@ def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
     condition: it read neither the harmed person's reach nor a second
     correction sealed in the same stretch.** A card is listed here now only
     when `notify/correction.py::correction_holds` — the ONE read the card's
-    own `GET /cards/{id}/holds` also shows — finds nothing holding it: every
-    harm correction sealed since the latest reopen confessed and ended, and
-    every harmed person of every confession that ended reached, or their
-    last inch resolved by a named human. A card held there is not at the
+    own `GET /cards/{id}/holds` also shows — finds nothing holding it:
+    ~~every harm correction sealed since the latest reopen~~ **every harm
+    correction on the card, sealed or still staged, before the reopen or
+    after it (door 4525 B3, A6),** confessed and ended, at least one
+    confession ended since the latest reopen, and every harmed person of
+    every confession that ended since it reached, or their last inch
+    resolved by a named human. A card held there is not at the
     gate and is not in this organ's `held`; its reason is on its own read.
 
     ponytail: read before the engine's lock. It is monotone while the card
