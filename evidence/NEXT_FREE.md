@@ -159,6 +159,11 @@ driver; this one now has both.
 
 **Correction, 2026-09-24 20:36 IST (records door 4515, A7):** worker id **4507** (investigator: the test inventory) was spent at 18:57 IST and never recorded here; the sequence 4507 → 4508 is complete.
 
+**Spent 2026-09-24 22:11 IST by the same session, appended:** **4523** (maker: U11i — the reterminalize performer as the engine's fifth mover; base 64b004d7). **Next free id for a new agent here: 4524.**
+
+**Correction of the order, 22:27 IST:** the 4523 entry above reached main through the L6 landing branch (the hand's `cd` slip); the entries that follow (4522, 4524) were written before and after it on the evidence branch and are appended here late.
+
 **Spent 2026-09-24 21:15 IST by the same session, appended:** **4522** (door: R-1 the engine unit, 64b004d7, base b53a775a). **Next free id for a new agent here: 4523.**
 
 **Spent 2026-09-24 22:18 IST by the same session, appended:** **4524** (ruling 99 fan-out, wave 2 — G7 oracle + tooling dispositions). **Next free id for a new agent here: 4525.**
+
