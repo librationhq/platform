@@ -62,6 +62,8 @@ PW = "meridian-sandbox"
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 

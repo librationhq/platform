@@ -156,9 +156,20 @@ def _seal(cur, tenant_id, card_id, literal, payload):
 
 
 def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
-          detail=None, provider_ref=None):
+          detail=None, provider_ref=None, wire=None, channel=None):
     """One honest state move + its seal, in ONE transaction; refuses when
     the row is not where the caller believed (the CAS discipline).
+
+    **THE SEAL SAYS WHICH WIRE ANSWERED (N2b; ruling 71; door 4448 A1).**
+    `_drive_queued` passes `wire` + `channel` on its three moves OUT OF
+    `sending` — accept, refusal, ambiguity: the wire's own answer — and
+    they ride the PAYLOAD, so an export read alone says "a fake took it"
+    where it used to read exactly like a provider's accept. Never
+    `_actor`: the fold quarantines any `_actor` that is not exactly
+    `{type, ref}` (`store/fold.py`). No migration: `delivery.state_changed`
+    carries no ruled payload band (0002's literal row, note NULL).
+    `mark_ambiguous`'s sweep passes neither — it holds no seam, and its
+    move is the sweeper's inference, not a wire's answer.
 
     **THE FREEZE RIDES THE SENDING MOVE ITSELF (the D1 door's F2):** the
     kill switch fences AUTHORIZATION at the outbox — but the worker
@@ -226,7 +237,8 @@ def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
                     "whatever that was")
             _seal(cur, tenant_id, card_id, "delivery.state_changed",
                   {"delivery_id": str(delivery_id), "from": expect,
-                   "to": to, "detail": detail})
+                   "to": to, "detail": detail,
+                   **({"wire": wire, "channel": channel} if wire else {})})
 
 
 def _consent_why(cur, *, tenant_id, legs, urgency, safety_adjacent,
@@ -800,7 +812,27 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     class is consulted, an emergency's included: a revocation is the
     member's own act, and no urgency puts them back (0054). It is
     counted in `withheld`, and `restore_reach.py::_OBLIGATION_ENDED`
-    keeps the last-inch queue from chasing them."""
+    keeps the last-inch queue from chasing them.
+
+    **EVERY SEAM SAYS WHICH WIRE IT IS, OR NOTHING MOVES (N2b; ruling
+    71).** Each seam on this pass must declare `wire` — `"fake"` for a
+    fake, the provider's own name for a real one — because `_move` seals
+    it on every answer out of `sending`. A seam that declares none (or
+    an empty one) is REFUSED here, before any row moves on ANY channel,
+    the way `_ACCEPT_STATE` refuses an unknown channel: loudly, never a
+    default of "unknown". Checked up front because a lazy read at the
+    answer would come after the bytes left — a sent message whose row
+    is stranded `sending`."""
+    wires = {ch: getattr(seam, "wire", None)
+             for ch, seam in adapters.items() if seam is not None}
+    bare = sorted(ch for ch, w in wires.items()
+                  if not (isinstance(w, str) and w))
+    if bare:
+        raise ValueError(
+            f"the {'/'.join(bare)} seam declares no `wire`: the export must "
+            "say which wire answered each send (ruling 71 — a fake's "
+            "states disclosed as a fake's), and a guessed wire would be "
+            "that undisclosed answer; refusing before any row moves")
     with conn.cursor() as cur:
         cur.execute(
             "SELECT a.artifact, a.rendering_hash, n.urgency, "
@@ -936,6 +968,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             counts["withheld"] += 1
             continue
         body = f"{rendered}\n{base}/n/{page_token}"
+        said = {"wire": wires[channel], "channel": channel}
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending")
         try:
@@ -949,12 +982,12 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             counts["failed"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending", to="failed",
-                  detail=str(exc))
+                  detail=str(exc), **said)
         except SendAmbiguous as exc:
             counts["ambiguous"] += 1
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
-                  to="outcome_ambiguous", detail=str(exc))
+                  to="outcome_ambiguous", detail=str(exc), **said)
         else:
             counts["accepted"] += 1
             # THE ACCEPT LANDS ON ITS OWN CHANNEL'S RUNG (§5.6a, via
@@ -963,7 +996,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             # prove different amounts with the same API call.
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
-                  to=_ACCEPT_STATE[channel], provider_ref=ref)
+                  to=_ACCEPT_STATE[channel], provider_ref=ref, **said)
     return counts
 
 

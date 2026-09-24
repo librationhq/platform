@@ -65,6 +65,8 @@ APPROVER = "dean-rivera"
 
 
 class Adapter:
+    wire = "fake"
+
     def __init__(self):
         self.sent = []
 
@@ -76,6 +78,8 @@ class Adapter:
 class EmailAdapter:
     """The ESP seam — its accept lands at §5.6a's `dispatched` rung, which
     is the whole reason the email witnesses below exist."""
+
+    wire = "fake"
 
     def __init__(self):
         self.sent = []
@@ -311,7 +315,8 @@ class NoticePage(unittest.TestCase):
         # proof about this page. The "fix" scoped it by ANDing the
         # notice_id into the payload match, which made it unfailable by
         # construction: `_seal` builds `delivery.state_changed` payloads as
-        # {delivery_id, from, to, detail, _actor} and never puts a
+        # {delivery_id, from, to, detail, _actor} (+ `wire` and `channel`
+        # on a move out of `sending`, since N2b) and never puts a
         # notice_id in one, so the two ILIKEs could not both match and the
         # count was 0 forever. Too broad became too narrow. The scope that
         # actually intersects the seal shape is the `card_id` COLUMN
