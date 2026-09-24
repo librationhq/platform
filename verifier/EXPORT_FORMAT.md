@@ -266,3 +266,70 @@ at COVERAGE, and a tampered byte in any proof-covered field fails at the
 layer that guards it. The transport identifiers named above (`event_id` and
 the `card_merkle` key columns) are the exception, and this spec says so
 rather than implying a coverage the format does not have.
+
+## Added 2026-09-24 — the order of the arrays, `checkpoint_id`, and a card anchored by ANY checkpoint over its root
+
+Appended, not rewritten (door 4470 §7 and A2): every section above stands
+as measured on its own date; this one says where it now reads differently.
+
+**The producer writes one order.** Libration's exporter writes each array
+in a single stable order, so the same record yields the same bytes — and
+the same SHA-256 — however the database happens to lay its rows out:
+
+- `events[]` by `seq` (as before);
+- `card_merkle[]` by `card_id`, then `event_id`;
+- `checkpoints[]` by the time Libration's store recorded each checkpoint,
+  then `checkpoint_id`. That recording time is Libration's own clock and
+  does not travel in the file; the time a reader should believe is the
+  token's genTime, below.
+
+Before this, `card_merkle[]` and `checkpoints[]` came out in the database's
+storage order, and reorganizing that storage (`CLUSTER`) with no row
+changed changed the file's SHA-256. The order is the producer's promise,
+not a rule the verifier checks: the verifier sorts `events[]` by `seq`
+itself, and no verdict depends on the order of the other two arrays.
+
+**`checkpoint_id`** — each checkpoint now carries its identity in
+Libration's store:
+
+| field           | type              | meaning                                  |
+|-----------------|-------------------|------------------------------------------|
+| `checkpoint_id` | string (optional) | the checkpoint's name — a transport identifier, like `event_id`; no digest covers it |
+
+A bundle without it still verifies; the verifier then names a checkpoint by
+its position in the array (`#0`, `#1`, …).
+
+**A card is anchored if ANY checkpoint over its root verifies.** A card's
+root can be carried by more than one checkpoint — a card re-anchored with no
+new event, or a row added by anyone able to write to the store. The MERKLE
+(root) and TIMESTAMP rules above now read, per card: among the checkpoints
+whose `root_hash` equals the card's recomputed root, at least one must
+verify over its own digest against your CA bundle. Before this, both
+verifiers read only the LAST checkpoint in the array for each root — so the
+same bundle with its array reversed could turn an intact card RED, one stray
+row over a card's root turned that card RED in every export of its campus,
+and a tampered checkpoint that was not the last was never read.
+
+Every checkpoint over a card's root is now verified, and the verdict's
+first line (`GREEN: …` or `RED [layer]: …`, its shape unchanged) is
+followed by:
+
+- `anchored: card <card_id> at <genTime> (checkpoint <checkpoint_id>)` —
+  one per anchored card. `<genTime>` is ISO 8601 UTC: the time the
+  authority signed, read from a token that verified (openssl's
+  `ts -reply -text`, its `Time stamp:` line). Where several tokens over the
+  root verify, it is the EARLIEST, and the checkpoint named carries it. It
+  answers "no later than when did this card's record exist in this form".
+- `unverified: checkpoint <checkpoint_id> [<layer>] over card <card_id>'s
+  root` — one per checkpoint over a card's root that did not verify, with
+  the layer it failed. Beside `GREEN:` it means the card rests on another
+  checkpoint and this one is stray or tampered; it is reported, never
+  dropped.
+
+A RED verdict carries the lines gathered up to the card that failed; a card
+none of whose checkpoints verifies is RED at TIMESTAMP, exactly as before.
+Unchanged: a checkpoint whose root is no card's root is parsed and never
+verified; and a checkpoint whose token does not decode, or whose seq range
+is missing, null or out of range, still makes the whole bundle UNUSABLE at
+parse (the `checkpoints[]` section above) — including one over no card's
+root.

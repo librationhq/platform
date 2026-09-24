@@ -13,7 +13,9 @@ none — these tampers are its proof.
 **ISOLATED TENANT** + a LOCAL test-TSA CA (the fixture) the caller trusts
 out of band, and a SECOND, untrusted CA (the forger's). **NOT DONE HERE:**
 the on-disk export FORMAT (step 5). The production TSA + which CA a skeptic
-pins are founder/config choices (step 3).
+pins are founder/config choices (step 3). (P-1's witnesses, 2026-09-24, are
+the exception and say so: they drive `export_card` → a FILE → `read_export`,
+because the order and the checkpoint ids they test are the producer's.)
 """
 import base64
 import copy
@@ -21,10 +23,12 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -35,7 +39,11 @@ import psycopg  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
-from packages.spine.store.anchor import checkpoint_card, local_tsa_signer  # noqa: E402
+from packages.spine.store.anchor import (  # noqa: E402
+    checkpoint_card, checkpoint_digest, local_tsa_signer, make_query,
+    verify_token)
+from packages.spine.proof.export import (  # noqa: E402
+    export_card, read_export, write_export)
 from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -43,6 +51,10 @@ TENANT = "00000000-0000-4000-8000-0000000000c4"
 RELEASE = "proof-verify-graph/v1"
 NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
+#: THE ISOLATED SECOND CAMPUS (P-1). Its witnesses anchor a card MORE THAN
+#: ONCE, so they live apart from TENANT, whose own witnesses tamper
+#: `checkpoints[0]` and need it to stay its card's only anchor.
+ANY_TENANT = "00000000-0000-4000-8000-0000000004c4"
 
 
 def _generate_local_tsa(d):
@@ -112,12 +124,17 @@ class ProofVerify(unittest.TestCase):
             check=True, capture_output=True, cwd=cls.other_dir, timeout=30)
         with open(os.path.join(cls.other_dir, "o.crt"), "rb") as f:
             cls.other_ca = f.read()
+        # A SECOND, WORKING AUTHORITY (P-1) — its tokens are valid, under
+        # ITS OWN CA; the caller pins the first one's.
+        cls.foreign_dir = tempfile.mkdtemp(prefix="libration-foreign-tsa-")
+        _generate_local_tsa(cls.foreign_dir)
 
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
         shutil.rmtree(cls.tsa_dir, ignore_errors=True)
         shutil.rmtree(cls.other_dir, ignore_errors=True)
+        shutil.rmtree(cls.foreign_dir, ignore_errors=True)
 
     def _walk(self):
         with self.conn.cursor() as cur:
@@ -521,6 +538,179 @@ class ProofVerify(unittest.TestCase):
         e["checkpoints"] = []
         self.assertFalse(verify_export(e, trusted_ca_pem=ca).ok,
                          "an export anchoring nothing verified green")
+
+    # ── P-1 (door 4470 §7 + A2): a card is anchored if ANY checkpoint over
+    #    its root verifies; every one that does not is NAMED; the earliest
+    #    verifying genTime is the "when". Driven through export_card → a
+    #    FILE → read_export, on the isolated ANY_TENANT. ──
+    def _any_conn(self):
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s,'proof-verify-any','Proof Verify Any "
+                "College',true) ON CONFLICT DO NOTHING", (ANY_TENANT,))
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (ANY_TENANT,))
+        return conn
+
+    def _anchored_card(self, conn, *signers):
+        """A fresh card with one sealed human act, anchored once per
+        signer IN ORDER; returns (card, [checkpoint_id, ...])."""
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (ANY_TENANT,))
+            card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, "
+                "literal, payload) VALUES (%s,%s,'notice.approved',%s)",
+                (ANY_TENANT, card, json.dumps(
+                    {"notice_id": "n-any", "_actor": {"type": "human",
+                                                      "ref": APPROVER}})))
+        folded = fold_staging(conn, tenant_id=ANY_TENANT)
+        self.assertEqual(folded["sealed"], 1, folded)
+        return card, [checkpoint_card(conn, tenant_id=ANY_TENANT,
+                                      card_id=card, sign=s) for s in signers]
+
+    def _exported(self, conn, card):
+        d = tempfile.mkdtemp(prefix="libration-verify-any-")
+        self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, "proof.json")
+        write_export(path, export_card(conn, tenant_id=ANY_TENANT,
+                                       card_id=card))
+        return read_export(path)
+
+    @staticmethod
+    def _both_orders(export):
+        rev = copy.deepcopy(export)
+        rev["checkpoints"].reverse()
+        return (("as exported", export), ("reversed", rev))
+
+    def test_ANY_checkpoint_over_the_root_anchors_it_in_EITHER_order(self):
+        """Two checkpoints over one root: a VALID token from ANOTHER
+        authority first, then the PINNED authority's. RED-first (door 4470,
+        measured): the last-wins verifier read the reversed list RED at
+        `timestamp` — the order of a list decided whether an intact card
+        was proven. Both orders are driven; the foreign one is NAMED."""
+        conn = self._any_conn()
+        card, (foreign, pinned) = self._anchored_card(
+            conn, local_tsa_signer(self.foreign_dir),
+            local_tsa_signer(self.tsa_dir))
+        export = self._exported(conn, card)
+        mine = [c for c in export["checkpoints"]
+                if c["checkpoint_id"] in (foreign, pinned)]
+        self.assertEqual([c["checkpoint_id"] for c in mine],
+                         [foreign, pinned], "the store did not order the "
+                         "FOREIGN checkpoint first — the orders named here "
+                         "would not be the ones driven")
+        f = mine[0]
+        self.assertTrue(
+            verify_token(base64.b64decode(f["tsa1_ref"]),
+                         checkpoint_digest(f["root_hash"], f["seq_from"],
+                                           f["seq_to"]),
+                         os.path.join(self.foreign_dir, "ca.crt")),
+            "the foreign token does not verify under its OWN authority — "
+            "this would witness garbage, not a second authority")
+        verdicts = [(order, verify_export(e, trusted_ca_pem=self.trusted_ca))
+                    for order, e in self._both_orders(export)]
+        for order, r in verdicts:  # BOTH orders green first, then the names
+            self.assertTrue(r.ok, f"{order}: a card the PINNED authority "
+                            "anchored went RED because another authority's "
+                            f"checkpoint shares its root ({r.failed_layer}/"
+                            f"{r.detail})")
+        for order, r in verdicts:
+            self.assertRegex(r.detail, rf"(?m)^anchored: card {card} at \S+ "
+                             rf"\(checkpoint {pinned}\)$")
+            self.assertIn(f"unverified: checkpoint {foreign} [timestamp] "
+                          f"over card {card}'s root", r.detail)
+
+    def test_a_GARBAGE_checkpoint_over_a_cards_root_is_NAMED_and_it_stays_GREEN(
+            self):
+        """What anyone who can INSERT can add: this card's CURRENT root and
+        range under a token that is no token — base64 of junk, and NULL.
+        RED-first (door 4470): the last-wins verifier chose the garbage
+        (inserted last, so exported last) and held the card at `timestamp`
+        — for every export of the tenant. Now the card rests on its real
+        anchor and each garbage row is named, never silently dropped."""
+        conn = self._any_conn()
+        card, (real,) = self._anchored_card(conn,
+                                            local_tsa_signer(self.tsa_dir))
+        garbage = []
+        with conn.cursor() as cur:
+            for junk in (base64.b64encode(b"not a timestamp token").decode(),
+                         None):
+                cur.execute(
+                    "INSERT INTO spine.checkpoints (tenant_id, seq_from, "
+                    "seq_to, root_hash, tsa1_ref) SELECT tenant_id, seq_from, "
+                    "seq_to, root_hash, %s FROM spine.checkpoints WHERE "
+                    "tenant_id = %s AND checkpoint_id = %s "
+                    "RETURNING checkpoint_id", (junk, ANY_TENANT, real))
+                garbage.append(str(cur.fetchone()[0]))
+        export = self._exported(conn, card)
+        verdicts = [(order, verify_export(e, trusted_ca_pem=self.trusted_ca))
+                    for order, e in self._both_orders(export)]
+        for order, r in verdicts:  # BOTH orders green first, then the names
+            self.assertTrue(r.ok, f"{order}: one garbage row over a card's "
+                            f"root held it RED ({r.failed_layer}/{r.detail})")
+        for order, r in verdicts:
+            self.assertRegex(r.detail, rf"(?m)^anchored: card {card} at \S+ "
+                             rf"\(checkpoint {real}\)$")
+            for bad in garbage:
+                self.assertIn(f"unverified: checkpoint {bad} [timestamp] "
+                              f"over card {card}'s root", r.detail)
+
+    def test_the_EARLIEST_verifying_genTime_is_the_when_in_EITHER_order(self):
+        """Two VALID tokens over one root, a second apart. The "when" a
+        stranger reads is the EARLIEST verifying genTime, and it is the
+        FIRST token's: it lies inside the wall-clock window of the first
+        signing, whatever order the list arrives in."""
+        conn = self._any_conn()
+        signer = local_tsa_signer(self.tsa_dir)
+        opened = datetime.now(timezone.utc).replace(microsecond=0)
+        card, (first,) = self._anchored_card(conn, signer)
+        closed = datetime.now(timezone.utc)
+        time.sleep(1.1)  # the TSA stamps whole seconds; the second is LATER
+        second = checkpoint_card(conn, tenant_id=ANY_TENANT, card_id=card,
+                                 sign=signer)
+        export = self._exported(conn, card)
+        for order, e in self._both_orders(export):
+            r = verify_export(e, trusted_ca_pem=self.trusted_ca)
+            self.assertTrue(r.ok, f"{order}: {r.failed_layer}/{r.detail}")
+            m = re.search(rf"(?m)^anchored: card {card} at (\S+) "
+                          rf"\(checkpoint (\S+)\)$", r.detail)
+            self.assertIsNotNone(m, f"{order}: no 'when' for the card: "
+                                 f"{r.detail}")
+            self.assertEqual(m.group(2), first, f"{order}: the 'when' is not "
+                             "the EARLIEST verifying token's")
+            at = datetime.fromisoformat(m.group(1).replace("Z", "+00:00"))
+            self.assertTrue(opened <= at <= closed,
+                            f"{order}: genTime {at} is not the first token's "
+                            f"(signed between {opened} and {closed})")
+            self.assertNotIn(f"checkpoint {second} [", r.detail,
+                             "a token that verifies was named unverified")
+
+    def test_a_card_whose_ONLY_checkpoint_is_TAMPERED_is_RED_and_NAMED(self):
+        """The negative leg stays red: ANY-verifies must never mean
+        "anything goes". A valid token from the pinned authority over the
+        WRONG digest (the real attack; `test_third_party_verifier.py` says
+        why not a byte-flip) replaces the card's only anchor."""
+        conn = self._any_conn()
+        card, (only,) = self._anchored_card(conn,
+                                            local_tsa_signer(self.tsa_dir))
+        e = copy.deepcopy(self._exported(conn, card))
+        forged = local_tsa_signer(self.tsa_dir)(
+            make_query(hashlib.sha256(b"the forged history").digest()))
+        for c in e["checkpoints"]:
+            if c["checkpoint_id"] == only:
+                c["tsa1_ref"] = base64.b64encode(forged).decode()
+        r = verify_export(e, trusted_ca_pem=self.trusted_ca)
+        self.assertEqual(r.failed_layer, "timestamp",
+                         f"a card with no verifying anchor was not held at "
+                         f"timestamp ({r.failed_layer}/{r.detail})")
+        self.assertIn(f"card {card}", r.detail.splitlines()[0])
+        self.assertIn(f"unverified: checkpoint {only} [timestamp] over card "
+                      f"{card}'s root", r.detail)
 
     def test_a_FORGED_card_merkle_LEAF_is_caught(self):
         """**LAYER (c)'s LEAF HALF, which nothing witnessed.** `verify.py`

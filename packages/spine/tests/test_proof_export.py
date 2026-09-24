@@ -15,6 +15,7 @@ FULL genesis-rooted chain (the verifier proves genesis-rooting) — proving one
 card without leaking the whole chain needs a Merkle consistency proof that
 does not exist yet.
 """
+import hashlib
 import json
 import os
 import pathlib
@@ -43,6 +44,9 @@ TENANT = "00000000-0000-4000-8000-0000000000c5"
 RELEASE = "proof-export-graph/v1"
 NOW = datetime(2026, 8, 5, 4, 0, tzinfo=timezone.utc)
 APPROVER = "dean-rivera"
+#: A checkpoint id that sorts before any `gen_random_uuid()` — so a CLUSTER
+#: on the key moves the row carrying it AHEAD of one inserted before it.
+SORTS_FIRST = "00000000-0000-4000-8000-000000000c51"
 
 
 def _generate_local_tsa(d):
@@ -163,6 +167,67 @@ class ProofExport(unittest.TestCase):
         self.assertEqual(
             r.failed_layer, "chain",
             f"a tampered export FILE was not caught ({r.failed_layer}/{r.detail})")
+
+    def test_the_same_store_yields_the_same_BYTES_across_a_PHYSICAL_REORDER(
+            self):
+        """**P-1 (door 4470 §7): the export is ordered.** `export_sha256`
+        (the hash of the bytes `write_export` writes, which the terminal
+        organ seals into `card.proof_finalized`) must be a fact about the
+        RECORD. Measured by the door before this: `card_merkle` and
+        `checkpoints` were read with no ORDER BY, so the bytes were heap
+        order, and a `CLUSTER` — no row changed — moved them.
+
+        THE ISOLATION: a second checkpoint over the SAME root, inserted
+        AFTER the first under an id that sorts FIRST, so `CLUSTER … USING
+        checkpoints_pkey` provably inverts the two in the heap (asserted
+        from `ctid`, or this would measure nothing). Two consecutive exports
+        are byte-identical; after the reorder the sha256 is unchanged.
+        RED-first: with `ORDER BY issued_at, checkpoint_id` dropped the
+        post-CLUSTER sha256 differs. (`card_merkle` is clustered too, but
+        its ids are random, so its move is not asserted.)"""
+        card = self._walk()
+        fold_staging(self.conn, tenant_id=TENANT)
+        first = checkpoint_card(self.conn, tenant_id=TENANT, card_id=card,
+                                sign=local_tsa_signer(self.tsa_dir))
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.checkpoints (checkpoint_id, tenant_id, "
+                "seq_from, seq_to, root_hash, tsa1_ref) SELECT %s, tenant_id, "
+                "seq_from, seq_to, root_hash, tsa1_ref FROM spine.checkpoints "
+                "WHERE tenant_id = %s AND checkpoint_id = %s",
+                (SORTS_FIRST, TENANT, first))
+        d = tempfile.mkdtemp(prefix="libration-export-order-")
+        self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, "proof.json")
+
+        def exported():
+            write_export(path, export_card(self.conn, tenant_id=TENANT,
+                                           card_id=card))
+            with open(path, "rb") as f:
+                return f.read()
+
+        def heap():
+            with self.conn.cursor() as cur:
+                cur.execute("SELECT checkpoint_id FROM spine.checkpoints "
+                            "WHERE tenant_id = %s ORDER BY ctid", (TENANT,))
+                return [str(k) for (k,) in cur.fetchall()]
+
+        once, twice = exported(), exported()
+        self.assertEqual(once, twice, "two consecutive exports of one store "
+                         "are not the same bytes")
+        sha = hashlib.sha256(once).hexdigest()
+        self.assertEqual(hashlib.sha256(twice).hexdigest(), sha)
+
+        before = heap()
+        with self.conn.cursor() as cur:
+            cur.execute("CLUSTER spine.checkpoints USING checkpoints_pkey")
+            cur.execute("CLUSTER spine.card_merkle USING card_merkle_pkey")
+        self.assertNotEqual(heap(), before, "the CLUSTER moved no checkpoint "
+                            "in the heap — this witness would measure nothing")
+        self.assertEqual(
+            hashlib.sha256(exported()).hexdigest(), sha,
+            "a physical reorder with no row changed moved the export's bytes "
+            "— export_sha256 is a fact about the heap, not the record")
 
 
 if __name__ == "__main__":
