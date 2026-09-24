@@ -364,7 +364,8 @@ JSON integer, or outside `[0, 2^64)` (JSON `true` and `false` still read as
 [<field>] <defect>`, and the next row is read. The line names the first
 defect in the order just given, with `<defect>` one of `not a JSON object`,
 `missing`, `null`, `not base64`, `not an integer`, `out of range`, and it
-omits `(checkpoint …)` when the row carries no id. The verdict is then the
+omits `(checkpoint …)` when the row carries no id, or a falsy one (`""`,
+`0`). The verdict is then the
 any-verifies rule above, over the rows the verifier could read. A malformed
 row whose `root_hash` reads and equals a card's root cannot anchor that
 card, and it is also named under it: `unverified: … [timestamp]`, or
@@ -373,5 +374,38 @@ checkpoint rows but not one readable is UNUSABLE (exit 2), on one line that
 names every row. A bundle with no rows at all is RED at MERKLE, as before.
 `seq_from` and `seq_to` are no longer coerced with `int()`: a numeric string
 or a float is now a malformed row, where `int()` used to read it (a float
-truncated). Before this change, any one malformed row made the whole bundle
-UNUSABLE, whether or not it lay over a card's root.
+truncated). Before this change a malformed row made the whole bundle
+UNUSABLE, whether or not it lay over a card's root — with two exceptions: a
+row whose `root_hash` was null was skipped silently (it lay over no card's
+root and was never named), and a numeric-string or float seq was coerced by
+`int()` and read. So a bundle whose every row has a null `root_hash`, RED at
+MERKLE (exit 1) before, is now UNUSABLE (exit 2); both refuse it.
+
+**2026-09-24, P-2c (door 4501 A1) — the imprint's algorithm, on BOTH
+paths.** `openssl ts -verify -digest` — the TIMESTAMP section's first path —
+compares the messageImprint's BYTES with the digest, never its hash
+algorithm: a stamp over the same 32 bytes labelled sha3-256 or sha512-256
+verified there while the composed path refused it. Both paths now read the
+verified token's own `Hash Algorithm:` line — the one right before the first
+`Message data:` in openssl's `ts -reply -token_out -text` rendering of the
+token — and a token whose algorithm is not `sha256` does not verify: its
+checkpoint anchors nothing (`unverified: … [timestamp]`; `--explain` says
+`imprint algorithm not sha256`). A token refused
+for its own imprint — its algorithm, or bytes that do not equal the digest —
+is refused whatever other `--ca` bundle is tried: "any one of the supplied
+bundles" holds for genuine tokens only. A re-implementation must match: a
+token under any algorithm but sha256 is RED, on whichever path reads it.
+
+**2026-09-24, P-2c (door 4504 A2) — a `checkpoint_id` is printed only when it
+is printable one-line text.** No digest covers `checkpoint_id`, and the
+verifier printed it raw: an id carrying a newline drew verdict lines of its
+own, a forged `anchored:` line among them. An id whose text, as printed (a
+JSON number prints as its digits), holds any character Unicode classes as
+Other or Separator — a newline, a carriage return, a line or paragraph
+separator, a control or format character; the ASCII space alone passes
+(Python's `str.isprintable()`) — now makes its row malformed, `[checkpoint_id]
+not printable`, asked after the four fields above. Such an id is never
+printed, whichever defect its row is named for: the row is `row #<position>`
+in its `malformed:` line and `#<position>` in an `unverified:` line. And the
+UNUSABLE line names the first three malformed rows, then `and <n> more`, so
+it stays one line however many rows the bundle carries.

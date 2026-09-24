@@ -73,6 +73,16 @@ on the root), while the CLI refused the whole bundle on any of them. Only a
 bundle whose rows are all malformed fails, at `unusable` — the CLI's exit 2.
 A token is now decoded strictly and a seq must be an integer, as the CLI.
 
+**THE ALGORITHM, AND THE NAME (P-2c, doors 4501 A1 and 4504 A2,
+2026-09-24).** `openssl ts -verify -digest` compares the imprint's BYTES,
+never its algorithm — a sha3-256 or sha512-256 stamp over the digest
+verified — so after its `Verification: OK` the verified token's own `Hash
+Algorithm:` line is read and must be sha256, as the CLI reads it. And a
+`checkpoint_id` is printed only when it is printable one-line text: a
+newline in it drew verdict lines of its own. Such a row is malformed,
+`[checkpoint_id] not printable`, named by position; the `unusable` detail
+names the first three malformed rows and counts the rest (one line).
+
 **THE EXPORT** is a plain dict:
   {
     "events": [ {tenant_id:str, seq:int, card_id:str|None, literal:str,
@@ -104,12 +114,15 @@ _TIMEOUT = 30
 @dataclass(frozen=True)
 class VerifyResult:
     """`ok` iff every layer passed AND every event is covered by a
-    verified anchor. On failure, `failed_layer`
-    (`canonical`/`chain`/`merkle`/`timestamp`/`coverage`) names the FIRST
-    guarantee that broke; `detail` says where. After `detail`'s first line
-    (P-1): one `anchored: card C at GENTIME (checkpoint K)` line per anchored
-    card and one `unverified: checkpoint K [layer] over card C's root` line
-    per checkpoint over a card's root that did not verify."""
+    verified anchor. On failure, `failed_layer` names the FIRST guarantee
+    that broke — `canonical`, `chain`, `truncation` (the pinned head not
+    reached), `merkle`, `timestamp` or `coverage` — or is `unusable` when
+    not one checkpoint row can be read (P-1b); `detail` says where. After
+    `detail`'s first line (P-1): one `malformed: checkpoint row #I …` line
+    per checkpoint row that cannot be read (P-1b), one `anchored: card C at
+    GENTIME (checkpoint K)` line per anchored card and one `unverified:
+    checkpoint K [layer] over card C's root` line per checkpoint over a
+    card's root that did not verify."""
     ok: bool
     # canonical/chain/truncation/merkle/timestamp/coverage, or `unusable`
     # when not one checkpoint row can be read (P-1b)
@@ -164,7 +177,8 @@ def _defect(cp) -> str | None:
     The stranger's CLI's `row_defect` asks the same questions, in the same
     order, in the same words (P-1b); here the root arrives as `read_export`
     left it — bytes when it decoded, as it came when it did not. A `[row]` or
-    `[root_hash]` defect leaves no root, so that row lies over no card's."""
+    `[root_hash]` defect leaves no root, so that row lies over no card's.
+    The id is asked LAST (P-2c), and is never printed unless printable."""
     if not isinstance(cp, dict):
         return "[row] not a JSON object"
     for k in ("root_hash", "tsa1_ref", "seq_from", "seq_to"):
@@ -182,10 +196,25 @@ def _defect(cp) -> str | None:
             return f"[{k}] not an integer"
         elif k.startswith("seq") and not 0 <= v < 2**64:
             return f"[{k}] out of range"
+    if cp.get("checkpoint_id") is not None and _printable(
+            cp["checkpoint_id"]) is None:
+        return "[checkpoint_id] not printable"
     return None
 
 
-def _verify_rfc3161(token_der: bytes, digest: bytes, ca_pem: bytes) -> bool:
+def _printable(k):
+    """`k` as the verdict may print it — None when it is not printable
+    one-line text (a newline in it would draw a line of its own)."""
+    return k if k is not None and str(k).isprintable() else None
+
+
+def _token_refusal(token_der: bytes, digest: bytes,
+                   ca_pem: bytes) -> str | None:
+    """Why the token does NOT verify over `digest` against the pinned CA —
+    `ts-verify failed`, or `imprint algorithm not sha256` — or None when it
+    does. `-digest` compares the imprint's bytes, never its algorithm, so
+    the VERIFIED token's own `Hash Algorithm:` line — the line right before
+    its first `Message data:`, the CLI's read — must say sha256 (P-2c)."""
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         cp = os.path.join(d, "ca.crt")
@@ -197,7 +226,16 @@ def _verify_rfc3161(token_der: bytes, digest: bytes, ca_pem: bytes) -> bool:
             ["openssl", "ts", "-verify", "-digest", digest.hex(),
              "-in", tp, "-CAfile", cp],
             capture_output=True, timeout=_TIMEOUT)
-    return r.returncode == 0 and b"Verification: OK" in (r.stdout + r.stderr)
+        if (r.returncode != 0
+                or b"Verification: OK" not in r.stdout + r.stderr):
+            return "ts-verify failed"
+        text = subprocess.run(
+            ["openssl", "ts", "-reply", "-in", tp, "-token_out", "-text"],
+            capture_output=True, text=True, timeout=_TIMEOUT).stdout
+    if not text.partition("\nMessage data:\n")[0].endswith(
+            "\nHash Algorithm: sha256"):
+        return "imprint algorithm not sha256"
+    return None
 
 
 def _gen_time(token_der: bytes) -> datetime | None:
@@ -244,23 +282,26 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     pin the verdict still passes but its `detail` says the head is
     unpinned, because a self-contained bundle cannot prove its own head."""
     events = sorted(export["events"], key=lambda e: e["seq"])
-    # every checkpoint ROW read on its own (P-1b): (position, row, defect)
-    # for each one whose root reads; the malformed ones named
+    # every checkpoint ROW read on its own (P-1b): (name, row, defect) for
+    # each one whose root reads; the malformed ones named
     rows, malformed = [], []
     for i, cp in enumerate(export["checkpoints"]):
         defect = _defect(cp)
+        # its id only when printable one-line text (P-2c)
+        k = (_printable(cp.get("checkpoint_id")) if isinstance(cp, dict)
+             else None)
         if defect:
-            k = cp.get("checkpoint_id") if isinstance(cp, dict) else None
             malformed.append(f"row #{i}" + (f" (checkpoint {k})" if k else "")
                              + f" {defect}")
             if defect.startswith(("[row]", "[root_hash]")):
                 continue
-        rows.append((i, cp, defect))
+        rows.append((str(k or f"#{i}"), cp, defect))
     if malformed and len(malformed) == len(export["checkpoints"]):
-        # ponytail: names every row, as the CLI's one line does; cap both
-        # together if a bundle ever carries thousands of malformed rows
+        # one line, as the CLI's: the first three rows named, the rest counted
         return _fail("unusable", "no checkpoint row can be read — "
-                     + "; ".join(malformed))
+                     + "; ".join(malformed[:3])
+                     + (f"; and {len(malformed) - 3} more"
+                        if len(malformed) > 3 else ""))
     if not events:
         return _fail("chain", "the export carries no events")
 
@@ -336,10 +377,10 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                     "sha256(0x00 ‖ row_hash)"))
         root = _merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position
-        # when the bundle carries none) — so no line depends on list order
-        over = sorted(((str(cp.get("checkpoint_id") or f"#{i}"), cp, defect)
-                       for i, cp, defect in rows
-                       if cp["root_hash"] == root), key=lambda o: o[0])
+        # when the bundle carries none, or none printable) — so no line
+        # depends on list order
+        over = sorted((o for o in rows if o[1]["root_hash"] == root),
+                      key=lambda o: o[0])
         if not over:
             return _fail("merkle", said(
                 f"card {card_id}: no checkpoint whose root_hash is this "
@@ -356,7 +397,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                 continue
             token = base64.b64decode(cp["tsa1_ref"])
             digest = _checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
-            if _verify_rfc3161(token, digest, trusted_ca_pem):
+            if _token_refusal(token, digest, trusted_ca_pem) is None:
                 anchored.append((_gen_time(token), name))
             else:
                 failed.append((name, "timestamp"))
