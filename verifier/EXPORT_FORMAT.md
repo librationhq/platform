@@ -316,10 +316,13 @@ followed by:
 
 - `anchored: card <card_id> at <genTime> (checkpoint <checkpoint_id>)` —
   one per anchored card. `<genTime>` is ISO 8601 UTC: the time the
-  authority signed, read from a token that verified (openssl's
-  `ts -reply -text`, its `Time stamp:` line). Where several tokens over the
-  root verify, it is the EARLIEST, and the checkpoint named carries it. It
-  answers "no later than when did this card's record exist in this form".
+  authority signed, read ONLY from the signed TimeStampToken of a response
+  that verified (openssl's `ts -reply -token_out -text`, which prints that
+  token's TSTInfo alone; its `Time stamp:` line) — never from the
+  response's status text, which the authority does not sign. Where several
+  tokens over the root verify, it is the EARLIEST, and the checkpoint named
+  carries it. It answers "no later than when did this card's record exist
+  in this form".
 - `unverified: checkpoint <checkpoint_id> [<layer>] over card <card_id>'s
   root` — one per checkpoint over a card's root that did not verify, with
   the layer it failed. Beside `GREEN:` it means the card rests on another
@@ -333,3 +336,14 @@ verified; and a checkpoint whose token does not decode, or whose seq range
 is missing, null or out of range, still makes the whole bundle UNUSABLE at
 parse (the `checkpoints[]` section above) — including one over no card's
 root.
+
+**Where the verifier reads a token (door 4483, the same day).** Both values
+the verifier takes from a token — the genTime above, and the messageImprint
+the ESS fallback compares (the TIMESTAMP section's composed proof) — come
+from the TimeStampToken alone. A response's status (its PKIStatusInfo, with
+a free-text statusString) sits outside the authority's signature. The
+reference verifier's first reading of both came from the whole response's
+rendering, where text planted in that status stood in for the signed value:
+a planted `Time stamp:` line was reported as the card's time, and a planted
+imprint passed the ESS fallback for a digest the token never signed. It
+reads the token's own rendering now.

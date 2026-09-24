@@ -26,7 +26,9 @@ the order a forger would have to beat them:
                   `cms -verify -purpose timestampsign` (signature+chain)
                   plus the root digest's presence, byte for byte, in the
                   token's rendered messageImprint (for sha256 tokens the
-                  imprint IS exactly those 32 bytes).
+                  imprint IS exactly those 32 bytes) — the TOKEN's own
+                  rendering (`-token_out`) since 2026-09-24; it read the
+                  whole reply's before, unsigned status text included.
   5. COVERAGE   — every event lies under a verified card; at least one
                   card verified. Nothing rides unanchored.
   6. HEAD       — genesis-rooting (layer 2) binds the chain's START, not
@@ -167,9 +169,13 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
             if r3.returncode != 0:
                 log(f"    token: cms-verify failed vs {ca}")
                 continue
+            # the TOKEN's rendering (`-token_out`), never the reply's: the
+            # reply's `-text` prints its UNSIGNED status first, where a
+            # planted hexdump passed this check for a digest the token never
+            # signed (measured 2026-09-24, door 4483 B1's sibling)
             r4 = subprocess.run(
-                [openssl, "ts", "-reply", "-in", str(tp), "-text"],
-                capture_output=True, text=True, timeout=TIMEOUT)
+                [openssl, "ts", "-reply", "-in", str(tp), "-token_out",
+                 "-text"], capture_output=True, text=True, timeout=TIMEOUT)
             # the imprint dump lines only: indent + 4 hex digits + " - ".
             hexdump = "".join(
                 ln[11:59].replace(" ", "").replace("-", "")
@@ -184,14 +190,18 @@ def verify_token(openssl, token_resp_der, digest, ca_paths, log):
 
 
 def gen_time(openssl, token_resp_der):
-    """The token's genTime — when the authority signed — as openssl renders
-    it (`ts -reply -text`, the `Time stamp:` line), in UTC; None if none
-    renders. Read only from a token that has VERIFIED, so the time is the
-    authority's signed word, never the bundle's."""
+    """The token's genTime — when the authority signed — in UTC; None if
+    none renders. Read ONLY from the SIGNED token inside the reply
+    (`ts -reply -token_out -text` prints its TSTInfo and nothing else), and
+    only once the reply has VERIFIED — so the time is the authority's signed
+    word, never the bundle's. Never the reply's own `-text`: it prints the
+    UNSIGNED status first, where a bundle can plant a `Time stamp:` line of
+    its own (door 4483 B1 did, and this reader's first version reported it)."""
     with tempfile.TemporaryDirectory() as td:
         tp = Path(td) / "resp.tsr"
         tp.write_bytes(token_resp_der)
-        r = subprocess.run([openssl, "ts", "-reply", "-in", str(tp), "-text"],
+        r = subprocess.run([openssl, "ts", "-reply", "-in", str(tp),
+                            "-token_out", "-text"],
                            capture_output=True, timeout=TIMEOUT)
     m = re.search(r"^Time stamp: (.+) GMT\r?$",
                   r.stdout.decode("ascii", "replace"), re.M)

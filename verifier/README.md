@@ -30,8 +30,9 @@ was unusable.
 After that first line come two kinds of line (added 2026-09-24):
 - `anchored: card <id> at <time> (checkpoint <id>)` — one per anchored
   card: the earliest time an authority YOU trust signed that card's root
-  (ISO 8601 UTC, the genTime of a token that verified), and the checkpoint
-  carrying it.
+  (ISO 8601 UTC: the genTime inside the signed token of a reply that
+  verified — never read from the reply's status text, which the authority
+  does not sign), and the checkpoint carrying it.
 - `unverified: checkpoint <id> [<layer>] over card <id>'s root` — one per
   checkpoint over a card's root that did NOT verify, and the layer it
   failed. A card is anchored if ANY checkpoint over its root verifies, so

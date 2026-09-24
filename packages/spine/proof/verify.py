@@ -161,15 +161,21 @@ def _verify_rfc3161(token_der: bytes, digest: bytes, ca_pem: bytes) -> bool:
 
 
 def _gen_time(token_der: bytes) -> datetime | None:
-    """The token's genTime — the instant the authority signed — as openssl
-    renders it (`ts -reply -text`, the `Time stamp:` line), in UTC; None if
-    none renders. Read ONLY from a token that has verified, so it is the
-    authority's signed word, never the bundle's."""
+    """The token's genTime — the instant the authority signed — in UTC; None
+    if none renders. Read ONLY from the SIGNED TimeStampToken inside the
+    reply: `ts -reply -token_out -text` prints that token's TSTInfo and
+    nothing else, and it is called only once the reply has VERIFIED — so the
+    time is the authority's signed word, never the bundle's. NEVER the
+    reply's own `-text`: it prints the PKIStatusInfo first, and a bundle can
+    fill that unsigned status text with a `Time stamp:` line of its own —
+    door 4483 B1 planted `Jan  1 00:00:00 2001 GMT` there, and this reader's
+    first version reported it for a genuine token."""
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         with open(tp, "wb") as f:
             f.write(token_der)
-        r = subprocess.run(["openssl", "ts", "-reply", "-in", tp, "-text"],
+        r = subprocess.run(["openssl", "ts", "-reply", "-in", tp,
+                            "-token_out", "-text"],
                            capture_output=True, timeout=_TIMEOUT)
     m = re.search(r"^Time stamp: (.+) GMT$",
                   r.stdout.decode("ascii", "replace"), re.M)
