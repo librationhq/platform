@@ -13,13 +13,16 @@ last leg proves that from its AST, so the skeptic's audit surface can
 never silently grow a dependency on the producers it checks.
 """
 import ast
+import base64
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -31,7 +34,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
-    checkpoint_card, local_tsa_signer, make_query)
+    checkpoint_card, checkpoint_digest, local_tsa_signer, make_query)
 from packages.spine.proof.export import export_card, write_export  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
@@ -43,6 +46,9 @@ RELEASE = "third-party-verifier-graph/v1"
 NOW = datetime(2026, 8, 20, 4, 0, tzinfo=timezone.utc)
 VERIFIER = str(pathlib.Path(__file__).resolve().parents[3]
                / "verifier" / "verify_libration_export.py")
+#: Names for the checkpoints P-1's legs add to the bundle (fictional ids).
+FOREIGN_ID = "00000000-0000-4000-8000-00000000f0d7"
+LATER_ID = "00000000-0000-4000-8000-00000000a7d7"
 
 
 class TheStandaloneVerifier(unittest.TestCase):
@@ -99,8 +105,14 @@ class TheStandaloneVerifier(unittest.TestCase):
                         approver_ref="dean-rivera",
                         reason="the outage affects Verifier Hall")
         fold_staging(cls.conn, tenant_id=TENANT)
+        # the wall-clock window the card's ONE token is signed inside (P-1)
+        cls.opened = datetime.now(timezone.utc).replace(microsecond=0)
         checkpoint_card(cls.conn, tenant_id=TENANT, card_id=cls.card,
                         sign=local_tsa_signer(cls.tsa_dir))
+        cls.closed = datetime.now(timezone.utc)
+        # a SECOND, WORKING authority (P-1): valid under ITS OWN CA only
+        cls.foreign_dir = tempfile.mkdtemp(prefix="libration-tpv-foreign-")
+        _generate_local_tsa(cls.foreign_dir)
         cls.workdir = tempfile.mkdtemp(prefix="libration-tpv-")
         cls.bundle = os.path.join(cls.workdir, "proof.json")
         write_export(cls.bundle,
@@ -111,10 +123,11 @@ class TheStandaloneVerifier(unittest.TestCase):
         cls.conn.close()
         shutil.rmtree(cls.tsa_dir, ignore_errors=True)
         shutil.rmtree(cls.workdir, ignore_errors=True)
+        shutil.rmtree(cls.foreign_dir, ignore_errors=True)
 
-    def _run(self, bundle):
+    def _run(self, bundle, ca=None):
         return subprocess.run(
-            [sys.executable, VERIFIER, bundle, "--ca", self.ca_path],
+            [sys.executable, VERIFIER, bundle, "--ca", ca or self.ca_path],
             capture_output=True, text=True, timeout=120)
 
     def _tampered(self, mutate, name):
@@ -169,6 +182,11 @@ class TheStandaloneVerifier(unittest.TestCase):
         r = self._run(self._tampered(m, "t_timestamp.json"))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("RED [timestamp]", r.stdout)
+        # P-1: the card's ONLY checkpoint is the tampered one — so it stays
+        # RED, and the checkpoint that failed is NAMED under the verdict
+        self.assertIn(f"unverified: checkpoint "
+                      f"{self._checkpoint()['checkpoint_id']} [timestamp] "
+                      f"over card {self.card}'s root", r.stdout)
 
     def test_an_UNANCHORED_event_is_refused_by_name(self):
         def m(o):
@@ -236,6 +254,115 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertIn("UNUSABLE", r.stdout)
         self.assertNotIn("Traceback", r.stdout + r.stderr)
 
+    # ── P-1 (door 4470 §7 + A2): a card is anchored if ANY checkpoint over
+    #    its root verifies; every one that does not is NAMED; the earliest
+    #    verifying genTime is the "when". Each leg drives BOTH list orders.
+    def _checkpoint(self):
+        with open(self.bundle) as f:
+            return json.load(f)["checkpoints"][0]
+
+    def _token_over(self, cp, tsa_dir):
+        """A fresh, VALID token over `cp`'s own digest, from `tsa_dir`."""
+        digest = checkpoint_digest(base64.b64decode(cp["root_hash"]),
+                                   cp["seq_from"], cp["seq_to"])
+        return base64.b64encode(
+            local_tsa_signer(tsa_dir)(make_query(digest))).decode()
+
+    def _beside(self, extra, name):
+        """The bundle with `extra` put FIRST in `checkpoints`, then the same
+        list REVERSED — [(order, path), ...]."""
+        out = []
+        for order in ("extra first", "reversed"):
+            def m(o, order=order):
+                o["checkpoints"][:0] = extra
+                if order == "reversed":
+                    o["checkpoints"].reverse()
+            out.append((order, self._tampered(m, f"{name}_{order[0]}.json")))
+        return out
+
+    def test_y_a_FOREIGN_authority_beside_the_pinned_one_is_GREEN_either_order(
+            self):
+        """A VALID token from ANOTHER authority over the same root, first.
+        RED-first (door 4470): last-wins read one order RED at `timestamp`.
+        Pinning the FOREIGN authority instead swaps the roles — so the
+        foreign token is a real one, and the naming follows the CA."""
+        pinned = self._checkpoint()
+        foreign = dict(pinned, checkpoint_id=FOREIGN_ID,
+                       tsa1_ref=self._token_over(pinned, self.foreign_dir))
+        runs = [(order, rests, named, self._run(path, ca))
+                for order, path in self._beside([foreign], "p1_foreign")
+                for ca, rests, named in (
+                    (self.ca_path, pinned["checkpoint_id"], FOREIGN_ID),
+                    (os.path.join(self.foreign_dir, "ca.crt"), FOREIGN_ID,
+                     pinned["checkpoint_id"]))]
+        # every run GREEN first — ALL the red ones printed whole — then names
+        red = [f"{order}, resting on {rests}: {r.stdout}{r.stderr}"
+               for order, rests, _, r in runs if r.returncode != 0]
+        if red:
+            self.fail("an intact card went RED because another authority's "
+                      "checkpoint shares its root:\n" + "\n".join(red))
+        for order, rests, named, r in runs:
+            self.assertTrue(r.stdout.startswith("GREEN:"), r.stdout)
+            self.assertRegex(r.stdout, rf"(?m)^anchored: card {self.card} "
+                             rf"at \S+ \(checkpoint {rests}\)$")
+            self.assertIn(f"unverified: checkpoint {named} [timestamp] "
+                          f"over card {self.card}'s root", r.stdout)
+
+    def test_y_a_GARBAGE_row_over_the_cards_root_is_NAMED_and_it_stays_GREEN(
+            self):
+        """Anyone who can INSERT adds a row over the card's CURRENT root
+        with a token that is no token. RED-first (door 4470): exported
+        last, last-wins chose it and held the card — and every export of
+        the tenant — at `timestamp`."""
+        real = self._checkpoint()["checkpoint_id"]
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "
+                "root_hash, tsa1_ref) SELECT tenant_id, seq_from, seq_to, "
+                "root_hash, %s FROM spine.checkpoints WHERE tenant_id = %s "
+                "AND checkpoint_id = %s RETURNING checkpoint_id",
+                (base64.b64encode(b"not a timestamp token").decode(), TENANT,
+                 real))
+            garbage = str(cur.fetchone()[0])
+        exported = export_card(self.conn, tenant_id=TENANT, card_id=self.card)
+        runs = []
+        for order in ("as exported", "reversed"):
+            if order == "reversed":
+                exported["checkpoints"].reverse()
+            path = os.path.join(self.workdir, f"p1_garbage_{order[0]}.json")
+            write_export(path, exported)
+            runs.append((order, self._run(path)))
+        for order, r in runs:  # BOTH orders green first, then the names
+            self.assertEqual(r.returncode, 0, f"{order}: {r.stdout}{r.stderr}")
+        for order, r in runs:
+            self.assertRegex(r.stdout, rf"(?m)^anchored: card {self.card} at "
+                             rf"\S+ \(checkpoint {real}\)$")
+            self.assertIn(f"unverified: checkpoint {garbage} [timestamp] over "
+                          f"card {self.card}'s root", r.stdout)
+
+    def test_y_the_EARLIEST_verifying_genTime_is_the_when_in_EITHER_order(self):
+        """Two VALID tokens over the root, the second signed at least a
+        second later. The "when" is the FIRST token's genTime — inside the
+        wall-clock window its signing ran in — whatever the list order."""
+        first = self._checkpoint()
+        time.sleep(max(0.0, 1.1 - (datetime.now(timezone.utc)
+                                   - self.closed).total_seconds()))
+        later = dict(first, checkpoint_id=LATER_ID,
+                     tsa1_ref=self._token_over(first, self.tsa_dir))
+        for order, path in self._beside([later], "p1_later"):
+            r = self._run(path)
+            self.assertEqual(r.returncode, 0, f"{order}: {r.stdout}{r.stderr}")
+            m = re.search(rf"(?m)^anchored: card {self.card} at (\S+) "
+                          rf"\(checkpoint (\S+)\)$", r.stdout)
+            self.assertIsNotNone(m, f"{order}: no 'when': {r.stdout}")
+            self.assertEqual(m.group(2), first["checkpoint_id"],
+                             f"{order}: the 'when' is not the EARLIEST token's")
+            at = datetime.fromisoformat(m.group(1).replace("Z", "+00:00"))
+            self.assertTrue(self.opened <= at <= self.closed,
+                            f"{order}: genTime {at} is not the first token's "
+                            f"({self.opened} .. {self.closed})")
+            self.assertNotIn(f"checkpoint {LATER_ID} [", r.stdout)
+
     # ── ONLY THEN, THE PASS ───────────────────────────────────────────
     def test_z_the_UNTAMPERED_bundle_is_GREEN(self):
         r = self._run(self.bundle)
@@ -252,8 +379,11 @@ class TheStandaloneVerifier(unittest.TestCase):
                 mods.update(a.name.split(".")[0] for a in n.names)
             elif isinstance(n, ast.ImportFrom) and n.module:
                 mods.add(n.module.split(".")[0])
-        allowed = {"argparse", "base64", "binascii", "hashlib", "json", "re",
-                   "shutil", "subprocess", "sys", "tempfile", "pathlib"}
+        # `datetime` joined 2026-09-24 (P-1: the token's genTime, parsed
+        # from openssl's own rendering) — stdlib, named here, not silent.
+        allowed = {"argparse", "base64", "binascii", "datetime", "hashlib",
+                   "json", "re", "shutil", "subprocess", "sys", "tempfile",
+                   "pathlib"}
         self.assertEqual(
             mods, allowed,
             "the standalone verifier's import set moved — the skeptic's "
