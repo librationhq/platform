@@ -101,14 +101,15 @@ back out of the SEALED CHAIN and not even this router's own session may
 supply it.
 
 **AND SINCE D-078 THERE ARE ~~EIGHT~~ ~~NINE~~ ~~TEN~~ ~~ELEVEN~~ ~~TWELVE~~
-~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ TWENTY, BECAUSE THE SEAT HAD ONLY ONE
+~~THIRTEEN~~ ~~FOURTEEN~~ ~~EIGHTEEN~~ ~~TWENTY~~ TWENTY-FOUR (the measured
+count below), BECAUSE THE SEAT HAD ONLY ONE
 EXIT, then no hands on a CARD, then no way to answer a CLOCK, then no way to
 answer a PAGE or hand out the WORK — and then no lawful way to REDIRECT it or
 close an absent colleague's ack.**
 `POST /notices/{id}/reject` was the sixth council's ruling (2026-08-14):
 *"refusal is signing's EQUAL"*. **~~TWENTY, MEASURED 2026-08-29~~
-~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ TWENTY-THREE, RE-MEASURED
-2026-09-02** (by counting `^@router.post(` lines,
+~~TWENTY-TWO, RE-MEASURED 2026-08-30~~ ~~TWENTY-THREE, RE-MEASURED
+2026-09-02~~ TWENTY-FOUR, RE-MEASURED 2026-09-24** (by counting `^@router.post(` lines,
 anchored — an unanchored grep also catches this docstring's own prose
 mentions of the decorator and misleads; a number is measured or it is
 remembered) off the
@@ -127,7 +128,9 @@ had been written at D6 and called by nothing since, and
 `protect.obligation_discharged` had no performer ANYWHERE) ·
 **attest-verification** (ARC 4a, 2026-09-02 — §5.4's verification
 FLOOR and the loop's first true ending: `resolve_verified` had no caller
-and no `verification.*` word had a producer) — every
+and no `verification.*` word had a producer) · **work-order-close**
+(F-008 (A), 2026-09-24 — the own store's close, typed, and its first
+production caller) — every
 `@router.post` on this router, every one behind
 `Depends(require_operator)`, and nothing else.
 
@@ -223,6 +226,7 @@ from packages.spine.understand.router import PROVIDERS
 from packages.spine.understand.spend import (spend_ceiling_reached,
                                              spend_this_month_usd)
 from packages.spine.verification import attest_verification
+from packages.spine.workorder.store import CLOSE_CAUSES, close_work_order
 
 router = APIRouter(prefix="/api/console", tags=["console"])
 
@@ -295,6 +299,15 @@ _FLAT_MISS_PAGE = ("no page is readable for that id from this seat — it may "
                    "not exist or may belong to another campus. This refusal "
                    "does not say which, deliberately.")
 _FLAT_MISS_ASSIGNMENT = ("no assignment is readable for that id from this "
+                         "seat — it may not exist or may belong to another "
+                         "campus. This refusal does not say which, "
+                         "deliberately.")
+#: The work order's own flat miss (F-008 (A)'s console close), the
+#: dispatcher lane's shape one organ over: an id this seat cannot see is one
+#: answer whether it is absent or another campus's, and an already-closed
+#: work order is NOT among its causes — that answers 409 with the store's
+#: own sentence.
+_FLAT_MISS_WORK_ORDER = ("no work order is readable for that id from this "
                          "seat — it may not exist or may belong to another "
                          "campus. This refusal does not say which, "
                          "deliberately.")
@@ -3180,3 +3193,81 @@ def console_attest_verification(
                                 detail=_FLAT_MISS) from None
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
+
+
+class CloseIn(BaseModel):
+    """The close body — the typed cause, an optional note, NOTHING else.
+
+    **THE CLOSER IS NOT HERE AND CANNOT BE** (`extra="forbid"` → 422, the
+    family's law): the name on the seal is the session's witnessed
+    operator. `cause` is F-008 (A)'s closed set, read from the store's own
+    `CLOSE_CAUSES` so the edge and the store cannot disagree — a word
+    outside it is a 422 here, before any connection opens. `note` is the
+    `ResolveIn` family's plain line, and optional: the cause is the
+    record's why; the note is the operator's own words beside it.
+    """
+    model_config = ConfigDict(extra="forbid")
+    cause: Literal[CLOSE_CAUSES]
+    note: str | None = Field(default=None, min_length=1, max_length=2000)
+
+    @field_validator("note")
+    @classmethod
+    def _plain(cls, v):
+        return v if v is None else _a_reason_is_one_plain_line(v)
+
+
+@router.post("/work-orders/{wo_id}/close")
+def console_close_work_order(
+    wo_id: uuid.UUID, body: CloseIn,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> dict:
+    """**A NAMED HUMAN CLOSES A WORK ORDER IN OUR OWN STORE, WITH A TYPED
+    CAUSE** — F-008 (A), ruled 2026-09-02: *"our own close finishes the
+    work, with a typed cause"*. `workorder/store.py::close_work_order`
+    moves the row to `closed` (releasing the card's lease) and seals
+    `workorder.closed {cause, reason}` in one transaction; a `done` cause
+    walks the card's resolve track to `work_done` exactly as their
+    record's close does, and nothing past it — no `verification.*` word
+    (the attestation one route up is its own human act). The "console
+    close, AC-7 debt" the store named, and its first production caller.
+
+    **THE SEAL NAMES THE SESSION'S HUMAN, NEVER `system_job`.** The store
+    keeps its own machine actor for a caller that passes none; this door
+    always passes `operator.handle`. Whether `done` must be a named
+    human's word is not in the ruling's text — the store's docstring says
+    so, and it is his.
+
+    The refusals: no session → 401; a cause outside the set, a missing
+    cause, a body naming the closer or carrying anything else, a note
+    with a control character → 422 at the model; an invisible note →
+    422 beneath it, with words; a work order this seat cannot see → 404
+    FLAT (`_FLAT_MISS_WORK_ORDER`, asked of the database here because
+    the store speaks only `ValueError`); a work order not closable in its
+    state (never crossed, or already closed) → 409 carrying the store's
+    own sentence.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    if body.note is not None and not has_visible_character(body.note):
+        raise HTTPException(
+            status_code=422,
+            detail=("a note, when given, is a line a person can read — a "
+                    "close's own words sit in the record beside its cause"))
+    with _conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM spine.work_orders WHERE tenant_id = %s "
+                        "AND wo_id = %s", (tenant_id, str(wo_id)))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404,
+                                    detail=_FLAT_MISS_WORK_ORDER) from None
+        try:
+            close_work_order(conn, tenant_id=tenant_id, wo_id=str(wo_id),
+                             cause=body.cause, reason=body.note,
+                             actor_ref=operator.handle)
+        except ValueError as e:
+            # ponytail: a wrong-state 409 is `_move`'s CAS sentence ("was
+            # not in ('linked', 'status_synced') …"), true but generic for
+            # a work order that is simply already closed; a state read
+            # with its own sentence is the upgrade when the surface needs it.
+            raise HTTPException(status_code=409, detail=str(e)) from None
+    return {"wo_id": str(wo_id), "state": "closed", "cause": body.cause,
+            "closed_by": operator.handle}

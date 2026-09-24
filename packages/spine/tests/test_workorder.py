@@ -281,6 +281,7 @@ class WorkOrderTest(unittest.TestCase):
                                      port=OwnStore(self.conn, T1))
         self.assertIsInstance(out1, Created)
         close_work_order(self.conn, tenant_id=T1, wo_id=wo1,
+                         cause="released",
                          reason="fixed; verified by the calling test")
         state, _, key1 = self._wo_row(wo1)
         self.assertEqual(state, "closed")
@@ -304,6 +305,7 @@ class WorkOrderTest(unittest.TestCase):
                                   port=StubbedVendor())
         with self.assertRaises(ValueError):
             close_work_order(self.conn, tenant_id=T1, wo_id=wo3,
+                             cause="released",
                              reason="should refuse")
 
     # ── the shield ────────────────────────────────────────────────────
@@ -1408,6 +1410,7 @@ class WorkOrderTest(unittest.TestCase):
         happened to say, which is not a state machine."""
         card, wo, ref = self._linked()
         close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                         cause="released",
                          reason="verified by the calling test")
         # **TWO BELTS HOLD THIS, and the message is how they are told
         # apart.** The CAS's source set refuses the write; the explicit
@@ -1449,6 +1452,7 @@ class WorkOrderTest(unittest.TestCase):
                     result=PollResult(their_ref=ref, status="in_progress"))
         self.assertEqual(self._wo_row(wo)[0], "status_synced")
         close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                         cause="released",
                          reason="the campus finished it by hand")
         self.assertEqual(self._wo_row(wo)[0], "closed")
         wo2, out2 = draft_work_order(self.conn, tenant_id=T1, card_id=card,
@@ -1525,6 +1529,7 @@ class WorkOrderTest(unittest.TestCase):
         self.assertEqual(self._card_tracks(card2), tracks,
                          "the UNCHANGED branch moved the card")
         close_work_order(self.conn, tenant_id=T1, wo_id=wo2,
+                         cause="released",
                          reason="closed by the calling test")
         tracks = self._card_tracks(card2)
         with self.assertRaises(ValueError):
@@ -2072,9 +2077,16 @@ class WorkOrderTest(unittest.TestCase):
         `workorder.record_poll`. A walk keyed on the row would take
         F-008's option (A) silently, without the typed cause the
         founder has not ruled on. So the ack fires `resolve_ack` and
-        stops: the tuple stays `acknowledged`, the fork stays his."""
+        stops: the tuple stays `acknowledged`, the fork stays his.
+
+        **AMENDED 2026-09-24 — HE RULED IT, F-008 (A) (2026-09-02).** The
+        close is typed now, and this twin's is `released` — *"a plain
+        lease release still walks nothing"*, the ruling's own words — so
+        the guard stands, read off the seal's CAUSE beside its actor. The
+        `done` twin below is the one that walks."""
         card, wo, _ref = self._linked()
         close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                         cause="released",
                          reason="the campus CMMS went quiet")
         self.assertEqual(self._wo_close_row(wo), ("closed", False),
                          "the row must read exactly as the foreign twin's, "
@@ -2083,10 +2095,101 @@ class WorkOrderTest(unittest.TestCase):
         self._acknowledged(card)
         self.assertEqual(self._card_tracks(card),
                          ("active", "acknowledged", "impact_assessing"),
-                         "our own untyped close walked the track — F-008 "
-                         "(A) taken without the founder's ruling")
+                         "our own RELEASED close walked the track — F-008 "
+                         "(A) says a lease release walks nothing")
         self.assertEqual(self._literals(card),
                          before + ["assign.assigned", "assign.acknowledged"])
+
+    def test_OUR_OWN_DONE_close_BEFORE_the_ack_is_WALKED_by_the_ack(self):
+        """F-008 (A)'s half of arc 3b — *"exactly as their record's close
+        does"* includes the close that lands before anybody said "I have
+        it". A `done` close at `owner_assigned` closes the projection and
+        leaves the tuple alone (nobody acknowledged: the foreign twin's
+        rule); the owner's ack then walks `resolve_ack`, `resolve_start`,
+        `resolve_work_done`, and the ack's own two seals are the whole
+        record. Without this, the card sits at `acknowledged` under a
+        closed projection forever — arc 3b's defect, one cause over."""
+        card, wo, _ref = self._linked()
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo, cause="done")
+        self.assertEqual(self._card_tracks(card)[:2],
+                         ("active", "owner_assigned"),
+                         "a done close moved a card nobody acknowledged")
+        self.assertEqual(self._wo_close_row(wo), ("closed", False))
+        before = self._literals(card)
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card)[:2], ("active", "work_done"),
+                         "our done close came before the ack and the ack "
+                         "did not walk the track — no later event re-fires")
+        self.assertEqual(self._literals(card),
+                         before + ["assign.assigned", "assign.acknowledged"],
+                         "the INTERNAL edges rode the ack: nothing but the "
+                         "ack's own seals may land")
+
+    def test_an_OWN_close_with_a_DONE_cause_walks_resolve_work_done_and_a_RELEASE_walks_nothing(
+            self):
+        """F-008 (A), ruled 2026-09-02: *"our own close finishes the work,
+        with a typed cause"*. A `done` close on an acknowledged card walks
+        the track's own edges — `resolve_start`, then `resolve_work_done` —
+        in the transaction its `workorder.closed {cause}` seal lands in,
+        the one walk their close takes too (`_walk_to_work_done`). Both
+        edges are INTERNAL, so that seal is the whole record, and no
+        `verification.*` word lands (witness 3's law: `work_done` is where a
+        close stops). `released` and `cancelled` close the projection and
+        leave the tuple exactly where it stood. A machine close keeps the
+        store's own actor; a cause outside the set moves nothing."""
+        # ── done, on an acknowledged card: the walk-through ──────────
+        card, wo, _ref = self._linked()
+        self._acknowledged(card)
+        self.assertEqual(self._card_tracks(card)[:2],
+                         ("active", "acknowledged"))
+        before = self._literals(card)
+        close_work_order(self.conn, tenant_id=T1, wo_id=wo, cause="done",
+                         reason="the opener cycles on power and by hand")
+        self.assertEqual(self._card_tracks(card)[:2], ("active", "work_done"),
+                         "a done close on an acknowledged card did not walk "
+                         "the track — option (B) built under an (A) ruling")
+        self.assertEqual(self._literals(card), before + ["workorder.closed"],
+                         "the walk must ride the close's own seal and mint "
+                         "no word beside it")
+        self.assertEqual(
+            [lit for lit in self._literals(card)
+             if lit.startswith("verification.")], [],
+            "a close sealed a verification word — paperwork minted what "
+            "only a class may")
+        lit, payload = self._seals(card)[-1]
+        self.assertEqual(
+            (lit, payload["cause"], payload["_actor"]),
+            ("workorder.closed", "done",
+             {"type": "system_job", "ref": "workorder.close"}),
+            "the seal does not carry its cause, or the machine close lost "
+            "the store's own actor")
+        self.assertEqual(self._wo_close_row(wo), ("closed", False))
+        # ── released and cancelled: the projection closes, the track stands
+        for cause in ("released", "cancelled"):
+            card, wo, _ref = self._linked()
+            self._acknowledged(card)
+            tracks = self._card_tracks(card)
+            before = self._literals(card)
+            close_work_order(self.conn, tenant_id=T1, wo_id=wo, cause=cause,
+                             reason="the campus CMMS went quiet")
+            self.assertEqual(self._card_tracks(card), tracks,
+                             f"a {cause} close walked the track")
+            self.assertEqual(self._literals(card),
+                             before + ["workorder.closed"])
+            self.assertEqual(self._seals(card)[-1][1]["cause"], cause)
+            self.assertEqual(self._wo_close_row(wo), ("closed", False))
+        # ── a cause outside the set: refused, and nothing moves ──────
+        card, wo, _ref = self._linked()
+        before = self._literals(card)
+        for bad in ("finished", "Done", "", None):
+            with self.assertRaises(ValueError) as caught:
+                close_work_order(self.conn, tenant_id=T1, wo_id=wo,
+                                 cause=bad)
+            self.assertIn("typed causes", str(caught.exception))
+        self.assertEqual(self._wo_row(wo)[0], "linked",
+                         "a refused cause moved the projection")
+        self.assertEqual(self._literals(card), before,
+                         "a refused cause sealed something")
 
     def test_an_ABANDONED_release_BEFORE_the_ack_walks_NOTHING(self):
         """The third twin: a release that never crossed (0042,

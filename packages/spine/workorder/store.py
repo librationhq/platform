@@ -15,6 +15,7 @@ from dataclasses import asdict
 
 import psycopg
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _actor, _card_is_elevated, commit_action
 from packages.spine.workorder.contract import (
     CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
@@ -278,6 +279,25 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
     return wo_id, outcome
 
 
+def _walk_to_work_done(conn, tenant_id, card_id, tracks) -> None:
+    """§5.4's `closed → work_done` edge and the walk-through from
+    `acknowledged` — ONE copy, ridden by THEIR close (`record_poll`) and,
+    since F-008 (A), by OUR close typed `done` (`close_work_order`). The
+    caller holds the card lock and passes the tuple it read under it;
+    each CAS re-asserts the tuple the previous one wrote. Both edges are
+    INTERNAL, so the caller's `workorder.closed` seal is the whole
+    record — `work_done` and nothing past it, never a `verification.*`
+    word. Any other tuple (nobody acknowledged, off an active base) is
+    left alone."""
+    if tracks not in (("active", "acknowledged"), ("active", "in_progress")):
+        return
+    if tracks[1] == "acknowledged":
+        commit_action(conn, tenant_id, card_id, "resolve_start", None,
+                      expect_base="active", expect_resolve="acknowledged")
+    commit_action(conn, tenant_id, card_id, "resolve_work_done", None,
+                  expect_base="active", expect_resolve="in_progress")
+
+
 def record_poll(conn, *, tenant_id: str, wo_id: str,
                 result: PollResult) -> str:
     """§5.3's POLL-TO-TRACK, as far as Phase 1 can honestly take it.
@@ -325,10 +345,12 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
     sequence, both INTERNAL; a closed projection over a card left at
     `acknowledged` would be a promise the code does not keep. At
     `owner_assigned` (nobody acknowledged) or off an active base the
-    projection closes and the track does not move. Our OWN close
+    projection closes and the track does not move. ~~Our OWN close
     (`close_work_order`) fires nothing — determined, not defaulted;
-    its docstring says why.** ~~This function does not touch
-    `spine.cards`, and a witness asserts that.~~ Impact, notification
+    its docstring says why.~~ **Our OWN close fires the same walk when
+    its typed cause is `done`, and nothing otherwise — F-008 (A), ruled
+    2026-09-02; both ride `_walk_to_work_done`.** ~~This function does
+    not touch `spine.cards`, and a witness asserts that.~~ Impact, notification
     and verification stay the card's own, and a witness asserts that.
 
     Divergence — canceled, merged, reassigned — does not sync at all.
@@ -466,16 +488,10 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # §5.4's named edge rides THIS seal: their `closed`, recorded for
         # a card whose work is in hand, IS the card's `work_done` — and
         # nothing past it. A card still at `acknowledged` (the job closed
-        # before any poll saw it start) takes the track's own edge first;
-        # each CAS re-asserts the tuple the previous one wrote.
-        if result.status == "closed" and tracks in (("active", "acknowledged"),
-                                                    ("active", "in_progress")):
-            if tracks[1] == "acknowledged":
-                commit_action(conn, tenant_id, card_id, "resolve_start", None,
-                              expect_base="active",
-                              expect_resolve="acknowledged")
-            commit_action(conn, tenant_id, card_id, "resolve_work_done", None,
-                          expect_base="active", expect_resolve="in_progress")
+        # before any poll saw it start) takes the track's own edge first
+        # (`_walk_to_work_done`, the one copy our own `done` close rides).
+        if result.status == "closed":
+            _walk_to_work_done(conn, tenant_id, card_id, tracks)
     return to
 
 
@@ -651,11 +667,22 @@ def abandon_draft(conn, *, tenant_id: str, wo_id: str, reason: str) -> None:
                    **_actor("workorder.abandon")})
 
 
-def close_work_order(conn, *, tenant_id: str, wo_id: str,
-                     reason: str) -> None:
+#: F-008 (A)'s TYPED CAUSE — a closed set, the program's scrub note's three
+#: (`exchange/PROGRAM_2026-09-02.md`). Only `done` says the work is finished,
+#: so only `done` walks the resolve track; `released` (the lease let go with
+#: the work not finished here — the CMMS went quiet, the job moved on) and
+#: `cancelled` (the work will not be done) walk nothing. A fourth word is
+#: a ruling, not an edit.
+CLOSE_CAUSES = ("done", "released", "cancelled")
+
+
+def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
+                     reason: str | None = None,
+                     actor_ref: str | None = None) -> None:
     """`closed` is the ONLY state that releases the lease (0040), and a
-    close is a recorded act with a reason — never a silent vanish. The
-    move and its `workorder.closed` seal share one transaction.
+    close is a recorded act with ~~a reason~~ **a typed `cause` (and a
+    reason when one is given)** — never a silent vanish. The move and
+    its `workorder.closed` seal share one transaction.
 
     **BOTH CROSSED STATES CLOSE HERE.** This used to read "status_synced
     closes arrive with poll-to-track's live half (declared
@@ -664,7 +691,7 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str,
     own code, which is why the sentence now names what the code
     admits rather than what was true when it was written.
 
-    **AND THE CARD'S RESOLVE TRACK DOES NOT MOVE HERE — determined, not
+    ~~**AND THE CARD'S RESOLVE TRACK DOES NOT MOVE HERE — determined, not
     defaulted (arc 3, 2026-09-02).** §5.4's `closed → work_done` edge
     rides `record_poll`'s `workorder.closed` seal because it is a rule
     about THEIR record ("their record wins on close", §5.3). This close
@@ -682,7 +709,39 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str,
     production callers today — fires the edges itself under arc 1's
     lock law as `assign/store.py::acknowledge` does, or this store
     grows a typed cause. Which is the founder's fork; the build takes
-    neither."""
+    neither.~~
+
+    **HE RULED IT — F-008 (A), 2026-09-02: "our own close finishes the
+    work, with a typed cause"** (`FORKS.md`). The row still cannot tell
+    a finished close from a release — `('closed', false)` either way —
+    so the CAUSE says it, in the seal: one of `CLOSE_CAUSES`, refused at
+    this boundary otherwise. `done` walks `_walk_to_work_done` — the one
+    copy `record_poll`'s foreign close rides — under arc 1's lock law
+    (the card lock, once, FOR UPDATE, first) in the transaction that
+    seals `workorder.closed {cause}`; `released` and `cancelled` walk
+    nothing. `work_done` is where a close stops, theirs or ours: no
+    `verification.*` word is ever sealed here. And when the owner's ack
+    arrives AFTER a `done` close, `assign/store.py::acknowledge` walks
+    it, exactly as it walks theirs.
+
+    **THE ACTOR IS WHERE THE RULING STOPS, and this says so rather than
+    choosing.** Without `actor_ref` the seal is the store's own
+    `system_job` (`workorder.close`), as it always was; the console
+    close (`console_api.py`, `POST /work-orders/{id}/close`) passes the
+    SESSION's human. Whether a machine may assert `done` at all is not
+    in the ruling's text — his question, not this function's."""
+    if cause not in CLOSE_CAUSES:
+        # The word itself is not echoed (this module's law for a word it
+        # cannot read, `record_poll`); the set it must come from is.
+        raise ValueError(
+            f"a close carries one of the typed causes {CLOSE_CAUSES} "
+            "(F-008 (A)): the cause decides whether the card's work is "
+            "finished, and a word this store cannot read is one it must "
+            "not act on")
+    if actor_ref is not None and not has_visible_character(actor_ref):
+        raise ValueError(
+            "a close made by a person names that person — a human act "
+            "sealed under a blank name is a close nobody can answer for")
     with conn.cursor() as cur:
         cur.execute("SELECT card_id FROM spine.work_orders WHERE "
                     "tenant_id = %s AND wo_id = %s", (tenant_id, wo_id))
@@ -690,16 +749,28 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str,
     if row is None:
         raise ValueError(f"no work order {wo_id}")
     card_id = str(row[0])
-    # **`status_synced` WAS A ONE-WAY STREET** — the third time this
-    # module built one, after `draft` and `push_failed`. A door
-    # measured it: `close_work_order` wanted `linked`, `abandon_draft`
-    # wants a pre-crossing state, and a synced work order whose CMMS
-    # went quiet held its card's lease forever.
-    _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
-          expect=("linked", "status_synced"), to="closed",
-          literal="workorder.closed",
-          payload={"wo_id": wo_id, "reason": reason,
-                   **_actor("workorder.close")})
+    actor = (_actor("workorder.close") if actor_ref is None
+             else {"_actor": {"type": "human", "ref": actor_ref}})
+    with conn.transaction():
+        # arc 1's lock law, as `record_poll` keeps it: the card lock,
+        # ONCE, FOR UPDATE, first — before the projection's row moves.
+        with conn.cursor() as cur:
+            cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s FOR UPDATE",
+                        (tenant_id, card_id))
+            tracks = cur.fetchone()
+        # **`status_synced` WAS A ONE-WAY STREET** — the third time this
+        # module built one, after `draft` and `push_failed`. A door
+        # measured it: `close_work_order` wanted `linked`, `abandon_draft`
+        # wants a pre-crossing state, and a synced work order whose CMMS
+        # went quiet held its card's lease forever.
+        _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
+              expect=("linked", "status_synced"), to="closed",
+              literal="workorder.closed",
+              payload={"wo_id": wo_id, "cause": cause, "reason": reason,
+                       **actor})
+        if cause == "done":
+            _walk_to_work_done(conn, tenant_id, card_id, tracks)
 
 
 class OwnStore:
