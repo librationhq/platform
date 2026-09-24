@@ -122,3 +122,39 @@ driver; this one now has both.
 **Spent 2026-09-24 15:54 IST by the same session, appended:** **4495** (door: U11j). **Next free id for a new agent here: 4496.**
 
 **Spent 2026-09-24 15:59 IST by the same session, appended:** **4496** (maker: T-1 the session-template copy flake). **Next free id for a new agent here: 4497.**
+
+**Spent 2026-09-24 16:08 IST by the same session, appended:** **4497** (door: the fifth records landing) · **4498** (preparer: the enacting package's cure for the CI door's four grounds). **Next free id for a new agent here: 4499.**
+
+**Spent 2026-09-24 16:10 IST by the same session, appended:** **4499** (maker: P-2b exact imprint equality on both fallbacks). **Next free id for a new agent here: 4500.**
+
+**Spent 2026-09-24 16:15 IST by the same session, appended:** **4500** (door: T-1). **Next free id for a new agent here: 4501.**
+
+**Spent 2026-09-24 16:36 IST by the same session, appended:** **4501** (door: P-2b exact imprint equality). **Next free id for a new agent here: 4502.**
+
+**Spent 2026-09-24 16:51 IST by the same session, appended:** **4502** (door: the founder's re-made enacting commit 03c90be2, E17.1 charter). **Next free id for a new agent here: 4503.**
+
+**Spent 2026-09-24 17:00 IST by the same session, appended:** **4503** (maker: P-1b — the stranger's CLI names a malformed checkpoint row and continues; base a20742df). **Next free id for a new agent here: 4504.**
+
+**Spent 2026-09-24 17:27 IST by the same session, appended:** **4504** (door: P-1b 096edf1d). **Next free id for a new agent here: 4505.**
+
+**Spent 2026-09-24 17:52 IST by the same session, appended:** **4505** (maker: P-2c — path one algorithm-strict, the signer-crafted witnesses, the operator tool's CA pinned, the id-newline forgery closed; base 096edf1d). **Next free id for a new agent here: 4506.**
+
+**Spent 2026-09-24 18:45 IST by the same session, appended:** **4506** (door: P-2c f143af81, base 096edf1d). **Next free id for a new agent here: 4507.**
+
+**Spent 2026-09-24 19:11 IST by the same session, appended:** **4508** (maker: P-2d — the chartered act checks its CA before any egress; the CLI's OpenSSL-3 gate says why; the path-one refusal witness; base f143af81). **Next free id for a new agent here: 4509.**
+
+**Spent 2026-09-24 19:26 IST by the same session, appended:** **4509** (maker: N1d — a refused beat keeps its counts; a mid-loop refusal hides no earlier anchor; A2's disposition measured on the landed chain; base origin/main). **Next free id for a new agent here: 4510.**
+
+**Spent 2026-09-24 19:29 IST by the same session, appended:** **4510** (door: P-2d 435a85d9, base f143af81). **Next free id for a new agent here: 4511.**
+
+**Spent 2026-09-24 19:31 IST by the same session, appended:** **4511** (maker: W-1b — the console readers' class guard, the stale comments, the old literal; base origin/main). **Next free id for a new agent here: 4512.**
+
+**Spent 2026-09-24 19:47 IST by the same session, appended:** **4512** (door: N1d 9968470e) and **4513** (maker: R-1 — the engine unit, `commit_action` hydrates the real card under the lock and writes every axis the effect moves; the four movers migrate; base claude/base-r1-2026-09-24 = main 6a4ff229 + N1d). **Next free id for a new agent here: 4514.**
+
+**Spent 2026-09-24 19:49 IST by the same session, appended:** **4514** (door: W-1b 4ba676ce). **Next free id for a new agent here: 4515.**
+
+**Spent 2026-09-24 20:10 IST by the same session, appended:** **4515** (records door: the sixth records landing, #217). **Next free id for a new agent here: 4516.**
+
+**Spent 2026-09-24 20:35 IST by the same session, appended:** **4516–4521** (ruling 99 fan-out, wave 1 — disposition investigators: 4516 G0 journeys, 4517 G3a notify authorization/epoch/fence, 4518 G3b notify delivery/channels/corrections, 4519 G4b console acts, 4520 G5 proof/store/worker/verifier, 4521 G8 console surface). **Next free id for a new agent here: 4522.**
+
+**Correction, 2026-09-24 20:36 IST (records door 4515, A7):** worker id **4507** (investigator: the test inventory) was spent at 18:57 IST and never recorded here; the sequence 4507 → 4508 is complete.

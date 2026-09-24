@@ -125,13 +125,15 @@ pairs = " · ".join(f"`{h[:8]}…  {p}`" for p, h in sorted(now.items()))
 
 HEADER = (
     "**Re-sealed 2026-09-24 by the founder's hand, as act 10 of his enacting commit (ruling 93 of 2026-09-24, "
-    "`exchange/RULINGS_2026-09-24.md`).** The blockquote below preserves the complete registry row as it stood before "
+    "`exchange/RULINGS_2026-09-24.md`), executed by the accountable hand under his supervised exception, ruling 98, "
+    "the words adopted by him.** The blockquote below preserves the complete registry row as it stood before "
     "this re-seal, verbatim apart from its Markdown quote prefix. Its historical “value above” references refer to the "
     f"prior seal `{prior}`; its dated authority and vault observations are historical claims, not newly verified "
     "events. The unquoted row after it is the row in force.")
 NEWROW = (
     f"{ROW} SEALED BY THE FOUNDER'S HAND, RE-SEALED 2026-09-24 in his own enacting commit (act 10; ruling 93, "
-    "`exchange/RULINGS_2026-09-24.md`).** Repo **`librationhq/platform`**: canonical-manifest sha256 "
+    "`exchange/RULINGS_2026-09-24.md`; by the hand under ruling 98, his words adopted).** Repo "
+    "**`librationhq/platform`**: canonical-manifest sha256 "
     f"**`{seal}`**, mirrored in that repo's enforcement root `evals/check_pins.py` as `CANON_SECTION22_SHA256` and "
     f"verified on every run against §22's *content*. It supersedes `{prior[:8]}…`, the seal the row preserved above "
     f"records. **One block moves:** `{WORKFLOW}`, `{was[WORKFLOW]}` → `{now[WORKFLOW]}`. The six oracle shards (the "
@@ -147,7 +149,8 @@ NEWROW = (
     "run of the vault's pin ceremony (`verify-pins.sh`). This row does not state the master's current state.")
 ENTRY = (
     f"#   {seal[:8]}…  RE-SEALED 2026-09-24, BY HIS HAND: act 10 of his enacting commit\n"
-    "#              (ruling 93, exchange/RULINGS_2026-09-24.md). ONE block moves:\n"
+    "#              (by the hand under ruling 98, his words adopted; ruling 93,\n"
+    "#              exchange/RULINGS_2026-09-24.md). ONE block moves:\n"
     f"#              `{WORKFLOW}` {was[WORKFLOW][:8]}… -> {now[WORKFLOW][:8]}…,\n"
     "#              the six oracle shards gaining the locked Node 22 / `npm ci`\n"
     "#              toolchain the web-tests job already uses, for the D10 copy\n"
