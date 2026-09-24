@@ -140,3 +140,5 @@ driver; this one now has both.
 **Spent 2026-09-24 17:52 IST by the same session, appended:** **4505** (maker: P-2c — path one algorithm-strict, the signer-crafted witnesses, the operator tool's CA pinned, the id-newline forgery closed; base 096edf1d). **Next free id for a new agent here: 4506.**
 
 **Spent 2026-09-24 18:45 IST by the same session, appended:** **4506** (door: P-2c f143af81, base 096edf1d). **Next free id for a new agent here: 4507.**
+
+**Spent 2026-09-24 19:11 IST by the same session, appended:** **4508** (maker: P-2d — the chartered act checks its CA before any egress; the CLI's OpenSSL-3 gate says why; the path-one refusal witness; base f143af81). **Next free id for a new agent here: 4509.**
