@@ -61,11 +61,11 @@ Environment: Python 3.14.3 on macOS (Darwin 25.6.0). Scripts tested: A, B and D 
 Derived by the tree's own extractor, equal to derivation.json:
 ```
 CANON_SECTION22_MANIFEST =
-694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f  .github/workflows/ai-code-gates.yml
-9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac  .gitignore
-adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69  evals/run_evals.py
-581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89  evals/statespec_shards.py
-b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8  loop.sh
+.github/workflows/ai-code-gates.yml · sha256 `694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f` (the value AFTER act 10; the tree today differs where act 10 moves it)
+.gitignore · sha256 `9abdd5c78c2ed3c922f1e0ae25139e879c4ea0cbacdfc8fa626c0530ee86f9ac` (the value AFTER act 10; the tree today differs where act 10 moves it)
+evals/run_evals.py · sha256 `adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69` (the value AFTER act 10; the tree today differs where act 10 moves it)
+evals/statespec_shards.py · sha256 `581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89` (the value AFTER act 10; the tree today differs where act 10 moves it)
+loop.sh · sha256 `b80673ab1211c49c8b40583b134cecc18afc91f36d64655454880721b93a2fb8` (the value AFTER act 10; the tree today differs where act 10 moves it)
 CANON_SECTION22_SHA256 = ae2e290f6285936c215d80fd7a9776483fe1b54111515f4d8ee3e0d3ff653f9a   (prior 631793ab…)
 Card (CARD_SHA256, unchanged) = e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a
 FLOORS_SHA256 (unchanged)     = 7b3892ba160d2e33f5ebed7e05d8e1997b4c594f5b4ba8c45a518cfa64403532
