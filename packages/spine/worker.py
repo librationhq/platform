@@ -249,7 +249,7 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _card_is_elevated, route_card
 from packages.spine.route.resolve import Assignment
 from packages.spine.store.anchor import (checkpoint_card, local_tsa_signer,
-                                         make_query, verify_token)
+                                         make_query, verify_reply)
 from packages.spine.store.fold import fold_staging
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
@@ -1620,32 +1620,51 @@ def assemble_signer(env=os.environ):
     digest, at boot, is what makes this heading true of more than a file.
     (A relative spelling is cured inside `local_tsa_signer`, where the
     `cwd` that needs it lives.)
+
+    **EVERY TOKEN IS VERIFIED BEFORE ANYTHING CAN STORE IT** (door 4460
+    A1). The boot proves the authority once; a key, a cert or a CA swapped
+    or expired AFTER it would otherwise be anchored forever, because the
+    checkpoint row is INSERT-only and its card is not revisited until a new
+    event arrives (measured: the beat reported `anchored: 1`). So the
+    `sign` returned here checks each reply against its own query and the
+    directory's `ca.crt` (`anchor.verify_reply`) and RAISES on a refusal —
+    `beat` records it in `errors["chain"]`, nothing is stored, and the card
+    stays unanchored for a later beat. The trial sign is this same `sign`.
     """
     tsa_dir = env.get("SPINE_LOCAL_TSA_DIR")
     if not tsa_dir:
         return None, ("no SPINE_LOCAL_TSA_DIR (a local test authority for "
                       "the fictional campus; the production authority is "
                       "the founder's configuration — proof/TSA_CHARTER.md)")
+    # As spelled, and where it resolved when that differs (door 4460 A5).
+    where = os.path.abspath(tsa_dir)
+    named = repr(tsa_dir) + (f" ({where})" if where != tsa_dir else "")
     if not os.path.isfile(os.path.join(tsa_dir, "tsa.cnf")):
         raise SystemExit(
-            f"worker: SPINE_LOCAL_TSA_DIR names {tsa_dir!r}, which holds no "
+            f"worker: SPINE_LOCAL_TSA_DIR names {named}, which holds no "
             "tsa.cnf — a worker told to anchor refuses to run unanchored")
-    sign = local_tsa_signer(tsa_dir)
-    digest = hashlib.sha256(b"boot").digest()
+    reply, ca = local_tsa_signer(tsa_dir), os.path.join(where, "ca.crt")
+
+    def sign(query_der: bytes) -> bytes:
+        token = reply(query_der)
+        if not verify_reply(query_der, token, ca):
+            raise ValueError("the authority has no ca.crt"
+                             if not os.path.isfile(ca) else
+                             "the authority's ca.crt refused the token")
+        return token
+
     try:
-        ok = verify_token(sign(make_query(digest)), digest,
-                          os.path.join(tsa_dir, "ca.crt"))
-        failure = None if ok else "its ca.crt refused the token"
+        sign(make_query(hashlib.sha256(b"boot").digest()))
+        failure = None
+    except ValueError as exc:  # `sign`'s own refusal, its own sentence
+        failure = str(exc)
     except (subprocess.SubprocessError, OSError) as exc:
         failure = type(exc).__name__  # the class only, never openssl's bytes
     if failure:
         raise SystemExit(
-            f"worker: SPINE_LOCAL_TSA_DIR names {tsa_dir!r}, whose trial sign "
+            f"worker: SPINE_LOCAL_TSA_DIR names {named}, whose trial sign "
             f"failed ({failure}) — a worker told to anchor refuses to run on "
             "a broken authority")
-    # ponytail: proven AT BOOT, like every boot fact here — a key lost later
-    # fails the next card it anchors (`errors["chain"]`), but the beat does
-    # not re-verify its tokens; verifying in `_seal` is the upgrade.
     return sign, None
 
 
