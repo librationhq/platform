@@ -61,6 +61,18 @@ ANY one verifying anchors the card, each one that does not is NAMED (an
 card's "when" (an `anchored:` line). `detail`'s FIRST line keeps its shape;
 the new lines follow it.
 
+**A MALFORMED CHECKPOINT ROW IS NAMED, AND THE REST IS READ (P-1b, door 4483
+A1, 2026-09-24).** `_defect` reads each row exactly as the stranger's CLI
+(`verifier/verify_libration_export.py`'s `row_defect`) does, and each one
+that cannot be read is a `malformed: checkpoint row #I (checkpoint K)
+[field] defect` line, first after `detail`'s first line; one whose root
+still reads is ALSO failed over that root, as before. This verifier already
+read on past a null or undecodable token; it RAISED on a row that was no
+object, or had no readable root or no `tsa1_ref` (and `read_export` raised
+on the root), while the CLI refused the whole bundle on any of them. Only a
+bundle whose rows are all malformed fails, at `unusable` — the CLI's exit 2.
+A token is now decoded strictly and a seq must be an integer, as the CLI.
+
 **THE EXPORT** is a plain dict:
   {
     "events": [ {tenant_id:str, seq:int, card_id:str|None, literal:str,
@@ -99,7 +111,9 @@ class VerifyResult:
     card and one `unverified: checkpoint K [layer] over card C's root` line
     per checkpoint over a card's root that did not verify."""
     ok: bool
-    failed_layer: str | None  # canonical/chain/truncation/merkle/timestamp/coverage
+    # canonical/chain/truncation/merkle/timestamp/coverage, or `unusable`
+    # when not one checkpoint row can be read (P-1b)
+    failed_layer: str | None
     detail: str
 
 
@@ -143,6 +157,32 @@ def _checkpoint_digest(root: bytes, seq_from: int, seq_to: int) -> bytes:
     # claims a head it does not carry — makes the token refuse.
     return hashlib.sha256(
         root + seq_from.to_bytes(8, "big") + seq_to.to_bytes(8, "big")).digest()
+
+
+def _defect(cp) -> str | None:
+    """Why a checkpoint ROW cannot be read — "[field] defect" — or None.
+    The stranger's CLI's `row_defect` asks the same questions, in the same
+    order, in the same words (P-1b); here the root arrives as `read_export`
+    left it — bytes when it decoded, as it came when it did not. A `[row]` or
+    `[root_hash]` defect leaves no root, so that row lies over no card's."""
+    if not isinstance(cp, dict):
+        return "[row] not a JSON object"
+    for k in ("root_hash", "tsa1_ref", "seq_from", "seq_to"):
+        v = cp.get(k)
+        if v is None:
+            return f"[{k}] {'null' if k in cp else 'missing'}"
+        if k == "root_hash" and not isinstance(v, bytes):
+            return "[root_hash] not base64"
+        if k == "tsa1_ref":
+            try:
+                base64.b64decode(v, validate=True)
+            except (TypeError, ValueError):  # binascii.Error is a ValueError
+                return "[tsa1_ref] not base64"
+        elif k.startswith("seq") and not isinstance(v, int):
+            return f"[{k}] not an integer"
+        elif k.startswith("seq") and not 0 <= v < 2**64:
+            return f"[{k}] out of range"
+    return None
 
 
 def _verify_rfc3161(token_der: bytes, digest: bytes, ca_pem: bytes) -> bool:
@@ -204,6 +244,23 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     pin the verdict still passes but its `detail` says the head is
     unpinned, because a self-contained bundle cannot prove its own head."""
     events = sorted(export["events"], key=lambda e: e["seq"])
+    # every checkpoint ROW read on its own (P-1b): (position, row, defect)
+    # for each one whose root reads; the malformed ones named
+    rows, malformed = [], []
+    for i, cp in enumerate(export["checkpoints"]):
+        defect = _defect(cp)
+        if defect:
+            k = cp.get("checkpoint_id") if isinstance(cp, dict) else None
+            malformed.append(f"row #{i}" + (f" (checkpoint {k})" if k else "")
+                             + f" {defect}")
+            if defect.startswith(("[row]", "[root_hash]")):
+                continue
+        rows.append((i, cp, defect))
+    if malformed and len(malformed) == len(export["checkpoints"]):
+        # ponytail: names every row, as the CLI's one line does; cap both
+        # together if a bundle ever carries thousands of malformed rows
+        return _fail("unusable", "no checkpoint row can be read — "
+                     + "; ".join(malformed))
     if not events:
         return _fail("chain", "the export carries no events")
 
@@ -262,7 +319,8 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             cards.setdefault(e["card_id"], []).append(e)
 
     verified_cards = set()
-    lines = []  # the verdict's lines after its first (P-1)
+    # the verdict's lines after its first (P-1) — the malformed rows first
+    lines = [f"malformed: checkpoint {m}" for m in malformed]
 
     def said(first):
         return "\n".join([first, *lines])
@@ -279,27 +337,25 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         root = _merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position
         # when the bundle carries none) — so no line depends on list order
-        over = sorted(((str(cp.get("checkpoint_id") or f"#{i}"), cp)
-                       for i, cp in enumerate(export["checkpoints"])
+        over = sorted(((str(cp.get("checkpoint_id") or f"#{i}"), cp, defect)
+                       for i, cp, defect in rows
                        if cp["root_hash"] == root), key=lambda o: o[0])
         if not over:
             return _fail("merkle", said(
                 f"card {card_id}: no checkpoint whose root_hash is this "
                 "card's Merkle root"))
         anchored, failed = [], []
-        for name, cp in over:
-            if cp.get("seq_from") is None or cp.get("seq_to") is None:
-                failed.append((name, "merkle"))
+        for name, cp, defect in over:
+            if defect:
+                # malformed (named above) — a missing seq range leaves the
+                # head unbound; a null or undecodable token, or a range no
+                # 8-byte digest holds, fails THIS checkpoint; the card may
+                # rest on another
+                failed.append((name, "merkle" if cp.get("seq_from") is None
+                               or cp.get("seq_to") is None else "timestamp"))
                 continue
-            try:
-                token = base64.b64decode(cp["tsa1_ref"])
-                digest = _checkpoint_digest(root, cp["seq_from"],
-                                            cp["seq_to"])
-            except (TypeError, ValueError, OverflowError, AttributeError):
-                # a null or undecodable token, a range no 8-byte digest
-                # holds: THIS checkpoint fails; the card may rest on another
-                failed.append((name, "timestamp"))
-                continue
+            token = base64.b64decode(cp["tsa1_ref"])
+            digest = _checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
             if _verify_rfc3161(token, digest, trusted_ca_pem):
                 anchored.append((_gen_time(token), name))
             else:

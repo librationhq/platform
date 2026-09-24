@@ -36,7 +36,9 @@ from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, checkpoint_digest, local_tsa_signer, make_query)
-from packages.spine.proof.export import export_card, write_export  # noqa: E402
+from packages.spine.proof.export import (  # noqa: E402
+    export_card, read_export, write_export)
+from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
@@ -54,6 +56,58 @@ VERIFIER = str(pathlib.Path(__file__).resolve().parents[3]
 #: Names for the checkpoints P-1's legs add to the bundle (fictional ids).
 FOREIGN_ID = "00000000-0000-4000-8000-00000000f0d7"
 LATER_ID = "00000000-0000-4000-8000-00000000a7d7"
+#: The malformed row's name, when it has one (P-1b; fictional).
+BAD_ID = "00000000-0000-4000-8000-00000000bad7"
+
+
+def _row(**changes):
+    """A malformed copy of the card's own checkpoint row, named BAD_ID: each
+    key set to its value, or dropped where the value is `...`."""
+    def made(row):
+        row = dict(row, checkpoint_id=BAD_ID, **changes)
+        return {k: v for k, v in row.items() if v is not ...}
+    return made
+
+
+#: P-1b (door 4483 A1): every class of malformed checkpoint row measured on
+#: a20742df — each made from the card's own row, with the defect BOTH
+#: verifiers now name it by. Before the cure the CLI refused the WHOLE bundle
+#: UNUSABLE on each but `root_hash null` and the numeric string and float
+#: (which it coerced, and ANCHORED on, where the in-tree one refused them).
+MALFORMED = {
+    "a string, not a row": (lambda row: "not a checkpoint",
+                            "[row] not a JSON object"),
+    "null, not a row": (lambda row: None, "[row] not a JSON object"),
+    "root_hash missing": (_row(root_hash=...), "[root_hash] missing"),
+    "root_hash null": (_row(root_hash=None), "[root_hash] null"),
+    "root_hash not base64": (_row(root_hash="not base64!"),
+                             "[root_hash] not base64"),
+    "root_hash a number": (_row(root_hash=7), "[root_hash] not base64"),
+    "tsa1_ref missing": (_row(tsa1_ref=...), "[tsa1_ref] missing"),
+    "tsa1_ref null": (_row(tsa1_ref=None), "[tsa1_ref] null"),
+    "tsa1_ref not base64": (_row(tsa1_ref="not base64!"),
+                            "[tsa1_ref] not base64"),
+    "tsa1_ref a number": (_row(tsa1_ref=7), "[tsa1_ref] not base64"),
+    "seq_from missing": (_row(seq_from=...), "[seq_from] missing"),
+    "seq_to null": (_row(seq_to=None), "[seq_to] null"),
+    "seq_from not a number": (_row(seq_from="not-a-number"),
+                              "[seq_from] not an integer"),
+    "seq_from its own value as a string": (
+        lambda row: _row(seq_from=str(row["seq_from"]))(row),
+        "[seq_from] not an integer"),
+    "seq_from its own value as a float": (
+        lambda row: _row(seq_from=float(row["seq_from"]))(row),
+        "[seq_from] not an integer"),
+    "seq_from negative": (_row(seq_from=-1), "[seq_from] out of range"),
+    "seq_to 2**64": (_row(seq_to=2**64), "[seq_to] out of range"),
+}
+
+
+def _named(at, made, defect):
+    """How a malformed row at position `at` is named: its position, its id
+    when the row is a JSON object that carries one, its defect."""
+    k = made.get("checkpoint_id") if isinstance(made, dict) else None
+    return f"row #{at}" + (f" (checkpoint {k})" if k else "") + f" {defect}"
 
 
 class TheStandaloneVerifier(unittest.TestCase):
@@ -356,6 +410,110 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("UNUSABLE", r.stdout)
         self.assertNotIn("Traceback", r.stdout + r.stderr)
+
+    # ── P-1b (door 4483 A1): a MALFORMED checkpoint row is NAMED and the
+    #    stranger's tool reads on; the verdict is any-verifies over the rows
+    #    it could read; only a bundle with NO readable row is UNUSABLE — and
+    #    the in-tree verifier says the same of every bundle. ──
+    def _verdicts(self, path):
+        """(the CLI's, the in-tree verifier's) verdict on one bundle FILE —
+        each (kind, first line, the lines after it); kind is `GREEN`,
+        `RED [layer]` or `UNUSABLE`. The two agree when kind and lines are
+        equal (the first lines word the head note differently)."""
+        r = self._run(path)
+        out = r.stdout.splitlines() or [f"(no verdict) {r.stderr[-300:]}"]
+        cli = (out[0].split(":", 1)[0], out[0], tuple(out[1:]))
+        with open(self.ca_path, "rb") as f:
+            ca = f.read()
+        try:
+            v = verify_export(read_export(path), trusted_ca_pem=ca)
+        except Exception as e:  # noqa: BLE001 — a raise IS the verdict here
+            return cli, (f"RAISES {type(e).__name__}", str(e), ())
+        head, *more = v.detail.splitlines()
+        kind = ("GREEN" if v.ok else "UNUSABLE"
+                if v.failed_layer == "unusable" else f"RED [{v.failed_layer}]")
+        return cli, (kind, head, tuple(more))
+
+    def test_a_MALFORMED_row_beside_a_good_one_is_NAMED_and_the_verdict_is_the_good_ones(
+            self):
+        """Door 4483's own bundle (c): a row over the card's root with a NULL
+        token — one INSERT puts it in every export of the campus. RED-first
+        (a20742df): the CLI said `UNUSABLE` (exit 2) for the whole bundle
+        while the in-tree verifier said GREEN. Now the row is named — its
+        position, its id, its defect — the good row anchors the card, and the
+        verdict is the good row's alone. Both positions; both verifiers."""
+        alone, _ = self._verdicts(self.bundle)
+        good = self._checkpoint()
+        bad = _row(tsa1_ref=None)(good)
+        for at, rows in ((0, [bad, good]), (1, [good, bad])):
+            def m(o, rows=rows):
+                o["checkpoints"] = rows
+            cli, tree = self._verdicts(self._tampered(m, f"p1b_one_{at}.json"))
+            self.assertEqual(cli[0], "GREEN", f"row #{at}: one malformed row "
+                             f"denied the stranger the bundle: {cli}")
+            self.assertEqual(cli[1], alone[1], "the verdict is not the good "
+                             "row's alone")
+            self.assertIn(f"malformed: checkpoint row #{at} (checkpoint "
+                          f"{BAD_ID}) [tsa1_ref] null", cli[2])
+            for line in alone[2]:  # the good row's `anchored:` line, the same
+                self.assertIn(line, cli[2])
+            self.assertEqual((tree[0], tree[2]), (cli[0], cli[2]),
+                             f"row #{at}: the verifiers disagree")
+
+    def test_a_MALFORMED_row_of_EVERY_class_is_NAMED_and_both_verifiers_AGREE(
+            self):
+        """Every class item 1 measured, each FIRST beside the card's good
+        row: GREEN, the row named by position, id and defect, and the
+        in-tree verifier's verdict EQUAL to the CLI's. RED-first
+        (a20742df): UNUSABLE, or an in-tree raise, on all but three."""
+        said = {}
+        for name, (make, defect) in MALFORMED.items():
+            def m(o, make=make):
+                o["checkpoints"].insert(0, make(o["checkpoints"][0]))
+            cli, tree = self._verdicts(self._tampered(m, f"p1b_{len(said)}.json"))
+            said[name] = (cli[0], [ln for ln in cli[2]
+                                   if ln.startswith("malformed:")],
+                          (tree[0], tree[2]) == (cli[0], cli[2]) or tree)
+        good = self._checkpoint()
+        self.maxDiff = None  # a RED shows the whole table, every class
+        self.assertEqual(said, {
+            name: ("GREEN",
+                   ["malformed: checkpoint " + _named(0, make(good), defect)],
+                   True)
+            for name, (make, defect) in MALFORMED.items()})
+
+    def test_a_bundle_whose_EVERY_row_is_MALFORMED_is_UNUSABLE_in_both(self):
+        """With no row it could read the tool has nothing to verify: exit 2,
+        ONE line that names the rows, never a stack-trace — and the in-tree
+        verifier's `unusable` says the same. Each class alone, then two
+        malformed rows together; and a bundle with NO rows stays what it
+        was (RED at merkle in both). RED-first (a20742df): the in-tree one
+        said RED, or raised, where the CLI said UNUSABLE."""
+        good = self._checkpoint()
+        legs = {name: [make(good)] for name, (make, _) in MALFORMED.items()}
+        legs["two malformed rows"] = [_row(tsa1_ref=None)(good),
+                                      _row(seq_from=-1)(good)]
+        said = {}
+        for name, rows in legs.items():
+            def m(o, rows=rows):
+                o["checkpoints"] = rows
+            cli, tree = self._verdicts(self._tampered(m, f"p1b_all_{len(said)}.json"))
+            if name == "two malformed rows":
+                named = [_named(0, rows[0], "[tsa1_ref] null"),
+                         _named(1, rows[1], "[seq_from] out of range")]
+            else:
+                named = [_named(0, rows[0], MALFORMED[name][1])]
+            said[name] = (cli[0], len(cli[2]), all(n in cli[1] for n in named),
+                          tree[0], all(n in tree[1] for n in named))
+        self.maxDiff = None
+        self.assertEqual(said, {name: ("UNUSABLE", 0, True, "UNUSABLE", True)
+                                for name in legs})
+
+        def none(o):
+            o["checkpoints"] = []
+        cli, tree = self._verdicts(self._tampered(none, "p1b_no_rows.json"))
+        self.assertEqual((cli[0], tree[0]), ("RED [merkle]", "RED [merkle]"),
+                         f"a bundle with NO rows moved: {cli} / {tree}")
 
     # ── P-1 (door 4470 §7 + A2): a card is anchored if ANY checkpoint over
     #    its root verifies; every one that does not is NAMED; the earliest

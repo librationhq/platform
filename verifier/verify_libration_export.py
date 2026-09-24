@@ -67,6 +67,14 @@ reversed list, or one garbage row, turned an intact card RED, and a tampered
 checkpoint that was not last was never read. UNUSABLE stays one line.
 Exit 0 = GREEN, 1 = RED, 2 = unusable input.
 
+A MALFORMED CHECKPOINT ROW IS NAMED, AND THE REST IS READ (P-1b, door 4483
+A1, 2026-09-24): one `malformed: checkpoint row #I (checkpoint K) [field]
+defect` line per row that cannot be read, after the verdict's first line,
+and the verdict is any-verifies over the rows that can. One such row made
+the WHOLE bundle UNUSABLE, so a single INSERT denied a stranger every card
+of the campus, while the in-tree verifier named it and read on. Only a
+bundle with checkpoint rows and NOT ONE readable is UNUSABLE now.
+
 Usage:
     python3 verify_libration_export.py EXPORT.json --ca CA_BUNDLE.pem
 Options:
@@ -98,6 +106,29 @@ def b64(s):
     if s is None:
         return None
     return base64.b64decode(s, validate=True)
+
+
+def row_defect(c):
+    """Why a checkpoint ROW cannot be read — "[field] defect" — or None.
+    The in-tree verifier's `_defect` asks the same questions, in the same
+    order, in the same words (P-1b): a `[row]` or `[root_hash]` defect
+    leaves no root to read, so that row can lie over no card's root."""
+    if not isinstance(c, dict):
+        return "[row] not a JSON object"
+    for k in ("root_hash", "tsa1_ref", "seq_from", "seq_to"):
+        v = c.get(k)
+        if v is None:
+            return f"[{k}] {'null' if k in c else 'missing'}"
+        if k in ("root_hash", "tsa1_ref"):
+            try:
+                b64(v)
+            except (TypeError, ValueError):  # binascii.Error is a ValueError
+                return f"[{k}] not base64"
+        elif not isinstance(v, int):  # never coerced: "5" and 5.0 are not 5
+            return f"[{k}] not an integer"
+        elif not 0 <= v < 2**64:
+            return f"[{k}] out of range"
+    return None
 
 
 def canonical(envelope):
@@ -250,23 +281,28 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         merkle = export["card_merkle"]
         for m in merkle:
             m["leaf_hash"] = b64(m["leaf_hash"])
-        checkpoints = export["checkpoints"]
-        for c in checkpoints:
+        # each checkpoint ROW is read on its own (P-1b): a malformed one is
+        # NAMED and the next is read; one with a readable root stays in the
+        # list, so over a card's root it is named there too, as in-tree
+        checkpoints, malformed = [], []  # (position, row, defect)
+        for i, c in enumerate(export["checkpoints"]):
+            defect = row_defect(c)
+            if defect:
+                k = c.get("checkpoint_id") if isinstance(c, dict) else None
+                malformed.append(f"row #{i}" + (f" (checkpoint {k})" if k
+                                                else "") + f" {defect}")
+                if defect.startswith(("[row]", "[root_hash]")):
+                    continue
             c["root_hash"] = b64(c["root_hash"])
-            # a checkpoint with no decodable token is an unusable
-            # bundle, not a crash (the door's F-1: the promise is ONE
-            # verdict line, and a hostile bundle must not stack-trace)
-            c["_token"] = b64(c["tsa1_ref"])
-            if c["_token"] is None:
-                raise ValueError("a checkpoint carries no RFC-3161 token")
-            # Coerce + bound-check the seq range HERE (D-141), so a hostile
-            # seq_from/seq_to is UNUSABLE — never a stack-trace at the digest
-            # call downstream. seq is a positive 64-bit serial.
-            for k in ("seq_from", "seq_to"):
-                v = int(c[k])
-                if not 0 <= v < 2**64:
-                    raise ValueError(f"checkpoint {k}={c[k]!r} is out of range")
-                c[k] = v
+            c["_token"] = None if defect else b64(c["tsa1_ref"])
+            checkpoints.append((i, c, defect))
+        if malformed and len(malformed) == len(export["checkpoints"]):
+            # not one row to verify: ONE verdict line, never a stack-trace
+            # (the door's F-1), naming every row. ponytail: the line grows
+            # with the rows; cap it at the first few plus a count if a bundle
+            # ever carries thousands of malformed rows
+            raise ValueError("no checkpoint row can be read — "
+                             + "; ".join(malformed))
     except (KeyError, ValueError, TypeError, OverflowError,
             binascii.Error, OSError) as e:
         return None, f"UNUSABLE: the bundle cannot be read ({type(e).__name__}: {e})"
@@ -321,7 +357,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if e["card_id"] is not None:
             cards.setdefault(e["card_id"], []).append(e)
 
-    verified, lines = set(), []  # lines: the verdict's lines after its first
+    # lines: the verdict's lines after its first — the malformed rows first
+    verified, lines = set(), [f"malformed: checkpoint {m}" for m in malformed]
 
     def said(first):
         return "\n".join([first, *lines])
@@ -337,19 +374,23 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         root = merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position when
         # the bundle carries none) — so no line depends on the list's order
-        over = sorted(((str(c.get("checkpoint_id") or f"#{i}"), c)
-                       for i, c in enumerate(checkpoints)
+        over = sorted(((str(c.get("checkpoint_id") or f"#{i}"), c, defect)
+                       for i, c, defect in checkpoints
                        if c["root_hash"] == root), key=lambda o: o[0])
         if not over:
             return False, said(f"RED [merkle]: card {card_id} — no checkpoint "
                                "carries this card's recomputed Merkle root")
         anchored, failed = [], []
-        for name, cp in over:
+        for name, cp, defect in over:
+            if defect:  # named above; over this root it fails, as in-tree:
+                failed.append((name, "merkle" if cp.get("seq_from") is None
+                               or cp.get("seq_to") is None else "timestamp"))
+                continue
             digest = checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
             if verify_token(openssl, cp["_token"], digest, ca_paths, log):
                 anchored.append((gen_time(openssl, cp["_token"]), name))
             else:
-                failed.append(name)
+                failed.append((name, "timestamp"))
         if anchored:
             # the EARLIEST verifying genTime; an unreadable one sorts last
             at, name = min(anchored, key=lambda a: (a[0] is None, a))
@@ -357,12 +398,17 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                     else "an unreadable genTime")
             lines.append(f"anchored: card {card_id} at {when} "
                          f"(checkpoint {name})")
-        lines.extend(f"unverified: checkpoint {name} [timestamp] over card "
-                     f"{card_id}'s root" for name in failed)
+        lines.extend(f"unverified: checkpoint {name} [{layer}] over card "
+                     f"{card_id}'s root" for name, layer in failed)
         if not anchored:
-            return False, said(f"RED [timestamp]: card {card_id} — the RFC-3161 "
-                               "token does not verify over the root+range digest "
-                               "against your CA bundle(s), by either path")
+            if any(layer == "timestamp" for _, layer in failed):
+                return False, said(
+                    f"RED [timestamp]: card {card_id} — the RFC-3161 token "
+                    "does not verify over the root+range digest against your "
+                    "CA bundle(s), by either path")
+            return False, said(f"RED [merkle]: card {card_id} — the checkpoint "
+                               "carries no signed seq range (D-141) — its head "
+                               "is unbound")
         verified.add(card_id)
     log(f"  merkle+timestamp: {len(verified)} card(s) anchored")
 
