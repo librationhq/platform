@@ -356,3 +356,102 @@ that had gained `README.md` and `kept/note.md`.
 `git revert <this commit's sha, named in the hand-back>`. The register then returns to `3d713137`'s
 bytes (`8bfcc61c11b3de19`) and this report is removed. Nothing else on the branch depends on this
 commit.
+
+## 8 · Addendum, the same day: the second commit (the bypass door on `ebfd2216`)
+
+This section is appended, per the append-only rule. Nothing above it was edited. It supersedes
+three statements above:
+- the A3 bullet in §1 that says "each walk strips every `GIT_*` variable";
+- the bullet saying the second pass "also proves the walks' strip";
+- the second bullet of §6, "The two walks do not pin …".
+
+The walks now strip nothing. The second commit's sha is in the hand-back.
+
+**What the bypass door found.** The coordinator relayed it; the ordinary door re-checked
+`ebfd2216` as SAFE. The walks' `GIT_*` strip was a new local bypass relative to `50e5fd61`:
+- `scripts/land.sh` passes the operator's environment straight through. It has no `GIT_DIR` or
+  `GIT_INDEX_FILE` handling, which `grep` confirms. It binds with `TREE_BEFORE="$(git
+  write-tree)"` (`:506`) and commits with `git commit -F` (`:569`).
+- So with `GIT_INDEX_FILE` or `GIT_DIR` exported, land.sh binds one index while a stripped walk
+  scanned another.
+- CI's fresh checkout still catches it, so it is not a route to `main`.
+
+**What changed.** Everything is in `packages/spine/tests/test_fictional_register.py`; line numbers
+are as committed.
+- `:357-358` and `:506-507`: both walks call git with no `env=`, which is the operator's environment,
+  untouched. The coordinator allowed pinning the config variables where that changes nothing
+  about which index is read; I took his "if in doubt, pass it through untouched".
+- `:333-347`: the `_files` paragraph on the strip is struck and superseded, and kept so the next
+  hand does not put it back. The module header (`:46-53`), `_everything`'s docstring
+  (`:483-486`, `:491-492`) and the reach test's independence list are struck or superseded the
+  same way.
+- The test's own git: `scrubbed(**pin)` (`:1080`) builds the environment at call time with the
+  same full scrub as before. `git(where, *args, **pin)` (`:1091`) runs every git command of the
+  test with `-C` under it.
+- **Leg 5 stands.** `GIT_DIR`/`GIT_INDEX_FILE` are exported at a scratch repository around the
+  test's own `init`/`add`, and that repository's index must stay byte-identical.
+- Legs 1–4 now run under `mock.patch.dict(os.environ, scrubbed(), clear=True)` (`:1117-1119`). That
+  gives them a neutral environment, because the walks follow whatever environment they are handed.
+- **Leg 6, new (`:1154` on).**
+  - Setup: a scratch index that holds only `stray.md`, which the repo's own index does not list and
+    which carries the planted fixture.
+  - Under ONE environment that exports `GIT_INDEX_FILE` at that index, the leg asserts
+    `_files(repo)` == `{"stray.md"}` == `_everything(repo)` == the paths of the tree `git
+    write-tree` records. That tree is land.sh's bind.
+  - So the subject, the witness and land.sh agree by construction.
+
+**Files.** The register changed +121/−60 against `ebfd2216` (+350/−44 against `c8a34601`). It is
+now 1538 lines, sha256/16 `ee1a9266154a9168`. This report gained this section only.
+
+**Commands, with their verbatim results.**
+- `python3 -m unittest packages.spine.tests.test_fictional_register` gave `Ran 13 tests in
+  9.783s` / `OK`.
+- The row minus the container-backed class gave `Ran 22 tests in 6.504s` / `OK`. `PiiPipelineTest`
+  was still not run, because of the container wall.
+- The added-line pre-check with `pii.py` gave `added lines vs c8a34601: 350 kinds on their join: []`.
+- The checker on a provisional commit object (register only, no ref moved) was
+  `python3 evals/check_landing.py --base c8a34601 --head 8dbc7e94d055dfa1613ec7d9cb047ccb60acf88f`,
+  which exited `0`:
+  ```
+  • trailers: ✓ 4 commit(s), parsed by `git interpret-trailers --parse`
+  • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+  • person-data: ✓ clean over 1087 added line(s) in 3 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+  check_landing: ✓ all five checks clean
+  ```
+  Checks 1 and 2 were ✓ as well. The run on the pushed commit is in the hand-back, because its
+  output names that commit's sha.
+
+**Drives.** Scratchpad `maker-4438/drive2.py`. It runs in memory, plus one scratch COPY of this
+worktree's index; the real index was verified untouched. Output, verbatim with the tempdir-bearing
+lines trimmed:
+
+```
+1. test_the_SUBJECT_is_the_TRACKED_tree_and_NOT_the_FILESYSTEM:
+   clean                                                      GREEN  failures=0 errors=0
+   the SUBJECT's walk strips GIT_* again                      RED  failures=1 errors=0
+      · 'stray.md' : with `GIT_INDEX_FILE` exported the subject did NOT read that index, so it scans one index while `scripts/land.sh` binds another
+   the WITNESS's walk strips GIT_* again                      RED  failures=1 errors=0
+      · 'stray.md' : the witness read a different index from the subject under one environment
+   BOTH walks strip GIT_* again (ebfd2216's walks)            RED  failures=1 errors=0
+   the TEST's own git inherits the environment                RED  failures=1 errors=1
+2. this worktree, GIT_INDEX_FILE exported at a scratch copy of its index minus one path:
+   this commit's walks                  ARCHITECTURE.md scanned=False witnessed=False in-the-bound-index=False | scanned==bound(minus exclusions): True | reach test GREEN
+   ebfd2216's walks (GIT_* stripped)    ARCHITECTURE.md scanned=True witnessed=True in-the-bound-index=False | scanned==bound(minus exclusions): False | reach test GREEN
+   the worktree's own index untouched: True
+```
+
+- Leg 6 is RED for the stripped walks on either side, which is the bypass itself: `stray.md`, the
+  file land.sh would bind, goes unscanned.
+- Leg 5 is still RED when the test's own git inherits the environment. The scratch index went from
+  one entry to three.
+
+Re-run of the door's A3 setting (`maker-4438/a3demo.sh`): the whole test runs under
+`GIT_DIR`/`GIT_INDEX_FILE` exported at a scratch linked worktree's gitdir, and it gave:
+- `scratch wt index BEFORE: a.txt b.txt seed.txt`, then `f0e7b874e9e4e749`
+- `Ran 1 test in 0.340s` / `OK`
+- `scratch wt index AFTER : a.txt b.txt seed.txt`, then `f0e7b874e9e4e749`
+
+**Revert.**
+- `git revert <second commit's sha>` restores `ebfd2216`'s stripped walks.
+- Reverting both commits, newest first, restores `2330b722`'s register.

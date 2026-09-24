@@ -43,9 +43,14 @@
 # SR-2(ii); door 4430 A2 and A4). The subject and its witness now share
 # ONE source — git's index, as the `git` on PATH reads it — so a narrowing
 # at that layer (a skip-worktree or sparse index entry, a shim on PATH)
-# moves both at once and no set difference in this file can see it; both
+# moves both at once and no set difference in this file can see it; ~~both
 # walks strip every `GIT_*` variable, which closes the environment half of
-# that and nothing more. And a local run made BEFORE `git add` is blind to
+# that and nothing more~~ — WITHDRAWN THE SAME DAY (the bypass door on
+# `ebfd2216`): the walks run git with the operator's environment untouched,
+# the one `scripts/land.sh` binds and commits under, so an exported
+# `GIT_INDEX_FILE` or `GIT_DIR` moves the subject, the witness and land.sh's
+# bound tree together, and the paths scanned are the paths land.sh binds by
+# construction. And a local run made BEFORE `git add` is blind to
 # a new file by the ruling's own definition, because no index lists it yet,
 # so the second net on every pull request is check 5 of
 # `evals/check_landing.py`, which reads every ADDED line of the range.
@@ -325,12 +330,21 @@ def _files(root=ROOT):
     one, and a `root` that is not a repository REFUSES (`check=True`) rather
     than scanning nothing.
 
-    **EVERY `GIT_*` VARIABLE IS STRIPPED FROM GIT'S ENVIRONMENT** (2026-09-24,
-    door 4430 A3). Git exports absolute `GIT_DIR` and `GIT_INDEX_FILE` to a
-    hook in a linked worktree, and either one lists ANOTHER repository's
-    index under `-C root`. Only the variables go: nothing in the global or
-    system config can narrow `ls-files -z`, and `safe.directory`, which a
-    checkout owned by another user needs, is read from nowhere else.
+    ~~**EVERY `GIT_*` VARIABLE IS STRIPPED FROM GIT'S ENVIRONMENT**
+    (2026-09-24, door 4430 A3). Git exports absolute `GIT_DIR` and
+    `GIT_INDEX_FILE` to a hook in a linked worktree, and either one lists
+    ANOTHER repository's index under `-C root`. …~~ — WITHDRAWN THE SAME DAY
+    by the bypass door on `ebfd2216`, and kept here so the next hand does not
+    put it back. The strip was a NEW LOCAL BYPASS: `scripts/land.sh` passes
+    the operator's environment straight through, so with `GIT_INDEX_FILE` or
+    `GIT_DIR` exported it binds and commits the index THAT names, while a
+    stripped walk scanned `root`'s own — green on paths land.sh never bound.
+    **THIS WALK RUNS GIT WITH THE OPERATOR'S ENVIRONMENT, UNTOUCHED**, so the
+    index it lists is the index land.sh's `git write-tree` records under that
+    same environment: subject, witness and land.sh agree by construction, and
+    leg 6 of `test_the_SUBJECT_is_the_TRACKED_tree_and_NOT_the_FILESYSTEM`
+    drives it. Only the TEST's own git, on its throwaway repositories, is
+    scrubbed.
 
     ~~**THE ROOT HALF WAS `ROOT.glob("*.md")` AND THAT WAS A SUFFIX
     CENSUS.** `.env`, `Dockerfile`, `.dockerignore`, `.gitignore` and
@@ -341,9 +355,7 @@ def _files(root=ROOT):
     just more tracked paths; `.env` is ignored and therefore out of scope,
     which is the ruling and not a regression."""
     listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
-                            capture_output=True, check=True,
-                            env={k: v for k, v in os.environ.items()
-                                 if not k.startswith("GIT_")}).stdout
+                            capture_output=True, check=True).stdout
     for rel in filter(None, listed.split(b"\0")):
         path = root / os.fsdecode(rel)
         if _scannable(path):
@@ -469,12 +481,15 @@ def _everything(root=_WITNESS_ROOT) -> set[str]:
     `test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT` — and since that date
     its names include its own `_w_os`, `_w_pathlib` and `_w_subprocess`.
     What it DOES share is git's index and the `git` on PATH (the module
-    header's first ceiling), and `__file__`, which the interpreter binds.
+    header's first ceiling), and `__file__`, which the interpreter binds —
+    and, since the bypass door on `ebfd2216` the same day, the operator's
+    environment, on purpose: it is the one `land.sh` binds under.
 
     **AND SINCE 2026-09-24 IT DOES NOT WALK THE FILESYSTEM EITHER** (ruling
     88, SR-2(ii)). ~~`for top in _WITNESS_ROOT.iterdir(): … top.rglob("*")`~~
     — it asks `git ls-files` for the tracked tree, ON ITS OWN ACCOUNT: its
-    own `git` call from its own `_WITNESS_ROOT`, its own `GIT_*` strip, its
+    own `git` call from its own `_WITNESS_ROOT`, ~~its own `GIT_*` strip~~
+    (withdrawn the same day — see `_files`), its
     own vendor and suffix lists, `samefile()` for itself. A subject NARROWED
     — a pathspec added to its `git` call, a moved `ROOT`, a widened
     `_VENDOR` — still reds on the set difference below; a subject that
@@ -489,9 +504,7 @@ def _everything(root=_WITNESS_ROOT) -> set[str]:
     """
     out = set()
     listed = _w_subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
-                               capture_output=True, check=True,
-                               env={k: v for k, v in _w_os.environ.items()
-                                    if not k.startswith("GIT_")}).stdout
+                               capture_output=True, check=True).stdout
     for rel in filter(None, listed.split(b"\0")):
         path = root / _w_os.fsdecode(rel)
         if (path.is_file() and not path.name.endswith(_WITNESS_SKIP)
@@ -944,10 +957,11 @@ class FictionalRegisterTest(unittest.TestCase):
         So the witness now shares ~~NO expression~~ no NAME with the subject
         — superseded 2026-09-24 (door 4430 A6): both walks run the one
         command `git -C <root> ls-files -z`, spelled twice; the witness's
-        own `_w_subprocess`, root, `GIT_*` strip, exclusion sets and
+        own `_w_subprocess`, root, ~~`GIT_*` strip,~~ exclusion sets and
         `samefile()` are independent of the subject's, and git's index and
         the `git` on PATH are shared by construction (the module header's
-        first ceiling). It walks
+        first ceiling) — as, since the bypass door the same day, is the
+        operator's environment, which `land.sh` binds under. It walks
         ~~`ROOT.iterdir()`~~ — since 2026-09-24, `git ls-files` (ruling 88)
         — on its own account and applies its OWN
         `_WITNESS_VENDOR` and `_WITNESS_SKIP`. ~~Re-driven at this tip, one
@@ -1038,8 +1052,19 @@ class FictionalRegisterTest(unittest.TestCase):
         Inherited, they sent `git init` to re-initialise it and `git add` to
         stage this test's fixture INTO it. So every git here gets `-C` and an
         environment with every `GIT_*` variable gone, the global and system
-        config pinned off and `HOME` in the temp dir; the two walks strip
-        `GIT_*` too, and the second pass is what proves they do."""
+        config pinned off and `HOME` in the temp dir; ~~the two walks strip
+        `GIT_*` too, and the second pass is what proves they do~~ — withdrawn
+        the same day (the bypass door on `ebfd2216`). The export now covers
+        the TEST's own git alone; the walks follow whatever environment they
+        are given, so legs 1-4 hand them a neutral one.
+
+        **(6), the same day (the bypass door on `ebfd2216`): with
+        `GIT_INDEX_FILE` exported at a scratch index, the subject and the
+        witness list THAT index, and it is the index `git write-tree` —
+        `scripts/land.sh`'s bind — records under the same environment.**
+        Scanned, witnessed and bound are one set by construction. A walk that
+        scrubs its environment again reads the repository's own index and
+        reds here."""
         # THE PLANTED BYTES BY REFERENCE (B1): the other test's own `planted`,
         # read from this module's AST — nothing on any line here retypes it.
         planted = next(
@@ -1052,16 +1077,20 @@ class FictionalRegisterTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp).resolve()
 
-            def git(where, *args):
-                # SCRUBBED AT CALL TIME, so leg 5's export is what it strips.
+            def scrubbed(**pin):
+                # BUILT AT CALL TIME, so leg 5's export is what it strips.
                 # `XDG_CONFIG_HOME` goes too: git's user ignore file under it
-                # would route around `HOME`.
+                # would route around `HOME`. `pin` is leg 6's one deliberate
+                # variable, and nothing else is let back in.
                 env = {k: v for k, v in os.environ.items()
                        if not k.startswith("GIT_") and k != "XDG_CONFIG_HOME"}
                 env.update(GIT_CONFIG_GLOBAL=os.devnull,
-                           GIT_CONFIG_NOSYSTEM="1", HOME=str(tmp))
-                subprocess.run(["git", "-C", str(where), *args], env=env,
-                               check=True)
+                           GIT_CONFIG_NOSYSTEM="1", HOME=str(tmp), **pin)
+                return env
+
+            def git(where, *args, **pin):
+                subprocess.run(["git", "-C", str(where), *args],
+                               env=scrubbed(**pin), check=True)
 
             outer = tmp / "outer"         # the repository a hook's env names
             outer.mkdir()
@@ -1073,51 +1102,83 @@ class FictionalRegisterTest(unittest.TestCase):
             aimed = {"GIT_DIR": str(outer / ".git"),
                      "GIT_INDEX_FILE": str(index)}
             for n, exported in enumerate(({}, aimed)):
-                with (self.subTest(exported=sorted(exported)),
-                      mock.patch.dict(os.environ, exported)):
+                with self.subTest(exported=sorted(exported)):
                     repo = tmp / str(n)
                     repo.mkdir()
-                    git(repo, "init", "-q")
-                    (repo / "kept").mkdir()
-                    (repo / "kept" / "note.md").write_bytes(planted)
-                    (repo / "README.md").write_bytes(b"fictional only\n")
-                    git(repo, "add", "kept/note.md", "README.md")
+                    with mock.patch.dict(os.environ, exported):
+                        git(repo, "init", "-q")
+                        (repo / "kept").mkdir()
+                        (repo / "kept" / "note.md").write_bytes(planted)
+                        (repo / "README.md").write_bytes(b"fictional only\n")
+                        git(repo, "add", "kept/note.md", "README.md")
                     (repo / "stray").mkdir()             # untracked directory
                     (repo / "stray" / "note.md").write_bytes(planted)
                     (repo / "stray.md").write_bytes(planted)   # untracked file
-                    scanned = {p.relative_to(repo).as_posix()
-                               for p in _files(repo)}
-                    self.assertEqual(
-                        scanned, {"README.md", "kept/note.md"},
-                        "the subject is reading the FILESYSTEM again: an "
-                        "untracked directory or file beside a tracked one "
-                        "entered the scan — or, in the exported pass, it read "
-                        "ANOTHER repository's index")
-                    caught = [p.relative_to(repo).as_posix()
-                              for p in _files(repo)
-                              if [h for h in _EMAIL.findall(p.read_bytes())
-                                  if not _registered_email(h)]
-                              or [h for h in _PHONE.findall(p.read_bytes())
-                                  if not _ALLOWED_PHONE.search(h)]]
-                    self.assertEqual(caught, ["kept/note.md"],
-                                     "a TRACKED violation is no longer caught")
-                    self.assertEqual(_everything(repo), scanned,
-                                     "the witness and the subject disagree on "
-                                     "a clean throwaway repo, so the "
-                                     "difference below cannot be read")
-                    narrowed = {p.relative_to(repo).as_posix()
-                                for p in _files(repo / "kept")}
-                    self.assertEqual(
-                        sorted(_everything(repo) - narrowed), ["README.md"],
-                        "the witness certified a subject aimed at ONE subtree "
-                        "— a narrowed subject is exactly what it exists to "
-                        "catch")
+                    # NEUTRAL, because the walks follow the environment they
+                    # are handed (leg 6) and legs 1-4 are about `repo` alone.
+                    with mock.patch.dict(os.environ, scrubbed(), clear=True):
+                        scanned = {p.relative_to(repo).as_posix()
+                                   for p in _files(repo)}
+                        self.assertEqual(
+                            scanned, {"README.md", "kept/note.md"},
+                            "the subject is reading the FILESYSTEM again: an "
+                            "untracked directory or file beside a tracked "
+                            "one entered the scan")
+                        caught = [p.relative_to(repo).as_posix()
+                                  for p in _files(repo)
+                                  if [h for h in _EMAIL.findall(p.read_bytes())
+                                      if not _registered_email(h)]
+                                  or [h for h in _PHONE.findall(p.read_bytes())
+                                      if not _ALLOWED_PHONE.search(h)]]
+                        self.assertEqual(caught, ["kept/note.md"],
+                                         "a TRACKED violation is no longer "
+                                         "caught")
+                        self.assertEqual(_everything(repo), scanned,
+                                         "the witness and the subject disagree "
+                                         "on a clean throwaway repo, so the "
+                                         "difference below cannot be read")
+                        narrowed = {p.relative_to(repo).as_posix()
+                                    for p in _files(repo / "kept")}
+                        self.assertEqual(
+                            sorted(_everything(repo) - narrowed),
+                            ["README.md"],
+                            "the witness certified a subject aimed at ONE "
+                            "subtree — a narrowed subject is exactly what it "
+                            "exists to catch")
             self.assertEqual(
                 index.read_bytes(), before,
                 "this test's own git reached ANOTHER repository's index: with "
                 "`GIT_DIR`/`GIT_INDEX_FILE` exported — as git does inside a "
                 "hook in a linked worktree — it staged the fixture there. "
                 "Every git here needs `-C` and a scrubbed environment")
+            # LEG 6 — THE INDEX LAND.SH BINDS IS THE INDEX SCANNED. A scratch
+            # index holding only `stray.md`, which `repo`'s own index does not
+            # list; then, under ONE environment that exports it, the two
+            # walks and land.sh's bind (`git write-tree`) are each asked.
+            scratch = tmp / "scratch.index"
+            git(repo, "add", "stray.md", GIT_INDEX_FILE=str(scratch))
+            with mock.patch.dict(os.environ,
+                                 scrubbed(GIT_INDEX_FILE=str(scratch)),
+                                 clear=True):
+                scanned = {p.relative_to(repo).as_posix()
+                           for p in _files(repo)}
+                tree = subprocess.run(["git", "-C", str(repo), "write-tree"],
+                                      capture_output=True, check=True)
+                bound = {os.fsdecode(p) for p in subprocess.run(
+                    ["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
+                     "-z", tree.stdout.strip()],
+                    capture_output=True, check=True).stdout.split(b"\0") if p}
+                self.assertEqual(
+                    scanned, {"stray.md"},
+                    "with `GIT_INDEX_FILE` exported the subject did NOT read "
+                    "that index, so it scans one index while `scripts/land.sh` "
+                    "binds another — a green run on paths land.sh never bound")
+                self.assertEqual(_everything(repo), scanned,
+                                 "the witness read a different index from the "
+                                 "subject under one environment")
+                self.assertEqual(bound, scanned,
+                                 "`git write-tree` — land.sh's bind — records "
+                                 "a different set from the one scanned")
 
     def test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT(self):
         """**THE ENUMERATION, DERIVED — and it exists because three
