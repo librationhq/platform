@@ -485,12 +485,12 @@ class ProcessEntryAnchors(unittest.TestCase):
         self.assertIn(f"worker: SPINE_TSA_CA unset — the pin is the local "
                       f"authority's own {ca}, read once at boot\n", boot)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 0, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
 
         # BOTH: the pin named is the pin used, and nothing more is said.
         boot, out = self._main({**here, VAR: self.tsa_dir, PIN: ca})
         self.assertNotIn("SPINE_TSA_CA", boot)
-        self.assertEqual(out["terminal"], {"resolved": 0, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
 
 
 if __name__ == "__main__":

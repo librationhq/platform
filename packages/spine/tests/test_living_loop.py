@@ -2578,7 +2578,7 @@ class LivingLoop(unittest.TestCase):
         out = worker.beat(self.conn, tenant_id=T1, adapter=FakeWire(),
                           sign=sign, trusted_ca_pem=ca, now=NOW)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["terminal"], {"resolved": 1, "held": []})
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(tuple_of(card),
                          ("resolved", "verified_resolved", "protect_complete"))
         [final] = self._payloads(card, "card.proof_finalized")
@@ -2619,32 +2619,41 @@ class LivingLoop(unittest.TestCase):
                        for e in events if e["card_id"] == card})
 
     # ── U11i · THE RETURN ────────────────────────────────────────────────
-    def test_a_REOPENED_card_RETURNS_once_its_CONFESSION_is_SERVED_and_a_SKEPTIC_VERIFIES_both_words(  # noqa: E501
+    # NAMED to sort AFTER D-7 (door 4525 A2): this class shares one tenant,
+    # and the organ's export and output are the tenant's, so a card this
+    # journey left mid-story when a sabotage reddened it used to hold D-7's
+    # exact output behind it. Running last, it can pollute nothing.
+    def test_the_REOPENED_card_RETURNS_only_once_EVERY_CORRECTION_is_SERVED_and_its_HARMED_REACHED(  # noqa: E501
             self):
-        """**U11i (door 4471 A4): a reopened card has an exit, and it is the
-        terminal organ's.** §5.9's row (ARCHITECTURE.md:1443): *"the
-        correction completes … → the card re-terminalizes to the state it
-        reopened from, sealed `card.reterminalized{from_correction}`"*, and
-        X-11 makes that word a proof-gated commit like every terminal.
+        """**U11i (door 4471 A4; cured under door 4525 B1/B2): a reopened
+        card has an exit, the terminal organ's, and it waits for canon's
+        whole condition.** §5.9's row (ARCHITECTURE.md:1443): *"every
+        correction-notice terminal + confession-ordering guard satisfied →
+        the card re-terminalizes … sealed `card.reterminalized
+        {from_correction}`"*; the guard's terminal (ARCHITECTURE.md:1125-
+        1130): *"each harmed recipient's correction reaches gateway-
+        accepted-or-better, OR … a named human who accepts the last-inch
+        task"*; X-11 makes the word a proof-gated commit.
 
         D-7's walk takes a card to `resolved`. Harm is found after it
-        closed: a named human reopens it (U11g's route) and names the harmed
-        resident (the correction route). The beat, WITH its pinned
-        authority, does NOT return it — the model's guard alone is already
-        true here, and nothing has been confessed (F1a). The confession is
-        authorized at the seat and flies; while it is in flight the card
-        still waits (F1c). A named human ends it, and the next beat returns
-        the card to the base it left, its tracks as they were (F3), with
-        exactly one `card.reterminalized` pointing at the human's sealed
-        correction under the machine's own name (F5, F6). The route's
-        export is verified by the standalone verifier in its own process,
-        and the verified chain carries the reopen, the confession's end and
-        the return, in that order (F7b).
+        closed: a named human reopens it and names one harmed resident. The
+        beat WITH its pinned authority does not return it (nothing
+        confessed). The confession is authorized and flies — and the
+        resident's carrier REFUSES the number, so the last inch opens. A
+        named human ends the confession: the card still HOLDS (B1), and the
+        card's own read says why. A second harm correction is sealed while
+        it is reopened, and a named human walks the first resident's last
+        inch: the card HOLDS again, on the second correction (B2). That one
+        is confessed, flies, reaches, and ends; the next beat returns the
+        card to the base it left, naming BOTH corrections, over a
+        checkpoint that verifies. The standalone verifier reads the route's
+        export GREEN, in order.
         """
         sign, ca, ca_path = self._authority()
         card, notice = self._to_the_gate(
             "The west stair of Loop Hall is dark and its exit sign is out.")
         self._one_authority(sign)
+        waiting = {"resolved": 0, "returned": 0, "held": []}
 
         def beat(wire=None):
             out = worker.beat(self.conn, tenant_id=T1,
@@ -2658,7 +2667,33 @@ class LivingLoop(unittest.TestCase):
                 f"/api/console/cards/{card}/ledger").json()["entries"]
                 if e["literal"] == literal]
 
-        self.assertEqual(beat(), {"resolved": 1, "held": []})
+        def holds():
+            """THE CARD'S OWN READ — `GET /cards/{id}/holds`, the read
+            the console's Holds panel fetches — its `correction_holds`."""
+            r = self.client.get(f"/api/console/cards/{card}/holds")
+            self.assertEqual(r.status_code, 200, r.text)
+            return [(h["correction_event_id"], h["notice_id"], h["reason"],
+                     h["people"]) for h in r.json()["correction_holds"]]
+
+        def confess(correction):
+            confessed = self.client.post(
+                f"/api/console/cards/{card}/confessions",
+                json={"correction_event_id": correction,
+                      "expiry": (datetime.now(timezone.utc)
+                                 + timedelta(days=2)).isoformat()})
+            self.assertEqual(confessed.status_code, 200, confessed.text)
+            return self._notice_of(card, harm=True)[0]
+
+        def end(confession, reason):
+            ended = self.client.post(
+                f"/api/console/notices/{confession}/resolve",
+                json={"reason": reason})
+            self.assertEqual(ended.status_code, 200, ended.text)
+
+        def base():
+            return self._tuple_of(card)[0]
+
+        self.assertEqual(beat(), {"resolved": 1, "returned": 0, "held": []})
         self.assertEqual(self._tuple_of(card),
                          ("resolved", "verified_resolved", "protect_complete"))
 
@@ -2670,64 +2705,101 @@ class LivingLoop(unittest.TestCase):
             json={"reason": "the notice sent residents to the dark stair"})
         self.assertEqual(reopened.status_code, 200, reopened.text)
         self.assertEqual(reopened.json()["prior_terminal"], "resolved")
-        corrected = self.client.post(
+        first = self.client.post(
             f"/api/console/cards/{card}/corrections",
             json={"reason": "the notice named the west stair, which was "
                             "dark; a resident was sent down it",
                   "corrects_event_id": ledger("notice.approved")[0],
                   "corrects_notice_id": notice,
                   "harmed_recipients": [OKAFOR]})
-        self.assertEqual(corrected.status_code, 200, corrected.text)
+        self.assertEqual(first.status_code, 200, first.text)
 
         # ── F1a · UNSENT. Every slot ended at the terminal and nothing is
         # in flight, so the statespec's own guard already holds — and the
-        # card must still wait: nothing has been confessed yet. Not a hold:
-        # the card is not at the gate at all.
-        self.assertEqual(beat(), {"resolved": 0, "held": []})
-        self.assertEqual(self._tuple_of(card)[0], "reopened_for_correction",
+        # card must still wait: nothing has been confessed yet.
+        self.assertEqual(beat(), waiting)
+        self.assertEqual(base(), "reopened_for_correction",
                          "the beat returned a reopened card before its "
                          "correction was ever confessed")
+        [c1] = ledger("correction.issued")
+        self.assertEqual(holds(), [(c1, None, "awaiting_confession", 1)])
 
-        # ── THE CONFESSION, authorized at the seat, and on the wire.
-        [correction_event] = ledger("correction.issued")
-        confessed = self.client.post(
-            f"/api/console/cards/{card}/confessions",
-            json={"correction_event_id": correction_event,
-                  "expiry": (datetime.now(timezone.utc)
-                             + timedelta(days=2)).isoformat()})
-        self.assertEqual(confessed.status_code, 200, confessed.text)
-        confession, _ = self._notice_of(card, harm=True)
-        c_wire = FakeWire()
-        # ── F1c · LIVE. The apology is in flight; the card waits for its
-        # honest end.
-        self.assertEqual(beat(c_wire), {"resolved": 0, "held": []})
-        self.assertEqual(c_wire.sent, [EP[OKAFOR]])
+        # ── THE CONFESSION, and the harmed resident's carrier REFUSES it.
+        # R6: a dead channel opens its last-inch task at once.
+        one = confess(c1)
+        refusing = FakeWire(refuse={EP[OKAFOR]})
+        self.assertEqual(beat(refusing), waiting)  # F1c · in flight
+        self.assertEqual(refusing.sent, [])
         self.assertEqual(self._notice_of(card, harm=True),
-                         (confession, "notice_active"))
-        self.assertEqual(self._tuple_of(card)[0], "reopened_for_correction",
-                         "the beat returned a card whose confession is "
-                         "still in flight")
+                         (one, "notice_active"))
+        self.assertEqual(holds(), [(c1, one, "awaiting_confession", 1)])
+        [task] = [e for e in self.client.get(
+            "/api/console/escalations").json()["escalations"]
+            if e["notice_id"] == one]
+        self.assertEqual((task["member_ref"], task["notice_harm_correction"]),
+                         (OKAFOR, True))
 
-        # ── A NAMED HUMAN ENDS THE CONFESSION; the next beat returns it.
-        ended = self.client.post(
-            f"/api/console/notices/{confession}/resolve",
-            json={"reason": "the resident was told and the stair is lit"})
-        self.assertEqual(ended.status_code, 200, ended.text)
-        self.assertEqual(beat(), {"resolved": 0, "held": [], "returned": 1})
+        # ── B1 · A NAMED HUMAN ENDS THE CONFESSION, and the harmed
+        # resident is still unreached with the last inch open: the
+        # correction has not completed, whatever the notice's state says.
+        end(one, "the incident is over; the apology stands")
+        self.assertEqual(beat(), waiting)
+        self.assertEqual(base(), "reopened_for_correction",
+                         "the card returned over a harmed resident nobody "
+                         "reached and nobody has walked to")
+        self.assertEqual(holds(), [(c1, one, "last_inch_open", 1)])
+
+        # ── B2 · A SECOND HARM CORRECTION while reopened, and a named
+        # human walks the first resident's last inch.
+        second = self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "a second resident took the same stair",
+                  "corrects_event_id": ledger("notice.approved")[0],
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [TAM]})
+        self.assertEqual(second.status_code, 200, second.text)
+        walked = self.client.post(
+            f"/api/console/escalations/{task['task_id']}/resolve",
+            json={"reason": "reached the resident by phone at the desk"})
+        self.assertEqual(walked.status_code, 200, walked.text)
+        self.assertEqual(beat(), waiting)
+        self.assertEqual(base(), "reopened_for_correction",
+                         "the card returned over a sealed harm correction "
+                         "that was never confessed")
+        c1_again, c2 = ledger("correction.issued")
+        self.assertEqual(c1_again, c1)
+        self.assertEqual(holds(), [(c2, None, "awaiting_confession", 1)])
+
+        # ── THE SECOND CONFESSION flies, reaches, and ends: the return.
+        two = confess(c2)
+        reaching = FakeWire()
+        self.assertEqual(beat(reaching), waiting)
+        self.assertEqual(reaching.sent, [EP[TAM]])
+        end(two, "the second resident was told")
+        self.assertEqual(beat(), {"resolved": 0, "returned": 1, "held": []})
         with self.conn.cursor() as cur:
-            # F3: the base it left, every track as the reopen kept it, and
-            # no origin left behind (0003's I7).
+            # the base it left, every track as the reopen kept it, and no
+            # origin left behind (0003's I7)
             cur.execute("SELECT base, resolve, protect, overlay, "
                         "prior_terminal FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s", (T1, card))
             self.assertEqual(cur.fetchone(),
                              ("resolved", "verified_resolved",
                               "protect_complete", "none", None))
-        [back] = self._payloads(card, "card.reterminalized")
-        self.assertEqual(back["from_correction"], [correction_event])
-        self.assertEqual(back["prior_terminal"], "resolved")
-        self.assertRegex(back["export_sha256"], "^[0-9a-f]{64}$")
-        self.assertEqual(beat(), {"resolved": 0, "held": []},
+            [back] = self._payloads(card, "card.reterminalized")
+            self.assertEqual(back["from_correction"], [c1, c2])
+            self.assertEqual(back["prior_terminal"], "resolved")
+            self.assertRegex(back["export_sha256"], "^[0-9a-f]{64}$")
+            # A4: the checkpoint the return names exists, over this card
+            cur.execute(
+                "SELECT count(*) FROM spine.checkpoints c JOIN spine.events "
+                "e ON e.tenant_id = c.tenant_id AND e.seq = c.seq_from "
+                "WHERE c.tenant_id = %s AND c.checkpoint_id = %s "
+                "AND e.card_id = %s", (T1, back["checkpoint_id"], card))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the return names no checkpoint over this card")
+        self.assertEqual(holds(), [])
+        self.assertEqual(beat(), waiting,
                          "a returned card is still read as returning")
 
         # ── THE SKEPTIC, and the story in order on this card.
@@ -2736,24 +2808,27 @@ class LivingLoop(unittest.TestCase):
         rest = [e["literal"] for e in this_card]
         for literal in ("card.proof_finalized", "card.reopened",
                         "correction.issued", "notice.approved",
+                        "notice.dispatched", "restore_reach.opened",
+                        "notice.resolved", "correction.issued",
+                        "restore_reach.resolved", "notice.approved",
                         "notice.dispatched", "notice.resolved",
                         "card.reterminalized"):
             self.assertIn(literal, rest,
                           f"the verified chain does not carry {literal!r} "
                           f"AFTER the acts before it, ON THIS CARD")
             rest = rest[rest.index(literal) + 1:]
-        # F6: the humans' own record stands under their names, and the
-        # return is the machine's, pointing back at the correction.
+        # the humans' own record stands under their names, and the return
+        # is the machine's, pointing back at both corrections
         acts = {(e["literal"], e["actor_type"], e["actor_ref"])
                 for e in this_card}
         for act in (("card.reopened", "human", SEAT),
                     ("correction.issued", "human", SEAT),
+                    ("restore_reach.resolved", "human", SEAT),
                     ("card.reterminalized", "system_job", "worker.terminal")):
             self.assertIn(act, acts)
         [verified] = [e["payload"] for e in this_card
                       if e["literal"] == "card.reterminalized"]
-        self.assertEqual(verified["from_correction"], [correction_event])
-
+        self.assertEqual(verified["from_correction"], [c1, c2])
 
 
 def _boom(*_args, **_kwargs):

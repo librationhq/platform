@@ -71,8 +71,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
+from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 
@@ -139,8 +142,34 @@ class TaskHold(BaseModel):
     opened_at: datetime
 
 
+class CorrectionHold(BaseModel):
+    """One thing holding a card REOPENED FOR CORRECTION from returning to
+    the base it left (U11i; door 4525 B1/B2) — §5.9's *"every
+    correction-notice terminal + confession-ordering guard satisfied"*, read
+    by `notify/correction.py::correction_holds`, the SAME function the
+    terminal organ decides with. Ids, a machine word and a count; never a
+    person — the unreached are named, where a seat may act on them, on the
+    gated `/escalations` read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The sealed `correction.issued` this hold is about; `None` only for
+    #: a reopen with no confession yet (or a reopen not yet sealed).
+    correction_event_id: str | None
+    #: The confession notice it concerns, where one exists.
+    notice_id: str | None
+    #: `notify/correction.py::RETURN_HOLDS`, in the machine voice. His
+    #: sentence for each is the A35 sheet's to seat; the raw word is the
+    #: safe direction until then.
+    reason: Literal[RETURN_HOLDS]  # type: ignore[valid-type]
+    #: How many harmed people the hold stands on (for `awaiting_confession`,
+    #: how many the correction names).
+    people: int
+
+
 class CardHolds(BaseModel):
-    """One card's four clauses, as facts."""
+    """One card's four clauses, as facts — and, for a card reopened for
+    correction, what holds its return (a fifth list, empty otherwise)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -161,6 +190,8 @@ class CardHolds(BaseModel):
     unserved: list[AudienceHold]
     in_flight: list[NoticeHold]
     open_tasks: list[TaskHold]
+    #: U11i (door 4525): empty unless `base` is `reopened_for_correction`.
+    correction_holds: list[CorrectionHold] = []
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -183,7 +214,7 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
         # actually happen here.
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT overlay FROM spine.cards "
+            "SELECT overlay, base FROM spine.cards "
             "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
         card = cur.fetchone()
         if card is None:
@@ -207,7 +238,11 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             "ORDER BY opened_at", (tenant_id, wanted))
         open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
                       for t, k, o in cur.fetchall()]
+    corrections = ([CorrectionHold(**h) for h in correction_holds(
+        conn, tenant_id=tenant_id, card_id=wanted)[1]]
+        if card[1] == "reopened_for_correction" else [])
     # THE CANONICAL FORM, not the caller's spelling — the sibling reads'
     # own reason: the surface builds its act URLs from it.
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
-                     in_flight=in_flight, open_tasks=open_tasks)
+                     in_flight=in_flight, open_tasks=open_tasks,
+                     correction_holds=corrections)
