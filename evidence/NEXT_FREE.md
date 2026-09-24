@@ -181,3 +181,5 @@ driver; this one now has both.
 **Spent 2026-09-25 02:12 IST by the same session, appended:** **4531** (door: M-3 `eb58d6f3`, ordinary review), **4532** (bypass door: M-3 `eb58d6f3`, the bypass question only). **Next free id for a new agent here: 4533.**
 
 **Spent 2026-09-25 02:42 IST by the same session, appended:** **4533** (door: M-2 `c797b721`, the capability ledger and its test). **Next free id for a new agent here: 4534.**
+
+**Spent 2026-09-25 04:18 IST by the same session, appended:** **4534** (maker: M-2b + M-3b — the instrument follow-ups the doors named: the ledger test's self-check gaps (door 4533 A13–A15) and the map's header sentence, prefix listing and remaining ceilings (bypass door 4532 A13–A15; door 4531 A1, A7)). **Next free id for a new agent here: 4535.**
