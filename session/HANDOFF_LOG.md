@@ -1372,3 +1372,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-24 19:37 IST — landing L3 (re-cut of #212): the proof chain — P-1 (f0f6d09a + the cure e9a6f1b2), P-2 (b4b853c6), P-2b (a20742df), P-1b (096edf1d), P-2c (17b4a13e, f143af81); doors 4483 (REFUSED → re-check SAFE), 4494, 4501, 4504, 4506; cut from main 6a4ff229 after L4 (#212 conflicted on this log after L4 landed beside it); ruling 89's one line
 
 ## 2026-09-24 19:51 IST — landing L3b: P-2d (435a85d9) — the chartered act resolves its anchor before any egress; the stranger's CLI gates on OpenSSL 3.x and says why; the path-one refusal witnessed (door 4510 SAFE); cut from main b20f6ade after L3; ruling 89's one line
+
+## 2026-09-24 20:06 IST — the sixth records landing: the day's rulings (63–99 with ruling 98's twenty notes), the docket, NEXT_FREE, the cost ledger, CHECKER_CHANGES §2, the testing doctrine and its pointer package, the cured enacting package, the door-account extractor, door reports 4492, 4497 and 4502; every appended file's main copy is a byte-prefix (checked by the cut script); cut from main 30c6f776; ruling 89's one line

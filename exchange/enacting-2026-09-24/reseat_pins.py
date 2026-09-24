@@ -76,6 +76,15 @@ con = sha("CAMPAIGN_CONTRACT.md")
 # 4. the enforcement root's three constants
 sub("evals/check_pins.py", f'VISION_SHA256 = "{cur_vis}"', f'VISION_SHA256 = "{vis}"')
 sub("evals/check_pins.py", f'CONTRACT_SHA256 = "{cur_con}"', f'CONTRACT_SHA256 = "{con}"')
+#    and the contract ladder's comment, which labelled "this value" v1.21's (door 4492, A5)
+sub("evals/check_pins.py",
+    "# History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → this value\n"
+    "# (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22\n"
+    "# constant below, FO-1 order 4). Post-act shas recorded in the append-only D-078.",
+    f"# History: bb8b5149… (D-077 seating) → f508e55a… (v1.20, D-078) → {cur_con[:8]}…\n"
+    "# (v1.21, 2026-08-19: the oracle-core row moves from a relation to the §22\n"
+    "# constant below, FO-1 order 4) → this value (Amendment 2, the software buildout\n"
+    "# sequence, 2026-09-24, ruling 66). Post-act shas recorded in the append-only D-078.")
 sub("evals/check_pins.py", f'FLOORS_SHA256 = "{cur_flo}"', f'FLOORS_SHA256 = "{flo}"')
 # 5. the session tool's prefix (`session.py verify` reads it)
 sub("tools/session.py", f'VISION_SHA_PREFIX = "{cur_vis[:16]}"', f'VISION_SHA_PREFIX = "{vis[:16]}"')
@@ -116,8 +125,9 @@ else:
 ledger, third entry).** The founder's own commit of {today} enacts Amendment 2 of the
 contract (the software buildout sequence, answer 30 of 2026-09-14, ruling 66 of
 2026-09-24), the fourth amendment of the covenant (the co-keeper's seat, answer 36,
-ruling 87) and his amendment of the floors' law 4 for Phase 1 (floors law 7, ruling 96).
-The lines above stand unedited; these are the new values:
+ruling 87) and his amendment of the floors' law 4 for Phase 1 (floors law 7, ruling 96),
+executed by the accountable hand under his supervised exception, ruling 98 of 2026-09-24,
+the words adopted by him. The lines above stand unedited; these are the new values:
 - `CAMPAIGN_CONTRACT.md` (amended — Amendment 2, and its START MANIFEST's `1_Vision.md` row): sha256 `{con}` (prior: `{cur_con[:8]}…`, v1.21 above) — pinned as CONTRACT_SHA256.
 - `1_Vision.md` (amended — the fourth amendment): sha256 `{vis}` (prior: `{cur_vis[:8]}…`) — pinned as VISION_SHA256, and re-seated in this same act at all seven live sites that carry the Vision pin: `evals/check_pins.py` (VISION_SHA256), `tools/session.py` (VISION_SHA_PREFIX), `3_Engineering.md` §18 (the covenant file pin, re-pinned dated, the prior kept in its history), `CAMPAIGN_CONTRACT.md` (the START MANIFEST row), `AGENTS.md` and `CLAUDE.md` (INITIATE step 1, the mirrored pair) and `exchange/THE_HANDOFF.md` (§9.1). The rows that record the prior value as history are not rewritten.
 - `{FLOORS}` (amended — law 4 for Phase 1, recorded under its law 7; no floor number changes): sha256 `{flo}` (prior: `{cur_flo[:8]}…`, v1.20 above) — pinned as FLOORS_SHA256, re-seated in this same act at its one live site, `evals/check_pins.py`; the contract's START MANIFEST floors row names the constant, not its value. The rows that record the prior value as history are not rewritten.

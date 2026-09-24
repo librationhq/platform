@@ -62,6 +62,8 @@ directory enacts anything.*
    contract's START MANIFEST floors row names the constant, not its value) and adds the
    floors line to D-078.
 
+> **Before the vault command:** the vault's own tooling may auto-commit and push its working tree within minutes of a change (the hand's memory of the Docs repository says so; it read no vault path to confirm). `vault-mirror.py` checks everything first and then writes its three files in one pass and commits nothing, but if the vault auto-publishes, its writes stand as soon as they are written: run it only when you are ready, read `git diff -- 1_Truth` at once, and write the declaration yourself at the path it prints (it no longer copies the hand's draft).
+
 ## The sequence (about twenty minutes at a terminal)
 
 Your checkout may be busy with the other hand's gate; use a worktree outside every
@@ -84,8 +86,9 @@ there).
     #    `git ls-tree origin/main exchange/RULINGS_2026-09-24.md` prints nothing, STOP and tell the hand.
     git ls-tree origin/main exchange/RULINGS_2026-09-24.md
     #    #179 put that file on `main` ending at ruling 91; your commit also rests on rulings
-    #    92–93 and 96 and the 2026-09-14 records the drafts cite. Any MISSING line: STOP and tell the hand.
-    for r in 93 96; do git show origin/main:exchange/RULINGS_2026-09-24.md | grep -q "^## $r " || echo "MISSING ruling $r"; done
+    #    92–93, 96 and 98 (the supervised exception, #204) and the 2026-09-14 records the drafts
+    #    cite. Any MISSING line: STOP and tell the hand.
+    for r in 93 96 98; do git show origin/main:exchange/RULINGS_2026-09-24.md | grep -q "^## $r " || echo "MISSING ruling $r"; done
     for p in exchange/decision-enactment-2026-09-14/public-selections-preview.md \
         exchange/buildout-sequence-preparation-2026-09-14/{contract,standing}-addendum.md \
         exchange/wording-enactment-2026-09-14/section22-preparation/{README,independent-review-one,independent-review-two}.md
