@@ -167,3 +167,5 @@ driver; this one now has both.
 
 **Spent 2026-09-24 22:18 IST by the same session, appended:** **4524** (ruling 99 fan-out, wave 2 — G7 oracle + tooling dispositions). **Next free id for a new agent here: 4525.**
 
+
+**Spent 2026-09-24 23:13 IST by the same session, appended:** **4525** (door: U11i 672b6e05, base 64b004d7). **Next free id for a new agent here: 4526.**
