@@ -40,8 +40,13 @@ After that first line come two kinds of line (added 2026-09-24):
   not rest on — shown to you, never hidden.
 
 A third kind (also 2026-09-24), `malformed: checkpoint row #<n> …`, names a
-checkpoint row the tool cannot read; the tool reads on past it, and only a
-bundle with no readable checkpoint row is unusable.
+checkpoint row the tool cannot read; the tool reads on past it. Of the
+checkpoint rows, only a bundle that has some and not one readable is
+unusable on their account; a bundle with no checkpoint rows at all is
+`RED [merkle]`, and a defect in the file itself, an event or a Merkle leaf
+still makes it unusable, as before. A row's `checkpoint_id` is printed only
+when it is printable one-line text (an id carrying a newline drew lines of
+its own); such a row is `malformed` and named by its position.
 
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own
@@ -69,7 +74,9 @@ bundle with no readable checkpoint row is unusable.
    (Since 2026-09-24 the composed proof's "presence" is EQUALITY: the
    imprint must be exactly the digest, its hash algorithm sha256 —
    presence let a longer signed stamp holding the digest pass where
-   `openssl ts -verify` refused.)
+   `openssl ts -verify` refused. And both paths read the verified token's
+   algorithm: `ts -verify` compares the imprint's bytes, never its
+   algorithm, so a sha3-256 stamp over the digest passed it.)
 5. **coverage** — every event sits under a verified card; at least one
    card verified. Nothing rides unanchored.
 6. **head** (only with `--head`) — genesis-rooting proves the chain's

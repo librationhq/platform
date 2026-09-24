@@ -20,7 +20,6 @@ import json
 import os
 import pathlib
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -39,6 +38,8 @@ from packages.spine.proof.verify import verify_export  # noqa: E402
 from packages.spine.proof.export import (  # noqa: E402
     export_card, write_export, read_export)
 from packages.spine.tests import db_util  # noqa: E402
+# the recipe lives DB-free now (door 4501 A5); re-exported for its importers
+from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402,F401
 
 TENANT = "00000000-0000-4000-8000-0000000000c5"
 RELEASE = "proof-export-graph/v1"
@@ -47,29 +48,6 @@ APPROVER = "dean-rivera"
 #: A checkpoint id that sorts before any `gen_random_uuid()` — so a CLUSTER
 #: on the key moves the row carrying it AHEAD of one inserted before it.
 SORTS_FIRST = "00000000-0000-4000-8000-000000000c51"
-
-
-def _generate_local_tsa(d):
-    def run(*args):
-        subprocess.run(["openssl", *args], check=True, capture_output=True,
-                       cwd=d, timeout=30)
-    run("req", "-x509", "-newkey", "rsa:2048", "-keyout", "ca.key",
-        "-out", "ca.crt", "-days", "1", "-nodes", "-subj", "/CN=Export TSA CA")
-    run("req", "-newkey", "rsa:2048", "-keyout", "tsa.key",
-        "-out", "tsa.csr", "-nodes", "-subj", "/CN=Export TSA")
-    with open(os.path.join(d, "ext.cnf"), "w") as f:
-        f.write("[ext]\nextendedKeyUsage=critical,timeStamping\n")
-    run("x509", "-req", "-in", "tsa.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
-        "-CAcreateserial", "-out", "tsa.crt", "-days", "1",
-        "-extfile", "ext.cnf", "-extensions", "ext")
-    with open(os.path.join(d, "tsa.cnf"), "w") as f:
-        f.write("[tsa]\nserial=./serial\ncrypto_device=builtin\n"
-                "signer_cert=./tsa.crt\ncerts=./ca.crt\nsigner_key=./tsa.key\n"
-                "signer_digest=sha256\ndefault_policy=1.2.3.4.1\n"
-                "digests=sha256\naccuracy=secs:1\nclock_precision_digits=0\n"
-                "ordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n")
-    with open(os.path.join(d, "serial"), "w") as f:
-        f.write("01\n")
 
 
 class ProofExport(unittest.TestCase):
