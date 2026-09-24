@@ -21,8 +21,9 @@ directory enacts anything.*
    lands, the hand puts AC-2's type check on the send path as engineering.
 5. **The five files (ruling 87; FORK_SECTION22_2026-09-05).** *Your step:* the same commit
    changes one word in sealed `3_Engineering.md` (four → five). Verify it yourself with
-   the fork's own command: `grep -oE '<!-- EXECUTABLE: \S+ BEGIN -->' 3_Engineering.md |
-   sed 's/<!-- EXECUTABLE: //; s/ BEGIN -->//' | sort` lists five real paths. *After the
+   the anchored form of the fork's command: `grep -oE '^<!-- EXECUTABLE: \S+ BEGIN -->$'
+   3_Engineering.md | sed 's/<!-- EXECUTABLE: //; s/ BEGIN -->//' | sort` prints exactly the
+   five paths (the unanchored form also prints two regex fragments quoted inside the canon). *After the
    merge:* mirror the same word into the vault master's copy by your hand (E4.1), and run
    the vault's pin ceremony (`verify-pins.sh`). §22's executable blocks are unchanged, so
    `CANON_SECTION22_SHA256` is NOT re-seated (the fork's own finding).
@@ -37,6 +38,14 @@ directory enacts anything.*
 8. **The vault's owed rows.** *No step today*, as you chose.
 9. **The SES test-mail domain (ruling 85).** *Your steps:* `SES-STEPS.md`, on your own
    accounts, this week; then tell the hand only "the SES domain is verified".
+10. **The §22 workflow seal (rulings 70, 92, 93).** *Your step:* the same commit, run FIRST
+   (step 0 below): `apply_section22.py` applies the preparation of 2026-09-14 (the six
+   oracle shards gain Node 22 and `npm ci` in `web/`; §22's workflow block and §18's row in
+   `3_Engineering.md`; the two seal constants in `evals/check_pins.py`) and runs the seal
+   tests and the pin check itself. Read `ACT-10-SECTION22.md` and the three hunks; write the
+   §18 row and the history entry as you would. *After the merge:* mirror the §18 row and the
+   master's template block into the vault by your hand (E4.1), run `verify-pins.sh`; the
+   witness office attests at its next run (ruling 82).
 
 ## The sequence (about twenty minutes at a terminal)
 
@@ -51,21 +60,29 @@ records landing has already merged, the same files are on `main`.
         "/Users/deepankerseth/Work/.libration-platform-worktrees/founder-enactment-2026-09-24" origin/main
     cd "/Users/deepankerseth/Work/.libration-platform-worktrees/founder-enactment-2026-09-24"
 
+    # 0. act 10, FIRST, on the untouched tree (refuses on a dirty tree or a missing anchor;
+    #    touches three files; runs the seal tests and the pin check; ACT-10-SECTION22.md)
+    python3 "$HAND/apply_section22.py"   # expect "Ran 12 tests … · OK" and every row ✓
+
     # 1. the basis must be retrievable at your commit (rule 38): if the records landing is
     #    not on main yet, carry the two record files in this commit
     git ls-tree origin/main exchange/RULINGS_2026-09-24.md | grep -q . || \
       git checkout origin/claude/checkpoint-continuation-20260923 -- \
         exchange/RULINGS_2026-09-24.md exchange/SEATED_SENTENCES_2026-09-24.md
 
-    # 2. the drafts (refuses on a dirty tree or a missing anchor; touches five files)
+    # 2. the drafts (refuses on a tree dirty beyond steps 0 and 1, or a missing anchor;
+    #    touches five files)
     git stash list >/dev/null; python3 "$HAND/apply_drafts.py"
     git diff            # read every hunk; edit each file in your own words
 
     # 3. the pins, from your FINAL bytes (evals/check_pins.py and tools/session.py's
     #    VISION_SHA_PREFIX, so `session.py verify` stays green), and the D-078 append
     python3 "$HAND/reseat_pins.py"
-    git diff --stat     # expect: CAMPAIGN_CONTRACT.md, exchange/STANDING_AUTHORITY.md,
+    python3 evals/check_pins.py && python3 -m unittest packages.spine.tests.test_section22_seal
+                        # every row ✓; "Ran 12 tests … OK" on your final bytes
+    git diff --stat HEAD  # expect: CAMPAIGN_CONTRACT.md, exchange/STANDING_AUTHORITY.md,
                         # ARCHITECTURE.md, 3_Engineering.md, 1_Vision.md, evals/check_pins.py,
+                        # .github/workflows/ai-code-gates.yml, tools/session.py,
                         # DECISIONS.md (+ the two record files if step 1 copied them)
 
     # 4. your commit (edit the message freely; keep the three trailers)
@@ -85,8 +102,15 @@ records landing has already merged, the same files are on `main`.
     #    then tell the hand the merge sha, and do the two vault acts (items 5 and 6 above).
 
 ## What the hand did and did not do
-The hand wrote the drafts and the two scripts and dry-checked every anchor, read-only,
-against `origin/main` at `50e5fd61` (each anchor found exactly once). The hand did not run
+The hand wrote the drafts and the first two scripts and dry-checked every anchor, read-only,
+against `origin/main` at `50e5fd61` (each anchor found exactly once); `main` moved to
+`555d21e4` (P0) and touches none of the files the scripts write. A preparer (worker 4433,
+Opus 5.5) then wrote act 10's applier and ran the WHOLE sequence — steps 0, 1, 2, 3 — in a
+disposable overlay of `555d21e4` outside every checkout (`PREPARER-REPORT-4433.md`): every
+anchor applied once, the seal tests `Ran 12 … OK`, every pin row ✓, the drift and Card
+guards ✓, the seal `ae2e290f…` equal to the 2026-09-14 derivation; the overlay was removed.
+It also found and cured a defect in the sequence (the draft applier refused the tree after
+step 1's copied record files), so the sequence as written now runs end to end. The hand did not run
 the applier anywhere, did not touch any of the five files in any tree, and wrote nothing
 in the vault. The person-data screen, re-run after the records door's refusal of 2026-09-24:
 no key, account or domain appears in this package; the commit-message draft carries no

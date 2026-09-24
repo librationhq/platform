@@ -2,7 +2,8 @@
 """Apply the hand's DRAFTS of the founder's 2026-09-24 enactment to a clean checkout.
 
 The founder runs this himself, on his own fresh branch, reads `git diff`, and edits every
-line in his own words before committing. It refuses to run on a dirty tree, refuses if any
+line in his own words before committing. It refuses to run on a tree dirty beyond act 10's
+three files (apply_section22.py, step 0) and step 1's two record files, refuses if any
 anchor is missing (so a moved line is never silently skipped), and touches exactly the five
 files named below. It is a draft applier, not an authority: nothing here enacts anything.
 
@@ -17,7 +18,12 @@ def die(msg): print("REFUSED:", msg); sys.exit(2)
 
 st = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
 if st.returncode != 0: die("not inside a git repository (git status failed)")
-if st.stdout.strip(): die("the tree is not clean; start from a fresh branch of origin/main")
+# Step 0 (apply_section22.py, act 10) and step 1 (the two record files) run before this and
+# change exactly these paths; any other difference means the tree is not a fresh origin/main.
+MAY_DIFFER = {"3_Engineering.md", "evals/check_pins.py", ".github/workflows/ai-code-gates.yml",
+              "exchange/RULINGS_2026-09-24.md", "exchange/SEATED_SENTENCES_2026-09-24.md"}
+if {ln[3:] for ln in st.stdout.splitlines()} - MAY_DIFFER:
+    die("the tree differs from origin/main beyond act 10's three files and step 1's two record files; start from a fresh branch of origin/main")
 
 EDITS = []  # every edit is queued; every anchor is verified before the first byte is written
 def edit(path, old, new, count=1): EDITS.append(("edit", path, old, new, count))
