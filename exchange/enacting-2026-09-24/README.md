@@ -62,6 +62,8 @@ directory enacts anything.*
    contract's START MANIFEST floors row names the constant, not its value) and adds the
    floors line to D-078.
 
+> **Before the vault command:** the vault's own tooling may auto-commit and push its working tree within minutes of a change (the hand's memory of the Docs repository says so; it read no vault path to confirm). `vault-mirror.py` checks everything first and then writes its three files in one pass and commits nothing, but if the vault auto-publishes, its writes stand as soon as they are written: run it only when you are ready, read `git diff -- 1_Truth` at once, and write the declaration yourself at the path it prints (it no longer copies the hand's draft).
+
 ## The sequence (about twenty minutes at a terminal)
 
 Your checkout may be busy with the other hand's gate; use a worktree outside every
