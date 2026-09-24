@@ -391,19 +391,30 @@ def check(text: str, tree: Tree, required_acs: set[str] | None = None
 
 
 # ── the self-check: one planted lie per failure mode ──────────────────────
-_OK_WITNESS = ("tests/test_capability_ledger.py::CapabilityLedger::"
-               "test_the_LEDGER_tells_the_truth")
+#: A real E* witness whose module a tracked door report shows green
+#: (`DOOR-4522.md`'s `test_console_holds | Ran 27 tests … | OK`).
+_OK_WITNESS = "tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES"
+_OK_DOOR = "evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md"
+_HEDGED = ("tests/test_living_loop.py::LivingLoop::"
+           "test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT")
 _ROWS = [
     ("AC-1", "ac", "the loop to resolved", "packages.spine.worker::beat",
      _OK_WITNESS, "UNMEASURED", "", "AMBER"),
     ("L-1", "loop", "intake", "route:POST /api/reports; organ:terminal; "
      "migration:0084_the_assignment_learns_its_words.sql",
-     _OK_WITNESS, "n/a", "exchange/MERGED_FLOORS_PROPOSAL.md", "GREEN"),
+     _OK_WITNESS, "n/a", _OK_DOOR, "GREEN"),
     ("I-1", "integration", "[seam] SMS out", "packages.spine.notify.sms::"
      "SmsAdapter", "", "n/a", "unsettled: a reason", "AMBER"),
     ("SC-1", "scope", "phase two", "—", "", "n/a", "", "SCOPE-PHASE-2"),
     ("R-1", "refusal", "old", "—", "", "n/a",
      "exchange/MERGED_FLOORS_PROPOSAL.md", "SUPERSEDED→L-1"),
+    ("G-A9-a", "ac", "an as-of query layer", "—", "", "UNMEASURED", "",
+     "RED"),
+    ("G-LS-1", "loop", "the ride-back ask", "—", "", "n/a", "", "RED"),
+    ("G-A6-c", "ac", "graded runs on the real provider", "—", "",
+     "UNMEASURED", "exchange/MERGED_FLOORS_PROPOSAL.md", "WAITS-FOUNDER"),
+    ("SC-standing", "scope", "the member's standing surface", "—", "", "n/a",
+     "", "RED"),
 ]
 
 
@@ -421,7 +432,8 @@ def _with(rid, **cells):
             if r[0] == rid else r for r in _ROWS]
 
 
-#: (the lie, the fixture text, a fragment its refusal must carry)
+#: (the lie, the fixture text, a fragment its refusal must carry[, the
+#: required ACs — `{"AC-1"}` unless given])
 LIES = [
     ("a renamed column", _render(_ROWS, header=HEADER.replace("witness",
                                                              "test")),
@@ -470,7 +482,7 @@ LIES = [
      "GREEN with no evidence"),
     ("an evidence path that does not exist", _render(_with(
         "L-1", evidence="evidence/doors/no-such-door.md")),
-     "not a path in this tree"),
+     "not a tracked file"),
     ("GREEN with an unmeasured floor", _render(_with(
         "L-1", floor="UNMEASURED")), "UNMEASURED floor"),
     ("an unsettled row that is not AMBER", _render(_with(
@@ -491,6 +503,69 @@ LIES = [
      "differs from the table"),
     ("an AC with no row", _render([r for r in _ROWS if r[0] != "AC-1"]),
      "has no row"),
+    # ── door 4533's A2: one lie per sub-rule (its X1–X16) ──
+    ("X1 GREEN with no mechanism", _render(_with("L-1", mechanism="—")),
+     "GREEN with no mechanism"),
+    ("X2 [absent] with a mechanism", _render(_with(
+        "I-1", capability="[absent] SMS out")), "`[absent]` with a mechanism"),
+    ("X3 an integration with no tag", _render(_with(
+        "I-1", capability="SMS out")), "begins `["),
+    ("X4 a tag with no module::symbol", _render(_with(
+        "I-1", mechanism="route:POST /api/reports")),
+     "names no `module::symbol`"),
+    ("X5 a floor naming another AC", _render(_with(
+        "AC-1", floor="AC-2: 30 runs measured 2026-09-25 box=pinned "
+                      "record=evidence/floors/none.md")),
+     "floor names AC-2 on the AC-1 row"),
+    ("X6 a supersession naming no landing", _render(_with(
+        "R-1", evidence="")), "names the landing that superseded it"),
+    ("X7 unsettled with no reason", _render(_with(
+        "I-1", evidence="unsettled:")), "names no reason"),
+    ("X8 a mechanism in no form", _render(_with(
+        "L-1", mechanism="packages/spine/worker.py")), "is in no form"),
+    ("X9 a witness not in the id form", _render(_with(
+        "L-1", witness="test_console_holds::Holds")), "is not `tests/"),
+    ("X10 a floors file that yields no AC", _render(_ROWS),
+     "yields no AC", set()),
+    ("X11 an impossible floor date", _render(_with(
+        "AC-1", floor="AC-1: 30 runs measured 2026-02-30 box=pinned "
+                      "record=evidence/floors/none.md")), "is not a date"),
+    ("X12a an absolute evidence path", _render(_with(
+        "L-1", evidence="/etc/hosts")), "not a relative tree path"),
+    ("X12b an evidence path climbing out", _render(_with(
+        "L-1", evidence="evidence/../exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "not a relative tree path"),
+    ("X13 an empty capability", _render(_with("SC-1", capability="")),
+     "the capability is empty"),
+    ("X14 no Counts heading", _render(_ROWS).replace("## Counts", "## Tally"),
+     "no `## Counts` heading"),
+    ("X15 a supersession pointing at itself", _render(_with(
+        "R-1", state="SUPERSEDED→R-1")), "points at no other row"),
+    ("X16 a broken separator", _render(_ROWS).replace(
+        "|" + "---|" * len(COLUMNS), "|---|---|"), "separator"),
+    # ── door 4533's A10: evidence is a tracked file, never a wall ──
+    ("OWN-4 GREEN evidence given as a bare directory", _render(_with(
+        "L-1", evidence="evidence")), "not a tracked file"),
+    ("evidence behind a wall", _render(_with(
+        "L-1", evidence="exchange/founder-lane/notes.md")), "behind a wall"),
+    # ── door 4533's B1: GREEN evidence shows the witness module run green ──
+    ("GREEN evidence with no run of its witness", _render(_with(
+        "L-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "shows no green run"),
+    # ── door 4533's A7: a door's could-not-verify is never promoted ──
+    ("GREEN resting only on a witness a door could not verify",
+     _render(_with("L-1", witness=_HEDGED)), "could not verify"),
+    # ── door 4533's A1: every state earns its word ──
+    ("RED over a mechanism the tree has", _render(_with("AC-1", state="RED")),
+     "RED names a mechanism"),
+    ("OWN-1 an unbuilt ac gap moved RED to AMBER", _render(_with(
+        "G-A9-a", state="AMBER")), "an unbuilt row is RED"),
+    ("OWN-8 an unbuilt loop gap moved RED to AMBER", _render(_with(
+        "G-LS-1", state="AMBER")), "an unbuilt row is RED"),
+    ("OWN-5 WAITS-FOUNDER on a gap that is not F-gated", _render(_with(
+        "G-A9-a", state="WAITS-FOUNDER")), "not one of the map's thirteen"),
+    ("OWN-6 a Phase-1 row moved to a later phase", _render(_with(
+        "SC-standing", state="SCOPE-PHASE-2")), "Phase 1 by"),
 ]
 
 
@@ -503,9 +578,10 @@ class CapabilityLedger(unittest.TestCase):
         self.assertEqual(check(_render(_ROWS), self.tree, {"AC-1"}), [])
 
     def test_the_SELF_CHECK_every_planted_lie_is_refused_by_name(self):
-        for lie, text, fragment in LIES:
+        for lie, text, fragment, *required in LIES:
             with self.subTest(lie=lie):
-                refusals = check(text, self.tree, {"AC-1"})
+                refusals = check(text, self.tree,
+                                 required[0] if required else {"AC-1"})
                 self.assertTrue(any(fragment in r for r in refusals),
                                 f"{lie}: not refused — got {refusals}")
 
