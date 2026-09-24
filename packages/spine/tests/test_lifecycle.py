@@ -844,10 +844,13 @@ class Lifecycle(unittest.TestCase):
         `protect_complete`. A confession is minted and approved: it seats a
         fresh OWED slot and an approved notice, and before U11f the card
         still read `protect_complete` over both — I1 and I6 broken in stored
-        state. The statespec's `impact_expanded` now reopens the track in
-        the confession's own transaction and `impact.expanded` records the
-        naming human's claim. The confession flies and resolves: complete
-        again, every step lawful."""
+        state. The statespec's `audience_added` now reopens the track in
+        the confession's own transaction ~~and `impact.expanded` records the
+        naming human's claim~~ **and seals nothing of its own: it rides the
+        mint's `impact.assessed` (U11f-b, 2026-09-24; doors 4463 A4, 4484
+        A2)**. The confession flies and resolves: complete
+        again, every step lawful — and no `impact.expanded` row exists in
+        the staging table or the folded chain."""
         notice, card, ref = self._active("conf", phone="+15550184",
                                          routed=True)
         resolve_notice(self.conn, tenant_id=T1, notice_id=notice,
@@ -856,6 +859,7 @@ class Lifecycle(unittest.TestCase):
         snapshot = mint_correction_audience(
             self.conn, tenant_id=T1, card_id=card,
             corrected_notice_id=notice, harmed_recipients=[ref])
+        minted = self._staged(card)
         confession = compose_and_approve_confession(
             self.conn, tenant_id=T1, card_id=card,
             confession_snapshot_id=snapshot, approver_ref="dean-rivera",
@@ -865,15 +869,32 @@ class Lifecycle(unittest.TestCase):
                          "a completed track took an owed audience and an "
                          "approved notice and stayed complete")
         self._lawful(card)
-        sealed = self._seal_of(card, "impact.expanded")
-        self.assertEqual(len(sealed), 1, "the edge refines to "
-                         "impact.expanded and the act sealed no such word")
+        # ~~sealed = self._seal_of(card, "impact.expanded")
+        # self.assertEqual(len(sealed), 1, "the edge refines to "
+        #                  "impact.expanded and the act sealed no such word")
+        # self.assertEqual(
+        #     {k: sealed[0][0][k] for k in
+        #      ("audience_ref", "snapshot_id", "by", "_actor")},
+        #     {"audience_ref": "1", "snapshot_id": snapshot,
+        #      "by": "dean-rivera",
+        #      "_actor": {"type": "human", "ref": "dean-rivera"}})~~
+        # — RETIRED 2026-09-24 (U11f-b): the reopen rides the mint's seal.
+        # The act staged its notice's two words and NOTHING of its own — no
+        # `impact.expanded`, no second `impact.assessed` …
         self.assertEqual(
-            {k: sealed[0][0][k] for k in
-             ("audience_ref", "snapshot_id", "by", "_actor")},
-            {"audience_ref": "1", "snapshot_id": snapshot,
-             "by": "dean-rivera",
-             "_actor": {"type": "human", "ref": "dean-rivera"}})
+            self._staged(card),
+            sorted(minted + ["notice.approved", "notice.drafted"]),
+            "the reopen staged a word of its own: it rides the mint's "
+            "impact.assessed and seals nothing more")
+        # … and the seal it rides is the mint's, for exactly this snapshot.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'impact.assessed' AND "
+                        "payload->>'snapshot_id' = %s", (T1, card, snapshot))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the mint's impact.assessed is not the one "
+                             "seal carrying the confession's snapshot")
         self._fly(confession)
         self._lawful(card)
         resolve_notice(self.conn, tenant_id=T1, notice_id=confession,
@@ -884,6 +905,27 @@ class Lifecycle(unittest.TestCase):
                          "the confession served its audience and the "
                          "reopened track did not complete again")
         self._lawful(card)
+        # NO `impact.expanded` ANYWHERE — staged or folded, in this tenant.
+        fold_staging(self.conn, tenant_id=T1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND literal = 'impact.expanded'",
+                        (T1,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "impact.expanded was staged: the word is his "
+                             "to rule, and nothing here may seal it first")
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id = %s AND literal = 'impact.expanded'",
+                        (T1,))
+            self.assertEqual(cur.fetchone()[0], 0,
+                             "impact.expanded reached the sealed chain")
+            cur.execute("SELECT count(*) FROM spine.events WHERE "
+                        "tenant_id = %s AND card_id = %s AND "
+                        "literal = 'impact.assessed' AND "
+                        "payload->>'snapshot_id' = %s", (T1, card, snapshot))
+            self.assertEqual(cur.fetchone()[0], 1,
+                             "the mint's seal the reopen rides never "
+                             "reached the chain")
 
     def test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect(
             self):
@@ -952,7 +994,7 @@ class Lifecycle(unittest.TestCase):
             self):
         """Door 4463 A1, probe P3's shape. A completed card leaves `active`
         for `resolved_pending_proof` (0003's I3 forces its track complete).
-        The statespec enables `impact_expanded` only on `active`, so the
+        The statespec enables `audience_added` only on `active`, so the
         confession's compare-and-swap misses — and before U11g the act went
         on: it seated an OWED slot under `protect_complete` (I1 broken) and
         `record_approval`, which refuses only (active, protect_complete),

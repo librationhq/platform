@@ -136,11 +136,14 @@ HUMAN_ACT_LITERALS = frozenset({
     # unattributed discharge is a campus deciding, anonymously, that it
     # owed someone nothing.
     "protect.obligation_discharged",
-    # notify/confession.py (U11f, 2026-09-24) — §5.5's `impact.expanded
+    # ~~notify/confession.py (U11f, 2026-09-24) — §5.5's `impact.expanded
     # {by, reason}`, "a claim the operator ratifies": a named human's
     # naming of people owed a notice beyond the rules' set, sealed with the
     # confession slot it seats. Its first producer, and a human's alone.
-    "impact.expanded",
+    # "impact.expanded",~~ — UNSEATED 2026-09-24 (U11f-b; doors 4463 A4,
+    # 4484 A2): the reopen rides the mint's `impact.assessed`, so the word
+    # has no producer again and is held out as it was before U11f. It comes
+    # back with whatever producer his ruling on the word brings.
     # notify/correction.py (U11g, 2026-09-24) — §5.9's reopen row, its first
     # producer: a named human reopening a closed card so the harm found
     # after it closed can be confessed. A human's alone — nothing reopens a

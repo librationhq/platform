@@ -504,24 +504,36 @@ def actions(max_audiences: int = 1, max_notices: int = 1) -> list[Action]:
     ))
     add(Action(
         # U11f (door 4450 A1) — a PRESUMED RULING under SR-7 (ruling 88);
-        # reversal is a revert of U11f. The confession (`notify/
-        # confession.py`) seats a NEW owed audience on a card whose estimate
-        # is long past, and nothing here could say so: `impact_estimated_`
-        # is guarded on `impact_assessing`. Stored state then read
-        # `protect_complete` over an `unserved` slot and an approved notice
-        # — I1 and I6 broken. The literal is `impact.expanded`, NOT
-        # `impact.reassessed`: 0007 gives `reassessed` to the RULES
-        # recomputing an audience (its additions ride unratified) and
-        # `expanded` to "an EXPANSION beyond the rules ... a claim the
-        # operator ratifies" — a confession's audience is a named human's
-        # naming, never the rules' answer. The audience bound is a MODEL
-        # bound (the `impact_estimated_` note's F-6), not a §5.9 citation.
-        "impact_expanded",
-        "§5.5 impact.expanded{by, reason}: a named human's claim that people "
-        "beyond the rules' set are owed (a confession's harmed) appends one "
-        "OWED audience while the track is live — guiding stays guiding, and "
-        "protect_complete REOPENS to guiding, so I1 and I6 hold on the "
-        "confession timeline (U11f; presumed ruling, SR-7)",
+        # ~~reversal is a revert of U11f.~~ **2026-09-24 (U11f-b; doors
+        # 4463 A3, 4473): the edge stays whatever he rules — only the word
+        # it seals is his, and no bare revert undoes it.** The confession
+        # (`notify/confession.py`) seats a NEW owed audience on a card whose
+        # estimate is long past, and nothing here could say so:
+        # `impact_estimated_` is guarded on `impact_assessing`. Stored state
+        # then read `protect_complete` over an `unserved` slot and an
+        # approved notice — I1 and I6 broken. ~~The literal is
+        # `impact.expanded`, NOT `impact.reassessed`: 0007 gives
+        # `reassessed` to the RULES recomputing an audience (its additions
+        # ride unratified) and `expanded` to "an EXPANSION beyond the rules
+        # ... a claim the operator ratifies" — a confession's audience is a
+        # named human's naming, never the rules' answer.~~ **U11f-b,
+        # 2026-09-24 (doors 4463 A4, 4484 A2) — the conservative reading
+        # until he rules the word: canon spends `expanded` on people BEYOND
+        # the rules' set (0007; §5.5; §5.9 G-4), and a confession's harmed
+        # are usually people the harming notice already reached. So the
+        # edge seals no word of its own: it rides C1a's `impact.assessed`
+        # (the mint's `seal_assessment(..., harm_correction=True)`), exactly
+        # as `impact_estimated_` rides the ordinary assessment's. Renamed
+        # from `impact_expanded` so the name claims no canon word either.**
+        # The audience bound is a MODEL bound (the `impact_estimated_`
+        # note's F-6), not a §5.9 citation.
+        "audience_added",
+        "a confession's harmed, sealed by its mint as impact.assessed in the "
+        "harm_correction lineage (0086), are one more OWED audience while the "
+        "track is live: guiding stays guiding and protect_complete REOPENS to "
+        "guiding, so I1 and I6 hold on the confession timeline (U11f; "
+        "presumed ruling, SR-7). It seals no word of its own until the "
+        "founder rules which word the reopen carries (U11f-b)",
         lambda s: s.base is Base.ACTIVE
         and s.protect in {Protect.GUIDING, Protect.PROTECT_COMPLETE}
         and len(s.audiences) < max_audiences,
@@ -806,9 +818,13 @@ REFINEMENT: dict[str, tuple[str, ...]] = {
     "overlay_reengage": ("redirect.deflection_sealed",),
     "resolve_verified": ("verification.confirmed",),
     "no_impact_determination": ("impact.assessed",),
-    # U11f: the confession's own transaction seals it, beside the slot and
+    # ~~U11f: the confession's own transaction seals it, beside the slot and
     # the reopen (`notify/confession.py::compose_and_approve_confession`).
-    "impact_expanded": ("impact.expanded",),
+    # "impact_expanded": ("impact.expanded",),~~ — U11f-b, 2026-09-24:
+    # RIDES the mint's `impact.assessed`, staged with the snapshot the
+    # confession's approval must bind (the bind guard); the move stages
+    # nothing itself.
+    "audience_added": ("impact.assessed",),
     # parameterized families (prefix-matched):
     "impact_estimated_": ("impact.assessed",),
     "discharge_audience_": ("protect.obligation_discharged",),
