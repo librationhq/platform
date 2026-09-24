@@ -11,15 +11,23 @@ WITHOUT any network:
     DigiCert on the native path, Sectigo on the composed path (the
     ESS-id wrinkle is documented in `tsa.py`);
   · a WRONG digest refuses on BOTH captured tokens — the witness bites
-    the binding, not the bytes' existence.
+    the binding, not the bytes' existence;
+  · the composed path reads the imprint from the SIGNED token only: the
+    recorded Sectigo reply re-wrapped so its UNSIGNED status plants a
+    fabricated digest's hexdump REFUSES that digest (P-2, door 4483 B1's
+    sibling), and a planted `Time stamp:` changes nothing `verify` says.
 No test here performs egress; the captures are the fixtures. If the
 captures are missing this module FAILS loudly — the chartered act is
 part of the record, and a record that vanished should never look green.
 """
+import hashlib
+import shlex
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
@@ -32,6 +40,57 @@ _REC = _ROOT / "evals" / "records" / "tsa"
 def _recorded_digest() -> str:
     line = (_REC / "DIGEST.txt").read_text().strip()
     return line.rsplit("=", 1)[1].strip()
+
+
+def _der(tag: int, body: bytes) -> bytes:
+    """One DER element, definite length (short or long form)."""
+    n = len(body)
+    if n < 0x80:
+        return bytes([tag, n]) + body
+    size = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([tag, 0x80 | len(size)]) + size + body
+
+
+def _body(der: bytes, at: int) -> tuple[int, int]:
+    """Where the body of the DER element at `at` starts, and where it ends."""
+    n, start = der[at + 1], at + 2
+    if n & 0x80:
+        start += n & 0x7F
+        n = int.from_bytes(der[at + 2:start], "big")
+    return start, start + n
+
+
+def _restatused(reply: bytes, status_text: str) -> bytes:
+    """Door 4483 B1's forgery shape: `reply`'s SIGNED TimeStampToken kept
+    byte for byte, its UNSIGNED PKIStatusInfo replaced by `granted` plus a
+    statusString carrying `status_text`. Built here, not imported: this
+    module stays offline and needs no database."""
+    start, end = _body(reply, 0)  # TimeStampResp ::= SEQUENCE {status, token}
+    token = reply[_body(reply, start)[1]:end]
+    status = _der(0x30, b"\x02\x01\x00"  # PKIStatus 0 = granted
+                  + _der(0x30, _der(0x0C, status_text.encode())))
+    return _der(0x30, status + token)
+
+
+def _imprint_rows(digest: bytes) -> str:
+    """`digest` as `openssl ts -text` renders a sha256 imprint."""
+    return "\n".join(f"    {o:04x} - {digest[o:o + 8].hex(' ')}-"
+                     f"{digest[o + 8:o + 16].hex(' ')}   ................"
+                     for o in (0, 16))
+
+
+def _composed_only(td: str):
+    """A patch forcing `verify` onto its COMPOSED path in any environment:
+    an openssl whose `ts -verify` refuses exactly as Sectigo's tokens do on
+    Homebrew. Whether the real one trips the wrinkle varies by version
+    (CI's may not) — and a witness of the fallback that never reaches it
+    measures nothing."""
+    shim = Path(td) / "openssl-ess"
+    shim.write_text('#!/bin/sh\nif [ "$1" = ts ] && [ "$2" = -verify ]; then\n'
+                    '  echo "ess cert id not found" >&2; exit 1\nfi\n'
+                    f'exec {shlex.quote(tsa.OPENSSL)} "$@"\n')
+    shim.chmod(0o755)
+    return mock.patch.object(tsa, "OPENSSL", str(shim))
 
 
 class TheTsaCharterHolds(unittest.TestCase):
@@ -69,6 +128,64 @@ class TheTsaCharterHolds(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError,
                                    msg=f"{name} verified a WRONG digest"):
                 tsa.verify(_REC / f"{name}.tsr", wrong)
+
+    def test_a_PLANTED_imprint_in_the_status_refuses_on_the_composed_path(
+            self):
+        """P-2 (door 4483 B1's sibling, measured by maker 4474): the recorded
+        Sectigo reply re-wrapped so its UNSIGNED status carries a hexdump of
+        a FABRICATED digest. The token is untouched, so `cms -verify`
+        passes; only the imprint read decides. RED-first (2026-09-24):
+        reading the reply's `-text`, which prints that status first, the
+        composed path answered `imprint == digest: OK` for the fabricated
+        digest — any public Sectigo token "verified" any digest."""
+        real = _recorded_digest()
+        fabricated = hashlib.sha256(b"a forged history").digest()
+        genuine = _REC / "sectigo.tsr"
+        forgery = "a PLANTED imprint verified a digest no authority signed"
+        with tempfile.TemporaryDirectory() as td:
+            forged = Path(td) / "forged.tsr"
+            forged.write_bytes(_restatused(genuine.read_bytes(),
+                                           "ok\n" + _imprint_rows(fabricated)))
+            self.assertIn(_imprint_rows(fabricated),
+                          tsa.reply_text(forged).split("TST info:")[0],
+                          "the forgery plants nothing a reader of the "
+                          "reply's text meets first — this measures nothing")
+            # on whatever path this environment takes …
+            with self.assertRaises(subprocess.CalledProcessError,
+                                   msg=forgery):
+                tsa.verify(forged, fabricated.hex())
+            with _composed_only(td):
+                # … and on the COMPOSED path, forced: the genuine reply
+                # verifies there for its own digest (or this measures
+                # nothing), and the forgery is refused BY the imprint read
+                out = tsa.verify(genuine, real)
+                self.assertIn("path: cms-verify", out)
+                self.assertIn("imprint == digest: OK", out)
+                with self.assertRaises(subprocess.CalledProcessError,
+                                       msg=forgery) as no:
+                    tsa.verify(forged, fabricated.hex())
+                self.assertEqual(no.exception.cmd, "imprint-check")
+
+    def test_a_PLANTED_time_in_the_status_changes_nothing_verify_says(self):
+        """The genuine reply re-wrapped so its UNSIGNED status carries
+        `Time stamp: Jan  1 00:00:00 2001 GMT` — a time the authority never
+        signed. `verify` reports NO time today (its transcript names the
+        path and the checks), so this pins that the status can never change
+        what it says: the same transcript as the genuine reply, no planted
+        time in it. GREEN before P-2 too — a standing pin, not RED-first."""
+        real = _recorded_digest()
+        genuine = _REC / "sectigo.tsr"
+        with tempfile.TemporaryDirectory() as td, _composed_only(td):
+            timed = Path(td) / "timed.tsr"
+            timed.write_bytes(_restatused(
+                genuine.read_bytes(),
+                "ok\nTime stamp: Jan  1 00:00:00 2001 GMT"))
+            self.assertIn("Time stamp: Jan  1 00:00:00 2001 GMT",
+                          tsa.reply_text(timed).split("TST info:")[0])
+            said = tsa.verify(timed, real)
+            self.assertEqual(said, tsa.verify(genuine, real))
+            self.assertIn("path: cms-verify", said)
+            self.assertNotIn("2001", said)
 
 
 if __name__ == "__main__":
