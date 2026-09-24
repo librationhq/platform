@@ -148,7 +148,10 @@ def read_export(path) -> dict:
     consumes. Raises (KeyError/ValueError) on a malformed file — a missing key
     or corrupt base64 — so a skeptic learns the bundle is broken, never a
     silent pass. (`verify_export` is what renders a VALID export's verdict;
-    this only reconstitutes the bytes.)"""
+    this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
+    (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
+    — or that is no object at all — is left as it came, for `verify_export`
+    to NAME while it reads the rest; this used to refuse the whole file."""
     with open(path, "r", encoding="utf-8") as f:
         export = json.load(f)
     for e in export["events"]:
@@ -159,5 +162,8 @@ def read_export(path) -> dict:
             m[k] = _dec(m[k])
     for c in export["checkpoints"]:
         for k in _CHECKPOINT_B64:
-            c[k] = _dec(c[k])
+            try:
+                c[k] = _dec(c[k])
+            except (KeyError, TypeError, ValueError):
+                pass  # a malformed row: verify_export names it (P-1b)
     return export
