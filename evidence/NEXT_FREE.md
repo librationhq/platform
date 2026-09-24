@@ -171,3 +171,9 @@ driver; this one now has both.
 **Spent 2026-09-24 23:13 IST by the same session, appended:** **4525** (door: U11i 672b6e05, base 64b004d7). **Next free id for a new agent here: 4526.**
 
 **Spent 2026-09-24 23:29 IST by the same session, appended:** **4526** (investigator: the capability-to-acceptance map — the completion instrument of Amendment 2, first draft from the record). **Next free id for a new agent here: 4527.**
+
+**Spent 2026-09-25 01:48 IST by the same session, appended:** **4527** (maker: M-1 — THE_HANDOFF §3's four record laws, §8's curated index, §12 the methods measured; records only), **4528** (maker: M-2 — the capability ledger v1 from the map and its test in the statespec shards). **Next free id for a new agent here: 4529.**
+
+**Spent 2026-09-25 01:51 IST by the same session, appended:** **4529** (maker: M-3 — `tools/archmap.py`, the generated `ARCHITECTURE_MAP.md` and its drift test; an instrument under ruling 64). **Next free id for a new agent here: 4530.**
+
+**Spent 2026-09-25 01:54 IST by the same session, appended:** **4530** (investigator: the parked packages read against the current tree — one-line verdicts for the digest, ruling 104; the closed-unmerged pull requests and the detached worktrees classified). **Next free id for a new agent here: 4531.**
