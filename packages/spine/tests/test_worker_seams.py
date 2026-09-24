@@ -3,11 +3,13 @@
 `worker.assemble_signer` reads `SPINE_LOCAL_TSA_DIR`. Unset is an honest
 `unconfigured` that names the variable; a directory holding `tsa.cnf` is a
 LOCAL test authority whose token its own CA verifies; a named directory
-without one REFUSES the boot. Then `main()` itself, over a real database,
-twice on one card: unset, the beat folds and the boot says `anchoring
-unconfigured`; set, the same card is anchored with a token the local CA
-verifies. No network and no real authority is touched — which one is
-trusted is his configuration (`proof/TSA_CHARTER.md`), never a test's.
+without one, or whose authority fails a TRIAL SIGN (no key; a token its own
+`ca.crt` refuses), REFUSES the boot — before `main()` opens any connection.
+Then `main()` itself, over a real database, twice on one card: unset,
+the beat folds and the boot says `anchoring unconfigured`; set, the same
+card is anchored with a token the local CA verifies. No network and no
+real authority is touched — which one is trusted is his configuration
+(`proof/TSA_CHARTER.md`), never a test's.
 """
 import base64
 import contextlib
@@ -50,6 +52,7 @@ class AssembleSigner(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tsa_dir = _local_tsa(cls)
+        cls.other_tsa = _local_tsa(cls)  # another CA, for the foreign leg
 
     def test_UNSET_is_unconfigured_and_NAMES_the_variable(self):
         # An empty value names no directory: `os.path.join("", "tsa.cnf")`
@@ -62,9 +65,13 @@ class AssembleSigner(unittest.TestCase):
     def test_a_LOCAL_TSA_signs_a_token_its_own_CA_verifies(self):
         # A RELATIVE spelling on purpose: `local_tsa_signer` runs openssl
         # inside the directory, so an unresolved relative path fails every
-        # sign — the seam makes it absolute (measured).
+        # sign — the signer makes it absolute (measured). ONE hop, from the
+        # parent: `relpath` from a deep cwd climbs to `/`, where the doubled
+        # path collapses and the sabotage survived (door 4454 A2).
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(os.path.dirname(self.tsa_dir))
         sign, reason = worker.assemble_signer(
-            {VAR: os.path.relpath(self.tsa_dir)})
+            {VAR: os.path.basename(self.tsa_dir)})
         self.assertIsNone(reason)
         digest = hashlib.sha256(b"a fictional campus checkpoint").digest()
         token = sign(make_query(digest))
@@ -82,6 +89,41 @@ class AssembleSigner(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=named) as refused:
                 worker.assemble_signer({VAR: named})
             self.assertIn("tsa.cnf", str(refused.exception))
+
+    def test_a_NAMED_authority_that_CANNOT_SIGN_REFUSES_the_boot(self):
+        # The control: the good directory still assembles.
+        sign, reason = worker.assemble_signer({VAR: self.tsa_dir})
+        self.assertIsNone(reason)
+        self.assertIsNotNone(sign)
+        root = tempfile.mkdtemp(prefix="libration-seams-broken-")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        keyless = os.path.join(root, "keyless")
+        foreign = os.path.join(root, "foreign")
+        for d in (keyless, foreign):
+            shutil.copytree(self.tsa_dir, d)
+        os.remove(os.path.join(keyless, "tsa.key"))  # openssl cannot sign
+        shutil.copy(os.path.join(self.other_tsa, "ca.crt"), foreign)
+        for named, failure in ((keyless, "CalledProcessError"),
+                               (foreign, "ca.crt refused the token")):
+            with self.assertRaises(SystemExit, msg=named) as refused:
+                worker.assemble_signer({VAR: named})
+            self.assertIn(named, str(refused.exception))
+            self.assertIn(failure, str(refused.exception))
+
+    def test_a_BROKEN_authority_refuses_BEFORE_any_connection(self):
+        # `_connect` is a tripwire here, not a database: the signer is
+        # asked FIRST, so a broken authority never touches a campus.
+        empty = tempfile.mkdtemp(prefix="libration-seams-empty-")
+        self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
+        tripwire = AssertionError("main() connected before the broken "
+                                  "authority refused the boot")
+        with mock.patch.dict(os.environ, {
+                "SPINE_DATABASE_URL": "postgresql://fictional.invalid/none",
+                "SPINE_TENANT_ID": TENANT, VAR: empty}), \
+                mock.patch.object(worker, "_install_signal_handlers"), \
+                mock.patch.object(worker, "_connect", side_effect=tripwire), \
+                self.assertRaises(SystemExit):
+            worker.main(["--once"])
 
 
 class ProcessEntryAnchors(unittest.TestCase):
