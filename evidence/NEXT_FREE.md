@@ -128,3 +128,5 @@ driver; this one now has both.
 **Spent 2026-09-24 16:10 IST by the same session, appended:** **4499** (maker: P-2b exact imprint equality on both fallbacks). **Next free id for a new agent here: 4500.**
 
 **Spent 2026-09-24 16:15 IST by the same session, appended:** **4500** (door: T-1). **Next free id for a new agent here: 4501.**
+
+**Spent 2026-09-24 16:36 IST by the same session, appended:** **4501** (door: P-2b exact imprint equality). **Next free id for a new agent here: 4502.**
