@@ -90,3 +90,5 @@ driver; this one now has both.
 **Spent 2026-09-24 14:09 IST by the same session, appended:** **4478** (maker: U11h a resting draft on an off-span card is refused; the confession's read hoisted above the mint). **Next free id for a new agent here: 4479.**
 
 **Spent 2026-09-24 14:19 IST by the same session, appended:** **4479** (door: U2h no-echo refusals). **Next free id for a new agent here: 4480.**
+
+**Spent 2026-09-24 14:23 IST by the same session, appended:** **4480** (door: W-1 the console's refusal readers). **Next free id for a new agent here: 4481.**
