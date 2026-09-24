@@ -249,7 +249,9 @@ class TextBoundaryRoutes(unittest.TestCase):
         or a lone surrogate element reached the staged payload as a 500, its
         text in PostgreSQL's error. Each element is now bounded like the
         file's other refs (200) and held to the text rule. A well-formed list,
-        the 200-character bound included, is staged exactly as sent."""
+        ~~the 200-character bound included~~ the column's 64-character bound
+        included (U2h, door 4472 A4: 200 was the edge's bound, never the
+        column's), is staged exactly as sent."""
         self._sign_in()
         probes = {"NUL": MARK + "\x00" + MARK,
                   "surrogate": MARK + "\ud800" + MARK,
@@ -262,7 +264,7 @@ class TextBoundaryRoutes(unittest.TestCase):
         with self.subTest(control="a well-formed list"):
             path, body = self._correction()
             body["harmed_recipients"] = refs = ["member-zoe@example.edu",
-                                                "m" * 200]
+                                                "m" * 64]
             self._admitted(path, body)
             staged = self._q(
                 "SELECT payload FROM spine.event_staging WHERE tenant_id = %s "
@@ -271,6 +273,25 @@ class TextBoundaryRoutes(unittest.TestCase):
                 T, body["corrects_event_id"])
             self.assertEqual([p["harmed_recipients"] for (p,) in staged],
                              [refs])
+
+    # ── A4 (door 4472) ─────────────────────────────────────────────────────
+    def test_A4_a_HARMED_REF_meets_the_MEMBER_REF_rule_at_the_edge(self):
+        """Door 4472 A4: a harmed ref resolves only against
+        `memberships.member_ref` (0050: `^[!-~]{1,64}$`), yet the edge took a
+        65-character ref (refused later, loudly, at confession time) and
+        filtered a whitespace-only ref among named ones away in silence. Each
+        is now the model's value-free 422, before the connection opens; B2's
+        control above stages a 64-character ref exactly as sent."""
+        self._sign_in()
+        probes = {"65 characters": MARK + "k" * (65 - len(MARK)),
+                  "whitespace-only": "   ",
+                  "a space inside": MARK + " " + MARK,
+                  "not ASCII": MARK + "\u00e9" + MARK}
+        for name, ref in probes.items():
+            with self.subTest(element=name):
+                path, body = self._correction()
+                body["harmed_recipients"] = ["member-zoe@example.edu", ref]
+                self._refused(path, body, MARK)
 
     # ── the sweep ──────────────────────────────────────────────────────────
     #: every field the door listed, the fixture for the route that reads it

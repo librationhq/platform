@@ -242,7 +242,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             codes = [r[0] for r in cur.fetchall()]
             if reason_code not in codes:
                 raise ValueError(
-                    f"{reason_code!r} is not one of the ratified attestation "
+                    "that reason code is not one of the ratified attestation "
                     f"reason codes ({' · '.join(codes)}; verification-map/v0, "
                     "D-058). Each of those is a reason a person-facing class "
                     "was UNAVAILABLE — an inconvenient ride-back window is "

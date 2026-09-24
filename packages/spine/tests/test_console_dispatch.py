@@ -77,6 +77,11 @@ RIVAL = "00000000-0000-4000-8000-0000000000d9"
 HANDLE = "dean-rivera"
 #: The seeded sandbox password (migration 0092, documented there in the open).
 PW = "meridian-sandbox"
+#: Two door-made ASCII markers (fictional), each a shape-lawful seat ref: one
+#: no operators row carries, one seated and disabled. No 6-character piece of
+#: either may come back in a refusal (door 4472 A2).
+GHOST = "u2hGq7Zx4477Wk"
+GONE = "u2hDp4Xw4477Zq"
 
 
 class Dispatch(unittest.TestCase):
@@ -732,6 +737,47 @@ class Dispatch(unittest.TestCase):
                   "reason": "sending it to the night seat"})
         self.assertEqual(r.status_code, 409, r.text)
         self.assertIn("matches no operator seat", r.json()["detail"])
+        self.assertEqual(self._row_by_id(assignment_id)[0], "assigned",
+                         "a refused reassign MOVED the open row")
+
+    def test_a_GHOST_or_DEPARTED_seat_is_refused_WITHOUT_its_ref(self):
+        """Door 4472 A2: both VALIDATE-AT-ASSIGN refusals quoted the ref the
+        dispatcher typed. Each now states its fact alone, on the assign door
+        and the reassign door, and nothing is written."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash, active) VALUES (%s,%s,"
+                "'Departed Seat',crypt(%s,gen_salt('bf')),false)",
+                (TENANT, GONE, PW))
+        facts = {GHOST: "matches no operator seat", GONE: "has left"}
+        card = self._card()
+        self._sign_in()
+
+        def refused(url, body, ref):
+            r = self.client.post(url, json=body)
+            self.assertEqual(r.status_code, 409, r.text)
+            self.assertIn(facts[ref], r.json()["detail"])
+            pieces = {ref[i:i + 6] for i in range(len(ref) - 5)}
+            self.assertEqual(sorted(p for p in pieces if p in r.text), [],
+                             "the refusal quoted the ref back")
+
+        for ref in facts:
+            with self.subTest(door="assign", ref=ref):
+                refused(f"/api/console/cards/{card}/assign",
+                        {"assignee_ref": ref, "ack_minutes": 30}, ref)
+        self.assertIsNone(self._assignment_row(card),
+                          "a refused assign WROTE a row")
+        r = self.client.post(f"/api/console/cards/{card}/assign",
+                             json={"assignee_ref": "facilities-day",
+                                   "ack_minutes": 30})
+        self.assertEqual(r.status_code, 200, r.text)
+        assignment_id = r.json()["assignment_id"]
+        for ref in facts:
+            with self.subTest(door="reassign", ref=ref):
+                refused(f"/api/console/assignments/{assignment_id}/reassign",
+                        {"assignee_ref": ref, "ack_minutes": 30,
+                         "reason": "sending it to the night seat"}, ref)
         self.assertEqual(self._row_by_id(assignment_id)[0], "assigned",
                          "a refused reassign MOVED the open row")
 
