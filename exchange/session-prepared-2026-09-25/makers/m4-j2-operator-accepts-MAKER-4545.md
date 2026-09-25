@@ -216,3 +216,137 @@ No product file, migration, ledger or sealed path changed. The checker agrees: "
 ## The branch pushed
 
 `claude/m4-j2-operator-accepts-4545` at `497263afc8e62bb27a55610f81a1cfedb46ffff8`.
+
+---
+
+## THE CURE FOR DOOR 4552's REFUSAL — B1, B2, B3 (appended 2026-09-25T12:35Z, from `date -u` in the writing command)
+
+The door's report is `<scratchpad>/doors/m4-j2-operator-accepts-DOOR-4552.md`; I read it whole. It refused `497263af` on three blocking findings, and I accept all three as written. What the door showed in each case:
+- **B1:** my "forged" token changed the payload's first character. `json.loads` refuses such a token before any signature is read. With the HMAC compare deleted (its m01), the module stayed GREEN.
+- **B2:** my "exact list" filtered on a hand-typed set of the story's fifteen words. A human-act word outside them, sealed under the machine's name (its m07), passed.
+- **B3:** my correction miss named an id on no card at all. With the card predicate dropped (its m11b), the module stayed GREEN.
+
+My report's claims above for these three legs ("a forged token", "EVERY human act", "an event not on the card") were wrong in exactly the door's measure. This section corrects them; the text above stands as it was written.
+
+**The one new commit.** `3ab46adb6a76f9a1fa2dace9e6aacb96412e2497` sits on `497263af`. It is a fast-forward: `git merge-base --is-ancestor 497263af… HEAD` → exit 0, and the push line reads `497263af..3ab46adb`. It carries the Landing-Basis trailer and touches only the module: `git diff --numstat 497263af HEAD` → `110 73 packages/spine/tests/test_journey_2_operator_accepts.py`. No product file and no map change: `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`.
+
+### What changed, finding by finding
+
+- **B1 — leg ③ forges the signature, never the shape.**
+  - The refused set is now four cookies: none; the 12-hour-old token; `resigned`, which is this seat's own live payload with the signature's first character changed; and `foreign`, which is `mint_token(me, T1)` minted under `mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": "another-campus-key"})`. Per `session._secret()`'s docstring, the secret is read from the environment on every call.
+  - For both forgeries the module asserts the payload half parses, names this seat and this tenant, and has `exp` in the future. It also asserts `foreign`'s signature differs from the real one. So only the signature can refuse them.
+  - The set of `(status, text)` must still be exactly `{(401, <the flat sentence>)}`, and no assignment may be written.
+- **B2 — leg ⑥'s vocabulary is the product's.**
+  - The filter is now `e["actor_type"] == "human" or e["literal"] in HUMAN_ACT_LITERALS | actors.MIXED_ACTOR_LITERALS`.
+    - `HUMAN_ACT_LITERALS` is `packages/spine/store/fold.py`'s set: the words the fold refuses without a human.
+    - `MIXED_ACTOR_LITERALS` is `test_human_act_actor.py`'s set of words a human or the machine may seal. That module's tooth two holds it complete against every production site that seals a human actor. It is imported as a module, so its TestCase is not collected here.
+  - The typed `spoken` set is gone. The exact-list comparison stays.
+  - With the product's vocabulary, three events the story always sealed now enter the list: `workorder.linked` for cards A, B and C, each `("system_job", "workorder.link")`. That actor is `workorder/store.py:262` (`**_actor("workorder.link")`), which is organ 9 linking each routed card's order in our own store. The expected list grew from 23 to 26 tuples: A 14, B 6, C 3, D 3 (an `ast` walk of the committed module printed `expected tuples: 26 {'A': 14, 'B': 6, 'C': 3, 'D': 3}`).
+- **B3 — leg ⑤'s miss names another card's sealed event.**
+  - The correction section moved after card B's section. Its probe is now `[elsewhere] = self._sealed(b, "report.received")`: card B's own folded report, read through the gated ledger route. It is used as `corrects_event_id` for card A with card A's own notice.
+  - The module expects 404 and asserts the id is not echoed.
+  - Per the door's report, the campus in this fixture is one tenant. I did not add a second tenant's sealed event. Writing one would mean building another campus's chain by hand, a mechanism the rehearsal does not own, so that probe is not made.
+- **Advisories taken, all wording in the docstring:**
+  - A4: the "not walked" header now says some items are walkable and left out by choice.
+  - A5: "every seat's act" is a session route, and the members' reports go through the intake route, which takes no session.
+  - A6: the list is "every SEALED human act". Answering the clock and posting the confession seal no word and are asserted at their rows.
+  - The red-first paragraph now lists 30 sabotages, and s26 is described as RED as an ERROR (the door's A2: a raised `CheckViolation`; the 500 is not observed).
+- **Advisories not taken in the module:**
+  - A1 is a product finding. It goes into the J-2.unavailable row text below.
+  - A7 is the row's anchor, also below.
+  - A3, A8, A9 and A10 are noted without a change: no leg claims an expired notice; privacy is hedged, not listed; the page key-set check fits arm 1; the 403 guard is one equality.
+
+### Red first, on the door's own hunks (read from the door's driver, not retyped)
+
+My driver `<scratchpad>/4545/sab.py` now evaluates the door's `MINE` table from `<scratchpad>/4552/sab.py` by `ast`, not by retyping, and plants m01, m07 and m11b exactly as the door planted them. Each run was alone on container 4545, and each file was restored with `blob==HEAD:True other-dirty=[]`. The first run (`door-red.log`) was on the cured module before its docstring's red-first list was final. The runs below are from the final pass (`sab4.log`), on the committed bytes. Failures are verbatim from `<scratchpad>/4545/<name>.run.txt`, and the failing line is the module's line in that run.
+
+- **m01-forged-signature-accepted** (`session.py`: `if not oidc.ct_eq(sig, _sign(msg)):` → `if False:`). `exit=1 Ran 1 test in 20.659s FAILED (failures=1)`, at module line 439 (③'s refused-set assertion):
+  ```
+  AssertionError: Items in the first set but not the second:
+  (200, '{"assignment_id":"2a45aa3e-42a0-49a7-8199-bedef2bcdcbd","assigned_by":"dean-rivera"}')
+  (409, '{"detail":"this card already carries an assignment: … not a write that quietly wins"}') : an absent, an expired and a forged session are told a…
+  ```
+  With no signature check, a forged token ASSIGNED the card (200). The next forgery then met the store's "already carries an assignment" (409).
+- **m07-machine-seals-an-extra-human-word** (`assign/store.py`: an extra `assign.acknowledged_on_behalf` staged beside the real acknowledgment with `_actor {system_job, assign.sweep}`). `exit=1 Ran 1 test in 23.711s FAILED (failures=1)`, at module line 768 (⑥'s exact list):
+  ```
+  First differing element 1:
+  ('A', 'assign.acknowledged_on_behalf', 'system_job', 'assign.sweep')
+  ('A', 'assign.assigned', 'human', 'dean-rivera')
+  First list contains 1 additional elements.
+  ```
+- **m11b-correction-card-predicate-dropped** (`correction.py`: `AND tenant_id = %s AND card_id = %s` → `AND tenant_id = %s AND %s::text IS NOT NULL`). `exit=1 Ran 1 test in 21.986s FAILED (failures=1)`, at module line 634 (⑤'s correction miss):
+  ```
+  AssertionError: 200 != 404 : card A was corrected by card B's event: {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"}
+  ```
+
+**All 30 on the committed bytes** (`<scratchpad>/4545/sab4.log`): the maker's 27 and the door's three. Counts are driven, not typed:
+- `grep -c -E '^(s[0-9][0-9]|m[0-9]+b?)-' sab4.log` → 30;
+- lines with `exit=1` → 30;
+- `restored: blob==HEAD:True other-dirty=[]` → 30;
+- `driver exit=0`.
+
+None survived. The 27 again include s08 and s12 on ③'s changed refusal set, and s24 on the changed correction probe. The echoed id is now card B's event id: `AssertionError: '5736cb8c-d13e-401…' unexpectedly found in …`.
+
+### Green after, with every plant restored
+
+Sequential on container 4545 (`final.sh`), each line copied from its own log:
+- `test_journey_2_operator_accepts`: `Ran 1 test in 24.230s` / `OK`
+- `test_full_loop_rehearsal`: `Ran 1 test in 20.259s` / `OK`
+- `test_living_loop`: `Ran 20 tests in 40.707s` / `OK`
+- `test_walk_join`: `Ran 1 test in 18.399s` / `OK`
+- `test_tenancy_guard`: `Ran 11 tests in 20.038s` / `OK`
+- `test_suite_integrity`: `Ran 6 tests in 27.888s` / `OK`
+
+**The stranger's process** (`stranger.py`, the module unchanged, the verifier calls recorded):
+- `STRANGER CMD: …/verifier/verify_libration_export.py …/libration-terminal-proof-qg6ycpbe/proof.json --ca …/libration-terminal-tsa-h31saqtk/ca.crt --head 84:9fa100055e61a555932e8010322d5d26dd05becb8dc3c16e90bd3d62c99bcc06` · `exit: 0` · `verdict: GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)`
+- `STRANGER CMD: … re-attributed.json --ca … --head 84:9fa10005…` · `exit: 1` · `verdict: RED [canonical]: event seq 23 — the canonical bytes do not reflect the event's own columns`
+- `RESULT: OK 1`
+
+**The checker over the whole range**, as its own command: `python3 evals/check_landing.py --base d96e4277c8b1bf72ea762a0dcefe0bf117b00764 --head 3ab46adb…`, exit 0. Verbatim:
+```
+check_landing: base d96e4277c8b1  head 3ab46adb6a76  2 commit(s)  2 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  · 3ab46ad declares: unattended · rulings 89 99 · exchange/RULINGS_2026-09-24.md at d96e427
+  · 497263a declares: unattended · rulings 89 99 · exchange/RULINGS_2026-09-24.md at d96e427
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 831 added line(s) in 2 file(s) (…)
+check_landing: ✓ all five checks clean
+```
+
+**The push**, gated `|| exit 1` on a second run of the checker. `git push origin claude/m4-j2-operator-accepts-4545` (exit 0) printed `497263af..3ab46adb  claude/m4-j2-operator-accepts-4545 -> claude/m4-j2-operator-accepts-4545`. `git rev-parse HEAD origin/claude/m4-j2-operator-accepts-4545` → `3ab46adb6a76f9a1fa2dace9e6aacb96412e2497` for both. It was not a force-push.
+
+**Files at the new tip** (vs `d96e4277`):
+
+| file | lines | sha256 (16) | change in this commit |
+|---|---|---|---|
+| `packages/spine/tests/test_journey_2_operator_accepts.py` | 829 | `92a3f82843eeb566` | +110 / −73 |
+| `ARCHITECTURE_MAP.md` | 1417 | `47dbae52c680babc` | none (byte-equal to regeneration) |
+
+**The container:** `spine-intake-test-pg-4545` count = 0 after the runs.
+
+### The ledger rows, restated verbatim (their words change)
+
+These supersede my rows under §"Ledger" above. The changes:
+- J-2.interrupted now names the two forgeries exactly (B1).
+- J-2.unavailable anchors the route W2 walks, `route:POST /api/console/stale/{task_id}/resolve` (the door's A7), and carries the door's A1 product finding as a disclosed fact.
+- J-2, J-1.ambiguity and J-all.inaccessible are unchanged from §"Ledger" and not repeated.
+
+No state move: all stay AMBER. W2 is `tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT`, and the hand writes it out in full.
+
+```
+| J-2.interrupted | journey | Failure path, interrupted session for an operator (J2). A 12-hour stateless cookie and re-sign-in; no cookie, an expired token, a changed signature and a token signed with another key are refused alike, and the refused act writes nothing; a seat the directory disables stops resolving at once; server-side revocation is a seam (a copied token outlives logout) | route:POST /api/console/session/login; packages.spine.api.session::mint_token | tests/test_session.py::SessionSeamTest::test_an_EXPIRED_session_token_is_refused; W2 | n/a | evidence/doors/u2g-console-text-2026-09-24/DOOR-4472.md; <this unit's door report, at landing> | AMBER |
+| J-2.unavailable | journey | Failure path, unavailable staff (J2, J3). Stale clocks open escalation tasks (the routed-unassigned arm is walked by rehearsal; the assignment-ack arm needs a real minute and is not). The after-hours page is a seam with no pager wire, and any witnessed seat may answer a page addressed to the on-call contact (no seat binding). A named dispatcher redirects an unanswered hand-off. The shield officer's backup seat is missing (G-A16-b) | organ:stale; organ:page; route:POST /api/console/escalations/{task_id}/resolve; route:POST /api/console/stale/{task_id}/resolve; route:POST /api/console/assignments/{assignment_id}/reassign | tests/test_console_escalations.py::Escalations::test_a_SECOND_close_refuses_409_and_NAMES_THE_OPERATOR_not_the_person; W2 | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; <this unit's door report, at landing> | AMBER |
+```
+
+### Open concerns for this cure
+
+1. **B2's vocabulary is only as complete as its two sources.** I import `MIXED_ACTOR_LITERALS` from a test module because no product constant holds it; `fold.py` names the mixed words only in a comment. That module's tooth two keeps the set complete against the code. If someone thinks a product constant should hold it, that is a product unit, not this one.
+2. **The second-tenant probe is not made.** B3 is cured with another card of the same campus. The coordinator's "one from another tenant if the campus allows" is not done: the fixture is one campus, and sealing another tenant's event would mean building its chain by hand.
+3. **The landing must still be re-cut** onto current main (concern 1 above, and the door's A12). This commit does not touch the map. The landing regenerates it: expect 133 files, 127 matching `test*.py`.
+4. **Cost of this cure:**
+   - **Tokens:** about 57,000 by the session counter, 14,493,708 when the coordinator's message arrived and 14,435,713 before this section, so 57,995.
+   - **Wall time:** `12:13:50Z` → `12:35:08Z` by `date -u`, about 21 minutes, most of it the 30-sabotage pass.
+   - **Container runs:** 3 of the module while curing (`cure1`, `cure1-diff`, both RED on the three machine-linked events; `cure2` green), 3 with the door's hunks, 30 in the final sabotage pass, then the six-module evidence set and one stranger run.
+   - **Agents spawned:** none.
