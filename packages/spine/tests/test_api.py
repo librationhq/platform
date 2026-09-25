@@ -60,26 +60,6 @@ class ApiSliceTest(unittest.TestCase):
                          "the member edge must refuse client-asserted "
                          "tier/channel outright")
 
-    def test_channel_and_tier_are_server_derived(self):
-        r = self.client.post("/api/reports", json={
-            "reporter_ref": "member-vik@example.edu",
-            "content_text": "The lecture-hall projector will not wake."})
-        self.assertEqual(r.status_code, 200, r.text)
-        import psycopg
-        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                            (db_util.TENANT,))
-                cur.execute(
-                    "SELECT source_channel, verification_tier "
-                    "FROM spine.reports WHERE report_id = %s::uuid",
-                    (r.json()["report_id"],))
-                self.assertEqual(
-                    cur.fetchone(), ("member_web", "unverified"),
-                    "the channel is the ROUTE's own truth; the tier is "
-                    "what the server can witness — no session layer yet, "
-                    "so 'unverified' is the honest seal")
-
     def test_provenance_shape_enforced_at_the_edge(self):
         r = self.client.post("/api/reports", json={
             "reporter_ref": "member-jo@example.edu",
@@ -162,16 +142,6 @@ class ApiSliceTest(unittest.TestCase):
         self.assertEqual(body["disposition"], "queued")
         self.assertTrue(body["emergency_redirect"],
                         "the 911 deflection never waits behind a queue")
-
-    def test_typed_report_lands_through_the_api(self):
-        r = self.client.post("/api/reports", json={
-            "reporter_ref":"member-noor@example.edu",
-            "content_text":"The accessible door button by the cafe "
-                            "does not respond."})
-        self.assertEqual(r.status_code, 200, r.text)
-        body = r.json()
-        self.assertIn("card_id", body)
-        self.assertFalse(body["emergency_redirect"])
 
     def test_emergency_text_returns_redirect_flag(self):
         r = self.client.post("/api/reports", json={

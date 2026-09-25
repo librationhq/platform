@@ -184,6 +184,7 @@ from packages.spine.notify.restore_reach import (  # noqa: E402
     open_restore_reach_tasks)
 from packages.spine.notify.send import run_send  # noqa: E402
 from packages.spine.notify.sms import SendRefused  # noqa: E402
+from packages.spine.notify.templates import render_body  # noqa: E402
 from packages.spine.notify.token import snapshot_commitment  # noqa: E402
 from packages.spine.proof.export import read_export, write_export  # noqa: E402
 from packages.spine.proof.verify import verify_export  # noqa: E402
@@ -636,6 +637,24 @@ class FullLoopRehearsal(unittest.TestCase):
         shown = self.client.get(f"/api/console/cards/{card}/notices")
         self.assertEqual(shown.status_code, 200, shown.text)
         shown_count = shown.json()["notices"][0]["recipient_count"]
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_console_notices.ConsoleNoticesTest.test_a_DRAFT_notice_names_no_approver`
+        # and
+        # `test_console_notices.ConsoleNoticesTest.test_an_UNSIGNED_notice_reads_its_OWN_COLUMNS_and_says_so`:
+        # before the signature the read names NO approver, and its words are
+        # the notice's own columns, rendered by the one guarded reader.
+        draft_read = shown.json()["notices"][0]
+        self.assertIsNone(draft_read["approval"],
+                          "a draft carried an approver — the surface would "
+                          "render an anonymous gravity as a signed one")
+        self.assertEqual(draft_read["words"]["source"], "notice_columns",
+                         "a draft claimed a signed source — there is no "
+                         "artifact before a signature")
+        self.assertIsNone(draft_read["words"]["refusal"])
+        self.assertEqual(
+            draft_read["words"]["body"],
+            render_body(self.conn, tenant_id=T1, notice_id=notice),
+            "the unsigned body is not what the one guarded reader renders")
         self._sign_in()
         signed = self.client.post(
             f"/api/console/notices/{notice}/approve",
@@ -843,6 +862,20 @@ class FullLoopRehearsal(unittest.TestCase):
                          "the permanent record names somebody other than "
                          "the seat that closed it")
         self.assertEqual(sealed[0]["member_ref"], WREN)
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_console_escalations.Escalations.test_a_RESOLVED_task_DROPS_OUT_of_the_open_queue`:
+        # the person leaves the live queue and the ROW keeps the walk — who
+        # closed it, and the words they typed.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT resolved_at, resolved_by, resolved_reason "
+                        "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+                        "AND task_id = %s", (T1, task))
+            resolved_at, resolved_by, resolved_reason = cur.fetchone()
+        self.assertIsNotNone(resolved_at, "the closed task has no close")
+        self.assertEqual(resolved_by, SEAT)
+        self.assertIn("knocked on the door", resolved_reason,
+                      "the person came off the queue and the row forgot the "
+                      "walk the human recorded")
 
         # ── ⑨ FREEZE — the gravest control. A follow-up notice for the same
         # incident is signed and armed; the operator throws the campus
