@@ -7,8 +7,7 @@ raw = pathlib.Path(src).read_bytes()
 def redact(b): return b.replace(HOME, b"~").replace(SCR, b"-Users-<user>")
 def count(b): return b.count(HOME) + b.count(SCR)
 out = pathlib.Path(W) / dst; out.parent.mkdir(parents=True, exist_ok=True)
-if not dst.startswith("evidence/"):
-    out.write_bytes(raw); print(f"  new: {dst}"); sys.exit(0)
+# every copy is redacted and disclosed, whatever its destination (records door 4562, B1: the evidence/-only rule let seven exchange/ copies and a handoff note land unredacted on #248)
 on_main = subprocess.run(["git", "-C", W, "cat-file", "-e", f"origin/main:{dst}"], capture_output=True).returncode == 0
 red = redact(raw)
 if on_main:

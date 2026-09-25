@@ -1,6 +1,6 @@
 # HANDOFF — 2026-09-25, the evening stop before the usage limit
 
-*Written by the hand at 2026-09-25 19:20 IST on the founder's word ("Finish the tasks already in progress, then stop at a clean milestone … Write a short handoff note"). main is `96a6c051`. The evidence branch is `claude/checkpoint-continuation-20260923` (pushed continuously; every prepared script, brief, report copy and register lives under `exchange/session-prepared-2026-09-25/`). The day docket is `exchange/DOCKET-2026-09-25.md` — the record; this note is its index for the resume.*
+*Written by the hand at 2026-09-25 19:20 IST (the first stamp; amended through the evening — the merge of #245 it records happened at 19:41 IST, gh mergedAt 2026-09-25T14:11:18Z; records door 4562 A7) on the founder's word ("Finish the tasks already in progress, then stop at a clean milestone … Write a short handoff note"). main is `96a6c051`. The evidence branch is `claude/checkpoint-continuation-20260923` (pushed continuously; every prepared script, brief, report copy and register lives under `exchange/session-prepared-2026-09-25/`). The day docket is `exchange/DOCKET-2026-09-25.md` — the record; this note is its index for the resume.*
 
 ## 1. Complete (on main, in landing order since the morning handoff)
 
@@ -13,7 +13,7 @@
 | #238 | M-4 journey 5 (the verifier establishing what happened) | door 4549 SAFE after two refusals |
 | #241 | M-4 journey 1 (the member reporting) — third cut | door 4550 SAFE after three refusals; the CI door approved |
 | #243 | M-4 journey 3 (the recipient guided) — second cut | door 4551 SAFE; the CI door approved |
-| #245 | M-4 journey 2 (the operator accepting) — second cut | door 4552 SAFE on 3ab46adb after one refusal; the CI door could not judge (a stopped run, not a verdict) |
+| #245 | M-4 journey 2 (the operator accepting) — second cut | door 4552 SAFE on 3ab46adb after one refusal; the CI door could not judge (its run hit the 2,800-second hard timeout — corrected from "a stopped run" as docket line 311 did; records door 4562 A7) |
 
 Rulings 100–118 are recorded (`exchange/RULINGS_2026-09-25.md`). Doctrine §8.8 (E\* = 195, twenty-three tests named from G5's measurements) is on the evidence branch, a prefix-extension of main's doctrine, for the next records part.
 
