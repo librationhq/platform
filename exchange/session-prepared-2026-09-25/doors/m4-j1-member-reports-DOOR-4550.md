@@ -265,3 +265,174 @@ The journey module:
   Plus two DB-free `test_statespec` runs under S12.
 
 REFUSED
+
+---
+
+## Re-check of the cure, tip 97bb1f45 — appended 2026-09-25, door 4550 (measured 10:35:46Z–10:47:12Z)
+
+The coordinator asked for a re-check of maker 4544's cure for B1. It is commit `97bb1f4558b44016c301417f55e0ae856a12e59f` on `claude/m4-j1-member-reports-4544`. Everything above this line is round one, kept as written. The three bare headings below are this round's, and the verdict on the last line is this round's.
+
+### The tip and the bytes
+
+- **Pinned** at `2026-09-25T10:35:46Z` by `git fetch origin claude/m4-j1-member-reports-4544 main`:
+  - branch and `ls-remote`: `97bb1f4558b44016c301417f55e0ae856a12e59f`;
+  - `origin/main`: now `d96e4277c8b1bf72ea762a0dcefe0bf117b00764` (see A13).
+- **Fresh throwaway:** `git -C … worktree add --detach <scratchpad>/4550/wt2 97bb1f45…` → exit 0.
+- **Two commits on `9cda4210`, a fast-forward of round one's tip:** `git log --oneline 9cda4210..HEAD` lists `97bb1f45` and `124e2d97`, and `merge-base --is-ancestor 124e2d97 HEAD` → 0.
+- **The module and the map only:** `git diff --numstat 9cda4210 97bb1f45` → `2 1 ARCHITECTURE_MAP.md`, `640 0 packages/spine/tests/test_journey_1_member_reports.py`.
+- **The cure alone touches only the module:** `git diff --numstat 124e2d97 97bb1f45` → `126 37 packages/spine/tests/test_journey_1_member_reports.py`.
+- **The map:**
+  - `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0;
+  - `git diff --quiet 124e2d97 HEAD -- ARCHITECTURE_MAP.md` → 0 (unchanged by the cure).
+- **Module at the tip:** 640 lines, sha256 `55a369466402ccc8bc7d22097dd692a12813491f783519200d8e9b0fb66553c5`. Map: 1417 lines, `20a3ca144c7693e9…`, the same as round one.
+- **Person-data:** `non_fictional_pii` over the 642 added lines of `git diff 9cda4210 97bb1f45` → `kinds: []`.
+- **Scope:** no sealed path, no product file, no migration and no dependency.
+
+### Leg ④ and the new open-reads block, against the code and the ruled posture
+
+**Leg ④'s own claim is now what its assertion proves.**
+- The docstring (`:41-43`) and the comment (`:381-386`) say the member surface `/api/reports` has no route that reads a report back.
+- The assertion (`:387-392`) checks exactly that, over the census.
+- The message now reads "the member surface grew a route: a read-back door for a report, with no member session behind it". **Round one's B1 is cured as to leg ④.**
+
+**The new block after BEAT 1 (`:423-484`):**
+- **The set.** It takes every `GET` in `_resolved()` that `_is_gated` calls ungated. `_is_gated` walks the served dependant tree for `require_operator` (`test_console_route_guard.py:269-294`). The SPA shell `GET /{spa_path:path}` is discarded by name (`:436`). The comment says it is HTML only and a flat 404 under `/api` and `/webhooks`, which matches `app.py:1376-1377`. The set is pinned to `OPEN_READS`, 13 routes (`:131-143`). My census at the tip also counts 13 session-less GETs.
+- **The probe.** Each open read is requested with her ids and no session (`:444-454`). No body may contain any of the evening's four contacts. Only the queue may carry her words; only the queue and the notices may carry her ids.
+- **The fields.** The queue row, the evidence rows and the notice are pinned by field name, and her queue row by `report_id`, `source_channel`, `content_withheld` and `content_text` (`:460-480`).
+- **The gates.** `…/ledger` and `…/export` must answer 401 with no session (`:481-484`). That closes round one's A7.
+
+**The ruled posture.**
+- **Right:**
+  - Q-13 is the queue's and the evidence read's posture (`app.py:528`; `fix_plan.md:18759`).
+  - `RATIFIED_PUBLIC` holds the queue and the evidence read, and `DOCKETED_OPEN` holds the notices (`test_console_route_guard.py:84`, `:159`). The docstring's "(docketed open)" is right.
+- **Imprecise: "R3 and C2-3 gated the two that name people"** (docstring `:46-47`, comment `:424-425`):
+  - R3 gated `/escalations` (`console_api.py:600-602`: "THE FIRST GATED READ ON THIS ROUTER (R3, ruled 2026-08-12…)").
+  - C2-3 gated the export (`console_api.py:1441-1443`).
+  - The ledger was gated by the founder's ruling of 2026-08-27, "Extending the C2-3 / R3 gate from the export route to the ledger" (`console_api.py:872-879`).
+  - The maker followed `console_api.py`'s own header (`:14-21`), which is stale: it still lists "the card ledger" under the open posture. See A11.
+
+**The docstring's broader sentence is not what the block proves (B2).** The docstring says "every session-less read the app serves is enumerated from its own table … nothing else serves her words, no open read names a reporter's contact" (`:43-50`). The table row (`:30`) and the comment (`:425`) say `GET`. The code enumerates `GET` only (`:432-433`).
+
+### The plants
+
+**Method:** driver `<scratchpad>/4550/sab4550b.py`, never committed.
+- One hunk at a time, the journey module run alone on container 4550.
+- Restored by `git checkout -- <file>`, then the driver asserts the tree is clean and the file's blob equals HEAD's.
+- All 6 runs in `sab2.log` end `restored by git checkout --: clean=True blob==HEAD:True` (`grep -c` → 6). So do the 4 runs in `sab2-others.log`, each of which ends the same line.
+- D10 is round one's exact hunk, the tuple in `sab4550.py`: an unauthenticated `GET /api/console/reports/{report_id}` returning `{"report_id": …}`, inserted before `@app.post("/api/reports", …)`. The other routes are inserted at the same place.
+
+**Six plants: 4 red, 2 survived.**
+
+| plant (one hunk) | kind asked | result on the journey module |
+|---|---|---|
+| **D10** unauthenticated `GET /api/console/reports/{report_id}` | round one's plant | **red** · exit 1 · `:437` · `AssertionError: Items in the first set but not the second:` / `'GET /api/console/reports/{report_id}' : a session-less read was added or removed — say what it gives a holder of a member's ids` |
+| D11a a new unauthenticated `GET /api/intake/reporter/{report_id}` returning `reporter_ref` from `spine.reports` | a read that serves her contact | **red** · `:437` · `'GET /api/intake/reporter/{report_id}' : a session-less read was added or removed …` |
+| D11b the **existing** notices read (`console/notice_read.py` `_NOTICES`) selects the card's `reporter_ref` as `owner_ref` | a read that serves her contact | **red** · `:450` (the per-read probe, not the set) · `AssertionError: 'okafor@example.edu' unexpectedly found in '{"card_id":…,"notices":[{…,"owner_ref":"okafor@example.edu",…` |
+| D11c a new unauthenticated `POST /webhooks/reporter/{report_id}` returning `reporter_ref` | a read that serves her contact, by POST | **survived** · exit 0 · `Ran 1 test in 24.822s OK` |
+| D12a a new unauthenticated `GET /webhooks/reports/{report_id}` returning `content_text` | her words under a different prefix | **red** · `:437` · `'GET /webhooks/reports/{report_id}' : a session-less read was added or removed …` |
+| D12b a new unauthenticated `POST /api/intake/reports/{report_id}` returning `content_text` | her words under a different prefix, by POST | **survived** · exit 0 · `Ran 1 test in 25.923s OK` |
+
+**Does anything else catch the two survivors?** Driven with the same hunks and restore; run beyond the letter of the re-check, to answer the doctrine's S2 question:
+- `test_console_route_guard`: D11c → `Ran 7 tests in 0.023s OK`; D12b → `Ran 7 tests in 0.024s OK`. Its census covers only the console prefixes.
+- `test_api`: D11c → `Ran 23 tests in 42.224s OK`; D12b → `Ran 23 tests in 43.068s OK`.
+
+I did not re-run the maker's 16-plant table. Only D10 was re-driven, and it failed where the maker says, line 437.
+
+### The module, the base modules, the stranger
+
+Each was run once on `97bb1f45` by `<scratchpad>/4550/run2.sh`, with its exit status read on its own line (`r2.status`):
+- `test_journey_1_member_reports exit=0`: `Ran 1 test in 26.646s` / `OK`
+- `test_full_loop_rehearsal exit=0`: `Ran 1 test in 23.331s` / `OK`
+- `test_living_loop exit=0`: `Ran 20 tests in 47.224s` / `OK`
+- `test_walk_join exit=0`: `Ran 1 test in 20.568s` / `OK`
+- `test_tenancy_guard exit=0`: `Ran 11 tests in 21.387s` / `OK`
+- `test_suite_integrity exit=0`: `Ran 6 tests in 28.565s` / `OK`
+
+**The stranger** (`stranger4550b.py`, the module run unchanged, `stranger exit=0`):
+- The module's own CLI call: `… verify_libration_export.py …/proof.json --ca …/ca.crt --head 110:985b1e28…82ae` → `EXIT: 0`, `GREEN: 7 anchored card(s); all 110 events covered and verified against your CA bundle(s) (head pinned and reached)`.
+- The re-attributed bundle → `EXIT: 1`, `RED [canonical]: event seq 1 — the canonical bytes do not reflect the event's own columns`.
+- **By hand, in a fresh process, on the kept `stranger2/bundle0.json`** with the same CA and head → exit 0, the same `GREEN: 7 anchored card(s); all 110 events covered … (head pinned and reached)`.
+
+**Afterwards:**
+- `git status --porcelain` → 0 lines.
+- No `spine-intake-test-pg-4550` container (`grep -c` → 0).
+- The throwaway was removed: `git -C … worktree remove <scratchpad>/4550/wt2` → exit 0, `worktree list | grep -c 4550/wt` → 0.
+
+### The four re-proposed ledger rows, against what the module witnesses
+
+- **J-1.distress: true to the module, with one qualification (A12).**
+  - The rehearsal's own claims are the built half, and the module walks them.
+  - The added sentence, that an SMS tripwire card "keeps `engaged` and can reach no terminal", is attributed to the journeys map. The module names it without asserting it (`:65-70`).
+- **J-1.ambiguity: true.** "the ambiguity half … on a stub model's answer … U3 abstention is not walked" matches `:76-77` and ⑤.
+- **J-1.interrupted: true as to what the module asserts,** with two imprecisions (A11):
+  - "(R3, C2-3)" for the ledger's gate: the ledger's gate is the 2026-08-27 ruling.
+  - "anyone holding her ids reads her words on the open queue": the queue needs no ids. It serves every card's words and hands out the ids to anyone (`:460-469`).
+- **J-all.privacy: not true as written. It carries B2.** The row says "every session-less read is enumerated and none names a reporter's contact". The module enumerates session-less GETs, and D11c (a session-less POST serving her contact) leaves it green. The rest of the row matches the module:
+  - the open queue serves `report_id` and `content_text`;
+  - the ledger and the export refuse no session;
+  - my export measurement is attributed as mine.
+
+## BLOCKING
+
+Round one's B1 is cured. Leg ④'s docstring, comment, message and row now claim only the member surface, and the assertion proves it. D10 is red at `:437`.
+
+**B2. The cure's broader sentence has B1's shape: the words claim every session-less read, and the assertion covers GETs only.**
+- **The claim.** The docstring says "every session-less read the app serves is enumerated from its own table … nothing else serves her words, no open read names a reporter's contact" (`:43-50`). The proposed J-all.privacy row carries the same sentence into the ledger.
+- **The assertion** keeps only `v.startswith("GET ")` (`:432-433`). The tip serves six session-less non-GET routes, none enumerated or probed (my census at the tip):
+  - `POST /api/console/session/login`
+  - `POST /api/console/session/logout`
+  - `POST /api/reports`
+  - `POST /api/reports/{report_id}/deflection-rendered`
+  - `POST /webhooks/email/events`
+  - `POST /webhooks/sms/inbound`
+- **The sabotages.**
+  - D11c, a new session-less `POST /webhooks/reporter/{report_id}` that returns her contact, left the module green (`Ran 1 test in 24.822s OK`).
+  - D12b, a session-less `POST /api/intake/reports/{report_id}` that returns her words, left it green (`Ran 1 test in 25.923s OK`).
+  - Neither `test_console_route_guard` nor `test_api` catches either one.
+- **Why it blocks.** By the brief's rule, these are surviving sabotages on a privacy claim the docstring makes, and the proposed row would carry it into the ledger. I read no session-less POST at the tip as serving her words or a contact. So the claim is unwitnessed rather than false at the tip; the sabotages show its gap.
+- **The cure is small.** Either:
+  - narrow "read" to "GET" at `:44` and in the J-all.privacy row, and name the six session-less POSTs as not probed for what they return;
+  - or pin the full session-less route set of every verb, as `OPEN_READS` pins the GETs, so a new session-less route of any verb turns the module red. That catches D11c and D12b.
+
+  Neither catches a changed body in an existing POST (for example, an SMS reply that echoed a prior report). Whichever is chosen should say so. I made no cure; the orchestrator dispatches one.
+
+## Advisory
+
+- **A11. The posture citations.**
+  - "R3 and C2-3 gated the two that name people" (docstring `:46-47`, comment `:424-425`, and the J-1.interrupted row's "(R3, C2-3)") should read along these lines: the export is gated by C2-3; the ledger by the founder's ruling of 2026-08-27 on the R3/C2-3 precedent (`console_api.py:872-879`); R3 itself gated `/escalations` (`console_api.py:600-602`).
+  - `console_api.py`'s header (`:14-21`) still lists the ledger under the open posture. That is a stale product docstring, owed to the hand.
+  - J-1.interrupted's "anyone holding her ids reads her words on the open queue" understates: the queue answers anyone, with no ids, for every card.
+- **A12. J-1.distress's "can reach no terminal"** should say "by any lawful path". Round one's concern-1 qualification stands, from reading, not driven: the render route is unauthenticated and keyed by `report_id` alone. The queue hands out the `report_id`, so anyone could advance an SMS card and seal a false `surface: member_web` deflection on it.
+- **A13. The landing, measured beyond the brief's letter:**
+  - `origin/main` moved to `d96e4277` (M-2b and M-3b: `tools/archmap.py`, `ARCHITECTURE_MAP.md`, `exchange/CAPABILITY_LEDGER.md`, `test_capability_ledger.py`, `test_archmap.py`).
+  - `git merge-tree --write-tree d96e4277 97bb1f45` → exit 0 and a tree, `b9052c03…`: no conflict.
+  - `git archive` of that tree into a scratch directory (since removed), then `python3 tools/archmap.py --check` there → `byte-equal to regeneration`, exit 0.
+  - The proposed rows were not checked against main's new `test_capability_ledger` rules 21–24.
+  - The maker discloses that `124e2d97` carries no `Landing-Basis` trailer: its whole-branch `check_landing` run is refused on check 3. I did not run `check_landing` (not named in the re-check). The hand's cherry-pick must carry the basis.
+- **A14. Round one's advisories:**
+  - A4, A5, A7 and A8 are folded into the cure.
+  - A6 is folded into the rows, save A11 and A12 above.
+  - A1, A2, A3 and A9 stand as written.
+
+## Could not verify
+
+- CI's OpenSSL 3.0.x path. I ran on OpenSSL 3.6.3 and Python 3.14.3 only; the hedge of doors 4506 and 4510 stands.
+- The maker's 16-plant table on the cured bytes. Only D10 was re-driven.
+- The maker's `check_landing` figures, its amend of the unpublished `5b66db3e`, and its cost figures.
+- The proposed rows against `test_capability_ledger` at the current main.
+- Concern 1's false-seal path (A12): read from code, not driven.
+
+## Cost
+
+- **Tokens (this re-check):** about 69,000, by the session counter's remaining-budget figure: 14,686,901 at the first reading after the coordinator's message, and 14,617,639 at `10:47:12Z`, before this section was written. That is the counter's figure, not a per-call meter.
+- **Tool uses:** about 35, counted by hand; not instrumented.
+- **Wall time:** `10:35:46Z` → `10:47:12Z` by `date -u`, about 11½ minutes, plus the writing of this section.
+- **Runs on container 4550:**
+  - 6 plants on the journey module;
+  - 2 plants × `test_api`;
+  - 6 green modules;
+  - 1 stranger wrapper.
+
+  Plus 2 plants × `test_console_route_guard`, which is DB-free.
+
+REFUSED
