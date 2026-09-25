@@ -9,6 +9,17 @@ def _union(base, prop):
     for x in [y.strip() for y in prop.split(";") if y.strip() and y.strip()!="n/a"]:
         if x not in items: items.append(x)
     return "; ".join(items) if items else (prop.strip() or base.strip())
+HEDGE="Every witness drives the published verifier's OpenSSL path, which doors 4506 and 4510 could not verify on CI's OpenSSL 3.0.x"
+def _sentences(t):
+    import re as _re
+    return [x.strip() for x in _re.split(r"(?<=[.!?])\s+(?=[A-Z\"'`(])", t.strip()) if x.strip()]
+def _text_union(base, prop):
+    # the base row's description is never cut: a proposal written against an older base adds its sentences after the base's; a sentence already present (or a hedge) is kept once
+    out=base.strip(); have=set(_sentences(base))
+    for sent in _sentences(prop):
+        if sent not in have and sent not in out: out=(out+" "+sent) if out else sent; have.add(sent)
+    return out
+NARROW={"J-3": [("each recipient's own link, byte-equal to what the seat was shown", "the reached recipient's own link, byte-equal to what the seat was shown (one of the four residents is reached: a refused, a lost and a stopped send leave no body on the wire)")]}
 proposed={}
 for l in REPORT.read_text(encoding="utf-8").splitlines():
     if l.startswith("| J-") or l.startswith("| R-") or l.startswith("| G-"):
@@ -29,6 +40,9 @@ for rid,new in proposed.items():
     i=hits[0]; old=[x.strip() for x in rows[i].strip().strip("|").split("|")]
     assert new[7]==old[7], (rid, "state move proposed", old[7], new[7])
     new=[re.sub(r"<[^>]*door[^>]*>", DOOR, x) for x in new]
+    new[2]=_text_union(old[2], new[2])
+    for a,b in NARROW.get(rid, []): new[2]=new[2].replace(a,b)
+    if rid==JID and new[7]=="AMBER" and "OpenSSL" not in new[2]: new[2]=new[2]+". "+HEDGE
     new[4]=_union(old[4], new[4]); new[6]=_union(old[6], new[6])
     new=[re.sub(r"\bW2\b", "tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT", x) if JID=="J-2" else x for x in new]
     if rid==JID and DOOR not in new[6]: new[6]=(new[6]+"; "+DOOR) if new[6] and new[6]!="n/a" else DOOR

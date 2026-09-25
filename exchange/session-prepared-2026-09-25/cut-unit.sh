@@ -41,8 +41,8 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc
 MSG
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD > "$S/check-landing-$suffix.txt" 2>&1; rc=$?; cat "$S/check-landing-$suffix.txt"; [ $rc -eq 0 ] || { echo "REFUSED by the checker (rc=$rc); nothing pushed"; exit $rc; }
-summary=$(grep -m1 "^check_landing: ✓" "$S/check-landing-$suffix.txt"); git -C "$W" commit -q --amend -F - <<MSG
-$(git -C "$W" log -1 --format=%B | awk -v add="The landing checker over this cut, run at the cut before the push (evals/check_landing.py --base origin/main --head HEAD, $(git -C "$W" rev-parse --short origin/main)..$(git -C "$W" rev-parse --short HEAD)): $summary — exit 0; the push was gated on that exit status." 'BEGIN{done=0} /^Landing-Basis:/ && !done {print add; print ""; done=1} {print}')
+summary=$(grep -m1 "^check_landing: ✓" "$S/check-landing-$suffix.txt"); mapline=$(grep -m1 -oE "[0-9]+ files[^|]*test\*\.py[^|)]*" "$W/ARCHITECTURE_MAP.md" 2>/dev/null | head -1 || true); git -C "$W" commit -q --amend -F - <<MSG
+$(git -C "$W" log -1 --format=%B | awk -v add="The landing checker over this cut (evals/check_landing.py --base origin/main --head HEAD): $summary — exit 0 over $(git -C "$W" rev-parse --short origin/main)..$(git -C "$W" rev-parse --short HEAD), the commit as first made; it ran again, exit 0, over the amended commit that carries this sentence, before the push, which was gated on that exit status. The regenerated map at this base reads: ${mapline:-see ARCHITECTURE_MAP.md} (a maker commit body that names other counts names them at the maker's own base)." 'BEGIN{done=0} /^Landing-Basis:/ && !done {print add; print ""; done=1} {print}')
 MSG
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD >/dev/null 2>&1 || { echo "REFUSED: the checker refused the amended message"; exit 2; }
 git -C "$W" push -q -u origin "$BR" && echo "pushed $BR"
