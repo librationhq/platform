@@ -166,3 +166,4 @@
 - 4557 · af8d101fa9172dd11 · Maker 4557: deletion batch, engine (G2a, G2b, G7, G6a, G5, G3a)
 - 4558 · a799311d25490d6b6 · Maker 4558: the RLS probe witness
 - 4559 · a3d10f2b977d9409a · Maker 4559: the worker's database-restart recovery
+- 4561 · a69d7597b124cf274 · Maker 4561: shard 3's order-dependent red (journey 4's model-outage leg in CI's shared process)
