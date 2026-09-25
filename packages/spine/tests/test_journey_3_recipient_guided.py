@@ -1,0 +1,483 @@
+"""M-4 · ESSENTIAL JOURNEY 3 — A RECIPIENT RECEIVES PROTECTIVE GUIDANCE,
+walked as one story.
+
+**THE UNIT (M-4, journey rehearsal 3 of 5).** Essential journey 3 from the
+recipient's side (the capability ledger's J-3, J-3.stale-approval,
+J-3.delivery and J-all.privacy): a named human authorizes what the residents
+of one hall will read; the worker's beat carries it to their phones; a phone
+gets the signed words and its own link, and the recipient opens the page; a
+number the carrier refuses and a send whose outcome nobody knows are each
+recorded as what they are; a person the machine did not reach is handed to
+a named human; a resident's STOP stops the channel it arrived on and no
+other (ruling 116); an apology never flies through a STOP (R1) and never
+after the clock a human set. ONE fictional evening on the living loop's
+campus — Loop Hall and its four residents: Wren (high-need), whose carrier
+refuses her number; Okafor; Nadia, who texted STOP long ago and whose email
+the campus mirror marks opted out; Tam — ending in the route's export,
+verified by the published CLI IN ITS OWN PROCESS with the CA and the head
+pinned, and refused there once a failed delivery is dressed as delivered.
+
+**ONE METHOD, ON PURPOSE** (the full-loop rehearsal's reason, and journeys 1
+and 5's): every beat is campus-wide, so a leg split into its own test would
+be walked by another test's beat, and the stranger's export at the end must
+carry every leg.
+
+**WHICH SIDE OF THE LINE EACH ACT IS ON** (the living loop's rule, kept):
+after the campus fixture this file calls no organ. Every act of a member, a
+recipient or a named human is an HTTP route; every machine act is
+`worker.beat`. The seams are the living loop's — the stubbed model, the fake
+SMS and email wires, the local test-TSA — and `Phones` below is its SMS fake
+keeping each phone's message and answering one number the way a transport
+that died after the bytes left does. Everything else is a read, or ⑤'s one
+write the schema refuses.
+
+| leg | property | refusal |
+|---|---|---|
+| ① authorized (J-3) | the beat stops at a draft; the words the seat is shown before signing are the words the signature binds | a cookieless approve is 401; a body naming an approver is 422 |
+| ② the wire (J-3, J-3.delivery) | one beat, four fates, each recorded as what it is: Okafor `gateway_accepted`, Wren `failed` with the carrier's refusal, Tam `outcome_ambiguous`, Nadia `endpoint_suppressed` · `opted_out`; Okafor's phone carries exactly the signed words and her own link | Nadia's STOPped number never reaches the wire |
+| ③ the page (J-3, J-all.privacy) | the link off her phone opens §5.6's triad (owner, approver, validity), the 911 line, and the page's own statement that the notice's content is not published there; her tap inside the ruled ten seconds is not counted (Q-28) | an unknown token is a flat 404; the page names no other resident (ref, number or link) and not her own number or ref; the card's notices read — open by declared posture (Q-13) — carries no resident's ref, number or link |
+| ④ the last inch (J-3.delivery) | the dispatching beat opened Wren's task — high-need, `channel_failed`, first on the seat's queue — and Nadia's (`endpoint_suppressed`); Tam is on no queue (the pin below); a named human closes Wren's | a cookieless queue read is 401 (R3); a body naming the resolver is 422 |
+| ⑤ the unknown (J-3.delivery) | Tam's row is `outcome_ambiguous` | the move a reconcile would make (`→ queued`) is refused by the schema (0089's edge list) |
+| ⑥ one channel (ruling 116, R1) | Okafor texts STOP; a named human names her and Nadia harmed; the apology flies to Okafor's email and to no phone; the stopped channels open a last inch for each of them | a body naming the correction's human is 422; a harmed set that is not a list is 422 |
+| ⑦ the clock (J-3.stale-approval) | an apology with a three-second expiry, held on a campus with no wire (T0), is not sent once its clock has passed, and stays `approved` | the beat's refusal names the EXPIRY |
+| ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
+| ⑨ the stranger (J-3, J-all.privacy) | GREEN in its own process; from the bundle alone — this card's story in order; every human act on the card is the reporter's or the seat's, counted by name; each wire answer with its channel and `wire: fake`; each withheld leg by person, channel and why (Okafor's apology withheld on SMS only); the page fetch sealed with its band and nothing about who fetched | a cookieless export is 401 (C2-3); Wren's `failed` rewritten as `gateway_accepted` is RED [canonical] |
+
+**THE DISCLOSURE PIN.** ④ asserts the seat's queue exactly, and Tam is not
+on it: `restore_reach.py` opens no task for a person whose only row is
+`outcome_ambiguous` ("that gap is the wire-refusal gap one state over, it is
+NOT ruled"), and nothing reconciles the row (⑤). The day a cure lands, ④
+must move with it.
+
+**NAMED, NOT ASSERTED:** after a named human closes Wren's last inch, the
+next beat opens a new task for her (door 4525's A7, docketed as a follow-up
+unit on `restore_reach.py` — `exchange/DOCKET-2026-09-25.md` line 128). ⑥
+reads the queue for the apology only.
+
+**LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
+stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
+  * **U11i's reach holds `never_sent`, `no_last_inch`, `correction_unreadable`**
+    (J-3.delivery): no running process produces their shapes. `never_sent`
+    needs a confession row still `queued` at the confession's end, and a
+    harm correction is never held or staggered (`cascade.plan_channels`)
+    while the pass that mints its rows drives them; `no_last_inch` needs a
+    harmed person whose every row is their own `declaration_revoked` — no
+    route or organ revokes a declaration — or who has no delivery row,
+    and a confession mints a row per harmed member per channel;
+    `correction_unreadable` needs a correction the fold quarantines or whose
+    harmed set is not a list, and the corrections route seals the session's
+    name and refuses a harmed set that is not a list (⑥). The terminal
+    organ's own witnesses plant each shape by fixture.
+  * **The reconcile of an ambiguous send** (J-3.delivery): no organ resends
+    on ambiguity; `delivery.resent_on_ambiguity` is ratified and 0089's edge
+    list forbids the move (⑤); `mark_ambiguous` is not run by the worker.
+  * **A dead-letter and a reaper** (J-3.delivery, AC-10): ⑦'s refused
+    apology returns to the rail and is refused again on every beat.
+  * **Ruling 116's owed half**: "email opt-out arrives with the first email's
+    own link" — no email carries an opt-out link today.
+  * **What is known, on the page** (J-3): the signed words send the
+    recipient to the link "for what is known"; the page carries who
+    authorized the notice and says its content is not published there yet.
+  * **A reply path and a real wire** (J-3): nothing threads a recipient's
+    reply to the notice, and a running process wires no SMS or email
+    provider.
+  * Walkable and not walked here: the high-need page to the on-call
+    (J-2.unavailable; `paging.py`'s third arm, on the seam — this campus
+    configures no window or on-call contact, and the beat reports `page`
+    unconfigured) and the send freeze (the fence's other leg; the living
+    loop walks it).
+
+**WHAT THIS CANNOT DO.** The model is a stub, and both wires are fakes
+(ruling 71): every `gateway_accepted` and `dispatched` here is a fake's
+accept. The anchoring authority is the local test-TSA; doors 4506 and 4510
+could not verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this
+file drives that same path. The export is the WHOLE tenant chain
+(`proof/export.py`): the stranger holding it reads every resident named in a
+last-inch or withheld seal — which is why the route answers only a witnessed
+seat.
+"""
+import collections
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import uuid
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.notify.sms import SendAmbiguous  # noqa: E402
+# Modules, not classes: a TestCase imported here would be run here too.
+from packages.spine.tests import test_living_loop as loop  # noqa: E402
+from packages.spine.tests.test_third_party_verifier import (  # noqa: E402
+    VERIFIER)
+
+T1, SEAT, DESK = loop.T1, loop.SEAT, loop.DESK
+WREN, OKAFOR, NADIA, TAM = loop.WREN, loop.OKAFOR, loop.NADIA, loop.TAM
+EP, MAIL = loop.EP, loop.MAIL
+
+
+class Phones(loop.FakeWire):
+    """The living loop's fake SMS wire, keeping what each phone received,
+    and answering for `lose` as a transport that died after the bytes left
+    (`sms.py`'s `SendAmbiguous`)."""
+
+    def __init__(self, refuse=(), lose=()):
+        super().__init__(refuse)
+        self.lose, self.got = set(lose), {}
+
+    def send(self, *, endpoint, body, client_ref):
+        if endpoint in self.lose:
+            raise SendAmbiguous("the transport died after the bytes left")
+        ref = super().send(endpoint=endpoint, body=body, client_ref=client_ref)
+        self.got[endpoint] = body
+        return ref
+
+
+class RecipientGuided(unittest.TestCase):
+    # BORROWED WHOLE, never re-typed and never inherited (a subclass would
+    # run every LivingLoop test again) — journey 5's pattern: the living
+    # loop's campus (its `setUpClass` builds this class its own database),
+    # its seams and reads, its local authority and its skeptic (the route's
+    # export, verified by the published CLI in its own process, the CA and
+    # the head pinned).
+    setUpClass = loop.LivingLoop.__dict__["setUpClass"]
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+    _understanding = loop.LivingLoop._understanding
+    _beat = loop.LivingLoop._beat
+    _report = loop.LivingLoop._report
+    _notice_of = loop.LivingLoop._notice_of
+    _rows = loop.LivingLoop._rows
+    _sign_in = loop.LivingLoop._sign_in
+    _authority = loop.LivingLoop._authority
+    _skeptic = loop.LivingLoop._skeptic
+
+    # ponytail: one method, so the first red leg hides every leg after it;
+    # split per leg-group, each on its own tenant with its own final export,
+    # if a red ever needs the later legs measured in the same run.
+    def test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them(  # noqa: E501
+            self):
+        sign, _, ca_path = self._authority()
+
+        def beat(wire=None, mail=None):
+            out = self._beat(wire=wire, mail=mail, sign=sign)
+            self.assertEqual(out["errors"], {}, out)
+            return out
+
+        def post(path, body):
+            return self.client.post(path, json=body)
+
+        def notices():
+            r = self.client.get(f"/api/console/cards/{card}/notices")
+            self.assertEqual(r.status_code, 200, r.text)
+            return r
+
+        def sealed(literal):
+            return [e["event_id"] for e in self.client.get(
+                f"/api/console/cards/{card}/ledger").json()["entries"]
+                if e["literal"] == literal]
+
+        def owed(notice_id):
+            r = self.client.get("/api/console/escalations")
+            self.assertEqual(r.status_code, 200, r.text)
+            return [(e["member_ref"], e["reason"], e["high_need"])
+                    for e in r.json()["escalations"]
+                    if e["notice_id"] == notice_id]
+
+        def later(**delta):
+            return (datetime.now(timezone.utc) + timedelta(**delta)).isoformat()
+
+        # ── ① A NAMED HUMAN AUTHORIZES WHAT THE RESIDENTS WILL READ. The
+        # beat understands the report and drafts, and stops there; the seat
+        # is shown the words before signing, and the signature binds them.
+        card = self._report("The east stair of Loop Hall is dark and its "
+                            "exit sign is out.")
+        beat()
+        notice, state = self._notice_of(card)
+        self.assertEqual(state, "draft",
+                         "the machine moved its own draft past the human")
+        shown = notices().json()["notices"][0]["words"]
+        self.assertEqual(shown["source"], "notice_columns")
+        approve = f"/api/console/notices/{notice}/approve"
+        why = {"reason": "every Loop Hall resident must know the stair is "
+                         "dark"}
+        self.client.cookies.clear()
+        self.assertEqual(post(approve, why).status_code, 401,
+                         "an unwitnessed caller authorized a notice")
+        self._sign_in()
+        self.assertEqual(
+            post(approve, {**why, "approver_ref": "ops-lead"}).status_code,
+            422, "a body named the human a notice flies under")
+        signed = post(approve, why)
+        self.assertEqual(signed.status_code, 200, signed.text)
+        bound = notices().json()["notices"][0]["words"]
+        self.assertEqual((bound["source"], bound["body"]),
+                         ("signed_artifact", shown["body"]),
+                         "the signature bound words the seat was not shown")
+
+        # ── ② THE WIRE — one beat, four residents, four fates.
+        phones = Phones(refuse={EP[WREN]}, lose={EP[TAM]})
+        dispatched = beat(phones)
+        self.assertEqual(phones.sent, [EP[OKAFOR]],
+                         "a number reached the wire that the record does not "
+                         "admit — Nadia's STOP did not stop it")
+        self.assertEqual(self._rows(notice), {
+            OKAFOR: ("gateway_accepted", None),
+            WREN: ("failed", "the carrier refused this number"),
+            TAM: ("outcome_ambiguous",
+                  "the transport died after the bytes left"),
+            NADIA: ("endpoint_suppressed", "opted_out")},
+            "a fate was dressed as another")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT recipient_ref, page_token::text, "
+                        "delivery_id::text FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T1, notice))
+            rows = {m: (t, d) for m, t, d in cur.fetchall()}
+        said, link = phones.got[EP[OKAFOR]].rsplit("\n", 1)
+        self.assertEqual(said, bound["body"],
+                         "her phone carried words the named human did not sign")
+        tapped = urlsplit(link).path
+        self.assertEqual(tapped, f"/n/{rows[OKAFOR][0]}",
+                         "her message carried a link that is not her own")
+
+        # ── ③ THE PAGE — what the link off her phone opens, with no session.
+        self.client.cookies.clear()
+        page = self.client.get(tapped)
+        self.assertEqual(page.status_code, 200, page.text)
+        for other in (WREN, TAM, NADIA):
+            for shown_nowhere in (other, EP[other], rows[other][0]):
+                self.assertNotIn(shown_nowhere, page.text,
+                                 "her page names another resident")
+        for mine in (OKAFOR, EP[OKAFOR]):
+            self.assertNotIn(mine, page.text,
+                             "her page prints her own ref or number")
+        for line in (f"Owner: {DESK}.", f"Approved by {SEAT} on ",
+                     "This notice is valid until ",
+                     "The notice's own content is not published here yet.",
+                     "If this is an emergency, call 911.",
+                     "Opening this page was not added to this notice's "
+                     "delivery record."):
+            self.assertIn(line, page.text)
+        self.assertEqual(self.client.get(f"/n/{uuid.uuid4()}").status_code,
+                         404, "an unknown token is not the flat miss")
+        card_read = notices().text
+        for person in (WREN, OKAFOR, TAM, NADIA):
+            for shown_nowhere in (person, EP[person], rows[person][0]):
+                self.assertNotIn(shown_nowhere, card_read,
+                                 "the card's open read names a resident")
+
+        # ── ④ THE LAST INCH — the dispatching beat handed the unreached to
+        # the seat, and the one read that names them answers only a seat.
+        self.assertEqual(dispatched["last_inch"]["opened"], 2)
+        self.assertEqual(self.client.get("/api/console/escalations"
+                                         ).status_code, 401,
+                         "the queue that names people answered a cookieless "
+                         "caller (R3)")
+        self._sign_in()
+        self.assertEqual(owed(notice), [
+            (WREN, "channel_failed", True),
+            (NADIA, "endpoint_suppressed", False)],
+            "the seat's queue is not Wren first, high-need, then Nadia — "
+            "or it holds Tam, whom nothing tasks today (the pin)")
+        [task] = [e["task_id"] for e in self.client.get(
+            "/api/console/escalations").json()["escalations"]
+            if e["member_ref"] == WREN]
+        resolve = f"/api/console/escalations/{task}/resolve"
+        walked = {"reason": "knocked at her door and told her the stair is "
+                            "dark"}
+        self.assertEqual(
+            post(resolve, {**walked, "resolver_ref": "ops-lead"}).status_code,
+            422, "a body named the human who walked the last inch")
+        self.assertEqual(post(resolve, walked).status_code, 200)
+        self.assertEqual(owed(notice), [(NADIA, "endpoint_suppressed", False)])
+
+        # ── ⑤ THE UNKNOWN. Tam's send died after the bytes left, and the
+        # record says exactly that; the move a reconcile would make is not
+        # in the schema's edge list.
+        with self.conn.cursor() as cur:
+            with self.assertRaises(psycopg.errors.RaiseException) as edge:
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET state = 'queued' "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "AND recipient_ref = %s", (T1, notice, TAM))
+        self.assertIn("may not move outcome_ambiguous → queued",
+                      str(edge.exception))
+
+        # ── ⑥ ONE CHANNEL. Okafor texts STOP; the named human's apology to
+        # her and Nadia then flies to her email and to no phone (116, R1).
+        stop = post("/webhooks/sms/inbound",
+                    {"from_number": EP[OKAFOR], "body": "STOP"})
+        self.assertEqual((stop.status_code, stop.json()["disposition"]),
+                         (200, "consent"), stop.text)
+        corrections = f"/api/console/cards/{card}/corrections"
+        harm = {"reason": "the notice sent residents down the east stair, "
+                          "which was dark",
+                "corrects_event_id": sealed("notice.approved")[0],
+                "corrects_notice_id": notice,
+                "harmed_recipients": [OKAFOR, NADIA]}
+        self.assertEqual(
+            post(corrections, {**harm, "actor_ref": "ops-lead"}).status_code,
+            422, "a body named the human who answers for the harm")
+        self.assertEqual(
+            post(corrections, {**harm, "harmed_recipients": OKAFOR}
+                 ).status_code, 422,
+            "a harmed set that is not a list was taken")
+        self.assertEqual(post(corrections, harm).status_code, 200)
+        beat()                                        # the fold seals it
+        [first] = sealed("correction.issued")
+        confess = f"/api/console/cards/{card}/confessions"
+        self.assertEqual(post(confess, {"correction_event_id": first,
+                                        "expiry": later(days=2)}
+                              ).status_code, 200)
+        apology, _ = self._notice_of(card, harm=True)
+        phones, mail = Phones(), loop.FakeMail()
+        beat(phones, mail)
+        self.assertEqual(phones.sent, [],
+                         "R1: the apology went through a STOP")
+        self.assertEqual(mail.sent, [MAIL[OKAFOR]],
+                         "116: her SMS STOP stopped her email too — or "
+                         "Nadia's opted-out email was sent")
+        self.assertEqual(
+            (self._rows(apology), self._rows(apology, "email")),
+            ({OKAFOR: ("endpoint_suppressed", "opted_out"),
+              NADIA: ("endpoint_suppressed", "opted_out")},
+             {OKAFOR: ("dispatched", None),
+              NADIA: ("endpoint_suppressed", "opted_out")}))
+        self.assertEqual(sorted(owed(apology)), [
+            (NADIA, "endpoint_suppressed", False),
+            (OKAFOR, "endpoint_suppressed", False)],
+            "a stopped channel's apology opened no last inch")
+
+        # ── ⑦ THE CLOCK. A second apology, with a three-second expiry, waits
+        # on a campus with no wire; its clock passes; the next beat with a
+        # wire refuses it by name, and it stays `approved`.
+        self.assertEqual(post(corrections, {
+            **harm, "reason": "a second resident took the same stair",
+            "harmed_recipients": [TAM]}).status_code, 200)
+        beat()
+        second = sealed("correction.issued")[1]
+        self.assertEqual(post(confess, {"correction_event_id": second,
+                                        "expiry": later(seconds=3)}
+                              ).status_code, 200)
+        late, _ = self._notice_of(card, harm=True)
+        self.assertIn("unconfigured", beat()["dispatch"])
+        time.sleep(4)
+        phones = Phones()
+        refused = beat(phones)["dispatch"]["refused"]
+        self.assertEqual(phones.sent, [],
+                         "an apology flew after its own printed expiry")
+        self.assertEqual(len(refused), 1, refused)
+        self.assertIn("EXPIRED", refused[0]["refused"])
+        self.assertEqual(self._notice_of(card, harm=True), (late, "approved"))
+
+        # ── ⑧ THE SECOND TAP, once the ruled window has passed since the
+        # accept: counted, never a read, and her row does not move.
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT extract(epoch FROM d.accepted_at + make_interval("
+                "secs => (p.value->>'seconds')::numeric) - now()) "
+                "FROM spine.delivery_projections d JOIN spine.send_policy p "
+                "ON p.policy_key = 'page_fetch_suppression' "
+                "WHERE d.tenant_id = %s AND d.delivery_id = %s",
+                (T1, rows[OKAFOR][1]))
+            time.sleep(max(0.0, float(cur.fetchone()[0])) + 0.5)
+        self.client.cookies.clear()
+        tap = self.client.get(tapped)
+        self.assertIn("Opening this page was counted as a page fetch on this "
+                      "notice's delivery record. A fetch is not a claim that "
+                      "anyone read it.", tap.text)
+        self.assertEqual(self._rows(notice)[OKAFOR],
+                         ("gateway_accepted", None),
+                         "a page fetch moved her delivery")
+
+        # ── ⑨ THE STRANGER. One beat folds and anchors the evening; the
+        # route's export is verified by the published CLI in its own
+        # process, the CA and the head pinned — and what the recipients were
+        # sent, and what they were not, is read from the bundle alone.
+        beat()
+        self.assertEqual(self.client.get(
+            f"/api/console/cards/{card}/export").status_code, 401,
+            "the export, which names residents, answered a cookieless "
+            "caller (C2-3)")
+        events = self._skeptic(card, ca_path)
+        mine = [e for e in events if e["card_id"] == card]
+        rest = [e["literal"] for e in mine]
+        for literal in ("report.received", "notice.drafted",
+                        "notice.approved", "notice.dispatched",
+                        "restore_reach.opened", "restore_reach.resolved",
+                        "correction.issued", "notice.approved",
+                        "notice.dispatched", "correction.issued",
+                        "notice.approved", "delivery.page_fetched"):
+            self.assertIn(literal, rest, f"the verified chain does not carry "
+                          f"{literal!r} after the acts before it")
+            rest = rest[rest.index(literal) + 1:]
+        self.assertEqual(
+            collections.Counter((e["literal"], e["actor_ref"]) for e in mine
+                                if e["actor_type"] == "human"),
+            {("report.received", "wren@example.edu"): 1,
+             ("notice.approved", SEAT): 3,
+             ("restore_reach.resolved", SEAT): 1,
+             ("correction.issued", SEAT): 2},
+            "a human act on this card is not the reporter's or the seat's")
+        moved = [e["payload"] for e in mine
+                 if e["literal"] == "delivery.state_changed"]
+        self.assertEqual(
+            {(p["channel"], p["to"], p["wire"]) for p in moved
+             if p["from"] == "sending"},
+            {("sms", "gateway_accepted", "fake"), ("sms", "failed", "fake"),
+             ("sms", "outcome_ambiguous", "fake"),
+             ("email", "dispatched", "fake")})
+        self.assertEqual(
+            {(p["member_ref"], p["channel"], p["why"], p["notice_id"])
+             for p in (e["payload"] for e in mine
+                       if e["literal"] == "delivery.endpoint_suppressed")},
+            {(NADIA, "sms", "opted_out", notice),
+             (NADIA, "sms", "opted_out", apology),
+             (NADIA, "email", "opted_out", apology),
+             (OKAFOR, "sms", "opted_out", apology)})
+        [fetched] = [e["payload"] for e in mine
+                     if e["literal"] == "delivery.page_fetched"]
+        self.assertEqual(sorted(fetched),
+                         ["delivery_id", "fetch_count", "first_fetched_at"],
+                         "the sealed fetch says something about who fetched")
+        self.assertEqual((fetched["delivery_id"], fetched["fetch_count"]),
+                         (rows[OKAFOR][1], 1))
+
+        # …and the same stranger refuses Wren's failure dressed as a
+        # delivery after the fact: one changed field, the same pins, another
+        # process.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                        "WHERE tenant_id = %s", (T1,))
+            head_seq, head_hash = cur.fetchone()
+        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+        [dressed] = [e for e in bundle["events"] if e["card_id"] == card
+                     and e["literal"] == "delivery.state_changed"
+                     and e["payload"]["to"] == "failed"]
+        dressed["payload"]["to"] = "gateway_accepted"
+        d = tempfile.mkdtemp(prefix="libration-journey-3-")
+        self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, "dressed.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(bundle, f)
+        stranger = subprocess.run(
+            [sys.executable, VERIFIER, path, "--ca", ca_path,
+             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(stranger.returncode, 1,
+                         stranger.stdout + stranger.stderr)
+        self.assertTrue(stranger.stdout.startswith("RED [canonical]"),
+                        stranger.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
