@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """A journey rehearsal's ledger rows, applied by the hand at the landing: the 8-cell rows the maker proposed verbatim in its report (the last proposal of each id wins), any door-report placeholder filled with the landed door path, the journey's own row gaining that path as evidence; no state move accepted. Usage: ledger-jN.py <worktree> <maker report> <journey row id> <landed door path>. Regenerates the counts; exits with the module's status."""
 import sys, pathlib, re, subprocess, os
-W=pathlib.Path(sys.argv[1]); REPORT=pathlib.Path(sys.argv[2]); JID=sys.argv[3]; DOOR=sys.argv[4]
+W=pathlib.Path(sys.argv[1]); REPORT=pathlib.Path(sys.argv[2]); JID=sys.argv[3]; DOOR=sys.argv[4]; MBASE=sys.argv[5] if len(sys.argv)>5 else None
+mbase_rows={}
+if MBASE:
+    mtext=subprocess.run(["git","-C",str(W),"show",f"{MBASE}:exchange/CAPABILITY_LEDGER.md"],capture_output=True,text=True,check=True).stdout
+    for l in mtext.splitlines():
+        if l.startswith("| "):
+            c=[x.strip() for x in l.strip().strip("|").split("|")]
+            if len(c)==8: mbase_rows[c[0]]=c
 p=W/"exchange/CAPABILITY_LEDGER.md"; rows=p.read_text(encoding="utf-8").splitlines()
 def _union(base, prop):
     # the base row's citations are never dropped by a proposal written against an older base; the proposal's are added after them, in order, without repeats
@@ -13,11 +20,13 @@ HEDGE="Every witness drives the published verifier's OpenSSL path, which doors 4
 def _sentences(t):
     import re as _re
     return [x.strip() for x in _re.split(r"(?<=[.!?])\s+(?=[A-Z\"'`(])", t.strip()) if x.strip()]
-def _text_union(base, prop):
-    # the base row's description is never cut: a proposal written against an older base adds its sentences after the base's; a sentence already present (or a hedge) is kept once
-    out=base.strip(); have=set(_sentences(base))
+def _text_union(base, prop, mbase=None):
+    # three-way: the sentences the maker ADDED relative to the base it wrote against are appended to today's base cell; nothing of today's cell is removed; a sentence already present is not repeated
+    out=base.strip().rstrip(".")
+    have=set(_sentences(base)); had=set(_sentences(mbase)) if mbase is not None else set()
     for sent in _sentences(prop):
-        if sent not in have and sent not in out: out=(out+" "+sent) if out else sent; have.add(sent)
+        if sent in have or sent in had or sent in out: continue
+        out=out+". "+sent.rstrip(".") if out else sent.rstrip("."); have.add(sent)
     return out
 NARROW={"J-3": [("each recipient's own link, byte-equal to what the seat was shown", "the reached recipient's own link, byte-equal to what the seat was shown (one of the four residents is reached: a refused, a lost and a stopped send leave no body on the wire)")]}
 proposed={}
@@ -29,7 +38,7 @@ for l in REPORT.read_text(encoding="utf-8").splitlines():
 assert JID in proposed, (JID, sorted(proposed))
 def find(prefix):
     idx=[i for i,l in enumerate(rows) if l.startswith(prefix)]; assert len(idx)==1,(prefix,idx); return idx[0]
-ids=W/"exchange/CAPABILITY_LEDGER_IDS.txt"; added=[]
+ids=W/"exchange/CAPABILITY_LEDGER_IDS.txt"; added=[]; hedged=[]
 for rid,new in proposed.items():
     hits=[i for i,l in enumerate(rows) if l.startswith(f"| {rid} |")]
     if not hits:
@@ -40,9 +49,9 @@ for rid,new in proposed.items():
     i=hits[0]; old=[x.strip() for x in rows[i].strip().strip("|").split("|")]
     assert new[7]==old[7], (rid, "state move proposed", old[7], new[7])
     new=[re.sub(r"<[^>]*door[^>]*>", DOOR, x) for x in new]
-    new[2]=_text_union(old[2], new[2])
+    new[2]=_text_union(old[2], new[2], mbase_rows.get(rid,[None]*8)[2] if rid in mbase_rows else None)
     for a,b in NARROW.get(rid, []): new[2]=new[2].replace(a,b)
-    if rid==JID and new[7]=="AMBER" and "OpenSSL" not in new[2]: new[2]=new[2]+". "+HEDGE
+    if rid==JID and new[7]=="AMBER" and "OpenSSL" not in new[2]: new[2]=new[2].rstrip(".")+". "+HEDGE; hedged.append(rid)
     new[4]=_union(old[4], new[4]); new[6]=_union(old[6], new[6])
     new=[re.sub(r"\bW2\b", "tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT", x) if JID=="J-2" else x for x in new]
     if rid==JID and DOOR not in new[6]: new[6]=(new[6]+"; "+DOOR) if new[6] and new[6]!="n/a" else DOOR
@@ -52,6 +61,6 @@ env={**os.environ,"PYTHONPATH":str(W)}
 out=subprocess.run([sys.executable,"-m","packages.spine.tests.test_capability_ledger"],cwd=W,capture_output=True,text=True,env=env).stdout
 t=p.read_text(encoding="utf-8"); m=re.search(r"(## Counts\n```text\n)(.*?)(```)", t, re.S); p.write_text(t[:m.start(2)]+out.strip()+"\n"+t[m.end(2):], encoding="utf-8")
 r=subprocess.run([sys.executable,"-m","unittest","packages.spine.tests.test_capability_ledger"],cwd=W,capture_output=True,text=True,env=env)
-print("  rows applied ("+", ".join(sorted(proposed))+(" ; NEW rows: "+", ".join(added) if added else "")+"); counts, whole:\n"+"\n".join("    "+l for l in out.strip().splitlines())+"\n  module:", "OK" if r.returncode==0 else "RED")
+print("  rows applied ("+", ".join(sorted(proposed))+(" ; NEW rows: "+", ".join(added) if added else "")+(" ; the hand added the OpenSSL hedge sentence to: "+", ".join(hedged) if hedged else "")+"); counts, whole:\n"+"\n".join("    "+l for l in out.strip().splitlines())+"\n  module:", "OK" if r.returncode==0 else "RED")
 if r.returncode: print("\n".join(r.stderr.strip().splitlines()[-8:]))
 sys.exit(r.returncode)
