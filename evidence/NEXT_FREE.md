@@ -160,3 +160,30 @@ driver; this one now has both.
 **Correction, 2026-09-24 20:36 IST (records door 4515, A7):** worker id **4507** (investigator: the test inventory) was spent at 18:57 IST and never recorded here; the sequence 4507 → 4508 is complete.
 
 **Spent 2026-09-24 22:11 IST by the same session, appended:** **4523** (maker: U11i — the reterminalize performer as the engine's fifth mover; base 64b004d7). **Next free id for a new agent here: 4524.**
+
+**Correction of the order, 22:27 IST:** the 4523 entry above reached main through the L6 landing branch (the hand's `cd` slip); the entries that follow (4522, 4524) were written before and after it on the evidence branch and are appended here late.
+
+**Spent 2026-09-24 21:15 IST by the same session, appended:** **4522** (door: R-1 the engine unit, 64b004d7, base b53a775a). **Next free id for a new agent here: 4523.**
+
+**Spent 2026-09-24 22:18 IST by the same session, appended:** **4524** (ruling 99 fan-out, wave 2 — G7 oracle + tooling dispositions). **Next free id for a new agent here: 4525.**
+
+
+**Spent 2026-09-24 23:13 IST by the same session, appended:** **4525** (door: U11i 672b6e05, base 64b004d7). **Next free id for a new agent here: 4526.**
+
+**Spent 2026-09-24 23:29 IST by the same session, appended:** **4526** (investigator: the capability-to-acceptance map — the completion instrument of Amendment 2, first draft from the record). **Next free id for a new agent here: 4527.**
+
+**Spent 2026-09-25 01:48 IST by the same session, appended:** **4527** (maker: M-1 — THE_HANDOFF §3's four record laws, §8's curated index, §12 the methods measured; records only), **4528** (maker: M-2 — the capability ledger v1 from the map and its test in the statespec shards). **Next free id for a new agent here: 4529.**
+
+**Spent 2026-09-25 01:51 IST by the same session, appended:** **4529** (maker: M-3 — `tools/archmap.py`, the generated `ARCHITECTURE_MAP.md` and its drift test; an instrument under ruling 64). **Next free id for a new agent here: 4530.**
+
+**Spent 2026-09-25 01:54 IST by the same session, appended:** **4530** (investigator: the parked packages read against the current tree — one-line verdicts for the digest, ruling 104; the closed-unmerged pull requests and the detached worktrees classified). **Next free id for a new agent here: 4531.**
+
+**Spent 2026-09-25 02:12 IST by the same session, appended:** **4531** (door: M-3 `eb58d6f3`, ordinary review), **4532** (bypass door: M-3 `eb58d6f3`, the bypass question only). **Next free id for a new agent here: 4533.**
+
+**Spent 2026-09-25 02:42 IST by the same session, appended:** **4533** (door: M-2 `c797b721`, the capability ledger and its test). **Next free id for a new agent here: 4534.**
+
+**Spent 2026-09-25 04:18 IST by the same session, appended:** **4534** (maker: M-2b + M-3b — the instrument follow-ups the doors named: the ledger test's self-check gaps (door 4533 A13–A15) and the map's header sentence, prefix listing and remaining ceilings (bypass door 4532 A13–A15; door 4531 A1, A7)). **Next free id for a new agent here: 4535.**
+
+**Spent 2026-09-25 07:42 IST by the same session, appended:** **4535** (door: M-2b + M-3b `d1deb55e`, ordinary review), **4536** (bypass door: M-2b + M-3b `d1deb55e`, the bypass question only). **Next free id for a new agent here: 4537.**
+
+**Retired 2026-09-25 by the founder's ruling 106 (the worker register replaces this file).** The next free worker id is the largest id in the newest `exchange/digests/cost-ledger-<date>.md` plus one — every dispatched worker has a row there from its dispatch (`running` until its figures land) — by the command `grep -ho '^| 4[0-9]\{3\} ' exchange/digests/cost-ledger-*.md | sort | tail -1`. Nothing is appended here after this line.
