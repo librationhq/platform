@@ -1228,3 +1228,105 @@ X21, X21b and X22a–e are also all RED (control `0.543s / OK`). The module on t
 - **Leaks:** home-path prefixes in the added lines → `0`.
 - **Not verified:** GitHub's rendering. I rely on door 4536's renders for which shapes GitHub draws as tables.
 - **Cost:** this round about 0.03M tokens, this worker only.
+
+## 18 · The sixteenth commit: the container strip, and item 24 stated as measured (door 4536 B7, A32; door 4535 on 4740085c)
+
+*Appended 2026-09-25 13:33 IST (08:03 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container. This is the last commit on this thread.*
+
+**A correction first.** §17 and item 24's clause "every GitHub table outside the one table is refused" were false for B7, a quoted single-column table in a container indented four or more spaces. The clause is gone. Item 24 now states what is measured, not an absolute about GitHub.
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`50c55a62be257e1e5158f84290fed8521d14fb2b`**, on `4740085c`.
+- **Push line:** `4740085c..50c55a62  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **File:** only `packages/spine/tests/test_capability_ledger.py`: +45 −27, 1258 lines, 69,791 B, sha256 `a6748b1763961467`.
+- **Not touched:** the rows, the id file, the generator and the map.
+- **Every removed line:**
+  - item 24's old text, rewritten whole;
+  - `BLOCKQUOTE` and its comment, replaced by `CONTAINER`;
+  - the strip call.
+
+### 18.1 · What changed
+- **Door 4536's B7 and A32: the class, not the shape.** `CONTAINER` = `^(?:[ \t]+|>|[-*+][ \t]|\d+[.)][ \t]|\[\^[^\]]*\]:)+` strips any run, in any order and at any depth, of spaces and tabs, `>` markers, bullets, ordered markers and footnote labels. It runs before the math, fence, `|` and colon-delimiter checks, outside the counts block.
+  - An indented code block holding a fence line is now refused too, fail-closed.
+  - The table-tag check still reads the raw line, before any skip.
+- **Item 24, as the coordinator relayed door 4535's reading.**
+  - **WHAT IS MEASURED:** after every container prefix is stripped, any line outside the one table and the counts block that holds `|`, a colon-bearing dash run or a fence marker, and any line outside the counts block that holds `$$` or `\begin{`, is refused by name. Any line anywhere holding an HTML table tag is refused by name.
+  - **CEILING:** what a reader could still be shown is content GitHub does not draw as a table (prose or a heading, a list item, a footnote, an image, a `<div>`, `<pre>`, `<dl>` or a lone `<caption>`) and a non-table grid drawn by the math renderer (`\begin {array}` with a space, `\matrix`; door 4535's A26). A door reads every landing's diff of the ledger and its ids file, the ledger's last guard.
+  - The fence term reads "a fence marker … after every container prefix is stripped": no fence line outside the counts block, whatever container or indentation holds it.
+
+### 18.2 · Today's ledger: no honest line is caught
+Measured before the code, at `4740085c` and at `main` `8ca02dcf`:
+- 60 lines each carry a container prefix. After the strip, none holds `|`, a fence marker, a colon-bearing dash run, `$$` or `\begin{` outside the table and the counts block: `[]`.
+- `parse()`, old module (`4740085c`) against new, on both ledgers: 204 and 204 rows, `[]` and `[]` refusals, the counts block equal (`True`), the typed block read equal (`True`).
+
+### 18.3 · Red first
+**The new lies**, written before the code and run on `4740085c`'s code: `Ran 3 tests in 0.600s` / `FAILED (failures=4)`. Three are `not refused — got []`:
+- Z1: a quoted single-column table in a `10.` item (four-space content), B7;
+- Z3: the same in a footnote, B7;
+- Z12: a quoted fence in a `10.` item, A32.
+
+The fourth failure is the real-ledger test on the hand's two rows.
+
+**The real module on the full ledger.** The throwaway was a worktree `<scratch>/4534/wt-r16` of `4740085c`, with the hand's step v3 (sha256 `f40058af1bb7ea44`) → exit 0. I removed it afterwards.
+
+Before (`4740085c`'s module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.520s / OK
+Z1 (B7) `10.` item, quoted `:---`: rc=0 — Ran 3 tests in 0.527s / OK
+Z2 (B7) a nested list item: rc=0 — Ran 3 tests in 0.532s / OK
+Z3 (B7) a footnote body: rc=0 — Ran 3 tests in 0.563s / OK
+Z3b (B7) a footnote, a blank, then the body: rc=0 — Ran 3 tests in 0.553s / OK
+Z12 (A32) a quoted fence in `10.`: rc=0 — Ran 3 tests in 0.537s / OK
+```
+
+After (this commit's code):
+```
+control (v3): rc=0 — Ran 3 tests in 0.544s / OK
+Z1: rc=1 — FAILED (failures=1) — table: line 327 is a single-column table's delimiter row (a dash run with a colon) outside the one table — a table needs a delimiter row, not a bar; refused
+Z2: rc=1 — FAILED (failures=1) — the same, line 328
+Z3: rc=1 — FAILED (failures=1) — the same, line 327
+Z3b: rc=1 — FAILED (failures=1) — the same, line 329
+Z12: rc=1 — FAILED (failures=1) — table: line 326 opens or closes a fenced block other than the counts block — the ledger holds one fenced block; refused
+```
+
+**Three survivors, closed in the same commit.** At first, sabotages C2 (no ordered markers), C3 (no footnote labels) and C4 (no bullets) **survived**. Every lie had its delimiter or fence on an indented line, which the whitespace alone strips. So I added three lies, each with a fence on the marker's own line:
+- Z13: `10. ```;
+- Z14: `- ```;
+- Z15: `[^1]: ```.
+
+With them, all of the following are **RED** (control `Ran 3 tests in 0.585s / OK`):
+- C0: the strip removed, `failures=11`;
+- C1: back to `4740085c`'s 0–3-space blockquote strip, `failures=6`: Z1, Z3, Z12, Z13, Z14 and Z15, their red-first against the old strip;
+- C2, C3 and C4, `failures=1` each;
+- C5: no `>`, `failures=8`;
+- C6: one prefix, not a run, `failures=4`;
+- C7: no indentation, `failures=3`.
+
+These are also all **RED** (control `0.569s / OK`):
+- V1 (the colon delimiter), V2 (math);
+- W1, W2, W3 (fence, `|`, tag);
+- W5 (no counts exemption), W7 (rule 23's blank), W8 (CRLF);
+- X21, X21b, X22a–e (control `0.545s / OK`).
+
+### 18.4 · The counts, identical before and after
+- **The v3-re-stated copy:** `4740085c`'s module `__main__` against the pushed `50c55a62`'s. This was run again on a fresh throwaway of `50c55a62` after the item-24 rewrite: `cmp` equal. The v3 step there → exit 0, `module: OK`.
+- **The branch's own ledger:** `4740085c`'s module, exec'd, against `50c55a62`'s `__main__` → `cmp` equal.
+- **`main`'s ledger at `8ca02dcf`** → the same 204 rows and block under both modules (§18.2).
+- **On the branch as pushed:** red only on the hand's two un-re-stated rows, as since `574820f9`.
+
+### 18.5 · The rest
+- **The map:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The sweep (read-only):** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **Time:** `Ran 3 tests in 0.567s`, `real 1.69`.
+- **The landing checker, on the branch's base:** `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0:
+  - `check_landing: base fc6859d8  head HEAD  16 commit(s)  6 path(s)`
+  - sealed ✓, trailers ✓ 16
+  - `person-data: ✓ clean over 1176 added line(s) in 6 file(s)`
+  - `✓ all five checks clean`
+- **`main` is `8ca02dcf`.** The re-cut is the hand's act.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+- **Not verified:** GitHub's rendering, for which I rely on door 4536's renders.
+- **Cost:** this round about 0.04M tokens, this worker only.
+
+**The r2 branch now carries sixteen commits on `fc6859d8`:** the nine re-cut ones, then `9eebc2f6`, `3c0f0cc9`, `15576513`, `925ee452`, `b812c1cb`, `4740085c` and `50c55a62`.
+- **Revert of the whole unit:** `git revert --no-edit 50c55a62 4740085c b812c1cb 925ee452 15576513 3c0f0cc9 9eebc2f6 574820f9 facf7ebe c5618352 f52ef55d 1ea268d8 66e68929 d5fc5e74 fcd674a6 e1ed28ee`.
