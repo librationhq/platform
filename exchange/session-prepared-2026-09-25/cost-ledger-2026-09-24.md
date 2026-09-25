@@ -113,7 +113,7 @@
 | 4425b | door: records landing re-verify (SAFE on b48e38df, B1–B11) | Fable (resumed) | 327,095 | 33 | 16.5 min |
 | 4515 (third re-check, #220) | records door re-check — SAFE | Opus 5.5 xhigh | 23,332 (384,122 cumulative) | 11 | 2.7 min |
 | 4513 | maker: R-1 — the engine unit: commit_action moves every axis under the lock; the four movers migrate; _arm_approved's card predicate (64b004d7; 54 modules green; 13 sabotages red; explorer unchanged) | Opus 5.5 xhigh | ~520,000 (its own account; the notification's figure pending) | | |
-| 4522 | door: R-1 the engine unit — ; 5 advisories (A1 the lock-strength window, two worker processes on one campus) | Opus 5.5 xhigh | 362,503 | 152 | 53.4 min |
+| 4522 | door: R-1 the engine unit — SAFE; 5 advisories (A1 the lock-strength window, two worker processes on one campus) | Opus 5.5 xhigh | 362,503 | 152 | 53.4 min |
 | 4516 | investigator: G0 journeys dispositions — 16 tests, all KEEP by the table (each the only witness of a failure); E* 171/171 green before and after; nothing to delete | Opus 5.5 xhigh | 487,554 | 203 | 102.3 min |
 | 4523 | maker: U11i — the reopened card returns once its confession is served, as the engine's fifth mover in the worker's beat, through the proof gate (672b6e05; the journey red-first; 10 sabotages; two ceilings marked) | Opus 5.5 xhigh | ~440,000 (its own account; the notification's figure pending) | | |
 | 4526 | investigator: the capability-to-acceptance map — 67 gaps (3 loop-step, 49 AC, 5 journey, 6 integration, 4 floor-measurement), 13 waiting on a founder act; the living form proposed | Opus 5.5 xhigh | 515,335 | 178 | 30.0 min (after the resume) |

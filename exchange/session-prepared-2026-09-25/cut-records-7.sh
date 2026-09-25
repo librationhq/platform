@@ -5,10 +5,10 @@
 set -eo pipefail
 S=/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad
 MAIN="/Users/deepankerseth/Work/Libration AI Platform"; C=/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923
-W=/Users/deepankerseth/Work/.libration-platform-worktrees/land-records-7v2
+W=/Users/deepankerseth/Work/.libration-platform-worktrees/land-records-7v3
 M1="${1:-}"
 grep -q "⟦FILL:" "$S/digest-2026-09-25-0900.md" && { echo "REFUSED: the digest still carries a placeholder"; grep -o "⟦FILL:[A-Z0-9_]*⟧" "$S/digest-2026-09-25-0900.md"; exit 2; }
-git -C "$MAIN" fetch -q origin; git -C "$MAIN" worktree add -q -b claude/land-records-7v2-2026-09-25 "$W" origin/main; B=$(git -C "$W" rev-parse --short HEAD); echo "base $B"
+git -C "$MAIN" fetch -q origin; git -C "$MAIN" worktree add -q -b claude/land-records-7v3-2026-09-25 "$W" origin/main; B=$(git -C "$W" rev-parse --short HEAD); echo "base $B"
 prefix() { local f="$1" src="$2"; if git -C "$W" cat-file -e origin/main:"$f" 2>/dev/null; then local m; m=$(git -C "$W" show origin/main:"$f" | wc -c | tr -d ' '); [ "$(git -C "$W" show origin/main:"$f" | shasum | cut -c1-8)" = "$(head -c "$m" "$src" | shasum | cut -c1-8)" ] || { echo "REFUSED: $f on main is not a byte-prefix of $src"; exit 2; }; fi; mkdir -p "$W/$(dirname "$f")"; cp "$src" "$W/$f"; echo "  carried: $f ($(wc -l < "$src" | tr -d ' ') lines)"; }
 append_main() { local f="$1" add="$2"; git -C "$W" show origin/main:"$f" > "$W/$f"; cat "$add" >> "$W/$f"; echo "  appended to main's $f: $(wc -l < "$add" | tr -d ' ') lines"; }
 # 1. append-only records from the evidence branch (prefix-checked against main)
@@ -48,9 +48,9 @@ p.write_text(t[:m.start(2)]+out.strip()+"\n"+t[m.end(2):]); print("counts regene
 PY2
 env -C "$W" PYTHONPATH="$W" python3 -m unittest packages.spine.tests.test_capability_ledger 2>&1 | tail -1
 # 5a. a dated note appended to the three M-3 evidence files landed by #224 that carry the build machine's home path (append-only: the lines stay; the note discloses)
-for f in evidence/doors/m3-archmap-2026-09-25/DOOR-4531.md evidence/doors/m3-archmap-2026-09-25/BYPASS-4532.md evidence/makers/m3-archmap-2026-09-25/MAKER-4529.md; do git -C "$W" show origin/main:"$f" > "$W/$f"; n=$(grep -c "/Users/$USER" "$W/$f" || true); printf -- '\n*Note appended %s by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine'"'"'s home-directory path on %s line(s); every copy landed by the seventh records landing and after it writes the path as `~`. The lines above are not rewritten (append-only).*\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$n" >> "$W/$f"; echo "  noted: $f ($n)"; done
+for f in evidence/doors/m3-archmap-2026-09-25/DOOR-4531.md evidence/doors/m3-archmap-2026-09-25/BYPASS-4532.md evidence/makers/m3-archmap-2026-09-25/MAKER-4529.md; do git -C "$W" show origin/main:"$f" > "$W/$f"; n=$(grep -c "/Users/$USER" "$W/$f" || true); printf -- '\n*Note appended %s by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine'"'"'s home-directory path on %s line(s); those lines are not rewritten (a landed record is append-only); every NEW file landed by the seventh records landing and after it writes the path as `~` / `<user>`.*\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$n" >> "$W/$f"; echo "  noted: $f ($n)"; done
 # 5b. the log line (main's copy + one line from the clock; the sixth landing's form)
-git -C "$W" show origin/main:session/HANDOFF_LOG.md > "$W/session/HANDOFF_LOG.md"; printf -- '\n## %s — the seventh records landing (cut from main %s): rulings 100–113 (the terms of the hand'"'"'s autonomy), the 09:00 digest, the presumed rulings PR-11…PR-16, the measuring-system design, the doctrine'"'"'s §8.5, the night'"'"'s docket, the registers with the verdict column, NEXT_FREE retired, fix_plan'"'"'s final banner, door 4525'"'"'s refusal of U11i, the day'"'"'s maker reports and investigations%s; ruling 89'"'"'s one line\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$B" "$( [ -n "$M1" ] && printf ', THE_HANDOFF'"'"'s four record laws, curated index and methods (M-1, maker 4527)' )" >> "$W/session/HANDOFF_LOG.md"; echo "  log line appended"
+git -C "$W" show origin/main:session/HANDOFF_LOG.md > "$W/session/HANDOFF_LOG.md"; printf -- '\n## %s — the seventh records landing of 2026-09-25 (v3; cut from main %s): rulings 100–118, the 09:00 digest, the presumed rulings PR-11…PR-19, the measuring system'"'"'s design, the doctrine'"'"'s §8.6 correction line, the registers (the day'"'"'s with the verdict column; yesterday'"'"'s with the night'"'"'s eight rows), NEXT_FREE retired, fix_plan'"'"'s final banner, the ledger rows for rulings 115–118 (G-J1-b superseded), door 4525'"'"'s report on U11i with its three REFUSED verdicts, the six maker reports of 2026-09-24, the investigations, THE_HANDOFF'"'"'s M-1 (§3.17–3.20, §8.8, §12; maker 4527) with a §12 note, dated notes on the three M-3 evidence files and the pointer package'"'"'s README, the pointer script and draft rewritten for rulings 106/107; the account name written as ~ in every NEW file; records door 4537 REFUSED the first two cuts on records grounds, all cured here; ruling 89'"'"'s one line\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$B" >> "$W/session/HANDOFF_LOG.md"; echo "  log line appended"
 # 5c. the parked-packages report's head note; the account name written as ~ / <user> in every new or changed .md (records door 4537, B4); a dated note under THE_HANDOFF §12 (the register snapshot M-1 measured was lost)
 python3 - "$W" <<'PY3'
 import subprocess, pathlib, os, sys
@@ -63,6 +63,9 @@ for c in changed:
     p=W/c
     if p.is_dir(): files+=list(p.rglob("*.md"))
     elif c.endswith(".md"): files.append(p)
+def on_main(p):
+    return subprocess.run(["git","cat-file","-e",f"origin/main:{p.relative_to(W)}"],cwd=W,capture_output=True).returncode==0
+files=[p for p in files if not on_main(p)]  # a landed record is never rewritten (records door 4537, B6); only new files are redacted
 n=0
 for p in files:
     t=p.read_text(encoding="utf-8", errors="replace"); k=sum(t.count(f) for f in forms)
@@ -86,5 +89,6 @@ for f in subprocess.run(["git","status","--porcelain"],capture_output=True,text=
         if pii.non_fictional_pii(q.read_text(encoding="utf-8", errors="replace")): bad.append(str(q))
 print("person-data pre-scan:", "clean" if not bad else "REFUSED (class only): " + ", ".join(bad)); sys.exit(2 if bad else 0)
 PY
+git -C "$W" add -A; bash "$S/describe-landing.sh" "$W" > "$S/landing-7v3-files.txt" 2>/dev/null || true; echo "  landing description written: $S/landing-7v3-files.txt (categories measured from the bytes; the message is built from it)"
 echo "changed/new files: $(git -C "$W" status --porcelain | wc -l | tr -d ' ')"
 echo "NEXT: read git -C $W status; commit with the trailers; python3 evals/check_landing.py --base origin/main --head HEAD (gate the push on its exit status); push; PR; the records door."
