@@ -2552,3 +2552,5 @@ gh run list --repo librationhq/platform --workflow ai-code-gates --limit 300 --j
         | map({after_T1_merge: (.[0].createdAt > "2026-09-24T13:27:40Z"), runs: length,
                extra_attempts: (map(.attempt - 1) | add)})'
 ```
+
+*Dated note under §12, 2026-09-25 (records door 4537, could-not-verify; the hand): the register snapshot the table above measured (119 lines, sha `26204fb5…`) was lost when the session scratchpad was cleared by a reboot at 07:30 IST; the landed `exchange/digests/cost-ledger-2026-09-24.md` is main's copy plus the eight night rows the transcript replay recovered, and M-1's own awk over it gives doors 16 rows 121,821–487,494, re-checks 3 rows 23,332–79,084, makers 7 rows 148,834–443,229 (two maker rows of the snapshot were not recovered by the replay); the table's figures stand as measured on the snapshot and are not re-derivable from the tree.*
