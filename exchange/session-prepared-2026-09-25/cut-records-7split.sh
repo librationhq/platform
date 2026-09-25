@@ -23,7 +23,7 @@ $SUBJ
 
 $BODY
 
-Landing-Basis: unattended · rulings 89 99 100–118 · exchange/RULINGS_2026-09-25.md (records only; the review: records door 4537's re-check of 6ccd6c75)
+Landing-Basis: unattended · rulings 89 99 100–118 · exchange/RULINGS_2026-09-25.md (records only; the review: records door 4537's third re-check, SAFE on 85b84eeb)
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc
 MSG
