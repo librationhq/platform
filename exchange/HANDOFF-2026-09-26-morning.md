@@ -2,12 +2,12 @@
 
 *Written by the hand at 2026-09-26 04:34 IST, amended until the stop. The record it points into: `exchange/DOCKET-2026-09-26.md` (on main since #261 to its 04:1x IST lines, extended on the evidence branch `claude/checkpoint-continuation-20260923` since), the two registers under `exchange/digests/`, the 09:00 digest `exchange/digests/2026-09-26-0900.md` (on main; its post-landing corrections are the docket's 04:11 IST line, records door 4578's A20–A27), and this branch's `exchange/session-prepared-2026-09-25/` (every brief, report and script named below). The scratchpad S = /private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad still holds the scripts; the copies on this branch are the durable ones.*
 
-## 1. Complete since the night handoff (on main, in landing order; main `2b0e9cea` at this note)
+## 1. Complete since the night handoff (on main, in landing order; main `23cf69b7` at this note)
 - **#256 the RLS probe** (maker 4558, door 4563 REFUSED B1, maker 4567's cure, door 4563 SAFE): R-ALL.tenancy and R-ALL.roles carry the probe; the tenancy clause names the guard's bound and the runtime-superuser fact.
 - **#257 G-J4-d** (maker 4559, door 4564 SAFE; the carry by maker 4572, door 4577 SAFE): the standing worker reconnects after a database restart; the row AMBER.
 - **#261 records part 9** (four cuts; records door 4578 refused twice on eight grounds — a hand-written doctrine list, the co-founder's name in the repository, template sentences, a could-not-judge recorded as a pass, a wrong pin named, a misstated grant, then a template path and an empty classification — and SAFE on round 3; the CI door approved after the merge): doctrine §8.9 (E* = 200), the night handoff, the 09:00 digest, door 4579's record (the hedged witnesses green at CI's OpenSSL 3.0.13), the co-founder account's offering as redacted copies, the ledger's corrections and six gap rows (G-A14-d, G-A14-e, G-A14-f, R-S1.sms-help, R-S1.overflow-delete, G-J3-f), G-A15-b RED → AMBER.
 - **#262 the RLS probe's gating** (maker 4581, door 4584 SAFE, its A1 cured, SAFE again).
-- IN_FLIGHT_263
+- **#263 the six stale sentences** (maker 4580, door 4587 SAFE; merged at 04:42 IST after both required checks passed; the CI door pending at the merge, advisory): the docstrings of session.py, paging.py, app.py and console_api.py, verifier/README.md and EXPORT_FORMAT.md say what the bytes do (the co-founder account's B9, B11, B12, B15, C7). Main `23cf69b7`.
 
 ## 2. In flight at the stop
 IN_FLIGHT_AGENTS
