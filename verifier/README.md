@@ -5,9 +5,10 @@ campus, the per-card Merkle leaves, and RFC-3161 timestamp tokens from
 the time authority that signed them; each token carries that authority's
 signing certificate, so the export names it. Today the platform's only
 signer is a LOCAL test authority, and that is the authority its exports
-name; a signer for an independent production authority is not built and
-waits on the founder's grant. This tool checks all of it on YOUR machine,
-against a CA bundle YOU choose, importing none of Libration's code.
+name; a signer for an independent production authority is not built; it
+waits on the founder naming the authority and the ceiling under his
+standing egress grant (ruling 111). This tool checks all of it on YOUR
+machine, against a CA bundle YOU choose, importing none of Libration's code.
 The file itself is specified field-by-field, from the reader's side, in
 [EXPORT_FORMAT.md](EXPORT_FORMAT.md).
 

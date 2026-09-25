@@ -42,7 +42,7 @@
 - `def deflection_rendered` — The surface confirms the §5.8 deflection RENDERED to the reporter —
 - `def email_events` — THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
 - `def healthz` — **IS THIS PROCESS UP.** Public, unauthenticated, no session, no
-- `def intake_safety_posture` — §5.1a(iii): the route the intake surface is to read ON LOAD; no
+- `def intake_safety_posture` — §5.1a(iii): for the intake surface to read ON LOAD; none reads it today
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member

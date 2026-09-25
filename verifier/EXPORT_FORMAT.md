@@ -14,12 +14,17 @@ below is a promise the verifier does not check **except what that section
 says it does not check, in its own first paragraph.** A bundle that follows
 this spec and whose record is intact verifies GREEN ~~on anyone's machine~~
 — NARROWED 2026-09-26, old words kept: on the machines where that has been
-shown, macOS with OpenSSL 3.6.3 and Linux with OpenSSL 3.5.7 (the verifier
-needs OpenSSL 3.x). Two exceptions are named: stock macOS ships LibreSSL,
-which the verifier refuses as UNUSABLE by design (exit 2; name a 3.x binary
-with `--openssl PATH`), and OpenSSL 3.0.x, which this project's CI runs,
-has not been verified. A bundle that deviates fails with a named layer, or
-is refused as UNUSABLE before any verdict is rendered.
+shown (the verifier needs OpenSSL 3.x): macOS with OpenSSL 3.6.3
+(`evidence/doors/m4-j1-2026-09-25/DOOR-4550.md`); Linux with OpenSSL 3.5.7
+(`evidence/doors/m4-j4-2026-09-25/DOOR-4568.md`); and Linux with OpenSSL
+3.0.13 (Ubuntu 24.04's package, the version CI's runner image lists; shown
+by door 4579 in an `ubuntu:24.04` amd64 container under emulation, not on
+CI's runner, and no CI log prints the OpenSSL its tests ran —
+`evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md`). One exception
+is named: stock macOS ships LibreSSL, which the verifier refuses as UNUSABLE
+by design (exit 2; name a 3.x binary with `--openssl PATH`). A bundle that
+deviates fails with a named layer, or is refused as UNUSABLE before any
+verdict is rendered.
 
 ## The file
 
