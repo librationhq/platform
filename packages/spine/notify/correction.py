@@ -266,7 +266,8 @@ def correction_holds(conn, *, tenant_id: str,
     hand's ask).** `reopened` feeds ONE query, `ended`, and three reads:
       * the reach guard — ~~over the confessions ended since the reopen~~
         **over EVERY confession on the card whose honest end is sealed, in
-        any stretch (B4)**: canon's guard is per harm correction and per
+        any stretch (B4), tied to a sealed correction or not (E-d)**:
+        canon's guard is per harm correction and per
         harmed person, and a confession that ended while the card was
         active, or in an earlier stretch, still owes its people. The card's
         first terminal never read reach (outside this unit);
@@ -298,7 +299,9 @@ def correction_holds(conn, *, tenant_id: str,
         if reopened is None:
             return [], [_hold(None, None, "reopen_not_sealed", 0)]
         # every confession on the card whose honest end is sealed, ANY
-        # stretch (B4), with the seq of that end
+        # stretch (B4) and tied to a sealed correction OR NOT (§11.1 E-d:
+        # the guard reads the harmed set off the approval, never the tie),
+        # with the seq of that end
         cur.execute(
             "SELECT n.notice_id::text, n.correction_event_id::text, e.seq "
             "FROM spine.notices n JOIN spine.events e "
@@ -306,7 +309,6 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND e.literal IN ('notice.resolved', 'notice.expired') "
             "  AND e.payload->>'notice_id' = n.notice_id::text "
             "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
-            "  AND n.correction_event_id IS NOT NULL "
             "ORDER BY e.seq", (tenant_id, tenant_id, card_id))
         ended = cur.fetchall()
         # every harm correction on the card with no confession whose honest
@@ -369,7 +371,7 @@ def correction_holds(conn, *, tenant_id: str,
               else _hold(correction, notice, "correction_unreadable", 0)
               for correction, n, notice in named]
     since = [(notice, correction) for notice, correction, seq in ended
-             if seq > reopened]
+             if seq > reopened and correction is not None]
     if not since and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
     for notice, correction, _seq in ended:

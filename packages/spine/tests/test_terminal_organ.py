@@ -677,14 +677,14 @@ class TheTerminalHolds(unittest.TestCase):
             return member, cur.fetchone()[0]
 
     def _confession(self, conn, tenant, card, state="notice_resolved",
-                    reach="gateway_accepted", expiry="2 days"):
+                    reach="gateway_accepted", expiry="2 days", tied=True):
         """One confession on slot 0, tied to a sealed correction's id, at
         `state`, bound to ONE harmed resident's sealed set whose one row is
         at `reach` (`None`: no row; `"unreadable"`: an approval that binds
         no snapshot at all) — and, when `state` is its honest end, the
         named human's `notice.resolved` staged now. Returns the
         correction's id."""
-        correction = str(uuid.uuid4())
+        correction = str(uuid.uuid4()) if tied else None
         member, artifact = None, "{}"
         if reach != "unreadable":
             member, snapshot = self._harmed(conn, tenant, card)
@@ -1228,6 +1228,30 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual(self._holds(conn, tenant, card),
                          [(None, "correction_unreadable", 0),
                           (sealed, "correction_unreadable", 0)])
+
+    def test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return(self):
+        """§11.1 E-d: a harm_correction notice with no tie to a sealed
+        correction (composed straight through C1b — `confession_reach`'s own
+        named NULL shape) whose harmed resident is unreached, the last inch
+        open. The guard reads the harmed set off the confession's approval,
+        not off the tie, so its promise is not tie-bound: the return HOLDS
+        on it, beside this stretch's own confession served and reached."""
+        tenant = "00000000-0000-4000-8000-0000000000fd"
+        conn = self._campus(tenant, "terminal-return-untied")
+        card, _ = self._reopened(conn, tenant)
+        self._confession(conn, tenant, card, reach="failed", tied=False)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, sweep
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over an untied confession's "
+                         "unreached harmed resident")
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(None, "last_inch_open", 1)])
 
 
 if __name__ == "__main__":
