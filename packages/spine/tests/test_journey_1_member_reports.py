@@ -1,0 +1,551 @@
+"""M-4 · ESSENTIAL JOURNEY 1 — A MEMBER REPORTS A PROBLEM, walked as one story.
+
+**THE UNIT (M-4, journey rehearsal 1 of 5).** Essential journey 1 from the
+member's side: someone says something is wrong, by web or by text, and is
+told it was received; a frightened person is sent to 911 first and the card
+is HELD until a named human confirms the handoff; a report the machine cannot
+place waits for a person instead of a guess; a member who lost her page can
+only report again, and loses nothing when she does. ONE fictional evening on
+the living loop's campus (Loop Hall), ONE method, and the whole of it ends in
+the route's export verified by the published verifier IN ITS OWN PROCESS
+with the CA and the head pinned — and refused there once her report is
+re-attributed to someone else.
+
+**ONE METHOD, ON PURPOSE** (the full-loop rehearsal's reason): every beat is
+campus-wide, so a leg split into its own test would be walked by another
+test's beat, and the stranger's export at the end must carry every leg.
+
+**WHICH SIDE OF THE LINE EACH ACT IS ON** (the living loop's rule, kept):
+after the fixture this file calls no organ. Every member act and every human
+act is an HTTP route; every machine act is `worker.beat`; everything else is
+a read (a row, the route table) or a refusal probe that writes nothing.
+
+| leg | act | who |
+|---|---|---|
+| ① receipt, web | `POST /api/reports` | the MEMBER |
+| ② receipt, SMS | `POST /webhooks/sms/inbound` | a member and a visitor |
+| ③ distress, Spanish | `POST /webhooks/sms/inbound` | the MEMBER |
+| ④ interrupted | `POST /api/reports`, again | the MEMBER |
+| — | **BEAT 1** understands, routes, drafts | the WORKER |
+| ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
+| ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
+| ⑦ appeals | reads, and one refused TRUNCATE | — |
+| ⑧ the stranger | **BEAT 5** · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
+
+**REFUSAL-FIRST, LEG BY LEG** (the property, then the refusal that proves
+it): ① a receipt that names this report — and a client-asserted tier refused
+with a fixed sentence that echoes nothing; ② a receipt by SMS carrying the
+standing 911 line — and the same text to a stranger's number, so the reply
+is no directory; a malformed message refused flat; ③ the tripwire in Spanish
+leads the reply with 911 and puts the card first on the desk's queue; ④ a
+second report is a second card and the first is untouched — and there is no
+door back, for her or for anyone holding the id; after BEAT 1 the open queue
+shows the desk every card and names no reporter — and the ledger, whose
+entries do, refuses a stranger; ⑤ an ambiguous card is not
+routed on a guess — and only a witnessed seat may ratify it, after which the
+worker carries it on; ⑥ the deflection seal only for a card that has one,
+once — the handoff only after the render, only by a session — and no
+terminal while the hold is live; ⑦ nothing produced an appeal, and the table
+refuses its own removal; ⑧ GREEN with the head pinned — and RED on a
+re-attributed report.
+
+**LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
+stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
+  * **J-1.outsider** (ruling 117): nothing performs the statespec's
+    `reopen_verdict_error` or tells a reporter anything; ⑥'s card, closed
+    not-campus, has no reporter-facing path back.
+  * **J-1.appeals**: no producer — no route, no organ, no member door. ⑦
+    witnesses only the empty container that cannot be removed.
+  * **J-1.distress, the missing half**: the SMS deflection seal (③'s card
+    keeps `engaged`, and the only seal door is the web surface's), the retry
+    ladder, the ten lanes and SEC-5.
+  * **J-1.interrupted's cure** (G-A13-a): no member session and no status
+    door; ④ walks the one path there is.
+  * The breaker's elevation of the 911 line (§5.1a(iii)) and the manual
+    route door (`POST …/route`, only from `routing_exception`) are built and
+    witnessed elsewhere; no card of this evening reaches either.
+
+**WHAT THIS CANNOT DO.** The model is a stub — the living loop's
+`_confident`, and two answers derived from it — so every `ai_run` sealed here
+is a seal of a stub. Nothing is approved or sent: the member's journey ends
+at drafts no human has signed, and the fake wire carries nothing. The
+anchoring authority is the local test-TSA; doors 4506 and 4510 could not
+verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this file
+drives that same path. The export is the WHOLE tenant chain
+(`proof/export.py`): the stranger holding one member's card reads every card
+on the campus — which is why the route answers only a witnessed seat.
+"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import timedelta
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine import worker  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests import test_living_loop as living  # noqa: E402
+from packages.spine.tests.test_console_route_guard import (  # noqa: E402
+    _resolved)
+from packages.spine.tests.test_third_party_verifier import (  # noqa: E402
+    VERIFIER)
+from packages.spine.understand.health_store import (  # noqa: E402
+    DbProviderHealth)
+
+T1 = db_util.TENANT
+#: The living loop's campus, clock and seat (`test_living_loop.py`).
+HALL, ANNEX, DESK, NOW, SEAT = (living.HALL, living.ANNEX, living.DESK,
+                                living.NOW, living.SEAT)
+#: The evening's reporters: two residents who write, two who text, and a
+#: visitor whose number is on no roster. All fictional.
+OKAFOR = "okafor@example.edu"
+WREN = "wren@example.edu"
+TAM = living.EP[living.TAM]
+NADIA = living.EP[living.NADIA]
+VISITOR = "+15550159"
+WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
+
+
+def _ambiguous(step):
+    """The confident answer, except U3 cannot tell the hall from the
+    annex: a top-1/top-2 gap under §5.1's floor."""
+    answer = living._confident(step)
+    if step == "u3":
+        answer["candidates"] = [
+            {"entity_ref": HALL, "rank": 1, "score": 0.55},
+            {"entity_ref": ANNEX, "rank": 2, "score": 0.50}]
+    return answer
+
+
+def _off_campus(step):
+    """The confident answer, except U1 reads the smoke as across the
+    street: emergency-like, and not the campus's."""
+    answer = living._confident(step)
+    if step == "u1":
+        answer.update(campus_relevant=False, emergency_like=True)
+    return answer
+
+
+class JourneyOne(unittest.TestCase):
+    # Reused whole from the living loop: its sign-in, its local authority
+    # (a real RFC-3161 signer and the CA a stranger pins) and its skeptic
+    # (the route's export, verified by the CLI in another process).
+    _sign_in = living.LivingLoop._sign_in
+    _authority = living.LivingLoop._authority
+    _skeptic = living.LivingLoop._skeptic
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+
+        from packages.spine.api import app as api
+        cls.api = api
+        cls.client = TestClient(api.app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        # THE CAMPUS — lifted from `test_living_loop.py`'s setUpClass: its
+        # release, hall, annex and desk, and its four residents with their
+        # SMS numbers, so `living._confident` names places that exist.
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
+                "'2026-08-13','the living-loop campus')", (living.RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, living.RELEASE, ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"m4-j1"}'))
+            for node, kind, label in ((HALL, "space", "Loop Hall"),
+                                      (ANNEX, "space", "Loop Annex"),
+                                      (DESK, "duty_seat", "Loop Facilities")):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,%s,%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T1, living.RELEASE, ontology, node, kind, label))
+            cur.execute(
+                "INSERT INTO spine.graph_edges (tenant_id, release_id, "
+                "ontology_release, edge_type, src_node, dst_node, "
+                "epistemic_class, provenance, attrs) VALUES "
+                "(%s,%s,%s,'route_to',%s,%s,'asserted_fact',"
+                "'{\"source_document\":\"plan.pdf\"}',"
+                "'{\"issue_class\":\"utility.electric_power\"}')",
+                (T1, living.RELEASE, ontology, HALL, DESK))
+            for ref, endpoint in living.EP.items():
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                    "entity_ref, relation, valid_from, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+                    "'sis.housing',%s,%s)",
+                    (T1, ref, HALL, NOW - timedelta(days=30),
+                     NOW - timedelta(hours=1), NOW))
+                cur.execute(
+                    "INSERT INTO spine.member_contacts (tenant_id, "
+                    "member_ref, channel, endpoint, source, as_of, "
+                    "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+                    "%s,%s)",
+                    (T1, ref, endpoint, NOW - timedelta(hours=1), NOW))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    # ── the member's two doors, and the worker's clock ──────────────────
+    def _report(self, reporter, text):
+        r = self.client.post("/api/reports", json={"reporter_ref": reporter,
+                                                   "content_text": text})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        return r.json()
+
+    def _text(self, number, body):
+        r = self.client.post("/webhooks/sms/inbound",
+                             json={"from_number": number, "body": body})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["disposition"], "admitted", r.text)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text FROM spine.reports WHERE "
+                        "tenant_id = %s AND source_channel = 'member_sms' "
+                        "AND reporter_ref = %s ORDER BY received_at DESC "
+                        "LIMIT 1", (T1, number))
+            return r.json(), cur.fetchone()[0]
+
+    def _beat(self, answers=None):
+        """ONE beat of the real worker: the stub model (when the story
+        has a card to understand), the fake wire, the local authority and
+        the campus window — the seams `worker.beat` takes as arguments."""
+        mind = answers and worker.Understanding(
+            call=lambda step, prompt, on_progress: answers(step),
+            prompts_for=living._scripted_prompt,
+            model_for=lambda step: ("stub-model", "v0"),
+            taxonomy_release="issue-taxonomy/v0", window_at=WINDOW,
+            health=DbProviderHealth(
+                lambda: psycopg.connect(db_util.DSN, autocommit=True)))
+        out = worker.beat(self.conn, tenant_id=T1,
+                          adapter=living.FakeWire(), understanding=mind,
+                          sign=self.sign, window_at=WINDOW, now=NOW)
+        self.assertEqual(out["errors"], {}, out)
+        return out
+
+    def _card(self, card_id):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base, overlay FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card_id))
+            return cur.fetchone()
+
+    def _staged(self, card_id, literal):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s AND literal = %s",
+                        (T1, card_id, literal))
+            return cur.fetchone()[0]
+
+    def _reports(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.reports WHERE "
+                        "tenant_id = %s", (T1,))
+            return cur.fetchone()[0]
+
+    # ── THE EVENING ─────────────────────────────────────────────────────
+    # ponytail: one method, so the first red leg hides every leg after it;
+    # split per leg-group, each on its own tenant with its own final export,
+    # if a red ever needs the later legs measured in the same run.
+    def test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG(self):
+        self.sign, _, ca_path = self._authority()
+
+        # ── ① THE WEB RECEIPT. The route is the channel and the tier is
+        # what the server witnessed: a body claiming either is refused, in
+        # one fixed sentence that carries nothing the member sent.
+        forged = self.client.post(
+            "/api/reports", json={"reporter_ref": OKAFOR,
+                                  "content_text": "the lounge is dark",
+                                  "verification_tier": "operator"})
+        self.assertEqual((forged.status_code, forged.json()),
+                         (422, {"detail": "Invalid report input."}))
+        self.assertEqual(self._reports(), 0, "a refused report was written")
+        receipt = self._report(OKAFOR, "The Loop Hall lounge lights are out "
+                                       "and every outlet is dead.")
+        first = receipt["card_id"]
+        self.assertFalse(receipt["emergency_redirect"])
+        self.assertEqual(self._card(first), ("received", "none"))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, source_channel, "
+                        "verification_tier FROM spine.reports WHERE "
+                        "tenant_id = %s AND report_id = %s",
+                        (T1, receipt["report_id"]))
+            self.assertEqual(cur.fetchone(),
+                             (first, "member_web", "unverified"),
+                             "the receipt names a report the record does "
+                             "not hold, or one it holds under a false tier")
+
+        # ── ② THE SMS RECEIPT. The reply IS the receipt, and it carries the
+        # standing 911 line. A stranger's number gets the SAME words: a
+        # reply that varied would be a directory for anyone with a phone.
+        malformed = self.client.post(
+            "/webhooks/sms/inbound",
+            json={"from_number": TAM, "body": "the lounge is dark",
+                  "verification_tier": "operator"})
+        self.assertEqual((malformed.status_code, malformed.json()),
+                         (400, {"detail": "Invalid inbound message."}))
+        self.assertEqual(self._reports(), 1, "a refused message was written")
+        member, tam_card = self._text(TAM, "No power in the Loop Hall lounge "
+                                           "since nine tonight.")
+        stranger, visitor_card = self._text(
+            VISITOR, "Visiting a friend at Loop Hall and the lounge is dark.")
+        self.assertEqual(member["reply"], "Your report was received. "
+                         + self.api.SMS_SAFETY_LINE)
+        self.assertEqual(stranger, member,
+                         "the reply told a stranger's number apart from a "
+                         "resident's — the receipt is a directory oracle")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT provenance->>'chain', "
+                        "provenance->'endpoint_matched', verification_tier "
+                        "FROM spine.reports WHERE tenant_id = %s AND "
+                        "card_id = ANY(%s::uuid[]) ORDER BY received_at",
+                        (T1, [tam_card, visitor_card]))
+            self.assertEqual(cur.fetchall(),
+                             [("relay", True, "unverified"),
+                              ("relay", False, "unverified")],
+                             "the phone match became more than provenance")
+
+        # ── ③ DISTRESS, IN SPANISH, BY TEXT. The tripwire runs before any
+        # model: the reply's first words are the 911 redirect, the report
+        # is still received, and the desk meets this card first.
+        alarm, nadia_card = self._text(
+            NADIA, "Se fue la luz en Loop Hall y huele a humo en el pasillo.")
+        self.assertTrue(alarm["emergency_redirect"])
+        self.assertTrue(alarm["reply"].startswith(
+            self.api.SMS_EMERGENCY_REDIRECT), alarm["reply"])
+        self.assertEqual(self._card(nadia_card), ("received", "engaged"))
+
+        # ── ④ THE INTERRUPTED MEMBER. She lost the page before reading her
+        # receipt. There is no door back — not for her, and not for anyone
+        # else holding the id — so she can only report again, and that
+        # second report is a second card with the first untouched.
+        served = sorted(verb_path for verb_path, _, _ in _resolved()[0])
+        self.assertEqual([v for v in served if " /api/reports" in v],
+                         ["POST /api/reports", "POST /api/reports/"
+                          "{report_id}/deflection-rendered"],
+                         "a report can be read back by a route with no "
+                         "member session behind it")
+        again = self._report(OKAFOR, "Reporting again: the Loop Hall lounge "
+                                     "is still dark and I lost my receipt.")
+        self.assertNotEqual(again["card_id"], first)
+        self.assertNotEqual(again["report_id"], receipt["report_id"])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, content_text FROM "
+                        "spine.reports WHERE tenant_id = %s AND "
+                        "reporter_ref = %s ORDER BY received_at",
+                        (T1, OKAFOR))
+            self.assertEqual(
+                cur.fetchall(),
+                [(first, "The Loop Hall lounge lights are out and every "
+                         "outlet is dead."),
+                 (again["card_id"], "Reporting again: the Loop Hall lounge "
+                                    "is still dark and I lost my receipt.")],
+                "the second report merged into, replaced or lost the first")
+
+        # ── BEAT 1 — the worker understands all five, routes each to the
+        # hall's desk and drafts; it approves nothing.
+        evening = [first, tam_card, visitor_card, nadia_card, again["card_id"]]
+        b1 = self._beat(living._confident)
+        self.assertEqual((b1["understanding"]["understood"],
+                          b1["understanding"]["drafted"]), (5, 5), b1)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT card_id::text, state, owner_ref FROM "
+                        "spine.notices WHERE tenant_id = %s", (T1,))
+            self.assertEqual(sorted(cur.fetchall()),
+                             sorted((c, "draft", DESK) for c in evening),
+                             "a report reached no named owner, or the "
+                             "machine signed its own draft")
+        # The open queue is the shield's projection: the desk sees every
+        # card — the frightened one first — and no reporter's contact. The
+        # ledger, whose sealed entries do name the reporter, answers only a
+        # witnessed seat.
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get(
+            f"/api/console/cards/{first}/ledger").status_code, 401,
+            "the read that names the reporter answered a stranger")
+        queue = self.client.get("/api/console/queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        self.assertEqual(queue.json()["rows"][0]["card_id"], nadia_card,
+                         "the tripwire card is not what the desk meets first")
+        self.assertLessEqual(set(evening),
+                             {r["card_id"] for r in queue.json()["rows"]})
+        for contact in (OKAFOR, TAM, VISITOR, NADIA):
+            self.assertNotIn(contact, queue.text,
+                             "the open queue names a reporter")
+
+        # ── ⑤ AMBIGUITY. The machine cannot tell the hall from the annex,
+        # so it routes nothing and hands the card to a person; only a
+        # witnessed seat may ratify; the next beat carries it on.
+        wren = self._report(WREN, "The lights are out in Loop Hall and in the "
+                                  "Loop Annex next door.")["card_id"]
+        b2 = self._beat(_ambiguous)
+        self.assertEqual(b2["understanding"]["to_a_human"], 1, b2)
+        self.assertEqual(self._card(wren), ("triage_review", "none"))
+        self.assertEqual(self._staged(wren, "route.resolved"), 0,
+                         "an ambiguous card was routed on a guess")
+        claims = {"issue_class": "utility.electric_power", "entity_ref": HALL,
+                  "urgency": "elevated", "safety_adjacent": False,
+                  "reason": "the annex has its own feed; this is the hall"}
+        self.client.cookies.clear()
+        self.assertEqual(self.client.post(
+            f"/api/console/cards/{wren}/ratify", json=claims).status_code,
+            401, "an unwitnessed caller ratified a card")
+        self._sign_in()
+        self.assertEqual(self.client.post(
+            f"/api/console/cards/{wren}/ratify",
+            json={**claims, "actor_ref": "somebody-else"}).status_code, 422,
+            "a body named the human who ratified")
+        ratified = self.client.post(f"/api/console/cards/{wren}/ratify",
+                                    json=claims)
+        self.assertEqual(ratified.status_code, 200, ratified.text)
+        self.assertEqual(self._card(wren), ("triaged", "none"))
+        b3 = self._beat()
+        self.assertEqual(b3["ratified"], {"routed": 1, "drafted": 1,
+                                          "unclaimed": 0, "failures": []})
+        self.assertEqual(self._card(wren), ("active", "none"))
+
+        # ── ⑥ DISTRESS, IN ENGLISH, ON THE WEB — smoke across the street.
+        # The deflection is sealed only for a card that has one, and once;
+        # the handoff only after the render, and only by a session; and no
+        # terminal while the hold is live.
+        smoke = self._report(OKAFOR, "There is smoke pouring out of the "
+                                     "building across the street from Loop "
+                                     "Hall.")
+        fire = smoke["card_id"]
+        self.assertTrue(smoke["emergency_redirect"])
+        self.assertEqual(self._card(fire), ("received", "engaged"))
+        handoff = f"/api/console/cards/{fire}/handoff-confirmed"
+        why = {"reason": "called her back; she is on the line with 911"}
+        self.client.cookies.clear()
+        self.assertEqual(self.client.post(handoff, json=why).status_code, 401)
+        self._sign_in()
+        early = self.client.post(handoff, json=why)
+        self.assertEqual(early.status_code, 409,
+                         "a handoff was confirmed before the deflection was "
+                         "ever shown to her")
+        rendered = "/api/reports/{}/deflection-rendered"
+        self.assertEqual(self.client.post(
+            rendered.format(receipt["report_id"])).status_code, 409,
+            "a deflection was sealed for a card that never had one")
+        self.assertEqual(self._staged(first, "redirect.deflection_sealed"), 0)
+        self.assertEqual(self.client.post(
+            rendered.format(smoke["report_id"])).json(),
+            {"sealed": True, "already_sealed": False})
+        self.assertEqual(self.client.post(
+            rendered.format(smoke["report_id"])).json(),
+            {"sealed": True, "already_sealed": True})
+        self.assertEqual(self._staged(fire, "redirect.deflection_sealed"), 1)
+        self.assertEqual(self._card(fire), ("received", "contact_attempted"))
+        b4 = self._beat(_off_campus)
+        self.assertEqual(b4["understanding"]["to_a_human"], 1, b4)
+        self.assertEqual(self._card(fire),
+                         ("triage_review", "contact_attempted"))
+        dispose = f"/api/console/cards/{fire}/not-campus"
+        verdict = {"reason": "the smoke is the city's building, not ours"}
+        held = self.client.post(dispose, json=verdict)
+        self.assertEqual(held.status_code, 409, held.text)
+        self.assertIn("emergency overlay is still live", held.json()["detail"])
+        self.assertEqual(self._card(fire),
+                         ("triage_review", "contact_attempted"),
+                         "the card closed over a live emergency hold")
+        released = self.client.post(handoff, json=why)
+        self.assertEqual(released.status_code, 200, released.text)
+        self.assertEqual(released.json()["by"], SEAT)
+        closed = self.client.post(dispose, json=verdict)
+        self.assertEqual(closed.status_code, 200, closed.text)
+        self.assertEqual(self._card(fire),
+                         ("closed_not_campus", "handoff_confirmed"))
+
+        # ── ⑦ APPEALS. A verdict went against her report, and nothing
+        # produced an appeal: no route offers one and the table is empty.
+        # The container is real — it refuses its own removal (0112).
+        self.assertEqual([v for v in served if "appeal" in v], [])
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.appeals WHERE "
+                        "tenant_id = %s", (T1,))
+            self.assertEqual(cur.fetchone()[0], 0)
+            with self.assertRaises(psycopg.errors.RaiseException) as kept:
+                cur.execute("TRUNCATE spine.appeals")
+        self.assertIn("none can remove it", str(kept.exception))
+
+        # ── ⑧ THE STRANGER. One beat folds and anchors the evening; the
+        # route's export of her first card is verified by the published CLI
+        # in its own process, the CA and the head pinned.
+        self._beat()
+        events = self._skeptic(first, ca_path)
+        by_card = {}
+        for e in events:
+            by_card.setdefault(e["card_id"], []).append(
+                (e["literal"], e["actor_type"], e["actor_ref"]))
+        self.assertLessEqual(set(evening) | {wren, fire}, set(by_card),
+                             "a card of the evening is missing from the "
+                             "stranger's verified chain")
+        for card in evening + [wren, fire]:
+            self.assertEqual(by_card[card][0][0], "report.received", card)
+        self.assertEqual(by_card[first][0],
+                         ("report.received", "human", OKAFOR),
+                         "the verified chain does not say who reported")
+        for card, story in (
+                (wren, ["report.received", "claim.ratified",
+                        "route.resolved", "notice.drafted"]),
+                (fire, ["report.received", "redirect.deflection_sealed",
+                        "redirect.contact_attempted",
+                        "redirect.handoff_confirmed",
+                        "report.dispositioned"])):
+            rest = [lit for lit, _, _ in by_card[card]]
+            for literal in story:
+                self.assertIn(literal, rest, f"{card} is missing {literal!r} "
+                              f"after the acts before it ({by_card[card]})")
+                rest = rest[rest.index(literal) + 1:]
+        self.assertIn(("claim.ratified", "human", SEAT), by_card[wren])
+        self.assertIn(("redirect.handoff_confirmed", "human", SEAT),
+                      by_card[fire])
+
+        # …and the same stranger refuses her report re-attributed after the
+        # fact: one changed field, the same pins, another process.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                        "WHERE tenant_id = %s", (T1,))
+            head_seq, head_hash = cur.fetchone()
+        bundle = self.client.get(f"/api/console/cards/{first}/export").json()
+        [mine] = [e for e in bundle["events"] if e["card_id"] == first
+                  and e["literal"] == "report.received"]
+        mine["actor_ref"] = WREN
+        d = tempfile.mkdtemp(prefix="libration-journey-1-")
+        self.addCleanup(shutil.rmtree, d, True)
+        forged_path = os.path.join(d, "re-attributed.json")
+        with open(forged_path, "w", encoding="utf-8") as f:
+            json.dump(bundle, f)
+        refused = subprocess.run(
+            [sys.executable, VERIFIER, forged_path, "--ca", ca_path,
+             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(refused.returncode, 1,
+                         refused.stdout + refused.stderr)
+        self.assertTrue(refused.stdout.startswith("RED [canonical]"),
+                        refused.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
