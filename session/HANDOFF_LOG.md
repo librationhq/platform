@@ -1466,3 +1466,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-25 18:22 IST — landing M-4 journey 3: the recipient receiving protective guidance — one rehearsal module ending in an export a stranger verifies in a separate process; maker 4546; door 4551 SAFE on 24b20f02 (EDIT if a cure followed); the J-3 rows re-stated, no state move; ruling 89's one line — cut from main 7ce68558
 
 ## 2026-09-25 18:52 IST — landing M-4 journey 2: the operator accepting responsibility — one rehearsal module ending in an export a stranger verifies in a separate process; maker 4545; door 4552 REFUSED (B1–B3: the words wider than the assertions) then SAFE on 3ab46adb; the J-2 rows re-stated, no state move; ruling 89's one line — cut from main f714b7ff
+
+## 2026-09-25 22:53 IST — records part 8 of 2026-09-25: the day's record — the docket (a byte-prefix extension), the register, doctrine §8.8 (E* gains twenty-three tests), the two handoff notes, the seven investigation reports of the fan-out's second wave (G1, G2a, G2b, G3b, G4a, G6a, G6b; the fan-out whole); ruling 89's one line — cut from main 96a6c051
