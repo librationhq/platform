@@ -18,3 +18,4 @@
 | 4579 | door (recorder): the HEDGED witnesses run on Linux at CI's OpenSSL 3.0.x, docker ubuntu:24.04 + Python 3.12 — the run the ledger's hedge waits for — dispatched 02:50 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4580 | maker: five stale docstrings and documents say what the bytes do (the co-founder account's B9, B11, B12, B15, C7; docstrings and docs only) — dispatched 02:50 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4577 | door: the G-J4-d carry and journey 4's docstring commit (claude/worker-db-restart-4572 @ 88bd6885) — dispatched 02:50 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4581 | maker: the RLS probe gates on column privileges and names its ceilings (door 4563 A7, A8, A10) — dispatched 02:54 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
