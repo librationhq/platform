@@ -22533,3 +22533,5 @@ pre-edit sha.
 **Runs: subject 7 → 8 OK; shard 1 of 6, 282 → 283 OK.** The door notes the **282
 "before" is entailed rather than re-run**, and says so rather than implying it
 measured both ends.
+
+> **⟢ 2026-09-25 · THE TAIL ROLE IS RETIRED (the founder's ruling 106 of 2026-09-25; `exchange/RULINGS_2026-09-25.md`).** This is the last state banner this file will carry. A hand that reads this file tail-first, as the sealed sentence in `CLAUDE.md` still says until his pointer act moves it, reads here and goes on: **the live state is `session/HANDOFF_LOG.md`** (append-only, newest at the bottom; `START_HERE.md` step 1 prints the newest entry whole); **the raw stream of the day is `exchange/DOCKET-<date>.md`**; **the open goals are the red rows of `exchange/CAPABILITY_LEDGER.md`** (unit M-2 of `exchange/THE_MEASURING_SYSTEM-2026-09-25.md`, landing the same day as this banner or the next), kept honest by a test in the oracle's shards — not the `## Now` head above, which stays as history. The resume notes outside the repository are retired by the same ruling. Nothing below this banner is state.

@@ -1,6 +1,8 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory and scratchpad paths) are written as `~` / `<user>` in this copy — a person-data class by shape (records door 4537, B4); nothing else differs from what the agent wrote.*
+
 # M-3 (the architecture map) — BYPASS DOOR 4532
 
-*Written 2026-09-25 02:35 IST (2026-09-24 21:05 UTC), times read from `date`. Door 4532, Claude Opus 5.5. I built none of this unit. I spawned no agents. The unit is `claude/m3-archmap-4529` at `eb58d6f3d36d7e874126ce678da9481ce698c8a0`. Its base is `origin/main` = `2a52b6a9`. My worktree is `/Users/deepankerseth/Work/.libration-platform-worktrees/bypass-4532`, detached at `eb58d6f3`. Every sabotage was restored. After the last one, `git status --short` printed nothing and `--check` was byte-equal.*
+*Written 2026-09-25 02:35 IST (2026-09-24 21:05 UTC), times read from `date`. Door 4532, Claude Opus 5.5. I built none of this unit. I spawned no agents. The unit is `claude/m3-archmap-4529` at `eb58d6f3d36d7e874126ce678da9481ce698c8a0`. Its base is `origin/main` = `2a52b6a9`. My worktree is `~/Work/.libration-platform-worktrees/bypass-4532`, detached at `eb58d6f3`. Every sabotage was restored. After the last one, `git status --short` printed nothing and `--check` was byte-equal.*
 
 **My one question (ruling 64):** do any of the checks this tree's oracle runs get weaker, get skipped, or gain a bypass because of this unit?
 
@@ -415,3 +417,5 @@ A `git grep` over product code outside `tests/` found no not-seen shape today. T
 - **Worktree:** left detached at `042718c9`, clean.
 
 NO
+
+*Note appended 2026-09-25 08:27 IST by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine's home-directory path on 1 line(s); every copy landed by the seventh records landing and after it writes the path as `~`. The lines above are not rewritten (append-only).*
