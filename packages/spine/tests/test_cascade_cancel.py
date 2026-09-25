@@ -280,22 +280,6 @@ class CascadeCancel(unittest.TestCase):
 
     # ── HALF TWO: the DLR learns which channel it is answering about ──
 
-    def test_an_MX_ACCEPT_moves_the_email_row_UP_ONE_RUNG_NEVER_TWO(self):
-        """§5.6a's email row: the recipient's MX answering SMTP 250 is
-        `gateway_accepted` — *"the honest ceiling is 'accepted by their
-        mail server'"* — and there is no higher rung email may ever
-        reach. `record_dlr` had NO channel predicate, so this same event
-        wrote `carrier_delivered`: a carrier hand-off fact on a channel
-        with no carrier, one rung above the ceiling canon states in the
-        table's own last column."""
-        notice, ref, receipt = self._email_leg("mx", "dispatched")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
-        self.assertEqual(
-            self._state(notice, ref, "email"), "gateway_accepted",
-            "an email row moved somewhere other than §5.6a's own rung for "
-            "an MX accept")
-
     def test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed(self):
         """The ESP took it and the mailbox refused it — the message never
         reached a mail server that would keep it. `dispatched → failed`,
@@ -456,66 +440,6 @@ class CascadeCancel(unittest.TestCase):
         self.assertEqual(self._state(notice, ref, "sms"), "gateway_accepted",
                          "the unruled complaint moved the row anyway")
 
-    def test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN(self):
-        """**LENS A's F1: THE TAIL CLAUSE TOLD A DUPLICATE ITS FACT WAS
-        LOST.** A retried Bounce reads a row already `failed` — the same
-        fact told twice, exactly like the retried Delivery its twin
-        witness covers. But `_DLR_MOVE` carried no
-        ("email","failed","failed") key, so the duplicate fell through to
-        the LOUD refusal and the webhook logged that this bounce is NOT
-        on the record — about a bounce that IS on the record, by this
-        function's own hand. That line is the only place an operator
-        learns a provider is answering about sends we do not have, and
-        every real SNS retry would have filled it with noise.
-
-        So the log silence is asserted, not just the state: a witness
-        that only checked the row would pass while the operator's one
-        signal drowned."""
-        notice, ref, receipt = self._email_leg("dupbnc", "dispatched",
-                                               endpoint="dup@example.edu")
-        self.assertEqual(self._hook(receipt, "Bounce").status_code, 200)
-        self.assertEqual(self._state(notice, ref, "email"), "failed")
-        seals = self._state_seals()
-        with self.assertNoLogs("packages.spine.api.app", level="WARNING"):
-            self.assertEqual(self._hook(receipt, "Bounce").status_code, 200,
-                             "a duplicate bounce answered outside the "
-                             "anti-oracle 200")
-        self.assertEqual(self._state_seals(), seals,
-                         "the duplicate bounce grew the chain")
-        self.assertEqual(self._state(notice, ref, "email"), "failed")
-
-    def test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL(self):
-        """**AN UNAUTHENTICATED PORT MUST NOT BE AN UNBOUNDED
-        CHAIN-APPEND PRIMITIVE** — `_sms_consent`'s lesson (`opted_out IS
-        DISTINCT FROM`) and the notice page's first-counted-fetch-only
-        seal, both in `api/app.py`, are the same law. ESPs retry; a
-        same-state move is LAWFUL in the schema (`OLD.state = NEW.state`
-        returns NEW), so without a guard every retry would rewrite the
-        row and seal another `delivery.state_changed` forever."""
-        notice, ref, receipt = self._email_leg("idem", "dispatched")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
-        after_first = self._state_seals()
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT updated_at FROM spine.delivery_projections "
-                        "WHERE notice_id = %s AND channel = 'email'",
-                        (notice,))
-            stamp = cur.fetchone()[0]
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
-        self.assertEqual(self._state(notice, ref, "email"),
-                         "gateway_accepted")
-        self.assertEqual(self._state_seals(), after_first,
-                         "a retried delivery event sealed a second state "
-                         "change — the record churns on the provider's "
-                         "retry schedule")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT updated_at FROM spine.delivery_projections "
-                        "WHERE notice_id = %s AND channel = 'email'",
-                        (notice,))
-            self.assertEqual(cur.fetchone()[0], stamp,
-                             "the retry rewrote the row's clock")
-
     def test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA(self):
         """`carrier_delivered → failed` is not in the edge list and this
         slice does not add it: a late contradiction after a carrier said
@@ -544,43 +468,12 @@ class CascadeCancel(unittest.TestCase):
         self.assertEqual(self._state(notice, ref, "sms"),
                          "carrier_delivered")
 
-    def test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling(self):
-        """**THE CANCEL IS KEYED ON THE RUNG REACHED, NOT THE WORD
-        RECEIVED — and this is the measurement behind that choice.** The
-        sibling law (`send.py`) fires on *"the primary is CONFIRMED
-        delivered"*. An MX 250 is not that: canon calls it *"accepted by
-        their mail server"* and gives email no rung above it precisely
-        because the mailbox can still bounce afterwards — which is why
-        `gateway_accepted → failed` exists at all. Cancelling a queued SMS
-        on that evidence trades a DUPLICATE (canon: tolerated) for a
-        possible DROP (canon: *"this machine does not take that trade for
-        anyone"*), backwards. So the SMS still goes."""
-        notice, ref, receipt = self._email_leg("sib", "dispatched",
-                                               sms_state="queued")
-        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
-                   status="delivered")
-        self.assertEqual(self._state(notice, ref, "email"),
-                         "gateway_accepted")
-        self.assertEqual(
-            self._state(notice, ref, "sms"), "queued",
-            "an ESP's MX accept cancelled the person's SMS — the notice "
-            "now rests on a mail server that may still bounce it")
-
     # ── THE ESP'S OWN DOOR: POST /webhooks/email/events ──
 
     def _hook(self, provider_ref, event, client=None):
         return (client or self.client).post(
             "/webhooks/email/events",
             json={"provider_ref": provider_ref, "event": event})
-
-    def test_the_WEBHOOK_carries_an_MX_accept_to_the_record(self):
-        notice, ref, receipt = self._email_leg("hook", "dispatched")
-        r = self._hook(receipt, "Delivery")
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self._state(notice, ref, "email"),
-                         "gateway_accepted",
-                         "the webhook accepted the event and recorded "
-                         "nothing")
 
     def test_the_WEBHOOK_IS_NOT_AN_ENUMERATION_ORACLE(self):
         """An event about a ref this record has never seen answers BYTE
@@ -749,11 +642,32 @@ class CascadeCancel(unittest.TestCase):
     def test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY(self):
         notice, ref, receipt = self._email_leg("hookcmp", "dispatched",
                                                endpoint="hook@example.edu")
+        # FOLDED HERE (the deletion batch after ruling 99's fan-out, G3b's
+        # dispositions §5): this first Delivery is the MX's 250 on a
+        # `dispatched` email row, through the ESP's own door, and it lands
+        # ONE rung up. σ G3b-063 (`_DLR_MOVE` sends it to
+        # `carrier_delivered`, an edge the schema refuses) breaks this very
+        # call, as it broke the tests it replaces:
+        #   test_cascade_cancel.CascadeCancel.test_an_MX_ACCEPT_moves_the_email_row_UP_ONE_RUNG_NEVER_TWO
+        #   test_cascade_cancel.CascadeCancel.test_the_WEBHOOK_carries_an_MX_accept_to_the_record
+        #   test_cascade_cancel.CascadeCancel.test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling
+        #   test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL (σ 063)
+        #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED (σ 063)
+        # ponytail: the queued SMS sibling surviving an MX accept and the
+        # retried row's unchanged clock met no σ alone and are not carried;
+        # a σ that breaks one alone, E* green, brings its witness back.
         self.assertEqual(self._hook(receipt, "Delivery").status_code, 200)
         seals = self._state_seals()
         for _ in range(3):
             self.assertEqual(self._hook(receipt, "Delivery").status_code,
                              200)
+        # FOLDED HERE (the same batch): a same-state retry takes the
+        # identity return and seals nothing. σ G3b-065 (the `to == state`
+        # return removed) reddens the line below, as it reddened:
+        #   test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL (σ 065)
+        #   test_cascade_cancel.CascadeCancel.test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN
+        # ponytail: the duplicate bounce's log silence met no σ and is not
+        # carried; a σ that logs on the identity return, E* green, brings it back.
         self.assertEqual(self._state_seals(), seals,
                          "the ESP's retries grew the chain")
         # ...and the complaint now RIDES THIS DOOR (founder ruling 7).
