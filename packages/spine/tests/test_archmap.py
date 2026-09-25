@@ -139,12 +139,12 @@ class ArchitectureMapTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.am = _archmap()
-        # ponytail: §3 is the explorer's, imported from the repository and
-        # never from ROOT, so a planted tree prints the same lines — run it
-        # once per module (0.5 s a run), not once per generation.
-        lines = cls.am.state_model()
-        cls.am.state_model = lambda: lines
         cls.text = cls.am.generate()
+        # ponytail: §3 is the explorer's, imported from the repository and
+        # never from ROOT, so a planted tree prints the same lines: the
+        # planted generators reuse them (0.5 s a run). The teeth's own
+        # generator is never patched (F3c; doors 4535 A2, 4536 B1).
+        cls._sm_lines = cls.am.state_model()
 
     def _planted(self, files: dict):
         """A fresh generator pointed at a planted tree under `tempfile`."""
@@ -155,7 +155,7 @@ class ArchitectureMapTest(unittest.TestCase):
             (root / rel).write_text(text, encoding="utf-8")
         am = _archmap()
         am.ROOT = root
-        am.state_model = self.am.state_model
+        am.state_model = lambda: self._sm_lines
         return am, root
 
     def test_the_committed_map_is_the_tree(self):
@@ -404,7 +404,7 @@ class ArchitectureMapTest(unittest.TestCase):
                                   + (31, 32, 35, 37, 41, 46, 48, 49, 53, 54,
                                      57, 58, 61, 62, 67, 69, 72, 73)]
                          + [f"- `packages/spine/api/zz2.py:{n}`"
-                            for n in (4, 5, 8, 11)])
+                            for n in (4, 5, 8, 10, 11)])
 
     def test_an_openssl_run_through_a_name_is_seen(self):
         """F9: an argument list headed by a name the module binds to an

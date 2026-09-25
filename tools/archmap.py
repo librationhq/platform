@@ -220,15 +220,29 @@ def _literal(node) -> str | None:
         node.value, str) else None
 
 
+def _binds(n) -> list[str]:
+    """The names node `n` binds: an assignment's (or `for`/`with`/walrus)
+    target, an import, a `def` or `class`, an `except … as`."""
+    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+        return [n.id]
+    if isinstance(n, (ast.Import, ast.ImportFrom)):
+        return [(a.asname or a.name).split(".")[0] for a in n.names]
+    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [n.name]
+    return [n.name] if isinstance(n, ast.ExceptHandler) and n.name else []
+
+
 def routes(trees: dict, unread: list) -> list[str]:
     rows, mounts = [], []
     for rel in trees:
-        tree, prefix, blind, built = trees[rel], {}, set(), set()
+        tree, prefix, blind, built, apps = trees[rel], {}, set(), set(), set()
+        blind_all = False  # a `.prefix` set through a name that is no router here
         for n in tree.body:  # NAME[: T] = APIRouter(prefix="…") / FastAPI(…)
             v = getattr(n, "value", None)
-            if (isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(v, ast.Call)
-                    and (getattr(v.func, "id", None) or getattr(v.func, "attr", ""))
-                    in ("APIRouter", "FastAPI")):
+            callee = isinstance(v, ast.Call) and (
+                getattr(v.func, "id", None) or getattr(v.func, "attr", ""))
+            if (isinstance(n, (ast.Assign, ast.AnnAssign))
+                    and callee in ("APIRouter", "FastAPI")):
                 kw = {k.arg: k.value for k in v.keywords}
                 # a name's FIRST construction; any later binding is listed below
                 targets = [t for t in (n.targets if isinstance(n, ast.Assign)
@@ -236,25 +250,45 @@ def routes(trees: dict, unread: list) -> list[str]:
                            if getattr(t, "id", "") not in prefix]
                 names = [getattr(t, "id", "") for t in targets]
                 built.update(id(t) for t in targets)
-                if "prefix" in kw and _literal(kw["prefix"]) is None:
+                if None in kw:  # `**` keywords may carry any prefix
+                    unread.append((rel, n.lineno, "a router built with `**` "
+                                                  "keywords"))
+                    blind.update(names)
+                elif "prefix" in kw and _literal(kw["prefix"]) is None:
                     unread.append((rel, n.lineno, "a router's `prefix=` that is "
                                                   "not a literal"))
                     blind.update(names)
                 for name in names:
                     prefix[name] = _literal(kw.get("prefix")) or ""
+                    if callee == "FastAPI":
+                        apps.add(name)
+        decorators = {id(d) for n in ast.walk(tree) if isinstance(
+            n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            for d in n.decorator_list}
         for n in ast.walk(tree):  # a router changed after its construction
-            if (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
-                    and n.id in prefix and id(n) not in built):
-                unread.append((rel, n.lineno, "a router's name bound again "
-                                              "after its construction"))
-                blind.add(n.id)
-            elif (isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
-                  and n.attr == "prefix"):
+            for name in [] if id(n) in built else _binds(n):
+                if name in prefix:
+                    unread.append((rel, n.lineno, "a router's name bound again "
+                                                  "after its construction"))
+                    blind.add(name)
+            if (isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)
+                    and n.attr == "prefix"):
                 unread.append((rel, n.lineno, "a `prefix` set after construction"))
                 base = n.value
                 while isinstance(base, ast.Attribute):
                     base = base.value
-                blind.add(getattr(base, "id", ""))
+                if getattr(base, "id", None) in prefix:
+                    blind.add(base.id)
+                else:  # an alias, a subscript, a parameter: any router may be it
+                    blind_all = True
+            elif (isinstance(n, ast.Call) and id(n) not in decorators
+                  and isinstance(n.func, ast.Attribute)):
+                if (n.func.attr == "include_router"
+                        and getattr(n.func.value, "id", None) not in apps):
+                    blind.update(getattr(a, "id", "") for a in n.args[:1])
+                elif n.func.attr == "mount":
+                    blind.update(getattr(a, "id", "") for a in n.args[1:2]
+                                 + [k.value for k in n.keywords if k.arg == "app"])
 
         decos: set = set()  # decorator Calls: judged as decorators, once
 
@@ -269,6 +303,11 @@ def routes(trees: dict, unread: list) -> list[str]:
                           and c.func.value.id in prefix):
                         unread.append((rel, c.lineno, "a route verb called on a "
                                                       "router outside a decorator"))
+                    elif (attr == "include_router"
+                          and getattr(c.func.value, "id", None) not in apps):
+                        unread.append((rel, c.lineno, "an `include_router` on a "
+                                       "receiver that is not a module-level "
+                                       "`FastAPI(…)`"))
                     elif attr == "include_router" and any(
                             k.arg == "prefix" for k in c.keywords):
                         unread.append((rel, c.lineno, "an `include_router` with a "
@@ -281,6 +320,10 @@ def routes(trees: dict, unread: list) -> list[str]:
                         else:
                             mounts.append(f"- `{at}` — `{rel.removeprefix(SPINE + '/')}`"
                                           + (f" (inside `{inside}`)" if inside else ""))
+                        if any(getattr(a, "id", None) in prefix for a in c.args[1:2]
+                               + [k.value for k in c.keywords if k.arg == "app"]):
+                            unread.append((rel, c.lineno, "a router or app of this "
+                                                          "module mounted as a sub-app"))
                 if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     decos.update(id(d) for d in c.decorator_list)
                     for d in c.decorator_list:
@@ -307,7 +350,7 @@ def routes(trees: dict, unread: list) -> list[str]:
                         if path is None:
                             unread.append((rel, d.lineno, "a route path that is "
                                                           "not a literal"))
-                        elif recv in blind and recv not in params:
+                        elif blind_all or (recv in blind and recv not in params):
                             unread.append((rel, d.lineno, "a route on a router whose "
                                                           "prefix could not be read"))
                         elif not (params.get(recv) or (recv in prefix
@@ -320,10 +363,17 @@ def routes(trees: dict, unread: list) -> list[str]:
                                 f" (inside `{inside}`)" if inside else "")
                             rows.append((("" if recv in params else prefix[recv])
                                          + path, verb.upper(), where, c.name))
-                    a = c.args
+                    # a `FastAPI` parameter is an app only if nothing in its
+                    # function (nested functions included) re-binds it and it
+                    # is no module router's name (doors 4535 A5, 4536 A5); a
+                    # local re-binding of a module router's name is listed by
+                    # the walk above
+                    a, here = c.args, {x for m in ast.walk(c) if m is not c
+                                       for x in _binds(m)}
                     visit(c, c.name, {**params, **{
-                        p.arg: "FastAPI" in (getattr(p.annotation, "id", None),
-                                             getattr(p.annotation, "attr", None))
+                        p.arg: p.arg not in here and p.arg not in prefix
+                        and "FastAPI" in (getattr(p.annotation, "id", None),
+                                          getattr(p.annotation, "attr", None))
                         for p in a.posonlyargs + a.args + a.kwonlyargs
                         + [x for x in (a.vararg, a.kwarg) if x]}})
                 else:
@@ -434,6 +484,15 @@ def seams(trees: dict) -> list[str]:
 
 
 # ── 7 · the proof store's chain ──────────────────────────────────────────────
+def _openssl(expr) -> bool:
+    """An expression names openssl when it holds a string literal and every
+    one is `"openssl"` or a path ending `/openssl`."""
+    words = [c.value for c in ast.walk(expr)
+             if isinstance(c, ast.Constant) and isinstance(c.value, str)]
+    return bool(words) and all(w == "openssl" or w.endswith("/openssl")
+                               for w in words)
+
+
 def chain(trees: dict) -> list[str]:
     rows = []
     for rel in (r for r in trees if r.startswith((f"{SPINE}/store/", f"{SPINE}/proof/"))):
@@ -443,12 +502,11 @@ def chain(trees: dict) -> list[str]:
                                   ast.AsyncFunctionDef)) and _doc(n) is not None}
         hashes, ssl, tables = set(), set(), set()
         # an openssl run: an argument list headed by the literal "openssl", or
-        # by a name this module binds at its top level to an expression in
-        # which that literal appears (`proof/tsa.py`'s `OPENSSL`; door 4531 A1)
+        # by a name this module binds at its top level to an expression whose
+        # every string literal is an openssl literal (`proof/tsa.py`'s
+        # `OPENSSL`; doors 4531 A1, 4535 A9)
         via = {t.id for n in tree.body if isinstance(n, (ast.Assign, ast.AnnAssign))
-               and n.value is not None and any(
-                   isinstance(c, ast.Constant) and c.value == "openssl"
-                   for c in ast.walk(n.value))
+               and n.value is not None and _openssl(n.value)
                for t in (n.targets if isinstance(n, ast.Assign) else [n.target])
                if isinstance(t, ast.Name)}
         for n in ast.walk(tree):
@@ -472,11 +530,16 @@ def chain(trees: dict) -> list[str]:
     return [
         "## 7 · The proof store's chain — by names only", "",
         "*The modules under `packages/spine/store/` and `packages/spine/proof/`: "
-        "the `hashlib` constructors each calls, the `openssl` verbs it runs "
-        "(the first three words of each argument list whose first element is "
-        "the literal `\"openssl\"`, or a name the module binds at its top "
-        "level to an expression in which that literal appears), and the "
-        "`spine.*` tables its non-docstring strings (its SQL) name.*", "",
+        "the `hashlib` constructors each calls, the `openssl` verbs it runs, "
+        "and the `spine.*` tables its non-docstring strings (its SQL) name. An "
+        "openssl run is an argument list whose first element is the literal "
+        "`\"openssl\"`, or a name the module binds at its top level to an "
+        "expression that holds a string literal and whose every string "
+        "literal is `\"openssl\"` or a path ending `/openssl`; it is printed "
+        "as `openssl` and the next two words. NOT SEEN by that rule: a path "
+        "literal written in the list itself, a name imported from another "
+        "module or bound inside a function, and a first element built any "
+        "other way (a call, a lookup, an f-string).*", "",
         "| Module | hashlib | openssl | Tables its SQL names |",
         "|---|---|---|---|", *rows, "",
         f"**The verifier's layers** (`proof/verify.py`'s docstring, in its own "
@@ -515,18 +578,26 @@ def generate() -> str:
         "`db/migrations/`, and prints symbols, names and counts only.*", "",
         "*What sections 4 and 5 READ: a route as a decorator "
         "`@<name>.<verb>(\"<literal path>\")` with the verb one of "
-        + ", ".join(f"`{v}`" for v in _VERBS) + " on a receiver that is a "
-        "name bound once, at module level, to `APIRouter(…)` or `FastAPI(…)` "
-        "(its literal `prefix=` prepended) or a parameter annotated `FastAPI` "
-        "(an app: no prefix); a mount as `.mount(\"<literal path>\", …)`; an "
-        "organ as a bare top-level `organ(\"<literal name>\", …)` statement "
-        "of `beat()`. What `## Could not read`, at the end, LISTS by "
-        "file:line and kind, never its value: a `prefix=` or path that is not "
-        "a literal, an assignment to any `.prefix`, and a router's name bound "
-        "again after its construction — with every route on a router of that "
-        "module so changed; a verb decorator on any other receiver (a router "
-        "built by a factory, bound inside a function, imported or passed in) "
-        "or on a dotted one; the decorators "
+        + ", ".join(f"`{v}`" for v in _VERBS) + " on a receiver that is "
+        "either a name bound once, at module level, to `APIRouter(…)` or "
+        "`FastAPI(…)` and never bound again (its literal `prefix=` "
+        "prepended), or a parameter annotated `FastAPI` (an app: no prefix) "
+        "that its function does not re-bind, that no nested function "
+        "shadows, and that does not share a module-level router's name; a "
+        "mount as `.mount(\"<literal path>\", …)`; an organ as a bare "
+        "top-level `organ(\"<literal name>\", …)` statement of `beat()`. "
+        "What `## Could not read`, at the end, LISTS by file:line and kind, "
+        "never its value: a `prefix=` or path that is not a literal, and a "
+        "router built with `**` keywords; an assignment to any `.prefix`; a "
+        "router's name bound again after its construction, by an assignment, "
+        "an import, a `def` or `class`, or an `except … as`; an "
+        "`include_router` on a receiver that is not a module-level "
+        "`FastAPI(…)`; a router or app of the module mounted as a sub-app — "
+        "with every route on each router so changed, and every route of the "
+        "module when a `.prefix` is set through a name that is not one of its "
+        "routers (an alias, a subscript, a parameter); a verb decorator on "
+        "any other receiver (a router built by a factory, bound inside a "
+        "function, imported or passed in) or on a dotted one; the decorators "
         + ", ".join(f"`{d}`" for d in _UNREAD_DECORATORS)
         + ", and a decorator named as one of the calls, `mount` or "
         "`include_router`; the calls " + ", ".join(f"`{c}`" for c in _UNREAD_CALLS)
@@ -535,12 +606,15 @@ def generate() -> str:
         "literal; any other `organ()` call in `beat()`. So a router built by "
         "a factory or given a prefix after construction is NOT SEEN as a "
         "router: its routes are listed, never printed without the prefix. A "
-        "shape on neither list — an aliased verb, a `getattr`, a prefix given "
-        "by `setattr`, a router given its routes another way, and the routes "
-        "(in their own module) of a router whose `.prefix` another module "
-        "assigns — is NOT SEEN at all: absent from sections 4 and 5 and from "
-        "that list alike. `none` there means only that nothing on the second "
-        "list was found.*", ""]
+        "shape on neither list is NOT SEEN at all, absent from sections 4 and "
+        "5 and from that list alike: an aliased verb; a `getattr`; a prefix "
+        "given by `setattr`; a router given its routes another way; a "
+        "router's name re-bound by a `match` capture; and the routes, in "
+        "their own module, of a router whose `.prefix` another module "
+        "assigns, that another module includes into a router, or that "
+        "another module mounts. `none` there means only that nothing on the "
+        "second list was found. Section 7 counts an openssl run by the rule, "
+        "and the edges, its own paragraph states.*", ""]
     unread: list = []
     parts = [head, modules(trees), migrations(), state_model(),
              routes(trees, unread), organs(trees, unread), seams(trees),
