@@ -154,3 +154,6 @@
 - 4548 · a679f269c2d7ab56d · Maker 4548: M-4 journey rehearsal 5 (verifier establishes)
 - 4549 · a1fa7d721b5b792a1 · Door 4549: M-4 journey 5 review
 - 4550 · a52ad9469be986512 · Door 4550: M-4 journey 1 review
+- 4545 · aa20ad4dbb4b94347 · Maker 4545: M-4 journey 2 (operator accepts)
+- 4546 · a92fb4c924175c6e8 · Maker 4546: M-4 journey 3 (recipient guided)
+- 4547 · ad2ae9f67d51d87cc · Maker 4547: M-4 journey 4 (maintainer recovers)
