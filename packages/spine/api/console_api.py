@@ -18,8 +18,12 @@ ruled 2026-08-13).** The house sentence is `app.py::_witnessed_tier`'s
 already rotted onto an unrelated docstring): §6 puts SSO in Phase 2, so
 there is no session layer to authenticate against and the tier reads
 `unverified` for the same reason. That posture still governs
-`/send-posture`, the card ledger and the card notices — aggregates, chain
-entries and operational facts.
+`/send-posture` and the card notices — aggregates and operational facts.
+(~~"`/send-posture`, the card ledger and the card notices — aggregates, chain
+entries and operational facts"~~ — RETIRED 2026-09-26, old words kept: the
+card ledger left the open posture with the reporter-shield ruling of
+2026-08-27, and its route is behind `require_operator`; the gated reads are
+counted below.)
 
 **IT NO LONGER GOVERNS THE EXPORT.** The export was never aggregate-only:
 it serves the sealed chain's payloads verbatim, and payloads there DO
