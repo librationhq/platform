@@ -685,3 +685,105 @@ Each count was true at an earlier cut: two rounds at 32eb2789, and two lines at 
 - No `cd` in any chain this round.
 
 REFUSED
+
+## Round 6: re-check of 5b492752 (#253)
+
+### X0. What was run
+
+Round six by door 4562 (Opus 5.5, xhigh), which made nothing in this landing and spawned no agents. After `git fetch origin` at 2026-09-25T18:50:34Z, the tip was `origin/claude/land-records-8v6-2026-09-25` = `5b492752100008b5592f67bb38850041f5cb35be`, one commit, with parent and merge-base `96a6c05129f70a03cc4f224ec58ea096cd113305` = `origin/main` (unmoved). I worked in a throwaway detached worktree of that tip, and nothing was written into it.
+
+The sources were:
+- the evidence branch at `2d134ff2`;
+- the fifth cut `c84cd882`;
+- the hand's `cut-records-8v6.sh` and `copies-records-8v6.txt`.
+
+The diff has 18 paths: 5 `M` and 13 `A`, the new one being `exchange/digests/cost-ledger-2026-09-26.md`. It adds 9,079 lines and deletes 0. Against c84cd882:
+- 14 files are the same blob.
+- My report grows from 67,401 to 76,697 bytes (round five appended), and D26 from 6,249 to 8,320 bytes. Both are byte-prefix extensions.
+- The 2026-09-26 register is new (2,073 bytes, 6 lines).
+- The log line changed.
+
+Written 2026-09-25T18:55:16Z.
+
+### X1. The grounds at 5b492752
+
+| ground | state | evidence |
+|---|---|---|
+| B1–B8 | **CURED** (unchanged) | The account name, in any case, occurs 0 times in the 9,079 added lines, and so does its given-name part. The 11 new copies other than D26 and the new register are byte-equal to their sources at `2d134ff2` with the redaction applied, plus the header when the count is non-zero. G5 is the same blob as before. D26 is a byte-prefix of the evidence copy (8,320 of 8,856 bytes). The new register is byte-equal to the evidence copy (2,073 bytes) and has 0 occurrences. DOOR-4562 equals my file at the end of round five. Line 52 is unchanged. |
+| B9 | **CURED** | All three counts are computed. The message's "5 sections: its first round and 4 further rounds, counted by the script from its headings" comes from a regex over the report's `## Re-check of` / `## Round N:` headings, plus one; the tip holds 4 such headings. "9 dated lines" counts D26's lines that begin `- (`, and the tip holds 9. "3 rows" counts register rows that begin `| 4`, and the tip holds 3. The log line's "(new, with 9 dated lines)" comes from `grep -c "^- ("` in the shell. I re-ran the generator with its three live inputs pointed at the landed copies and 17 scanned. It printed "14 copies; 7 redacted; 15 occurrences", and its whole message equals the commit's. |
+
+### X2. The advisories at 5b492752
+
+| advisory | state |
+|---|---|
+| A1–A20 | As in round five; the bytes behind them are unchanged. |
+| A21 | CURED at D26:11, which points back to the 00:01 IST line with round four's B8. |
+| A22 | CURED. `exchange/digests/cost-ledger-2026-09-26.md` is a new file in this landing, so D26:6's and D26:8's references hold at this commit. D26:11 discloses that its header was rewritten before landing, while the file was not on main. The header now says what the file is, that it was opened at 00:07 IST (`dfb982cd`, 00:07:49 IST), and what the row practice is. A24 notes one clause of it. |
+
+### X3. The other checks
+
+- **Byte-prefix, driven by cmp:**
+
+```
+exchange/DOCKET-2026-09-25.md                        main=56799   tip=179589  appended=122790 cmp=0
+exchange/TESTING_DOCTRINE.md                         main=18619   tip=24363   appended=5744   cmp=0
+exchange/digests/cost-ledger-2026-09-25.md           main=17292   tip=52077   appended=34785  cmp=0
+exchange/investigations/dispositions-G5-INV-4520.md  main=169090  tip=176074  appended=6984   cmp=0
+session/HANDOFF_LOG.md                               main=113998  tip=114805  appended=807    cmp=0
+```
+
+  The log line reads 00:19 IST, comes after the 18:52 entry, and matches the author date `2026-09-26 00:19:51 +0530`. Its "(new, with 9 dated lines)" and "the two registers (the 2026-09-25 register extended; the 2026-09-26 register new)" are true.
+- **The two new docket lines against my round-five words, and D26:9.**
+  - D26:10's five quotations are my report's words: the B9 heading, the two "Each count …" sentences, "The first is my miss: …", and the A21 and A22 headings. Markup is dropped, and my inner double quotation marks are rendered as single ones.
+  - D26:11's facts hold.
+  - D26:9's clause is verbatim in the v5 message.
+  - The nine dated lines run in time order, from 00:00 to 00:19 IST.
+  - The new register's three rows describe their runs as the docket and the reports do. Its quotation of door 4563 joins that report's bulleted sentences, as D26:6 does.
+- **The message and the log line, every count against the bytes.** Every count holds, and each generated one equals the bytes. The one slip is a summary of my round five that places both B9 counts in the v5 message (A23). PR #253 is open and mergeable. Its title equals the commit subject, and its body equals the commit body without its trailers. Landing-Basis names the five refused tips.
+- **Walls.**
+  - `SEALED` ∩ the 18 paths = ∅, and no walled path is in the diff.
+  - Each hold-close word count is one more than at c84cd882 (`founder-lane` 10, `sealed-lane` 10, `ANSWERS` 9, and `DOSSIER`, `sheets/` and `.env` 5 each). The extra one is my round-five count sentence.
+  - `non_fictional_pii` over the 9,079 added lines finds 0 hits.
+- **CI at 18:53Z.** Two checks had passed and six were pending, and the CI door failed as before.
+- **The landed report.** The landed DOOR-4562.md ends at round five (REFUSED). This section, the verdict on this cut, is not in it; it can land later as a byte-prefix extension.
+
+### BLOCKING at 5b492752
+
+**None.**
+
+### Advisory at 5b492752
+
+- **A23. Two summaries in the landing's own words lag the bytes.**
+  - The message says that #252's B9 was "two counts in the v5 message's template prose … the door report's rounds and the 2026-09-26 docket's lines". The second count stood in the v5 log line ("the 2026-09-26 docket (new: its first two lines)"). The v5 message's only D26 count, "the two lines written at 00:00 IST", was true.
+  - The subject and the PR title name "the docket, the register". The landing carries two dockets and two registers, as its body and its log line say.
+- **A24. The two registers disagree about the orchestrator's use.**
+  - The 2026-09-25 header, on main, says "the orchestrator's own are in /usage".
+  - The new 2026-09-26 header says "the orchestrator's own use is not metered".
+  - One of them should change, or "not metered" should say "not in this register".
+- **A25. Worker id 4571 is named before dispatch, and the header rule would give it away.**
+  - D25:334 names the bypass door as 4571 before it is dispatched, and no register row holds 4571.
+  - Both headers say the next free id is the largest id in the registers plus one, and the largest is 4570.
+  - A dispatch before the bypass door's would take 4571 by that rule. Either write the named door's "in flight" row when its id is named, or name ids only at dispatch.
+
+### Could not verify at 5b492752
+
+- The harness's figures in the new register:
+  - 4563's re-check: 236,224, 29, 24 min 9 s;
+  - my round four: 389,915, 22, 7 min 39 s;
+  - my round five: 436,012, 17, 6 min 22 s.
+- D26:9's `check_landing` output for #252. I did not run it.
+- That doors 4565, 4566, 4569 and 4570 were still in flight at 00:19 IST. No docket line records a hand-back.
+- Whether the orchestrator's use is metered (A24).
+- The earlier rounds' could-not-verify items stand.
+
+### Cost of round 6
+
+- Tokens: I give no figure, because the counter in my view does not track my use. The harness's figure governs.
+- Tool uses: about 15 by my own tally.
+- Wall time: 2026-09-25T18:50:34Z to 2026-09-25T18:55:16Z.
+- No agents spawned. No push, merge, comment or pull request action. I did not run the oracle, the gate or `check_landing`.
+- The worktree is removed after this section is written.
+- I ran a scratch copy of the hand's generator block from `cut-records-8v6.sh`, with its three live input paths (my report, the evidence worktree's D26, the scratch register) pointed at the landed copies. It wrote only to my scratch path.
+- No `cd` in any chain, and no content search over a walled path.
+
+SAFE
