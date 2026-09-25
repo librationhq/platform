@@ -34,6 +34,7 @@ Rulings 100–118 are recorded (`exchange/RULINGS_2026-09-25.md`). Doctrine §8.
 
 - **PR-19 vs the sweep:** the last-inch sweep re-opens a task a named human resolved, for the same person and correction (doors 4551 and 4553 drove it); the sweep's docstring calls the re-open "a new fact". Is PR-19's reading (any resolved last-inch task closes a person's reach) his reading? The engineering cure follows his answer.
 - **The two-layer refusals (G2b):** two tests witness a refusal the product makes twice, so no one-hunk σ can redden them. By ruling 110's letter they are DELETE with "nothing caught"; the hand's second reading is KEEP as a witness beyond one hunk's reach. Held out of the batch until he rules.
+- **The unwitnessed SQL laws (G6a R5, G6b U6):** the RLS policies and `spine_app` BYPASSRLS, the opt-out and contact stores' supersession guards, `stale_blocks_terminals` — witnessed by the apply harness alone. G6b's words: "Whether each needs a unit witness, or whether the db-apply row is enough, is a ruling (the testing doctrine's first rule)." The hand's recommendation: a per-table non-superuser probe unit for the RLS policies first; the rest by his reading.
 - **The promise line (ruling 100):** the three un-clearable holds (never_sent, no_last_inch, correction_unreadable) and the fourth shape; unchanged, waiting on his word.
 - **His own acts, none blocking:** the pointer act (Monday 09:30 IST), the SES domain, the egress grant text, the design-partner search, the August worktrees.
 
