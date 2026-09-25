@@ -1,0 +1,246 @@
+"""THE LIVE WITNESS OF EVERY ROW-LEVEL-SECURITY POLICY, TABLE BY TABLE.
+
+Every other database test connects as `postgres`, a superuser, and a
+superuser bypasses RLS, so until this module no unit test could see a tenant
+policy opened to `USING (true)` (investigator 4538's R5, 4539's U6). This
+probe runs as `spine_app`, the role 0116 mints for the application to connect
+as (`NOSUPERUSER NOBYPASSRLS`, owner of nothing), reached by `SET ROLE` as
+0116's header says the probe works, and asks the rows rather than the
+catalog's account of them. The tables and policies are read from
+`pg_class`/`pg_policies` at run time, so a table is probed the day its
+migration lands.
+
+The failure modes it witnesses, written before the code:
+  1. `spine_app` gains SUPERUSER or BYPASSRLS: RLS stops binding the app role.
+  2. A policy's read rule opens (`USING (true)`, a second permissive policy,
+     RLS disabled, an anchor `spine.current_tenant()` that answers other
+     than the session's tenant): tenant B, or a session with no tenant,
+     reads tenant A's row.
+  3. A policy's write rule opens (`WITH CHECK (true)`): tenant B inserts a
+     row carrying tenant A's id; or B's UPDATE (DELETE, where granted)
+     reaches A's row.
+  4. The probe proves nothing: A cannot read its own row back, so every zero
+     is empty; or a table cannot be seeded, or a policy binds a role the
+     probe is not. Each is named as not probed, and the test is red.
+  5. A table without RLS that is not one of the documented global tables.
+
+Seeding is SQL under `spine_app` holding tenant A's context, never a product
+write path. The object under test is the policy: a CHECK, a foreign key or a
+trigger decides whether a row may exist, never who may see it. So each
+table's checks, foreign keys and triggers are lifted inside the probe's own
+transaction, which is always rolled back. The database the rest of the class
+sees is the one the migrations built.
+
+ponytail: FORCE ROW LEVEL SECURITY is not probed here. It binds only a
+table's owner, and every owner is `postgres`, a superuser who bypasses RLS
+with or without it. The text lint (`test_migrations.test_rls_law_every_table`)
+and db-apply §3 hold FORCE. A live FORCE probe needs a non-superuser owner,
+which is Q-7's posture change. An anchor that widens only for a session
+that asks it to (a second setting the probe never sets) stays green here;
+db-apply §3b pins the anchor's body. Views are out of scope as well;
+db-apply's anti-witness (§12) reads those.
+"""
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+
+from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.test_migrations import GLOBAL_TABLES  # noqa: E402
+
+A = "00000000-0000-4000-8000-0000000000a1"   # fictional, rowless tenants
+B = "00000000-0000-4000-8000-0000000000b2"
+ROLE = "spine_app"
+
+#: A value for each type a NOT NULL column without a default carries today.
+#: ponytail: nine types, measured; a new type names its table not probed,
+#: which is red, and the cure is one line here.
+FILL = {"uuid": "gen_random_uuid()", "text": "'rls-probe'", "jsonb": "'{}'",
+        "bytea": "'\\x00'", "timestamp with time zone": "now()",
+        "integer": "1", "bigint": "1", "boolean": "false",
+        "date": "current_date"}
+
+
+class NotProbed(Exception):
+    pass
+
+
+def _tables(cur):
+    """{table: has RLS} for every table in every non-system schema."""
+    cur.execute(
+        "SELECT format('%I.%I', n.nspname, c.relname), c.relrowsecurity"
+        " FROM pg_class c"
+        " JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE c.relkind IN ('r', 'p')"
+        "   AND n.nspname NOT IN ('pg_catalog', 'information_schema')"
+        "   AND n.nspname NOT LIKE 'pg\\_%'")
+    return dict(cur.fetchall())
+
+
+def _as(cur, tenant):
+    cur.execute("SELECT set_config('app.tenant_id', %s, true)", (tenant,))
+
+
+def _insert(cur, table):
+    """One row's INSERT, tenant_id a parameter, every other NOT NULL column
+    without a default filled by its type."""
+    cur.execute(
+        "SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute"
+        " WHERE attrelid = %s::regclass AND attnum > 0 AND NOT attisdropped"
+        "   AND attnotnull AND NOT atthasdef AND attgenerated = ''"
+        "   AND attidentity = '' AND attname <> 'tenant_id'", (table,))
+    cols = cur.fetchall()
+    if unknown := sorted({t for _, t in cols if t not in FILL}):
+        raise NotProbed(f"a NOT NULL column of type {unknown} FILL lacks")
+    names = ", ".join(f'"{c}"' for c, _ in cols)
+    return (f"INSERT INTO {table} (tenant_id{', ' if cols else ''}{names})"
+            f" VALUES (%s{''.join(', ' + FILL[t] for _, t in cols)})")
+
+
+def probe(conn, table):
+    """Tenant A's row in `table`, seen and written at by tenant B and by no
+    tenant, all as `spine_app`. Returns the defects (empty: it isolates);
+    raises NotProbed when the probe cannot reach the question."""
+    with conn.transaction(force_rollback=True), conn.cursor() as cur:
+        for grant in ("SELECT", "INSERT"):
+            cur.execute("SELECT has_table_privilege(%s, %s, %s)",
+                        (ROLE, table, grant))
+            if not cur.fetchone()[0]:
+                raise NotProbed(f"{ROLE} holds no {grant} on it")
+        cur.execute("SELECT has_table_privilege(%s, %s, 'UPDATE'),"
+                    " has_table_privilege(%s, %s, 'DELETE')",
+                    (ROLE, table, ROLE, table))
+        update, delete = cur.fetchone()
+        # Foreign keys are DROPPED, not disabled: 0035's event trigger
+        # (0047's predicate) puts every internal trigger back to ALWAYS
+        # after any DDL, so `DISABLE TRIGGER ALL` does not hold them.
+        cur.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
+        cur.execute("SELECT conname FROM pg_constraint WHERE conrelid ="
+                    " %s::regclass AND contype IN ('c', 'f')", (table,))
+        for (name,) in cur.fetchall():
+            cur.execute(f'ALTER TABLE {table} DROP CONSTRAINT "{name}"')
+        insert = _insert(cur, table)
+        cur.execute(f"SET LOCAL ROLE {ROLE}")
+        defects = []
+        # B's write goes first, before A's row exists, so a key that
+        # tenant_id alone makes unique cannot stand in for the refusal.
+        _as(cur, B)
+        try:
+            with conn.transaction(force_rollback=True):
+                cur.execute(insert, (A,))
+            defects.append("tenant B WROTE a row carrying tenant A's id")
+        except psycopg.Error as e:
+            if "row-level security" not in str(e):
+                defects.append("tenant B's write carrying tenant A's id "
+                               f"failed, but not on row security: {e}")
+        _as(cur, A)
+        try:
+            with conn.transaction():
+                cur.execute(insert, (A,))
+        except psycopg.Error as e:
+            raise NotProbed(f"tenant A could not seed its row: {e}") from e
+
+        def seen():
+            cur.execute(f"SELECT count(*) FROM {table} WHERE tenant_id = %s",
+                        (A,))
+            return cur.fetchone()[0]
+
+        if seen() != 1:
+            raise NotProbed("tenant A cannot read its own row back, so "
+                            "every zero below would be empty")
+        for label, tenant in (("tenant B", B), ("no tenant context", "")):
+            _as(cur, tenant)
+            if seen():
+                defects.append(f"{label} READS tenant A's row")
+        _as(cur, B)
+        for verb, stmt, args, granted in (
+                ("UPDATE", f"UPDATE {table} SET tenant_id = %s", (A,), update),
+                ("DELETE", f"DELETE FROM {table}", (), delete)):
+            if not granted:
+                continue
+            try:
+                with conn.transaction(force_rollback=True):
+                    cur.execute(stmt, args)
+                    reached = cur.rowcount
+            except psycopg.Error as e:
+                reached = e
+            if reached:
+                defects.append(f"tenant B's {verb} REACHED rows not its "
+                               f"own ({reached})")
+        return defects
+
+
+class RowLevelSecurityProbe(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        with cls.conn.cursor() as cur:
+            cls.tables = _tables(cur)
+        cls.rls = sorted(t for t, on in cls.tables.items() if on)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        db_util.stop_db()
+
+    def test_the_TABLES_WITHOUT_RLS_are_exactly_the_DOCUMENTED_GLOBALS(self):
+        self.assertEqual(
+            {t for t, on in self.tables.items() if not on}, GLOBAL_TABLES,
+            "a table without row-level security that is not a documented "
+            "global table (test_migrations.GLOBAL_TABLES) is readable by "
+            "every tenant; a documented global that is missing means this "
+            "enumeration is blind")
+
+    def test_EVERY_POLICY_hides_tenant_As_row_from_B_and_REFUSES_Bs_write(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT rolsuper, rolbypassrls FROM pg_roles"
+                        " WHERE rolname = %s", (ROLE,))
+            self.assertEqual(cur.fetchone(), (False, False),
+                             f"{ROLE} is a superuser or BYPASSRLS, so no "
+                             "policy binds the application role (0116)")
+            cur.execute("SELECT format('%I.%I', schemaname, tablename),"
+                        " policyname, roles::text[] FROM pg_policies")
+            policies = cur.fetchall()
+        not_probed = {f"{t} policy {p}": f"it binds {roles}, not {ROLE}"
+                      for t, p, roles in policies
+                      if not {"public", ROLE} & set(roles)}
+        not_probed.update({f"{t} policy {p}": "its table has no RLS"
+                           for t, p, _ in policies if t not in self.rls})
+        leaks = {}
+        for table in self.rls:
+            try:
+                if defects := probe(self.conn, table):
+                    leaks[table] = defects
+            except NotProbed as e:
+                not_probed[table] = str(e)
+        self.assertEqual(leaks, {}, "row-level security does not isolate "
+                         f"tenants for {ROLE}: {leaks}")
+        self.assertEqual(not_probed, {}, "not probed, so not witnessed: "
+                         "teach the probe, or document the gap here with "
+                         f"its reason: {not_probed}")
+
+    def test_the_probe_BITES_on_a_policy_opened_to_USING_true(self):
+        """The guard's own proof of teeth (PR-17): one policy opened in a
+        rolled-back transaction must be named, read and write."""
+        with self.conn.transaction(force_rollback=True), \
+                self.conn.cursor() as cur:
+            cur.execute("SELECT format('%I.%I', schemaname, tablename),"
+                        " policyname FROM pg_policies WHERE cmd = 'ALL'"
+                        " ORDER BY 1, 2 LIMIT 1")
+            table, policy = cur.fetchone()
+            self.assertEqual(probe(self.conn, table), [],
+                             f"{table} leaks before the sabotage")
+            cur.execute(f'ALTER POLICY "{policy}" ON {table}'
+                        " USING (true) WITH CHECK (true)")
+            defects = probe(self.conn, table)
+        self.assertIn("tenant B READS tenant A's row", defects, table)
+        self.assertIn("tenant B WROTE a row carrying tenant A's id",
+                      defects, table)
+
+
+if __name__ == "__main__":
+    unittest.main()
