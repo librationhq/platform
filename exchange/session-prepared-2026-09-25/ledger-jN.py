@@ -3,6 +3,12 @@
 import sys, pathlib, re, subprocess, os
 W=pathlib.Path(sys.argv[1]); REPORT=pathlib.Path(sys.argv[2]); JID=sys.argv[3]; DOOR=sys.argv[4]
 p=W/"exchange/CAPABILITY_LEDGER.md"; rows=p.read_text(encoding="utf-8").splitlines()
+def _union(base, prop):
+    # the base row's citations are never dropped by a proposal written against an older base; the proposal's are added after them, in order, without repeats
+    items=[x.strip() for x in base.split(";") if x.strip() and x.strip()!="n/a"]
+    for x in [y.strip() for y in prop.split(";") if y.strip() and y.strip()!="n/a"]:
+        if x not in items: items.append(x)
+    return "; ".join(items) if items else (prop.strip() or base.strip())
 proposed={}
 for l in REPORT.read_text(encoding="utf-8").splitlines():
     if l.startswith("| J-") or l.startswith("| R-") or l.startswith("| G-"):
@@ -23,6 +29,7 @@ for rid,new in proposed.items():
     i=hits[0]; old=[x.strip() for x in rows[i].strip().strip("|").split("|")]
     assert new[7]==old[7], (rid, "state move proposed", old[7], new[7])
     new=[re.sub(r"<[^>]*door[^>]*>", DOOR, x) for x in new]
+    new[4]=_union(old[4], new[4]); new[6]=_union(old[6], new[6])
     new=[re.sub(r"\bW2\b", "tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT", x) if JID=="J-2" else x for x in new]
     if rid==JID and DOOR not in new[6]: new[6]=(new[6]+"; "+DOOR) if new[6] and new[6]!="n/a" else DOOR
     rows[i]="| "+" | ".join(new)+" |"
