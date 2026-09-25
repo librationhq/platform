@@ -590,3 +590,131 @@ Round two's B2 is cured, as to its plants. D11c and D12b are each red at `:453`,
   Plus 6 DB-free runs of `test_console_route_guard`.
 
 REFUSED
+
+---
+
+## Fourth check, tip 706582f5 — appended 2026-09-25, door 4550 (measured 11:47:40Z–11:56:54Z)
+
+The coordinator asked for a re-check of maker 4544's cure for B3. It is commit `706582f569b80c00e38d13674971527a4ae9c400`. Everything above this line stands as written. The bare headings below are this round's, and the verdict on the last line is this round's.
+
+### The tip and the bytes
+
+- **Pinned** at `2026-09-25T11:47:40Z` by `git fetch`:
+  - branch and `ls-remote`: `706582f569b80c00e38d13674971527a4ae9c400`;
+  - `origin/main`: `94a280e3e4de4589e5546d2a934e58532647d201`, unchanged since round three.
+- **Fresh throwaway:** `worktree add --detach <scratchpad>/4550/wt4 706582f5…` → exit 0.
+- **Four commits on `9cda4210`,** listed by `git log --oneline 9cda4210..HEAD`: `706582f5`, `b29ca96a`, `97bb1f45`, `124e2d97`. `merge-base --is-ancestor b29ca96a HEAD` → 0.
+- **The module and the map only:** `git diff --numstat 9cda4210 HEAD` → `2 1 ARCHITECTURE_MAP.md`, `681 0 packages/spine/tests/test_journey_1_member_reports.py`. This commit alone: `75 50` on the module.
+- **The map:** `python3 tools/archmap.py --check` → `byte-equal to regeneration`, exit 0. Its sha256 is `20a3ca144c7693e9…`, untouched.
+- **The module:** 681 lines, sha256 `519b096d848cef34dbbb48110c4b57f32956df01549e40f562b0dd1f02a122e0`. It matches the maker's figure.
+- **Person-data:** `non_fictional_pii` over the 683 added lines of `git diff 9cda4210 HEAD` → `kinds: []`.
+- **Product untouched:** `git diff --quiet 9cda4210 HEAD -- packages/spine/api/app.py` → 0.
+
+### The plants
+
+**Method:** `<scratchpad>/4550/sab4550d.py`, round three's `sab4550c.py` with only the worktree path and the log prefix changed. `diff` of the two, with those two substitutions applied, printed nothing (exit 0).
+- **The hunks are the same bytes** as round three's.
+- **One hunk at a time,** the module run alone on container 4550.
+- **Restored** by `git checkout --`, and all 7 runs end `restored by git checkout --: clean=True blob==HEAD:True`.
+- **A live probe for each survivor,** as in round three.
+
+| plant | result on the module | live probe (still planted) |
+|---|---|---|
+| **D15** opaque ASGI mount at `/exports` → her words | **red** · exit 1 · `:466` · `AssertionError: Lists differ: ['/exports'] != []` (the message ends "an opaque mount the census cannot see into") | — |
+| **D16b** `GET /{spa_path:path}` catch-all → her words, above the mount call | **red** · `:472` · `AssertionError: 1 != 0 : a route under the SPA shell's key that the console build did not mount` | — |
+| **D14** OPTIONS-only `/api/intake/reports/{report_id}` → her words | **green** · exit 0 · `Ran 1 test in 29.387s OK` | `OPTIONS … -> 200 · words served: True`; census rows at that stem: `[]` |
+| D16 (the same catch-all, registered last) | **red** · `:472` · `1 != 0 : …` | — |
+| D17 OPTIONS-only `/api/console/reports/{report_id}` → her words | **green** · `Ran 1 test in 27.387s OK` | `OPTIONS … -> 200 · words served: True` |
+| D13 PUT and DELETE at `/webhooks/reports/{report_id}` | **red** · `:476` · set item `'PUT /webhooks/reports/{report_id}'` | — |
+
+**D14 and D17 are now outside every claim.** The docstring says "an OPTIONS- or HEAD-only route is not seen here, a blindness of the shared census named and not fixed (door 4550's A15)" (`:46-48`). The J-all.privacy row says the same. A sabotage the module does not catch is no longer on a leg the docstring claims.
+
+**The build branch of the two teeth, driven.** The maker says it did not drive this branch, because its tree has no `web/dist`.
+- **The fixture.** I wrote a fixture `web/dist/index.html` and an empty `web/dist/assets/` into the throwaway only. The path is git-ignored (`git check-ignore -v web/dist/index.html` → `web/.gitignore:2:dist/`), and `git status --porcelain` stayed at 0.
+- **With the fixture build:**
+  - The module goes **green**: `build-green exit=0`, `Ran 1 test in 28.243s` / `OK`. So `/assets` is the one opaque mount, and the SPA key is counted once.
+  - D16b with the build goes **red** at `:472`: `AssertionError: 2 != 1 : a route under the SPA shell's key that the console build did not mount`, restored clean.
+- **Afterwards:** the fixture was removed (`rm -rf web/dist`, and `ls` → `No such file or directory`).
+
+### The narrowed words against the assertions, clause by clause
+
+The docstring at `706582f5` was read against the code. Each clause is read within the census's reach, which the docstring states once at `:44-52`.
+
+| clause (docstring) | assertion | holds? |
+|---|---|---|
+| ① a receipt that names this report; a client-asserted tier refused with a fixed sentence that echoes nothing (`:37-38`) | `:344-364`: 422 and the exact body, 0 rows written; `_report`'s 200/`admitted`; the report row `(card, member_web, unverified)` | yes |
+| ② the SMS receipt carries the 911 line; the same text to a stranger's number; a malformed message refused flat (`:38-40`) | `:369-394`: the exact 400 body; the reply exact; the whole response to the visitor equals the resident's | yes |
+| ③ Spanish tripwire leads with 911; the card first on the queue (`:40-41`) | `:401-404`, `:501` | yes |
+| ④ a second report is a second card, the first untouched; the census finds no route under `/api/reports` that reads a report back (`:41-44`) | `:413-435`: census rows containing ` /api/reports` = the two POSTs; both rows read back in order | yes, within the reach |
+| the census's reach: every method but HEAD and OPTIONS; opaque mounts none but the build's `/assets`, their contents not seen; the SPA key counted against the build (`:44-52`) | `test_console_route_guard.py:225-226` (`verbs()`); `:466-468`; `:472-475`; the build branch driven above | yes |
+| every session-less route the census classifies is pinned by method and path, so a new one of a classified method turns this red (`:52-54`) | `:469`, `:476` (D10, D11c, D12b, D13 red here or in round three) | yes |
+| the GETs asked with her ids: the queue needs no ids and serves words beside card and report ids; the evidence the mind's claims; the notices the draft (docketed open); no other GET serves her words; no GET names a reporter's contact (`:54-59`) | `:485-520`. One note: "serves every card's words" is asserted for her row only. It is a statement of exposure, not of safety, and the `every card` half rests on `:504` (every evening card is present) | yes (A20) |
+| the ledger (2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3) refuse no session (`:59-61`) | `:521-524`; the citations match `console_api.py:872-879`, `:1441-1443` | yes |
+| the session-less POSTs: the two doors and the render seal pinned by ①–⑥ (the SMS reply and render answers whole, the web receipt by disposition, redirect flag and ids); sign-in, sign-out and the mail callback not probed, the pin seeing only a new or removed route (`:61-66`) | ①–⑥ as read; `SESSIONLESS`'s six POSTs (`:159-162`) | yes; round three's A18 is taken |
+| ⑤ ambiguity not routed on a guess; only a witnessed seat ratifies; the worker carries it on (`:66-67`) | unchanged since round one (S8, S9, D2 red then) | yes |
+| ⑥ the deflection seal only for a card that has one, once; the handoff only after the render, only by a session; no terminal while the hold is live (`:68-69`) | unchanged (S10, S11, S13 red in round one; S12 caught elsewhere) | yes |
+| ⑦ nothing produced an appeal; the table refuses its own removal (`:70`) | `:613-620`: 0 rows; TRUNCATE refused. The comment's "no route in the census offers one" is a path substring, `"appeal" in v` (A19) | yes |
+| ⑧ GREEN with the head pinned; RED on a re-attributed report (`:70-71`) | the stranger, below | yes |
+| "the route answers only a witnessed seat" (`:110-111`) | `:521-524` (the export's 401) | yes |
+
+**The five rows restated verbatim in the maker's section**, read against the module:
+- **J-1.distress, J-1.ambiguity and J-1.interrupted:** true.
+- **J-all.privacy:** true within the named reach. It names the OPTIONS/HEAD blindness and the unseen mount contents.
+- **J-1.appeals:** true in substance. Its "no route the route census classifies offers one" is witnessed by a path-name test (A19).
+- **Not checked by me:** the rows against `test_capability_ledger` at `94a280e3`. The coordinator relays that the hand ran them green there; that is the hand's measurement, carried as such.
+
+### The module, the base modules, the stranger
+
+Each was run once on `706582f5` with no `web/dist` (`run4.sh`, with its exit read on its own line into `r4.status`):
+- `test_journey_1_member_reports exit=0`: `Ran 1 test in 28.438s` / `OK`
+- `test_full_loop_rehearsal exit=0`: `Ran 1 test in 23.669s` / `OK`
+- `test_living_loop exit=0`: `Ran 20 tests in 56.115s` / `OK`
+- `test_walk_join exit=0`: `Ran 1 test in 24.239s` / `OK`
+- `test_tenancy_guard exit=0`: `Ran 11 tests in 25.715s` / `OK`
+- `test_suite_integrity exit=0`: `Ran 6 tests in 29.473s` / `OK`
+
+**The stranger** (`stranger4550d.py`, the module run unchanged, `stranger exit=0`):
+- The module's own CLI calls: `EXIT: 0`, `VERDICT: GREEN: 7 anchored card(s); all 110 events covered and verified against your CA bundle(s) (head pinned and reached)`. The re-attributed bundle gives `EXIT: 1`, `VERDICT: RED [canonical]: event seq 1 — the canonical bytes do not reflect the event's own columns`.
+- **By hand, in a fresh process,** on the kept `stranger4/bundle0.json` with its CA and `--head 110:84e4e655…b6af` → exit 0, the same `GREEN: …` line.
+
+**Afterwards:**
+- `git status --porcelain` → 0.
+- No `spine-intake-test-pg-4550` container remains.
+- `git -C … worktree remove <scratchpad>/4550/wt4` → exit 0, and `worktree list | grep -c 4550/wt` → 0.
+
+## BLOCKING
+
+**None.**
+
+Round three's B3 is cured. The session-less clause now claims the census's reach and no more. D15, D16b and D16 are red at the two new teeth, and so is D16b with a build present. D14 and D17 stay green, and the docstring and the J-all.privacy row both name them as outside the pin. B1 and B2 stay cured: D10, D11c, D12b and D13 were red at the route-set pin at `:476` in the maker's run and in mine (D13 here; D10, D11c and D12b by the same assertion, round three).
+
+## Advisory
+
+- **A19. ⑦'s route check is a path-name test.** It is `"appeal" in v` over the census (`:613`). The comment and the J-1.appeals row say "no route in the census offers one". A producer at a path without that word would pass. "nothing produced an appeal" is still witnessed by the zero rows at `:617`. Suggested words: "no route the census classifies has `appeal` in its path". A records note.
+- **A20. "serves every card's words" (`:56-57`) is asserted for her row only.** It is an exposure statement, which errs toward disclosure, so it is not a safety overclaim. No action is needed.
+- **A21. Carried forward:**
+  - **A15 is open outside this unit.** The shared census cannot see an OPTIONS- or HEAD-only route: D17 served her words under `/api/console` with the route guard green in round three. That is a checker change for the hand.
+  - **A16 is open for the landing.** A merge onto `94a280e3` conflicts in `ARCHITECTURE_MAP.md` (round three's `merge-tree`), so the landing must regenerate the map. `124e2d97` lacks the `Landing-Basis` trailer, so the landing's pick must carry the basis.
+  - **Still owed to the hand:** `console_api.py`'s stale header (`:14-21`), and round one's A1–A3 and A9.
+
+## Could not verify
+
+- CI's OpenSSL 3.0.x path. I ran on OpenSSL 3.6.3 and Python 3.14.3 only; the hedge of doors 4506 and 4510 stands.
+- The restated rows against `test_capability_ledger` at `94a280e3`. The coordinator relays the hand's green run; I did not run it.
+- The maker's 24-plant table and its `check_landing` run. Of its plants I re-drove D13, D14, D15, D16, D16b and D17 only.
+- A real console build. The build branch was driven with a fixture `index.html` and an empty `assets/`, not a real `npm run build` output.
+
+## Cost
+
+- **Tokens (this check):** about 30,000, by the session counter's remaining-budget figure: 14,561,854 at the first command of this check, and 14,532,787 at `11:56:54Z`, before this section was written. That is the counter's figure, not a per-call meter.
+- **Tool uses:** about 16, counted by hand; not instrumented.
+- **Wall time:** `11:47:40Z` → `11:56:54Z` by `date -u`, about 9 minutes, plus the writing of this section.
+- **Runs on container 4550:**
+  - 6 plants;
+  - 2 live probes;
+  - 1 fixture-build green;
+  - 1 fixture-build plant;
+  - 6 green modules;
+  - 1 stranger wrapper.
+
+SAFE
