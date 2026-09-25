@@ -15,3 +15,5 @@
 | 4574 | maker: the engine share's cure after door 4569 — six tests and a section header restored — dispatched 02:38 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4575 | maker: the front share's cure after door 4566 — nine restored, the 23 probed — dispatched 02:38 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4576 | door: re-check of the notify share's cure c2ed568c (fresh door; 4565 not resumable) — dispatched 02:38 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4579 | door (recorder): the HEDGED witnesses run on Linux at CI's OpenSSL 3.0.x, docker ubuntu:24.04 + Python 3.12 — the run the ledger's hedge waits for — dispatched 02:50 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4580 | maker: five stale docstrings and documents say what the bytes do (the co-founder account's B9, B11, B12, B15, C7; docstrings and docs only) — dispatched 02:50 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
