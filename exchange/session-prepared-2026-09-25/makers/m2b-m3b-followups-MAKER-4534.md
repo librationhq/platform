@@ -1143,3 +1143,88 @@ X21, X21b and X22a–e are also all RED (control `0.535s / OK`).
 - **Leaks:** home-path prefixes in the added lines → `0`.
 - **Not verified:** GitHub's rendering. I rely on the doors' renders for which shapes a reader sees.
 - **Cost:** this round about 0.05M tokens, this worker only.
+
+## 17 · The fifteenth commit: the blockquote strip, and the ceiling pinned (door 4536 B6, A31)
+
+*Appended 2026-09-25 13:22 IST (07:52 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container.*
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`4740085c81822fab230d8ca6c9408d25ab530beb`**, on `b812c1cb`.
+- **Push line:** `b812c1cb..4740085c  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **File:** only `packages/spine/tests/test_capability_ledger.py`: +30 −7, 1240 lines, 68,481 B, sha256 `e3b3e6e05e2cd5b7`.
+- **Not touched:** the rows, the id file, the generator and the map.
+- **Every removed line:** item 24's old ceiling text, rewritten.
+
+### 17.1 · What changed
+- **Door 4536's B6.** `BLOCKQUOTE` = `^(?:[ \t]{0,3}>[ \t]?)+` strips any run of blockquote markers from a line before the math, fence, `|` and colon-delimiter checks, outside the counts block. A quoted table, fence or math is then refused by name exactly as an unquoted one. The table-tag check still reads the raw line, before any skip.
+- **Door 4536's A31.** Item 24's CEILING now reads: "the counts see every row of the one table; what a reader could still be shown is content GitHub does not draw as a table — prose or a heading, a list item, a footnote, an image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/`<caption>` (no cells) — and a grid that is not a table, drawn by the math renderer; every GitHub table outside the one table is refused; a door reads every landing's diff of the ledger and its ids file, and that reading is the ledger's last guard."
+
+### 17.2 · Today's ledger: no honest line is caught
+- **Blockquote lines** at `b812c1cb` and at `main` `8ca02dcf`: one each, the design §0 quote (line 92 on the branch, 90 on `main`). The stripped checks catch neither: `[]`.
+- **`parse()`, old module (`b812c1cb`) against new,** on both ledgers: 204 and 204 rows, `[]` and `[]` refusals, the counts block equal (`True`), the typed block read equal (`True`).
+
+### 17.3 · Red first
+**The new lies**, written before the code and run on `b812c1cb`'s code: `Ran 3 tests in 0.609s` / `FAILED (failures=6)`. Five are `not refused — got []`:
+- Y2: `> :---`;
+- Y2b: `>:---`;
+- Y2c: nested, `> > :---`;
+- Y2d: a list in a blockquote, `>   :---`;
+- Y11: a fence line in a blockquote.
+
+The sixth failure is the real-ledger test on the hand's two rows, as before.
+
+The blockquoted `|` table has its lie already: H11, refused since `925ee452` by the `|` rule, which reads the whole line.
+
+**The real module on the full ledger.** The throwaway was a worktree `<scratch>/4534/wt-r15` of `b812c1cb`, with the hand's step v3 (sha256 `f40058af1bb7ea44`) → exit 0. I removed it afterwards: `grep -c wt-r15` → `0`.
+
+Before (`b812c1cb`'s module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.554s / OK
+Y2 (B6) `> :---`: rc=0 — Ran 3 tests in 0.521s / OK
+Y2b (B6) `>:---`: rc=0 — Ran 3 tests in 0.548s / OK
+Y2c (B6) `> > :---`: rc=0 — Ran 3 tests in 0.586s / OK
+Y2d (B6) a list in a blockquote: rc=0 — Ran 3 tests in 0.571s / OK
+Y11 (B6) a fence in a blockquote: rc=0 — Ran 3 tests in 0.527s / OK
+```
+
+After (this commit's module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.529s / OK
+Y2 …: rc=1 — FAILED (failures=1) — table: line 327 is a single-column table's delimiter row (a dash run with a colon) outside the one table — a table needs a delimiter row, not a bar; refused
+Y2b …: rc=1 — FAILED (failures=1) — the same, line 327
+Y2c …: rc=1 — FAILED (failures=1) — the same, line 327
+Y2d …: rc=1 — FAILED (failures=1) — the same, line 327
+Y11 …: rc=1 — FAILED (failures=1) — table: line 326 opens or closes a fenced block other than the counts block — the ledger holds one fenced block; refused
+```
+
+**The sabotages on the same copy** (control `Ran 3 tests in 0.606s / OK`), all **RED**:
+- Q1: the strip removed, `failures=5`;
+- Q2: one marker only;
+- Q3: a marker needs its space;
+- V1: the colon delimiter, `failures=7`;
+- V2: math, `failures=3`;
+- W1: fence, `failures=4`;
+- W2: `|`, `failures=5`;
+- W9: the tag check after the skip, `failures=3`.
+
+X21, X21b and X22a–e are also all RED (control `0.543s / OK`). The module on the v3 copy after the change: `OK`.
+
+### 17.4 · The counts, identical before and after
+- **The v3-re-stated copy:** `b812c1cb`'s module `__main__` against this commit's → `cmp` equal.
+- **The branch's own ledger:** `b812c1cb`'s module, exec'd, against this commit's `__main__` → `cmp` equal.
+- **`main`'s ledger at `8ca02dcf`** → the same 204 rows and block under both modules (§17.2).
+- **On the branch as pushed:** red only on the hand's two un-re-stated rows, as since `574820f9`.
+
+### 17.5 · The rest
+- **The map:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The sweep (read-only):** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **Time:** `Ran 3 tests in 0.701s`, `real 1.91`.
+- **The landing checker, on the branch's base:** `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0:
+  - `check_landing: base fc6859d8  head HEAD  15 commit(s)  6 path(s)`
+  - sealed ✓, trailers ✓ 15
+  - `person-data: ✓ clean over 1158 added line(s) in 6 file(s)`
+  - `✓ all five checks clean`
+- **`main` is `8ca02dcf`.** The re-cut is the hand's act.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+- **Not verified:** GitHub's rendering. I rely on door 4536's renders for which shapes GitHub draws as tables.
+- **Cost:** this round about 0.03M tokens, this worker only.
