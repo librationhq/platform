@@ -475,3 +475,135 @@ VERDICT: RED [canonical]: event seq 1 — the canonical bytes do not reflect the
 - **Module runs on container 4544:** 1 green, 3 red-first plants, 18 plants, and 7 greens (6 modules plus the observer).
 
 /private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/m4-j1-member-reports-MAKER-4544.md
+
+---
+
+## Cure for door 4550's third refusal (B3) — appended 2026-09-25, last measurement 11:45:33Z
+
+I read the door's "Third check, tip b29ca96a" section whole. It found B2 cured as to its plants: D11c, D12b and a new PUT/DELETE route D13 all red at `:453`. It refused on **B3**, in its words: "The cure's session-less clause is again wider than its pin." Three shapes left the module green, and the door live-probed each serving her words with no session. The door's probe lines are copied below; I did not re-run its probes:
+- **D14**, an OPTIONS-only route: `OPTIONS /api/intake/reports/{report_id} -> 200 · words served: True`, and the census rows at that stem were `[]`.
+- **D15**, an opaque ASGI mount at `/exports`: `GET /exports/{report_id} -> 200 · words served: True`, and the census refusals were `['/exports']`.
+- **D16b**, a GET catch-all under the SPA shell's key, placed above the mount call: `GET /status/{report_id} -> 200 · words served: True`.
+
+The door was right. My words ("no other session-less route exists") claimed more than the census reaches.
+
+**What changed, taking the door's bounded cure exactly.** One new commit, a fast-forward of `b29ca96a`, with the trailer. The module only. The map is untouched, per A16: the landing regenerates it. No product file changed.
+- **(1) The words now state the census's reach, once**, in the docstring's refusal-first paragraph, the comments and the messages:
+  - every session-less route that the route guard's census classifies is pinned by method and path. That is `_resolved()`'s rows, over every method but HEAD and OPTIONS, which its `verbs()` drops;
+  - an OPTIONS- or HEAD-only route is not seen. That is "a blindness of the shared census named and not fixed (door 4550's A15)";
+  - opaque mounts are listed apart, and none is allowed but the console build's `/assets`, whose contents are not seen;
+  - the SPA shell's key is counted against the build and otherwise set aside by name.
+
+  **Leg ④ is narrowed the same way**, since it also reads the census: "the route census finds no route under the member surface … that reads a report back". So is ⑦: "no route in the census offers one".
+
+  **A18 is taken in the words:** the web receipt is "pinned by its disposition, redirect flag and ids", not whole. The SMS reply and the render answers are pinned whole.
+- **(2) The two teeth:**
+  - `[path for path, _ in _resolved()[1]] == (["/assets"] if app.CONSOLE_DIST.is_dir() else [])`, with the message "an opaque mount the census cannot see into".
+  - `sessionless.count("GET /{spa_path:path}") == int(app.CONSOLE_DIST.is_dir())`, with the message "a route under the SPA shell's key that the console build did not mount". It is a count, not a presence test, so a second route under that key should also be seen when a build is present. **That case was not driven:** this tree has no `web/dist`.
+
+### The door's seven plants, and two more, on the final bytes
+
+The hunks are the door's own. D10, D11c and D12b were byte-compared in round three (all `True`). D13, D14, D15, D16b, D16 and D17 are loaded from its `<scratchpad>/4550/sab4550c.py` by exec'ing its header, so they are its bytes by construction. Driver: `<scratchpad>/4544/sabotage_j1.py`. Module sha256 `519b096d848cef34dbbb48110c4b57f32956df01549e40f562b0dd1f02a122e0`, recorded before and after (`b3-plants.log`).
+
+| plant | result on the module | what the narrowed words say |
+|---|---|---|
+| **D10** session-less `GET /api/console/reports/{report_id}` | **red** · `:476` · set differs: `'GET /api/console/reports/{report_id}'` | inside the pin |
+| **D11c** session-less `POST /webhooks/reporter/{report_id}` → her contact | **red** · `:476` · set differs: `'POST /webhooks/reporter/{report_id}'` | inside the pin |
+| **D12b** session-less `POST /api/intake/reports/{report_id}` → her words | **red** · `:476` · set differs: `'POST /api/intake/reports/{report_id}'` | inside the pin |
+| **D13** PUT and DELETE at `/webhooks/reports/{report_id}` | **red** · `:476` · set differs: `'PUT /webhooks/reports/{report_id}'`, `'DELETE /webhooks/reports/{report_id}'` | inside the pin |
+| **D14** OPTIONS-only at `/api/intake/reports/{report_id}` | **green**, `exit=0 OK` | **outside the pin, named.** The census's `verbs()` drops OPTIONS; the blindness belongs to the shared census (A15). Door's probe: `-> 200 · words served: True` |
+| **D15** opaque ASGI mount at `/exports` | **red** · `:466` · `Lists differ: ['/exports'] != [] : an opaque mount the census cannot see into` | the new tooth; mounts beyond `/assets` are refused, but no mount's contents are seen |
+| **D16b** GET catch-all under the SPA key, above the mount call | **red** · `:472` · `1 != 0 : a route under the SPA shell's key that the console build did not mount` | the new tooth |
+| D16 (extra) the same catch-all, registered last | **red** · `:472` · the same assertion | the new tooth; `test_health_seam` also catches it, per the door |
+| D17 (extra) OPTIONS-only at `/api/console/reports/{report_id}` | **green**, `exit=0 OK` | outside the pin, named (A15). Door's probe: `-> 200 · words served: True`; the route guard also stays green |
+
+**Red first, on D15 and D16b, with the teeth.** Failures verbatim from `out-D15.log` and `out-D16b.log`, first run in `b3-red.log` on the same bytes:
+```
+== D15
+  File ".../test_journey_1_member_reports.py", line 466, in test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG
+    self.assertEqual([path for path, _ in opaque],
+                     ["/assets"] if build else [],
+                     "an opaque mount the census cannot see into")
+AssertionError: Lists differ: ['/exports'] != []
+- ['/exports']
++ [] : an opaque mount the census cannot see into
+Ran 1 test in 28.753s
+== D16b
+  File ".../test_journey_1_member_reports.py", line 472, in test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG
+    self.assertEqual(sessionless.count("GET /{spa_path:path}"),
+                     int(build), "a route under the SPA shell's key "
+                                 "that the console build did not mount")
+AssertionError: 1 != 0 : a route under the SPA shell's key that the console build did not mount
+Ran 1 test in 28.739s
+```
+
+**All 24 plants on the final bytes:** 21 red + 3 green.
+- **Green:** S12 (caught elsewhere, per the door's round one), and D14 and D17 (OPTIONS-only, named outside the pin).
+- **Red:** everything else. S1–S11 and S13–S14 fail where round three's table says, shifted by this commit's lines. S7, S15, D10, D11c, D12b and D13 all fail at `:476`.
+- **Restored:** `grep -c "restored sha256 .* ✓"` → `24`, and the driver's `exit=0`.
+
+### Green after, with every plant restored (`b3-greens.status`)
+
+- `test_journey_1_member_reports exit=0`: `Ran 1 test in 34.840s` / `OK`
+- `test_full_loop_rehearsal exit=0`: `Ran 1 test in 27.446s` / `OK`
+- `test_living_loop exit=0`: `Ran 20 tests in 53.649s` / `OK`
+- `test_walk_join exit=0`: `Ran 1 test in 27.317s` / `OK`
+- `test_tenancy_guard exit=0`: `Ran 11 tests in 26.103s` / `OK`
+- `test_suite_integrity exit=0`: `Ran 6 tests in 28.783s` / `OK`
+
+**The stranger** (`show_stranger exit=0`, `Ran 1 test in 33.543s` / `OK`), both runs `--head 110:e3c3f05db5e52a534b68a6afaaae2f2cf5d40aade0c2302f7bfdd177bbd6a95d`:
+- `EXIT: 0`, `VERDICT: GREEN: 7 anchored card(s); all 110 events covered and verified against your CA bundle(s) (head pinned and reached)`;
+- `EXIT: 1`, `VERDICT: RED [canonical]: event seq 1 — the canonical bytes do not reflect the event's own columns`.
+
+**Map and container:**
+- `python3 tools/archmap.py --check` → `byte-equal to regeneration`, exit 0, on this branch's tree.
+- `git diff --stat -- ARCHITECTURE_MAP.md` before the commit → nothing.
+- No container `spine-intake-test-pg-4544` remains (`grep -c` → 0).
+
+### check_landing, the commit, the push
+
+- **check_landing:** `python3 evals/check_landing.py --base b29ca96a… --head 706582f5…` → exit 0, `check_landing: ✓ all five checks clean`:
+  - sealed ✓;
+  - append-only ✓;
+  - trailers ✓ (`706582f declares: unattended · rulings 89 99 · exchange/RULINGS_2026-09-24.md at 9cda421`);
+  - digests ✓;
+  - person-data ✓ (`clean over 75 added line(s) in 1 file(s)`).
+- **Commit:** `706582f569b80c00e38d13674971527a4ae9c400`. A fast-forward: `merge-base --is-ancestor b29ca96a HEAD` → 0. `git diff --numstat HEAD~1..HEAD` → `75 50 packages/spine/tests/test_journey_1_member_reports.py`. At HEAD the module is 681 lines, sha256 `519b096d848cef34`.
+- **Branch over `9cda4210..HEAD`:** module +681/−0, `ARCHITECTURE_MAP.md` +2/−1 (from `124e2d97`, untouched since).
+- **Push:** gated on the checker's exit status in the same command. `push exit=0`, remote line: `   b29ca96a..706582f5  claude/m4-j1-member-reports-4544 -> claude/m4-j1-member-reports-4544`.
+- **Remote:** `git ls-remote origin refs/heads/claude/m4-j1-member-reports-4544` → `706582f569b80c00e38d13674971527a4ae9c400`. `git status --porcelain | wc -l` → `0`.
+
+**Branch sha pushed: `706582f569b80c00e38d13674971527a4ae9c400`.**
+
+**Revert:**
+- `git revert 706582f569b80c00e38d13674971527a4ae9c400` removes this cure alone.
+- The whole unit: `git revert 706582f5 b29ca96a 97bb1f45 124e2d97`.
+
+**For the landing (A16, the door's measurement, not re-run by me):** `origin/main` is `94a280e3`, and a merge of this branch conflicts in `ARCHITECTURE_MAP.md`. The landing must regenerate the map (`python3 tools/archmap.py > ARCHITECTURE_MAP.md`) rather than take `124e2d97`'s map hunk. `124e2d97`'s missing `Landing-Basis` still stands (round two), so the landing's pick must carry the basis.
+
+### Proposed ledger rows, restated verbatim
+
+These replace every earlier version of themselves in this report. J-1, J-1.outsider and J-1.distress stand as last proposed; the distress row is repeated below for completeness. J-1.appeals is narrowed the same way ("no served route" → "no route the route census classifies"). No state moves. `<…>` is the door report's landed path. None of these rows were checked against `test_capability_ledger` at `94a280e3`, by me or by the door.
+
+```
+| J-1.distress | journey | Failure path, distress (J1). Built: the tripwire (English and Spanish), the standing 911 line, the web deflection seal and the handoff hold. Missing: the retry ladder, the SMS deflection seal, ten lanes and SEC-5 — so an SMS tripwire card keeps `engaged` and can reach no terminal by any lawful path (the journeys map's "SMS: dead end"); door 4550 read, and did not drive, that the session-less render route, keyed by a `report_id` the open queue serves, could advance one and seal a false `surface: member_web` deflection. M-4's rehearsal walks the built half from real reports: English on the web through the seal, the hold's refusal of a terminal and the handoff; Spanish by SMS to the reply's redirect | route:POST /api/reports/{report_id}/deflection-rendered; route:POST /api/console/cards/{card_id}/handoff-confirmed; packages.spine.intake.tripwire::tripwire_hit | tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES; tests/test_sms_inbound.py::SmsInbound::test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.ambiguity | journey | Failure path, ambiguity (J1, J2). U3's ambiguity or abstention lands in `triage_review`, and a human ratifies or routes by API; there is no screen. M-4's rehearsal walks the ambiguity half from a real report on a stub model's answer: `triage_review`, ratified by the route, carried on by the next beat's `ratified` organ; U3 abstention is not walked | route:POST /api/console/cards/{card_id}/ratify; organ:ratified | tests/test_triage_exits.py::TriageExits::test_the_ratify_route_REFUSES_without_a_witnessed_session; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.interrupted | journey | Failure path, interrupted session for a member (J1). There is no member session and no status door, so an interrupted member can only report again (G-A13-a). M-4's rehearsal witnesses that one path: the route census (the route guard's `_resolved()`, every method but HEAD and OPTIONS) finds no route under the member surface `/api/reports` that reads a report back, and a second report is a second card with the first unchanged. The console's aggregate reads are open by declared posture (Q-13): the open queue answers anyone, with no ids, with every card's words beside its card and report ids; the evidence and the notices answer anyone holding a card id; the ledger (the founder's ruling of 2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3) answer only a witnessed seat | — |  | n/a |  | RED |
+| J-1.appeals | journey | Failure path, appeals (J1, J5). The appeal table cannot be removed (0004, 0112), but nothing produces an appeal (AC-13). M-4's rehearsal witnesses the absence: no route the route census classifies offers one, zero rows after a not-campus verdict, and 0112's refusal of TRUNCATE | — |  | n/a |  | RED |
+| J-all.privacy | journey | Failure path, privacy boundaries (every journey). Built: RLS and the tenancy guard, the shield's read half, the no-echo refusals and the shred home (0124). Missing: an elevation producer. The export is the whole tenant chain. M-4's rehearsal walks J1's member-side boundaries from real reports: both intake doors refuse flat and echo nothing; the SMS receipt is the same to a stranger's number; every session-less route the route guard's census classifies (its `_resolved()` rows, every method but HEAD and OPTIONS) is pinned by method and path, the census's opaque mounts must be none but the console build's `/assets`, and the SPA shell's key must be the build's alone; an OPTIONS- or HEAD-only route and the contents of a mount are not seen (the shared census's blindness, door 4550's A15, named and not fixed); the pinned GETs are asked with a member's ids, none names a reporter's contact, and only the open queue serves her words (it serves every card's `report_id` and `content_text`, Q-13); of the pinned POSTs, the member's two doors and the render seal have their answers pinned (the web receipt by its fields, the SMS reply and the render answers whole), while sign-in, sign-out and the mail provider's callback are not probed for what they return; the ledger and the export refuse a caller with no session. Door 4550 measured the gated export carrying, to any seat, each reporter's contact, SMS `endpoint_matched` and `tripwire.hit` | migration:0124_a_shreddable_home_for_ai_prose.sql; packages.spine.store.envelope::shred_envelope | tests/test_tenancy_guard.py::TenancyGuard::test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED; tests/test_notice_page.py::NoticePage::test_the_page_carries_NO_OTHER_PERSONS_ANYTHING; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; <M-4 J1 door report, at its landed path> | AMBER |
+```
+
+### What this cure does not do
+
+- **The HEAD/OPTIONS blindness (A15)** is the shared census's, in `test_console_route_guard.verbs()`. Every consumer of `_resolved()` shares it: the route guard, this module, and `test_capability_ledger`. Fixing it is a checker change for the hand to dispatch. D14 and D17 stay green here, and are named.
+- **What is inside a mount** (the build's `/assets`, or any allowed mount) is not seen. Only a new mount is refused.
+- **A changed answer from an existing pinned POST** (sign-in, sign-out, the email callback) is not seen, as round three said.
+- **A1–A3, A9, and A11's product half** (`console_api.py`'s stale header) stand as before.
+
+### Cost of this cure
+
+- **Tokens:** about 32,000. The counter read 14,440,814 when the coordinator's message arrived and 14,408,077 at the last measurement, `11:45:33Z`. That is the remaining-budget figure, not a per-call meter.
+- **Tool uses:** about 20, counted by hand.
+- **Module runs on container 4544:** 1 green, 2 red-first plants, 24 plants, and 7 greens (6 modules plus the observer).
+
+/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/m4-j1-member-reports-MAKER-4544.md
