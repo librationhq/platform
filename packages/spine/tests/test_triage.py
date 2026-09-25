@@ -26,6 +26,8 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.intake.damper import (  # noqa: E402
     drain_overflow, submit_report)
 from packages.spine.intake.intake import intake_report  # noqa: E402
+from packages.spine.tests.sqltext import strip_comments  # noqa: E402
+from packages.spine.triage import order as order_mod  # noqa: E402
 from packages.spine.triage.order import triage_order  # noqa: E402
 
 T = db_util.TENANT
@@ -417,7 +419,57 @@ class TriageFloorTest(unittest.TestCase):
             "seal `transport_error` before the breaker's sample floor "
             "is reached, and sorted behind the later ones")
 
+    # ── 0014's two halves, each witnessed ─────────────────────────────
+    def test_a_report_with_NO_TIER_is_refused_BY_NAME(self):
+        """0014's `SET NOT NULL`. Deleting it left all 203 tests green.
+        A lost tier read as `normal` — the UNSAFE direction for an
+        anti-starvation floor, and indistinguishable from a report
+        genuinely judged ordinary."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id) VALUES (%s) "
+                        "RETURNING card_id", (T,))
+            card = cur.fetchone()[0]
+        with self.assertRaises(psycopg.errors.NotNullViolation):
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance) VALUES (%s, %s, 'member_web', "
+                    "'unverified', 'x', '{}')", (T, card))
+
+    def test_the_per_card_report_index_EXISTS(self):
+        """A TRIPWIRE, stated as one — 0008's own second guard shape.
+        Deleting `CREATE INDEX reports_by_card` from 0014 left all 203
+        green, because no unit-scale plan turns on it. The BEHAVIOURAL
+        proof is the measurement in 0014's header (94.440ms → 2.445ms at
+        50k reports); this catches the statement vanishing."""
+        rows = self._q("SELECT indexdef FROM pg_indexes WHERE schemaname = "
+                       "'spine' AND indexname = 'reports_by_card'")
+        self.assertEqual(len(rows), 1, "0014's index statement vanished")
+        self.assertIn("tenant_id", rows[0][0])
+        self.assertIn("card_id", rows[0][0])
+
     # ── the queue must be deterministic and say why ───────────────────
+    def test_the_sort_ASKS_for_a_deterministic_tiebreak(self):
+        """A TRIPWIRE, and stated as one — the same shape `_CLAIM_SQL`'s
+        `enqueued_at` guard already uses in this repo.
+
+        Ties are reachable: one `submit_report` can create several cards
+        inside one transaction, so `created_at` repeats. But no
+        behavioural test here can separate "deterministic by design"
+        from "deterministic today" — at this table size PostgreSQL
+        returns rows in physical order and repeated reads agree whether
+        or not a tiebreak exists. Removing `card_id` therefore escapes
+        any assertion about observed order, which is exactly why this
+        reads the statement instead of the result and says so.
+        """
+        self.assertRegex(
+            strip_comments(order_mod._ORDER_SQL),
+            r"(?s)ORDER BY .*created_at,\s*card_id",
+            "the queue's sort has no final tiebreak — today the plan "
+            "happens to be stable, and a card could be starved behind "
+            "its own arrival-time twins the moment that changes")
+
     def test_the_queue_says_WHY_a_card_sits_where_it_does(self):
         # `floored` is the operator-facing reason the module promises.
         # A mutation that always reported False survived the suite.

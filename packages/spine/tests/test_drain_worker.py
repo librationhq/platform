@@ -189,6 +189,17 @@ class DrainWorkerTest(unittest.TestCase):
         self.assertEqual(
             self._q("SELECT count(*) FROM spine.staging_quarantine"), 1)
 
+    def test_a_tick_on_an_empty_queue_is_a_noop(self):
+        # Asserts the FIELDS, not an exact dict: this is the only
+        # witness of the return shape, and an exact-dict assertion made
+        # it fail for the wrong reason the moment a key was renamed —
+        # noise that teaches a reader to edit the test rather than read
+        # it.
+        out = worker.drain_tick(self.conn, tenant_id=T)
+        self.assertEqual(out["drained"], 0)
+        self.assertIsNone(out["age_seconds"])
+        self.assertIn("swept", out)
+
     # ── the three the FIRST version passed while breaking the cap ─────
     #
     # Everything above was green while a tick landed 120 reports against
