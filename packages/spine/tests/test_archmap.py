@@ -48,14 +48,36 @@ its witness:
      name is bound again after construction, printed prefix-less as if read;
      `@x.add_api_route(…)`, `@x.mount(…)`, `@x.include_router(…)` silent
      (door 4532 A13, A15). A parameter annotated `FastAPI` is an app, which
-     has no prefix, and is read.
+     has no prefix, and is read. And (doors 4535 A5 A6a, 4536 A5 A6): a
+     router constructed twice under one name; a `FastAPI` parameter that
+     shares a router's name, is re-bound in its body or is shadowed in a
+     nested def; a router built with `**` keywords; an `include_router` into
+     a router; a router or app mounted as a sub-app; a router's name re-bound
+     by an import, a `def`/`class` or an `except … as`; a `.prefix` set
+     through an alias, a subscript or a parameter — each printed a false
+     path, and each is listed.
      -> `test_a_router_the_reader_cannot_resolve_is_listed`.
   F9 AN OPENSSL RUN THE CHAIN DOES NOT SEE — §7 printed `—` under openssl
      for `proof/tsa.py`, which runs it through a name bound by discovery
      (door 4531 A1). The rule, one for every module: an argument list whose
      first element is the literal `"openssl"`, or a name the module binds at
-     its top level to an expression in which that literal appears.
+     its top level to an expression in which that literal appears. Its edges
+     (door 4535 A9): a name bound to a path literal (`'/usr/bin/openssl'`)
+     was not seen, and a name bound to an unrelated expression that holds
+     the literal (`{'tool': 'openssl', 'other': 'git'}`) was read as openssl.
      -> `test_an_openssl_run_through_a_name_is_seen`.
+  F3c THE TEETH RUN A PATCHED GENERATOR — DISCLOSED NARROWING of `d1deb55e`
+     (doors 4535 A2, 4536 B1): `setUpClass` replaced the generator's
+     `state_model` with a cached lambda before any spy existed, so F3's
+     in-process spy never saw a read made inside §3's builder (a
+     `getattr(Path(<outside>), 'read_text')()` there went from RED to
+     GREEN). The teeth now run the tool's own code, unpatched; only the
+     planted generators reuse §3's lines, which do not depend on the tree.
+     -> `test_the_teeth_run_the_generator_unpatched`.
+  F4b A STAMP MADE ONLY FOR THE REAL TREE, OUTSIDE THE HEADER — the planted
+     generation cannot see it and the header scan does not reach it (doors
+     4535 A7, 4536 A4).
+     -> `test_the_generator_calls_no_clock`: by `ast`, no clock in the tool.
 
 Two residual ceilings of the run-time read witness stay ceilings, in the
 doors' own words (door 4531's second re-check; door 4532's A14 H8 and H3):
@@ -82,6 +104,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -306,8 +329,68 @@ class ArchitectureMapTest(unittest.TestCase):
                "def h(): ...\n"                                             # 26
                "def mount_it(target: FastAPI):\n"                           # 27
                "    @target.get('/read-on-an-app')\n"                       # 28
-               "    def i(): ...\n")                                        # 29
-        am, _ = self._planted({"packages/spine/api/zz.py": api})
+               "    def i(): ...\n"                                         # 29
+               "twice = APIRouter(prefix='/zz-planted-first')\n"            # 30
+               "twice = APIRouter(prefix='/zz-planted-second')\n"           # 31
+               "@twice.get('/zz-planted-twice')\n"                          # 32
+               "def j(): ...\n"                                             # 33
+               "_P2 = '/zz-planted-np'\n"                                   # 34
+               "shadowed = APIRouter(prefix=_P2)\n"                         # 35
+               "def k(shadowed: FastAPI):\n"                                # 36
+               "    @shadowed.get('/zz-planted-s24')\n"                     # 37
+               "    def l(): ...\n"                                         # 38
+               "def m(app2: FastAPI):\n"                                    # 39
+               "    app2 = APIRouter(prefix='/zz-planted-z')\n"             # 40
+               "    @app2.get('/zz-planted-rebound-param')\n"               # 41
+               "    def n(): ...\n"                                         # 42
+               "def o(app3: FastAPI):\n"                                    # 43
+               "    def inner():\n"                                         # 44
+               "        app3 = APIRouter(prefix='/zz-planted-z2')\n"        # 45
+               "        @app3.get('/zz-planted-nested')\n"                  # 46
+               "        def p(): ...\n"                                     # 47
+               "kw = APIRouter(**{'prefix': '/zz-planted-kw'})\n"           # 48
+               "@kw.get('/zz-planted-kw-route')\n"                          # 49
+               "def q(): ...\n"                                             # 50
+               "inner_r = APIRouter(prefix='/zz-planted-inner')\n"          # 51
+               "outer_r = APIRouter(prefix='/zz-planted-outer')\n"          # 52
+               "outer_r.include_router(inner_r)\n"                          # 53
+               "@inner_r.get('/zz-planted-included')\n"                     # 54
+               "def r2(): ...\n"                                            # 55
+               "sub = FastAPI()\n"                                          # 56
+               "app.mount('/mounted-sub', sub)\n"                           # 57
+               "@sub.get('/zz-planted-in-sub')\n"                           # 58
+               "def s(): ...\n"                                             # 59
+               "imp = APIRouter(prefix='/zz-planted-imp')\n"                # 60
+               "from .zz_other import imp\n"                                # 61
+               "@imp.get('/zz-planted-imp-route')\n"                        # 62
+               "def t(): ...\n"                                             # 63
+               "exc = APIRouter(prefix='/zz-planted-exc')\n"                # 64
+               "try:\n"                                                     # 65
+               "    pass\n"                                                 # 66
+               "except Exception as exc:\n"                                 # 67
+               "    pass\n"                                                 # 68
+               "@exc.get('/zz-planted-exc-route')\n"                        # 69
+               "def u(): ...\n"                                             # 70
+               "dr = APIRouter(prefix='/zz-planted-def')\n"                 # 71
+               "def dr(): ...\n"                                            # 72
+               "@dr.get('/zz-planted-def-route')\n"                         # 73
+               "def v(): ...\n")                                            # 74
+        # a `.prefix` set through a name that is not one of the module's
+        # routers: every route of that module is listed
+        api2 = ("from fastapi import APIRouter, FastAPI\n"                  # 1
+                "al = APIRouter(prefix='/zz-planted-al')\n"                 # 2
+                "r2 = al\n"                                                 # 3
+                "r2.prefix = '/zz-planted-al2'\n"                           # 4
+                "@al.get('/zz-planted-al-route')\n"                         # 5
+                "def a(): ...\n"                                            # 6
+                "rs = [al]\n"                                               # 7
+                "rs[0].prefix = '/zz-planted-sub2'\n"                       # 8
+                "def w(app: FastAPI):\n"                                    # 9
+                "    app.router.prefix = '/zz-planted-pp'\n"                # 10
+                "    @app.get('/zz-planted-param-route')\n"                 # 11
+                "    def b(): ...\n")                                       # 12
+        am, _ = self._planted({"packages/spine/api/zz.py": api,
+                               "packages/spine/api/zz2.py": api2})
         text = am.generate()
         self.assertNotIn("zz-planted", text,
                          "a route was printed without the prefix it may carry")
@@ -317,7 +400,11 @@ class ArchitectureMapTest(unittest.TestCase):
                   text.split("\n## Could not read\n", 1)[1].splitlines()
                   if ln.startswith("- `")]
         self.assertEqual(unread, [f"- `packages/spine/api/zz.py:{n}`" for n in
-                                  (4, 5, 8, 10, 14, 17, 19, 21, 24, 25)])
+                                  (4, 5, 8, 10, 14, 17, 19, 21, 24, 25)
+                                  + (31, 32, 35, 37, 41, 46, 48, 49, 53, 54,
+                                     57, 58, 61, 62, 67, 69, 72, 73)]
+                         + [f"- `packages/spine/api/zz2.py:{n}`"
+                            for n in (4, 5, 8, 11)])
 
     def test_an_openssl_run_through_a_name_is_seen(self):
         """F9: an argument list headed by a name the module binds to an
@@ -327,9 +414,53 @@ class ArchitectureMapTest(unittest.TestCase):
                "SSL = shutil.which('openssl') or 'openssl'\n"
                "def f():\n"
                "    subprocess.run([SSL, 'ts', '-query'])\n")
-        am, _ = self._planted({"packages/spine/proof/zz_ssl.py": ssl})
+        edges = ("import subprocess\n"
+                 "PATH_SSL = '/usr/bin/openssl'\n"
+                 "X = {'tool': 'openssl', 'other': 'git'}\n"
+                 "def f():\n"
+                 "    subprocess.run([PATH_SSL, 'cms', '-sign'])\n"
+                 "    subprocess.run([X, 'status'])\n")
+        am, _ = self._planted({"packages/spine/proof/zz_ssl.py": ssl,
+                               "packages/spine/proof/zz_ssl2.py": edges})
+        text = am.generate()
         self.assertIn("| `proof/zz_ssl.py` | — | `openssl ts -query` | — |",
-                      am.generate())
+                      text)
+        # door 4535 A9: a path literal is openssl; a dict that holds the
+        # word beside another is not
+        self.assertIn("| `proof/zz_ssl2.py` | — | `openssl cms -sign` | — |",
+                      text)
+
+    def test_the_teeth_run_the_generator_unpatched(self):
+        """F3c: every function of the generator the teeth run is the tool's
+        own code — nothing a spy or a scan needs to see is swapped for a
+        test double."""
+        swapped = sorted(k for k, v in vars(self.am).items()
+                         if isinstance(v, types.FunctionType)
+                         and v.__code__.co_filename != str(TOOL))
+        self.assertEqual(swapped, [], "the teeth run a patched generator")
+
+    def test_the_generator_calls_no_clock(self):
+        """F4b: no clock in `tools/archmap.py` — no import of `datetime`,
+        `time`, `calendar` or `zoneinfo`, no name or string naming one, and
+        no `.today`/`.now`/`.strftime`-like call or file-time attribute.
+        Ceiling: a clock reached through a computed name (`getattr` of a
+        joined string) is a door's reading."""
+        clocks = {"datetime", "time", "calendar", "zoneinfo"}
+        calls = {"today", "now", "utcnow", "strftime", "localtime", "gmtime",
+                 "ctime", "asctime", "time_ns", "fromtimestamp", "st_mtime",
+                 "st_ctime", "st_atime", "getmtime", "getctime"}
+        tree = ast.parse(TOOL.read_text(encoding="utf-8"))
+        bad = sorted({n.lineno for n in ast.walk(tree) if
+                      (isinstance(n, ast.Import)
+                       and any(a.name.split(".")[0] in clocks for a in n.names))
+                      or (isinstance(n, ast.ImportFrom)
+                          and (n.module or "").split(".")[0] in clocks)
+                      or (isinstance(n, ast.Name) and n.id in clocks)
+                      or (isinstance(n, ast.Attribute) and n.attr in calls)
+                      or (isinstance(n, ast.Constant)
+                          and isinstance(n.value, str) and n.value in clocks)})
+        self.assertEqual(bad, [], "tools/archmap.py reaches a clock at these "
+                                  "lines — the map must record no stamp")
 
     def test_no_read_or_process_escapes_at_run_time(self):
         """F3 at run time (door 4532 A10; door 4531 A2's residual): a fresh
