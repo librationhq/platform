@@ -40,6 +40,24 @@ class ContractTest(unittest.TestCase):
         a = C.Abstained(cause="first_progress")
         self.assertTrue(a.abstained)
 
+    def test_an_abstention_must_say_why(self):
+        # §5.1 ROUTES on the cause — breaker_open means the step was
+        # never attempted, hard_timeout means the 30s backstop fired
+        # and the breaker was not doing its job. A causeless abstention
+        # cannot be acted on.
+        with self.assertRaises(ValidationError):
+            C.Abstained()
+        with self.assertRaises(ValidationError):
+            C.Abstained(cause="because")
+
+    def test_every_claim_carries_its_reasoning_and_confidence(self):
+        # An operator in triage_review is reading CLAIMS. A claim with
+        # no reasoning is an assertion wearing a confidence score.
+        for step, kind in C.CLAIM_TYPES.items():
+            with self.subTest(step):
+                with self.assertRaises(ValidationError):
+                    kind()                      # no rationale, no confidence
+
     def test_confidence_is_bounded(self):
         with self.assertRaises(ValidationError):
             C.U1Relevance(rationale="x", confidence=1.4, campus_relevant=True,
@@ -874,6 +892,24 @@ class RunEnvelopeTest(unittest.TestCase):
                     field: value})
                 self.assertIsInstance(out, C.Abstained)
                 self.assertEqual(out.cause, "invalid_output")
+
+    def test_U7_still_drafts_its_TEN_fields_with_the_two_left_NULL(self):
+        """The refusal must not be a schema that refuses the CORRECT
+        answer — the exact defect this type was already cured of once
+        (eight fields against D-047's twelve)."""
+        out = parse_response("u7", {
+            "rationale": "r", "confidence": 0.8,
+            "issue_description": "the lift is stopped",
+            "location_or_asset": "Aspen Hall, third floor",
+            "submitted_proof": [], "source_and_timestamp": "member_web",
+            "responsible_team": None, "priority": None,
+            "duplicate_links": [], "missing_information": ["which lift"],
+            "affected": ["people using the upper floors"],
+            "recommended_first_action": "check the controller",
+            "policy_flags": [], "proof_trail_from_intake": ["report:1"]})
+        self.assertIsInstance(out, C.U7PacketDraft)
+        self.assertIsNone(out.responsible_team)
+        self.assertIsNone(out.priority)
 
 
 if __name__ == "__main__":

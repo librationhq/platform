@@ -1627,6 +1627,83 @@ class PipelineTest(unittest.TestCase):
         self.assertNotIn("understand.pipeline_completed", literals)
 
     # ── C5-5 · U5 IS SKIPPED UNTIL RECALL EXISTS ──────────────────────
+    def test_U5_IS_NEVER_ASKED_and_the_ROW_SAYS_SO(self):
+        """Founder ruling C5-5: *"There is no pgvector search, no
+        episodic store, no rule keys — so the step abstains structurally
+        with an honest seal ('no candidate list was available') and costs
+        NOTHING, rather than paying for a model call on a question the
+        system cannot ask."*
+
+        The step was dispatched on every card, and the only answer it
+        could give was an empty list it had never been given the means to
+        fill.
+
+        SABOTAGE DRIVEN: emptying `STEPS_WITHOUT_AN_INPUT` — i.e. the
+        shape at tip `d672168` — REDS this on U5 reaching the fake.
+        """
+        asked = []
+
+        def call(step, prompt, on_progress):
+            on_progress()
+            asked.append(step)
+            return _claim(step)
+
+        out = self._run(call)
+        self.assertNotIn("u5", asked, "U5 was PAID FOR on a question the "
+                                      "system cannot ask")
+        self.assertEqual(sorted(asked), ["u1", "u2", "u3", "u4", "u6", "u7",
+                                         "u8"])
+        # THE SEAL IS HONEST, AND IT IS STILL THERE. A skipped step that
+        # sealed nothing would leave the record silent about a step the
+        # DAG contains.
+        u5 = out["claims"]["u5"]
+        self.assertIsInstance(u5, C.Abstained)
+        self.assertEqual(u5.cause, "not_dispatched")
+        self.assertEqual(u5.failure_kind, P.NO_INPUT_KIND)
+        self.assertEqual(u5.detail, "no candidate list was available")
+        row = self._q("SELECT tokens_in, tokens_out, latency_ms, output "
+                      "FROM spine.ai_runs WHERE card_id = %s AND step = 'u5'",
+                      self.card)[0]
+        self.assertEqual(row[:3], (None, None, None),
+                         "a step that never left the process billed tokens "
+                         "or claimed a latency")
+        # `failure_kind` SURVIVES the seal (it is not prose), so the
+        # unerasable row can tell this apart from the OS refusing a
+        # thread — which shares the cause word.
+        self.assertEqual(row[3]["failure_kind"], P.NO_INPUT_KIND)
+
+    def test_a_SKIPPED_U5_neither_DEGRADES_the_pass_nor_PULLS_A_HUMAN(self):
+        """**THE LOAD-BEARING HALF.** `_needs_an_operator` returns True
+        for ANY abstention and `degraded` collects every one, so a U5
+        that abstains on every card would route EVERY card in the system
+        to `triage_review`, make `pipeline_completed` unreachable, and
+        publish an outage word (`not_dispatched` is in
+        `card_triage_signals`' §5.1a(iv) set) in the record of every
+        healthy pass.
+
+        SABOTAGE DRIVEN: deleting the `_structurally_skipped` guard from
+        `_needs_an_operator` REDS the route; deleting it from the
+        `degraded` append REDS the literal and `steps_degraded`.
+        """
+        def call(step, prompt, on_progress):
+            on_progress()
+            return _claim(step)
+
+        out = self._run(call)
+        self.assertEqual(out["route"], "continue")
+        self.assertEqual(out["degraded"], [])
+        self.assertEqual(out["causes"], [])
+        payload = self._q(
+            "SELECT payload FROM spine.event_staging WHERE card_id = %s "
+            "AND literal = 'understand.pipeline_completed'", self.card)[0][0]
+        self.assertEqual(payload["steps_degraded"], [])
+        self.assertIs(payload["needs_operator"], False)
+        # AND THE OUTAGE WORD IS NOT IN THE RECORD OF A HEALTHY PASS.
+        # `card_triage_signals` floors an LEP card once four steps
+        # degrade, so a free +1 on every card would push three real
+        # failures over §5.1a(iv)'s line.
+        self.assertNotIn("cause", payload)
+
     def test_a_REAL_not_dispatched_STILL_degrades_and_routes(self):
         """The NEGATIVE the exclusion owes. `not_dispatched` also means
         the OS refused a thread — a genuine failure that must still
@@ -2203,6 +2280,59 @@ class DegradedLandingTest(unittest.TestCase):
                 cur.fetchone()[0], 0,
                 "the proof event SURVIVED a landing that raised — a record "
                 "of something that is not so, in an append-only store")
+
+    def test_a_FAILED_EVENT_rolls_the_card_move_BACK_too(self):
+        """**THE MIRROR LEG, and §5.7's FIRST-named failure — the one
+        that had no witness at all.** §5.7 names two: *"A card that moved
+        with no event is an unexplained state change in an append-only
+        system; an event for a move that did not happen is a record of
+        something that is not so."* The test above catches only the
+        SECOND. A door proved the first was unguarded:
+        `G2-move-BEFORE-seal-transaction-DROPPED` — reorder the two
+        statements AND drop `conn.transaction()` — SURVIVED 0/2.
+
+        **WHY ONE LEG CANNOT COVER BOTH, which is the whole lesson.**
+        Whichever statement runs FIRST, failing it means the second never
+        runs, and a witness aimed at that failure is blind whether the
+        transaction is there or not. So the leg above fails the CAS
+        (live while the order is INSERT-then-UPDATE) and this one fails
+        the INSERT with a card that CAN move (live while the order is
+        UPDATE-then-INSERT). **Each is trivially-true in the other's
+        order — which is exactly why both must exist.** Reordering the
+        production statements now moves the guard from one leg to the
+        other instead of switching it off.
+
+        The card is put in `understanding` on purpose: with a card in
+        `received` the CAS would match nothing and this would degenerate
+        into the leg above.
+        """
+        card = self._card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'understanding' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+        self.assertEqual(self._base(card), "understanding",
+                         "the fixture did not reach the state where the "
+                         "move CAN succeed, so nothing here is load-bearing")
+
+        # An unknown literal fails the INSERT: `event_staging.literal`
+        # is an FK onto `spine.event_literals` (0002). The move is the
+        # statement that must not survive it.
+        with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+            P._seal_pipeline(self.conn, db_util.TENANT, card,
+                             "understand.NOT_A_REAL_LITERAL", ["u1"], ["x"],
+                             gated=False, route="triage_review")
+
+        self.assertEqual(
+            self._base(card), "understanding",
+            "the card MOVED and its proof event did not — an unexplained "
+            "state change in an append-only system, which is the first "
+            "failure §5.7 names and the one nothing was watching")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+            self.assertEqual(cur.fetchone()[0], 0)
 
     def test_TWO_CONCURRENT_passes_on_one_card_cannot_BOTH_run(self):
         """§5.3's create LEASE — **one writer per card, ever** — applied

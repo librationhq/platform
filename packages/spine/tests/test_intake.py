@@ -13,6 +13,10 @@
 # and unverified-entry tests are gone from here — the chain is refused end
 # to end by test_full_loop_rehearsal's verified export, and the other two
 # caught no sabotage. The bullets above stay as the slice's history.)
+# (2026-09-26, door 4566's cure, maker 4575: the one-transaction test is
+# BACK — dropping intake_report's transaction reddens it and leaves every
+# end-to-end test green, so it had signal; only the fold-chain and
+# unverified-entry tests stay gone.)
 #
 # Fixtures are fictional-register only (@example.edu).
 import hashlib
@@ -86,6 +90,21 @@ class IntakeSliceTest(unittest.TestCase):
         self.assertEqual(payload["tier"], "authenticated_member")
         self.assertEqual(payload["tripwire"],
                          {"version": TRIPWIRE_VERSION, "hit": False})
+
+    def test_intake_is_one_transaction(self):
+        before = self._q("SELECT count(*) FROM spine.cards")[0][0]
+        with self.assertRaises(Exception):
+            intake_report(
+                self.conn, tenant_id=T, source_channel="member_web",
+                reporter_ref="member-theo@example.edu",
+                verification_tier="authenticated_member",
+                content_text=None,  # violates reports.content_text NOT NULL
+                intake_priority="normal",
+                provenance={"source": "member_web", "chain": "direct"})
+        after = self._q("SELECT count(*) FROM spine.cards")[0][0]
+        self.assertEqual(before, after,
+                         "a failed intake must leave NO card behind — "
+                         "the atomicity law (§5.7)")
 
     def test_tripwire_fires_overlay_english(self):
         out = intake_report(
