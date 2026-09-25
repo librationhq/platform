@@ -1,6 +1,6 @@
 # HANDOFF — the night stop of 2026-09-26 (the founder's word at 00:38 IST: "Finish the tasks already in progress, then stop at a clean milestone … Write a short handoff note")
 
-*Written by the hand at 2026-09-26 00:40 IST, amended until the stop; the record it points into is `exchange/DOCKET-2026-09-25.md` (on main since #253), `exchange/DOCKET-2026-09-26.md` (the day's docket; on main as of #253's tip, extended on the evidence branch `claude/checkpoint-continuation-20260923` since), the two registers under `exchange/digests/`, and this branch's `exchange/session-prepared-2026-09-25/` (every brief, report and script named below, kept because the scratchpad is volatile). The scratchpad is `/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad` (S); the scripts below are under S and copied to `session-prepared-2026-09-25/scripts/`.*
+*Finalized at 2026-09-26 01:33 IST; first written at 2026-09-26 00:40 IST, amended until the stop; the record it points into is `exchange/DOCKET-2026-09-25.md` (on main since #253), `exchange/DOCKET-2026-09-26.md` (the day's docket; on main as of #253's tip, extended on the evidence branch `claude/checkpoint-continuation-20260923` since), the two registers under `exchange/digests/`, and this branch's `exchange/session-prepared-2026-09-25/` (every brief, report and script named below, kept because the scratchpad is volatile). The scratchpad is `/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad` (S); the scripts below are under S and copied to `session-prepared-2026-09-25/scripts/`.*
 
 ## 1. Complete since the evening handoff (on main, in landing order)
 - **#255 — journey 4, fourth cut** (main `e04556f5`; the module's commit on main `bc351064`): the rehearsal module `03422817` (door 4553) + the Linux fixture cure `755d8797` (door 4568); shard 3 green on CI with the cure. All five essential-journey rehearsals are on main. Cuts #246, #247 (shard 3 red — the Linux-only fixture defect), #254 (the CI records door refused the body's misattribution of the cure's door) closed unmerged. The CI records door approved #255 after the merge (all eleven checks pass).
@@ -27,6 +27,7 @@
 - The build machine's account name on main (327 files, 1,073 occurrences; 328/1,088 with the handle) — fork 1 of the digest.
 - PR-19 vs the sweep; the two-layer refusals; the unwitnessed SQL laws beyond RLS; the promise line's holds — unchanged.
 - The offering's three founder items (the person-danger stems; the notice page's content against the ratified bodies' "for what is known"; the open-queue posture Q-13) and its proposal (regenerate the third-party state from the ledger on a cadence) — in the digest.
+- **A third reading, the weightiest (three doors' findings):** ruling 110's "nothing caught named = DELETE" describes the groups' σ catalogues, and the catalogues were incomplete for tests over schema, SQL, contract text and ordering; doctrine §1 governs — a test that some one-hunk σ reddens with every E* green has signal and is KEEP, whoever wrote the σ. Recorded in the 2026-09-26 docket as the hand's reading; in the digest as a fork if he reads ruling 110 more strictly.
 - The hand's two readings today, recorded as presumed rulings: PR-17's principle reaches a control a kept test names by name (door 4565 A5, the notify share's #7 restored); a "nothing caught" row is measured against E* as it stands at the batch's landing, so journey 1's admission (§8.9) precedes the batch (door 4570 A1).
 
 ## 5. Lessons entered this window
@@ -35,4 +36,4 @@
 - The day's docket and register turn at midnight IST.
 
 ## 6. Cost of the window (the registers)
-- 2026-09-25 register: 117 rows before midnight, 49 distinct worker ids, 20,474,106 context tokens in the rows carrying a leading figure (the digest §5). 2026-09-26 register: COST_26.
+- 2026-09-25 register: 117 rows before midnight, 49 distinct worker ids, 20,474,106 context tokens in the rows carrying a leading figure (the digest §5). 2026-09-26 register: 10 rows; 9 carry a harness token figure summing to 3,873,292 context tokens (the rest: in flight, not yet dispatched).
