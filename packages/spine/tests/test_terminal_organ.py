@@ -82,6 +82,8 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
+from packages.spine.notify.restore_reach import (  # noqa: E402
+    resolve_restore_reach_task)
 from packages.spine.escalation import resolve_stale_task  # noqa: E402
 from packages.spine.proof.verify import VerifyResult  # noqa: E402
 from packages.spine.store.anchor import checkpoint_card  # noqa: E402
@@ -701,7 +703,7 @@ class TheTerminalHolds(unittest.TestCase):
                 "now() + %s::interval,true,%s) RETURNING notice_id::text",
                 (tenant, card, state, cur.fetchone()[0], expiry, correction))
             notice = cur.fetchone()[0]
-            if member and reach in ("gateway_accepted", "queued"):
+            if member and reach in ("gateway_accepted", "queued", "failed"):
                 cur.execute(
                     "INSERT INTO spine.delivery_projections (tenant_id, "
                     "notice_id, recipient_ref, channel, state) "
@@ -1136,6 +1138,96 @@ class TheTerminalHolds(unittest.TestCase):
                          [(c_revoked, "no_last_inch", 1)])
         self.assertEqual(self._holds(conn, tenant, rowless),
                          [(c_rowless, "no_last_inch", 1)])
+
+    def test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return(  # noqa: E501
+            self):
+        """B4 (door 4525's second re-check, its E7): a confession that ended
+        BEFORE the latest reopen — flown while the card was active (door
+        4471 P7's shape), whose harmed resident's carrier refused the number
+        — has an OPEN last-inch task no named human has taken. The card's
+        first terminal never read reach (outside the unit), so the promise
+        is still owed: canon's guard is per harm correction, not per
+        stretch. The return HOLDS on it after this stretch's own confession
+        is served and reached; a named human walks the last inch; the next
+        beat returns — and the sealed word names only the correction this
+        reopen completed, never one it did not (§11.1 E-c)."""
+        tenant = "00000000-0000-4000-8000-0000000000fb"
+        conn = self._campus(tenant, "terminal-return-earlier-reach")
+        card, before = self._reopened(conn, tenant, served_before_reopen=True,
+                                      reach="failed")
+        after = self._confession(conn, tenant, card)  # this stretch's, reached
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        self.assertEqual(out["errors"], {})
+        with conn.cursor() as cur:
+            cur.execute("SELECT task_id::text, resolved_at FROM "
+                        "spine.restore_reach_tasks WHERE tenant_id = %s",
+                        (tenant,))
+            [(task, resolved)] = cur.fetchall()
+        self.assertIsNone(resolved, "the sweep opened no OPEN task")
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over a harmed resident of an "
+                         "earlier confession, unreached, the last inch open")
+        self.assertEqual(self._returned(conn, tenant), [])
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(before, "last_inch_open", 1)])
+
+        resolve_restore_reach_task(conn, tenant_id=tenant, task_id=task,
+                                   resolver_ref="dean-rivera",
+                                   reason="reached the resident at the desk")
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 1, "held": []})
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        [back] = self._returned(conn, tenant)
+        self.assertEqual(back["from_correction"], [after],
+                         "the return named a correction this reopen did not "
+                         "complete")
+
+    def test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING(  # noqa: E501
+            self):
+        """A11 + A11b (door 4525's second re-check): two corrections the
+        record cannot read. One carries no human, so the real fold
+        QUARANTINES it and marks it folded "so it blocks nothing" — neither
+        staged nor sealed; nothing in the tree re-stages an event-shaped
+        quarantine row. The other is sealed with a harmed list that is not
+        a list — the fold checks no payload shape — and a length read over
+        it used to RAISE, taking the terminal organ down for the whole
+        campus every beat. Both HOLD, as `correction_unreadable`; neither
+        raises."""
+        tenant = "00000000-0000-4000-8000-0000000000fc"
+        conn = self._campus(tenant, "terminal-return-unreadable-correction")
+        card, _ = self._reopened(conn, tenant)
+        nobody = self._harm_correction()
+        del nobody["_actor"]
+        self._stage(conn, tenant, card, "correction.issued", nobody)
+        self._stage(conn, tenant, card, "correction.issued",
+                    {**self._harm_correction(),
+                     "harmed_recipients": "rt-not-a-list"})
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["chain"]["quarantined"], 1)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {},
+                         "an unreadable correction took the organ down")
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction",
+                         "the card returned over a correction nobody can read")
+        self.assertEqual(self._returned(conn, tenant), [])
+        [sealed] = self._sealed_corrections(conn, tenant, card)
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(None, "correction_unreadable", 0),
+                          (sealed, "correction_unreadable", 0)])
 
 
 if __name__ == "__main__":
