@@ -243,6 +243,8 @@ It is pasted as the ledger's `## Counts` block.
 
 ## 7 · Draft register entry for the hand (`exchange/CHECKER_CHANGES.md`)
 
+*Superseded by §10.6: doors 4535 A8 and 4536 A8 corrected it. It is kept here as first written. Its R-ALL.roles premise was false; see §10.2.*
+
 > ## N · 2026-09-25 — the measuring instruments' follow-ups: the ledger's run marker and state rules, the map's router resolution, openssl rule and stamp tooth (M-2b + M-3b; rulings 64, 89, 107)
 >
 > - **What changed (the ledger test, `packages/spine/tests/test_capability_ledger.py`):**
@@ -283,3 +285,224 @@ On the branch: `git revert --no-edit d1deb55e 5705a111 5e7e0627 8308dc6d 9f6dbe8
 - **Searches.** Every `git grep` carried the wall exclusions. None printed a line from a walled path. The hits under `crucible/` were `BOOK_*` files, which are not walled.
 - **The design file** was read at the path the brief gave, in the `claude-continuation-20260923` worktree. I did not modify it.
 - **Cost:** this worker only, with no sub-agents and no containers. The session's remaining-token counter went from about 14.96M to about 14.73M, so about 0.23M tokens. That is approximate, not metered.
+
+## 10 · The cure (doors 4535 and 4536)
+
+*Appended 2026-09-25 08:30 IST (02:57 UTC), from `date`. Maker 4534. I spawned no agents and started no container.*
+
+**Where things stand**
+- **The tip, unchanged:** `origin/main` is still `d68cc7ad`.
+- **Commits:** four new ones on top of `d1deb55e`. Nothing was amended or force-pushed.
+  - `310ec7ff`: the ledger's lies, red first;
+  - `fa44f0c4`: the ledger's cure;
+  - `e82820fe`: the map's teeth, red first;
+  - `3df0d69f`: the map's cure.
+- **Pushed:** **`3df0d69f468f94932aa78eb960610958fe791f16`** (`git ls-remote` agrees).
+
+### 10.1 · Failure modes, written before the code
+These are the ledger test's items 18–20 and test_archmap's F3c, F4b and F8b/F9 additions.
+
+- **Ledger L18.** A row relabelled into another class passes that class's rules; for example, `AC-9` relabelled `scope` goes to SCOPE-PHASE-3. Doors 4536 A1, 4535 A4.
+- **Ledger L19.** A supersession can be met by a mere mention; by a longer id (`L-S4.close` "names" `L-S4`); onto a RED target; or by two rows superseding each other. Doors 4536 A2, 4535 A3.
+- **Ledger L20.** Rule 13 can be met by a line that is not a green run: `not OK`, `Ran 0 tests`, `ERROR`, `errors=`, `skipped=`; another module's marker in another segment of the line; the name inside a longer word. Doors 4536 A3 (G1–G5), 4535 A6b.
+- **Map F3c.** The teeth ran a patched generator: `setUpClass` cached `state_model()`, so F3's spy stopped seeing §3's builder. Doors 4536 B1, 4535 A2.
+- **Map F4b.** A stamp made only for the real tree, outside the header. Doors 4536 A4 (ST2), 4535 A7 (M11, M11b).
+- **Map F8b, extended.** Each of these printed a false path:
+  - a double construction under one name (4535 A6a);
+  - a `FastAPI` parameter that shares a router's name (4536 A5 S24), is re-bound in its body, or is shadowed in a nested def;
+  - `**` keywords (S7);
+  - an include into a router (S8);
+  - a mounted sub-app (S9);
+  - a re-binding by import (S10), `except … as` (S11), or `def`/`class`;
+  - a `.prefix` set through an alias, a subscript or a parameter (S12, S13; 4535 A5).
+- **Map F9, extended.** A name bound to a path literal was not seen; a dict holding `'openssl'` beside `'git'` was read as openssl (4535 A9).
+
+### 10.2 · Each finding → its new state
+
+| Finding | New state | Evidence |
+|---|---|---|
+| **4536 B1 = 4535 A2** (F3's spy lost `state_model()`) | **CURED, and DISCLOSED** in test_archmap's docstring (F3c, "DISCLOSED NARROWING of `d1deb55e`") | `setUpClass` no longer patches the generator; only the planted generators reuse §3's lines. **SM1**, door 4536's exact shape (a `getattr(Path(<outside the checkout>), "read_text")` read inside `state_model()`, length printed into the map, map regenerated), was **GREEN at `d1deb55e`** and is **RED at `3df0d69f`**: `FAILED (errors=1)`, `test_the_generator_reads_only_its_walk`. SM2 (reading `START_HERE.md` only when `sys.argv[0] != '-c'`) goes GREEN → RED on the same test. F3c `test_the_teeth_run_the_generator_unpatched` was red first at `e82820fe`. |
+| **4536 A1 = 4535 A4** (class not bound to id) | **CURED** | Rule 18 `ID_CLASS`: AC-, G-A, G-FM- → ac; L-, G-LS- → loop; J-, G-J → journey; I-, G-I- → integration; R- → refusal; SC- → scope. All 200 rows already agree. L1, L1b and L1c were red first; sabotage C1 is RED. |
+| **4536 A2 = 4535 A3** (supersession met by a mention) | **CURED** | Rule 19: the target's capability says `supersedes <id>`, with the id not followed by `.`, `-` or a word character, and the target is neither RED nor superseded, which refuses a cycle. L2, L2b, L3 and L3b were red first; U1–U4 are RED. |
+| **4536 A3 = 4535 A6b** (rule 13's marker) | **CURED** | Rule 20:<br>• `NOT_GREEN` = `FAIL\|ERROR\|errors=\|skipped=\|Ran 0 tests\|not OK` on the line;<br>• the name and the marker must share a segment (split at `;`, `,`, `·`).<br>G1, G2, G3, G3b, G4 and G5 were red first. I added G3c (`ERROR` alone), so each exclusion has its own lie; A13c (`xtest_console_holds`) witnesses the anchor's left half.<br>A13c survived at `d1deb55e` and is RED now. G-ERR, G-ERRS, G-SKIP, G-RAN0, G-NOTOK and G-SEG are all RED.<br>G8 and G9 (`test_console-holds`) stay ceiling (f), named there. |
+| **4536 A4 = 4535 A7** (a stamp only for the real tree) | **CURED** | F4b `test_the_generator_calls_no_clock`, by `ast` over `tools/archmap.py`, refuses:<br>• an import of `datetime`, `time`, `calendar` or `zoneinfo`, a name for one, or a string equal to one;<br>• `.today`/`.now`/`.strftime`-like attributes;<br>• file-time attributes.<br>M11 (door 4536's ST2) and M11b were **GREEN at `d1deb55e`** and are **RED**. Ceiling, in its docstring: a clock reached through a computed name. |
+| **4536 A5** (S24) | **CURED** | A `FastAPI` parameter that shares a module router's name is listed. K11 is RED. |
+| **4536 A6 = 4535 A5** (residual false §4 shapes; the header overclaimed) | **CURED for every shape planted; the rest NAMED** | Cured, each with its own sabotage RED:<br>• S7 `**` (K1);<br>• S8 include into a router, listed and blinded (K2, K3);<br>• S9 mounted sub-app, listed and blinded (K4, K5);<br>• S10 import (K6);<br>• S11 `except … as` (K8);<br>• 4535's `def`/`class` re-binding (K7);<br>• S12/S13 `.prefix` through an alias, subscript or parameter: every route of the module is listed (K9);<br>• a `FastAPI` parameter re-bound in its body or shadowed in a nested def (K12).<br>The header's NOT SEEN names what is left: an aliased verb; a `getattr`; a prefix given by `setattr`; routes given another way; a re-binding by a `match` capture; and the routes, in their own module, of a router whose `.prefix` another module assigns, or that another module includes into a router or mounts. Product code is unchanged: **50 routes, 0 shapes**. |
+| **4536 A7 = 4535 A1** (R-ALL.roles on a false premise) | **CURED; my premise was false** | `evals/records/door-page-lane-2026-08-28.md:84` reads `test_access_matrix **6 OK** (75 surfaces live)`.<br>• The record's commit is `5cd2279d` (2026-08-28). Both witness defs were added at `2423cd42` (2026-08-04), and by `ast` both are in `AccessMatrixTest` at `5cd2279d` (`6 True True`).<br>• The row now cites that record beside DOOR-4522. Its capability is restored to `main`'s exact words, so the false sentence is gone, and it is **GREEN** again.<br>• Counts: **GREEN 54, AMBER 58**, the same as `main`.<br>• §6 item 2 and §7 above carry the false premise as first written; §10.6 corrects the entry. |
+| **4536 A8** (the pinned sets) | **DONE** | The module comment and §10.6 say it in the door's words. |
+| **4535 A6a** (first-construction filter unwitnessed) | **CURED** | F8b plants a double construction. M14 was **GREEN at `d1deb55e`** and is **RED**. |
+| **4535 A8** (the register entry's four corrections) | **DONE** | §10.6. |
+| **4535 A9** (openssl edges) | **CURED, with the rest stated** | A name is openssl when its top-level binding holds a string literal and every string literal in it is `"openssl"` or a path ending `/openssl`. That makes the path-literal name seen and the dict beside `git` not; F9's two edges were red first, and K13 is RED.<br>§7's paragraph states the rule and what it does not see: a path literal written in the list itself; a name imported or bound inside a function; a first element built any other way. The header points there. |
+
+### 10.3 · Red first, pasted
+At `310ec7ff`, the ledger:
+```
+FAIL: … (lie='L1 an ac relabelled scope, then a later phase')
+FAIL: … (lie='L1b a loop relabelled journey')
+FAIL: … (lie='L1c a refusal relabelled scope')
+FAIL: … (lie='L2 superseded onto a row that only mentions it')
+FAIL: … (lie='L2b superseded onto a row that names a longer id')
+FAIL: … (lie='L3 superseded onto a RED row')
+FAIL: … (lie='L3b two rows superseding each other')
+FAIL: … (lie="G1 the module's line says not OK")
+FAIL: … (lie='G2 the module ran no test')
+FAIL: … (lie="G3 the module's run errored")
+FAIL: … (lie="G3b the module's run counts errors")
+FAIL: … (lie="G4 the module's tests were skipped")
+FAIL: … (lie="G5 another module's marker in another segment")
+Ran 3 tests in 0.348s
+FAILED (failures=13)
+```
+At `fa44f0c4`: `Ran 3 tests` / `OK`.
+
+At `e82820fe`, the map:
+```
+FAIL: test_a_router_the_reader_cannot_resolve_is_listed
+FAIL: test_an_openssl_run_through_a_name_is_seen
+FAIL: test_the_teeth_run_the_generator_unpatched
+Ran 13 tests in 2.857s
+FAILED (failures=3)
+```
+At `3df0d69f`: `Ran 13 tests` / `OK`.
+
+### 10.4 · The sabotage tables
+Each sabotage is one hunk, and the file is restored after it. For the map, the map is regenerated under each one so F1 cannot catch it. The scripts are `<scratch>/4534/sabotage_ledger.py` and `sabotage_map.py`, both rewritten this round.
+
+**The ledger at `3df0d69f`.** Control: `Ran 3 tests in 0.444s / OK`. All 26 are **RED** (`FAILED (failures=n)`):
+- the counts and old rules: S4, S4b, R13b, R13c, R14b, R10;
+- rule 13's anchor: A13a, A13b, A13c;
+- rule 20: G-ERR, G-ERRS, G-SKIP, G-RAN0, G-NOTOK, G-SEG;
+- rule 18: C1;
+- rule 19: U1, U2, U3, U4;
+- rule 17: N1, N2, N3, N5, N6;
+- the plant's control: P-ctl.
+
+Against `d1deb55e`'s test module, every hunk that exists there is RED except **A13c, which is GREEN (survives)**: `Ran 3 tests in 0.275s / OK`.
+
+**The map.** Controls: `Ran 11 tests in 2.868s / OK` at `d1deb55e`, `Ran 13 tests in 4.505s / OK` at `3df0d69f`.
+
+| Sabotage (map regenerated) | At `d1deb55e` | At `3df0d69f`: the test that goes red |
+|---|---|---|
+| SM1 (B1): a getattr read outside the checkout, in `state_model()` | **GREEN (survives)** | **RED** `errors=1`: `test_the_generator_reads_only_its_walk` |
+| SM2 (B1): a getattr read of `START_HERE.md` in `state_model()`, sensing the probe | **GREEN (survives)** | **RED**: the same test |
+| M11 (ST2): a §8 date only for the real tree | **GREEN (survives)** | **RED**: `test_the_generator_calls_no_clock` |
+| M11b: a §8 time only when `ROOT` is the repository | **GREEN (survives)** | **RED**: the same test |
+| M14: the first-construction filter removed | **GREEN (survives)** | **RED**: F8b |
+| M8: door 4531's σ2b | RED | **RED**: F4b and F4 |
+| K1–K9, K11, K12: `**`; include listed and blinded; mount listed and blinded; import, `def`/`class`, `except` as re-bindings; `.prefix` through an alias blinds all; S24; a re-bound `FastAPI` param | — (not a hunk there) | **RED**: F8b, each |
+| K13: any string beside openssl names it | — | **RED**: F9 |
+| M5, M7 (round 1) | — | **RED**: F8b, F9 |
+
+K10 (a function's own bindings shadow module names) **survived** in the first cure pass. The clause was dead: the re-binding walk already lists that case. I removed it before committing, so K10's hunk no longer exists at `3df0d69f`.
+
+### 10.5 · Commands, with their verbatim result lines (at `3df0d69f`)
+
+**The map is byte-equal to regeneration**
+- `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`.
+- Byte-equal again on 3.14.3, 3.12.14 and 3.9.6, each under `PYTHONHASHSEED=random LC_ALL=C`.
+- `test_archmap` on 3.12.14 and on 3.9.6 → `OK`.
+
+**The counts block**
+- `python3 -m packages.spine.tests.test_capability_ledger` → `rows: 200` … `state GREEN: 54` / `state AMBER: 58` / `state RED: 58` / `state WAITS-FOUNDER: 13` / `state SCOPE-PHASE-2: 12` / `state SCOPE-PHASE-4: 2` / `state SCOPE-PHASE-5: 3` / `state SUPERSEDED: 0`. It is pasted as the block.
+
+**Each module alone**
+- `/usr/bin/time -p python3 -m unittest …test_capability_ledger` → `Ran 3 tests in 0.449s` / `OK` / `real 1.63`.
+- `…test_archmap` → `Ran 13 tests in 4.576s` / `OK` / `real 4.67`. The un-cached generation costs about 0.5 s, as door 4536 said.
+
+**The brief's three-module run**
+- `python3 -m unittest packages.spine.tests.test_capability_ledger packages.spine.tests.test_archmap packages.spine.tests.test_suite_integrity` → `Ran 22 tests in 32.952s` / `OK`, exit 0.
+
+**The partition** (read-only)
+- `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`.
+- `test_archmap -> shard 4 of 6, position 2`; `test_capability_ledger -> shard 2 of 6, position 3`; `test_suite_integrity -> shard 2 of 6, position 19`.
+
+**The landing checker**
+- `python3 evals/check_landing.py --base origin/main --head HEAD` → exit 0:
+  - `check_landing: base origin/main  head HEAD  9 commit(s)  5 path(s)`
+  - `• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched`
+  - `• trailers: ✓ 9 commit(s)`
+  - `• person-data: ✓ clean over 660 added line(s) in 5 file(s)`
+  - `check_landing: ✓ all five checks clean`
+
+**Leaks and push**
+- Home paths in the added lines: `0`.
+- `git push origin claude/m2b-m3b-instrument-followups-4534` → `d1deb55e..3df0d69f  claude/m2b-m3b-instrument-followups-4534 -> claude/m2b-m3b-instrument-followups-4534`.
+
+### 10.6 · The draft register entry, corrected (doors 4535 A8, 4536 A8)
+
+> ## N · 2026-09-25 — the measuring instruments' follow-ups: the ledger's run marker, class binding and state rules; the map's router resolution, openssl rule, clock tooth and stamp scan (M-2b + M-3b; rulings 64, 89, 107)
+>
+> - **What changed (the ledger test, `packages/spine/tests/test_capability_ledger.py`):**
+>   - Rule 13's run marker is the witness module's full name as a whole token, never the short name and never a longer module's name (door 4533 A13). It sits in the same segment of the line as a green marker, on a line that says none of `FAIL`, `ERROR`, `errors=`, `skipped=`, `Ran 0 tests` or `not OK` (doors 4535 A6b, 4536 A3).
+>   - The self-check gains a lie for each of door 4533 A14's five surviving sabotages. The planted door lines are held in memory with a control.
+>   - **Rule 17, on every row:**
+>     - SCOPE-PHASE-n only on `scope` and `integration` rows, never on a map gap, and on an `SC-P<n>.` row only its own phase;
+>     - SUPERSEDED only onto a row whose capability says `supersedes <id>` and which is neither RED nor itself superseded (door 4535 A3, 4536 A2);
+>     - `unsettled:` only on the pinned `UNSETTLED` set;
+>     - AMBER with a mechanism names a witness (door 4533 A15).
+>   - **Rule 18:** a row's class is the one its id names (doors 4535 A4, 4536 A1).
+>   - **The pinned sets** `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED` and `HEDGED` only shrink or widen by an edit a door must read: "widening any of them is a one-line checker change that only a door reading the diff will see" (door 4536 A8).
+> - **What changed (the ledger, `exchange/CAPABILITY_LEDGER.md`):**
+>   - Seven GREEN rows add DOOR-4472 as evidence.
+>   - R-ALL.roles stays GREEN, adding `evals/records/door-page-lane-2026-08-28.md`, whose line 84 names `test_access_matrix` green by its full name.
+>     - An interim commit, `8308dc6d`, had moved it to AMBER on a false premise: "no tracked door names `test_access_matrix` green by its full name" (door 4535 A1, door 4536 A7).
+>     - `fa44f0c4` restored it, in `main`'s words.
+>   - Counts: GREEN 54, AMBER 58, as on `main`.
+>   - The header states rules 13, 18 and 19.
+> - **What changed (the map):**
+>   - **Routes.** `tools/archmap.py` reads a route only on:
+>     - a receiver bound once at module level to `APIRouter(…)`/`FastAPI(…)` and never bound again; or
+>     - a parameter annotated `FastAPI` that its function never re-binds (nested functions included) and that shares no module router's name.
+>
+>     It lists, by kind, never by value, with every route on the router each one moves:
+>     - a factory-built, function-local, imported or passed-in receiver;
+>     - a router built with `**` keywords;
+>     - an assignment to any `.prefix` (every route of the module when it is made through an alias, a subscript or a parameter);
+>     - a router name re-bound by an assignment, an import, a `def`/`class` or an `except … as`;
+>     - an `include_router` on a receiver that is not a module-level `FastAPI(…)`;
+>     - a router or app of the module mounted as a sub-app;
+>     - the registration names used as decorators.
+>
+>     NOT SEEN, and named in the header: an aliased verb; a `getattr`; a prefix given by `setattr`; routes given another way; a `match` capture; and the routes, in their own module, of a router whose `.prefix` another module assigns, or that another module includes or mounts (door 4532 A13 A15; door 4535 A5; door 4536 A5 A6).
+>   - **The openssl rule in §7:** a name is openssl when its top-level binding holds a string literal and every one is `"openssl"` or a path ending `/openssl`. The paragraph states its edges (door 4531 A1; door 4535 A9).
+>   - **test_archmap.py:**
+>     - F4 scans a whole planted generation and the committed header (door 4531 A7).
+>     - F4b refuses any clock in the tool by `ast` (door 4535 A7, 4536 A4).
+>     - F3c holds the teeth to the unpatched generator.
+>     - The docstring names the read witness's two residual ceilings in door 4531's words.
+>   - **`ARCHITECTURE_MAP.md`** is regenerated: 50 routes and 0 shapes unchanged; the header, §4's and §7's paragraphs and the tsa row change.
+> - **Disclosed narrowing, and its cure:** `d1deb55e` narrowed F3's in-process read spy. Its `setUpClass` cached `state_model()`, so a read outside the walk inside §3's builder went from RED to GREEN (door 4536 B1, door 4535 A2). `3df0d69f` cures it, and the test's docstring discloses it (F3c).
+> - **Commits (the maker's branch `claude/m2b-m3b-instrument-followups-4534`, maker 4534, Opus 5.5):** `9f6dbe81`, `8308dc6d`, `5e7e0627`, `5705a111`, `d1deb55e`, `310ec7ff`, `fa44f0c4`, `e82820fe`, `3df0d69f`.
+> - **The doors:** ordinary door 4535 (SAFE on `d1deb55e`, nine advisories); bypass door 4536 (YES on `d1deb55e`: B1). [Re-checks on `3df0d69f`: ____]
+> - **Disclosed ceilings:**
+>   - The ledger:
+>     - ceiling (f): a verdict on the next line; a table row naming two modules is one segment; `test_console-holds` counts as `test_console`;
+>     - ceiling (g): the relatedness of an AMBER's mechanism and witness, and a scope or integration row's phase, stay a door's reading.
+>   - The map:
+>     - the read witness's H3 and H8;
+>     - door 4532 A14's other evasions (H1/H1b, H2, H4, H5b, H6, H10), still open;
+>     - F4b's computed-name clock.
+> - **Revert:** `git revert` of the landed commits, newest first.
+> - **Digest:** the next 09:00 IST digest.
+
+### 10.7 · Files at `3df0d69f` (`git diff --numstat origin/main..HEAD`)
+
+| File | +/− | Lines | Bytes | sha256 (16) |
+|---|---|---|---|---|
+| `packages/spine/tests/test_capability_ledger.py` | +243 −17 | 952 | 50,146 | `bd4cc15e3ce544f8` |
+| `exchange/CAPABILITY_LEDGER.md` | +15 −13 | 318 | 79,171 | `459c268afee4dca0` |
+| `tools/archmap.py` | +164 −35 | 657 | 36,909 | `97b6a01c605940b2` |
+| `ARCHITECTURE_MAP.md` (regenerated only) | +4 −4 | 1413 | 80,318 | `c86f7f34d52701cf` |
+| `packages/spine/tests/test_archmap.py` | +234 −5 | 563 | 34,154 | `6d43c7e3906e905b` |
+
+**Revert:** `git revert --no-edit 3df0d69f e82820fe fa44f0c4 310ec7ff d1deb55e 5705a111 5e7e0627 8308dc6d 9f6dbe81`.
+
+### 10.8 · Slips disclosed, and cost
+
+- **My scratch directory `<scratchpad>/4534/` was gone** when this round began; the scratchpad no longer listed it. My first patch command in this round therefore failed to write, and nothing was applied. I recreated the directory and rewrote the sabotage scripts. Round 1's captures are lost; the tables pasted in §3 stand as they were.
+- **My witness commit `e82820fe` expected the wrong F8b list.** It left out `zz2.py:10` (`app.router.prefix` on a parameter, which is correctly listed). I corrected it in `3df0d69f`.
+- **My first form of the tightened openssl rule was wrong.** It read the tuple `("/opt/homebrew/bin/openssl",)` inside tsa's binding as an openssl run, and the regenerated map printed a bare `openssl`. I caught it by diffing the map before committing and narrowed the path literal to names only.
+- **The K10 clause was dead**, and I removed it (§10.4).
+- **The G3c lie was added in the cure commit**, after its rule existed. Its witness is sabotage G-ERR, which is RED.
+- **No walled path was read.**
+- **Cost:** this round alone, about 0.15M tokens (the remaining-token counter went from about 14.71M to about 14.56M). This worker only.
