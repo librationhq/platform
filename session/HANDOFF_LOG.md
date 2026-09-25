@@ -1466,3 +1466,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-25 18:22 IST — landing M-4 journey 3: the recipient receiving protective guidance — one rehearsal module ending in an export a stranger verifies in a separate process; maker 4546; door 4551 SAFE on 24b20f02 (EDIT if a cure followed); the J-3 rows re-stated, no state move; ruling 89's one line — cut from main 7ce68558
 
 ## 2026-09-25 18:52 IST — landing M-4 journey 2: the operator accepting responsibility — one rehearsal module ending in an export a stranger verifies in a separate process; maker 4545; door 4552 REFUSED (B1–B3: the words wider than the assertions) then SAFE on 3ab46adb; the J-2 rows re-stated, no state move; ruling 89's one line — cut from main f714b7ff
+
+## 2026-09-25 22:29 IST — landing M-4 journey 4: the maintainer recovering a failed system — one rehearsal module ending in an export a stranger verifies in a separate process; maker 4547; door 4553 SAFE on 03422817; the J-4 rows re-stated, no state move; ruling 89's one line — cut from main 96a6c051
