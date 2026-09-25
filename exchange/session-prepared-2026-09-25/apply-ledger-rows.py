@@ -17,7 +17,7 @@ cells[-1] = "SUPERSEDED→G-J1-b2"
 rows[i] = "| " + " | ".join(cells) + " |"
 new = {
  "journey": [
-  "| G-J1-b2 | journey | Email opt-out is per channel, as today (ruling 116): \"email opt-out arrives with the first email's own link\". Owed: the witness that every first email carries a working opt-out link, and that using it withholds email and nothing else | packages.spine.notify.templates::render_body |  | n/a | unsettled: whether the first email's body carries an opt-out link today is not established; a witness unit is owed (ruling 116) | AMBER |",
+  "| G-J1-b2 | journey | Email opt-out is per channel, as today (ruling 116): \"email opt-out arrives with the first email's own link\". Not built: no production route lets a member opt out of email before a first email (ruling 116's own question) and the email body has no opt-out logic (door 4537 A6). Owed: the opt-out link in every first email and the witness that using it withholds email and nothing else | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |",
   "| J-1.outsider | journey | Failure path, the outside reporter (ruling 117): a card with no dispatched audience re-enters triage with the reporter told so; the reporter is never left with silence. One unit after U11i's return lands | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |",
  ],
  "loop": [
@@ -29,5 +29,8 @@ new = {
 for cls, lines in new.items():
     last = max(i for i, l in enumerate(rows) if re.match(r"^\| [^|]+ \| " + cls + r" \|", l))
     for k, line in enumerate(lines): rows.insert(last + 1 + k, line)
-p.write_text("\n".join(rows) + "\n", encoding="utf-8")
-print("ledger: G-J1-b superseded; 4 rows appended (journey 2, loop 2)")
+txt="\n".join(rows)+"\n"
+note="*Note, 2026-09-25 (records door 4537, A7): `exchange/investigations/capability-map-INV-4526.md` lands with two restoration notes at its head (the reboot of 07:30 IST); the pinned digest `2483f33da7a73bfb…` is of its body, lines 3–770; the whole file hashes `f70824a4b17de7f4…`.*\n"
+i=txt.index("\n## What a row is"); txt=txt[:i]+"\n"+note+txt[i:]
+p.write_text(txt, encoding="utf-8")
+print("ledger: G-J1-b superseded; 4 rows appended (journey 2, loop 2); the map's pin note added")

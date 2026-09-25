@@ -5,10 +5,10 @@
 set -eo pipefail
 S=/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad
 MAIN="/Users/deepankerseth/Work/Libration AI Platform"; C=/Users/deepankerseth/Work/.libration-platform-worktrees/claude-continuation-20260923
-W=/Users/deepankerseth/Work/.libration-platform-worktrees/land-records-7
+W=/Users/deepankerseth/Work/.libration-platform-worktrees/land-records-7v2
 M1="${1:-}"
 grep -q "⟦FILL:" "$S/digest-2026-09-25-0900.md" && { echo "REFUSED: the digest still carries a placeholder"; grep -o "⟦FILL:[A-Z0-9_]*⟧" "$S/digest-2026-09-25-0900.md"; exit 2; }
-git -C "$MAIN" fetch -q origin; git -C "$MAIN" worktree add -q -b claude/land-records-7-2026-09-25 "$W" origin/main; B=$(git -C "$W" rev-parse --short HEAD); echo "base $B"
+git -C "$MAIN" fetch -q origin; git -C "$MAIN" worktree add -q -b claude/land-records-7v2-2026-09-25 "$W" origin/main; B=$(git -C "$W" rev-parse --short HEAD); echo "base $B"
 prefix() { local f="$1" src="$2"; if git -C "$W" cat-file -e origin/main:"$f" 2>/dev/null; then local m; m=$(git -C "$W" show origin/main:"$f" | wc -c | tr -d ' '); [ "$(git -C "$W" show origin/main:"$f" | shasum | cut -c1-8)" = "$(head -c "$m" "$src" | shasum | cut -c1-8)" ] || { echo "REFUSED: $f on main is not a byte-prefix of $src"; exit 2; }; fi; mkdir -p "$W/$(dirname "$f")"; cp "$src" "$W/$f"; echo "  carried: $f ($(wc -l < "$src" | tr -d ' ') lines)"; }
 append_main() { local f="$1" add="$2"; git -C "$W" show origin/main:"$f" > "$W/$f"; cat "$add" >> "$W/$f"; echo "  appended to main's $f: $(wc -l < "$add" | tr -d ' ') lines"; }
 # 1. append-only records from the evidence branch (prefix-checked against main)
@@ -48,9 +48,32 @@ p.write_text(t[:m.start(2)]+out.strip()+"\n"+t[m.end(2):]); print("counts regene
 PY2
 env -C "$W" PYTHONPATH="$W" python3 -m unittest packages.spine.tests.test_capability_ledger 2>&1 | tail -1
 # 5a. a dated note appended to the three M-3 evidence files landed by #224 that carry the build machine's home path (append-only: the lines stay; the note discloses)
-for f in evidence/doors/m3-archmap-2026-09-25/DOOR-4531.md evidence/doors/m3-archmap-2026-09-25/BYPASS-4532.md evidence/makers/m3-archmap-2026-09-25/MAKER-4529.md; do git -C "$W" show origin/main:"$f" > "$W/$f"; n=$(grep -c "/Users/$USER" "$W/$f" || true); printf -- '\n*Note appended %s by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine'"'"'s home-directory path %s time(s); every copy landed after #225 writes it as `~`. The lines above are not rewritten (append-only).*\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$n" >> "$W/$f"; echo "  noted: $f ($n)"; done
+for f in evidence/doors/m3-archmap-2026-09-25/DOOR-4531.md evidence/doors/m3-archmap-2026-09-25/BYPASS-4532.md evidence/makers/m3-archmap-2026-09-25/MAKER-4529.md; do git -C "$W" show origin/main:"$f" > "$W/$f"; n=$(grep -c "/Users/$USER" "$W/$f" || true); printf -- '\n*Note appended %s by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine'"'"'s home-directory path on %s line(s); every copy landed by the seventh records landing and after it writes the path as `~`. The lines above are not rewritten (append-only).*\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$n" >> "$W/$f"; echo "  noted: $f ($n)"; done
 # 5b. the log line (main's copy + one line from the clock; the sixth landing's form)
 git -C "$W" show origin/main:session/HANDOFF_LOG.md > "$W/session/HANDOFF_LOG.md"; printf -- '\n## %s — the seventh records landing (cut from main %s): rulings 100–113 (the terms of the hand'"'"'s autonomy), the 09:00 digest, the presumed rulings PR-11…PR-16, the measuring-system design, the doctrine'"'"'s §8.5, the night'"'"'s docket, the registers with the verdict column, NEXT_FREE retired, fix_plan'"'"'s final banner, door 4525'"'"'s refusal of U11i, the day'"'"'s maker reports and investigations%s; ruling 89'"'"'s one line\n' "$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')" "$B" "$( [ -n "$M1" ] && printf ', THE_HANDOFF'"'"'s four record laws, curated index and methods (M-1, maker 4527)' )" >> "$W/session/HANDOFF_LOG.md"; echo "  log line appended"
+# 5c. the parked-packages report's head note; the account name written as ~ / <user> in every new or changed .md (records door 4537, B4); a dated note under THE_HANDOFF §12 (the register snapshot M-1 measured was lost)
+python3 - "$W" <<'PY3'
+import subprocess, pathlib, os, sys
+W=pathlib.Path(sys.argv[1]); user=os.environ["USER"]; forms=[f"/Users/{user}", f"-Users-{user}"]
+pp=W/"exchange/investigations/parked-packages-INV-4530.md"
+if pp.exists() and not pp.read_text().startswith("*Restored"): pp.write_text("*Restored on 2026-09-25 from the investigator's transcript after the session scratchpad was lost in a reboot: a replay of its Write and Edit calls, 0 misses; nothing was re-emitted.*\n\n"+pp.read_text()); print("  parked report: head note added")
+changed=[l[3:].strip() for l in subprocess.run(["git","status","--porcelain"],cwd=W,capture_output=True,text=True).stdout.splitlines()]
+files=[]
+for c in changed:
+    p=W/c
+    if p.is_dir(): files+=list(p.rglob("*.md"))
+    elif c.endswith(".md"): files.append(p)
+n=0
+for p in files:
+    t=p.read_text(encoding="utf-8", errors="replace"); k=sum(t.count(f) for f in forms)
+    if not k: continue
+    t=t.replace(f"/Users/{user}","~").replace(f"-Users-{user}","-<user>")
+    p.write_text(f"*Landed copy: {k} occurrence(s) of the build machine's account name (in home-directory and scratchpad paths) are written as `~` / `<user>` in this copy — a person-data class by shape (records door 4537, B4); nothing else differs from what the agent wrote.*\n\n"+t, encoding="utf-8"); n+=1
+print("  account name redacted in", n, "file(s)")
+h=W/"exchange/THE_HANDOFF.md"; t=h.read_text()
+t+="\n*Dated note under §12, 2026-09-25 (records door 4537, could-not-verify; the hand): the register snapshot the table above measured (119 lines, sha `26204fb5…`) was lost when the session scratchpad was cleared by a reboot at 07:30 IST; the landed `exchange/digests/cost-ledger-2026-09-24.md` is main's copy plus the eight night rows the transcript replay recovered, and M-1's own awk over it gives doors 16 rows 121,821–487,494, re-checks 3 rows 23,332–79,084, makers 7 rows 148,834–443,229 (two maker rows of the snapshot were not recovered by the replay); the table's figures stand as measured on the snapshot and are not re-derivable from the tree.*\n"
+h.write_text(t); print("  THE_HANDOFF §12: the snapshot note appended")
+PY3
 # 6. person-data pre-scan of every new or changed .md (the class only, never the value), before the checker
 cd "$W" && python3 - <<'PY'
 import pathlib, importlib.util, subprocess, sys

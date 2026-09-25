@@ -111,28 +111,6 @@
 | 4515 (re-check of #218) | records door re-check — REFUSED on a new B1 (the hand's 20:30 docket line misstated the inventory's baseline) | Opus 5.5 xhigh | 79,084 (320,909 cumulative) | 36 | 8.4 min |
 | 4515 (second re-check, #219) | records door re-check — REFUSED on a new B1 (the hand's 20:39 line corrected words the docket never carried) | Opus 5.5 xhigh | 39,881 (360,790 cumulative) | 16 | 4.0 min |
 | 4425b | door: records landing re-verify (SAFE on b48e38df, B1–B11) | Fable (resumed) | 327,095 | 33 | 16.5 min |
-| 4469 | maker: U2g the console text boundary (2964a05c; 24 modules OK; three sabotages; 17 tests red against U2f's own code) | Opus 5.5 xhigh | (usage pending) | | |
-| 4476 | maker: W-1 the console's refusal readers (6f0b39a6; vitest 281/281; build green; 24 witnesses red-first) | Opus 5.5 xhigh | (usage pending) | | |
-| 4480 | door: W-1 the console's refusal readers —  | Opus 5.5 xhigh | 186,885 | 74 | 29.5 min |
-| 4484 | door: the fourth records landing — SAFE; A2: ruling 33's own limit may make the reopen word his fork | Opus 5.5 xhigh | (usage pending) | | |
-| 4483 | door: P-1 the verifiers — REFUSED on B1 (the reported genTime forgeable from the reply's unsigned status; driven) | Opus 5.5 xhigh | (usage pending) | | |
-| 4486 | maker: U11f-b the reopen edge rides the mint's impact.assessed, renamed audience_added (974c7f9e; twelve modules OK; two sabotages) | Opus 5.5 xhigh | (usage pending) | | |
-| 4489 | door: U2i —  | Opus 5.5 xhigh | 238,089 | 87 | 25.2 min |
-| 4494 | door: P-2 —  | Opus 5.5 xhigh | 173,219 | 61 | 16.4 min |
-| 4493 | door: U11e-c —  | Opus 5.5 xhigh | 307,961 | 71 | 25.5 min |
-| 4495 | door: U11j —  | Opus 5.5 xhigh | (usage pending) | | |
-| 4492 | door: the enactment content (E17.1 charter) on 263fca86 / PR #203 —  | Opus 5.5 xhigh | 487,494 | 181 | 42.1 min |
-| 4500 | door: T-1 the template copy flake cure —  | Opus 5.5 xhigh | 178,896 | 44 | 21.1 min |
-| 4501 | door: P-2b exact imprint equality —  (general-purpose type on Opus; effort not settable) | Opus 5.5 (effort NOT ESTABLISHED) | 302,434 | 76 | 35.8 min |
-| 4502 | door: the re-made enacting commit 03c90be2 / #205 (E17.1 charter) — ; bypass NO | Opus 5.5 xhigh | 246,188 | 95 | 29.4 min |
-| 4504 | door: P-1b — ; 10 advisories; the combined stack (U11e chain + P-1b) green on ten modules | Opus 5.5 xhigh | 270,483 | 83 | 23.9 min |
-| 4505 | maker: P-2c — path one reads the algorithm on four readers; signer-crafted witnesses; the operator tool's anchor pinned; the id-newline forgery closed; the CLI fallback's default-cert-directory leak (17b4a13e, f143af81; 10 sabotages red) | Opus 5.5 xhigh | ~400,000 (its own account; the notification's figure pending) | | |
-| 4506 | door: P-2c path one strict — ; 9 advisories; 7 could not verify | Opus 5.5 xhigh | 217,005 | 60 | 22.3 min |
-| 4508 | maker: P-2d — the act resolves its anchor before any egress; the CLI's OpenSSL-3 gate says why; the path-one witness (435a85d9; 7 sabotages red) | Opus 5.5 xhigh | ~190,000 (its own account; the notification's figure pending) | | |
-| 4510 | door: P-2d — ; advisories as extracted; 5 could not verify | Opus 5.5 xhigh | 159,683 | 67 | 15.9 min |
-| 4514 | door: W-1b — ; 7 advisories; 8 could not verify | Opus 5.5 xhigh | 121,821 | 50 | 13.2 min |
-| 4512 | door: N1d — ; 6 advisories; 9 could not verify | Opus 5.5 xhigh | 158,709 | 55 | 18.6 min |
-| 4515 | records door: the sixth records landing #217 —  (B1 a false count in the docket, door 4493 "advisories: 0"); 13 advisories | Opus 5.5 xhigh | 241,825 | 107 | 20.9 min |
 | 4515 (third re-check, #220) | records door re-check — SAFE | Opus 5.5 xhigh | 23,332 (384,122 cumulative) | 11 | 2.7 min |
 | 4513 | maker: R-1 — the engine unit: commit_action moves every axis under the lock; the four movers migrate; _arm_approved's card predicate (64b004d7; 54 modules green; 13 sabotages red; explorer unchanged) | Opus 5.5 xhigh | ~520,000 (its own account; the notification's figure pending) | | |
 | 4522 | door: R-1 the engine unit — ; 5 advisories (A1 the lock-strength window, two worker processes on one campus) | Opus 5.5 xhigh | 362,503 | 152 | 53.4 min |

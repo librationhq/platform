@@ -108,3 +108,5 @@
 **The reversal cost.** One unit changing the sweep so it never re-opens a task after a human's resolve, and the rule to EVERY; low.
 
 **How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST).
+
+*Dated note under PR-17, 08:24 IST (records door 4537, B3(d),(e)): the counts in the question were the hand's — G8's table flags eight §7c-2 controls, not nine plus one; with G7's fourteen (its §4 list) the rule keeps twenty-two can-it-fail controls and, separately, one fixture guard (T-1's template test); the rule is unchanged.*
