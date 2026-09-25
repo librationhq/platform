@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""A journey rehearsal's ledger rows, applied by the hand at the landing: the 8-cell rows the maker proposed verbatim in its report (the last proposal of each id wins), any door-report placeholder filled with the landed door path, the journey's own row gaining that path as evidence; no state move accepted. Usage: ledger-jN.py <worktree> <maker report> <journey row id> <landed door path>. Regenerates the counts; exits with the module's status."""
+import sys, pathlib, re, subprocess, os
+W=pathlib.Path(sys.argv[1]); REPORT=pathlib.Path(sys.argv[2]); JID=sys.argv[3]; DOOR=sys.argv[4]
+p=W/"exchange/CAPABILITY_LEDGER.md"; rows=p.read_text(encoding="utf-8").splitlines()
+proposed={}
+for l in REPORT.read_text(encoding="utf-8").splitlines():
+    if l.startswith("| J-") or l.startswith("| R-") or l.startswith("| G-"):
+        c=[x.strip() for x in l.strip().strip("|").split("|")]
+        if len(c)==8 and c[7] in ("GREEN","AMBER","RED","WAITS-FOUNDER") or (len(c)==8 and c[7].startswith(("SCOPE-","SUPERSEDED"))):
+            proposed[c[0]]=c
+assert JID in proposed, (JID, sorted(proposed))
+def find(prefix):
+    idx=[i for i,l in enumerate(rows) if l.startswith(prefix)]; assert len(idx)==1,(prefix,idx); return idx[0]
+for rid,new in proposed.items():
+    i=find(f"| {rid} |"); old=[x.strip() for x in rows[i].strip().strip("|").split("|")]
+    assert new[7]==old[7], (rid, "state move proposed", old[7], new[7])
+    new=[re.sub(r"<[^>]*door[^>]*>", DOOR, x) for x in new]
+    new=[re.sub(r"\bW2\b", "tests/test_journey_2_operator_accepts.py::OperatorAccepts::test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT", x) if JID=="J-2" else x for x in new]
+    if rid==JID and DOOR not in new[6]: new[6]=(new[6]+"; "+DOOR) if new[6] and new[6]!="n/a" else DOOR
+    rows[i]="| "+" | ".join(new)+" |"
+p.write_text("\n".join(rows)+"\n", encoding="utf-8")
+env={**os.environ,"PYTHONPATH":str(W)}
+out=subprocess.run([sys.executable,"-m","packages.spine.tests.test_capability_ledger"],cwd=W,capture_output=True,text=True,env=env).stdout
+t=p.read_text(encoding="utf-8"); m=re.search(r"(## Counts\n```text\n)(.*?)(```)", t, re.S); p.write_text(t[:m.start(2)]+out.strip()+"\n"+t[m.end(2):], encoding="utf-8")
+r=subprocess.run([sys.executable,"-m","unittest","packages.spine.tests.test_capability_ledger"],cwd=W,capture_output=True,text=True,env=env)
+print("  rows applied ("+", ".join(sorted(proposed))+"); counts, whole:\n"+"\n".join("    "+l for l in out.strip().splitlines())+"\n  module:", "OK" if r.returncode==0 else "RED")
+if r.returncode: print("\n".join(r.stderr.strip().splitlines()[-8:]))
+sys.exit(r.returncode)
