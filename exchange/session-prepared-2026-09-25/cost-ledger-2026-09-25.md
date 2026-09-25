@@ -27,4 +27,5 @@
 | 4520 (re-emission) | investigator: G5's report re-emitted from context after the reboot (984 lines, disclosed; the total row equals the first emission's) | Opus 5.5 xhigh | 27,914 (660,801 cumulative) | 11 | 7.3 min | report re-emitted |
 | 4517 (re-emission) | investigator: G3a's report re-emitted from context after the reboot (413 lines, disclosed; the first had 1,704) | Opus 5.5 xhigh | 44,254 (633,728 cumulative) | 14 | 10.0 min | report re-emitted |
 | 4521 (re-emission) | investigator: G8's report re-emitted from context after the reboot (647 lines, disclosed) | Opus 5.5 xhigh | 33,821 (620,307 cumulative) | 11 | 10.1 min | report re-emitted |
-| 4524 (re-emission) | investigator: G7's report re-emitted from context after the reboot (4841 lines, disclosed; the first had 6,338) | Opus 5.5 xhigh | (filled from the notification when read) | — | — | report re-emitted |
+| 4524 (re-emission) | investigator: G7's report re-emitted from context after the reboot (4,841 lines, disclosed; the first had 6,338) | Opus 5.5 xhigh | 81,928 (632,894 cumulative) | 22 | 11.3 min | report re-emitted |
+| 4519 (re-emission) | investigator: G4b's report re-emitted from context after the reboot (1353 lines, disclosed; the first had 1,577) | Opus 5.5 xhigh | 67,427 (790,323 cumulative) | 16 | 11.6 min | report re-emitted |
