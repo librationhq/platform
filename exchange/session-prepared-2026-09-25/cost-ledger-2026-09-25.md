@@ -31,3 +31,5 @@
 | 4519 (re-emission) | investigator: G4b's report re-emitted from context after the reboot (1353 lines, disclosed; the first had 1,577) | Opus 5.5 xhigh | 67,427 (790,323 cumulative) | 16 | 11.6 min | report re-emitted |
 | 4507 (re-emission) | investigator: the testing inventory re-emitted from context after the reboot (916 lines, disclosed) | Opus 5.5 xhigh | 63,326 (587,475 cumulative) | 33 | 14.0 min | report re-emitted |
 | 4537 | records door: the seventh records landing of 2026-09-25 (branch claude/land-records-7-2026-09-25, base d68cc7ad) | Opus 5.5 xhigh | running | — | — | dispatched at the cut |
+| 4538 | investigator: G6a dispositions — the SQL laws in db/migrations 0001–0062 (with the eight G6 modules and E*-core per σ) | Opus 5.5 xhigh | running | — | — | dispatched 08:01 IST |
+| 4539 | investigator: G6b dispositions — the SQL laws in db/migrations 0063–0125 | Opus 5.5 xhigh | running | — | — | dispatched 08:01 IST |
