@@ -1480,3 +1480,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 04:17 IST — landing: the RLS probe gates on column privileges and names its ceilings (door 4563 A7, A8, A10) — maker 4581's cfde9033 and its cure 408d5d75 after door 4584's A1; door 4584 SAFE on cfde9033 and SAFE on the cure; no ledger row moves; ruling 89's one line — cut from main 7bd83e50
 
 ## 2026-09-26 04:30 IST — landing: six stale sentences say what the bytes do (the co-founder account's B9, B11, B12, B15, C7) — docstrings in session.py, paging.py, app.py, console_api.py and the two verifier documents; maker 4580; door 4587 SAFE on 7b31345f and SAFE on the second commit ead3b4c8 (its A2–A5 taken); no ledger row moves; ruling 89's one line — cut from main 2b0e9cea
+
+## 2026-09-26 05:19 IST — landing: a stop during the worker's reconnect backoff is honoured (door 4564 A1) and journey 4's not-walked heading says which legs are walked elsewhere (door 4577 A4); maker 4583; door 4588 SAFE on 8c4182e2; G-J4-d gains one sentence and its AMBER clause names both witnesses, no state move; ruling 89's one line — cut from main 23cf69b7
