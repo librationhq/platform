@@ -43,11 +43,11 @@ write the schema refuses.
 | ⑧ the second tap | counted, and the page says a fetch is no claim anyone read it; her row does not move | — |
 | ⑨ the stranger (J-3, J-all.privacy) | GREEN in its own process; from the bundle alone — this card's story in order; every human act on the card is the reporter's or the seat's, counted by name; each wire answer with its channel and `wire: fake`; each withheld leg by person, channel and why (Okafor's apology withheld on SMS only); the page fetch sealed with its band and nothing about who fetched | a cookieless export is 401 (C2-3); Wren's `failed` rewritten as `gateway_accepted` is RED [canonical] |
 
-**THE DISCLOSURE PIN.** ④ asserts the seat's queue exactly, and Tam is not
-on it: `restore_reach.py` opens no task for a person whose only row is
-`outcome_ambiguous` ("that gap is the wire-refusal gap one state over, it is
-NOT ruled"), and nothing reconciles the row (⑤). The day a cure lands, ④
-must move with it.
+**THE DISCLOSURE PIN.** ④ asserts the seat's queue for this notice exactly,
+and Tam is not on it: `restore_reach.py` opens no task for a person whose
+only row is `outcome_ambiguous` ("that gap is the wire-refusal gap one state
+over, it is NOT ruled"), and the schema forbids the move a reconcile would
+make (⑤). The day a cure lands, ④ must move with it.
 
 **NAMED, NOT ASSERTED:** after a named human closes Wren's last inch, the
 next beat opens a new task for her (door 4525's A7, docketed as a follow-up
@@ -56,36 +56,39 @@ reads the queue for the apology only.
 
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
-  * **U11i's reach holds `never_sent`, `no_last_inch`, `correction_unreadable`**
-    (J-3.delivery): no running process produces their shapes. `never_sent`
-    needs a confession row still `queued` at the confession's end, and a
-    harm correction is never held or staggered (`cascade.plan_channels`)
-    while the pass that mints its rows drives them; `no_last_inch` needs a
-    harmed person whose every row is their own `declaration_revoked` — no
-    route or organ revokes a declaration — or who has no delivery row,
-    and a confession mints a row per harmed member per channel;
-    `correction_unreadable` needs a correction the fold quarantines or whose
-    harmed set is not a list, and the corrections route seals the session's
-    name and refuses a harmed set that is not a list (⑥). The terminal
-    organ's own witnesses plant each shape by fixture.
-  * **The reconcile of an ambiguous send** (J-3.delivery): no organ resends
-    on ambiguity; `delivery.resent_on_ambiguity` is ratified and 0089's edge
-    list forbids the move (⑤); `mark_ambiguous` is not run by the worker.
-  * **A dead-letter and a reaper** (J-3.delivery, AC-10): ⑦'s refused
-    apology returns to the rail and is refused again on every beat.
-  * **Ruling 116's owed half**: "email opt-out arrives with the first email's
-    own link" — no email carries an opt-out link today.
-  * **What is known, on the page** (J-3): the signed words send the
-    recipient to the link "for what is known"; the page carries who
-    authorized the notice and says its content is not published there yet.
+  * **U11i's reach holds** `never_sent`, `no_last_inch` and
+    `correction_unreadable` (J-3.delivery): no running process produces
+    their shapes. `never_sent` needs a confession row still `queued` at the
+    confession's end, and a harm correction is never held or staggered
+    (`cascade.plan_channels`) while the pass that mints its rows drives
+    them; `no_last_inch` needs a harmed person whose every row is their own
+    `declaration_revoked` — no route or organ revokes a declaration — or who
+    has no delivery row, and a confession mints a row per harmed member per
+    channel; `correction_unreadable` needs a correction the fold quarantines
+    or whose harmed set is not a list, and the corrections route seals the
+    session's name and refuses a harmed set that is not a list (⑥). The
+    terminal organ's own witnesses plant each shape by fixture.
+  * **The reconcile of an ambiguous send** (J-3.delivery; G-A10-b): no
+    organ resends on ambiguity; `delivery.resent_on_ambiguity` is ratified
+    and 0089's edge list forbids the move (⑤); `mark_ambiguous` is not run
+    by the worker.
+  * **A dead-letter and a reaper** (J-3.delivery, AC-10; G-A10-a): an item
+    the fence refuses goes back to `pending` and is retried on every beat
+    (`worker.py::_dispatch`'s own words) — ⑦'s refused apology among them;
+    named, not asserted here.
+  * **Ruling 116's owed half** (G-J1-b2): "email opt-out arrives with the
+    first email's own link" — no email carries an opt-out link today.
+  * **What is known, on the page** (J-3): the message carries the signed
+    words and a link (②); the page the link opens carries who authorized
+    the notice and says the notice's own content is not published there
+    (③).
   * **A reply path and a real wire** (J-3): nothing threads a recipient's
     reply to the notice, and a running process wires no SMS or email
     provider.
   * Walkable and not walked here: the high-need page to the on-call
-    (J-2.unavailable; `paging.py`'s third arm, on the seam — this campus
-    configures no window or on-call contact, and the beat reports `page`
-    unconfigured) and the send freeze (the fence's other leg; the living
-    loop walks it).
+    (J-2.unavailable; `paging.py`'s third arm, on the seam, which needs a
+    campus window and an on-call contact this campus does not configure)
+    and the send freeze (the fence's other leg; the living loop walks it).
 
 **WHAT THIS CANNOT DO.** The model is a stub, and both wires are fakes
 (ruling 71): every `gateway_accepted` and `dispatched` here is a fake's
@@ -95,6 +98,44 @@ file drives that same path. The export is the WHOLE tenant chain
 (`proof/export.py`): the stranger holding it reads every resident named in a
 last-inch or withheld seal — which is why the route answers only a witnessed
 seat.
+
+**RED-FIRST — MEASURED on this module at `e6ddd721` (its first commit, on
+`d96e4277`): forty sabotages, each one hunk of product bytes applied, the
+module run, the file restored and its sha checked against HEAD; forty red,
+none green.** By leg, what each broke and where the module went red:
+  * ① the worker signing its own draft → the draft; the approve route
+    without its guard → 200, not 401; `ApproveIn` taking extra fields → 200,
+    not 422; the signed artifact's words altered → bound ≠ shown;
+  * ② consent blind to a STOP → Nadia's number on the wire; a refusal, or a
+    lost send, recorded as another state → the fates; the wire's body
+    altered, or carrying another row's token → her words, her link;
+  * ③ the page's owner column swapped for every endpoint, for her own ref,
+    or for the card id → another resident's number, her own ref, the owner
+    line; the approver, validity, not-published and 911 lines each removed →
+    that line; the prefetch window read from no policy → the uncounted tap;
+    an unknown token answering 410 → the flat 404; the card's open read
+    grouped by recipient → a resident named there;
+  * ④ the queue read without its guard → 200, not 401; the high-need set
+    empty → the queue's order; an ambiguous row counted as a closed channel
+    → a third task opens (the pin, caught at the opened count);
+    `ResolveIn` taking extra fields → 200, not 422; the resolve's
+    compare-and-swap never matching → the resolve raises;
+  * ⑤ `outcome_ambiguous → queued` added to 0089's edge list → the move is
+    not refused;
+  * ⑥ `CorrectionIn` taking extra fields, or a string for the harmed set →
+    200, not 422; R1's veto dropped → the apology on both phones; one STOP
+    withholding every channel → no email; the apology's withheld rows
+    written as the member's own withdrawal → no last inch (re-measured after
+    ⑥ read the queue before the rows);
+  * ⑦ the claim-time expiry leg blinded → the expired apology on Tam's phone;
+  * ⑧ a counted fetch moving the row → her row `carrier_delivered`;
+  * ⑨ the export without its guard → 200, not 401; the export dropping its
+    last event → the CLI's RED [truncation]; the resolve sealed under another
+    literal → the story; the approval sealed as the machine → the human acts
+    (the CLI still GREEN); the wire unnamed → the wire answers; the withheld
+    seal without its why → the withheld legs; a requester key in the fetch
+    seal → the band; the CLI's canonical layer skipped → the dressed failure
+    GREEN.
 """
 import collections
 import json
@@ -193,7 +234,8 @@ class RecipientGuided(unittest.TestCase):
                     if e["notice_id"] == notice_id]
 
         def later(**delta):
-            return (datetime.now(timezone.utc) + timedelta(**delta)).isoformat()
+            return (datetime.now(timezone.utc)
+                    + timedelta(**delta)).isoformat()
 
         # ── ① A NAMED HUMAN AUTHORIZES WHAT THE RESIDENTS WILL READ. The
         # beat understands the report and drafts, and stops there; the seat
@@ -244,7 +286,8 @@ class RecipientGuided(unittest.TestCase):
             rows = {m: (t, d) for m, t, d in cur.fetchall()}
         said, link = phones.got[EP[OKAFOR]].rsplit("\n", 1)
         self.assertEqual(said, bound["body"],
-                         "her phone carried words the named human did not sign")
+                         "her phone carried words the named human did not "
+                         "sign")
         tapped = urlsplit(link).path
         self.assertEqual(tapped, f"/n/{rows[OKAFOR][0]}",
                          "her message carried a link that is not her own")
@@ -346,16 +389,16 @@ class RecipientGuided(unittest.TestCase):
         self.assertEqual(mail.sent, [MAIL[OKAFOR]],
                          "116: her SMS STOP stopped her email too — or "
                          "Nadia's opted-out email was sent")
+        self.assertEqual(sorted(owed(apology)), [
+            (NADIA, "endpoint_suppressed", False),
+            (OKAFOR, "endpoint_suppressed", False)],
+            "a stopped channel's apology opened no last inch")
         self.assertEqual(
             (self._rows(apology), self._rows(apology, "email")),
             ({OKAFOR: ("endpoint_suppressed", "opted_out"),
               NADIA: ("endpoint_suppressed", "opted_out")},
              {OKAFOR: ("dispatched", None),
               NADIA: ("endpoint_suppressed", "opted_out")}))
-        self.assertEqual(sorted(owed(apology)), [
-            (NADIA, "endpoint_suppressed", False),
-            (OKAFOR, "endpoint_suppressed", False)],
-            "a stopped channel's apology opened no last inch")
 
         # ── ⑦ THE CLOCK. A second apology, with a three-second expiry, waits
         # on a campus with no wire; its clock passes; the next beat with a
