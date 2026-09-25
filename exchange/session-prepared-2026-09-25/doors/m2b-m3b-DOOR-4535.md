@@ -1309,3 +1309,123 @@ SAFE
 - **The throwaways of four `main` tips** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
 
 SAFE
+
+## Re-check (the sixteenth commit 50c55a62: the container strip, and item 24 restated) — 2026-09-25 13:39 IST (08:09 UTC)
+
+*Door 4535, under ruling 64, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I used two throwaway worktrees: `<scratch>/4535/wt15-50c55a62`, and `<scratch>/4535/wt16-8ca02dcf` with the unit applied.*
+- *Both were removed with `git worktree remove --force`, and `git worktree list` names neither.*
+- *My door worktree is untouched and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- The r2 branch = `50c55a62be257e1e5158f84290fed8521d14fb2b`, one commit on `4740085c`.
+- `origin/main` is still `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2`.
+- `git diff --stat 4740085c 50c55a62` → `packages/spine/tests/test_capability_ledger.py | 72`, for `45 insertions(+), 27 deletions(-)`.
+- `tools`, `exchange`, `evals`, the map and the map test are unchanged (`git diff --quiet` → 0).
+- The added lines carry `0` home-path prefixes. The commit carries the trailers.
+- The step is still v3: sha256 `f40058af1bb7ea44…` for the scratchpad copy and the checkpoint branch's copy at `e3d24283`.
+
+### The diff, read whole
+- **`BLOCKQUOTE` is replaced by `CONTAINER`** = `^(?:[ \t]+|>|[-*+][ \t]|\d+[.)][ \t]|\[\^[^\]]*\]:)+`. `parse` now strips it where it stripped blockquote markers: after the counts skip, before the math, fence, `|` and colon checks. The tag check still reads the raw line first.
+- **Item 24 is rewritten** into WHAT IS MEASURED and a CEILING. The absolute clause "every GitHub table outside the one table is refused" is gone. The ceiling names my A26 shapes (`\begin {array}` with a space, `\matrix`).
+- **Six new lies:**
+  - Z1 (a quoted single-column table in a four-space list item);
+  - Z3 (the same in a footnote);
+  - Z12 (a quoted fence in a four-space container);
+  - Z13, Z14 and Z15 (a fence on an ordered marker's, a bullet's and a footnote label's own line).
+- **The removed lines** are item 24's old text and the `BLOCKQUOTE` definition and use. No lie was removed.
+
+### Runs
+- **50c55a62 as pushed** (throwaway wt15): `Ran 3 tests in 0.627s` / `FAILED (failures=1)`. The refusals are the two hand rows, `L-S4.machine-done` and `G-J1-b`. Rule 22 returns `[]`.
+- **No honest ledger is refused, and the counts are unchanged.** I ran `parse()` under `4740085c`'s module and `50c55a62`'s on the ledger at ten tips: `d68cc7ad` (200 rows), `fc6859d8`, `9cda4210`, `d107ad49`, `15576513`, `8ca02dcf`, `925ee452`, `b812c1cb`, `4740085c` and `50c55a62` (204 each). At every tip:
+  - the new module finds no problems;
+  - the old and new counts are equal (`True`), and the typed block equals the new output (`True`);
+  - **60 lines carry a container prefix, and none is caught.**
+- **The step v3 on wt15 → exit 0.** It printed its counts whole: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`, then `module: OK`. `git diff --numstat` → `4 4`.
+  - Both modules → `Ran 16 tests in 5.307s` / `OK`.
+  - Refusals `[]` and `[]`; the typed counts equal the module's output.
+  - `--check` → `byte-equal`, rc=0.
+- **`main` `8ca02dcf`** (throwaway wt16): `git diff fc6859d8 50c55a62` was written to a file and applied with `git apply --index`: rc=0. The step v3 → exit 0, `module: OK`. Both modules → `Ran 16 tests in 5.358s` / `OK`. `--check` → `byte-equal`, rc=0.
+- **The sweep at `50c55a62`:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+
+### My sabotage sets, controls green on the re-stated copy
+- **The ledger, 55 of 60 RED** (`r11_sabotage_ledger_4535.py`). Control: `Ran 3 tests in 0.530s / OK`.
+  - All standing hunks are RED, including X22f, W9′, W9″, M1–M3 and K-C1/K-C2. The Q hunks written for the removed `BLOCKQUOTE` were dropped.
+  - **The container strip, nine new hunks.** These are RED:
+    - Z-a (the strip removed), `failures=11`;
+    - Z-b (no indentation alternative), `failures=3`;
+    - Z-c (no `>`), `failures=8`;
+    - Z-d (no bullet alternative);
+    - Z-e (no ordered-marker alternative);
+    - Z-f (no footnote label);
+    - Z-g (one prefix only), `failures=4`.
+  - **Survivors:**
+    - **W6** and **W8**, as before: neither can hide a row alone.
+    - **K-C3** (the colon rule without U+000B/U+000C). **Still unwitnessed**; A25 was not taken.
+    - **Z-h** (only `-` bullets) and **Z-i** (only `.` ordered markers). In memory these lose exactly one shape each: a fence on a `* ` or `10) ` item's own line (`* ````, `10) ````) passes, where the committed code refuses both. The colon and `|` rules are untouched by them: `3)` then an indented `:---` is still refused under Z-i, because the continuation's indent is stripped. A fence can only turn a table into code, so these two are the low-stakes side. See A29.
+- **The generator, 17 of 17 RED** (`r2_sabotage_map_4535.py` on wt15). Control: `Ran 13 tests in 4.719s / OK`. The tree ended `status after: clean`.
+
+### The strip's edges (in memory, on the re-stated ledger)
+
+| Shape | Result |
+|---|---|
+| 1) a `-` that starts prose, `- the gap: see G-LS-1, owed` | PASSES. Right |
+| 1b) `-x marks the spot: here` | PASSES. `[-*+][ \t]` needs a space |
+| 1c) `- :-)` | PASSES. `:-)` is not a dash run |
+| 1d) `- G-LS-9 …` then `- :---` (two items, the second a colon-dash run) | REFUSED. A false positive, since no table starts in a new item, and fail-closed |
+| 1e) `- G-LS-9 …` then `  :---` (the item's continuation) | REFUSED. Right |
+| 2) `1.5 units: the cost of a beat` | PASSES. `\d+[.)][ \t]` needs a space |
+| 2b) `1. 5 units: the cost` | PASSES |
+| 2c) `3) G-LS-9 …` then `   :---` | REFUSED. Right |
+| 3) `+5 more: see below` | PASSES |
+| 3b) `+ G-LS-9 …` then `  :---` | REFUSED. Right |
+| 4) a footnote label with a colon inside a row's cell (`… [^a:b]: note`) | PASSES. The strip reads only a line's start, and the table's lines are skipped |
+| 4b) `[^a:b]: a note: text` at a line's start | PASSES. The label is stripped and the rest is prose |
+| 5) an indented code block holding a fence line | REFUSED. Fail-closed, as item 24 discloses |
+| 6) honest nested prose, `> - 1. text: more` | PASSES |
+| 7) `* ```` and 7b) `10) ```` | REFUSED |
+| my 4740085c A27 shapes 4b/4c (`-   x` or `10. x`, then `    > :---`) | **now REFUSED** |
+| A28's shape `   > :---` | REFUSED |
+| A25's shape `\x0b:---\x0b` | REFUSED, as committed |
+
+### Is item 24 now honest? Yes: it now says exactly what the code refuses, and its ceiling claims nothing beyond that.
+- **WHAT IS MEASURED matches the code as I drove it.** A container-stripped line outside the one table and the counts block is refused for:
+  - a `|`, anywhere in the line: substring;
+  - a colon-bearing dash run: `COLON_DELIMITER`, which also admits U+000B/U+000C as space, beyond what the text says;
+  - a fence marker.
+
+  Any line outside the counts block holding `$$` or `\begin{` is refused, and any line anywhere holding a table tag is refused (case-insensitively, which the text does not say). Neither extra is an overclaim.
+- **The CEILING lists what a reader can still be shown,** names the math grids I found, and names the door's reading as the last guard. It makes no absolute claim about GitHub.
+
+### What my earlier grounds now read
+- Ground **A27 (a blockquote at column 4 escaped; the absolute clause was false): CURED.** 4b and 4c are refused, Z1/Z3 witness them, and the clause is gone.
+- Ground **A28 (the one-to-three-space allowance unwitnessed): CURED as a class.** Indentation of any width is one alternative (`[ \t]+`), and Z-b (dropping it) is RED.
+- Ground **A25 (K-C3): still open.**
+- Ground **A26: now named in the ceiling.** The remaining grounds (A19, A21–A24, B2, A11) stay cured.
+
+### BLOCKING (re-check, 50c55a62 + the step v3)
+
+**None.**
+- The sixteenth commit changes only the ledger test. Its strip refuses every container shape door 4536 and I planted, and passes every honest prefix I tried, 60 of them in today's ledgers included.
+- No honest ledger is refused at the ten tips, and the counts are unchanged. The module is green with the step, on the branch and on `8ca02dcf`, and the map is byte-equal on both.
+- My generator set is 17 of 17 RED. My ledger set is 55 of 60 RED: two survivors cannot hide a row alone, K-C3 is the standing A25, and Z-h/Z-i lose only fences on item lines.
+- Item 24 is honest.
+
+### Advisory (re-check, 50c55a62)
+
+- **A29. Three teeth of the committed code still lack a lie. None can let a table the counts omit through today.**
+  - **K-C3:** a U+000B/U+000C-spaced single-column delimiter. This is A25, still owed. It is the only one of the three on the "a reader sees a table" side.
+  - **Z-h:** the `*` and `+` bullets.
+  - **Z-i:** the `)` ordered marker.
+  - Under Z-h and Z-i only a fence on those item lines passes, which can hide a table from a reader but not show one.
+  - Cure: three one-line lies: X1 with `\x0b:---\x0b`, and Z14 and Z13 re-spelled with `* ```` and `10) ````.
+
+### Could not verify (re-check, 50c55a62)
+
+- **Not run:** `check_landing` on the landing's eventual base, CI, Linux, the full shards, DB tests and `test_suite_integrity`.
+- **Not rendered:** no shape was rendered in GitHub. The strip's edges are judged by CommonMark's container rules. As before, pandoc's GFM reader does not draw pipe-less single-column tables at all.
+- **The throwaways of four `main` tips** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
+
+SAFE
