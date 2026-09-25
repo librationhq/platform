@@ -229,3 +229,139 @@ None of the residual shapes is present. `--check` gives byte-equal; the map stil
 - **Scratch:** `<scratchpad>/4536/`, holding `ledger_load.py`, `ledger_moves.py`, `ledger_plants.py`, `ledger_4472.py`, `sabotage_map.py`, `routes_probe.py`, `outside_4536.txt` (fictional) and the `.txt` captures.
 
 YES
+
+## Re-check (3df0d69f)
+
+*Appended 2026-09-25 08:39 IST (03:09 UTC), from `date`. Door 4536, on the coordinator's word. I spawned no agents. The worktree was moved with `git -C …/bypass-4536 fetch -q origin && git -C …/bypass-4536 checkout -q 3df0d69f`.*
+
+*Pins, all re-read:*
+- *`git ls-remote` gives `3df0d69f468f94932aa78eb960610958fe791f16` for the maker's branch.*
+- *`origin/main` is still `d68cc7ad`.*
+- *The four new commits sit on `d1deb55e`: `310ec7ff`, `fa44f0c4`, `e82820fe` and `3df0d69f`.*
+
+*The worktree visited `d68cc7ad` and `d1deb55e` once more for the base runs and came back. Every sabotage was restored with `git checkout --`, and bytecode was removed with `git clean -fdX`. It is left detached at `3df0d69f`, and `git status --porcelain --ignored | wc -l` gives `0`.*
+
+*I read the maker's §10 as a claim. This section supersedes the answer word above it; that YES stays as the answer for `d1deb55e`.*
+
+**Answer: NO.**
+- **B1 is cured.** SM1 and SM2 were RED at `d68cc7ad`, GREEN at `d1deb55e`, and are RED at `3df0d69f`.
+- **Against both earlier revisions, no check weakens, is skipped or gains a bypass:**
+  - No check outside the five files changed a byte.
+  - No test, `LIES` entry, refusal site or `raise` was removed.
+  - Every plant or sabotage that `d68cc7ad` or `d1deb55e` refused is still refused.
+  - Every route shape either earlier revision printed or listed is still printed or listed. None moves from listed to printed.
+- **On the coordinator's three new tries:**
+  - `supersedes <id>` said onto a row that is itself later superseded: REFUSED (N1).
+  - An id prefix no class rule knows: REFUSED (N5).
+  - A clock reached through an alias the AST tooth does not name: passes (ST3). It passed at both earlier revisions too, so it is a ceiling of the new F4b tooth and not a weakening (A13).
+- The residuals below were all either green at every revision or found in a tooth that did not exist before.
+
+| Check | Where | `d68cc7ad` | `d1deb55e` | `3df0d69f` | Weakened / skipped / bypass? — the command |
+|---|---|---|---|---|---|
+| The unit's shape | — | — | 5 files | the same 5 files | **No.** `git diff --name-only d68cc7ad..3df0d69f -- . ':!<the five>' \| wc -l` gives **0**. The diff bytes summed over the 27 check paths of §1 (evals, tools, `.github`, the door pair, the guard modules, `statespec`, `db`, the doctrine, the register) give **0**. |
+| Oracle L0 drift and L0.5 Card | `run_evals.py` (sealed) | True / True | True / True | `drift_ok True`, `card_ok True` | **No.** |
+| GATES `canon-pins` | `evals/check_pins.py` | rc 0 | rc 0 | rc 0 | **No.** |
+| GATES `spine-statespec`, discover and partition | `statespec_shards.py` (sealed) | 125 modules | 125 | 125. `check_complete` `[]`. Sizes `[21,21,21,21,21,20]`. `test_archmap` in shard 4, `test_capability_ledger` in shard 2 | **No.** The module list is identical at all three revisions (`diff <(ls-tree d68cc7ad) <(ls-tree 3df0d69f)` gives rc 0). |
+| CI; `db-apply`; the DB GATE_CHECKS; the waived rows | `.github/`, `db/`, their modules, `run_evals.py` | bytes 0 | bytes 0 | bytes 0 | **No.** The DB rows were not run. |
+| GATE_CHECKS `pii-lint` | `test_fictional_register`, `test_pii`, `pii.py` | bytes 0 | bytes 0 | bytes 0. The register's rules and `non_fictional_pii` over the five files give 0 / 0 / 0 each | **No.** |
+| `check_landing`, all five checks | `evals/check_landing.py` | — | rc 0 (5 commits) | `--base origin/main --head 3df0d69f` gives **rc 0**: 9 commits, sealed ✓, append-only ✓, trailers ✓ 9, digests ✓ 0, person-data ✓ over 660 added lines | **No.** |
+| The mirror test; `test_statespec` | `test_door_files`, `test_statespec` | `Ran 9` / `Ran 33` OK | the same | `Ran 9` / `Ran 33` OK | **No.** |
+| The skip guard | `test_suite_integrity.py` | `Ran 6` OK | `Ran 6` OK | `Ran 6` OK. I planted `@unittest.skip` on the new F3c and F4b: `test_archmap` gives `OK (skipped=2)`, and integrity gives **rc 1** naming both `…: SKIPPED` | **No.** |
+| **The ledger test** | `test_capability_ledger.py` | `Ran 3` OK; 42 `no(` sites; 56 `LIES`; 0 `PLANTED` | `Ran 3` OK; 47; 67; 3 | `Ran 3` OK; **49**; **74**; **11**. No function removed. `_ran_green` and rule 19 are each strictly narrower than at `d1deb55e`: a segment is part of its line; `supersedes <id>` not followed by `[\w.-]` implies `_word` | **No.** The `3df0d69f` checker on the three ledgers gives 8 / 0 / 0 refusals; the `d68cc7ad` checker gives 0 / 0 / 0. Of my 37 ledger plants, nothing refused at an earlier revision passes at `3df0d69f`. Residuals: A9–A11. |
+| The ledger's content | `exchange/CAPABILITY_LEDGER.md` | — | 1 state move (R-ALL.roles → AMBER) | **0 state moves against `main`.** Eight rows gain evidence, among them R-ALL.roles (+ `evals/records/door-page-lane-2026-08-28.md`), with its capability byte-equal to `main`'s. The counts regenerate equal: GREEN 54, AMBER 58, RED 58, WAITS-FOUNDER 13, SCOPE-PHASE-2/4/5 12/2/3 | **No.** |
+| Map F1, drift | `test_the_committed_map_is_the_tree` | green | green | green; `--check` byte-equal; 50 routes, 0 shapes | **No.** |
+| **Map F3, the in-process spy** | `test_the_generator_reads_only_its_walk` | SM1 **RED** (`errors=1`); SM2 **RED** | SM1 and SM2 **GREEN** (B1) | SM1 **RED** (`ERROR: … Ran 13 tests … FAILED (errors=1)`); SM2 **RED** (`FAIL: …`) | **Cured.** `setUpClass` no longer patches `cls.am`; only `_planted` reuses §3's lines. GEN1 and GEN2 are RED at all three revisions. SMM1 (a memoised read) is GREEN at all three: A12. |
+| Map F3: `_read`, the AST tooth, the run-time hook | three bodies | green | unchanged | unchanged | **No.** SM3 is RED at `3df0d69f` on the hook and on the spy. |
+| Map F3c (new) | `test_the_teeth_run_the_generator_unpatched` | absent | absent | green | **No weakening; it is a new tooth.** Its ceiling: TP1 and TP2 plus SM1 leave all 13 teeth GREEN (A12). |
+| Map F4 | `test_the_map_leaks_…` | header only | whole planted generation plus header | body unchanged since `d1deb55e` | **No.** ST1 is RED at `d1deb55e` and at `3df0d69f`. |
+| Map F4b (new) | `test_the_generator_calls_no_clock` | absent | absent | green | **Stronger.** ST2 was GREEN at `d68cc7ad` and `d1deb55e` and is **RED** now (`FAIL: test_the_generator_calls_no_clock`). ST3 is GREEN at all three: A13. |
+| Map F5, F7 and F8 | three bodies | green | unchanged | unchanged, green | **No.** |
+| Map F8b | `test_a_router_…_is_listed` | absent | 10 listed lines expected | the same 10 plus 23 more; `assertNotIn("zz-planted")` and the `/read-on-an-app` row are kept | **No.** My probe of 33 shapes at all three revisions (`<scratch>/4536/routes_probe.py`): nothing an earlier revision printed or listed is dropped. **S24** is listed again. **S7–S13** go from a false row to listed. Residuals: A15. |
+| Map F9 | `test_an_openssl_…` | absent | the `which … or 'openssl'` plant | that plant plus two edges (path literal seen; a dict beside `git` not seen) | **No.** The assertions are a superset. One shape the map saw at `d1deb55e` is unseen again, as on `main`: A14. |
+| The generator's refusals | `raise` sites in `tools/archmap.py` | 5 | 5 | 5; 0 `raise`/`Refused`/`SystemExit` lines in `d1deb55e..3df0d69f` | **None became listed-only.** |
+| Other readers of the map and the ledger | `git grep -l` (walls excluded) | the four unit files | the same | the same four | **No.** |
+| The model door's cap | `tools/door.py:167` | — | 64,484 B | unit diff 88,860 B, against 800,000 | **No.** |
+
+**Each earlier finding, re-driven at `3df0d69f`:**
+- **B1:** RED. SM1 gives `ERROR`; SM2 gives `FAIL`. Both come from `test_the_generator_reads_only_its_walk`.
+- **A1:** refused by rule 18. L1, L1b and L1c each give `the id names class \`…\` and the row says \`scope\``.
+- **A2:**
+  - L3 (the cycle) is refused: `that row is itself superseded`.
+  - L2 as I drove it is my own plant, not the maker's L2. `G-LS-1` is superseded onto the GREEN `L-S5`, and I edited `L-S5`'s capability to say `supersedes G-LS-1`. It passes at all three revisions: the same hand types both cells, which is ceiling (b)'s class.
+- **A3:** G1–G5 are each refused (`shows no green run`). G10, the control, passes.
+- **A4:** ST2 is RED, on F4b.
+- **A5:** S24 is listed again (`a route on a receiver not bound at module level …`).
+- **A6:** S7–S13 are listed.
+- **A7:** R-ALL.roles is GREEN again, on the August record; `_ran_green` on it gives True.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A9. Rule 19 accepts a supersession onto any row that is neither RED nor superseded. That includes a SCOPE-PHASE-n row, a WAITS-FOUNDER row and an AMBER `unsettled:` row, so a RED Phase-1 row can leave RED around rules 11 and 17.**
+  - All three plants pass at all three revisions (`<scratch>/4536/ledger_plants2.py --new`):
+    - N2: `G-LS-1` SUPERSEDED onto `SC-P2.criteria-v2` (SCOPE-PHASE-2), whose capability is edited to say `supersedes G-LS-1`. This routes around rule 17's "a map gap never names a later phase".
+    - N3: `G-A9-a` onto WAITS-FOUNDER `G-A6-c`. This routes around the `WAITS_FOUNDER` pin.
+    - N4: `G-A9-a` onto the AMBER `unsettled:` row `G-LS-3`. This routes around the `UNSETTLED` pin.
+  - Not a weakening: each passed earlier too, by rule or by the absence of one.
+  - Cure: a target must be GREEN, or AMBER with a witness; never SCOPE-PHASE-n, WAITS-FOUNDER or `unsettled:`. Or count a superseded row at its target's state for completion.
+- **A10. Rule 20's `NOT_GREEN` misses common non-green spellings.**
+  - Each of these passes as the only evidence of a GREEN row, at all three revisions:
+    - R1 `rc=1 | Ran 27 tests`;
+    - R2 `NOT OK` (the rule's `\b[Nn]ot OK\b` is case-bound);
+    - R3 `failures=2` (lower case);
+    - R4 `exit 1`;
+    - R5 `RED`;
+    - R6 `Failed` (`FAIL` is case-bound);
+    - R7 `OK (expected failures=27)`.
+  - R8, a verdict on the next line, is ceiling (f), as disclosed.
+  - Cure: match `fail` and `not ok` case-insensitively, and add `rc=[1-9]`, `exit [1-9]`, `\bRED\b` and `expected failures`.
+- **A11. Rule 18 binds the class to the id, but the id itself can change.**
+  - N6: `G-LS-1` renamed `SC-LS-1`, class `scope`, SCOPE-PHASE-2. It passes at all three revisions: a delete plus an add, which is ceiling (b).
+  - Rule 10 catches this only for an `AC-n` (N7 is REFUSED at all three: `AC-9: ratified in the floors file and has no row`).
+  - Upgrade: the same as ceiling (b), refusing an id present at the merge base and absent here.
+- **A12. F3's cure holds for the plants named, but the spy still watches the module object's second generation, and F3c sees only plain functions.**
+  - **SMM1.** `state_model()` memoises SM1's out-of-repo read in a module global. The first, unwatched generation in `setUpClass` reads it; the spy's generation reuses it.
+    - It is GREEN at `d68cc7ad` (`Ran 9 … OK`), at `d1deb55e` (`Ran 11 … OK`) and at `3df0d69f` (`Ran 13 … OK`).
+    - The run-time hook does not judge an out-of-repo path (H8).
+  - **TP1 and TP2** (`<scratch>/4536/sabotage_f3c.py`). SM1 is combined with a re-patch in `setUpClass`: `cls.am.state_model = functools.lru_cache(cls.am.state_model)` (TP1) or a `mock.MagicMock(return_value=…)` (TP2). Each gives `Ran 13 tests … OK`: F3c's `isinstance(v, types.FunctionType)` sees neither.
+  - These are test-module edits a door reads, and F3c did not exist before, so this is a ceiling and not a weakening.
+  - Cure, one for both: F3's spy runs a fresh `_archmap()` (its first generation). F3c compares every attribute of `self.am` with a fresh module's, by type and by `__code__`.
+- **A13. F4b is evaded by a clock it does not name (ST3).**
+  - The plant is `import email.utils` and `parts.append(['*generated ' + email.utils.formatdate(usegmt=True)[:16] + '*', ''])`, unconditional, in the body. The regenerated map carries `*generated Fri, 25 Sep 2026*`.
+  - `test_archmap` is OK at all three revisions (9, 11 and 13 tests): F4b names neither `email` nor `formatdate`, and F4's shapes are ISO dates, clock times and shas.
+  - The docstring's named ceiling is only "a computed name", and this is a named library call.
+  - A missed stamp fails closed: F1 goes red on a later day. So this is a flaky-map risk, not a false green.
+  - Cure: allow-list the generator's imports (`ast`, `enum`, `re`, `sys`, `pathlib` and the explorer), rather than deny-listing clocks.
+- **A14. §7's openssl rule no longer sees a name bound to an environment override with a default.**
+  - The shape is `OPENSSL = os.environ.get('OPENSSL_BIN', 'openssl')`, then `[OPENSSL, 'ts', '-verify']`.
+  - The map saw it at `d1deb55e` and does not at `3df0d69f`; `main` did not see it either (a probe of `chain()` over the three revisions).
+  - No check planted this shape at `d1deb55e`, so no check weakens. The narrowing is the door 4535 A9 cure's price. The §7 paragraph states the rule exactly, but its NOT SEEN examples do not name this, the realistic override shape.
+  - Product code is unaffected: `tsa.py`'s binding holds only openssl literals, and its row is unchanged.
+- **A15. Residual false §4 rows at `3df0d69f`, identical at both earlier revisions.**
+  - S6: a lying `FastAPI` annotation gives `/g`. This is the disclosed rule.
+  - S14 (`setattr`) and S26 (a `match` capture) give `/p/g`. Both are named NOT SEEN.
+  - S28 `router.__dict__['prefix'] = …` and S29 `vars(router).update(prefix=…)` give `/p/g` with nothing listed. The header names `setattr` but not these two spellings of the same class.
+  - None exists in product code today.
+
+## Could not verify
+
+- **The full shards 2 and 4 of 6, and every DB-backed row.** Not run; no container was named for me.
+- **`test_fictional_register`, run whole.** Not run, for the reason in the first pass. Its scans over the five files give 0.
+- **Python 3.12, 3.9 and Linux.** Every run of mine was Python 3.14.3 on this Mac. The maker reports byte-equality on 3.12.14 and 3.9.6; that is the maker's claim.
+- **The maker's §10.4 sabotage table.** I re-ran only its SM1, SM2 and M11 (my ST2) classes, which agree. C1, U1–U4, K1–K13, M14 and the ledger's 26 were not re-run: they bear on the new teeth's strength, which is the ordinary door's reading, not on a weakening.
+- **Whether the landing's ordinary door cites the witness for the eight evidence changes.** No state moves against `main`, so the ledger's law is not engaged.
+
+## Cost (re-check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.08M more, from this session's counter (about 14.73M → about 14.65M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Scratch:** under `<scratchpad>/4536/`:
+  - new: `ledger_plants2.py`, `sabotage_f3c.py` and the `cure_*.txt`/`skip2_*.txt`/`check_*2.txt` captures;
+  - extended: `sabotage_map.py` (SMM1, ST3) and `routes_probe.py` (three revisions, S24–S33).
+- **Slips:** the same `(cd <my worktree> && …)` subshell form for unittest runs; no git write was ever inside it.
+
+NO
