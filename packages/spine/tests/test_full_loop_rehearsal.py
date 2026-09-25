@@ -706,25 +706,25 @@ class FullLoopRehearsal(unittest.TestCase):
         # INV-4542 §5: each σ that reddened these tests reddens this one,
         # and each test's own assertion lives here now, on the four
         # residents this walk seals):
+        #   test_criteria_dedupe.Dedupe.test_DEDUPE_PUTS_THE_PEOPLE_ON_THE_AUDIENCE_AND_KEEPS_THE_REASONS,
+        #   test_criteria_declared.DeclaredDependencies.test_THE_UNION_ADDS_TO_WHAT_STEP_3_FOUND,
+        #   test_criteria_people.ResolvePeople.test_A_TIED_SORT_KEY_RESOLVES_TO_THE_SAME_ROWS_EVERY_REPLAY,
+        #   test_criteria_people.ResolvePeople.test_THE_CARD_BINDING_SURVIVES_INTO_THE_AUDIENCE.
+        # One shape carried here; the test itself kept (doors 4569 and 4582:
+        # a σ reddens each and leaves this walk green — D4569-M1 the first
+        # three, D4569-N1 HIGH_NEED…, D4569-B2 DEDUPE_PRESERVES…):
         #   test_criteria_dedupe.Dedupe.test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT,
         #   test_criteria_dedupe.Dedupe.test_A_PERSON_IS_ONE_PERSON_ACROSS_ENTITIES_NOT_PER_ENTITY,
         #   test_criteria_dedupe.Dedupe.test_EVERY_REASON_SURVIVES_THE_MERGE_NOT_THE_FIRST_ONE_FOUND,
         #   test_criteria_dedupe.Dedupe.test_HIGH_NEED_SURVIVES_ANY_ORDINARY_MEMBERSHIP,
-        #   test_criteria_dedupe.Dedupe.test_DEDUPE_PUTS_THE_PEOPLE_ON_THE_AUDIENCE_AND_KEEPS_THE_REASONS,
-        #   test_criteria_dedupe.Dedupe.test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN,
-        #   test_criteria_declared.DeclaredDependencies.test_THE_UNION_ADDS_TO_WHAT_STEP_3_FOUND,
-        #   test_criteria_people.ResolvePeople.test_A_TIED_SORT_KEY_RESOLVES_TO_THE_SAME_ROWS_EVERY_REPLAY,
-        #   test_criteria_people.ResolvePeople.test_THE_CARD_BINDING_SURVIVES_INTO_THE_AUDIENCE.
+        #   test_criteria_dedupe.Dedupe.test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN.
         # ponytail: WREN is reached twice through ONE entity by two sources,
         # her declaration last, and every sealed field sits at this walk's
-        # own values — one shape. The shapes it does not walk stay carried
-        # by the restored test_criteria_dedupe tests (door 4569 B1, A2):
-        # test_A_PERSON_IS_ONE_PERSON_ACROSS_ENTITIES_NOT_PER_ENTITY and
-        # test_EVERY_REASON_SURVIVES_THE_MERGE_NOT_THE_FIRST_ONE_FOUND
-        # (several entities), test_HIGH_NEED_SURVIVES_ANY_ORDINARY_MEMBERSHIP
-        # (the high-need reason in either order) and
-        # test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN (every field
-        # dedupe does not own, at a non-default value).
+        # own values — one shape. The five kept tests carry the shapes it
+        # does not walk: several entities (ONE_PERSON…, A_PERSON…,
+        # EVERY_REASON…), the high-need reason in either order (HIGH_NEED…)
+        # and every field dedupe does not own, at a non-default value
+        # (DEDUPE_PRESERVES…).
         with self.conn.cursor() as cur:
             cur.execute("SELECT member_ref, membership_id::text FROM "
                         "spine.memberships WHERE tenant_id = %s AND "
