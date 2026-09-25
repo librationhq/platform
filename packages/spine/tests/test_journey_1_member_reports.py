@@ -27,39 +27,48 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | ③ distress, Spanish | `POST /webhooks/sms/inbound` | the MEMBER |
 | ④ interrupted | `POST /api/reports`, again | the MEMBER |
 | — | **BEAT 1** understands, routes, drafts | the WORKER |
-| — | every session-less route in the served table, pinned; its GETs asked with her ids | ANYONE |
+| — | every session-less route the route census classifies, pinned; its GETs asked with her ids | ANYONE |
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
 | ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
 | ⑦ appeals | reads, and one refused TRUNCATE | — |
 | ⑧ the stranger | **BEAT 5** · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
-**REFUSAL-FIRST, LEG BY LEG** (the property, then the refusal that proves
-it): ① a receipt that names this report — and a client-asserted tier refused
-with a fixed sentence that echoes nothing; ② a receipt by SMS carrying the
-standing 911 line — and the same text to a stranger's number, so the reply
-is no directory; a malformed message refused flat; ③ the tripwire in Spanish
-leads the reply with 911 and puts the card first on the desk's queue; ④ a
-second report is a second card and the first is untouched — and the member
-surface, `/api/reports`, has no route that reads a report back. After BEAT 1,
-the app's session-less routes are pinned by method and path from its own
-table, so no other session-less route exists without this module going red.
-The GETs among them are asked with her ids and serve what is pinned: the
-console's aggregate reads are open by declared posture (Q-13), so the queue —
-which needs no ids — serves every card's words beside its card and report ids,
-the evidence serves the mind's claims on her card, the notices serve the draft
-about it (docketed open), no other GET serves her words, and no GET names a
-reporter's contact; the ledger (gated 2026-08-27 on the R3 and C2-3
-precedent) and the export (C2-3) refuse a caller with no session. The
-session-less POSTs are the member's two doors and the render seal, whose
-answers ①–⑥ pin, and the seat's sign-in and sign-out and the mail provider's
-callback, which are not probed for what they return: for those three the pin
-sees a new or removed route, never a changed answer; ⑤ an ambiguous card is
-not routed on a guess — and only a witnessed seat may ratify it, after which
-the worker carries it on; ⑥ the deflection
-seal only for a card that has one, once — the handoff only after the render,
-only by a session — and no terminal while the hold is live; ⑦ nothing
-produced an appeal, and the table refuses its own removal; ⑧ GREEN with the
-head pinned — and RED on a re-attributed report.
+**REFUSAL-FIRST, LEG BY LEG** (the property, then the refusal that proves it):
+① a receipt that names this report — and a client-asserted tier refused with a
+fixed sentence that echoes nothing; ② a receipt by SMS carrying the standing
+911 line — and the same text to a stranger's number, so the reply is no
+directory; a malformed message refused flat; ③ the tripwire in Spanish leads
+the reply with 911 and puts the card first on the desk's queue; ④ a second
+report is a second card and the first is untouched — and the route census
+finds no route under the member surface, `/api/reports`, that reads a report
+back. THE CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
+`test_console_route_guard._resolved()` classifies the app's routes by method
+and path over every method but HEAD and OPTIONS, which its `verbs()` drops —
+so an OPTIONS- or HEAD-only route is not seen here, a blindness of the shared
+census named and not fixed (door 4550's A15); it lists opaque mounts apart,
+and this module requires none but the console build's `/assets`, whose
+contents it cannot see; and the SPA shell's key, `GET /{spa_path:path}`, is
+counted against the build (once with one, never without) and otherwise set
+aside by name. Within that reach, after BEAT 1, every session-less route the
+census classifies is pinned by method and path, so a new one of a classified
+method turns this module red. The GETs among them are asked with her ids and
+serve what is pinned: the console's aggregate reads are open by declared
+posture (Q-13), so the queue — which needs no ids — serves every card's words
+beside its card and report ids, the evidence serves the mind's claims on her
+card, the notices serve the draft about it (docketed open), no other GET
+serves her words, and no GET names a reporter's contact; the ledger (gated
+2026-08-27 on the R3 and C2-3 precedent) and the export (C2-3) refuse a caller
+with no session. The session-less POSTs are the member's two doors and the
+render seal, whose answers ①–⑥ pin (the SMS reply and the render answers
+whole, the web receipt by its disposition, redirect flag and ids), and the
+seat's sign-in and sign-out and the mail provider's callback, which are not
+probed for what they return: for those three the pin sees a new or removed
+route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
+and only a witnessed seat may ratify it, after which the worker carries it on;
+⑥ the deflection seal only for a card that has one, once — the handoff only
+after the render, only by a session — and no terminal while the hold is live;
+⑦ nothing produced an appeal, and the table refuses its own removal; ⑧ GREEN
+with the head pinned — and RED on a re-attributed report.
 
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
@@ -138,13 +147,14 @@ TAM = living.EP[living.TAM]
 NADIA = living.EP[living.NADIA]
 VISITOR = "+15550159"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
-#: Every route the app serves with no session, by method and path (the
-#: census `_resolved()` reads, gated or not by `_is_gated`), measured at
-#: `9cda4210`. The GETs: the console's declared-open reads
-#: (`test_console_route_guard`'s RATIFIED_PUBLIC and DOCKETED_OPEN), the
-#: intake posture, the notice page, the liveness probe and FastAPI's own
-#: schema pages. The POSTs: the member's two doors and the render seal, the
-#: seat's sign-in and sign-out, and the two provider webhooks.
+#: Every session-less route the route census classifies, by method and path
+#: (`_resolved()`'s rows — every method but HEAD and OPTIONS — that
+#: `_is_gated` calls ungated), measured at `9cda4210`. The GETs: the
+#: console's declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC
+#: and DOCKETED_OPEN), the intake posture, the notice page, the liveness
+#: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
+#: the render seal, the seat's sign-in and sign-out, and the two provider
+#: webhooks.
 SESSIONLESS = {
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
@@ -394,17 +404,19 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual(self._card(nadia_card), ("received", "engaged"))
 
         # ── ④ THE INTERRUPTED MEMBER. She lost the page before reading her
-        # receipt. The member surface has no door back — no member session,
-        # no status route — so she can only report again, and that second
-        # report is a second card with the first untouched. (What the
-        # console's open reads give anyone holding her ids is pinned after
-        # BEAT 1, once there is something to read.)
+        # receipt. There is no member session, and the route census finds no
+        # status route on the member surface, so she can only report again,
+        # and that second report is a second card with the first untouched.
+        # (What the console's open reads give anyone holding her ids is
+        # pinned after BEAT 1, once there is something to read; the census's
+        # reach is the docstring's.)
         served = sorted(verb_path for verb_path, _, _ in _resolved()[0])
         self.assertEqual([v for v in served if " /api/reports" in v],
                          ["POST /api/reports", "POST /api/reports/"
                           "{report_id}/deflection-rendered"],
-                         "the member surface grew a route: a read-back door "
-                         "for a report, with no member session behind it")
+                         "the census finds a new route on the member "
+                         "surface: a read-back door for a report, with no "
+                         "member session behind it")
         again = self._report(OKAFOR, "Reporting again: the Loop Hall lounge "
                                      "is still dark and I lost my receipt.")
         self.assertNotEqual(again["card_id"], first)
@@ -435,9 +447,12 @@ class JourneyOne(unittest.TestCase):
                              sorted((c, "draft", DESK) for c in evening),
                              "a report reached no named owner, or the "
                              "machine signed its own draft")
-        # ── WHAT ANYONE REACHES WITH NO SESSION. The session-less routes
-        # are pinned by method and path from the app's own table, so a new
-        # one of any method turns this red by membership alone. The GETs
+        # ── WHAT ANYONE REACHES WITH NO SESSION, WITHIN THE CENSUS'S REACH
+        # (the docstring's: every method but HEAD and OPTIONS; no opaque
+        # mount but the build's `/assets`; the SPA key counted against the
+        # build). Every session-less route the census classifies is pinned
+        # by method and path, so a new one turns this red by membership
+        # alone. The GETs
         # among them are asked with her card and report ids: the console's
         # aggregate reads are open by declared posture (Q-13), so the queue
         # serves her words beside both ids, the evidence the mind's claims
@@ -446,13 +461,22 @@ class JourneyOne(unittest.TestCase):
         # (2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3)
         # refuse. The POSTs are not probed here (see the docstring).
         self.client.cookies.clear()
-        sessionless = {v for v, dep, _ in _resolved()[0] if not _is_gated(dep)}
+        rows, opaque = _resolved()
+        build = self.api.CONSOLE_DIST.is_dir()
+        self.assertEqual([path for path, _ in opaque],
+                         ["/assets"] if build else [],
+                         "an opaque mount the census cannot see into")
+        sessionless = [v for v, dep, _ in rows if not _is_gated(dep)]
         # the console build's SPA shell, mounted only when `web/dist` is on
         # disk: HTML only, and a flat 404 under /api and /webhooks (app.py).
-        sessionless.discard("GET /{spa_path:path}")
+        self.assertEqual(sessionless.count("GET /{spa_path:path}"),
+                         int(build), "a route under the SPA shell's key "
+                                     "that the console build did not mount")
+        sessionless = set(sessionless) - {"GET /{spa_path:path}"}
         self.assertEqual(sessionless, SESSIONLESS,
-                         "a session-less route was added or removed — say "
-                         "what it gives a holder of a member's ids")
+                         "a session-less route the census classifies was "
+                         "added or removed — say what it gives a holder of "
+                         "a member's ids")
         words = ("The Loop Hall lounge lights are out and every outlet is "
                  "dead.")
         ids = {"card_id": first, "report_id": receipt["report_id"],
@@ -583,7 +607,8 @@ class JourneyOne(unittest.TestCase):
                          ("closed_not_campus", "handoff_confirmed"))
 
         # ── ⑦ APPEALS. A verdict went against her report, and nothing
-        # produced an appeal: no route offers one and the table is empty.
+        # produced an appeal: no route in the census offers one and the
+        # table is empty.
         # The container is real — it refuses its own removal (0112).
         self.assertEqual([v for v in served if "appeal" in v], [])
         with self.conn.cursor() as cur:
