@@ -160,3 +160,9 @@
 - 4551 · a99871940e77ca471 · Door 4551: M-4 journey 3 review
 - 4552 · a05b1a6c7bcc2dc08 · Door 4552: M-4 journey 2 review
 - 4553 · a02e1f31baf9ff1bb · Door 4553: M-4 journey 4 review
+- 4554 · a99714adcbe28d8a7 · Maker 4554: deletion batch, notify (G3b)
+- 4555 · a37e9221369d95a8e · Maker 4555: deletion batch, front (G1)
+- 4556 · a6ba10513e58fdc02 · Maker 4556: deletion batch, console (G4a, G4b, G8)
+- 4557 · af8d101fa9172dd11 · Maker 4557: deletion batch, engine (G2a, G2b, G7, G6a, G5, G3a)
+- 4558 · a799311d25490d6b6 · Maker 4558: the RLS probe witness
+- 4559 · a3d10f2b977d9409a · Maker 4559: the worker's database-restart recovery
