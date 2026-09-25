@@ -22,7 +22,7 @@ prefix exchange/RULINGS_2026-09-25.md "$C/exchange/RULINGS_2026-09-25.md"
 prefix exchange/DOCKET-2026-09-25.md "$C/exchange/DOCKET-2026-09-25.md"
 prefix exchange/THE_MEASURING_SYSTEM-2026-09-25.md "$C/exchange/THE_MEASURING_SYSTEM-2026-09-25.md"
 prefix exchange/digests/cost-ledger-2026-09-25.md "$S/cost-ledger-2026-09-25.md"
-prefix exchange/enacting-testing-doctrine-2026-09-24/apply_pointer.py "$C/exchange/enacting-testing-doctrine-2026-09-24/apply_pointer.py"
+cp "$C/exchange/enacting-testing-doctrine-2026-09-24/apply_pointer.py" "$W/exchange/enacting-testing-doctrine-2026-09-24/apply_pointer.py"; echo "  carried (a prepared script, extended for rulings 106/107 — not an append-only record): apply_pointer.py"
 prefix exchange/enacting-testing-doctrine-2026-09-24/README.md "$C/exchange/enacting-testing-doctrine-2026-09-24/README.md"
 cp "$C/exchange/enacting-testing-doctrine-2026-09-24/COMMIT-MESSAGE-DRAFT.txt" "$W/exchange/enacting-testing-doctrine-2026-09-24/COMMIT-MESSAGE-DRAFT.txt"; echo "  carried (rewritten proposal, not append-only: the hand's draft of his words): COMMIT-MESSAGE-DRAFT.txt"
 # 3. appended to MAIN's copies (the evidence branch's copies are not the source)
