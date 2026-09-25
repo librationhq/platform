@@ -167,3 +167,4 @@
 - 4558 · a799311d25490d6b6 · Maker 4558: the RLS probe witness
 - 4559 · a3d10f2b977d9409a · Maker 4559: the worker's database-restart recovery
 - 4561 · a69d7597b124cf274 · Maker 4561: shard 3's order-dependent red (journey 4's model-outage leg in CI's shared process)
+- 4562 · ab779c40ac6acd881 · Records door 4562: part 8 (#248)
