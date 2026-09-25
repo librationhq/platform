@@ -965,6 +965,21 @@ class TheSignedContent(unittest.TestCase):
         self.assertIsNotNone(fresh)
         self.assertNotEqual(fresh, b_approval)
 
+    def test_the_trigger_says_WHY_in_the_catalog(self):
+        """Witness leg of D-086 (2)'s "say so": the trigger function's
+        catalog comment carries §5.6's sentence and the ruling's name, so
+        the next reader of the schema meets the law where it bites."""
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "SELECT obj_description("
+                "'spine.forbid_notice_content_change_after_approval()'"
+                "::regprocedure, 'pg_proc')")
+            comment = cur.fetchone()[0]
+        self.assertIsNotNone(comment)
+        self.assertIn("any change to CONTENT after approval invalidates it",
+                      comment)
+        self.assertIn("D-086", comment)
+
 
 if __name__ == "__main__":
     unittest.main()
