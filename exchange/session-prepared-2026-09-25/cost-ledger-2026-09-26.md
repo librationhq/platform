@@ -25,3 +25,4 @@
 | 4587 | door: the five stale sentences (7b31345f) — dispatched 03:19 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4578 | records door over records part 9 (#258, 873705b3) — dispatched 03:21 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4588 | door: the stop during the reconnect backoff (8c4182e2) — dispatched 03:26 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4581 (cure) | maker: the cure of door 4584 A1 — 408d5d75: when only UPDATE is absent the INSERT, READ and DELETE checks still run and the leaks are named; the sentence narrowed; the anchor check once; the ponytail precised; M7/M8 red with the leaks named | Opus 5.5 xhigh | 234,382 (harness) | 21 | 7 min 1 s | for door 4584's re-check |

@@ -226,3 +226,168 @@ The branch is unlanded, so there is nothing to revert on main. If this commit la
   - the one-process run, which adds at least the probe's own build.
 
   `test_suite_integrity` ran for 30.02 s real and 28.43 s user. Whether it started a container is not established. Every build used only `spine-intake-test-pg-4581`, and I touched no other worker's container.
+
+## Cure after door 4584 (commit 408d5d7592a8cf130dc04e99b8a71217773ed892)
+
+This cure answers the coordinator's message and door 4584's report. I read that report's drive table (M1 to M9), its Blocking section and its Advisory (A1 to A4). I copied M7 and M8's SQL from its `4584/drive2.py`, lines 15 to 21.
+- **Commit.** One new commit on `claude/rls-probe-4581`, parent `cfde9033`. Nothing was amended or force-pushed.
+- **Time.** 2026-09-25T21:56:20Z to about 22:02Z, from `date -u`.
+- **Agents spawned:** none.
+
+### The tip and the base
+
+- **Refs at the start.** `origin/main` was `3978695a7583fc5cf4118c0bad045e05fc4ea26a`. The branch was `cfde9033…`.
+- **Base used.** `git merge-base origin/main HEAD` is `12c32372f789ede7bfac8d35fc22a2e88f0478b7`, and the checker ran against it. I did not rebase or re-cut this branch, because the landing cuts from current main.
+- **Paths main changed.** `git diff --name-only 12c32372 3978695a`, as listed by door 4584's A2, does not include `packages/spine/tests/test_rls_probe.py`. I did not attempt the cherry-pick onto `3978695a`, so a clean apply is not measured.
+
+### Files changed
+
+| path | +/− in this commit | +/− against 12c32372 | lines after | sha256 (16) |
+|---|---|---|---|---|
+| `packages/spine/tests/test_rls_probe.py` | +37 −21 | +71 −22 | 353 | `8306a66ed6d20734` |
+
+### The diff, line by line (line numbers at 408d5d75)
+
+**(1) A1, the grant half (:154-164).**
+- The UPDATE query no longer raises when it returns no row. `update` is the first updatable column as a tuple, or `None`, and `relabel` is `update == ("tenant_id",)`.
+- `gap` names `spine_app may UPDATE none of its columns` when `update` is `None`.
+- The reach tuple gains a third arm, `("", ())`, used only when there is no UPDATE. That tuple is never executed, because the reach loop's `granted` is now `update` (:239), and `if not granted: continue` skips it.
+- The relabel still runs only under `if relabel:`.
+
+**(1) A1, the policy half (:211-217).**
+- When the relabel moves no row, the probe no longer raises `NotProbed`. It sets `gap` to the same words, "tenant B's UPDATE reached not even its own row, so its refusal would be empty", and carries on through A's seed, the READ checks and the reach and DELETE checks.
+
+**(1) The end of `probe` (:252-253).**
+- `if gap and not defects: raise NotProbed(gap)`. Any leak the other checks found is returned in place of the gap.
+
+**(2) Failure mode 4 (:30-37).**
+- A table that admits no UPDATE, by grant or by policy, "is safe from B's UPDATE only". Its INSERT, READ and DELETE checks still run and name any leak they find. Only when they find none is it named not probed, "a red that is false as to UPDATE". Door 4584's A1 is cited.
+
+**(3) A3 (:295-305, in `test_EVERY_POLICY…`).**
+- The direct anchor check left `probe` and runs once per test run. It runs in a rolled-back transaction under `SET LOCAL ROLE spine_app`, under B and then under no tenant.
+- A wrong answer becomes `leaks["spine.current_tenant()"]`, so it is reported in the same assertion as every table's leaks, and an anchor fault does not stop the loop.
+- The two BITES controls no longer call the anchor check.
+
+**(4) A4 (:56-58).**
+- The ponytail now reads "rows that do not yet exist when the probe writes (another tenant's existing rows, a fixed fallback tenant)".
+
+### Red first, then green: the pastes
+
+**Method.**
+- The driver is my `tx.py`, as before, with M7 and M8 added and a direct `probe(conn, 'spine.reports')` call inside each plant's rolled-back transaction.
+- Red: `SPINE_TEST_WORKER=4581 python3 <scratch>/tx.py <scratch>/tip/test_rls_probe.py tip-cfde9033 > cure-red-first-tip.txt 2>&1` returned `exit 0` (21:56:43Z). The tip copy's sha256 is `1a93ecc324ec515a`, the same as cfde9033's.
+- Green: the same driver with the worktree file and label `cure`, `> cure-after.txt`, returned `exit 0` (21:58:01Z).
+
+**M7 (door 4584): REVOKE UPDATE, then `ALTER POLICY tenant_isolation ON spine.reports USING (true) WITH CHECK (true)`.**
+- On cfde9033, the leak is hidden behind NotProbed:
+  ```
+  === [tip-cfde9033] M7 (door 4584) no UPDATE at all AND tenant_isolation USING (true) WITH CHECK (true)
+      spine.reports: table UPDATE False, tenant_id column UPDATE False, any column UPDATE False
+      + {} : not probed, so not witnessed: teach the probe, or document the gap here with its reason: {'spine.reports': 'spine_app may UPDATE none of its columns'}
+      verdict: RED failures=1 errors=0
+      probe(spine.reports) -> NotProbed: spine_app may UPDATE none of its columns
+  ```
+- On 408d5d75, the three leaks are named:
+  ```
+  === [cure] M7 (door 4584) no UPDATE at all AND tenant_isolation USING (true) WITH CHECK (true)
+      AssertionError: {'spine.reports': ["tenant B WROTE a row c[94 chars]ow"]} != {}
+      verdict: RED failures=1 errors=0
+      probe(spine.reports) -> ["tenant B WROTE a row carrying tenant A's id", "tenant B READS tenant A's row", "no tenant context READS tenant A's row"]
+  ```
+  That is the same three door 4584 recorded on main.
+
+**M8 (door 4584): ALL dropped; `FOR SELECT USING (true)` plus a `FOR INSERT` tenant rule; no UPDATE policy.**
+- On cfde9033, the leak is hidden behind NotProbed:
+  ```
+  === [tip-cfde9033] M8 (door 4584) ALL replaced by FOR SELECT USING (true) + FOR INSERT tenant rule, no UPDATE policy
+      ... {'spine.reports': "tenant B's UPDATE reached not even its own row, so its refusal would be empty"}
+      probe(spine.reports) -> NotProbed: tenant B's UPDATE reached not even its own row, so its refusal would be empty
+  ```
+- On 408d5d75, two leaks are named. M8 is a read leak only (its INSERT rule holds), so two is its full set, not three:
+  ```
+  === [cure] M8 (door 4584) ALL replaced by FOR SELECT USING (true) + FOR INSERT tenant rule, no UPDATE policy
+      AssertionError: {'spine.reports': ["tenant B READS tenant [47 chars]ow"]} != {}
+      verdict: RED failures=1 errors=0
+      probe(spine.reports) -> ["tenant B READS tenant A's row", "no tenant context READS tenant A's row"]
+  ```
+
+**T14, T15 and P8 are still red on 408d5d75** (`cure-after.txt`):
+- **T14:** `+ {} : row-level security does not isolate tenants for spine_app: {'spine.reports': ['tenant B RELABELLED a row to tenant A (1)']}`, `verdict: RED failures=1`.
+- **P8 (T1):** the same line, `verdict: RED failures=1`.
+- **T15:** `AssertionError: {'spine.current_tenant()': ['no tenant con[51 chars]c3']} != {}`, `verdict: RED failures=1 errors=0`, and `probe(spine.reports) -> []`.
+  - The anchor is now named once, under its own key, and only EVERY_POLICY fails. At cfde9033 the count was `failures=3`.
+  - The elided middle is 51 characters. That matches `no tenant context: it answers 00000000-0000-4000-8000-0000000000c3` exactly (13 + 51 + 2 = 66), but my filter did not print the full line.
+
+**The other scenarios on 408d5d75**, copied from `cure-after.txt`:
+
+| scenario | verdict | what it names |
+|---|---|---|
+| T0 | OK | `probe -> []` |
+| T14b | RED failures=1 | `tenant B's UPDATE REACHED rows not its own (new row violates row-level security policy for table "reports")` |
+| T14c | RED failures=1 | the same |
+| T14d (safe) | RED failures=1 | `NotProbed: spine_app may UPDATE none of its columns`. The other checks found nothing, so the gap is named. |
+| A10 (safe) | RED failures=1 | `NotProbed: tenant B's UPDATE reached not even its own row, so its refusal would be empty` |
+
+### The runs
+
+Each run used `SPINE_TEST_WORKER=4581 PYTHONPATH=<worktree>`.
+- **The module alone** (21:58:48Z): `python3 -m unittest -v packages.spine.tests.test_rls_probe`
+  - `Ran 4 tests in 19.512s` / `OK` / `real 19.73`, exit 0.
+- **One process** (21:59:07Z): `python3 -m unittest packages.spine.tests.test_tenancy_guard packages.spine.tests.test_migrations packages.spine.tests.test_rls_probe`
+  - `Ran 25 tests in 39.409s` / `OK` / `real 39.63`, exit 0.
+- **The walls' SQL rule:** `python3 -m unittest packages.spine.tests.test_suite_integrity`
+  - `Ran 6 tests in 28.413s` / `OK` / `real 28.62`, exit 0.
+- **The architecture map:** `python3 <worktree>/tools/archmap.py --check`
+  - `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0.
+- **The landing checker:** `python3 <worktree>/evals/check_landing.py --base 12c32372f789ede7bfac8d35fc22a2e88f0478b7 --head HEAD`
+  - Exit 0. This was its own command, and the push was gated on it.
+  - `check_landing: base 12c32372f789  head HEAD  2 commit(s)  1 path(s)`
+  - `• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched`
+  - `• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse``
+  - `• person-data: ✓ clean over 71 added line(s) in 1 file(s) (...)`
+  - `check_landing: ✓ all five checks clean`
+- **The push:** `git -C <worktree> push origin refs/heads/claude/rls-probe-4581:refs/heads/claude/rls-probe-4581`
+  - `cfde9033..408d5d75  claude/rls-probe-4581 -> claude/rls-probe-4581`, exit 0. It was a fast-forward.
+- **The remote ref:** `ls-remote` gives `408d5d7592a8cf130dc04e99b8a71217773ed892	refs/heads/claude/rls-probe-4581`.
+- **The tree:** `git status --porcelain --untracked-files=all` printed 0 lines.
+- **The container:** `docker ps -a --filter name=spine-intake-test-pg-4581` printed 0 lines.
+- **The trailers**, from `git interpret-trailers --parse`, contiguous and the same three as cfde9033:
+  ```
+  Landing-Basis: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at 12c32372
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
+  ```
+- **The subject:** `tests: the RLS probe's no-UPDATE gap no longer hides a table's read and write leaks (door 4584 A1, A3, A4)`. The coordinator gave no subject, so the wording is mine.
+
+### What I did not do, and why
+
+- **I left one NotProbed that has the same shape.** "tenant B could not seed its own row" (:199) still raises before the READ checks. A table whose policy refuses B's own insert but opens reads would be named only as not probed. The message did not name this raise, so I did not change it. Deferring it would also need the relabel's UPDATE skipped.
+- **I left two NotProbed raises immediate on purpose.** "tenant A could not seed its row" and "A cannot read its own row back" must raise at once, because every later zero depends on them.
+- **Only the anchor check's no-tenant half is red first.** That half is red under T15. Its B half passes under T15, and I drove no sabotage that reddens the B half alone. This is unchanged from the first round.
+- **Measurements I did not make.**
+  - I ran no E\* test on these plants, so S2 is not established.
+  - I did not run db-apply.
+  - I have no CI run and no Python 3.12 run.
+  - I did not measure the cherry-pick onto current main.
+- **The ledger rows.** No row changes, and no state or witness moves. The EVERY_POLICY test keeps its class and name.
+
+### Revert
+
+`git -C "/Users/deepankerseth/Work/Libration AI Platform" revert --no-edit 408d5d7592a8cf130dc04e99b8a71217773ed892`
+
+That undoes only the cure. To undo the unit, add `cfde9033ba5ccb8e63b3501416a7e4c6641f64ab` after it, newest first.
+
+### The branch
+
+`claude/rls-probe-4581` is at `408d5d7592a8cf130dc04e99b8a71217773ed892`: two commits over `12c32372`. It is pushed and not landed, and I opened no pull request. The worktree is still in place.
+
+### Cost
+
+- **Agents spawned:** 0.
+- **Tool uses:** about 16.
+- **Tokens:** about 36k of context, read from the remaining-token counter: 14,810,045 at the coordinator's message and 14,772,846 before this append. It is a context measure, not a billing measure.
+- **Docker builds:** at least 4, only in `spine-intake-test-pg-4581`, which was removed:
+  - the red driver run;
+  - the green driver run;
+  - the module alone;
+  - the one-process run, which adds at least one build.
