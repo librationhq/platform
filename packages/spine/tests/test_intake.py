@@ -9,6 +9,11 @@
 #     multilingual, and the payload records which lexicon judged
 #   · an unverified report still enters (tier is provenance, not a verdict)
 #
+# (2026-09-25, ruling 99's deletion batch: the one-transaction, fold-chain
+# and unverified-entry tests are gone from here — the chain is refused end
+# to end by test_full_loop_rehearsal's verified export, and the other two
+# caught no sabotage. The bullets above stay as the slice's history.)
+#
 # Fixtures are fictional-register only (@example.edu).
 import hashlib
 import json
@@ -81,62 +86,6 @@ class IntakeSliceTest(unittest.TestCase):
         self.assertEqual(payload["tier"], "authenticated_member")
         self.assertEqual(payload["tripwire"],
                          {"version": TRIPWIRE_VERSION, "hit": False})
-
-    def test_intake_is_one_transaction(self):
-        before = self._q("SELECT count(*) FROM spine.cards")[0][0]
-        with self.assertRaises(Exception):
-            intake_report(
-                self.conn, tenant_id=T, source_channel="member_web",
-                reporter_ref="member-theo@example.edu",
-                verification_tier="authenticated_member",
-                content_text=None,  # violates reports.content_text NOT NULL
-                intake_priority="normal",
-                provenance={"source": "member_web", "chain": "direct"})
-        after = self._q("SELECT count(*) FROM spine.cards")[0][0]
-        self.assertEqual(before, after,
-                         "a failed intake must leave NO card behind — "
-                         "the atomicity law (§5.7)")
-
-    def test_fold_seals_the_chain(self):
-        a = intake_report(
-            self.conn, tenant_id=T, source_channel="member_web",
-            reporter_ref="member-ida@example.edu",
-            verification_tier="authenticated_member",
-            content_text="Water fountain leaking on floor 2.",
-            intake_priority="normal",
-            provenance={"source": "member_web", "chain": "direct"})
-        n1 = fold_staging(self.conn, tenant_id=T)
-        self.assertGreaterEqual(n1["sealed"], 1)
-        ev = self._q(
-            "SELECT seq, prev_hash, row_hash, canonical_bytes "
-            "FROM spine.events WHERE card_id = %s "
-            "AND literal = 'report.received'", a["card_id"])
-        self.assertEqual(len(ev), 1)
-        seq_a, prev_a, hash_a, canon_a = ev[0]
-        recomputed = hashlib.sha256(
-            (bytes(prev_a) if prev_a is not None else b"")
-            + bytes(canon_a)).digest()
-        self.assertEqual(bytes(hash_a), recomputed,
-                         "row_hash must equal sha256(prev_hash ‖ canonical)")
-        json.loads(bytes(canon_a).decode())  # canonical bytes are real JSON
-        b = intake_report(
-            self.conn, tenant_id=T, source_channel="member_web",
-            reporter_ref="member-omar@example.edu",
-            verification_tier="authenticated_member",
-            content_text="Door closer slams in the west stairwell.",
-            intake_priority="normal",
-            provenance={"source": "member_web", "chain": "direct"})
-        fold_staging(self.conn, tenant_id=T)
-        ev_b = self._q(
-            "SELECT seq, prev_hash FROM spine.events WHERE card_id = %s "
-            "AND literal = 'report.received'", b["card_id"])
-        seq_b, prev_b = ev_b[0]
-        self.assertEqual(seq_b, seq_a + 1)
-        self.assertEqual(bytes(prev_b), bytes(hash_a),
-                         "the chain must link: prev_hash == prior row_hash")
-        left = self._q(
-            "SELECT count(*) FROM spine.event_staging WHERE folded = false")
-        self.assertEqual(left[0][0], 0)
 
     def test_tripwire_fires_overlay_english(self):
         out = intake_report(
@@ -218,20 +167,6 @@ class IntakeSliceTest(unittest.TestCase):
         self.assertNotIn("_actor", payload,
                          "the transport-only _actor key must never enter "
                          "the sealed payload")
-
-    def test_unverified_report_still_enters(self):
-        out = intake_report(
-            self.conn, tenant_id=T, source_channel="member_web",
-            reporter_ref=None,
-            verification_tier="unverified",
-            content_text="The bike rack by the library is bent.",
-            intake_priority="normal",
-            provenance={"source": "member_web", "chain": "direct"})
-        rep = self._q(
-            "SELECT verification_tier FROM spine.reports "
-            "WHERE report_id = %s", out["report_id"])
-        self.assertEqual(rep, [("unverified",)],
-                         "a tier is provenance, never a verdict (Goal §4.1)")
 
     def test_provenance_seals_with_its_law_shape(self):
         # REDUNDANCY-PASS P2: §5.0's proof-event line reads
