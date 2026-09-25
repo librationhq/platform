@@ -1,10 +1,12 @@
-the founder's act of 2026-09-24: the testing doctrine's pointer in AGENTS.md and CLAUDE.md (ruling 99)
+the founder's act: the testing doctrine's pointer and the ledger's retirement in AGENTS.md and CLAUDE.md (rulings 99, 106, 107)
 
 One paragraph, byte-identical in the mirrored pair, placed after "The constitution binds first.": the testing doctrine
 (exchange/TESTING_DOCTRINE.md) binds every agent — enumerate the failure modes, then the code, then the witness that
 bites; end-to-end tests are the primary verdict and end in a verifiable artifact; an isolated test exists only as the
-named witness of a written failure mode; deletions are checker changes. Given in session on 2026-09-24 in my own words
-(exchange/RULINGS_2026-09-24.md, ruling 99).
+named witness of a written failure mode; deletions are checker changes (given in session on 2026-09-24 in my own words,
+exchange/RULINGS_2026-09-24.md, ruling 99). The same paragraph retires fix_plan.md's tail role: the live state is
+session/HANDOFF_LOG.md and the open goals are the capability ledger's red rows (rulings 106 and 107 of 2026-09-25,
+exchange/RULINGS_2026-09-25.md).
 
-Landing-Basis: founder 2026-09-24 · ruling 99 · exchange/RULINGS_2026-09-24.md
+Landing-Basis: founder 2026-09-25 · rulings 99 106 107 · exchange/RULINGS_2026-09-25.md
 # append the two attribution trailers directly under the Landing-Basis line, no blank line between

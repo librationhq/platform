@@ -1,3 +1,5 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory and scratchpad paths) are written as `~` / `<user>` in this copy — a person-data class by shape (records door 4537, B4); nothing else differs from what the agent wrote.*
+
 # M-3 — the architecture map generated from the tree — MAKER 4529
 
 *Written 2026-09-25 02:08 IST (2026-09-24 20:38 UTC, read from `date -u`). Maker 4529, Claude Opus 5.5. I spawned no agents. I did not door this work.*
@@ -48,7 +50,7 @@ The basis line is my reading. Ruling 64 is the instrument grant, ruling 89 the l
 $ git -C ".../Libration AI Platform" fetch origin; git rev-parse origin/main
 2a52b6a9ca79782c3c930cbc2278f7b4e81d6197
 
-$ git -C ".../Libration AI Platform" worktree add -b claude/m3-archmap-4529 /Users/deepankerseth/Work/.libration-platform-worktrees/m3-4529 origin/main
+$ git -C ".../Libration AI Platform" worktree add -b claude/m3-archmap-4529 ~/Work/.libration-platform-worktrees/m3-4529 origin/main
 HEAD is now at 2a52b6a9 exchange: docket — door 4522's account (R-1 SAFE); U11i dispatched (4523)
 
 # RED — the bytes of ca81aaf6, no ARCHITECTURE_MAP.md (ls: ARCHITECTURE_MAP.md: No such file or directory)
@@ -236,7 +238,7 @@ Parallel landings will conflict on `ARCHITECTURE_MAP.md` by construction, as the
 - **Tokens:** about 0.25M, read from this session's context counter (15.00M at start → about 14.75M at the end). This is an approximation, not a metered bill.
 - **Wall-clock of every test run:** under 30 s. The longest was `test_suite_integrity` at 28.7 s.
 - **Containers:** none were started, touched or removed.
-- **Worktree:** left in place at `/Users/deepankerseth/Work/.libration-platform-worktrees/m3-4529`, clean (`git status --short` empty), for the hand.
+- **Worktree:** left in place at `~/Work/.libration-platform-worktrees/m3-4529`, clean (`git status --short` empty), for the hand.
 
 Scratch files are only under `<scratchpad>/4529/` (`map1.md`, `map2.md`, `check_landing.txt`). This report is at the path the brief names.
 
@@ -632,3 +634,5 @@ The `**0 shapes**` is now under the verb-call rule too. This answers door 4532's
 - **Tokens:** about 0.05M more, from this session's context counter (about 14.664M → about 14.614M). Approximate, not metered.
 - **Agents and containers:** no agents; no containers.
 - **Scratch:** only under `<scratchpad>/4529/`: `tsab.py`, `b1/`, `check_landing3.txt`, plus earlier files. `tools/zz_io_4529.py` existed only during T3's runs and was removed after each. Its git-ignored bytecode `tools/__pycache__/zz_io_4529.cpython-314.pyc` was left behind; I found it after writing this section and removed it.
+
+*Note appended 2026-09-25 08:27 IST by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine's home-directory path on 2 line(s); every copy landed by the seventh records landing and after it writes the path as `~`. The lines above are not rewritten (append-only).*
