@@ -29,3 +29,6 @@
 - FOLD 6 (test_route ×4, test_workorder ×2; the moving assertion named per entry, §2.4)
 - strengthen 1: test_campus_window::CampusWindow.test_NO_TIMEZONE_is_unconfigured_NOT_a_guessed_clock (one word in its assertion makes it the witness of σ 083) — a maker change, not a deletion
 - waiting: 36 nothing-caught + 3 FOLD/DELETE on other groups' ledgers (§4.8); 7 UNDECIDED (§4.1)
+
+## G1 (4540), read 18:24 IST
+- nothing firm today: FOLD 15, DELETE-E 3, nothing-caught 46 — each provisional on another group's ledger (§4d); UNDECIDED 10; the three fixture-routed FOLDs read KEEP by the hand
