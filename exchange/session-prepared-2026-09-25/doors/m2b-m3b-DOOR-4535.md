@@ -393,3 +393,112 @@ Each sabotage was one hunk; the map was regenerated under each generator sabotag
   - Cure, free: drop the bare `Ran \d+ tests?` from `GREEN_RUN`. Or add `(?i)fail`, `rc=[1-9]` and `exit [1-9]` to `NOT_GREEN`.
 
 SAFE
+
+## Re-check (574820f9, the re-cut on main fc6859d8) — 2026-09-25 10:01 IST (04:31 UTC)
+
+*Door 4535, on the coordinator's word, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I moved my door worktree with `git fetch -q origin && git checkout -q 574820f9`, detached.*
+- *I added a throwaway worktree of `574820f9` under `<scratch>/4535/wt-574820f9` (`git worktree add --detach`) and applied the landing step there.*
+- *Afterwards I removed it with `git worktree remove --force`. Its only change had been the fix script's edit to `exchange/CAPABILITY_LEDGER.md`, and `git worktree list` no longer names it.*
+- *My door worktree ends clean at `574820f9120c1ff75c5a5b2212cd10d38209a4ec`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- `origin/main` = `fc6859d8c74b04472e630a1965b47e11c77f19cc`. Main moved `d68cc7ad → fd1052fc → fc6859d8`.
+- `origin/claude/m2b-m3b-instrument-followups-4534-r2` = `574820f9120c1ff75c5a5b2212cd10d38209a4ec`, with merge-base `fc6859d8`.
+- `git log --oneline origin/main..574820f9` lists the nine commits, in order: `e1ed28ee fcd674a6 d5fc5e74 66e68929 1ea268d8 f52ef55d c5618352 facf7ebe 574820f9`.
+- `git diff --stat origin/main..574820f9` → the same five files, `660 insertions(+), 74 deletions(-)`.
+
+### (1) The three instrument files: byte-identical
+- `git diff --stat 3df0d69f 574820f9 -- tools/archmap.py packages/spine/tests/test_archmap.py packages/spine/tests/test_capability_ledger.py` printed nothing. `git diff --quiet …` gave rc=0.
+- The blob ids are equal at both tips: `tools/archmap.py` `4baebae24c98…`, `test_archmap.py` `feadc8585a13…`, `test_capability_ledger.py` `831268aeef1e…`.
+- **`ARCHITECTURE_MAP.md` is also identical between the tips** (`git diff --quiet 3df0d69f 574820f9 -- ARCHITECTURE_MAP.md` → 0).
+- **Main changed nothing the map reads.** `git diff --quiet d68cc7ad fc6859d8 -- ARCHITECTURE_MAP.md packages/spine db/migrations tools/archmap.py` → 0.
+- At `574820f9`, `--check` → `byte-equal to regeneration`, rc=0 on 3.14.3, 3.12.14 and 3.9.6. `test_archmap` → `Ran 13 tests in 4.661s` / `OK`.
+- **Commit by commit** (`git patch-id --stable` and subjects, re-cut against original): seven of the nine carry equal patch-ids. The two that differ are `fcd674a6` (for `8308dc6d`) and `c5618352` (for `fa44f0c4`).
+  - Their changed lines in `test_capability_ledger.py` are identical to the originals'.
+  - In `CAPABILITY_LEDGER.md` the only differing line is the counts block's `state AMBER:` line, because main's count is one higher.
+  - All nine carry `Landing-Basis`, `Co-Authored-By` and `Claude-Session`, and all nine subjects are equal.
+
+### (2) What differs in the ledger between the tips: main's own rows and main's counts, nothing else
+Compared as lists of `-U0` changed lines:
+- `3df0d69f..574820f9` has 22 changed lines, and **it equals `d68cc7ad..fc6859d8`, main's own change: `True`**.
+- The unit's own change is `d68cc7ad..3df0d69f` on the old main and `fc6859d8..574820f9` on the new one, 28 lines each. **They are equal: `True`.**
+- So the re-cut is the unit's patch applied unchanged to main's ledger.
+
+Main's change consists of:
+- records door 4537's A7 note line;
+- the counts block, now `rows: 204`, `class loop: 16`, `class journey: 22`, `state AMBER: 59`, `state RED: 61`, `state WAITS-FOUNDER: 12`, `state SUPERSEDED: 1`;
+- five hand rows:
+  - `L-S4.machine-done` (loop, AMBER, `unsettled: …`);
+  - `L-S7.zero-audience` (loop, RED);
+  - `G-J1-b2` (journey, RED, mechanism `—`);
+  - `J-1.outsider` (journey, RED);
+  - `G-J1-b`, moved from WAITS-FOUNDER to `SUPERSEDED→G-J1-b2`, with evidence `exchange/RULINGS_2026-09-25.md; exchange/DOCKET-2026-09-25.md`.
+
+At `574820f9` the typed counts equal the module's output: `_counts_in(text) == counts_block(rows)` → `True`.
+
+### (3) The module fails on exactly the hand's two rows, and the prepared landing step does not cure the second
+**At `574820f9` as pushed:** `python3 -m unittest packages.spine.tests.test_capability_ledger` → `Ran 3 tests in 0.463s` / `FAILED (failures=1)`, rc=1. `check()` returns exactly **2 refusals**:
+- `L-S4.machine-done: \`unsettled:\` on a row that is not one the record left unsettled (\`UNSETTLED\`) — an unbuilt row is RED`
+- `G-J1-b: \`SUPERSEDED→G-J1-b2\`: that row's capability does not name G-J1-b as \`supersedes G-J1-b\` — a mention is not a supersession`
+
+The other three hand rows pass.
+
+**The landing step.**
+- I read it whole. The scratchpad copy and the copy kept at `exchange/session-prepared-2026-09-25/ledger-hand-rows-fix.py` on `claude/checkpoint-continuation-20260923` (tip `40b17e12…`) are identical: `cmp` rc=0, sha256 `e9819ba869f6b794…`.
+- I applied it as `python3 <scratch>/ledger-hand-rows-fix.py <scratch>/4535/wt-574820f9`. **Exit status 1.** It printed `the hand's two rows re-stated; counts: rows: 204 · … · state GREEN: 54 · state AMBER: 58  | module: RED`. Its own print cuts the counts at 160 characters.
+- The module then gives `Ran 3 tests in 0.452s` / `FAILED (failures=1)`, rc=1.
+- The counts the module prints (`__main__`, rc=0), which the script pasted into the block: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`.
+- `check()` now returns **1 refusal**: `G-J1-b: \`SUPERSEDED→G-J1-b2\`: that row is RED — a superseded row's capability moves to a row that is neither RED nor superseded`.
+
+**Row by row:**
+- **`L-S4.machine-done`: re-stated lawfully.**
+  - It is RED, with mechanism `—`, no witness, evidence `exchange/RULINGS_2026-09-25.md` (tracked; `## 115 · MACHINE-\`done\` STAYS` is at :54), and no `unsettled:`.
+  - The capability now says "Not built as promised … a witness unit is owed". Its citation "docket 2026-09-24 line 22" matches that line ("the store still accepts a machine `done` (actor `system_job`) with no `actor_ref`").
+  - `UNSETTLED` stays a set that does not grow. AMBER → RED is the conservative direction, and it is the only state these columns admit without a witness.
+- **`G-J1-b`: NOT cured.** The script appends "— supersedes G-J1-b (ruling 116 …)" to G-J1-b2's capability, which meets the words half of rule 19. But G-J1-b2 is itself RED, and rule 19 refuses a RED target (door 4536's L3, refused by `fa44f0c4`'s code, byte-identical here).
+- **G-J1-b is the only thing left.** In memory, on the fixed ledger with the counts regenerated, setting G-J1-b to `RED` → `[]`, and setting it back to `WAITS-FOUNDER` (still in the `WAITS_FOUNDER` pin) → `[]`.
+
+### (4) What my first report's grounds now read differently
+- **The code facts carry over; the green control does not yet.** Every sabotage and plant result I recorded at `3df0d69f` is a fact about code that is byte-identical here: 23 of 23 ledger sabotages and 17 of 17 generator sabotages RED, plus the refused plants. But each ledger sabotage's "control: OK" is **not** true at `574820f9`, because the real ledger fails. The ledger module has no green control on this tip until B1 is cured.
+- **The counts I quoted are superseded by main's rows.** "GREEN 54, AMBER 58, rows 200" is no longer the tip's block. At `574820f9` it is 204 / 54 / 59 / 61 / 12 / 1, and after the step it is 204 / 54 / 58 / 62 / 12 / 1, as in (3).
+- **GREEN evidence still holds.** With the rule's separators, my stricter hyphen-aware anchor and `OK`/`rc=0`/`all OK` only, the result is `GREEN rows 54 pairs 58 unmatched 0`. R-ALL.roles still matches at `evals/records/door-page-lane-2026-08-28.md:84`.
+- **The sweep is unchanged:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`; `test_archmap` in shard 4 at position 2, `test_capability_ledger` in shard 2 at position 3.
+- **Leaks:** the lines `574820f9` adds against `origin/main` carry `0` home-path prefixes (`home_rc=1`).
+- **My re-check's A11 now reads differently.** The ledger has **68** `G-` rows. `G-J1-b2` is a hand gap, not one of the map's 67, while the header still says "The map's 67 gaps are rows `G-<gap id>`" (`CAPABILITY_LEDGER.md:53`). A pin must name the map's 67 ids, not count `G-` rows.
+- **`WAITS_FOUNDER` still pins `G-J1-b`,** which main moved out (12 WAITS-FOUNDER rows). The pin can shrink by one. It is harmless as it stands: it allows the state and does not require it.
+
+### BLOCKING (re-check, 574820f9)
+
+**B1. The landing as prepared, `574820f9` plus the step `ledger-hand-rows-fix.py`, leaves the ledger module RED, and the step's second re-statement is not lawful under the unit's own rule 19.**
+- **The evidence.** The step exits **1**, and `test_capability_ledger` gives `FAILED (failures=1)`. The one remaining refusal is `G-J1-b: \`SUPERSEDED→G-J1-b2\`: that row is RED`.
+- **What would land.** The branch as pushed fails on two rows. After the step it fails on one. The oracle and CI would refuse it: it fails closed, and no false state gets through. But the landing cannot go green as briefed.
+- **Why the rows clash with the rule.** Main's `G-J1-b → SUPERSEDED→G-J1-b2` is the hand's honest record of ruling 116: the question G-J1-b waited on is answered, and G-J1-b2 carries the owed work. It meets the rule's RED-target clause, which exists to stop two unrelated gaps laundering each other out of RED (door 4536's L3). This rests on the hand's rows and the unit's rule, not on a founder ruling, so it is the orchestrator's engineering call.
+- **First recommendation:** a pinned exception, door-read like `PHASE_ONE`, for example `SUPERSEDED_ONTO_RED = {"G-J1-b": "ruling 116 of 2026-09-25"}`, checked where rule 19 refuses a RED target. It keeps main's honest row and the rule's teeth. It is a checker change, so it needs ruling 64's door and a register line.
+- **Second recommendation, data only, lands now:** re-state G-J1-b as RED, with its capability saying ruling 116 re-framed it and G-J1-b2 carries the work (in memory → `[]`). It over-counts RED by one promise, which is the conservative direction.
+- **Not recommended:** `WAITS-FOUNDER` also passes (`[]`), but it would claim a wait his ruling ended.
+- **After either:** re-run the module and the counts before the landing.
+
+### Advisory (re-check, 574820f9)
+
+- **A16. The landing step itself has three small edges; none changed today's result.**
+  - It reads and writes the ledger with no `encoding=` (`p.read_text()`, `p.write_text(...)`), and the ledger carries `→`, `×` and `—`. It round-trips under this machine's UTF-8 locale, not under a non-UTF-8 one.
+  - Its printout cuts the counts at 160 characters, so the `RED` and `SUPERSEDED` lines never show in its own line.
+  - Its guard `"supersedes G-J1-b" not in c[2]` is a substring test, which a capability saying `supersedes G-J1-b2` would also satisfy.
+  - Cure: pass `encoding="utf-8"`, print the whole block, and test with rule 19's own regex.
+- **A17. My earlier findings on `3df0d69f` otherwise stand unchanged, because the code is identical.** That covers A10–A15, including the rule-19 residual A10: a supersession onto a SCOPE-PHASE or WAITS-FOUNDER target still passes. B1's first recommendation adds a second pinned route through rule 19. Both belong in one register line, so the door reading the next checker change sees the rule's whole shape.
+
+### Could not verify (re-check, 574820f9)
+
+- **I did not read the first landing attempt, #231,** or its refusal. The coordinator's account of it is not established by me.
+- **Not run:**
+  - CI and Linux byte-equality;
+  - the full shards;
+  - any DB test;
+  - `evals/check_landing.py` over the nine re-cut commits;
+  - `test_suite_integrity`.
+- **The sabotage tables on the fixed ledger were not re-run.** The code is byte-identical to `3df0d69f`, where I ran them. A green control on this tip exists only after B1's cure.
+
+REFUSED

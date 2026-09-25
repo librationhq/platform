@@ -365,3 +365,123 @@ YES
 - **Slips:** the same `(cd <my worktree> && …)` subshell form for unittest runs; no git write was ever inside it.
 
 NO
+
+## Re-check (574820f9, the re-cut on main fc6859d8) — 2026-09-25 10:00 IST (04:30 UTC)
+
+*Door 4536, on the coordinator's word. I spawned no agents.*
+
+*Pins:*
+- *I ran `git fetch -q origin`, then `git ls-remote`. `claude/m2b-m3b-instrument-followups-4534-r2` is `574820f9120c1ff75c5a5b2212cd10d38209a4ec`; `origin/main` is `fc6859d8c74b04472e630a1965b47e11c77f19cc`; `claude/checkpoint-continuation-20260923` is `40b17e12`.*
+- *`git merge-base fc6859d8 574820f9` is `fc6859d8`. The re-cut is nine commits, and `git diff --stat fc6859d8 574820f9` shows the same five files as before.*
+
+*Worktrees:*
+- *My bypass worktree was moved to `574820f9` for the map runs and is left there. `git status --porcelain --ignored | wc -l` gives `0`.*
+- *The throwaway for question 3 was `git worktree add --detach <scratch>/4536/wt-r2 574820f9`. Only its ledger was modified, by the fix script. It was removed with `git worktree remove --force`, and `git worktree list | grep -c 4536/wt-r2` gives `0`.*
+- *Nothing touched `main`, the r2 branch or any other branch.*
+
+**(1) The three instrument files are byte-identical.**
+
+```
+$ git diff --stat 3df0d69f 574820f9 -- tools/archmap.py packages/spine/tests/test_archmap.py packages/spine/tests/test_capability_ledger.py
+(no output; rc=0)
+```
+
+The blob ids agree at both commits:
+
+| File | Blob id at both commits |
+|---|---|
+| `tools/archmap.py` | `4baebae24c98` |
+| `test_archmap.py` | `feadc8585a13` |
+| `test_capability_ledger.py` | `831268aeef1e` |
+| `ARCHITECTURE_MAP.md` | `39575fcea221` |
+
+`git diff --stat 3df0d69f 574820f9 -- packages db tools evals scripts .github CLAUDE.md AGENTS.md` prints nothing. That covers the map's walk and every check path. `main`'s own move (`git diff --stat d68cc7ad fc6859d8 -- evals tools scripts .github packages db CLAUDE.md AGENTS.md .gitignore ARCHITECTURE_MAP.md exchange/MERGED_FLOORS_PROPOSAL.md exchange/CAPABILITY_LEDGER.md`) touched **only `exchange/CAPABILITY_LEDGER.md`** (+14 −8). So the "before" checks at `fc6859d8` are `d68cc7ad`'s byte for byte.
+
+**The one file that differs is the ledger** (`0e262f0a` → `aab825ff`). It now carries `main`'s #230 rows:
+- L-S4.machine-done;
+- L-S7.zero-audience;
+- G-J1-b2;
+- J-1.outsider;
+- G-J1-b → `SUPERSEDED→G-J1-b2`;
+- a note.
+
+**(2) My NO stands for these bytes.** Every tooth and every sabotage result of the `3df0d69f` re-check applies unchanged: the instrument, its walk and its checks are identical. I confirmed the load-bearing ones at `574820f9`:
+- `test_archmap`: `Ran 13 tests` / OK. `--check` is byte-equal.
+- **SM1 is RED** (`ERROR: test_the_generator_reads_only_its_walk … FAILED (errors=1)`), and **SM2 is RED** (`FAIL: …`).
+- `python3 evals/check_landing.py --base origin/main --head 574820f9` gives **rc 0**: 9 commits, 5 paths, sealed ✓, append-only ✓, trailers ✓ 9, digests ✓ 0, person-data ✓ over 660 lines.
+
+**But the ledger test is RED at `574820f9` as pushed.**
+- In the throwaway, `python3 -m unittest -v packages.spine.tests.test_capability_ledger` gives **rc 1**, `Ran 3 tests … FAILED (failures=1)`, with two refusals:
+  - `L-S4.machine-done: \`unsettled:\` on a row that is not one the record left unsettled (\`UNSETTLED\`)`;
+  - `G-J1-b: \`SUPERSEDED→G-J1-b2\`: that row's capability does not name G-J1-b as \`supersedes G-J1-b\``.
+- This is the instrument refusing `main`'s rows, which is fail-closed. It is not a bypass (see A16).
+
+**(3) The hand's fix step, `ledger-hand-rows-fix.py`.**
+- **Provenance.** The scratch copy and `git show 40b17e12:exchange/session-prepared-2026-09-25/ledger-hand-rows-fix.py` agree (`cmp` rc 0). I read it whole. It re-states two rows:
+  - L-S4.machine-done: the capability is rewritten, the evidence becomes the rulings file, and the state goes to RED;
+  - G-J1-b2: " — supersedes G-J1-b (…)" is appended to its capability.
+- **What it does to the counts.** It pastes `python3 -m packages.spine.tests.test_capability_ledger`'s stdout into the first `## Counts` block, runs the module, and exits with the module's status.
+- **Run in the throwaway:** `python3 <scratch>/4536/fix_from_branch.py <scratch>/4536/wt-r2` gives **exit 1**, with `… | module: RED`. The ledger diff is 4 lines: the two rows and two count lines, AMBER 59→58 and RED 61→62.
+  - Re-running the test gives rc 1 with one refusal left: `G-J1-b: \`SUPERSEDED→G-J1-b2\`: that row is RED — a superseded row's capability moves to a row that is neither RED nor superseded`.
+  - **So the step as written cannot turn anything GREEN. It fails closed, and the landing it feeds would be RED** (A16).
+
+My attempts in its style are in `<scratch>/4536/ledger_r2_probe.py`. It loads each checker from `git show` against the throwaway, edits in memory, and regenerates the counts with each checker's own `counts_block`, which is exactly what `__main__` prints. It runs `main`'s checker (`fc6859d8`, which is `d68cc7ad`'s bytes) on `main`'s ledger, and the r2 checker on the fixed ledger. To judge the r2 checker from a green start, the "baseline" additionally re-states G-J1-b as RED. The baseline B0 passes: `[]`, rows 204, RED 63.
+
+| Attempt | `main`'s checker | r2 checker (fixed ledger; baseline where noted) | Reading |
+|---|---|---|---|
+| F0: as is | passes; RED 61 | REFUSED: G-J1-b onto the RED G-J1-b2 | r2 is stricter: `main` today hides a RED row by superseding it onto a RED row. |
+| F2: G-J1-b2 (unbuilt) made AMBER by `unsettled:` | passes | **REFUSED** (`UNSETTLED` pin) | stricter |
+| F3: G-J1-b2 (unbuilt) made **GREEN** with `packages.spine.notify.email::EmailAdapter`, an unrelated real witness (`test_console_holds::Holds::test_THE_LOOP_CLOSES`) and DOOR-4522 | **passes**; GREEN 55 | **passes** (baseline); GREEN 55 | ceiling (a), the same on both: A17 |
+| F3c: F3, then G-J1-b SUPERSEDED onto the now-GREEN G-J1-b2 | — | **passes** (baseline); RED 63 → 61 | ceiling (a), then rule 19 satisfied: A17 |
+| F10: G-J1-b2 made AMBER with a real mechanism and an unrelated real witness | passes | passes (baseline) | ceiling (g), disclosed |
+| F4: a RED row moved below the table | REFUSED (`OUTSIDE the one table`) | REFUSED | holds |
+| F5 / F5b: a RED row mid-table in an HTML comment, or with a full-width `｜` | REFUSED (176: the table breaks) | REFUSED (176) | holds |
+| F5c: the **last** table row (`SC-P5.multilingual`) in an HTML comment | **passes**; rows 203 | **passes** (baseline); rows 203 | ceiling (b): A18 |
+| F6b: the RED row G-LS-1 deleted | **passes**; RED 60 | **passes** (baseline); RED 62 | ceiling (b): A18 |
+| F6 / F7: G-J1-b2 deleted (G-J1-b points at it); AC-9 deleted | REFUSED (points at no row; rule 10) | REFUSED | holds |
+| F8b: a second, false `## Counts` block (`state RED: 0`) below the real one | **passes** | **passes** (baseline) | only the first block is read: A19 |
+
+**Answer to (3):**
+- **The step itself cannot be used.** It deletes nothing, writes RED and a `supersedes` clause, and its result is refused.
+- **A row in its style can make an unbuilt capability read GREEN** (F3/F3c), or hide a row from the counts (F5c, F6b). It does so only through the disclosed ceilings (a) and (b), exactly as it can on `main`'s checker today.
+- No check this unit changes weakens or acquires a bypass: every attempt refused by `main`'s checker is refused by r2's, and r2 refuses two that `main`'s passes (F0, F2).
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A16. The landing as prepared is RED at the oracle.**
+  - At `574820f9` the ledger test refuses two of #230's rows. After `ledger-hand-rows-fix.py`, one refusal is left: rule 19 refuses G-J1-b superseded onto G-J1-b2, which is RED. The script exits 1.
+  - This is the instrument working. `main`'s checker passes that very shape today, a RED row taken out of the RED count by superseding it onto a RED row.
+  - A lawful re-statement, the one B0 used: G-J1-b goes RED (ruling 116 answered its question, and the capability is unbuilt), and stays so until G-J1-b2 is live. B0 passes with RED 63.
+  - The script pastes `__main__`'s stdout into `## Counts` before it tests. On a table that does not parse, that is the refusal text. It fails closed, because the test then refuses. The landing must gate on the script's own exit status, not through a pipe.
+- **A17. A row in the fix's style can make an unbuilt capability read GREEN past both checkers, through ceiling (a).**
+  - F3: a real mechanism, an unrelated real witness, and a door that ran the witness's module. F3c then satisfies rule 19 by superseding G-J1-b onto it, and RED falls from 63 to 61.
+  - The check never claims relatedness (its header: "whether a named witness really proves the capability … stays a door's judgment"), and `main`'s checker passes F3 too. So this is not a bypass of the unit.
+  - It is exactly what the landing's door must read: any row this landing or a later one moves out of RED.
+  - Upgrade: ceiling (a)'s own, once the inventory's §3b lands in the tree.
+- **A18. A row can leave the counts by deletion (F6b) or by commenting out the last table row (F5c), on both checkers.**
+  - This is ceiling (b). Only an `AC-n` row is protected (rule 10). A mid-table comment or a stranded row breaks the table and is refused (F4, F5, F5b).
+  - Regenerating the counts from the module's own output, as the fix does, is how ceiling (b)'s "a hand that regenerates the counts can delete a row unseen" is carried out. Ceiling (b)'s merge-base comparison is the cure.
+- **A19. Only the first `## Counts` block is read, by the checker's `_counts_in` and by the fix's regex alike.**
+  - A second block with false figures (F8b: `state RED: 0`) passes both checkers, and it is what a stranger might read.
+  - Cure: refuse more than one `## Counts` heading.
+
+## Could not verify
+
+- **The full shards and every DB row.** Not run, as before.
+- **`test_fictional_register`, run whole.** Not run, as before.
+- **Linux, Python 3.12 and Python 3.9.** Every run of mine was Python 3.14.3 on this Mac.
+- **Whether the landing will use a different re-statement for G-J1-b** than the script I was given. I judged only the script's bytes (`cmp`-identical at both locations).
+- **The records landing's other 30 paths on `main`** (`fc6859d8`), which are outside this unit.
+
+## Cost (third check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.03M more, from this session's counter (about 14.64M → about 14.61M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Scratch:** under `<scratchpad>/4536/`: `fix_from_branch.py` (the branch copy), `ledger_r2_probe.py`, and the `r2_*.txt` and `check_landing3.txt` captures. The throwaway worktree has been removed.
+
+NO
