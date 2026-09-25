@@ -45,14 +45,17 @@ crossed through `TestClient` in this process.
 stubbed:**
 
   * **a database restart under a standing worker** (J-4's "restarts are
-    handled"): `beat` isolates every organ's exception, the world's
-    included, so `run_forever`'s `WORLD` reconnect never fires. Measured
-    by the maker's probe on a bare campus, not by this module: with its
-    connection terminated under it, a standing worker logged an
-    `OperationalError` for every organ it ran and for its mark, on every
-    beat, and its mark never moved again (40 s observed, past
-    `BACKOFF_SECONDS`). Owed: a world failure inside a beat reaches the
-    reconnect;
+    handled", G-J4-d): not walked HERE, since this rehearsal's outage leg
+    ③ is the model's, not the database's, but walked by the tree:
+    `test_worker_seams.py::StandingWorkerReconnects` runs a real
+    `python3 -m packages.spine.worker --interval 1`, terminates its
+    backend, then restarts its server, and after each the mark moves
+    again within `BACKOFF_SECONDS` + 30 s. The cure is keyed on the
+    connection's closed state in `beat`'s `organ()` helper: a dead
+    connection leaves the beat for `run_forever`'s `WORLD` reconnect,
+    and an error on a live one stays that organ's (cured by maker
+    4559, doored SAFE by door 4564). A half-open socket psycopg
+    has not noticed is walked nowhere (`worker.py`'s ponytail);
   * **a claimant that dies holding its lease** (J-4, AC-10): the item
     stays `claimed` forever — `dispatch.py`'s NO REAPER;
   * **a send crash mid-fan-out** (J-4, AC-10): `resume_send` and
