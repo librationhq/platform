@@ -751,3 +751,83 @@ FAILED (failures=2, errors=2)
   - one header line in the ledger naming `exchange/CAPABILITY_LEDGER_IDS.txt` and the append-one-line law. The brief kept the ledger's text out of this commit.
 - **The register line should name** `SUPERSEDED_ONTO_RED`, `IDS_PINNED` and the id file beside the other pinned sets (door 4535 A17).
 - **Cost:** this round about 0.05M tokens, this worker only.
+
+## 13 · The eleventh commit: rule 22's hash lie, rule 23, the wording (doors 4535 A19, 4536 A21)
+
+*Appended 2026-09-25 12:25 IST (06:55 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container.*
+
+**Result.** Both holes are closed, today's ledger parses the same, and the module is green on the re-stated copy.
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`3c0f0cc9b9be20b5c49b7c70e3257c5e97f695b6`**, on `9eebc2f6`.
+- **Push line:** `9eebc2f6..3c0f0cc9  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **File:** only `packages/spine/tests/test_capability_ledger.py`: +25 −4, 1075 lines, 57,742 B, sha256 `ab616675a3a1f502`.
+- **Not touched:** the id file, the ledger's rows, the generator and the map.
+
+**Every removed line:**
+- `IDS_PINNED[1]`.`'s full stop, which became a clause;
+- the two lines of the id-file comment, which said "in the order they were added";
+- the last lie line's closing `)):`, which became `),` so one more lie could follow.
+
+### 13.1 · What changed
+1. **Door 4535's A19: the hash gets its own lie.**
+   - The rule-22 loop in the self-check that runs every planted lie gains `rule 22: the right length, two lines swapped (A19)`. It is the fixture's id file with its first two lines swapped: the same set and the same length, so only the hash comparison refuses it.
+   - It expects `not the pinned ones`.
+2. **Door 4536's A21: rule 23, in `parse`.** If the line directly after the table is not blank and not the end of the file, it is refused by name: `table: line N follows the table with no blank line and does not begin with \`|\` — a Markdown reader shows it as a row (the outer bars are optional), this parser would not count it; refused, never guessed`.
+   - This is the smallest form. It keys on "not blank" rather than "contains `|`": that is one test, and it also covers GFM's pipe-less continuation line.
+   - Mid-table (K12b), the malformed line is where the table's contiguous block ends, so the same refusal names it.
+   - The fixture lies are K12 (the row appended at the table's end) and K12b (the row inserted before `G-A9-a`).
+   - The module's item 23 documents the rule.
+3. **Door 4535's wording nit.** The id-file comment now reads "in the table's order (the pinned 204 as the table stood at 574820f9). A landing that adds a row appends its id at the end".
+
+### 13.2 · Red first
+The throwaway was a worktree `<scratch>/4534/wt-r11` of `9eebc2f6`, with the hand's **step v3** (`<scratchpad>/ledger-hand-rows-fix.py`, sha256 `f40058af1bb7ea44`, read whole first) applied. I removed it afterwards: `git worktree list | grep -c wt-r11` → `0`.
+
+**The step itself** gave exit 0, printed the counts whole (`rows: 204` … `state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · … · state SUPERSEDED: 1`) and `module: OK`. The ledger diff was `4 4`.
+
+**Before the change** (`9eebc2f6`'s module):
+```
+control: rc=0 — Ran 3 tests in 0.503s / OK
+X22f planted (hash comparison removed, length kept): rc=0 — Ran 3 tests in 0.494s / OK
+K12 planted (a RED row at the table's end, no leading bar): rc=0 — Ran 3 tests in 0.491s / OK
+K12b planted (the same row mid-table): rc=1 — Ran 3 tests in 0.267s / FAILED (failures=1)
+     table: line 174 is a table line OUTSIDE the one table (a second table, or a row stranded after a gap)
+```
+K12b was refused before, but not by name: only the rows after it were flagged as OUTSIDE.
+
+**After the change** (this commit's module copied in):
+```
+control: rc=0 — Ran 3 tests in 0.520s / OK
+X22f planted (hash comparison removed, length kept): rc=1 — Ran 3 tests in 0.502s / FAILED (failures=1)
+     AssertionError: False is not true : rule 22: the right length, two lines swapped (A19): not refused — got []
+K12 planted (a RED row at the table's end, no leading bar): rc=1 — Ran 3 tests in 0.506s / FAILED (failures=1)
+     table: line 325 follows the table with no blank line and does not begin with `|` — a Markdown reader shows it as a row (the outer bars are optional), this parser would not count it; refused, never guessed
+K12b planted (the same row mid-table): rc=1 — Ran 3 tests in 0.263s / FAILED (failures=1)
+     [by name] table: line 173 follows the table with no blank line and does not begin with `|` — … refused, never guessed
+```
+
+**The sabotages on the same copy** (control `Ran 3 tests in 0.561s / OK`), all **RED**:
+- X23 (rule 23 removed): `failures=2`;
+- X22f;
+- X21, X21b, X22a, X22b, X22c, X22d and X22e (control `0.504s / OK`).
+
+### 13.3 · The module green on the ledger with the hand's step v3 applied
+On the same throwaway, with this commit's module: `python3 -m unittest packages.spine.tests.test_capability_ledger` → `OK`. The ledger diff there was `4 4`; the module diff was this commit's `25 4`.
+
+### 13.4 · The counts, identical before and after the parser change
+- **The v3-re-stated copy:** `9eebc2f6`'s module's `__main__` and this commit's `__main__` → `cmp` equal.
+- **The branch's own ledger:** `9eebc2f6`'s module, exec'd in memory, and this commit's `__main__` → `cmp` equal, `rows: 204`.
+- `parse()` on the branch's ledger → 204 rows, `[]` refusals. The typed counts equal the module's output. The table ends at the end of the file (line 324 of 324), so rule 23 has nothing to judge today.
+- On the branch as pushed, the module is red only on the hand's two un-re-stated rows, as at `574820f9` and `9eebc2f6`: `L-S4.machine-done: \`unsettled:\` …` and `G-J1-b: … does not name G-J1-b as \`supersedes G-J1-b\``.
+
+### 13.5 · The rest
+- **The map:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The sweep.** It was read-only, as in §12: `discover()` / `partition(mods, 6)` / `check_complete`, because the runner has no listing mode and running it would run every shard. Result: `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`, unchanged. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **The landing checker, on the branch's base:** `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0:
+  - `check_landing: base fc6859d8  head HEAD  11 commit(s)  6 path(s)`
+  - sealed ✓, trailers ✓ 11
+  - `person-data: ✓ clean over 992 added line(s) in 6 file(s)`
+  - `✓ all five checks clean`
+- **`main` has moved** to `9cda4210` (by way of `eb0ede4b`). I did not run `check_landing --base origin/main`: it refuses by construction until the re-cut, as §12 showed.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+- **Cost:** this round about 0.03M tokens, this worker only.
