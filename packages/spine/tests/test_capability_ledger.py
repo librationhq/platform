@@ -114,13 +114,17 @@
 #      run with a colon (`:---`, `---:`, `:-:`; a plain `---` stays lawful);
 #      outside the counts block no line holds `$$` or `\begin{` (A29); and
 #      no line anywhere, the table's cells and the counts block included,
-#      holds `<table`, `<tr`, `<td` or `<th` (door 4535's A23). CEILING: the
-#      counts see every row of the one table; what a reader could still be
-#      shown is content GitHub does not draw as a table — prose, a list item,
-#      an image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/
-#      `<caption>` (no cells) — and any shape a renderer draws as a grid that
-#      this whitelist does not name; a door reads every landing's diff of the
-#      ledger and its ids file, and that reading is the ledger's last guard.
+#      holds `<table`, `<tr`, `<td` or `<th` (door 4535's A23). Each check
+#      but the tag's reads the line with its blockquote markers removed, so
+#      a quoted table, fence or math is refused as a bare one (door 4536's
+#      B6). CEILING (door 4536's A31): the counts see every row of the one
+#      table; what a reader could still be shown is content GitHub does not
+#      draw as a table — prose or a heading, a list item, a footnote, an
+#      image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/
+#      `<caption>` (no cells) — and a grid that is not a table, drawn by the
+#      math renderer; every GitHub table outside the one table is refused; a
+#      door reads every landing's diff of the ledger and its ids file, and
+#      that reading is the ledger's last guard.
 #      And (door 4536's A24) a CRLF checkout reads as the same ledger, never
 #      as a missing `## Counts` block.
 #
@@ -286,6 +290,9 @@ TABLE_TAG = re.compile(r"<(table|tr|td|th)\b", re.I)
 #: A single-column table's delimiter row: a dash run with a colon, no bar
 #: (door 4536's B5); a plain `---` is a thematic break and stays lawful.
 COLON_DELIMITER = re.compile(r"^[ \t\x0b\x0c]*:?-+:?[ \t\x0b\x0c]*$")
+#: A run of blockquote markers (door 4536's B6): stripped before every
+#: whitelist check, so a quoted table, fence or math is refused as a bare one.
+BLOCKQUOTE = re.compile(r"^(?:[ \t]{0,3}>[ \t]?)+")
 GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
 #: A line that says any of these is not a green run, whatever else it says.
 NOT_GREEN = re.compile(r"FAIL|ERROR|errors=|skipped=|Ran 0 tests|\b[Nn]ot OK\b")
@@ -370,6 +377,7 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
                             "reader sees a table the counts omit; refused")
         if i in counts:
             continue
+        line = BLOCKQUOTE.sub("", line)  # door 4536's B6
         if "$$" in line or "\\begin{" in line:  # door 4536's A29
             refusals.append(f"table: line {i + 1} holds display math (`$$`) or "
                             "a `\\begin{` environment — a renderer may draw a "
@@ -1068,6 +1076,21 @@ LIES = [
     ("A23b an HTML table tag inside the counts block", _render(
         _ROWS, counts=counts_block([dict(zip(COLUMNS, r)) for r in _ROWS])
         + "\n<td>G-LS-9 RED</td>"), "an HTML table tag"),
+    # ── door 4536's B6: the same tables inside a blockquote ──
+    ("Y2 a single-column table in a blockquote (B6)", _render(_ROWS)
+     + "\n> G-LS-9 · loop · a step · RED\n> :---\n> G-LS-10 · loop · RED\n",
+     "a single-column table's delimiter row"),
+    ("Y2b the same with `>:---` (B6)", _render(_ROWS)
+     + "\n>G-LS-9 · loop · a step · RED\n>:---\n>G-LS-10 · loop · RED\n",
+     "a single-column table's delimiter row"),
+    ("Y2c the same, nested `> > :---` (B6)", _render(_ROWS)
+     + "\n> > G-LS-9 · loop · a step · RED\n> > :---\n> > G-LS-10 · RED\n",
+     "a single-column table's delimiter row"),
+    ("Y2d the same in a list inside a blockquote (B6)", _render(_ROWS)
+     + "\n> - G-LS-9 · loop · a step · RED\n>   :---\n>   G-LS-10 · RED\n",
+     "a single-column table's delimiter row"),
+    ("Y11 a fence line in a blockquote (B6)", _render(_ROWS)
+     + "\n> ```\n> G-LS-9 RED\n> ```\n", "other than the counts block"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
