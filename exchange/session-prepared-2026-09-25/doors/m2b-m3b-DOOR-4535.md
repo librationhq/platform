@@ -718,3 +718,99 @@ Every attempt is REFUSED:
 - **The throwaway of `eb0ede4b`** proves the patch applies and is green. It does not prove the eventual re-cut commit will be byte-identical to it.
 
 SAFE
+
+## Re-check (the eleventh commit 3c0f0cc9, rule 22's hash lie and rule 23) — 2026-09-25 12:31 IST (07:01 UTC)
+
+*Door 4535, under ruling 64, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I used two throwaway worktrees: `<scratch>/4535/wt5-3c0f0cc9`, and `<scratch>/4535/wt6-9cda4210` with the unit applied.*
+- *Both were removed with `git worktree remove --force`, and `git worktree list` names neither.*
+- *My door worktree is untouched and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- The r2 branch = `3c0f0cc9b9be20b5c49b7c70e3257c5e97f695b6`, one commit on `9eebc2f6`.
+- `origin/main` has moved again, to `9cda4210a37651d7d04307e6afe46e7abb8083de` (records part 7b). Since `eb0ede4b` that move touched none of the ledger, the sidecar, `packages/spine`, `db/migrations`, the generator, the map or `evals/` (`git diff --quiet` → 0).
+- `git diff --stat 9eebc2f6 3c0f0cc9` → `packages/spine/tests/test_capability_ledger.py | 29`, for `25 insertions(+), 4 deletions(-)`.
+- Everything else is unchanged: the generator, the map, the map test, `exchange/` (the ledger and the sidecar) and `evals/` (`git diff --quiet` → 0).
+- The added lines carry `0` home-path prefixes. The commit carries the trailers.
+- The step v3 is unchanged: sha256 `f40058af1bb7ea44…` for both the scratchpad copy and the checkpoint branch's copy at `08d18db3`.
+
+### The diff, read whole
+- **Item 22's comment** gains "(a file of the right length whose lines are not the pinned ones — two swapped — is its hash's own lie; door 4535's A19)".
+- **Item 23 is new.**
+- **The sidecar comment** now says "in the table's order (the pinned 204 as the table stood at 574820f9) … appends its id at the end". My wording nit is fixed.
+- **`parse` gains rule 23:** `if end < len(lines) and lines[end].strip():`, which refuses by name the line directly after the table's contiguous `|` block when it is not blank.
+- **Two new lies:** K12 (a bar-less row at the table's end) and K12b (one mid-table).
+- **The rule-22 loop** gains "the right length, two lines swapped (A19)", expecting `not the pinned ones`.
+- **Every removed line is a comment or a closing bracket.** No lie, test or assertion was removed.
+
+### Runs
+- **3c0f0cc9 as pushed** (throwaway wt5): `test_capability_ledger` → `Ran 3 tests in 0.521s` / `FAILED (failures=1)`. The refusals are the two hand rows, `L-S4.machine-done` and `G-J1-b`. Rule 22 returns `[]`.
+- **The counts are unchanged on today's ledger.**
+  - On the branch's own ledger, `parse()` of `9eebc2f6`'s module and of `3c0f0cc9`'s gives no problems under either, and their counts blocks are equal (`True`, 204 rows). The typed block equals `3c0f0cc9`'s module output: `True`.
+  - On the v3-re-stated copy: the old and new modules' blocks are equal (`True`), the typed block equals the new module's output (`True`), and rules 1–23 give `[]`.
+- **The step v3 on wt5 → exit 0.** It printed its counts whole: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`, then `module: OK`. `git diff --numstat` → `4 4`, and no row was removed.
+- **Both modules pass:** `Ran 16 tests in 5.209s` / `OK`. `--check` → `byte-equal to regeneration`, rc=0.
+- **The newest `main`** (throwaway wt6 of `9cda4210`): `git diff fc6859d8 3c0f0cc9` was written to a file and applied with `git apply --index`: rc=0. The step v3 → exit 0, `module: OK`. Both modules → `Ran 16 tests in 5.580s` / `OK`. `--check` → `byte-equal`, rc=0.
+- **The sweep at `3c0f0cc9`:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+
+### My sabotage sets, controls green on the re-stated copy
+- **The ledger, 33 of 33 RED** (`r6_sabotage_ledger_4535.py`). Control: `Ran 3 tests in 0.554s / OK`. It is my 31 from the previous section plus two new hunks:
+  - **X22f** (the hash comparison removed, the length kept) is now **RED**: `failures=1`;
+  - **R23a** (rule 23 removed) is RED: `failures=2`;
+  - **R23b** (rule 23 only at the file's last line) is RED: `failures=1`;
+  - every other hunk is RED as before: S4, R13a, A13c, A13a, G-SEG, G-NOT, the six `NOT_GREEN` alternatives, C1, C2, U1, U2, U3′, U4′, X21b, X21c, X22a–e, N1, N5, N6, R14b and P-ctl.
+- **The generator, 17 of 17 RED** (`r2_sabotage_map_4535.py` on wt5). Control: `Ran 13 tests in 4.681s / OK`. The tree ended `status after: clean`.
+
+### Rule 23's edges (in memory, on the v3 ledger, whose table ends at the end of the file)
+
+| Shape after the table | Result | Which rule |
+|---|---|---|
+| E0 control, as committed | PASSES `[]`, 204 rows | — |
+| E1 a bar-less row directly after | REFUSED: `table: line 325 follows the table with no blank line and does not begin with \`|\`` | 23 |
+| E2 a blank line, then a bar-less row | PASSES | none. Right: a blank line ends a Markdown table, so the reader shows no row either |
+| E3 prose directly after | REFUSED | 23. Right: GFM carries a following line into the table as a row |
+| E4 a blank line, then prose | PASSES | none |
+| E5 a blank line, then a fence holding a `\| x \| y \|` line | REFUSED: `line 327 is a table line OUTSIDE the one table` | the old contiguity rule. A false positive that predates rule 23 |
+| E6 a fence opened directly after the table | REFUSED | 23. A false positive: a fence begins a new block in GFM. Fail-closed, and a blank line cures it |
+| E7 a spaces-only line, then a bar-less row | PASSES | none. Right: a spaces-only line is blank |
+| E8 the whole ledger in CRLF | REFUSED: `counts: no \`## Counts\` heading with a fenced block` | the counts regex (`^\`\`\`[a-z]*\n` does not meet `\r\n`), which predates rule 23 and fails closed. Rule 23 itself is CRLF-safe (E8b) |
+| E8b CRLF, a bar-less row directly after | REFUSED | 23 (and the counts rule) |
+| E9 trailing spaces on the last row | PASSES | none |
+| E10 a bar-less row mid-table (K12b's shape) | REFUSED | 23, by name, plus the rows after it as OUTSIDE |
+| E11 a bar-less row indented two spaces, directly after | REFUSED | 23 |
+| **E12 a no-break-space-only line, then a bar-less row** | **PASSES `[]`** | none. See A21 |
+| E13 the ledger without its final newline | PASSES | none |
+
+**Would any of today's honest ledgers be refused? No.** `parse()` with rule 23 returns no problems for the ledger at `d68cc7ad` (200 rows), `fc6859d8` (204), `9cda4210` (204) and `3c0f0cc9` (204). In every one the table is the file's last block, so no line follows it. The fixture's self-check is green.
+
+### What my A19 now reads
+**A19: CURED.** The lie "the right length, two lines swapped (A19)" makes the hash comparison's sabotage, X22f, RED (`failures=1`). The committed code refuses both that lie and my in-place substitution by the hash.
+
+### BLOCKING (re-check, 3c0f0cc9 + the step v3)
+
+**None.**
+- The eleventh commit touches only the ledger test. Its comments and the one `parse` clause are what the maker says they are.
+- The counts are unchanged on today's ledger under both modules, and no honest ledger is refused.
+- The module is green with the step, on the branch and on the newest `main`, and the map is byte-equal on both.
+- My ledger set is 33 of 33 RED, including X22f and both rule-23 hunks, and my generator set is 17 of 17 RED.
+- The sweep is unchanged.
+
+### Advisory (re-check, 3c0f0cc9)
+
+- **A21. Rule 23 counts a no-break-space-only line as blank; GFM does not.**
+  - `lines[end].strip()` strips every Unicode space, so a line holding only U+00A0 (or `\f`, `\v`) passes as the blank that ends the table. A bar-less row after it then passes too (E12, `[]`).
+  - By the GFM spec's definition, "A line containing no characters, or a line containing only spaces (U+0020) or tabs (U+0009), is called a blank line." Under it, such a line does not end the table, so a reader would show both lines as rows while the parser counts neither.
+  - I read this from the spec. I did not render it.
+  - It needs a deliberate invisible character, and today's ledgers have none.
+  - Cure, one word: `lines[end].strip(" \t")`.
+  - Recorded beside it, both fail-closed and both predating this commit: a fence directly after the table is refused (E6, where a blank line cures it), and a CRLF ledger is refused by the counts regex (E8).
+
+### Could not verify (re-check, 3c0f0cc9)
+
+- **Not run:** `check_landing` on the landing's eventual base, CI, Linux, the full shards, DB tests and `test_suite_integrity`.
+- **GFM's rendering of E12** was not rendered. It is judged by the spec's definition of a blank line.
+- **The throwaways of `eb0ede4b` and `9cda4210`** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
+
+SAFE
