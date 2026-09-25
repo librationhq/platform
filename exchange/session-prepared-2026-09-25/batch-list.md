@@ -24,3 +24,8 @@
 - DELETE — nothing caught (10): test_console_posture 2, test_epoch_hold 1, test_freeze 3, test_notify_compose 1, test_q34_q35 2, test_send_policy 1 (named in the report's §4 open item 2)
 - DELETE, naming E (5): test_notify_compose 3, test_notify_dispatch 1 (a can-it-fail control — PR-17 applies: KEEP unless the control certifies nothing), test_send_policy 1
 - FOLD (5): test_console_posture 4 (→ E named per test), test_freeze 1
+
+## G2a (4541), read 17:26 IST
+- FOLD 6 (test_route ×4, test_workorder ×2; the moving assertion named per entry, §2.4)
+- strengthen 1: test_campus_window::CampusWindow.test_NO_TIMEZONE_is_unconfigured_NOT_a_guessed_clock (one word in its assertion makes it the witness of σ 083) — a maker change, not a deletion
+- waiting: 36 nothing-caught + 3 FOLD/DELETE on other groups' ledgers (§4.8); 7 UNDECIDED (§4.1)
