@@ -632,3 +632,5 @@ The `**0 shapes**` is now under the verb-call rule too. This answers door 4532's
 - **Tokens:** about 0.05M more, from this session's context counter (about 14.664M → about 14.614M). Approximate, not metered.
 - **Agents and containers:** no agents; no containers.
 - **Scratch:** only under `<scratchpad>/4529/`: `tsab.py`, `b1/`, `check_landing3.txt`, plus earlier files. `tools/zz_io_4529.py` existed only during T3's runs and was removed after each. Its git-ignored bytecode `tools/__pycache__/zz_io_4529.cpython-314.pyc` was left behind; I found it after writing this section and removed it.
+
+*Note appended 2026-09-25 07:57 IST by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine's home-directory path 2 time(s); every copy landed after #225 writes it as `~`. The lines above are not rewritten (append-only).*

@@ -415,3 +415,5 @@ A `git grep` over product code outside `tests/` found no not-seen shape today. T
 - **Worktree:** left detached at `042718c9`, clean.
 
 NO
+
+*Note appended 2026-09-25 07:57 IST by the hand (the CI records door of 2026-09-25 on #225, a person-data fact): this landed copy carries the build machine's home-directory path 1 time(s); every copy landed after #225 writes it as `~`. The lines above are not rewritten (append-only).*
