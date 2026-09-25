@@ -27,11 +27,14 @@ The failure modes it witnesses, written before the code:
      DELETE (where granted) reaches A's row.
   4. The probe proves nothing: A cannot read its own row back, so every zero
      is empty; or a table cannot be seeded, or a policy binds a role the
-     probe is not. Each is named as not probed, and the test is red. So is
-     a table that admits no UPDATE at all, by grant (spine_app may update
+     probe is not. Each is named as not probed, and the test is red. A
+     table that admits no UPDATE at all, by grant (spine_app may update
      none of its columns) or by policy (B's UPDATE reaches not even its
-     own row): that table is safe, so the red is a false red, named so the
-     gap is written here rather than skipped (door 4563's A8, A10).
+     own row), is safe from B's UPDATE only: its INSERT, READ and DELETE
+     checks still run and name any leak they find, and only when they find
+     none is it named not probed, a red that is false as to UPDATE, so the
+     gap is written here rather than skipped (door 4563's A8, A10; door
+     4584's A1).
   5. A table without RLS that is not one of the documented global tables.
 
 Seeding is SQL under `spine_app` holding tenant A's context, never a product
@@ -51,8 +54,8 @@ and writes A's row (door 4563's T4). FORCE for any other non-superuser
 owner is Q-7's posture change, not probed. An anchor or a policy
 expression that widens only for a session that asks it to (a second
 setting the probe never sets), or a policy expression that opens only
-for rows or tenants the probe never creates (another tenant's existing
-rows, a fixed fallback tenant), stays green here; they are held by
+for rows that do not yet exist when the probe writes (another tenant's
+existing rows, a fixed fallback tenant), stays green here; they are held by
 db-apply §3b's anchor and expression pins (apply_harness.py:353-382,
 416-450). The upgrade for existing rows is the INSERT and the relabel
 asked again with A's row present, once the unique-key collisions that
@@ -148,13 +151,17 @@ def probe(conn, table):
                     " has_column_privilege(%s, attrelid, attnum, 'UPDATE')"
                     " ORDER BY attname <> 'tenant_id', attnum LIMIT 1",
                     (table, ROLE))
-        if (column := cur.fetchone()) is None:
-            raise NotProbed(f"{ROLE} may UPDATE none of its columns")
-        relabel = column[0] == "tenant_id"
+        update = cur.fetchone()
+        relabel = update == ("tenant_id",)
+        # No UPDATE at all skips only the relabel and the reach; every other
+        # check still runs, and the gap is named only if they find nothing
+        # (door 4584's A1).
+        gap = None if update else f"{ROLE} may UPDATE none of its columns"
         # The reach SETs a constant, never a column's value: reading one
         # adds the SELECT policy's USING and masks an opened UPDATE USING.
         reach = ((f"UPDATE {table} SET tenant_id = %s", (A,)) if relabel
-                 else (f'UPDATE {table} SET "{column[0]}" = DEFAULT', ()))
+                 else (f'UPDATE {table} SET "{update[0]}" = DEFAULT', ())
+                 if update else ("", ()))
         # Foreign keys are DROPPED, not disabled: 0035's event trigger
         # (0047's predicate) puts every internal trigger back to ALWAYS
         # after any DDL, so `DISABLE TRIGGER ALL` does not hold them.
@@ -202,12 +209,12 @@ def probe(conn, table):
                                        "tenant A failed, but not on row "
                                        f"security: {e}")
                 else:
-                    if not moved:
-                        raise NotProbed("tenant B's UPDATE reached not even "
-                                        "its own row, so its refusal would "
-                                        "be empty")
-                    defects.append(
-                        f"tenant B RELABELLED a row to tenant A ({moved})")
+                    if moved:
+                        defects.append(
+                            f"tenant B RELABELLED a row to tenant A ({moved})")
+                    else:
+                        gap = ("tenant B's UPDATE reached not even its own "
+                               "row, so its refusal would be empty")
         _as(cur, A)
         try:
             with conn.transaction():
@@ -225,15 +232,11 @@ def probe(conn, table):
                             "every zero below would be empty")
         for label, tenant in (("tenant B", B), ("no tenant context", "")):
             _as(cur, tenant)
-            cur.execute("SELECT spine.current_tenant()::text")
-            if (anchor := cur.fetchone()[0]) != (tenant or None):
-                defects.append(f"{label}: spine.current_tenant() answers "
-                               f"{anchor}")
             if seen():
                 defects.append(f"{label} READS tenant A's row")
         _as(cur, B)
         for verb, stmt, args, granted in (
-                ("UPDATE", *reach, True),
+                ("UPDATE", *reach, update),
                 ("DELETE", f"DELETE FROM {table}", (), delete)):
             if not granted:
                 continue
@@ -246,6 +249,8 @@ def probe(conn, table):
             if reached:
                 defects.append(f"tenant B's {verb} REACHED rows not its "
                                f"own ({reached})")
+        if gap and not defects:
+            raise NotProbed(gap)
         return defects
 
 
@@ -287,6 +292,17 @@ class RowLevelSecurityProbe(unittest.TestCase):
         not_probed.update({f"{t} policy {p}": "its table has no RLS"
                            for t, p, _ in policies if t not in self.rls})
         leaks = {}
+        # The anchor every policy resolves through, asked once: B's tenant
+        # under B, NULL under none (door 4563's T15; door 4584's A3).
+        with self.conn.transaction(force_rollback=True), \
+                self.conn.cursor() as cur:
+            cur.execute(f"SET LOCAL ROLE {ROLE}")
+            for label, tenant in (("tenant B", B), ("no tenant context", "")):
+                _as(cur, tenant)
+                cur.execute("SELECT spine.current_tenant()::text")
+                if (anchor := cur.fetchone()[0]) != (tenant or None):
+                    leaks.setdefault("spine.current_tenant()", []).append(
+                        f"{label}: it answers {anchor}")
         for table in self.rls:
             try:
                 if defects := probe(self.conn, table):
