@@ -217,3 +217,232 @@ Not driven, and why: `test_tenancy_guard` and `test_suite_integrity` (the brief 
 - **Not delegated:** nothing. I spawn no agents.
 
 REFUSED
+
+---
+
+# RE-CHECK — 2026-09-25, on the cure `3ab46adb` (door 4552, the same door; the maker is 4545)
+
+*Appended below my refusal of `497263af`. Nothing above this line is changed. The coordinator asked me to judge the maker's cure of B1, B2 and B3 in a fresh throwaway of `3ab46adb`, and gave me eight things to do:*
+- *re-plant m01, m07 and m11b, and paste the failures;*
+- *plant one more against each cured claim;*
+- *read each cured claim's words against its assertion;*
+- *say whether taking `MIXED_ACTOR_LITERALS` from a test module is honest for a witness;*
+- *check the bytes;*
+- *run the base modules;*
+- *remove the throwaway;*
+- *end on a verdict.*
+
+*I spawned no agents. My only container was again `spine-intake-test-pg-4552`. I wrote only in the throwaway, in `<scratchpad>/4552/` and in this report.*
+
+*Before re-running, I copied my first round's per-run outputs to `<scratchpad>/4552/runs-round1/` (40 files; `m01…run.txt` there is time-stamped 17:23 IST). This round's runs overwrite `runs/<name>.run.txt` for every name they re-plant.*
+
+## R-1. The tip and the bytes
+
+- **The tip.** At 12:37:36Z (`date -u`), `git fetch origin claude/m4-j2-operator-accepts-4545 main`, then `git rev-parse origin/claude/m4-j2-operator-accepts-4545` gave `3ab46adb6a76f9a1fa2dace9e6aacb96412e2497`. `origin/main` is still `94a280e3…`. `git log --oneline d96e4277..3ab46adb` lists two commits, `3ab46adb` over `497263af`, and `git merge-base --is-ancestor 497263af 3ab46adb` exits 0: it is a fast-forward, not a rewrite.
+- **The worktree.** `git worktree add --detach <scratchpad>/4552/wt 3ab46adb…` printed `HEAD is now at 3ab46adb`.
+- **The diff.** `git diff --stat d96e4277 3ab46adb` shows `ARCHITECTURE_MAP.md | 3 +-` and `…/test_journey_2_operator_accepts.py | 829 +++`, `2 files changed, 831 insertions(+), 1 deletion(-)`. `git diff --numstat 497263af 3ab46adb` shows `110 73` on the module only. The cure touches only the module; the map is unchanged by it.
+- **The map.** `python3 <wt>/tools/archmap.py --check` printed `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0. The tool resolves its tree from its own path (`archmap.py:43`, `_HOME = Path(__file__).resolve().parents[1]`).
+  - A slip, disclosed. I ran that check as `cd /tmp >/dev/null; python3 <wt>/tools/archmap.py --check …`. The `cd` was needless and wrote nothing. It is the same slip as my A11, a second time.
+- **The maker's figures, driven.**
+  - `wc -l`: the module has **829** lines.
+  - `shasum -a 256`: the module is `92a3f82843eeb5666234266f015b883f941f3f0165f80d7d3feead835f7baccf` (the maker's 16 characters are `92a3f82843eeb566`, which hold). The map is `47dbae52c680babc…`, unchanged.
+  - An `ast` walk of the committed module prints `test methods: ['test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT']`, `card A story words: 19`, `expected tuples: 26 {'A': 14, 'B': 6, 'C': 3, 'D': 3}` and `typed 'spoken' set present: False`. All of these hold.
+
+## R-2. The sabotages on `3ab46adb`
+
+The driver is round one's `sab.py`. Its hunks are unchanged; its leg map is re-drawn for the cured module's lines (① 361-379, ② 380-391, ③ 392-474, ④ 475-540, ⑤ 541-714, ⑥ 715-826). Each hunk was planted only if it matched exactly once. Each ran the module alone on worker 4552, and each was restored with `git checkout --`, with blob == HEAD and zero status lines proven before the next. The logs are `<scratchpad>/4552/r2/sab-cure.log` and `r2/sab-maker.log`. The rows below are generated from them by `table.py`, not typed.
+
+### The three re-planted, and one or more new plants against each cured claim
+
+| sabotage | the claim it plants against | run line | verdict | RED at | first failure (to 140 chars) | restore |
+|---|---|---|---|---|---|---|
+| m01-forged-signature-accepted | ③ (cured B1) | `exit=1 Ran 1 test in 20.194s FAILED (failures=1)` | RED | `:439` (③ block) | AssertionError: Items in the first set but not the second: | blob==HEAD:True status-lines=0 |
+| m07-machine-seals-an-extra-human-word | ⑥ (cured B2) | `exit=1 Ran 1 test in 22.888s FAILED (failures=1)` | RED | `:768` (⑥ block) | AssertionError: Lists differ: [('A'[57 chars]ign.acknowledged_on_behalf', 'system_job', 'as[1345 chars]du')] != [('A'[57 chars]ign.assigned' | blob==HEAD:True status-lines=0 |
+| m11b-correction-card-predicate-dropped | ⑤ (cured B3) | `exit=1 Ran 1 test in 21.900s FAILED (failures=1)` | RED | `:634` (⑤ block) | AssertionError: 200 != 404 : card A was corrected by card B\'s event: {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"} | blob==HEAD:True status-lines=0 |
+| m13-expired-exp-graced | ③ (cured B1) | `exit=1 Ran 1 test in 19.809s FAILED (failures=1)` | RED | `:439` (③ block) | AssertionError: Items in the first set but not the second: | blob==HEAD:True status-lines=0 |
+| m14-signature-compare-skips-first-char | ③ (cured B1) | `exit=1 Ran 1 test in 20.287s FAILED (failures=1)` | RED | `:439` (③ block) | AssertionError: Items in the first set but not the second: | blob==HEAD:True status-lines=0 |
+| m15a-unclassed-human-word-as-machine | ⑥ (cured B2) | `exit=0 Ran 1 test in 23.225s OK` | **GREEN — survives** | — | — | blob==HEAD:True status-lines=0 |
+| m15b-unclassed-word-under-another-seat | ⑥ (cured B2) | `exit=1 Ran 1 test in 23.975s FAILED (failures=1)` | RED | `:768` (⑥ block) | AssertionError: Lists differ: [('A'[253 chars]A', 'impact.expanded', 'human', 'ops-lead'), ([1126 chars]du')] != [('A'[253 chars]A', 'notice | blob==HEAD:True status-lines=0 |
+| m16-correction-notice-predicate-dropped | ⑤ (B3's neighbour; unclaimed) | `exit=0 Ran 1 test in 23.485s OK` | **GREEN — survives** | — | — | blob==HEAD:True status-lines=0 |
+| m17-confession-correction-card-predicate-dropped | ⑤ (B3's neighbour; unclaimed) | `exit=0 Ran 1 test in 23.295s OK` | **GREEN — survives** | — | — | blob==HEAD:True status-lines=0 |
+
+Counted from the generated table: `grep -c "| RED |"` → **6** (m01, m07, m11b, m13, m14, m15b); `grep -c survives` → **3** (m15a, m16, m17); 6 + 3 = 9. `grep -c "blob==HEAD:True status-lines=0"` → 9.
+
+The failures of the three re-planted hunks and of m13 and m14, pasted from `runs/<name>.run.txt` (m15b's is in its table row). The session cookie is not reproduced; none appears in these lines.
+- **m01** at :439:
+  ```
+  AssertionError: Items in the first set but not the second:
+  (409, '{"detail":"this card already carries an assignment: §5.4\'s sub-machine hands each card\'s work to one seat at a time, so re-assigning is `reassign`\'s own ruled act — …"}')
+  (200, '{"assignment_id":"15869646-031b-4a41-bebc-e680c2613cde","assigned_by":"dean-rivera"}') : an absent, an expired and a forged session are told apart — or one of them acted
+  ```
+- **m07** at :768: `AssertionError: Lists differ: [('A'[57 chars]ign.acknowledged_on_behalf', 'system_job', 'as[1345 chars]du')] != [('A'[57 chars]ign.assigned', 'human', 'dean-rivera'), ('A', [1275 chars]du')]`
+- **m11b** at :634: `AssertionError: 200 != 404 : card A was corrected by card B's event: {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"}`
+- **m13** and **m14**, both at :439: each shows one extra `(200, '{"assignment_id":…,"assigned_by":"dean-rivera"}')`. Under m13 the aged token acted; under m14 `resigned` did. In each case the other forgeries still met the intact guard.
+
+The new plants:
+- **m13-expired-exp-graced** (`session.py`): `exp < time.time():` becomes `exp + SESSION_TTL_SECONDS < time.time():`. A token with a valid signature and an expired `exp` is accepted for another twelve hours.
+- **m14-signature-compare-skips-first-char** (`session.py`): `ct_eq(sig, _sign(msg))` becomes `ct_eq(sig[1:], _sign(msg)[1:])`.
+- **m15a** and **m15b** (`assign/store.py`): beside the real `assign.acknowledged`, stage `impact.expanded`. It is a word in `CLOSED_LITERALS` and in neither class, which canon calls a human's ("a claim the operator ratifies", `fold.py:139-146`). m15a stages it under `system_job/assign.sweep`; m15b under `human/ops-lead`.
+- **m16** (`correction.py`): the notice check's `card_id = %s` becomes `%s::text IS NOT NULL`.
+- **m17** (`console_api.py`, the confession route): its correction lookup's `card_id = %s` becomes `%s::text IS NOT NULL`.
+- **m15a, captured.** `plant_and_capture_m15a.py` planted m15a, ran the module under the spy, and restored (`restored: blob==HEAD:True status-lines=0`). The export's events 23-24 are `23 assign.acknowledged human r-okafor {'by': 'r-okafor'}` and `24 impact.expanded system_job assign.sweep {'by': 'dean-rivera', 'reason': 'the sweep widened the audience'}`, 85 events in all. The stranger printed `GREEN: 4 anchored card(s); all 85 events covered and verified against your CA bundle(s) (head pinned and reached)`, and the run ended `RESULT: OK 1`.
+
+### The maker's 27, re-driven on the cured bytes
+
+| sabotage | leg the docstring assigns | run line | verdict | RED at | first failure (to 140 chars) | restore |
+|---|---|---|---|---|---|---|
+| s01-notice-owner-not-the-route | ① | `exit=1 Ran 1 test in 20.336s FAILED (failures=1)` | RED | `:374` (① block) | AssertionError: Tuples differ: ('draft', 'seat-nobody') != ('draft', 'seat-loop-desk') | blob==HEAD:True status-lines=0 |
+| s02-no-work-order-drafted | ① | `exit=1 Ran 1 test in 19.989s FAILED (failures=1)` | RED | `:366` (① block) | AssertionError: Tuples differ: (1, 1, 0) != (1, 1, 1) | blob==HEAD:True status-lines=0 |
+| s03-routed-clock-never-breaches | ② | `exit=1 Ran 1 test in 19.915s FAILED (failures=1)` | RED | `:382` (② block) | AssertionError: 0 != 1 : {'notice_tasks': 0, 'card_tasks': 0, 'ack_tasks': 0, 'routed_tasks': 0} | blob==HEAD:True status-lines=0 |
+| s04-page-window-gate-inverted | ② | `exit=1 Ran 1 test in 20.255s FAILED (failures=1)` | RED | `:383` (② block) | AssertionError: 0 != 1 : {'stale_pages': 0, 'pages_sent': 0, 'quarantine_pages': 0, 'high_need_pages': 0, 'reason': 'window_open'} | blob==HEAD:True status-lines=0 |
+| s05-page-seal-carries-a-reporter | ② | `exit=1 Ran 1 test in 23.370s FAILED (failures=1)` | RED | `:743` (⑥ block) | AssertionError: Lists differ: ['ack[31 chars]', 'kind', 'page_id', 'reporter', 'subject_id', 'subject_kind'] != ['ack[31 chars]', 'kind', 'p | blob==HEAD:True status-lines=0 |
+| s06-page-ack-closes-the-task | ② | `exit=1 Ran 1 test in 20.219s FAILED (failures=1)` | RED | `:487` (④ block) | AssertionError: Lists differ: [] != ['card_waiting_owner_assigned'] | blob==HEAD:True status-lines=0 |
+| s07-page-acked-twice | ② | `exit=1 Ran 1 test in 20.854s FAILED (failures=1)` | RED | `:484` (④ block) | AssertionError: 200 != 409 | blob==HEAD:True status-lines=0 |
+| s08-expired-token-accepted | ③ | `exit=1 Ran 1 test in 19.889s FAILED (failures=1)` | RED | `:439` (③ block) | AssertionError: Items in the first set but not the second: | blob==HEAD:True status-lines=0 |
+| s09-directory-disable-ignored | ③ | `exit=1 Ran 1 test in 19.780s FAILED (failures=1)` | RED | `:456` (③ block) | AssertionError: 200 != 401 : a seat that has left still acts on the token it held | blob==HEAD:True status-lines=0 |
+| s10-session-ttl-24h | ③ | `exit=1 Ran 1 test in 20.789s FAILED (failures=1)` | RED | `:404` (③ block) | AssertionError: 'Max-Age=43200' not found in '<the session cookie: a test token under the fixture secret, not reproduced> | blob==HEAD:True status-lines=0 |
+| s11-logout-leaves-the-cookie | ③ | `exit=1 Ran 1 test in 19.470s FAILED (failures=1)` | RED | `:467` (③ block) | AssertionError: 200 != 401 | blob==HEAD:True status-lines=0 |
+| s12-expired-told-apart | ③ | `exit=1 Ran 1 test in 20.483s FAILED (failures=1)` | RED | `:439` (③ block) | AssertionError: Items in the first set but not the second: | blob==HEAD:True status-lines=0 |
+| s13-validate-at-assign-off | ④ | `exit=1 Ran 1 test in 19.970s FAILED (failures=1)` | RED | `:496` (④ block) | AssertionError: 200 != 409 : {\'assignee_ref\': \'loop-nobody\', \'ack_minutes\': 30}: {"assignment_id":"ea20c005-8cac-4e2b-990b-550826c5447 | blob==HEAD:True status-lines=0 |
+| s14-anyone-acknowledges | ④ | `exit=1 Ran 1 test in 19.862s FAILED (failures=1)` | RED | `:505` (④ block) | AssertionError: 200 != 403 : the dispatcher minted the assignee's acceptance | blob==HEAD:True status-lines=0 |
+| s15-acceptance-sealed-as-dispatcher | ④ | `exit=1 Ran 1 test in 23.727s FAILED (failures=1)` | RED | `:768` (⑥ block) | AssertionError: Lists differ: [('A'[30 chars]n', 'dean-rivera'), ('A', 'assign.assigned', '[1305 chars]du')] != [('A'[30 chars]n', 'r-okafor | blob==HEAD:True status-lines=0 |
+| s16-instruction-typist-not-session | ⑤ | `exit=1 Ran 1 test in 20.210s FAILED (failures=1)` | RED | `:548` (⑤ block) | AssertionError: 'the-machine' != 'dean-rivera | blob==HEAD:True status-lines=0 |
+| s17-done-close-walks-nothing | ⑤ | `exit=1 Ran 1 test in 20.667s FAILED (failures=1)` | RED | `:582` (⑤ block) | AssertionError: Tuples differ: ('active', 'acknowledged') != ('active', 'work_done') | blob==HEAD:True status-lines=0 |
+| s18-confession-approver-another-seat | ⑤ | `exit=1 Ran 1 test in 21.463s FAILED (failures=1)` | RED | `:651` (⑤ block) | AssertionError: Tuples differ: ('ops-lead', 'ops-lead') != ('dean-rivera', 'ops-lead') | blob==HEAD:True status-lines=0 |
+| s19-approval-sealed-as-machine | ⑥ | `exit=1 Ran 1 test in 22.747s FAILED (failures=1)` | RED | `:768` (⑥ block) | AssertionError: Lists differ: [('A'[272 chars]d', 'system_job', 'worker.beat'), ('A', 'notic[1075 chars]du')] != [('A'[272 chars]d', 'human' | blob==HEAD:True status-lines=0 |
+| s20-extra-approval-by-second-seat | ⑥ | `exit=1 Ran 1 test in 23.228s FAILED (failures=1)` | RED | `:768` (⑥ block) | AssertionError: Lists differ: [('A'[353 chars]A', 'notice.approved', 'human', 'ops-lead'), ([1120 chars]du')] != [('A'[353 chars]A', 'page.a | blob==HEAD:True status-lines=0 |
+| s21-export-ungated | ⑥ | `exit=1 Ran 1 test in 22.531s FAILED (failures=1)` | RED | `:722` (⑥ block) | AssertionError: \'{"events":[{"event_id":"5383b8be-9fe6-486b-[140330 chars]9}]}\' != \'{"detail":"this seat has no witnessed sessi[118 chars | blob==HEAD:True status-lines=0 |
+| s22-dispatch-lane-ungated | ⑥ | `exit=1 Ran 1 test in 19.779s FAILED (failures=1)` | RED | `:395` (③ block) | AssertionError: 200 != 401 : {"pages":[{"page_id":"7b0288a7-05e1-4063-9934-b8bb064c14cd","subject_kind":"escalation_task","subject_id":"7b57 | blob==HEAD:True status-lines=0 |
+| s23-verifier-canonical-skipped | ⑥ | `exit=1 Ran 1 test in 23.601s FAILED (failures=1)` | RED | `:822` (⑥ block) | AssertionError: 0 != 1 : GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached) | blob==HEAD:True status-lines=0 |
+| s24-correction-miss-echoes-id | ⑤ | `exit=1 Ran 1 test in 20.824s FAILED (failures=1)` | RED | `:637` (⑤ block) | AssertionError: \'0fb51c76-ba21-4383-92f7-5be9384cd476\' unexpectedly found in \'{"detail":"no sealed correction is readable for that id on  | blob==HEAD:True status-lines=0 |
+| s25-stale-answered-twice | ② | `exit=1 Ran 1 test in 20.470s FAILED (failures=1)` | RED | `:534` (④ block) | AssertionError: 200 != 409 | blob==HEAD:True status-lines=0 |
+| s26-reopen-guard-open | ⑤ | `exit=1 Ran 1 test in 23.002s FAILED (errors=1)` | RED | `:684` (⑤ block) | psycopg.errors.CheckViolation: new row for relation "cards" violates check constraint "cards_prior_terminal_check | blob==HEAD:True status-lines=0 |
+| s27-ratify-ignores-a-named-actor | ⑤ | `exit=1 Ran 1 test in 24.916s FAILED (failures=1)` | RED | `:602` (⑤ block) | AssertionError: 200 != 422 | blob==HEAD:True status-lines=0 |
+
+Counted from the generated table: `grep -c "| RED |"` → **27**; `grep -c survives` → **0**; `grep -c "blob==HEAD:True status-lines=0"` → **27**. Every one is RED at the same leg as in round one, at the cured module's line numbers. s08 and s12 fire at ③'s new refusal-set line (:439); s24 fires at the moved correction probe (:637).
+
+## R-3. Each cured claim, read against its assertion
+
+- **B1 is cured.**
+  - *The claim* (docstring ③, :41): "no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it)".
+  - *The assertions* (:425-443):
+    - `resigned` keeps the live `msg` and changes `sig[0]`.
+    - `foreign` is `mint_token(me, T1)` under `mock.patch.dict(os.environ, {"SPINE_SESSION_SECRET": "another-campus-key"})`. `session._secret()` reads the environment on every call (`session.py:269-278`).
+    - For both, the payload is decoded and `(op, tid) == (me, T1)` and `exp > time.time()` are asserted, and `foreign`'s signature is asserted to differ from the real one.
+    - The four cookies must give exactly `{(401, flat.text)}`, and no assignment may be written.
+  - *What the plants show:*
+    - m01 (no signature check) is RED at :439, and the failure shows a forged cookie ASSIGNED the card: `(200, '{"assignment_id":…,"assigned_by":"dean-rivera"}')`.
+    - m14 (the compare skips the signature's first character, the one `resigned` changes) is RED at :439 with a `200`.
+    - m13 (a valid signature over an expired `exp` accepted within a doubled window) is RED at :439 with a `200`: the aged token acted.
+    - So each of the three refused tokens is refused by the guard its words name. The words and the assertions agree.
+- **B2 is cured within the words it now uses.**
+  - *The claim* (docstring ⑥, :44): "every SEALED human act on the campus as one exact list … The list takes every event under a human actor and every event whose word the product classes as human (`store.fold.HUMAN_ACT_LITERALS`) or as one either may seal (`test_human_act_actor.MIXED_ACTOR_LITERALS` …) … no act missing, none extra, no human word under the machine's name or another seat's".
+  - *The assertion* (:758-768): `vocabulary = HUMAN_ACT_LITERALS | actors.MIXED_ACTOR_LITERALS`; the list takes `e["actor_type"] == "human" or e["literal"] in vocabulary`; it must equal 26 tuples exactly.
+  - Recounted on my round-two export by the same filter: `listed: 26`. The five machine tuples are the two machine `route.resolved` and the three `workorder.linked`.
+  - *What the plants show:*
+    - m07, a HUMAN-class word under the machine, is RED at :768.
+    - m15b, a word in neither set under another seat's human actor, is RED at :768 through the `actor_type == "human"` arm.
+    - m15a, a word in neither set sealed under the machine's name, survives. The word is `impact.expanded`. Captured, the export carries `24 impact.expanded system_job assign.sweep` beside `23 assign.acknowledged human r-okafor`. The stranger printed `GREEN: 4 anchored card(s); all 85 events covered …` and the module printed `RESULT: OK 1`.
+  - *Why m15a is not a finding against the claim.* It is outside the claim's own words. An event sealed under the machine is not a "sealed human act". The docstring defines a "human word" as one the two sets class. `store/fold.py:139-146` holds `impact.expanded` out of `HUMAN_ACT_LITERALS` on purpose: "UNSEATED 2026-09-24 … held out as it was before U11f. It comes back with whatever producer his ruling on the word brings". A witness that typed the word in would decide that open question by accident (§3.12). The ceiling should be named; see A13.
+- **B3 is cured.**
+  - *The claim* (⑤'s refusals, :48-50): "a correction naming an event that is sealed on another card of this campus, card B's report (404, the id not echoed)".
+  - *The assertion* (:625-637):
+    - `[elsewhere] = self._sealed(b, "report.received")` reads card B's one folded report through the gated ledger route. The unpacking asserts there is exactly one.
+    - The correction on card A names it with card A's own notice.
+    - The answer must be 404 and must not echo the id.
+  - *What the plants show:*
+    - m11b (the card predicate dropped from `issue_correction`'s event check) is RED at :634: `200 != 404 : card A was corrected by card B's event: {"staged":true,"harm_correction":true,"issued_by":"dean-rivera"}`.
+    - m16 (the NOTICE's card predicate dropped, a correction naming another card's notice) survives.
+    - m17 (the confession route's card predicate on its correction dropped) survives.
+    - Neither m16 nor m17 is claimed: ⑤ claims the event refusal for corrections, and for confessions only the expiry 422 and the second-confession 409. m17 is also backed by a second check: `authorize_confession_send` re-checks `str(event_card) != str(card_id)` (`confession.py:1219`), where it would answer 409, not 404. See A14.
+
+## R-4. Is taking `MIXED_ACTOR_LITERALS` from a test module honest for a witness?
+
+**Yes, as a named dependency; no, in one phrase.**
+- **Why it is honest.** The set is not retyped in the rehearsal. It is the only place in the repository that classes the mixed words: `fold.py` names them only in comments, and the set's own comment says "NOTHING AT RUNTIME READS THIS SET" (`test_human_act_actor.py:143-189`; the sentence is at :180). Its completeness is held by that module's tooth two (`test_EVERY_production_HUMAN_ACTOR_site_is_CLASSIFIED`, :560). Tooth two sweeps every production module's AST for the constant `"human"` and requires each literal those sites seal to be in `HUMAN_ACT_LITERALS | MIXED_ACTOR_LITERALS`, with the two sets disjoint and inside `CLOSED_LITERALS`.
+- **Why the dependency fails loud.** Any change to the set that touches this story reddens the rehearsal. Growing the set pulls new events into the list, and the list is exact. Dropping `route.resolved` or `workorder.linked` takes expected tuples out of the list, and the list is exact. A word dropped from the set is still caught by tooth two if any production site seals it with a human.
+- **The import is safe.** It is `import … as actors`, a module, so its TestCase is not collected here. The module's top level only assigns constants: its top-level statements are imports, the assignments at :134, :137, :143, :199, :217 and :311, and the `__main__` guard.
+- **What is not honest is one phrase.** The docstring says "whose word **the product classes** as human (…) or as one either may seal (`test_human_act_actor.MIXED_ACTOR_LITERALS` …)", and the code comment says "The vocabulary is the product's, never typed here" (:752-753). For the mixed half, it is the guard suite's classification, not the product's. The docstring does name the file, so a reader can see where it comes from. See A15.
+- **Not established here:** whether tooth two is carved out under `TESTING_DOCTRINE.md` §5. `git grep` of `exchange/investigations/` and `exchange/TESTING_DOCTRINE.md` finds no disposition that names it. If it were ever deleted, this witness's vocabulary would lose its completeness guard silently. That is a reason for the product constant the maker names in its own open concern 1.
+
+## R-5. The stranger's process, on the cured module
+
+- **The calls, unchanged.** The two verifier calls are still `subprocess.run([sys.executable, VERIFIER, path, "--ca", ca_path, "--head", …])`. The first is in `_skeptic` (`test_living_loop.py:2522-2525`) and runs on the route's own bytes. The second is in the module, on the re-attributed copy. The cure added no in-process verifier: its new imports are `base64`, `unittest.mock`, `store.fold.HUMAN_ACT_LITERALS` and `tests.test_human_act_actor`.
+- **Captured.** `<scratchpad>/4552/capture_r2.py` is round one's spy, writing to `capture-r2/`. It ran exit 0, `Ran 1 test in 23.454s`, `OK`:
+  - `CALL 0 … proof.json --ca …/ca.crt --head 84:b39e80160b75391b18e4e268a710f97a705d8e14047ddc78489ead8f8e942ba0` · `exit=0 first=['GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)']`
+  - `CALL 1 … re-attributed.json … --head 84:b39e8016…` · `exit=1 first=["RED [canonical]: event seq 23 — the canonical bytes do not reflect the event's own columns"]`
+- **By hand, on that export**, with the same CA and head:
+  - on the export: `GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)`, `hand-run exit=0`;
+  - on the forged copy: `RED [canonical]: event seq 23 — …`, `hand-run forged exit=1`.
+  - Seq 23 is `('assign.acknowledged', 'human', 'r-okafor')`.
+
+## R-6. The base modules, on `3ab46adb`
+
+Run sequentially on worker 4552 (`run.sh`); each line is copied from its log under `<scratchpad>/4552/r2/`:
+- `test_journey_2_operator_accepts`: exit 0, `Ran 1 test in 23.016s` / `OK`. Under the capture spy: `Ran 1 test in 23.454s` / `OK`.
+- `test_full_loop_rehearsal`: exit 0, `Ran 1 test in 21.055s` / `OK`
+- `test_living_loop`: exit 0, `Ran 20 tests in 39.464s` / `OK`
+- `test_walk_join`: exit 0, `Ran 1 test in 18.933s` / `OK`
+
+## R-7. The walls, on the cure
+
+- The cure adds no address, phone, URL or walled path. Scanning its 110 added lines (`git diff 497263af 3ab46adb` `+` lines) found no `@`, no `http`, no run of seven or more digits, and none of `Libration Docs`, `sheets/`, `founder-lane`, `sealed-lane`, `DOSSIER` or `ANSWERS`.
+- It touches no walled path, no sealed file, no product file, no migration and no ledger. `git diff --numstat 497263af 3ab46adb` shows one path, the module.
+- It adds no new dependency. `unittest.mock` and `base64` are the standard library.
+- `foreign` is signed with the fictional key `"another-campus-key"` under `mock.patch.dict`, which restores the environment on exit.
+- **The maker's restated ledger rows are true to W2 at `3ab46adb`.**
+  - J-2.interrupted: "no cookie, an expired token, a changed signature and a token signed with another key are refused alike, and the refused act writes nothing". m01, m13 and m14 are all RED at :439.
+  - J-2.unavailable now carries A1's product finding ("any witnessed seat may answer a page addressed to the on-call contact (no seat binding)"). It anchors `route:POST /api/console/stale/{task_id}/resolve` beside the escalations route that its other witness walks.
+  - All rows stay AMBER. None is proposed GREEN.
+
+## BLOCKING
+
+**None.** B1, B2 and B3 are cured:
+- m01 is RED at :439;
+- m07 is RED at :768;
+- m11b is RED at :634.
+
+Each cured claim's words now match what its assertions prove (R-3). My extra plant against each claim was refused where the claim's words reach: m13 and m14 for ③, m15b for ⑥. Where they survived (m15a, m16, m17), the plant lies outside the claim's words. Those are advisories below, not grounds.
+
+## Advisory
+
+- **A13. Name ⑥'s ceiling in the docstring.**
+  - A word in neither class, sealed under the machine's name, is outside the list. m15a shows it with `impact.expanded`: GREEN, and sealed into a stranger-verified export.
+  - The product holds that word unseated until the founder rules (`fold.py:139-146`), so the rehearsal must not class it. The docstring should say so in one sentence rather than leave the reader to infer it from the definition.
+  - The code comment's unqualified "none under the machine's name" (:757-758) is broader than the docstring cell's "no human word under the machine's name". It should carry the same qualifier.
+- **A14. Two card predicates near B3 are witnessed by nothing in this module.**
+  - m16 drops the correction's notice-on-card check (`correction.py:76`): GREEN.
+  - m17 drops the confession route's correction-on-card check: GREEN, with the act's own re-check behind it (`confession.py:1219`, which would answer 409, not 404).
+  - Neither is claimed. Whether another module witnesses them is not established here.
+- **A15. "The product classes" overstates the mixed half's provenance.**
+  - `MIXED_ACTOR_LITERALS` is the guard suite's classification, held complete by tooth two; no product code reads it (R-4).
+  - Wording fix: "the words the fold refuses without a human (`HUMAN_ACT_LITERALS`, the product's) and the words the guard suite classes as either's (`MIXED_ACTOR_LITERALS`, held complete by tooth two)". The same fix applies to "The vocabulary is the product's" (:752).
+  - The maker's own open concern 1 names the better cure, a product constant. That is a product unit.
+- **A16. A misattribution in the maker's report.** Its cure section says "Per the door's report, the campus in this fixture is one tenant". My report says nothing about tenants: `grep -n -i tenant` of the report above this section finds only hunk text, in B3 and A1. The second-tenant probe was the coordinator's ask, not mine. This is in the report's words only; the module is unaffected.
+- **A17. The red-first header names the base, not the module.** "MEASURED on this module at `d96e4277`" (:102): the module measured is `3ab46adb`'s, over `d96e4277`'s product. This is wording.
+- **A18. My round-one A1, A2, A3, A8, A9, A10 and A12 stand as written.** A4, A5 and A6 are taken in the docstring. A7 is taken in the restated rows.
+
+## Could not verify
+
+- **CI's OpenSSL 3.0.x path.** Doors 4506 and 4510's could-not-verify stands. My GREENs are local.
+- **Whether `test_human_act_actor`'s tooth two is carved out** under `TESTING_DOCTRINE.md` §5. I found no disposition naming it (R-4).
+- **Whether another module witnesses m16 or m17.** I ran only this module under them.
+- **The maker's session-internal figures** in its cure section: its tokens, its wall time, its run counts, its checker run (not named in this brief; I did not run `check_landing.py`) and its push line. The remote branch's sha equals `3ab46adb`.
+- **`test_tenancy_guard` and `test_suite_integrity`.** The maker reports both green on the cure. I did not run them: this brief names the base modules only.
+
+## R-8. Cost of this re-check
+
+- **Tokens:** about 30,000. The session counter read 14,671,901 at this re-check's first command and 14,642,345 at 12:58:20Z, after the worktree's removal and before this section was assembled: 29,556. This is the counter's figure, not a per-call meter.
+- **Tool uses:** about 45, counted by hand from this transcript; not instrumented.
+- **Wall time:** about 21 minutes, from `12:37:36Z` (the fetch) to `12:58:20Z` (the removal), by `date -u`, plus the assembly.
+- **Module runs on worker 4552:** 42 of the journey-2 module, and the three base modules once each, 45 runs in all. The 42 are:
+  - 1 green run;
+  - 1 run under the capture spy;
+  - 9 cure plants;
+  - 1 m15a capture;
+  - the maker's 27 re-driven.
+  - `ls runs | wc -l` → 46: round one's 40 names plus six new ones (m13, m14, m15a, m15b, m16, m17). Every file of a re-run name is overwritten; round one's copies are in `runs-round1/`.
+- **Cleanup:** the throwaway is removed (`git worktree remove` exit 0; `worktree list | grep -c 4552/wt` → 0). My container is gone (`docker ps -a | grep -c -x spine-intake-test-pg-4552` → 0).
+- **Not delegated:** nothing. I spawn no agents.
+
+SAFE
