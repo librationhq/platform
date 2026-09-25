@@ -939,6 +939,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_replay.py`
 - `test_restore_reach.py`
 - `test_revoked_during_hold.py`
+- `test_rls_probe.py`
 - `test_route.py`
 - `test_route_properties.py`
 - `test_runs_domain_separation.py`
