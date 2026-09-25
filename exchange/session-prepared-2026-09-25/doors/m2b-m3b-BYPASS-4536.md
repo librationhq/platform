@@ -1058,3 +1058,96 @@ YES
 - **Scratch:** under `<scratchpad>/4536/`: `rule26_lib.py`, `rule26_probe.py`, `ledger_r7.lib`, `ledger_r7_equiv.py`, `full8_Y2.*`, the `gh8_*.html` renders, and the `r7_*` captures. The throwaway has been removed.
 
 YES
+
+## Re-check (4740085c: the blockquote strip, the ceiling pinned) — 2026-09-25 13:25 IST (07:55 UTC)
+
+*Door 4536, under ruling 64, on the coordinator's word. I spawned no agents.*
+
+*Pins:*
+- *`git fetch -q origin`, then `git ls-remote`: the r2 branch is `4740085c81822fab230d8ca6c9408d25ab530beb`. `git diff --stat b812c1cb 4740085c` gives only `test_capability_ledger.py` (+30 −7).*
+- *The checkpoint branch is `756d7543`. Its v3 step is `cmp`-identical.*
+- *`origin/main` is `8ca02dcf`.*
+
+*Worktrees:*
+- *The throwaway was `<scratch>/4536/wt-r8` at `4740085c`. It was removed with `git worktree remove --force`, and `grep -c wt-r8` gives `0`.*
+- *Nothing touched `main` or the branch.*
+
+*Rendering: 17 read-only GitHub renders (`gh api -X POST /markdown`, gfm), all fictional snippets except two full-ledger texts.*
+
+**The criterion given:** YES only for a GitHub table outside the one table that the module passes.
+
+**Answer: YES (B7).**
+- **The bypass.** A single-column table inside a blockquote that sits inside a list item or a footnote whose content is indented four spaces or more. Its `>` markers stand behind four spaces, and `BLOCKQUOTE` (`^(?:[ \t]{0,3}>[ \t]?)+`) strips a marker only behind 0–3. So the delimiter line `    > :---` is never reduced to `:---`.
+  - The real module at `4740085c` passes it.
+  - GitHub draws it as a `<table>` holding the RED claims.
+- It passes on `main` and `b812` too, so this is not a regression.
+- **Everything else holds:**
+  - the other blockquote edges are refused, or GitHub draws no table;
+  - rules 1–23 are unchanged on 169 texts, with no verdict lost;
+  - the K-series is green-controlled with v3;
+  - CRLF passes with identical counts.
+
+**The control, green first**, in `wt-r8` with v3 applied:
+- the v3 step: exit 0, `module: OK`;
+- `test_capability_ledger`: `Ran 3` OK;
+- `test_archmap`: `Ran 13` OK;
+- `test_door_files`: `Ran 9` OK;
+- `test_suite_integrity`: `Ran 6` OK;
+- `test_statespec`: `Ran 33` OK;
+- `--check`: byte-equal;
+- `check_landing --base fc6859d8 --head 4740085c`: **rc 0**, with 15 commits, 6 paths, and person-data ✓ over 1158 lines.
+
+**The blockquote edges** (`<scratch>/4536/rule27_probe.py`). For each: the module on the v3 ledger plus the suffix, then GitHub's render of the suffix after a small fictional table.
+
+| Shape | `main` | `b812` | `4740` | GitHub |
+|---|---|---|---|---|
+| **Z1: an ordered item `10.` (content at column 4)**: `10. > G-LS-9 · … · RED` / `    > :---` / `    > G-LS-10 · … · RED` | passes | passes | **passes** | **`tables=2`**, cells `G-LS-9 · loop · … · RED` and `G-LS-10 · journey · … · RED` |
+| **Z2: a nested list item (content at column 4)**: `- a` / `  - > G-LS-9 · RED` / `    > :---` / `    > G-LS-10 · RED` | passes | passes | **passes** | **a table**, both cells |
+| **Z3: a footnote whose 4-space body is a quoted single-column table** | passes | passes | **passes** | **a table** |
+| **Z3b: a footnote, a blank, then the same** | passes | passes | **passes** | **a table** |
+| Z4: `>` behind four spaces at top level (an indented code block) | passes | passes | passes | code, no table |
+| Z4b: the same after a paragraph (a lazy continuation) | passes | passes | passes | a paragraph, no table |
+| Z5: `>` inside a list item with content at 2: `- > hdr` / `  > :---` | passes | passes | **REFUSED** | a table; refused |
+| Z6, Z6b: a lazy blockquote continuation holding `:---` with no `>` (column 0, or indented 2) | passes | REFUSED | REFUSED | no table (GitHub does not take a lazy line as a delimiter) |
+| Z7: the header outside, `> :---` inside the blockquote | passes | passes | REFUSED | no table (fail-closed) |
+| Z8: `>` behind three spaces | passes | passes | REFUSED | a table; refused |
+| Z9: `>` then a tab before `:---` | passes | passes | REFUSED | a table; refused |
+| Z10: a NBSP before `>` | passes | passes | passes | a paragraph, no table (NBSP starts no blockquote) |
+| Z11: `10.` holding a quoted `$$` block | passes | REFUSED | REFUSED | math; refused |
+| Z12: `10.` holding a quoted ``` fence | passes | passes | passes | a code block, no table. It is a second fenced block the whitelist does not refuse: A32 |
+
+**Z1 and Z3 on the full v3 ledger.**
+- **The real module at `4740085c`:** `python3 -m unittest -v …test_capability_ledger` gives **rc 0, `Ran 3 tests` / OK** on each. `__main__` gives `rows: 204`, `state RED: 62`, unchanged. v3 was restored afterwards, and the module was OK again.
+- **GitHub on each:** `tables=2`. The second table holds `<th align="left">G-LS-9 · loop · a fictional owed step · RED</th>` and `<td align="left">G-LS-10 · journey · another fictional owed step · RED</td>`.
+
+**The rest of the mandate:**
+- **The equivalence sweep, rules 1–23** (`<scratch>/4536/ledger_r8_equiv.py`):
+  - I compared 169 texts: the 64 plants (K-, P- and C-series included) plus the R-, R12-, H-, W-, X-, Y- and Z-series.
+  - With only the rule-24 lines dropped, `b812`'s and `4740`'s full refusal sets are **identical on all 169**.
+  - **Verdict losses (refused at `b812`, passing at `4740`): `[]`.**
+- **The CRLF ledger at `4740085c`:** `Ran 3` OK. Its `__main__` counts are `cmp`-identical to the LF file's.
+- **No honest line in the way of a cure.** The v3 ledger's only line holding a `>` before its text is 92 (the design §0 quote, two spaces in), and it holds no dash run.
+
+## BLOCKING
+
+**B7. A quoted single-column table inside a list item or footnote whose content is indented four or more spaces is drawn by GitHub as a table, and the module at `4740085c` passes it.** `BLOCKQUOTE` = `^(?:[ \t]{0,3}>[ \t]?)+` removes a `>` only behind 0–3 spaces or tabs, which is right for a top-level blockquote. But inside a container whose content starts at column 4 or later (an ordered item `10.`, a nested list item, a footnote body), the quoted delimiter line is `    > :---`, and the strip leaves it whole. `COLON_DELIMITER` then never matches it, and it holds no `|`. The plant on the full v3 ledger was `10. > G-LS-9 · loop · a fictional owed step · RED`, `    > :---`, `    > G-LS-10 · journey · another fictional owed step · RED`. The real module gives `Ran 3 tests` / OK with counts rows 204 and RED 62, and GitHub renders a second `<table>` whose cells hold both RED claims. The footnote form (Z3) and the nested-list form (Z2) do the same. It passes on `main` and `b812`, so it is not a regression, but it is a GitHub table outside the one table that the module passes: the stated claim ("every GitHub table outside the one table is refused") is false. The cure is one character class, red first with Z1, Z2, Z3 and Z3b: `BLOCKQUOTE` becomes `^(?:[ \t]*>[ \t]?)+`, any leading whitespace before each marker. At top level, 4+ spaces is an indented code block that GitHub draws as code, so the wider strip only adds fail-closed refusals there (Z4). On the v3 ledger it catches no honest line (line 92 holds no dash run).
+
+## Advisory
+
+- **A32. A quoted fence inside a container indented 4 or more spaces (Z12) is a second fenced block the whitelist does not refuse.** GitHub draws a code block, not a table, so it is not a bypass by the criterion given. But item 24's stated term "the ledger holds one fenced block" is false for it. B7's cure closes it too.
+
+## Could not verify
+
+- **GitHub's repository file view against the `/markdown` API.** The same engine; no pushed file was viewed.
+- **The landing base `8ca02dcf`.** Not applied by me.
+- **Not run, as before:** the full shards, the DB rows, `test_fictional_register` whole, and Linux, Python 3.12 and 3.9.
+
+## Cost (ninth check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.02M more, from this session's counter (about 14.37M → about 14.36M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Network:** 17 read-only GitHub markdown renders.
+- **Scratch:** under `<scratchpad>/4536/`: `rule27_lib.py`, `rule27_probe.py`, `ledger_r8.lib`, `ledger_r8_equiv.py`, `full9_Z1.*`, `full9_Z3.*`, the `gh9_*.html` renders, and the `r8_*` captures. The throwaway has been removed.
+
+YES
