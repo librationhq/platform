@@ -233,6 +233,9 @@ durable independently of a caller's transaction.
 never skips the ones after it: the failure is caught, named by TYPE and
 sentence in the beat's return, logged, and the loop goes on. A beat that
 died on its first bad card would stop folding the chain for a campus.
+**The world is not an organ** (G-J4-d): a connection that died fails
+every organ after it and every beat after that, so it leaves the beat for
+`run_forever`'s reconnect.
 """
 from __future__ import annotations
 
@@ -1502,7 +1505,9 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
     chain stopped folding because one card's model call raised would be a
     worse machine than one that says so and keeps going. An organ that
     moved some rows and was then refused (`_Partial`) keeps its report
-    beside its error, because both are true (door 4465 A1).
+    beside its error, because both are true (door 4465 A1). The one
+    exception is the world: a connection closed under an organ raises out
+    of the beat, as `OperationalError`, for `run_forever` to reconnect.
     """
     now = now or datetime.now(timezone.utc)
     claimant = claimant or f"spine.worker:{os.getpid()}"
@@ -1526,6 +1531,18 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
             out["errors"][name] = str(exc)
         except Exception as exc:  # noqa: BLE001 — one organ, never the beat
             out["errors"][name] = f"{type(exc).__name__}: {exc}"
+        # THE WORLD, NOT THE ORGAN (G-J4-d; maker 4547, door 4553): a dead
+        # connection fails every organ and every beat after this one, and
+        # only `run_forever` reconnects, so it leaves the beat in `WORLD`'s
+        # class. Keyed on `closed`, never on the exception's class: a
+        # statement timeout or a deadlock is an `OperationalError` on a LIVE
+        # connection, and it stays this organ's error.
+        # ponytail: sees only a death psycopg has noticed; a half-open socket
+        # (no RST, no FIN) hangs the organ instead — TCP keepalives in the
+        # DSN if a partition ever does that.
+        if conn.closed:
+            raise psycopg.OperationalError(
+                f"the connection closed during the {name} organ")
 
     organ("understanding",
           lambda: _understand(conn, tenant_id=tenant_id,
