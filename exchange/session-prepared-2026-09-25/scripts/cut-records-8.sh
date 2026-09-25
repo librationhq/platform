@@ -22,8 +22,8 @@ Records part 8 lands the day's record as it stood at the cut: exchange/DOCKET-20
 
 Landing-Basis: unattended · rulings 89 99 100–118 · exchange/RULINGS_2026-09-25.md (records only)
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
+Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 MSG
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD; rc=$?; [ $rc -eq 0 ] || { echo "REFUSED by the checker (rc=$rc); nothing pushed"; exit $rc; }
 git -C "$W" push -q -u origin "$BR" && echo "pushed $BR ($ext extended, $new new)"
-git -C "$W" log --reverse --format='### %s%n%n%b' origin/main..HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C\n' >> "$S/pr-$suffix-body.md"; echo "PR body: $S/pr-$suffix-body.md"
+git -C "$W" log --reverse --format='### %s%n%n%b' origin/main..HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE\n' >> "$S/pr-$suffix-body.md"; echo "PR body: $S/pr-$suffix-body.md"

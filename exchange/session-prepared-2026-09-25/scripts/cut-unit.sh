@@ -21,7 +21,7 @@ if has Landing-Basis && has Co-Authored-By && has Claude-Session; then printf "%
 body=$(printf "%s\n" "$msg" | grep -v "^Landing-Basis:\|^Co-Authored-By:\|^Claude-Session:" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
 lb=$(printf "%s\n" "$msg" | grep "^Landing-Basis:" | head -1); [ -n "$lb" ] || lb="Landing-Basis: $basis"
 ca=$(printf "%s\n" "$msg" | grep "^Co-Authored-By:" | head -1); [ -n "$ca" ] || ca="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-cs=$(printf "%s\n" "$msg" | grep "^Claude-Session:" | head -1); [ -n "$cs" ] || cs="Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C"
+cs=$(printf "%s\n" "$msg" | grep "^Claude-Session:" | head -1); [ -n "$cs" ] || cs="Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE"
 printf "%s\n\n%s\n%s\n%s\n" "$body" "$lb" "$ca" "$cs"
 EOF
 LB_BASIS="$basis" FILTER_BRANCH_SQUELCH_WARNING=1 git -C "$W" filter-branch -f --msg-filter "bash $S/trailer-filter-$suffix.sh" origin/main..HEAD >/dev/null 2>&1 || { echo "REFUSED: the trailer pass failed"; exit 2; }; for sha in "$@"; do full=$(git -C "$W" rev-parse "$sha"); c=$(git -C "$W" log --format=%B origin/main..HEAD | grep -c "cherry picked from commit $full"); [ "$c" -eq 1 ] || { echo "REFUSED after the trailer pass: $sha named $c time(s)"; exit 2; }; done; fi

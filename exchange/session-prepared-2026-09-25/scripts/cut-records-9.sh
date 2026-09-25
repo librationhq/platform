@@ -70,7 +70,7 @@ Records part 9 v4 lands the record of the night stop and the resume of 2026-09-2
 
 Landing-Basis: unattended · rulings 89 99 100 110 · the review: records door 4578 · exchange/RULINGS_2026-09-25.md (records only)
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
+Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 """
 open(sys.argv[3],"w").write(body); print("message generated:", len(body), "bytes")
 PY
@@ -78,5 +78,5 @@ git -C "$W" add -A && git -C "$W" commit -q -F "$S/msg-$suffix.txt"
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD; rc=$?; [ $rc -eq 0 ] || { echo "REFUSED by the checker (rc=$rc); nothing pushed"; exit $rc; }
 if [ -n "$NOPUSH" ]; then echo "NOPUSH: cut and checked at $(git -C "$W" rev-parse --short HEAD) on $BR; nothing pushed"; exit 0; fi
 git -C "$W" push -q -u origin "$BR" && echo "pushed $BR tip $(git -C "$W" rev-parse --short HEAD)"
-git -C "$W" log -1 --format='%b' | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C\n' >> "$S/pr-$suffix-body.md"
+git -C "$W" log -1 --format='%b' | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE\n' >> "$S/pr-$suffix-body.md"
 gh pr create --repo librationhq/platform --base main --head "$BR" --title "$(git -C "$W" log -1 --format=%s)" --body-file "$S/pr-$suffix-body.md"

@@ -13,9 +13,9 @@ Records part 8 v2 is the re-cut after records door 4562 REFUSED #248 (tip 0e4259
 
 Landing-Basis: unattended · rulings 89 99 100–118 · the review: records door 4562 (REFUSED 0e42595d on four grounds, cured here; its re-check of this cut precedes the merge) · exchange/RULINGS_2026-09-25.md (records only)
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
+Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 MSG
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD; rc=$?; [ $rc -eq 0 ] || { echo "REFUSED by the checker (rc=$rc); nothing pushed"; exit $rc; }
 git -C "$W" push -q -u origin "$BR" && echo "pushed $BR ($ext extended, $new copied) tip $(git -C "$W" rev-parse --short HEAD)"
-git -C "$W" log --reverse --format='%b' origin/main..HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C\n' >> "$S/pr-$suffix-body.md"
+git -C "$W" log --reverse --format='%b' origin/main..HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE\n' >> "$S/pr-$suffix-body.md"
 gh pr create --repo librationhq/platform --base main --head "$BR" --title "$(git -C "$W" log -1 --format=%s)" --body-file "$S/pr-$suffix-body.md"

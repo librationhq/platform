@@ -39,7 +39,7 @@ Records part 8 v5 is the fifth cut of the day's record, after records door 4562 
 
 Landing-Basis: unattended · rulings 89 99 100–118 · the review: records door 4562 (REFUSED 0e42595d, 91a110bc, 32eb2789 and bbbb8531; each ground cured here; its round on this cut precedes the merge) · exchange/RULINGS_2026-09-25.md (records only)
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
+Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 """
 open(sys.argv[2],"w").write(body); print("message generated:", len(body), "bytes;", len(new)+1, "copies;", len(red), "redacted;", tot, "occurrences")
 PY
@@ -47,5 +47,5 @@ git -C "$W" show origin/main:session/HANDOFF_LOG.md > "$W/session/HANDOFF_LOG.md
 git -C "$W" add -A && git -C "$W" commit -q -F "$S/msg-$suffix.txt"
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD; rc=$?; [ $rc -eq 0 ] || { echo "REFUSED by the checker (rc=$rc); nothing pushed"; exit $rc; }
 git -C "$W" push -q -u origin "$BR" && echo "pushed $BR tip $(git -C "$W" rev-parse --short HEAD)"
-git -C "$W" log -1 --format='%b' | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C\n' >> "$S/pr-$suffix-body.md"
+git -C "$W" log -1 --format='%b' | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE\n' >> "$S/pr-$suffix-body.md"
 gh pr create --repo librationhq/platform --base main --head "$BR" --title "$(git -C "$W" log -1 --format=%s)" --body-file "$S/pr-$suffix-body.md"
