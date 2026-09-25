@@ -76,8 +76,8 @@ seat or to nobody; that absolute is theirs.
 posture is that the queue stays open (§6; `console/escalation_read.py` records
 the same posture beside its own gate) and this repo is a sandbox on fictional
 data. The queue serves, from `console.queue`, the shield's own projection
-(0015/0017), every field `console/queue.py::QueueRow` names — the `card_id`,
-the card's states, the `report_id`, and the report's own words in
+(0015/0017), every field `console/queue.py::QueueRow` names — among them the
+`card_id`, the card's states, the `report_id`, and the report's own words in
 `content_text` (null where the report is elevated) — and never an
 `actor_ref`, so hop 1 of the retired measured path carries no reporter's
 ref. It does carry a member's words to a caller with no session: the
