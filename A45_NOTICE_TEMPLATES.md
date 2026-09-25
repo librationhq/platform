@@ -603,3 +603,5 @@ cannot read the notice's content on their page, and the operator still signs
 a notice whose text is not on the card. Those are D-086 pieces 2 and 3. This
 piece built the words and the lock on them. It did not put them anywhere a
 person can see, and it does not claim to have.
+
+*Dated note, 2026-09-26 03:20 IST (records part 9; the co-founder account's cross-check C7): lines 15–16 read as current; migration 0104 superseded the bodies they describe. The ledger and the notice pipeline are the measured state; this file is kept as written.*
