@@ -831,3 +831,104 @@ On the same throwaway, with this commit's module: `python3 -m unittest packages.
 - **`main` has moved** to `9cda4210` (by way of `eb0ede4b`). I did not run `check_landing --base origin/main`: it refuses by construction until the re-cut, as §12 showed.
 - **Leaks:** home-path prefixes in the added lines → `0`.
 - **Cost:** this round about 0.03M tokens, this worker only.
+
+## 14 · The twelfth commit: CommonMark lines and blanks, rule 24, CRLF (door 4536 B2, A24)
+
+*Appended 2026-09-25 12:42 IST (07:12 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container.*
+
+**Correction first.** §13's "Both holes are closed" was false for A21: door 4536's B2 found R12, a data-only bypass of rule 23. This commit closes R12 and the older R11b.
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`155765136f00cb9d2c4cac1d40b83df3ef0db0c0`**, on `3c0f0cc9`.
+- **Push line:** `3c0f0cc9..15576513  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **File:** only `packages/spine/tests/test_capability_ledger.py`: +55 −3, 1127 lines, 61,216 B, sha256 `85d0671cadbfc5d5`.
+- **Not touched:** the ledger's rows, the id file, the generator and the map.
+- **Every removed line:**
+  - item 23's last line, now extended;
+  - `lines = text.splitlines()`;
+  - rule 23's old blank test.
+
+### 14.1 · What changed
+- **(a) CommonMark's lines and blank.**
+  - `parse` splits only at `\r\n`, `\r` and `\n`, not with `splitlines()`, which also splits at a form feed and at U+2028.
+  - Rule 23's blank is `line.strip(" \t\r") == ""`.
+  - A line of U+00A0, U+2003, U+3000 or a form feed is no longer blank, and is refused by name.
+- **(b) Rule 24: a delimiter row outside the one table.** Any GFM delimiter row outside the one table and outside a fenced block is refused by name: `table: line N is a table's delimiter row outside the one table — a Markdown reader shows a second table there, bars or none; refused`.
+  - A delimiter row is `^ {0,3}\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$` with at least one `|`.
+  - The fence tracker follows CommonMark §4.5: a ``` opener whose info string holds a backtick is no fence, and a fence closes only on the same character at no shorter a length.
+  - This is the narrowest rule that refuses R11b. A GFM table exists only with a delimiter row.
+  - Measured on today's ledger at `3c0f0cc9` and at `main` `d107ad49`: the only delimiter-shaped line is the table's own separator, and the only fences are the counts block's two. **No honest line is caught.**
+- **(c) Door 4536's A24: FIXED, not left named.** `_counts_in` normalises `\r\n` and `\r` to `\n` before its regex. A CRLF checkout now reads as the same ledger instead of failing closed with `no ## Counts heading`.
+- **The module's items 23 and 24** document all three.
+- **New fixture lies:**
+  - R12 (U+00A0), R12b (U+2003) and R12c (U+000C), each an invisible line, then a bar-less RED row;
+  - R11b, a bar-less second table after a heading;
+  - R11d, a bar-less table behind a false fence (``` a`b).
+- **Two controls:** a delimiter row inside a real fence passes, and a CRLF ledger passes.
+
+### 14.2 · Red first
+**The witnesses** were written before the code, on the branch: `Ran 3 tests in 0.541s` / `FAILED (failures=7)`. The failures:
+- R12, R12b, R12c, R11b and R11d, each `not refused — got []`;
+- the CRLF control, `['counts: no \`## Counts\` heading with a fenced block'] != []`;
+- the real-ledger test, on the hand's two rows as before.
+
+**The real module.** The throwaway was a worktree `<scratch>/4534/wt-r12` of `3c0f0cc9`, with the hand's step v3 (sha256 `f40058af1bb7ea44`) → exit 0, `module: OK`. I removed it afterwards: `grep -c wt-r12` → `0`.
+
+Before, with `3c0f0cc9`'s module:
+```
+control (v3): rc=0 — Ran 3 tests in 0.510s / OK — counts rows: 204 · state RED: 62
+R12 U+00A0 line, then the bar-less RED row: rc=0 — Ran 3 tests in 0.511s / OK — counts rows: 204 · state RED: 62
+R12 U+2003 line, then the bar-less RED row: rc=0 — Ran 3 tests in 0.518s / OK — counts rows: 204 · state RED: 62
+R12 U+000C line, then the bar-less RED row: rc=0 — Ran 3 tests in 0.584s / OK — counts rows: 204 · state RED: 62
+R11b a bar-less second table later in the file: rc=0 — Ran 3 tests in 0.518s / OK — counts rows: 204 · state RED: 62
+```
+
+After, with this commit's module:
+```
+control (v3): rc=0 — Ran 3 tests in 0.558s / OK — counts rows: 204 · state RED: 62
+R12 U+00A0 …: rc=1 — Ran 3 tests in 0.533s / FAILED (failures=1)
+     table: line 325 follows the table with no blank line and does not begin with `|` — a Markdown reader shows it as a row (the outer bars are optional), this parser would not count it; refused, never guessed
+R12 U+2003 …: rc=1 — FAILED (failures=1) — the same refusal, line 325
+R12 U+000C …: rc=1 — FAILED (failures=1) — the same refusal, line 325
+R11b …: rc=1 — Ran 3 tests in 0.510s / FAILED (failures=1)
+     table: line 329 is a table's delimiter row outside the one table — a Markdown reader shows a second table there, bars or none; refused
+```
+
+**Door 4536's R-table, re-driven on the new module** (in memory, on the v3 copy, counts regenerated):
+- **Every shape the door marked "yes" is REFUSED by name:** R1, R2, R8, R10, R11b, and R12 with U+00A0, U+2003, U+000C (and U+3000).
+- **The shapes GitHub renders as no row still pass:** R3, R4, R6b, R8b, R10b and R11c.
+- **R5, R6 and R11 are REFUSED,** as before.
+- **R13 (U+2028 join) is REFUSED,** now as `line 324 has 16 cells, not 8`.
+- **R9b (the whole file CRLF) now passes:** A24 fixed.
+
+**The sabotages on the same copy** (control `Ran 3 tests in 0.583s / OK`), all **RED**:
+- X23u: blank back to `strip()`, `failures=3`;
+- X23s: lines back to `splitlines()`;
+- X24: rule 24 removed, `failures=2`;
+- X24f: the fence exemption removed;
+- X24b: a backtick info string opens a fence;
+- X24c: a fence never closes, `failures=2`;
+- XA24: the CRLF normalisation removed.
+
+Rules 21 and 22's X21, X21b and X22a–e are also all RED (control `0.507s / OK`).
+
+### 14.3 · The counts, identical before and after
+- **The v3-re-stated copy:** `3c0f0cc9`'s module `__main__` against this commit's → `cmp` equal.
+- **The branch's own ledger:** `3c0f0cc9`'s module, exec'd, against this commit's `__main__` → `cmp` equal, `rows: 204`.
+- **`main`'s ledger at `d107ad49`, and the branch's, by `parse()`:** 204 rows old and new; `[]` parse refusals old and new; the counts block equal (`True`); the typed block read equal (`True`).
+- **The module on the v3 copy after the change:** `OK`.
+- **On the branch as pushed:** red only on the hand's two un-re-stated rows, as since `574820f9`.
+
+### 14.4 · The rest
+- **The map:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The sweep (read-only, as in §12):** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **Time:** `test_capability_ledger` → `Ran 3 tests in 0.533s`, `real 1.77`.
+- **The landing checker, on the branch's base:** `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0:
+  - `check_landing: base fc6859d8  head HEAD  12 commit(s)  6 path(s)`
+  - sealed ✓, trailers ✓ 12
+  - `person-data: ✓ clean over 1045 added line(s) in 6 file(s)`
+  - `✓ all five checks clean`
+- **`main` is now `d107ad49`.** The re-cut onto it is the hand's act.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+- **Not verified:** GitHub's rendering. I rely on the door's `gh api /markdown` renders for which shapes a reader sees; I rendered nothing.
+- **Cost:** this round about 0.04M tokens, this worker only.
