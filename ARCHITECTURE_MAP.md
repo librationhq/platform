@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**88 modules · 391 public symbols**
+**88 modules · 393 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -184,7 +184,8 @@ THE LAST INCH — the OPEN restore-reach tasks a named human must work.
 WHAT HOLDS THIS CARD OPEN — the four clauses of `terminals_unblocked`,
 
 - `class AudienceHold` — One ratified audience still OWED a notice — THE DISCHARGE LAW's
-- `class CardHolds` — One card's four clauses, as facts.
+- `class CardHolds` — One card's four clauses, as facts — and, for a card reopened for
+- `class CorrectionHold` — One thing holding a card REOPENED FOR CORRECTION from returning to
 - `class NoticeHold` — One notice with the dispatch machinery LIVE — §5.9: *"an in-flight
 - `class TaskHold` — One OPEN escalation on this card — floor 4's quiet veto, which
 - `def read_holds` — The four clauses for one card. Raises `LookupError` when no card row
@@ -345,6 +346,7 @@ harm_correction PIECE C1a — THE CONFESSION'S AUDIENCE, sealed against the
 
 Piece B of §5.6's confession machinery — CORRECTIONS ARE EVENTS, NEVER
 
+- `def correction_holds` — For a card reopened for correction: the sealed corrections it would
 - `def issue_correction` — Stage a `correction.issued` event; return whether it is a
 - `def reopen_for_correction` — §5.9's reopen row (cures B-8), PERFORMED — the statespec's
 
@@ -971,7 +973,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**124 migrations**
+**125 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1099,6 +1101,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0122_the_assignment_grows_up.sql` | 0 | 0 | 3 | 0 | 0 |
 | `0123_the_second_ratification_names_the_first.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |
+| `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **57** | **58** | **189** | **56** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
