@@ -267,3 +267,129 @@ Control: `(0, 'Ran 11 tests in 3.081s / OK', [])`.
 - **Whether U2g's content (door 4472's tree `2964a05c`) is on `main` as a patch-equivalent.** `git merge-base --is-ancestor 2964a05c origin/main` → 1. The same holds for `9c4fcac5`, `3d713137`, `68351ac5` and `92bed13b` in the header's list, and the header marks only 4522's tree. The static witness check and the oracle's re-run are what bind the rows to `main`. I did not trace the landing.
 
 SAFE
+
+## Re-check (3df0d69f)
+
+*Appended 2026-09-25 08:38 IST (03:08 UTC, from `date`). Same door (4535), same worktree. I spawned no agents and changed nothing on the maker's branch. Everything above this heading stands as the answer for `d1deb55e`, and I have left it as written.*
+
+*How I worked:*
+- *I moved the worktree with `git -C <worktree> fetch -q origin && git -C <worktree> checkout -q 3df0d69f`.*
+- *The maker's §10 (the cure) is a claim, and I drove each item again myself.*
+- *Every sabotage was restored with `git checkout -- .`. Every plant ran in memory or in a `tempfile` tree.*
+- *At the end I listed the ignored files: only bytecode caches, 0 non-`__pycache__` entries. I removed them with `git clean -fdX`. After that, `git status --porcelain --ignored` printed 0 lines and HEAD is `3df0d69f468f94932aa78eb960610958fe791f16`.*
+- *New scratch, only under `<scratch>/4535/`: `r2_plant_ledger_4535.py`, `r2_sabotage_ledger_4535.py`, `r2_plant_map_extra_4535.py`, `r2_sabotage_map_4535.py`, and the `r2_*`/`rf2_*` captures. The temporary `d1tool/` copy of `d1deb55e`'s generator was removed.*
+- *My clean-ups touched only my worktree and `<scratch>/4535/`.*
+
+### Pinned, and the unit's shape
+- `git rev-parse HEAD origin/claude/m2b-m3b-instrument-followups-4534` gives `3df0d69f…` for both, and `origin/main` is still `d68cc7ad`.
+- `git log --oneline d1deb55e..3df0d69f` lists four commits: `310ec7ff`, `fa44f0c4`, `e82820fe` and `3df0d69f`.
+- `git diff --stat origin/main..3df0d69f` still names **exactly the same five files**: `5 files changed, 660 insertions(+), 74 deletions(-)`.
+
+### The basics, again
+- **Both modules pass.** `python3 -m unittest packages.spine.tests.test_capability_ledger packages.spine.tests.test_archmap -v` → `Ran 16 tests in 5.172s` / `OK`, exit 0, with 16 `… ok`: 3 ledger tests and 13 map tests.
+- **The map is byte-equal to regeneration.** `LC_ALL=C PYTHONHASHSEED=random <py> tools/archmap.py --check` → `byte-equal to regeneration`, `check_rc=0` on 3.14.3, 3.12.14 and 3.9.6.
+- **The counts block equals the module's output.** My script compared them and printed `EQUAL`: `state GREEN: 54`, `state AMBER: 58`.
+- **The row diff against `origin/main`** (`rowdiff.py`) gives `ids equal: True 200 200`. The only changes are the `evidence` column of eight rows, all GREEN on both sides: the seven DOOR-4472 rows, and **R-ALL.roles, whose capability is now byte-identical to `main`'s**.
+- **Every GREEN pair has a green line.** My independent scan uses the rule's own separators `[;,·]` and is stricter than the rule on `-`. It reports `GREEN rows 54 pairs 58 unmatched 0`. R-ALL.roles matches at `evals/records/door-page-lane-2026-08-28.md:84`.
+- **Red first, replayed:**
+  - `310ec7ff`: `Ran 3 tests` / `FAILED (failures=13)`. The failing lies are L1, L1b, L1c, L2, L2b, L3, L3b and G1–G5.
+  - `fa44f0c4`: `OK`.
+  - `e82820fe`: three tests FAIL, `test_a_router_the_reader_cannot_resolve_is_listed`, `test_an_openssl_run_through_a_name_is_seen` and `test_the_teeth_run_the_generator_unpatched`, giving `Ran 13 tests` / `FAILED (failures=3)`.
+  - `3df0d69f`: `Ran 13 tests in 4.563s` / `OK`.
+- **The sweep:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+- **Security:**
+  - The diff adds one import, `+import types` in `test_archmap.py`, which is stdlib.
+  - My audit hook over both modules: `ran 16 failures 0 errors 0`, `socket events: []`, `walled opens: []`. The subprocesses are the same three as before.
+- **Leaks:** 665 added lines. Home prefixes: `0` (`home_rc=1`). Email or phone shapes: `0` (`pii_rc=1`).
+
+### Each of my findings, driven again
+
+| Finding | New state | Evidence (my runs at `3df0d69f`) |
+|---|---|---|
+| A1 (R-ALL.roles, false premise) | **CURED** | The row is GREEN. It cites `evals/records/door-page-lane-2026-08-28.md` beside DOOR-4522, and its capability is `main`'s exact words, so the false sentence is gone. The counts are GREEN 54 and AMBER 58, the same as `main`. The rule-13 match is at `:84`. |
+| A2 (F3's spy narrowed by the cache) | **CURED, and DISCLOSED** | `setUpClass` no longer patches `self.am`; only the planted generators reuse §3's lines. The module docstring's F3c discloses "DISCLOSED NARROWING of `d1deb55e`". The new tooth `test_the_teeth_run_the_generator_unpatched` was red first. My **M12** (an out-of-repository `getattr(Path(…), "read_text")()` inside `state_model()`, map regenerated) is **RED**: `FAILED (errors=1)`, `test_the_generator_reads_only_its_walk`. |
+| A3 (supersession by a mention) | **CURED** | My three one-row plants are each REFUSED with `does not name G-… as \`supersedes G-…\` — a mention is not a supersession`: G-A7-a→L-S3, G-LS-2→L-S4.close and G-LS-1→L-S5.verify. The two-row plant onto AC-9 is REFUSED (`that row is RED`). A capitalised `Supersedes` is REFUSED. Sabotages U1–U4 are RED. The new residual is A10. |
+| A4 (class not bound to id) | **CURED** | AC-9 ac→scope, J-1.appeals journey→integration and R-S7b.store refusal→scope are each REFUSED with `the id names class \`…\` and the row says \`…\``. Sabotages C1 (the check removed) and C2 (`AC-` dropped from `ID_CLASS`) are RED. The new residual is A11. |
+| A5 (header claims against the shapes) | **CURED for every shape I planted; three narrow residuals** | Every false-path shape from my first round is now listed: an import, `import as`, `def`, `class`, an alias `.prefix`, a subscript `.prefix`, a parameter's `.router.prefix`, a `FastAPI` parameter re-bound in its body or in a nested def, a walrus, a `for` and a tuple. The correct reads stay correct: AnnAssign, `a = b = APIRouter(…)` and `fastapi.APIRouter`. The product map is still 50 routes and 0 shapes. The residuals are A12 and A13. |
+| A6a (the first-construction filter unwitnessed) | **CURED** | F8b plants `twice` at :30–:32. **M14 is RED** (`test_a_router_the_reader_cannot_resolve_is_listed`). |
+| A6b (rule 13's left anchor unwitnessed) | **CURED** | The planted lie `xtest_console_holds \| Ran 27 tests \| OK` is REFUSED. **A13c is RED** (`failures=1`). |
+| A7 (a stamp only for the real tree, outside the header) | **CURED** | F4b, `test_the_generator_calls_no_clock`. **M11 and M11b are RED**, and so is M11c (`__import__("date" + "time")`), because `"time"` is itself a named clock string. The ceiling F4b states, a clock through a computed name, stands. |
+| A8 (the register entry's four corrections) | **DONE** | Maker §10.6: (1) R-ALL.roles "stays GREEN … An interim commit, `8308dc6d`, had moved it to AMBER on a false premise"; (2) "Disclosed narrowing, and its cure"; (3) the routes bullet names import, `def`/`class` and `except … as` re-bindings and the re-bound or shadowed `FastAPI` parameter; (4) "SUPERSEDED only onto a row whose capability says \`supersedes <id>\` and which is neither RED nor itself superseded". One residual word, "an import", is covered in A12. |
+| A9 (openssl edges) | **CURED** | A path-literal name (`SSL = '/usr/bin/openssl'`) now prints `openssl ts -query`. The dict beside `'git'` now prints `—`. An imported name and a path literal inside the list print `—`, as §7's paragraph states. Sabotages K13, K-path and M7 are RED. The new narrowing is A14. |
+
+### Sabotages at `3df0d69f`
+Each sabotage was one hunk; the map was regenerated under each generator sabotage; everything was restored with `git checkout -- .`.
+
+**The ledger** (`r2_sabotage_ledger_4535.py`). The control is `Ran 3 tests in 0.468s / OK`. All 23 are **RED**, and the tree ended `restored: clean`:
+- counts and anchor: S4 · R13a · A13c · A13a;
+- rule 20: G-SEG (the segments not split) · G-NOT (`NOT_GREEN` never matches) · each `NOT_GREEN` alternative dropped alone (FAIL, ERROR, `errors=`, `skipped=`, `Ran 0 tests`, `not OK`);
+- class binding: C1 · C2;
+- supersession: U1 (back to a mention) · U2 (a longer id allowed) · U3 (a RED target allowed) · U4 (a superseded target allowed);
+- rule 17 and the rest: N1 · N5 · N6 · R14b · P-ctl.
+
+**The generator** (`r2_sabotage_map_4535.py`). The control is `Ran 13 tests in 4.730s / OK`. All 17 are **RED**, and the tree ended `status after: clean`:
+- stamps (`test_the_generator_calls_no_clock`): M11 · M11b · M11c;
+- the unpatched spy (`test_the_generator_reads_only_its_walk`): M12;
+- F8b, each: M14 · K-blindall · K-include · K-mount · K-star (`**`) · K-import · K-def · K-except · K-here (a re-bound parameter still read) · K-S24;
+- F9: K13 · K-path · M7.
+
+### Could not verify (re-check)
+- As before, I did not establish Linux byte-equality under CI's 3.12, the full shards 2 and 4, any DB test, `check_landing` or `test_suite_integrity`. The maker reports `check_landing` clean over 9 commits and the three-module run green (§10.5); those remain the maker's claims.
+- `test_archmap` now takes about 4.6 s (`Ran 13 tests in 4.563s`). I did not re-measure shard 4's total.
+
+### BLOCKING (re-check)
+
+**None.**
+- **Every finding of mine is cured,** each driven by the plant or sabotage that showed it: A1, A2, A3, A4, A5 for every shape planted, A6a, A6b, A7, A8 and A9.
+- **The cure's new teeth all bite:** 23 of 23 ledger sabotages and 17 of 17 generator sabotages are RED.
+- **Both modules are green** and the map is byte-equal on three Pythons: 50 routes, 0 shapes.
+- **The ledger's states match the module.** The counts equal the module's output, the ledger matches `main` except for eight evidence cells, and every GREEN (row, module) pair has a clean full-name green line: 58 of 58.
+- **The unit is still swept and safe:** swept by shards 4 and 2, no walled read, no socket, no side-effecting import.
+- **The residuals below are all planted shapes.** None is present in the tree today, and each needs an edit a door reads in the diff.
+
+### Advisory (re-check)
+
+- **A10. A supersession said in words can still move a Phase-1 gap to a later phase, or to the founder's queue, with two edits.**
+  - Rule 19 refuses a RED or superseded target, but it accepts a target in `SCOPE-PHASE-n` or `WAITS-FOUNDER`.
+  - Planted, with the target's capability given `(supersedes G-A9-a)` and G-A9-a set to `SUPERSEDED→<target>`, each gives **`PASSES []`**:
+    - G-A9-a → `SUPERSEDED→SC-P2.sso` (SCOPE-PHASE-2);
+    - G-A9-a → `SUPERSEDED→G-A6-c` (WAITS-FOUNDER);
+    - G-A9-a → `SUPERSEDED→L-S3` (AMBER), by design.
+  - The first two reach a state that rule 17 or `WAITS_FOUNDER` would refuse to G-A9-a directly.
+  - Cure: refuse a target whose state the superseded row could not hold itself, which applies rule 17 and `WAITS_FOUNDER` through the supersession.
+- **A11. A gap row can leave the queue by changing its id.** Rule 18 binds the class to the id, but nothing pins the set of ids.
+  - Each of these plants gives **`PASSES []`**:
+    - G-A9-a renamed `SC-P2.asof`, class `scope`, SCOPE-PHASE-2;
+    - G-A9-a renamed `I-99`, class `integration`, `[absent]` prefixed, SCOPE-PHASE-2.
+  - The header says "The map's 67 gaps are rows `G-<gap id>`" (`CAPABILITY_LEDGER.md:51`), and 67 `G-` rows exist today. Rule 10 pins only the ratified `AC-n` ids.
+  - Cure: pin the 67 `G-` ids as a set that only shrinks by a landing, as `WAITS_FOUNDER` is pinned. Or refuse a `G-` id count below the pinned one.
+- **A12. Three rebinding shapes still print the first prefix, unlisted, and the header does not name them.**
+  - The three shapes, each printing `| GET | \`/a/x\` |` with nothing listed:
+    - `from .other import *` after the construction;
+    - `globals()['router'] = …`;
+    - `setattr(sys.modules[__name__], 'router', …)`.
+  - The header and the register entry say a name "re-bound … by … an import" is listed, and a star import is an import. Its NOT SEEN list names a `getattr`, a prefix given by `setattr` and a `match` capture, but not these.
+  - Not in product code (the tree scan returned `[]` before this round, and this round changed no product module).
+  - Cure: treat `ImportFrom` with `*` as re-binding every router name of the module, and name `globals()` or `setattr` re-binding NOT SEEN. A comprehension variable named like a router is now listed, which is a harmless over-listing.
+- **A13. A same-module router included into the app with `prefix=` still prints its routes without that prefix; only the include line is listed.**
+  - Planted as `router = APIRouter(prefix='/a')`, `@router.get('/x')`, `app.include_router(router, prefix='/v1')`: printed `| GET | \`/a/x\` |`, listed only `an \`include_router\` with a \`prefix=\``.
+  - This is the case the cure closed for a `.prefix` set through an alias (`blind_all`): the line is listed and the path is stale. It predates this unit.
+  - The cross-module form falls under neither list. The NOT SEEN list names only a router "another module includes into a router", not one included into an app with `prefix=`.
+  - Cure: blind the included router when the include carries `prefix=`, and add "into an app with `prefix=`" to the header's cross-module NOT SEEN.
+- **A14. The tightened openssl rule no longer sees a common idiom that `d1deb55e` saw.**
+  - `SSL = os.environ.get('OPENSSL_BIN', 'openssl')` with `[SSL, 'ts', '-query']` printed `openssl ts -query` under `d1deb55e`'s generator and prints `—` under `3df0d69f`'s. I loaded both generators on one planted tree.
+  - It follows from the stated rule ("every string literal is `\"openssl\"` or a path ending `/openssl`"). But §7's NOT SEEN sentence does not name it, and door 4531's A1 was exactly this silent under-report class.
+  - `proof/tsa.py`'s binding holds only `"/opt/homebrew/bin/openssl"` and `"openssl"`, so today's row is unchanged.
+  - Separately, a list literal headed by `"openssl"` anywhere counts as a run: `SSL = ['openssl']` prints a bare `openssl` beside `openssl ts -query`.
+  - Cure: name "a binding that holds any other string" in §7's NOT SEEN sentence. Or accept a call whose last positional default is the literal.
+- **A15. Rule 13 still takes a bare `Ran N tests` as green, so a line that reports a failure in other words passes. No GREEN row needs the bare marker.**
+  - Planted evidence lines, each **`PASSES []`** for a `test_console_holds` witness:
+    - `test_console_holds rc=1 Ran 27 tests`;
+    - `test_console_holds Ran 27 tests: 3 failures`;
+    - `test_console_holds Ran 27 tests (exit 1)`;
+    - `test_console_holds Ran 27 tests, failed`.
+  - `NOT_GREEN` is case-sensitive and has no `rc=[1-9]` or `exit [1-9]`.
+  - Of the 58 GREEN (row, module) pairs, **0** rest on `Ran N tests` alone: every one has `OK`, `rc=0` or `all OK` in the module's segment on a clean line.
+  - Cure, free: drop the bare `Ran \d+ tests?` from `GREEN_RUN`. Or add `(?i)fail`, `rc=[1-9]` and `exit [1-9]` to `NOT_GREEN`.
+
+SAFE
