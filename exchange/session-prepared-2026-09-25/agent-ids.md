@@ -150,3 +150,5 @@
 - 4532 · a2e6e18142347aa4d · Bypass door 4532: M-3 archmap
 - 4533 · ad1b83de250ad5440 · Door 4533: review M-2 capability ledger
 - 4534 · a9af6850f8a9fc041 · Maker 4534: M-2b + M-3b instrument follow-ups
+- 4544 · a91a485c0b81a452b · Maker 4544: M-4 journey rehearsal 1 (member reports)
+- 4548 · a679f269c2d7ab56d · Maker 4548: M-4 journey rehearsal 5 (verifier establishes)
