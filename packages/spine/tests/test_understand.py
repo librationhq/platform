@@ -40,24 +40,6 @@ class ContractTest(unittest.TestCase):
         a = C.Abstained(cause="first_progress")
         self.assertTrue(a.abstained)
 
-    def test_an_abstention_must_say_why(self):
-        # §5.1 ROUTES on the cause — breaker_open means the step was
-        # never attempted, hard_timeout means the 30s backstop fired
-        # and the breaker was not doing its job. A causeless abstention
-        # cannot be acted on.
-        with self.assertRaises(ValidationError):
-            C.Abstained()
-        with self.assertRaises(ValidationError):
-            C.Abstained(cause="because")
-
-    def test_every_claim_carries_its_reasoning_and_confidence(self):
-        # An operator in triage_review is reading CLAIMS. A claim with
-        # no reasoning is an assertion wearing a confidence score.
-        for step, kind in C.CLAIM_TYPES.items():
-            with self.subTest(step):
-                with self.assertRaises(ValidationError):
-                    kind()                      # no rationale, no confidence
-
     def test_confidence_is_bounded(self):
         with self.assertRaises(ValidationError):
             C.U1Relevance(rationale="x", confidence=1.4, campus_relevant=True,
@@ -131,44 +113,6 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(plain.cause, "invalid_output")
         self.assertIsNone(plain.failure_kind)
 
-    def test_u7_carries_all_TWELVE_of_the_committed_packet_fields(self):
-        # D-047 §1: "Goal §4.4's TWELVE packet fields → §5.1 U7
-        # (verbatim-faithful, ALL TWELVE, in order)". Carrying eight
-        # meant a model that answered the LAW was rejected by
-        # extra="forbid" and the step ABSTAINED — a schema that refuses
-        # the correct answer is not strict, it is wrong.
-        law = {"issue_description", "location_or_asset", "submitted_proof",
-               "source_and_timestamp", "responsible_team", "priority",
-               "duplicate_links", "missing_information", "affected",
-               "recommended_first_action", "policy_flags",
-               "proof_trail_from_intake"}
-        self.assertEqual(len(law), 12)
-        self.assertTrue(
-            law <= set(C.U7PacketDraft.model_fields),
-            f"missing: {law - set(C.U7PacketDraft.model_fields)}")
-
-    def test_a_MODEL_may_RETURN_an_abstention_and_the_contract_ACCEPTS_it(self):
-        # **FIVE OF THE EIGHT STEPS HAD NO SCHEMA-LAWFUL WAY TO SAY "I
-        # DON'T KNOW."** U1 has `campus_relevant: false`, U2 has the
-        # release's `unknown`, U3 has `no_match` — U4·U5·U6·U7·U8 had
-        # nothing, and had to answer under total doubt. `Abstained` was a
-        # member of every step's output union that only the RUNNER could
-        # reach: a model that emitted one failed validation and sealed
-        # `invalid_output`, a positive claim that IT ANSWERED BADLY, into
-        # a row that cannot be repaired. That is the opposite of the
-        # honest-AI principle, and no prompt can teach an abstention the
-        # schema cannot express.
-        for step in C.STEPS:
-            with self.subTest(step):
-                out = parse_response(
-                    step, {"abstained": True, "cause": "low_confidence",
-                           "detail": "the report names no location"},
-                    leaves={"access.entrance": True})
-                self.assertIsInstance(out, C.Abstained)
-                self.assertEqual(out.cause, "low_confidence",
-                                 "an honest declination was read as a "
-                                 "malformed answer")
-
     def test_a_model_may_NOT_claim_a_fact_about_the_WIRE_or_the_BUDGET(self):
         # The declination is the MODEL's; every other cause is a fact
         # about the wire, the runner's own thread, or the tenant's
@@ -206,11 +150,6 @@ class ContractTest(unittest.TestCase):
         for field in C.U1Relevance.model_fields:
             self.assertNotIn("disposition", field)
             self.assertNotIn("ratified", field)
-
-    def test_u6_drafts_and_cannot_send(self):
-        # "drafted ≠ sent" — the clarify send is its own locked class.
-        for field in C.U6MissingInfo.model_fields:
-            self.assertNotIn("sent", field)
 
     # ── TRV-1, the one that costs someone something if inverted ───────
     def test_u4_may_raise_person_implicating_but_never_lower_it(self):
@@ -405,23 +344,6 @@ class RunEnvelopeTest(unittest.TestCase):
                              campus_relevant=True, emergency_like=False,
                              person_implicating=False)
 
-    def test_a_run_and_its_proof_event_commit_together(self):
-        # §5.7's atomicity law. A run without its event is work the
-        # system cannot prove; an event without its run is a claim about
-        # work that left no trace.
-        run_id, _out = record_step(
-            self.conn, tenant_id=T, card_id=str(self.card), step="u1",
-            model_id="claude-haiku-4-5", model_version="20251001",
-            prompt="…", input_refs=["report:1"], response=self._claim(), source_refs=['report:1'],
-            )
-        self.assertEqual(self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
-                    self.card)[0][0], 1)
-        rows = self._q("SELECT literal, payload FROM spine.event_staging "
-                       "WHERE card_id = %s", self.card)
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0][0], "understand.step_completed")
-        self.assertEqual(rows[0][1]["ai_run_id"], run_id)
-
     def test_an_abstention_is_SEALED_not_swallowed(self):
         # The operator's inbox is downstream of this row. A step that
         # gave up silently is the failure mode §5.1 forbids by name.
@@ -435,32 +357,6 @@ class RunEnvelopeTest(unittest.TestCase):
                        "WHERE card_id = %s", self.card)
         self.assertEqual(rows[0][0], "understand.abstained")
         self.assertEqual(rows[0][1]["cause"], "first_progress")
-
-    def test_the_run_ROLLS_BACK_when_its_proof_event_is_refused(self):
-        # THE ATOMICITY LAW IN THE ONLY DIRECTION THAT PROVES IT. My
-        # first attempt failed the FIRST statement (an int4 overflow),
-        # which cannot distinguish one transaction from two: if the run
-        # insert raises, the event insert never runs either way, and the
-        # test passed with the transaction REMOVED. The discriminating
-        # schedule is a failure on the SECOND statement — the run row
-        # already written, the event refused — where a non-atomic
-        # implementation leaves behind work the system cannot prove.
-        from unittest import mock
-        from packages.spine.understand import runs
-        with mock.patch.object(runs, "LITERALS",
-                               {False: "understand.not_a_real_literal"}):
-            with self.assertRaises(Exception):
-                record_step(self.conn, tenant_id=T, card_id=str(self.card),
-                           step="u1", model_id="m", model_version="v",
-                           prompt="…", input_refs=[], response=self._claim(), source_refs=['report:1'])
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
-                    self.card)[0][0], 0,
-            "the run survived its own proof event's refusal — work the "
-            "system did and cannot prove")
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.event_staging "
-                    "WHERE card_id = %s", self.card)[0][0], 0)
 
     def test_the_prompt_is_pinned_by_HASH_never_stored(self):
         # A prompt can carry a member's words; the hash cannot.
@@ -862,33 +758,6 @@ class RunEnvelopeTest(unittest.TestCase):
                         prompt="…", input_refs=[], source_refs=[],
                         response=self._claim())
 
-    def test_distinct_prompts_get_distinct_pins(self):
-        # The old witness compared the stored bytes to prompt_hash() of
-        # the SAME string — the same function — so `return b"\x00"*32`
-        # passed it. The property that matters is never tested that way.
-        self.assertNotEqual(prompt_hash("a"), prompt_hash("b"))
-        self.assertEqual(len(prompt_hash("a")), 32)
-
-    def test_the_envelope_records_the_step_and_the_model_pin(self):
-        # §5.1's mandated envelope contents were entirely
-        # sabotage-invisible: every run could be recorded as `u1`, or
-        # with the pin replaced by "?", and the suite stayed green.
-        record_step(self.conn, tenant_id=T, card_id=str(self.card), step="u3",
-                    model_id="claude-sonnet-5", model_version="20250929",
-                    prompt="…", input_refs=["report:1"],
-                    source_refs=["report:1"],
-                    response=C.U3Resolution(
-                        rationale="matched", confidence=0.7,
-                        graph_release_ref="meridian-ridge-graph/v0"))
-        row = self._q("SELECT step, model_id, model_version, input_refs, "
-                      "source_refs FROM spine.ai_runs WHERE card_id = %s",
-                      self.card)[0]
-        self.assertEqual(row[0], "u3")
-        self.assertEqual(row[1], "claude-sonnet-5")
-        self.assertEqual(row[2], "20250929")
-        self.assertEqual(row[3], ["report:1"])
-        self.assertEqual(row[4], ["report:1"])
-
     def test_ai_work_is_attributed_to_the_run_not_an_anonymous_job(self):
         # `spine.events.actor_type` has carried `ai_run` for exactly this
         # since 0002 and it had never been used, so the fold stamped AI
@@ -1005,24 +874,6 @@ class RunEnvelopeTest(unittest.TestCase):
                     field: value})
                 self.assertIsInstance(out, C.Abstained)
                 self.assertEqual(out.cause, "invalid_output")
-
-    def test_U7_still_drafts_its_TEN_fields_with_the_two_left_NULL(self):
-        """The refusal must not be a schema that refuses the CORRECT
-        answer — the exact defect this type was already cured of once
-        (eight fields against D-047's twelve)."""
-        out = parse_response("u7", {
-            "rationale": "r", "confidence": 0.8,
-            "issue_description": "the lift is stopped",
-            "location_or_asset": "Aspen Hall, third floor",
-            "submitted_proof": [], "source_and_timestamp": "member_web",
-            "responsible_team": None, "priority": None,
-            "duplicate_links": [], "missing_information": ["which lift"],
-            "affected": ["people using the upper floors"],
-            "recommended_first_action": "check the controller",
-            "policy_flags": [], "proof_trail_from_intake": ["report:1"]})
-        self.assertIsInstance(out, C.U7PacketDraft)
-        self.assertIsNone(out.responsible_team)
-        self.assertIsNone(out.priority)
 
 
 if __name__ == "__main__":

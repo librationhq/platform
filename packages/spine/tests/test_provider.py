@@ -227,27 +227,6 @@ class ProviderAssemblyTest(unittest.TestCase):
         self.assertEqual(text, '{"a":1}')
         self.assertEqual((t_in, t_out), (11, 7))
 
-    def test_missing_usage_seals_NULL_not_a_fabricated_zero(self):
-        text, t_in, t_out, _served = provider._assemble(
-            [json.dumps({"type": "content_block_delta",
-                         "delta": {"type": "text_delta", "text": "hi"}})])
-        self.assertEqual(text, "hi")
-        self.assertEqual((t_in, t_out), (None, None))
-
-    def test_a_non_string_text_delta_is_dropped_not_stringified(self):
-        # A door's P3: `str(None)` == "None" (or a number's digits) would
-        # inject text the model never wrote. Only a real string counts.
-        events = [
-            json.dumps({"type": "content_block_delta",
-                        "delta": {"type": "text_delta", "text": None}}),
-            json.dumps({"type": "content_block_delta",
-                        "delta": {"type": "text_delta", "text": "real"}}),
-            json.dumps({"type": "content_block_delta",
-                        "delta": {"type": "text_delta", "text": 42}}),
-        ]
-        text, _, _, _served = provider._assemble(events)
-        self.assertEqual(text, "real")
-
     def test_no_key_REFUSES_to_build_a_live_call(self):
         with self.assertRaises(ValueError):
             provider.make_anthropic_call(

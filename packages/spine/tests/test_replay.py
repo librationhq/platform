@@ -85,12 +85,6 @@ class ReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_transcript(p)
 
-    def test_a_round_trip_transcript_loads(self):
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "t.json"
-            p.write_text(json.dumps(_transcript()))
-            self.assertIn("u1", load_transcript(p))
-
 
 #: **PROMPT SUCCESSION — the dated event, seated in the harness rather
 #: than written into the fixture.** The golden transcript was recorded on

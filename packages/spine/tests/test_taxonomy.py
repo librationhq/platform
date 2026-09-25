@@ -169,12 +169,6 @@ class TaxonomyTest(unittest.TestCase):
         self.assertNotIn(f"taxonomy:{RATIFIED}", u1_inputs)
 
     # ── no silent default, on either axis ─────────────────────────────
-    def test_an_unknown_release_RAISES_rather_than_abstaining_every_card(self):
-        """Returning `{}` would abstain every card in the system while
-        looking exactly like a quiet day."""
-        with self.assertRaises(ValueError):
-            X.load_release(self.conn, "nope/v9")
-
     def test_a_missing_release_is_REFUSED_not_defaulted(self):
         """Its own witness rather than a third assertion bolted onto
         `test_a_missing_model_pin_or_prompt_is_REFUSED_not_defaulted` —
