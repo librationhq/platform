@@ -712,9 +712,12 @@ class NoticePage(unittest.TestCase):
         #   test_cascade.Cascade.test_an_URGENT_notice_is_NEVER_blocked_by_the_missing_timezone
         #   test_cascade_wire.CascadeWire.test_URGENT_with_NO_campus_clock_still_SENDS
         #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
-        # ponytail: `urgent` only — the `critical` sub-case and the accept
-        # moment's stamp met no σ and are not carried; a σ that breaks one
-        # alone, E* green, brings its witness back.
+        # ponytail: `urgent` only here — the `critical` sub-case and the
+        # accept moment's stamp are carried by the two restored (door 4565's
+        # B2 and B3, σ D4565-B and σ D4565-F)
+        #   test_cascade.Cascade.test_URGENT_goes_PARALLEL_and_ignores_the_window
+        #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
+        # — both listed above, restored, not replaced.
         notice, _, _ = self._sent_notice("mail", email=True)
         token, delivery_id = self._leg(notice, "email")
         with self.conn.cursor() as cur:
