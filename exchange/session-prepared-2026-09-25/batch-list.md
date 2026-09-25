@@ -42,4 +42,4 @@
 - firm (no other group named)
 
 ## G2b (4542), read 19:15 IST
-- DELETE-E 4, FOLD 10 (§5 names each), nothing-caught 1 (A_REPEATED_SEED_IS_ONE_SEED); the two two-layer refusals KEEP by the hand
+- DELETE-E 4, FOLD 10 (§5 names each), nothing-caught 1 (A_REPEATED_SEED_IS_ONE_SEED); the two two-layer refusals (UNRATIFIED_ONTOLOGY_REFUSES, EMPTY_RULE_SET_REFUSES_INSTEAD) HELD OUT pending his ruling: a pair-witness of a two-layer guard — DELETE by ruling 110's letter or KEEP as a witness beyond one hunk's reach (digest question)
