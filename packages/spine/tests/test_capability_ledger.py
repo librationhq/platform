@@ -103,30 +103,28 @@
 #      (U+00A0), an em space (U+2003), a form feed (U+000C) — before such a
 #      row: CommonMark's blank holds only spaces and tabs, and its lines end
 #      only at `\n`, `\r\n` or `\r` — refuse by name;
-#  24. (door 4536's B2, B3, B4) a table a reader sees outside the one table:
-#      bar-less (R11b), its delimiter spaced with U+000B or U+000C (B3),
-#      behind a fence line hidden in an HTML block (H5), in a blockquote
-#      (H11), or raw HTML (H13) — refuse by name, as a whitelist, not by
-#      shape. A table needs a delimiter row, not a bar (door 4536's B5: a
-#      single-column table has none). Outside the one table and the one ```
-#      block under `## Counts`, no line holds a `|` (not in inline code, an
-#      HTML comment or an escaped `\|` either), opens a fence, or is a dash
-#      run with a colon (`:---`, `---:`, `:-:`; a plain `---` stays lawful);
-#      outside the counts block no line holds `$$` or `\begin{` (A29); and
-#      no line anywhere, the table's cells and the counts block included,
-#      holds `<table`, `<tr`, `<td` or `<th` (door 4535's A23). Each check
-#      but the tag's reads the line with its blockquote markers removed, so
-#      a quoted table, fence or math is refused as a bare one (door 4536's
-#      B6). CEILING (door 4536's A31): the counts see every row of the one
-#      table; what a reader could still be shown is content GitHub does not
+#  24. (doors 4536 B2-B7, A24, A29-A32; 4535 A23, A26) a table a reader sees
+#      outside the one table — bar-less, single-column (a table needs a
+#      delimiter row, not a bar), inside a blockquote, list item or footnote
+#      at any indentation, behind a fence line hidden in an HTML block, or raw
+#      HTML — refused as a whitelist, not by shape. WHAT IS MEASURED: after
+#      every container prefix is stripped (indentation of any depth, `>`,
+#      bullet and ordered-list markers, footnote labels, in any order), any
+#      line outside the one table and the ``` block under `## Counts` that
+#      holds `|` (in inline code, an HTML comment or as `\|` too), a
+#      colon-bearing dash run (`:---`, `---:`, `:-:`; a plain `---` is a
+#      thematic break and lawful) or a fence marker (``` or ~~~), and any
+#      line outside the counts block that holds `$$` or `\begin{`, is refused
+#      by name; any line anywhere, the table's cells and the counts block
+#      included, that holds `<table`, `<tr`, `<td` or `<th` is refused by name.
+#      CEILING: what a reader could still be shown is content GitHub does not
 #      draw as a table — prose or a heading, a list item, a footnote, an
-#      image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/
-#      `<caption>` (no cells) — and a grid that is not a table, drawn by the
-#      math renderer; every GitHub table outside the one table is refused; a
-#      door reads every landing's diff of the ledger and its ids file, and
-#      that reading is the ledger's last guard.
-#      And (door 4536's A24) a CRLF checkout reads as the same ledger, never
-#      as a missing `## Counts` block.
+#      image, a `<div>`, `<pre>`, `<dl>` or a lone `<caption>` — and a
+#      non-table grid drawn by the math renderer (`\begin {array}` with a
+#      space, `\matrix`; door 4535's A26); a door reads every landing's diff
+#      of the ledger and its ids file, and that reading is the ledger's last
+#      guard. And (door 4536's A24) a CRLF checkout reads as the same ledger,
+#      never as a missing `## Counts` block.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -290,9 +288,13 @@ TABLE_TAG = re.compile(r"<(table|tr|td|th)\b", re.I)
 #: A single-column table's delimiter row: a dash run with a colon, no bar
 #: (door 4536's B5); a plain `---` is a thematic break and stays lawful.
 COLON_DELIMITER = re.compile(r"^[ \t\x0b\x0c]*:?-+:?[ \t\x0b\x0c]*$")
-#: A run of blockquote markers (door 4536's B6): stripped before every
-#: whitelist check, so a quoted table, fence or math is refused as a bare one.
-BLOCKQUOTE = re.compile(r"^(?:[ \t]{0,3}>[ \t]?)+")
+#: Any run of container prefixes, in any order and at any depth (door 4536's
+#: B6, B7, A32): spaces and tabs, `>` markers, bullets (`-`, `*`, `+` and a
+#: space), ordered markers (digits, `.` or `)`, a space) and footnote labels
+#: (`[^…]:`). Stripped before every whitelist check, so a table, fence or math
+#: in any container is refused as a bare one; an indented code block holding a
+#: fence line is refused too (fail-closed).
+CONTAINER = re.compile(r"^(?:[ \t]+|>|[-*+][ \t]|\d+[.)][ \t]|\[\^[^\]]*\]:)+")
 GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
 #: A line that says any of these is not a green run, whatever else it says.
 NOT_GREEN = re.compile(r"FAIL|ERROR|errors=|skipped=|Ran 0 tests|\b[Nn]ot OK\b")
@@ -377,7 +379,7 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
                             "reader sees a table the counts omit; refused")
         if i in counts:
             continue
-        line = BLOCKQUOTE.sub("", line)  # door 4536's B6
+        line = CONTAINER.sub("", line)  # door 4536's B6, B7, A32
         if "$$" in line or "\\begin{" in line:  # door 4536's A29
             refusals.append(f"table: line {i + 1} holds display math (`$$`) or "
                             "a `\\begin{` environment — a renderer may draw a "
@@ -1091,6 +1093,22 @@ LIES = [
      "a single-column table's delimiter row"),
     ("Y11 a fence line in a blockquote (B6)", _render(_ROWS)
      + "\n> ```\n> G-LS-9 RED\n> ```\n", "other than the counts block"),
+    # ── door 4536's B7 and A32: containers indented four or more ──
+    ("Z1 a quoted single-column table in a four-space list item (B7)",
+     _render(_ROWS) + "\n10. > G-LS-9 · loop · a step · RED\n    > :---\n"
+     "    > G-LS-10 · loop · RED\n", "a single-column table's delimiter row"),
+    ("Z3 a quoted single-column table in a footnote (B7)", _render(_ROWS)
+     + "\n[^1]: a note\n\n    > G-LS-9 · loop · a step · RED\n    > :---\n"
+     "    > G-LS-10 · loop · RED\n", "a single-column table's delimiter row"),
+    ("Z12 a quoted fence in a four-space container (A32)", _render(_ROWS)
+     + "\n10. > ```\n    > G-LS-9 RED\n    > ```\n",
+     "other than the counts block"),
+    ("Z13 a fence on an ordered marker's own line (A32)", _render(_ROWS)
+     + "\nnote\n\n10. ```\n", "other than the counts block"),
+    ("Z14 a fence on a bullet's own line (A32)", _render(_ROWS)
+     + "\nnote\n\n- ```\n", "other than the counts block"),
+    ("Z15 a fence on a footnote label's own line (A32)", _render(_ROWS)
+     + "\nnote\n\n[^1]: ```\n", "other than the counts block"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
