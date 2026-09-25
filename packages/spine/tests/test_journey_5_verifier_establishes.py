@@ -18,7 +18,7 @@ process (TESTING_DOCTRINE.md §2's model).
 |---|---|---|
 | ① privacy (J-all.privacy) | the export and the ledger are the operator's to read | a cookieless GET of either is the guard's flat 401, naming neither the card nor the harmed resident; a seat asking for a card id not on this campus gets the export's flat 404, the id not echoed |
 | ② the verdict (J-5) | the route's bytes, as a file, are GREEN in the CLI's own process, CA and head pinned (the living loop's `_skeptic`) | ④ |
-| ③ what happened (J-5, U11i) | this card's story in order; the return is the chain's last word, the machine's, naming the one correction and a checkpoint the bundle carries; the correction and the reopen are the named human's; BOTH approvals on the card — the notice's and the apology's — name that human, never the machine and never another seat, and the apology's approver is the correction's own actor (C1b) | a forged approval the product sealed faithfully is GREEN in the CLI, so ③ is the reader that refuses it |
+| ③ what happened (J-5, U11i) | this card's story in order; the return is the chain's last word, the machine's, naming the one correction and a checkpoint the bundle carries; the correction and the reopen are the named human's; the card carries EXACTLY two approvals, one per notice (the notice's and the apology's), each naming that human — never the machine, never another seat, never an extra one in any seal order — and the apology's approver is the correction's own actor (C1b) | a forged approval the product sealed faithfully is GREEN in the CLI, so ③ is the reader that refuses it |
 | ④a a flipped byte | — | one byte of the correction id the return names: RED [canonical] at the return's seq |
 | ④b a rewritten tail event | — | the return rewritten to name no correction, re-hashed, its leaf rewritten: RED [truncation] with the head pinned, RED [merkle] without it |
 | ④c a planted imprint | — | on the composed (ESS) path Sectigo's tokens take, a genuine token over ANOTHER digest with this card's digest planted in its reply's unsigned status: RED [timestamp], naming the checkpoint; the honest bundle passes by that same path first |
@@ -72,6 +72,9 @@ to the tree, the module run, the file restored:**
     `system_job`) → ③ RED, the CLI still GREEN (door 4549's d1);
   * the apology's approver bound to another seat (`confession.py`'s
     `approver_ref="ops-lead"`) → ③ RED, the CLI still GREEN (its d2);
+  * a second approval by another seat on the same notice, sealed BEFORE
+    the real one, and again AFTER it (`compose.py`) → ③ RED both ways,
+    the CLI still GREEN (its e1, e2);
   * the CLI's CANONICAL layer skipped → ④a RED (the flipped byte is GREEN);
   * the CLI's HEAD check skipped → ④b RED (`[merkle]`, not `[truncation]`);
   * the CLI's composed-path imprint EQUALITY skipped → ④c RED (GREEN over
@@ -249,14 +252,17 @@ class VerifierEstablishes(unittest.TestCase):
         [named] = [(e["actor_type"], e["actor_ref"]) for e in this_card
                    if e["event_id"] == correction]
         self.assertEqual(named, ("human", loop.SEAT))
-        approvals = {e["payload"]["notice_id"]:
-                     (e["actor_type"], e["actor_ref"])
-                     for e in this_card if e["literal"] == "notice.approved"}
+        # a list, never a dict: every approval in the bundle is counted,
+        # so an extra one by any seat, in any seal order, is seen
+        approvals = sorted((e["payload"]["notice_id"], e["actor_type"],
+                            e["actor_ref"]) for e in this_card
+                           if e["literal"] == "notice.approved")
         self.assertEqual(
-            approvals, {notice: ("human", loop.SEAT), confession: named},
-            "an approval on this card names someone other than the human "
-            "who made it — the machine, or another seat than the one that "
-            "named the harm")
+            approvals, sorted([(notice, "human", loop.SEAT),
+                               (confession, *named)]),
+            "the approvals on this card are not exactly one per notice by "
+            "the human who made it — the machine, another seat, or one "
+            "approval too many or too few")
         self._sign_in()
         bundle = self.client.get(f"/api/console/cards/{card}/export").json()
         self.assertEqual(sorted(bundle["events"], key=lambda e: e["seq"]),
