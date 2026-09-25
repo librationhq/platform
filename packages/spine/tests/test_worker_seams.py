@@ -33,6 +33,9 @@ cure every organ caught the dead connection, so `run_forever`'s `WORLD`
 reconnect never fired and the mark stood still for good. Beside it, the
 half that must not move: an operational error on a LIVE connection (a
 statement timeout) stays one organ's error, and the beat goes on.
+And a SIGTERM while its server is STOPPED (door 4564 A1) is honoured in
+the backoff, not once the database answers: the process exits 0 within a
+third of `BACKOFF_SECONDS` and says why.
 """
 import base64
 import contextlib
@@ -516,7 +519,12 @@ class StandingWorkerReconnects(unittest.TestCase):
         `OperationalError`, so each in `WORLD`) ends the beat instead of
         staying one organ's error;
     F4  the cure raises what `WORLD` does not hold, so the process ends
-        instead of reconnecting.
+        instead of reconnecting;
+    F5  a stop during the reconnect backoff waits for the database (door
+        4564 A1): the backoff sleeps `BACKOFF_SECONDS` and loops to
+        `_connect` without asking whether a stop was requested, so a
+        SIGTERM while the server is down is honoured only once it
+        answers, and a supervisor's stop timeout SIGKILLs the worker.
     """
 
     @classmethod
@@ -605,6 +613,62 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertGreaterEqual(
             said.count("the world failed (OperationalError) — reconnecting"),
             2, said[-3000:])
+
+    def test_a_STOP_during_the_BACKOFF_EXITS_0_with_the_server_DOWN(self):
+        def start():  # whatever happens below, the class's server is back
+            subprocess.run(["docker", "start", db_util.CONTAINER],
+                           capture_output=True, timeout=120)
+            self._mark()  # and answering, for the tests after this one
+        self.addCleanup(start)  # registered first, so it runs after reap
+        err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
+        self.addCleanup(err.close)
+
+        def said():  # pread: a seek would move the offset the child shares
+            fd = err.fileno()
+            return os.pread(fd, os.fstat(fd).st_size, 0).decode(
+                errors="replace")
+        standing = subprocess.Popen(
+            [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
+            cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
+            env={"PATH": os.environ["PATH"],
+                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_TENANT_ID": db_util.TENANT})
+
+        def reap():
+            if standing.poll() is None:
+                standing.kill()
+                standing.wait()
+        self.addCleanup(reap)
+        first = self._moved(None, 60)
+        self.assertIsNotNone(first, "the standing worker never beat")
+        self.assertIsNotNone(self._moved(first, 30),
+                             "the standing worker never beat twice")
+
+        # F5. Its server STOPPED (its own container, as F2 restarts it), and
+        # the SIGTERM sent only once the worker has noticed, so it lands in
+        # the backoff and not in a beat.
+        stopped = subprocess.run(["docker", "stop", db_util.CONTAINER],
+                                 capture_output=True, text=True, timeout=120)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        deadline = time.monotonic() + 30
+        while "reconnecting in" not in said():
+            self.assertLess(time.monotonic(), deadline,
+                            f"the worker never noticed: {said()[-2000:]}")
+            time.sleep(0.2)
+        bound = worker.BACKOFF_SECONDS / 3  # well under one backoff
+        standing.send_signal(signal.SIGTERM)
+        asked = time.monotonic()
+        try:
+            code = standing.wait(timeout=bound)
+        except subprocess.TimeoutExpired:
+            code = None
+        self.assertEqual(
+            code, 0,
+            f"SIGTERM in the backoff with the server down: exit {code} "
+            f"(None: still alive) {time.monotonic() - asked:.1f} s later"
+            f"\n{said()[-2000:]}")
+        self.assertIn("stop requested during the reconnect backoff — "
+                      "exiting", said())
 
     def test_an_ERROR_on_a_LIVE_connection_stays_ONE_ORGANS(self):
         conn = worker._connect(db_util.DSN, db_util.TENANT)  # the worker's
