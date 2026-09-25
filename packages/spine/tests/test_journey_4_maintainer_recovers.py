@@ -41,8 +41,7 @@ fake provider (③: dead, then live and refused), both wires are fakes
 (ruling 71), the authority is the local test TSA, and every route is
 crossed through `TestClient` in this process.
 
-**LEGS NOT WALKED — the tree cannot walk them, so they are named, never
-stubbed:**
+**LEGS THIS REHEARSAL DOES NOT WALK — some are walked elsewhere, named per bullet:**
 
   * **a database restart under a standing worker** (J-4's "restarts are
     handled", G-J4-d): not walked HERE, since this rehearsal's outage leg
