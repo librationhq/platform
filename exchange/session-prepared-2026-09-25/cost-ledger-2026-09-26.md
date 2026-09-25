@@ -37,3 +37,5 @@
 | 4589 | door (ordinary): the OpenSSL hedge lift (491ae2d9) — dispatched 05:22 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4590 | door (bypass): the OpenSSL hedge lift (491ae2d9) — does the instrument accept a lie it refused before — dispatched 05:22 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4591 | maker: the front share's twelve unprobed rows and S19 measured (E* per row; keep/delete by the recorded rule) on a branch from 199c7e03 — dispatched 05:22 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4592 | maker: a stop during the sleep between beats is honoured (door 4588 A1) — one helper at both sleeps, a real-process witness, on a branch from #264's tip c8a14e00 — dispatched 05:31 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4593 | maker: the stale sentences' siblings say what the bytes do (door 4587 A6, A10) and the RLS probe's two points (door 4584 A5, A6) — dispatched 05:33 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
