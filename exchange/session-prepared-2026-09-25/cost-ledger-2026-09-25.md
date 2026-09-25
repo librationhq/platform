@@ -29,4 +29,5 @@
 | 4521 (re-emission) | investigator: G8's report re-emitted from context after the reboot (647 lines, disclosed) | Opus 5.5 xhigh | 33,821 (620,307 cumulative) | 11 | 10.1 min | report re-emitted |
 | 4524 (re-emission) | investigator: G7's report re-emitted from context after the reboot (4,841 lines, disclosed; the first had 6,338) | Opus 5.5 xhigh | 81,928 (632,894 cumulative) | 22 | 11.3 min | report re-emitted |
 | 4519 (re-emission) | investigator: G4b's report re-emitted from context after the reboot (1353 lines, disclosed; the first had 1,577) | Opus 5.5 xhigh | 67,427 (790,323 cumulative) | 16 | 11.6 min | report re-emitted |
-| 4507 (re-emission) | investigator: the testing inventory re-emitted from context after the reboot (916 lines, disclosed) | Opus 5.5 xhigh | (from the notification when read) | — | — | report re-emitted |
+| 4507 (re-emission) | investigator: the testing inventory re-emitted from context after the reboot (916 lines, disclosed) | Opus 5.5 xhigh | 63,326 (587,475 cumulative) | 33 | 14.0 min | report re-emitted |
+| 4537 | records door: the seventh records landing of 2026-09-25 (branch claude/land-records-7-2026-09-25, base d68cc7ad) | Opus 5.5 xhigh | running | — | — | dispatched at the cut |
