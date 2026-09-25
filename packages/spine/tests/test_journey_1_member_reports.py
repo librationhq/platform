@@ -27,6 +27,7 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | ③ distress, Spanish | `POST /webhooks/sms/inbound` | the MEMBER |
 | ④ interrupted | `POST /api/reports`, again | the MEMBER |
 | — | **BEAT 1** understands, routes, drafts | the WORKER |
+| — | every session-less GET in the served table, with her ids | ANYONE |
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
 | ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
 | ⑦ appeals | reads, and one refused TRUNCATE | — |
@@ -38,16 +39,21 @@ with a fixed sentence that echoes nothing; ② a receipt by SMS carrying the
 standing 911 line — and the same text to a stranger's number, so the reply
 is no directory; a malformed message refused flat; ③ the tripwire in Spanish
 leads the reply with 911 and puts the card first on the desk's queue; ④ a
-second report is a second card and the first is untouched — and there is no
-door back, for her or for anyone holding the id; after BEAT 1 the open queue
-shows the desk every card and names no reporter — and the ledger, whose
-entries do, refuses a stranger; ⑤ an ambiguous card is not
-routed on a guess — and only a witnessed seat may ratify it, after which the
-worker carries it on; ⑥ the deflection seal only for a card that has one,
-once — the handoff only after the render, only by a session — and no
-terminal while the hold is live; ⑦ nothing produced an appeal, and the table
-refuses its own removal; ⑧ GREEN with the head pinned — and RED on a
-re-attributed report.
+second report is a second card and the first is untouched — and the member
+surface, `/api/reports`, has no route that reads a report back. After BEAT 1,
+every session-less read the app serves is enumerated from its own table and
+what each gives a holder of her ids is pinned: the console's aggregate reads
+are open by declared posture (Q-13; R3 and C2-3 gated the two that name
+people), so the queue serves her words beside her card and report ids, the
+evidence serves the mind's claims on her card, the notices serve the draft
+about it (docketed open), nothing else serves her words, no open read names a
+reporter's contact, and the ledger and the export refuse a caller with no
+session; ⑤ an ambiguous card is not routed on a guess — and only a witnessed
+seat may ratify it, after which the worker carries it on; ⑥ the deflection
+seal only for a card that has one, once — the handoff only after the render,
+only by a session — and no terminal while the hold is live; ⑦ nothing
+produced an appeal, and the table refuses its own removal; ⑧ GREEN with the
+head pinned — and RED on a re-attributed report.
 
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
@@ -56,19 +62,29 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     not-campus, has no reporter-facing path back.
   * **J-1.appeals**: no producer — no route, no organ, no member door. ⑦
     witnesses only the empty container that cannot be removed.
-  * **J-1.distress, the missing half**: the SMS deflection seal (③'s card
-    keeps `engaged`, and the only seal door is the web surface's), the retry
-    ladder, the ten lanes and SEC-5.
+  * **J-1.distress, the missing half**: the SMS deflection seal, the retry
+    ladder, the ten lanes and SEC-5. ③'s card keeps `engaged`: only the web
+    surface's render moves an overlay past it and the handoff moves only from
+    `contact_attempted`, so under 0003's `overlay_blocks_terminals` an SMS
+    tripwire card reaches no terminal — the journeys map's "SMS: dead end"
+    (`evidence/maps/journeys-2026-09-24.md`), named here, not asserted.
   * **J-1.interrupted's cure** (G-A13-a): no member session and no status
     door; ④ walks the one path there is.
   * The breaker's elevation of the 911 line (§5.1a(iii)) and the manual
     route door (`POST …/route`, only from `routing_exception`) are built and
     witnessed elsewhere; no card of this evening reaches either.
+  * Walkable and not walked here: a U3 step that ABSTAINS (J-1.ambiguity's
+    other half; ⑤ walks only the ambiguity gap), the SMS reserved words
+    (`EMERGENCY`/`911`/`URGENT`/`SOS`: the reply's redirect, and no hold —
+    the map's "reply-only"), and a web tripwire report the damper QUEUES (the
+    map's "Web, queued: dead end").
 
 **WHAT THIS CANNOT DO.** The model is a stub — the living loop's
 `_confident`, and two answers derived from it — so every `ai_run` sealed here
-is a seal of a stub. Nothing is approved or sent: the member's journey ends
-at drafts no human has signed, and the fake wire carries nothing. The
+is a seal of a stub. The campus window is a stub too (`WINDOW`, standing
+for `window.py::assemble_window`, 0119's row). Nothing is approved or sent:
+the member's journey ends at drafts no human has signed, and the fake wire
+carries nothing. The
 anchoring authority is the local test-TSA; doors 4506 and 4510 could not
 verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this file
 drives that same path. The export is the WHOLE tenant chain
@@ -78,6 +94,7 @@ on the campus — which is why the route answers only a witnessed seat.
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -93,7 +110,7 @@ from packages.spine import worker  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests import test_living_loop as living  # noqa: E402
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
-    _resolved)
+    _is_gated, _resolved)
 from packages.spine.tests.test_third_party_verifier import (  # noqa: E402
     VERIFIER)
 from packages.spine.understand.health_store import (  # noqa: E402
@@ -111,6 +128,31 @@ TAM = living.EP[living.TAM]
 NADIA = living.EP[living.NADIA]
 VISITOR = "+15550159"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
+#: Every GET the app serves with no session (the census `_resolved()` reads,
+#: gated or not by `_is_gated`), measured at `9cda4210`: the console's
+#: declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC and
+#: DOCKETED_OPEN), the intake posture, the notice page, the liveness probe
+#: and FastAPI's own schema pages.
+OPEN_READS = {
+    "GET /api/console/queue", "GET /api/console/cards/{card_id}/evidence",
+    "GET /api/console/cards/{card_id}/notices",
+    "GET /api/console/send-posture",
+    "GET /api/console/session/oidc/start",
+    "GET /api/console/session/oidc/callback", "GET /api/intake/safety-posture",
+    "GET /n/{token}", "GET /healthz", "GET /openapi.json", "GET /docs",
+    "GET /docs/oauth2-redirect", "GET /redoc"}
+#: What the three open reads that know her card give back, field by field.
+QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
+             "content_shredded", "content_text", "content_withheld",
+             "floored", "intake_priority", "intake_rank", "occurred_at",
+             "overlay", "protect", "received_at", "report_count", "report_id",
+             "resolve", "source_channel", "stale_pending", "verification_tier"]
+EVIDENCE_ROW = ["claim", "confidence", "created_at", "evidence_withheld",
+                "latency_ms", "model_id", "model_version", "prompt_hash",
+                "step"]
+NOTICE = ["approval", "confession", "deliveries", "expiry", "harm_correction",
+          "notice_id", "owner_ref", "recipient_count", "state", "urgency",
+          "words"]
 
 
 def _ambiguous(step):
@@ -272,7 +314,7 @@ class JourneyOne(unittest.TestCase):
         self.sign, _, ca_path = self._authority()
 
         # ── ① THE WEB RECEIPT. The route is the channel and the tier is
-        # what the server witnessed: a body claiming either is refused, in
+        # what the server witnessed: a body claiming a tier is refused, in
         # one fixed sentence that carries nothing the member sent.
         forged = self.client.post(
             "/api/reports", json={"reporter_ref": OKAFOR,
@@ -337,15 +379,17 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual(self._card(nadia_card), ("received", "engaged"))
 
         # ── ④ THE INTERRUPTED MEMBER. She lost the page before reading her
-        # receipt. There is no door back — not for her, and not for anyone
-        # else holding the id — so she can only report again, and that
-        # second report is a second card with the first untouched.
+        # receipt. The member surface has no door back — no member session,
+        # no status route — so she can only report again, and that second
+        # report is a second card with the first untouched. (What the
+        # console's open reads give anyone holding her ids is pinned after
+        # BEAT 1, once there is something to read.)
         served = sorted(verb_path for verb_path, _, _ in _resolved()[0])
         self.assertEqual([v for v in served if " /api/reports" in v],
                          ["POST /api/reports", "POST /api/reports/"
                           "{report_id}/deflection-rendered"],
-                         "a report can be read back by a route with no "
-                         "member session behind it")
+                         "the member surface grew a route: a read-back door "
+                         "for a report, with no member session behind it")
         again = self._report(OKAFOR, "Reporting again: the Loop Hall lounge "
                                      "is still dark and I lost my receipt.")
         self.assertNotEqual(again["card_id"], first)
@@ -376,23 +420,68 @@ class JourneyOne(unittest.TestCase):
                              sorted((c, "draft", DESK) for c in evening),
                              "a report reached no named owner, or the "
                              "machine signed its own draft")
-        # The open queue is the shield's projection: the desk sees every
-        # card — the frightened one first — and no reporter's contact. The
-        # ledger, whose sealed entries do name the reporter, answers only a
-        # witnessed seat.
+        # ── WHAT A HOLDER OF HER IDS READS WITH NO SESSION. The console's
+        # aggregate reads are open by declared posture (Q-13); R3 and C2-3
+        # gated the two that name people. So every session-less GET the app
+        # serves is enumerated from its own table and asked with her card
+        # and report ids: the queue serves her words beside both ids, the
+        # evidence the mind's claims on her card, the notices the draft
+        # about it (docketed open) — nothing else serves her words, no open
+        # read names a reporter, and the ledger and export refuse.
         self.client.cookies.clear()
-        self.assertEqual(self.client.get(
-            f"/api/console/cards/{first}/ledger").status_code, 401,
-            "the read that names the reporter answered a stranger")
-        queue = self.client.get("/api/console/queue")
-        self.assertEqual(queue.status_code, 200, queue.text)
-        self.assertEqual(queue.json()["rows"][0]["card_id"], nadia_card,
+        open_reads = {v for v, dep, _ in _resolved()[0]
+                      if v.startswith("GET ") and not _is_gated(dep)}
+        # the console build's SPA shell, mounted only when `web/dist` is on
+        # disk: HTML only, and a flat 404 under /api and /webhooks (app.py).
+        open_reads.discard("GET /{spa_path:path}")
+        self.assertEqual(open_reads, OPEN_READS,
+                         "a session-less read was added or removed — say "
+                         "what it gives a holder of a member's ids")
+        words = ("The Loop Hall lounge lights are out and every outlet is "
+                 "dead.")
+        ids = {"card_id": first, "report_id": receipt["report_id"],
+               "token": receipt["report_id"]}
+        with_words, with_ids = set(), set()
+        for read in sorted(open_reads):
+            body = self.client.get(
+                re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], read[4:]),
+                follow_redirects=False).text
+            for contact in (OKAFOR, TAM, VISITOR, NADIA):
+                self.assertNotIn(contact, body, f"{read} names a reporter")
+            if words in body:
+                with_words.add(read)
+            if first in body or receipt["report_id"] in body:
+                with_ids.add(read)
+        self.assertEqual(with_words, {"GET /api/console/queue"},
+                         "a session-less read serves her words")
+        self.assertEqual(with_ids, {
+            "GET /api/console/queue",
+            "GET /api/console/cards/{card_id}/notices"})
+        queue = self.client.get("/api/console/queue").json()["rows"]
+        self.assertEqual(queue[0]["card_id"], nadia_card,
                          "the tripwire card is not what the desk meets first")
-        self.assertLessEqual(set(evening),
-                             {r["card_id"] for r in queue.json()["rows"]})
-        for contact in (OKAFOR, TAM, VISITOR, NADIA):
-            self.assertNotIn(contact, queue.text,
-                             "the open queue names a reporter")
+        mine = {row["card_id"]: row for row in queue}
+        self.assertLessEqual(set(evening), set(mine))
+        self.assertEqual(sorted(mine[first]), QUEUE_ROW)
+        self.assertEqual(
+            (mine[first]["report_id"], mine[first]["source_channel"],
+             mine[first]["content_withheld"], mine[first]["content_text"]),
+            (receipt["report_id"], "member_web", False, words))
+        evidence = self.client.get(f"/api/console/cards/{first}/evidence")
+        self.assertEqual([sorted(row) for row in evidence.json()],
+                         [EVIDENCE_ROW] * len(evidence.json()))
+        self.assertEqual([row["step"] for row in evidence.json()],
+                         [f"u{n}" for n in range(1, 9)])
+        [draft] = self.client.get(
+            f"/api/console/cards/{first}/notices").json()["notices"]
+        self.assertEqual(sorted(draft), NOTICE)
+        self.assertEqual((draft["state"], draft["owner_ref"],
+                          draft["recipient_count"], draft["approval"]),
+                         ("draft", DESK, 4, None))
+        for gated in ("ledger", "export"):
+            self.assertEqual(self.client.get(
+                f"/api/console/cards/{first}/{gated}").status_code, 401,
+                f"the {gated}, which names reporters, answered no session")
 
         # ── ⑤ AMBIGUITY. The machine cannot tell the hall from the annex,
         # so it routes nothing and hands the card to a person; only a
