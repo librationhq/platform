@@ -9,4 +9,4 @@ bash "$S/cut-unit.sh" deletion-batch evidence/doors/deletion-batch-2026-09-25 \
  "tests: the deletion batch — four shares as one landing (rulings 99, 110, 64)" \
  "EDIT_ME_BODY" \
  "unattended · rulings 89 99 110 64 · exchange/RULINGS_2026-09-25.md" \
- 2b96f669 EDIT_ME_FRONT_CURE beadafd0 2e411352 b7bc2e7f 135e65bc c2ed568c e163e359
+ 2b96f669 199c7e0376772e370de63459f1f13bdcf6c702b8 beadafd0 2e411352 b7bc2e7f 135e65bc c2ed568c e163e359
