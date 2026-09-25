@@ -1,0 +1,301 @@
+﻿2026-09-25T16:59:38.0307538Z Current runner version: '2.337.0'
+2026-09-25T16:59:38.0346781Z ##[group]Runner Image Provisioner
+2026-09-25T16:59:38.0348239Z Hosted Compute Agent
+2026-09-25T16:59:38.0349337Z Version: 20260828.587
+2026-09-25T16:59:38.0350420Z Commit: abac92662cab4cc7352de4f9f9d2e2419aad9c29
+2026-09-25T16:59:38.0351738Z Build Date: 2026-08-28T16:44:25Z
+2026-09-25T16:59:38.0353089Z Worker ID: {aeee938e-85b1-48ce-9a49-65012d595cfa}
+2026-09-25T16:59:38.0354323Z Azure Region: eastus
+2026-09-25T16:59:38.0355403Z ##[endgroup]
+2026-09-25T16:59:38.0358214Z ##[group]Operating System
+2026-09-25T16:59:38.0359309Z Ubuntu
+2026-09-25T16:59:38.0360371Z 24.04.5
+2026-09-25T16:59:38.0361196Z LTS
+2026-09-25T16:59:38.0362169Z ##[endgroup]
+2026-09-25T16:59:38.0363176Z ##[group]Runner Image
+2026-09-25T16:59:38.0364220Z Image: ubuntu-24.04
+2026-09-25T16:59:38.0365341Z Version: 20260920.314.1
+2026-09-25T16:59:38.0367910Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260920.314/images/ubuntu/Ubuntu2404-Readme.md
+2026-09-25T16:59:38.0370927Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260920.314
+2026-09-25T16:59:38.0372730Z ##[endgroup]
+2026-09-25T16:59:38.0375014Z ##[group]GITHUB_TOKEN Permissions
+2026-09-25T16:59:38.0378614Z Contents: read
+2026-09-25T16:59:38.0379649Z Metadata: read
+2026-09-25T16:59:38.0380675Z PullRequests: write
+2026-09-25T16:59:38.0381814Z ##[endgroup]
+2026-09-25T16:59:38.0385027Z Secret source: Actions
+2026-09-25T16:59:38.0387087Z Cache mode: write
+2026-09-25T16:59:38.0388259Z Prepare workflow directory
+2026-09-25T16:59:38.0895816Z Prepare all required actions
+2026-09-25T16:59:38.0969691Z Getting action download info
+2026-09-25T16:59:38.3323094Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-09-25T16:59:38.4467932Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-09-25T16:59:38.5542695Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-09-25T16:59:38.7531927Z Complete job name: shard 3 of 6
+2026-09-25T16:59:38.8334469Z ##[group]Run actions/checkout@v4
+2026-09-25T16:59:38.8335421Z with:
+2026-09-25T16:59:38.8335900Z   repository: librationhq/platform
+2026-09-25T16:59:38.8340398Z   token: ***
+2026-09-25T16:59:38.8340876Z   ssh-strict: true
+2026-09-25T16:59:38.8341327Z   ssh-user: git
+2026-09-25T16:59:38.8341786Z   persist-credentials: true
+2026-09-25T16:59:38.8342295Z   clean: true
+2026-09-25T16:59:38.8342744Z   sparse-checkout-cone-mode: true
+2026-09-25T16:59:38.8343281Z   fetch-depth: 1
+2026-09-25T16:59:38.8343739Z   fetch-tags: false
+2026-09-25T16:59:38.8344196Z   show-progress: true
+2026-09-25T16:59:38.8344660Z   lfs: false
+2026-09-25T16:59:38.8345088Z   submodules: false
+2026-09-25T16:59:38.8345549Z   set-safe-directory: true
+2026-09-25T16:59:38.8346082Z   allow-unsafe-pr-checkout: false
+2026-09-25T16:59:38.8347152Z ##[endgroup]
+2026-09-25T16:59:38.9621232Z Syncing repository: librationhq/platform
+2026-09-25T16:59:38.9623973Z ##[group]Getting Git version info
+2026-09-25T16:59:38.9625193Z Working directory is '/home/runner/work/platform/platform'
+2026-09-25T16:59:38.9647327Z [command]/usr/bin/git version
+2026-09-25T16:59:38.9672280Z git version 2.55.0
+2026-09-25T16:59:38.9677616Z ##[endgroup]
+2026-09-25T16:59:38.9700171Z Temporarily overriding HOME='/home/runner/work/_temp/15ce7ffc-c394-44fa-b640-e3e2153770dd' before making global git config changes
+2026-09-25T16:59:38.9702950Z Adding repository directory to the temporary git global config as a safe directory
+2026-09-25T16:59:38.9705536Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/platform/platform
+2026-09-25T16:59:38.9954897Z Deleting the contents of '/home/runner/work/platform/platform'
+2026-09-25T16:59:38.9957045Z ##[group]Initializing the repository
+2026-09-25T16:59:38.9958361Z [command]/usr/bin/git init /home/runner/work/platform/platform
+2026-09-25T16:59:39.0054347Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-09-25T16:59:39.0057399Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-09-25T16:59:39.0059838Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-09-25T16:59:39.0064877Z hint: call:
+2026-09-25T16:59:39.0066821Z hint:
+2026-09-25T16:59:39.0068236Z hint: 	git config --global init.defaultBranch <name>
+2026-09-25T16:59:39.0069993Z hint:
+2026-09-25T16:59:39.0073143Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-09-25T16:59:39.0074796Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-09-25T16:59:39.0076088Z hint:
+2026-09-25T16:59:39.0077164Z hint: 	git branch -m <name>
+2026-09-25T16:59:39.0077999Z hint:
+2026-09-25T16:59:39.0079090Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-09-25T16:59:39.0080818Z Initialized empty Git repository in /home/runner/work/platform/platform/.git/
+2026-09-25T16:59:39.0083678Z [command]/usr/bin/git remote add origin https://github.com/librationhq/platform
+2026-09-25T16:59:39.1403319Z ##[endgroup]
+2026-09-25T16:59:39.1404938Z ##[group]Disabling automatic garbage collection
+2026-09-25T16:59:39.1406581Z [command]/usr/bin/git config --local gc.auto 0
+2026-09-25T16:59:39.1418860Z ##[endgroup]
+2026-09-25T16:59:39.1423433Z ##[group]Setting up auth
+2026-09-25T16:59:39.1425022Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-09-25T16:59:39.1430080Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-09-25T16:59:39.1435114Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-09-25T16:59:39.1441126Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-09-25T16:59:39.1695402Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-09-25T16:59:39.1737037Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-09-25T16:59:39.2120182Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-09-25T16:59:39.2123453Z ##[endgroup]
+2026-09-25T16:59:39.2124755Z ##[group]Fetching the repository
+2026-09-25T16:59:39.2126387Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +cf29f6835e1f4953bf8a167fa2a7968adbbc859c:refs/remotes/pull/246/merge
+2026-09-25T16:59:40.7118992Z From https://github.com/librationhq/platform
+2026-09-25T16:59:40.7133875Z  * [new ref]         cf29f6835e1f4953bf8a167fa2a7968adbbc859c -> pull/246/merge
+2026-09-25T16:59:40.7148942Z ##[endgroup]
+2026-09-25T16:59:40.7150570Z ##[group]Determining the checkout info
+2026-09-25T16:59:40.7152398Z ##[endgroup]
+2026-09-25T16:59:40.7153566Z [command]/usr/bin/git sparse-checkout disable
+2026-09-25T16:59:40.7199281Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-09-25T16:59:40.7241055Z ##[group]Checking out the ref
+2026-09-25T16:59:40.7243292Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/246/merge
+2026-09-25T16:59:40.9428622Z Note: switching to 'refs/remotes/pull/246/merge'.
+2026-09-25T16:59:40.9447089Z 
+2026-09-25T16:59:40.9457451Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-09-25T16:59:40.9482745Z changes and commit them, and you can discard any commits you make in this
+2026-09-25T16:59:40.9497565Z state without impacting any branches by switching back to a branch.
+2026-09-25T16:59:40.9504856Z 
+2026-09-25T16:59:40.9517797Z If you want to create a new branch to retain commits you create, you may
+2026-09-25T16:59:40.9527390Z do so (now or later) by using -c with the switch command. Example:
+2026-09-25T16:59:40.9528872Z 
+2026-09-25T16:59:40.9529307Z   git switch -c <new-branch-name>
+2026-09-25T16:59:40.9529856Z 
+2026-09-25T16:59:40.9530307Z Or undo this operation with:
+2026-09-25T16:59:40.9530769Z 
+2026-09-25T16:59:40.9531067Z   git switch -
+2026-09-25T16:59:40.9531624Z 
+2026-09-25T16:59:40.9532210Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-09-25T16:59:40.9532924Z 
+2026-09-25T16:59:40.9533700Z HEAD is now at cf29f68 Merge 9dbf34ed325cd9b517d380628e59a012d8d9a421 into 96a6c05129f70a03cc4f224ec58ea096cd113305
+2026-09-25T16:59:40.9536410Z ##[endgroup]
+2026-09-25T16:59:40.9538993Z [command]/usr/bin/git log -1 --format=%H
+2026-09-25T16:59:40.9553156Z cf29f6835e1f4953bf8a167fa2a7968adbbc859c
+2026-09-25T16:59:40.9926100Z ##[group]Run actions/setup-python@v5
+2026-09-25T16:59:40.9926674Z with:
+2026-09-25T16:59:40.9926946Z   python-version: 3.12
+2026-09-25T16:59:40.9927233Z   check-latest: false
+2026-09-25T16:59:40.9929849Z   token: ***
+2026-09-25T16:59:40.9930142Z   update-environment: true
+2026-09-25T16:59:40.9930438Z   allow-prereleases: false
+2026-09-25T16:59:40.9930750Z   freethreaded: false
+2026-09-25T16:59:40.9931016Z ##[endgroup]
+2026-09-25T16:59:41.1357312Z ##[group]Installed versions
+2026-09-25T16:59:41.1455076Z (node:1999) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-09-25T16:59:41.1457541Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-09-25T16:59:41.1458723Z Successfully set up CPython (3.12.14)
+2026-09-25T16:59:41.1466405Z ##[endgroup]
+2026-09-25T16:59:41.1723243Z ##[group]Run # D-081.4: runtime deps enter by declared install; a missing dep
+2026-09-25T16:59:41.1724297Z # D-081.4: runtime deps enter by declared install; a missing dep
+2026-09-25T16:59:41.1725070Z # FAILS the suite, never skips. Pins mirror
+2026-09-25T16:59:41.1725860Z # packages/spine/pyproject.toml (the human-readable declaration).
+2026-09-25T16:59:41.1726991Z python -m pip install --quiet "psycopg[binary]==3.3.4" \
+2026-09-25T16:59:41.1727791Z   "fastapi==0.141.1" "uvicorn==0.52.0" "procrastinate==3.9.0" \
+2026-09-25T16:59:41.1728455Z   "httpx==0.28.1"
+2026-09-25T16:59:41.2133812Z shell: /usr/bin/bash -e {0}
+2026-09-25T16:59:41.2134202Z env:
+2026-09-25T16:59:41.2134545Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:41.2135391Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib/pkgconfig
+2026-09-25T16:59:41.2136398Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:41.2137165Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:41.2137633Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:41.2138080Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib
+2026-09-25T16:59:41.2138458Z ##[endgroup]
+2026-09-25T16:59:45.9907100Z ##[group]Run actions/setup-node@v4
+2026-09-25T16:59:45.9907476Z with:
+2026-09-25T16:59:45.9907684Z   node-version: 22
+2026-09-25T16:59:45.9907901Z   cache: npm
+2026-09-25T16:59:45.9908150Z   cache-dependency-path: web/package-lock.json
+2026-09-25T16:59:45.9908469Z   always-auth: false
+2026-09-25T16:59:45.9908692Z   check-latest: false
+2026-09-25T16:59:45.9911245Z   token: ***
+2026-09-25T16:59:45.9911457Z env:
+2026-09-25T16:59:45.9911731Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:45.9912175Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib/pkgconfig
+2026-09-25T16:59:45.9912622Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:45.9913045Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:45.9913443Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:45.9913848Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib
+2026-09-25T16:59:45.9914211Z ##[endgroup]
+2026-09-25T16:59:46.1440565Z Found in cache @ /opt/hostedtoolcache/node/22.23.2/x64
+2026-09-25T16:59:46.1443266Z (node:2030) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-09-25T16:59:46.1444910Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-09-25T16:59:46.1447247Z ##[group]Environment details
+2026-09-25T16:59:46.6820503Z node: v22.23.2
+2026-09-25T16:59:46.6827759Z npm: 10.9.8
+2026-09-25T16:59:46.6833601Z yarn: 1.22.22
+2026-09-25T16:59:46.6851623Z ##[endgroup]
+2026-09-25T16:59:46.6866195Z [command]/opt/hostedtoolcache/node/22.23.2/x64/bin/npm config get cache
+2026-09-25T16:59:46.8192322Z /home/runner/.npm
+2026-09-25T16:59:46.9044147Z Cache hit for: node-cache-Linux-x64-npm-553c4b3c035de8e83ef7681fe6e3686aff7cab445514439eb0454f95c8603272
+2026-09-25T16:59:46.9169191Z (node:2030) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-09-25T16:59:47.3410825Z Received 32379732 of 32379732 (100.0%), 82.3 MBs/sec
+2026-09-25T16:59:47.3412079Z Cache Size: ~31 MB (32379732 B)
+2026-09-25T16:59:47.3507170Z [command]/usr/bin/tar -xf /home/runner/work/_temp/df027eae-6c4f-4aa0-8e6a-5138c973a9fd/cache.tzst -P -C /home/runner/work/platform/platform --use-compress-program unzstd
+2026-09-25T16:59:47.4478526Z Cache restored successfully
+2026-09-25T16:59:47.4508337Z Cache restored from key: node-cache-Linux-x64-npm-553c4b3c035de8e83ef7681fe6e3686aff7cab445514439eb0454f95c8603272
+2026-09-25T16:59:47.4662708Z ##[group]Run npm ci
+2026-09-25T16:59:47.4662998Z npm ci
+2026-09-25T16:59:47.4733305Z shell: /usr/bin/bash -e {0}
+2026-09-25T16:59:47.4733583Z env:
+2026-09-25T16:59:47.4733867Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:47.4734329Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib/pkgconfig
+2026-09-25T16:59:47.4734787Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:47.4735194Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:47.4735585Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:47.4735982Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib
+2026-09-25T16:59:47.4736322Z ##[endgroup]
+2026-09-25T16:59:50.9902456Z 
+2026-09-25T16:59:50.9913057Z added 166 packages, and audited 167 packages in 3s
+2026-09-25T16:59:50.9913854Z 
+2026-09-25T16:59:50.9914347Z 36 packages are looking for funding
+2026-09-25T16:59:50.9915219Z   run `npm fund` for details
+2026-09-25T16:59:51.0027062Z 
+2026-09-25T16:59:51.0033281Z 3 vulnerabilities (2 moderate, 1 high)
+2026-09-25T16:59:51.0033893Z 
+2026-09-25T16:59:51.0034504Z To address issues that do not require attention, run:
+2026-09-25T16:59:51.0035359Z   npm audit fix
+2026-09-25T16:59:51.0035784Z 
+2026-09-25T16:59:51.0036190Z To address all issues, run:
+2026-09-25T16:59:51.0037196Z   npm audit fix --force
+2026-09-25T16:59:51.0037692Z 
+2026-09-25T16:59:51.0038099Z Run `npm audit` for details.
+2026-09-25T16:59:51.0585169Z ##[group]Run if [ "$JOB_TOTAL" != "$SPINE_SHARDS" ]; then
+2026-09-25T16:59:51.0585626Z if [ "$JOB_TOTAL" != "$SPINE_SHARDS" ]; then
+2026-09-25T16:59:51.0586087Z   echo "✗ the matrix has $JOB_TOTAL legs but SPINE_SHARDS=$SPINE_SHARDS."
+2026-09-25T16:59:51.0587119Z   echo "  A matrix narrower than the partition width drops shards"
+2026-09-25T16:59:51.0587638Z   echo "  silently and still reports green. Change both together."
+2026-09-25T16:59:51.0588024Z   exit 1
+2026-09-25T16:59:51.0588243Z fi
+2026-09-25T16:59:51.0588559Z echo "✓ matrix legs ($JOB_TOTAL) = partition width ($SPINE_SHARDS)"
+2026-09-25T16:59:51.0651211Z shell: /usr/bin/bash -e {0}
+2026-09-25T16:59:51.0651481Z env:
+2026-09-25T16:59:51.0651761Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0652227Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib/pkgconfig
+2026-09-25T16:59:51.0652719Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0653313Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0654032Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0654673Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib
+2026-09-25T16:59:51.0655018Z   SPINE_SHARDS: 6
+2026-09-25T16:59:51.0655231Z   JOB_TOTAL: 6
+2026-09-25T16:59:51.0655438Z ##[endgroup]
+2026-09-25T16:59:51.0741187Z ✓ matrix legs (6) = partition width (6)
+2026-09-25T16:59:51.0795184Z ##[group]Run python evals/run_evals.py
+2026-09-25T16:59:51.0795539Z python evals/run_evals.py
+2026-09-25T16:59:51.0854536Z shell: /usr/bin/bash -e {0}
+2026-09-25T16:59:51.0854797Z env:
+2026-09-25T16:59:51.0855077Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0855573Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib/pkgconfig
+2026-09-25T16:59:51.0856021Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0856707Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0857176Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.14/x64
+2026-09-25T16:59:51.0857589Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.14/x64/lib
+2026-09-25T16:59:51.0857930Z   SPINE_SHARDS: 6
+2026-09-25T16:59:51.0858150Z   SPINE_SHARD_INDEX: 3
+2026-09-25T16:59:51.0858389Z ##[endgroup]
+2026-09-25T17:10:39.2237930Z == run_evals: the oracle ==
+2026-09-25T17:10:39.2239120Z • drift: ✓ loop.sh
+2026-09-25T17:10:39.2245582Z • drift: ✓ evals/run_evals.py
+2026-09-25T17:10:39.2246376Z • drift: ✓ .github/workflows/ai-code-gates.yml
+2026-09-25T17:10:39.2250388Z • drift: ✓ .gitignore
+2026-09-25T17:10:39.2251277Z • drift: ✓ evals/statespec_shards.py
+2026-09-25T17:10:39.2253525Z • card:  ✓ intact
+2026-09-25T17:10:39.2254421Z • gate: canon-pins             $ python3 evals/check_pins.py
+2026-09-25T17:10:39.2255223Z   ✓ pass
+2026-09-25T17:10:39.2256109Z • gate: spine-statespec        $ python3 evals/statespec_shards.py
+2026-09-25T17:10:39.2257637Z   ✗ FAIL (exit 1)
+2026-09-25T17:10:39.2258261Z         
+2026-09-25T17:10:39.2262155Z         First differing element 0:
+2026-09-25T17:10:39.2262899Z         ['breaker_open', 'transport_error']
+2026-09-25T17:10:39.2263698Z         ['transport_error']
+2026-09-25T17:10:39.2264358Z         
+2026-09-25T17:10:39.2287280Z         - (['breaker_open', 'transport_error'], True)
+2026-09-25T17:10:39.2288757Z         ?   ----------------
+2026-09-25T17:10:39.2289428Z         
+2026-09-25T17:10:39.2291307Z         + (['transport_error'], True) : {'cause': ['breaker_open', 'transport_error'], 'gated_at_u1': False, 'needs_operator': True, 'steps_degraded': ['u2', 'u3', 'u4', 'u6', 'u7', 'u8']}
+2026-09-25T17:10:39.2292630Z         
+2026-09-25T17:10:39.2293432Z         ----------------------------------------------------------------------
+2026-09-25T17:10:39.2294270Z         Ran 442 tests in 478.188s
+2026-09-25T17:10:39.2294850Z         
+2026-09-25T17:10:39.2295523Z         FAILED (failures=1)
+2026-09-25T17:10:39.2304107Z     statespec-shards: RED ❌ · SHARD 3/6 ONLY · 22 of 130 modules · 442 tests · 6 shards · wall 479.6s · per-shard 479.6s (slowest 479.6s, idlest 479.6s)
+2026-09-25T17:10:39.2306193Z • gate: db-apply               $ python3 db/apply_harness.py
+2026-09-25T17:10:39.2307201Z   ✓ pass
+2026-09-25T17:10:39.2310774Z • gate-check: judgment-invariants    ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. No adverse-judgment surface exists in this repo yet: no authority-citation field, no bounds-check, no appeal path, and §18 still records the Judge-Agent charter as owed before the first feature that can judge a person. The waiver lifts in the act that builds that surface — a judgment the machine can make is what Gate 1 exists for, and may not ship unguarded.
+2026-09-25T17:10:39.2315297Z • gate-check: exit-drill             ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. There is no deployment, no infrastructure to rebuild and no restore target; DEPLOY_COUNCIL.md names IaC as what will make the drill's 'rebuild' a command, and it does not exist yet. test_proof_export.py round-trips a sealed proof through a file — the verifier half, carrying no freshness clock — so naming it here would report a quarterly operational drill as done by running a unit test. Lifts at the first environment; Gate 4 is 'built to be left', and an undrilled exit is a lock-in.
+2026-09-25T17:10:39.2318575Z • gate-check: notice-invariants      $ python3 -m unittest packages.spine.tests.test_console_notices
+2026-09-25T17:10:39.2319125Z   ✓ pass
+2026-09-25T17:10:39.2319718Z • gate-check: action-plane-typed     $ python3 -m unittest packages.spine.tests.test_understand
+2026-09-25T17:10:39.2320224Z   ✓ pass
+2026-09-25T17:10:39.2320853Z • gate-check: policy-floors          $ python3 -m unittest packages.spine.tests.test_policy_floors
+2026-09-25T17:10:39.2321342Z   ✓ pass
+2026-09-25T17:10:39.2322063Z • gate-check: pii-lint               $ python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii
+2026-09-25T17:10:39.2322666Z   ✓ pass
+2026-09-25T17:10:39.2322907Z == RESULT: RED ❌ ==
+2026-09-25T17:10:39.2332536Z ##[error]Process completed with exit code 1.
+2026-09-25T17:10:39.2457463Z Post job cleanup.
+2026-09-25T17:10:39.3495463Z [command]/usr/bin/git version
+2026-09-25T17:10:39.3578803Z git version 2.55.0
+2026-09-25T17:10:39.3651209Z Temporarily overriding HOME='/home/runner/work/_temp/423d9990-c770-46ff-a2d1-8983deb1ef3f' before making global git config changes
+2026-09-25T17:10:39.3656240Z Adding repository directory to the temporary git global config as a safe directory
+2026-09-25T17:10:39.3659368Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/platform/platform
+2026-09-25T17:10:39.3740089Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-09-25T17:10:39.3818489Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-09-25T17:10:39.6298601Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-09-25T17:10:39.6327732Z http.https://github.com/.extraheader
+2026-09-25T17:10:39.6338484Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-09-25T17:10:39.6341523Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-09-25T17:10:39.6358089Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-09-25T17:10:39.6360220Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-09-25T17:10:39.6460174Z Cleaning up orphan processes
+2026-09-25T17:10:39.6960668Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
