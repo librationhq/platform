@@ -27,7 +27,7 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | ③ distress, Spanish | `POST /webhooks/sms/inbound` | the MEMBER |
 | ④ interrupted | `POST /api/reports`, again | the MEMBER |
 | — | **BEAT 1** understands, routes, drafts | the WORKER |
-| — | every session-less GET in the served table, with her ids | ANYONE |
+| — | every session-less route in the served table, pinned; its GETs asked with her ids | ANYONE |
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
 | ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
 | ⑦ appeals | reads, and one refused TRUNCATE | — |
@@ -41,15 +41,21 @@ is no directory; a malformed message refused flat; ③ the tripwire in Spanish
 leads the reply with 911 and puts the card first on the desk's queue; ④ a
 second report is a second card and the first is untouched — and the member
 surface, `/api/reports`, has no route that reads a report back. After BEAT 1,
-every session-less read the app serves is enumerated from its own table and
-what each gives a holder of her ids is pinned: the console's aggregate reads
-are open by declared posture (Q-13; R3 and C2-3 gated the two that name
-people), so the queue serves her words beside her card and report ids, the
-evidence serves the mind's claims on her card, the notices serve the draft
-about it (docketed open), nothing else serves her words, no open read names a
-reporter's contact, and the ledger and the export refuse a caller with no
-session; ⑤ an ambiguous card is not routed on a guess — and only a witnessed
-seat may ratify it, after which the worker carries it on; ⑥ the deflection
+the app's session-less routes are pinned by method and path from its own
+table, so no other session-less route exists without this module going red.
+The GETs among them are asked with her ids and serve what is pinned: the
+console's aggregate reads are open by declared posture (Q-13), so the queue —
+which needs no ids — serves every card's words beside its card and report ids,
+the evidence serves the mind's claims on her card, the notices serve the draft
+about it (docketed open), no other GET serves her words, and no GET names a
+reporter's contact; the ledger (gated 2026-08-27 on the R3 and C2-3
+precedent) and the export (C2-3) refuse a caller with no session. The
+session-less POSTs are the member's two doors and the render seal, whose
+answers ①–⑥ pin, and the seat's sign-in and sign-out and the mail provider's
+callback, which are not probed for what they return: for those three the pin
+sees a new or removed route, never a changed answer; ⑤ an ambiguous card is
+not routed on a guess — and only a witnessed seat may ratify it, after which
+the worker carries it on; ⑥ the deflection
 seal only for a card that has one, once — the handoff only after the render,
 only by a session — and no terminal while the hold is live; ⑦ nothing
 produced an appeal, and the table refuses its own removal; ⑧ GREEN with the
@@ -66,8 +72,12 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
     ladder, the ten lanes and SEC-5. ③'s card keeps `engaged`: only the web
     surface's render moves an overlay past it and the handoff moves only from
     `contact_attempted`, so under 0003's `overlay_blocks_terminals` an SMS
-    tripwire card reaches no terminal — the journeys map's "SMS: dead end"
-    (`evidence/maps/journeys-2026-09-24.md`), named here, not asserted.
+    tripwire card reaches no terminal by any lawful path — the journeys
+    map's "SMS: dead end" (`evidence/maps/journeys-2026-09-24.md`), named
+    here, not asserted. Not a lawful path, and not driven here: the render
+    route is session-less and keyed by `report_id` alone, which the open
+    queue serves, so anyone could advance an SMS card by it and seal a false
+    `surface: member_web` deflection.
   * **J-1.interrupted's cure** (G-A13-a): no member session and no status
     door; ④ walks the one path there is.
   * The breaker's elevation of the 911 line (§5.1a(iii)) and the manual
@@ -128,12 +138,17 @@ TAM = living.EP[living.TAM]
 NADIA = living.EP[living.NADIA]
 VISITOR = "+15550159"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
-#: Every GET the app serves with no session (the census `_resolved()` reads,
-#: gated or not by `_is_gated`), measured at `9cda4210`: the console's
-#: declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC and
-#: DOCKETED_OPEN), the intake posture, the notice page, the liveness probe
-#: and FastAPI's own schema pages.
-OPEN_READS = {
+#: Every route the app serves with no session, by method and path (the
+#: census `_resolved()` reads, gated or not by `_is_gated`), measured at
+#: `9cda4210`. The GETs: the console's declared-open reads
+#: (`test_console_route_guard`'s RATIFIED_PUBLIC and DOCKETED_OPEN), the
+#: intake posture, the notice page, the liveness probe and FastAPI's own
+#: schema pages. The POSTs: the member's two doors and the render seal, the
+#: seat's sign-in and sign-out, and the two provider webhooks.
+SESSIONLESS = {
+    "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
+    "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
+    "POST /api/console/session/login", "POST /api/console/session/logout",
     "GET /api/console/queue", "GET /api/console/cards/{card_id}/evidence",
     "GET /api/console/cards/{card_id}/notices",
     "GET /api/console/send-posture",
@@ -420,29 +435,30 @@ class JourneyOne(unittest.TestCase):
                              sorted((c, "draft", DESK) for c in evening),
                              "a report reached no named owner, or the "
                              "machine signed its own draft")
-        # ── WHAT A HOLDER OF HER IDS READS WITH NO SESSION. The console's
-        # aggregate reads are open by declared posture (Q-13); R3 and C2-3
-        # gated the two that name people. So every session-less GET the app
-        # serves is enumerated from its own table and asked with her card
-        # and report ids: the queue serves her words beside both ids, the
-        # evidence the mind's claims on her card, the notices the draft
-        # about it (docketed open) — nothing else serves her words, no open
-        # read names a reporter, and the ledger and export refuse.
+        # ── WHAT ANYONE REACHES WITH NO SESSION. The session-less routes
+        # are pinned by method and path from the app's own table, so a new
+        # one of any method turns this red by membership alone. The GETs
+        # among them are asked with her card and report ids: the console's
+        # aggregate reads are open by declared posture (Q-13), so the queue
+        # serves her words beside both ids, the evidence the mind's claims
+        # on her card, the notices the draft about it (docketed open); no
+        # other GET serves her words and none names a reporter; the ledger
+        # (2026-08-27, on the R3 and C2-3 precedent) and the export (C2-3)
+        # refuse. The POSTs are not probed here (see the docstring).
         self.client.cookies.clear()
-        open_reads = {v for v, dep, _ in _resolved()[0]
-                      if v.startswith("GET ") and not _is_gated(dep)}
+        sessionless = {v for v, dep, _ in _resolved()[0] if not _is_gated(dep)}
         # the console build's SPA shell, mounted only when `web/dist` is on
         # disk: HTML only, and a flat 404 under /api and /webhooks (app.py).
-        open_reads.discard("GET /{spa_path:path}")
-        self.assertEqual(open_reads, OPEN_READS,
-                         "a session-less read was added or removed — say "
+        sessionless.discard("GET /{spa_path:path}")
+        self.assertEqual(sessionless, SESSIONLESS,
+                         "a session-less route was added or removed — say "
                          "what it gives a holder of a member's ids")
         words = ("The Loop Hall lounge lights are out and every outlet is "
                  "dead.")
         ids = {"card_id": first, "report_id": receipt["report_id"],
                "token": receipt["report_id"]}
         with_words, with_ids = set(), set()
-        for read in sorted(open_reads):
+        for read in sorted(v for v in sessionless if v.startswith("GET ")):
             body = self.client.get(
                 re.sub(r"\{(\w+)\}", lambda m: ids[m.group(1)], read[4:]),
                 follow_redirects=False).text
