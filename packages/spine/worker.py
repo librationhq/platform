@@ -2114,7 +2114,19 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 conn = None
                 if once:
                     raise
-                time.sleep(BACKOFF_SECONDS)
+                # A STOP IN THE BACKOFF IS HONOURED (door 4564 A1): the
+                # flag is read between slices and before the reconnect, so
+                # a SIGTERM with the server down exits now, not once it
+                # answers. No connection is open here; nothing is cut.
+                # ponytail: 1 s slices, so a stop waits up to one; an Event
+                # the handler sets if that second ever matters.
+                deadline = time.monotonic() + BACKOFF_SECONDS
+                while not _stop_requested() and time.monotonic() < deadline:
+                    time.sleep(1)
+                if _stop_requested():
+                    log.info("beat: stop requested during the reconnect "
+                             "backoff — exiting")
+                    return {}  # no beat ran
     finally:
         if conn is not None:
             conn.close()
