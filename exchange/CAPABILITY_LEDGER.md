@@ -105,8 +105,8 @@ class integration: 19
 class refusal: 61
 class scope: 17
 state GREEN: 54
-state AMBER: 58
-state RED: 64
+state AMBER: 59
+state RED: 63
 state WAITS-FOUNDER: 12
 state SCOPE-PHASE-2: 12
 state SCOPE-PHASE-4: 2
@@ -322,5 +322,5 @@ state SUPERSEDED: 1
 | SC-P5.wedges | scope | Adjacent wedges (research utilities, residence life) on the same four objects | — |  | n/a | GROUNDWORK.md | SCOPE-PHASE-5 |
 | SC-P5.perception | scope | Perception, begun only on the founder's wedge-proof judgment | — |  | n/a | GROUNDWORK.md | SCOPE-PHASE-5 |
 | SC-P5.multilingual | scope | Multilingual intake. It is a Phase 5 expansion row by ruling 113 of 2026-09-25, not built before the completion claim | — |  | n/a |  | SCOPE-PHASE-5 |
-| G-J4-d | journey | A standing worker survives a database restart: a world failure inside a beat reaches run_forever's reconnect (today beat's organ isolation catches it, every organ reports OperationalError on every beat and the mark never moves again — maker 4547's probe, 40 s observed) | — |  | n/a |  | RED |
+| G-J4-d | journey | Was RED at journey 4's landing (maker 4547's probe, re-derived by door 4553 on the real worker: beat's organ isolation caught the world failure, so run_forever never reconnected). A standing worker survives a database restart: a world failure inside a beat reaches run_forever's reconnect. Built (f3051bc2, carried by maker 4572 and named by the cherry-pick line of the landed commit): beat's organ() raises OperationalError out of the beat when its connection is closed, so run_forever reconnects after BACKOFF_SECONDS; every other exception, a live connection's OperationalError included, stays one organ's error. AMBER: the witness is a real worker process whose mark is read back by SQL (no §2 artifact), its module is HEDGED, and a half-open socket is not detected (the ponytail ceiling) | packages.spine.worker::beat; packages.spine.worker::run_forever | tests/test_worker_seams.py::StandingWorkerReconnects::test_a_KILLED_connection_then_a_RESTARTED_server_RECONNECT; tests/test_worker_seams.py::StandingWorkerReconnects::test_an_ERROR_on_a_LIVE_connection_stays_ONE_ORGANS | n/a | evidence/doors/worker-db-restart-2026-09-25/DOOR-4564.md | AMBER |
 | G-J3-e | journey | A last inch a named human walked stays walked: today the next sweep opens a NEW task for the same person on the same notice (0091's partial index; `derive_unreached` still reads the `failed` row as unreached), and for a high-need person the any-hour page arm would page again — read from paging.py by maker 4547 and door 4553, not driven (0 pages and 0 on-call contacts on the J-4 rehearsal's campus). Whether a walked task counts as reach may be canon's (ARCHITECTURE.md's guard terminal names "a named human who accepts the last-inch task") | — |  | n/a |  | RED |
