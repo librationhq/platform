@@ -243,6 +243,28 @@ class CascadeWire(unittest.TestCase):
             "an ESP's 'accepted' recorded as the recipient's mail server "
             "answering is the notice claiming a fact nobody has")
 
+    def test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end(self):
+        self._set_quiet(covers_now=True)
+        notice, outbox = self._notice(
+            "night", "routine", [("a", "+15550161", "wn@example.edu")])
+        sms, email = SmsAdapter(), EmailAdapter()
+        out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                       claimant="w-night", adapter=sms, email_adapter=email)
+        self.assertEqual(sms.sent, [], "a routine notice pushed a phone "
+                                       "inside the quiet window")
+        self.assertEqual(email.sent, [], "the fallback leaked past the "
+                                         "window")
+        rows = self._rows(notice)
+        self.assertTrue(all(r[2] == "queued" and r[3] is not None
+                            for r in rows),
+                        f"held legs must be queued-with-a-clock: {rows}")
+        # the email leg cascades from the RELEASE moment, not from now.
+        by_ch = {r[1]: r[3] for r in rows}
+        self.assertGreater(by_ch["email"], by_ch["sms"],
+                           "the fallback does not trail the held primary")
+        self.assertEqual(out["accepted"], 0)
+        self.assertEqual(out["deferred"], 2)
+
     def test_a_HARM_CORRECTION_is_never_held_BY_ITS_OWN_ROW(self):
         """**PIECE A HAD A LAW AND NO CALLER.** `plan_channels` has taken
         `harm_correction` since the day it was written — never held, never
@@ -535,6 +557,59 @@ class CascadeWire(unittest.TestCase):
         self.assertEqual(rows[("w-cmplu-a", "email")][2], "dispatched",
                          "the emergency mail went out and the record put "
                          "it somewhere other than §5.6a's ESP-accept rung")
+
+    def test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED(self):
+        """**0089's ANCHOR, AT THE WIRE.** Q-28's prefetch window has to
+        measure from the moment the bytes left, and every clock on the row
+        before this column MOVED. So `_move` stamps `accepted_at` at the
+        FIRST accept-class rung — sms `gateway_accepted`, email
+        `dispatched` (`_ACCEPT_STATE`, §5.6a's own table).
+
+        Email reaches an accept-class rung TWICE: the MX's later
+        `gateway_accepted` is the second, and re-stamping there would
+        re-open the ten seconds on the PROVIDER's clock — the exact
+        defect the column exists to end. The schema refuses the re-stamp;
+        this witnesses that the worker never even asks, and that the
+        MOVER's clock still moves (so the two are not the same column
+        wearing two names)."""
+        notice, outbox = self._notice("anchor", "urgent",
+                                      [("a", "+15550170", "anc@example.edu")])
+        sms, email = SmsAdapter(), EmailAdapter()
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant="w-anchor", adapter=sms, email_adapter=email)
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, state, accepted_at, updated_at, "
+                        "receipt_ref FROM spine.delivery_projections "
+                        "WHERE notice_id = %s ORDER BY channel", (notice,))
+            before = {c: (s, a, u, r) for c, s, a, u, r in cur.fetchall()}
+        self.assertEqual([s for s, _, _, _ in before.values()],
+                         ["dispatched", "gateway_accepted"],
+                         "each channel must land on its OWN accept rung "
+                         "before the anchor means anything")
+        for channel, (_s, accepted, _u, _r) in before.items():
+            self.assertIsNotNone(accepted,
+                                 f"the {channel} accept recorded no "
+                                 "moment — the window has nothing to "
+                                 "measure from and counts every prefetch")
+        record_dlr(self.conn, tenant_id=T1,
+                   provider_ref=before["email"][3], status="delivered")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state, accepted_at, updated_at FROM "
+                        "spine.delivery_projections WHERE notice_id = %s "
+                        "AND channel = 'email'", (notice,))
+            state, accepted, updated = cur.fetchone()
+        self.assertEqual(state, "gateway_accepted",
+                         "the MX answer did not land, so this witness is "
+                         "not measuring a second accept-class move")
+        self.assertEqual(accepted, before["email"][1],
+                         "the MX's `gateway_accepted` RE-DATED the accept "
+                         "moment — Q-28's window just re-opened on the "
+                         "provider's clock, which is the defect 0089 "
+                         "exists to end")
+        self.assertGreater(updated, before["email"][2],
+                           "the mover's clock did NOT move on a real "
+                           "move — this witness would then pass with both "
+                           "columns frozen")
 
 
 if __name__ == "__main__":

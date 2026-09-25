@@ -917,6 +917,8 @@ class LivingLoop(unittest.TestCase):
         # ponytail: the order only — their reason texts, the window's minute
         # arithmetic and the 08:01 boundary met no σ (G3b §2) and ride no
         # witness now; a σ that reddens one alone, E* green, brings it back.
+        # Listed above but restored (door 4565's A5), not replaced:
+        #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end
         self.assertEqual(
             sorted(thawed.sent),
             sorted([EP[OKAFOR], EP[WREN], EP[TAM]]),
@@ -934,9 +936,12 @@ class LivingLoop(unittest.TestCase):
         #   test_cascade.Cascade.test_ROUTINE_by_day_sends_now_and_CASCADES_the_fallback (σ 003)
         #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end (σ 003, 050)
         #   test_send_deferral.Deferral.test_the_WIRE_REFUSES_a_row_whose_clock_has_NOT_PASSED (σ 050)
-        # ponytail: the held row's own `queued` state and the `deferred`
-        # count are not re-asserted here; a σ that breaks one alone, E*
-        # green, brings its witness back.
+        # ponytail: the held rows' `queued` state and the `deferred` count on
+        # run_send's path are carried by the restored (door 4565's A5)
+        #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end
+        # — listed above, restored, not replaced. A held row's `queued`
+        # state after `resume_send` is not re-asserted here; a σ that breaks
+        # it alone, E* green, brings its witness back.
         self.assertEqual(mail.sent, [], "the fallback fired with the primary")
         with self.conn.cursor() as cur:
             cur.execute(
@@ -958,8 +963,9 @@ class LivingLoop(unittest.TestCase):
             # below, as it reddened the test it replaces on that σ:
             #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
             # ponytail: its `accepted_at` stamped once and never re-dated by
-            # the MX answer met no σ of G3b's and is not carried; 0089's
-            # schema refusal stands, and a σ past it, E* green, brings it back.
+            # the MX answer is carried by that test itself, restored (door
+            # 4565's B3, σ D4565-F), not replaced:
+            #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
             self.assertEqual({m: s for m, (s, _) in rows.items()},
                              {OKAFOR: rung, WREN: rung, TAM: rung,
                               NADIA: "endpoint_suppressed"}, channel)
