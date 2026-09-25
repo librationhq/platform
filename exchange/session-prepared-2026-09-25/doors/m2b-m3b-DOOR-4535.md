@@ -1072,3 +1072,124 @@ Every GFM table needs an ASCII `|` in its delimiter row, and every HTML table ne
 - **The throwaways of `eb0ede4b`, `9cda4210`, `d107ad49` and `8ca02dcf`** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
 
 SAFE
+
+## Re-check (the fourteenth commit b812c1cb: the colon delimiter, math, and the tag check on every line) — 2026-09-25 13:19 IST (07:49 UTC)
+
+*Door 4535, under ruling 64, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I used two throwaway worktrees: `<scratch>/4535/wt11-b812c1cb`, and `<scratch>/4535/wt12-8ca02dcf` with the unit applied.*
+- *Both were removed with `git worktree remove --force`, and `git worktree list` names neither.*
+- *My door worktree is untouched and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- The r2 branch = `b812c1cb952e9043fc734e0a5a7be52c019d9fdf`, one commit on `925ee452`.
+- `origin/main` is still `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2`.
+- `git diff --stat 925ee452 b812c1cb` → `packages/spine/tests/test_capability_ledger.py | 73`, for `63 insertions(+), 10 deletions(-)`.
+- `tools`, `exchange`, `evals`, the map and the map test are unchanged (`git diff --quiet` → 0).
+- The added lines carry `0` home-path prefixes. The commit carries the trailers.
+- The step is still v3: sha256 `f40058af1bb7ea44…` for the scratchpad copy and the checkpoint branch's copy at `d1afdda0`.
+
+### The diff, read whole
+- **Item 24 is restated,** with a new CEILING paragraph.
+- **Ceiling (f) adds "The marker is LEXICAL (door 4536's A10)",** naming `rc=1`, `NOT OK`, `failures=2`, `Failed` and `expected failures`. That is my A15's class, now disclosed.
+- **Ceiling (g) adds that a supersession onto a SCOPE-PHASE-n, WAITS-FOUNDER or `unsettled:` row meets rule 19.** That is my A10, now disclosed.
+- **`COLON_DELIMITER` = `^[ \t\x0b\x0c]*:?-+:?[ \t\x0b\x0c]*$`.**
+- **In `parse`:**
+  - the table-tag check runs first on every line (its position is unchanged, and it is now commented "every line, the table and counts too (A23)");
+  - then the counts block is skipped;
+  - then `$$` or `\begin{` is refused on every remaining line, **the table's cells included**;
+  - then the table is skipped;
+  - then the fence-line and `|` rules run as before, and a line holding `:` that matches `COLON_DELIMITER` is refused by name.
+- **Eight new lies:** X1, X1b and X1c (`:---`, `---:` and `:-:` single-column tables), A29a, A29b and A29c (display math after the table, an `array` in inline math, and `$$` in a row's cell), A23 (a `<table>` in a row's cell) and A23b (a `<td>` inside the counts block).
+- **The removed lines** are item 24's old wording, and the old `if i in counts or start <= i < end:` skip, now split in two. No lie was removed.
+
+### Runs
+- **b812c1cb as pushed** (throwaway wt11): `Ran 3 tests in 0.597s` / `FAILED (failures=1)`. The refusals are the two hand rows, `L-S4.machine-done` and `G-J1-b`. Rule 22 returns `[]`.
+- **No honest ledger is refused, and the counts are unchanged.** I ran `parse()` under `925ee452`'s module and `b812c1cb`'s on the ledger at eight tips: `d68cc7ad` (200 rows), `fc6859d8`, `9cda4210`, `d107ad49`, `15576513`, `8ca02dcf`, `925ee452` and `b812c1cb` (204 each). At every tip:
+  - the new module finds no problems;
+  - the old and new counts are equal (`True`), and the typed block equals the new output (`True`);
+  - no line holds `$$` or `\begin{`, and no colon-dash line exists.
+- **The step v3 on wt11 → exit 0.** It printed its counts whole: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`, then `module: OK`. `git diff --numstat` → `4 4`.
+  - Both modules → `Ran 16 tests in 5.441s` / `OK`.
+  - Refusals `[]` and `[]`; the typed counts equal the module's output.
+  - `--check` → `byte-equal`, rc=0.
+- **`main` `8ca02dcf`** (throwaway wt12): `git diff fc6859d8 b812c1cb` was written to a file and applied with `git apply --index`: rc=0. The step v3 → exit 0, `module: OK`. Both modules → `Ran 16 tests in 5.678s` / `OK`. `--check` → `byte-equal`, rc=0.
+- **The sweep at `b812c1cb`:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+
+### My sabotage sets, controls green on the re-stated copy
+- **The ledger, 48 of 51 RED** (`r9_sabotage_ledger_4535.py`). Control: `Ran 3 tests in 0.622s / OK`.
+  - My standing hunks are RED, including X22f, R23a′–c′, A24x, W1–W5 and W7.
+  - **W9, re-spelled for this tree as two condition edits, is now RED both ways:** W9′ (the tag check skipped inside the counts block) and W9″ (skipped inside the one table), `failures=1` each. **A23 is witnessed.**
+  - **The new rules' hunks.** In the output these are labelled `C1`–`C3`; I call them K-C1 to K-C3 here, because my earlier class-binding hunks are also C1 and C2. These are RED:
+    - M1 (the math rule removed), `failures=3`;
+    - M2 (the math rule skipped inside the table);
+    - M3 (only `$$` checked);
+    - K-C1 (the colon rule removed), `failures=3`;
+    - K-C2 (the colon must lead).
+  - **Survivors:**
+    - **W6** (`~~~` not a fence line) and **W8** (the whitelisted pair need not be ``` ), as before. Neither can hide a row alone; the reasons are in the previous section.
+    - **K-C3** (`COLON_DELIMITER` without U+000B/U+000C). **Load-bearing**, see A25. In memory, a single-column table whose delimiter is `\x0b:---\x0b` is refused as committed (`line 327 is a single-column table's delimiter row`) and passes under K-C3 (`[]`).
+- **The generator, 17 of 17 RED** (`r2_sabotage_map_4535.py` on wt11). Control: `Ran 13 tests in 4.807s / OK`. The tree ended `status after: clean`.
+
+### The new rules' edges (in memory, on the re-stated ledger; "under a line" means after a bar-less text line `G-LS-9 · loop · a step · RED`)
+
+| Shape | Result |
+|---|---|
+| 1) `:` alone under a line | PASSES. Right: no dash, so no delimiter |
+| 2) `:-` under a line | REFUSED (`a single-column table's delimiter row`) |
+| 3) `  -:  ` (spaces) under a line | REFUSED |
+| 3b) `- :` (a space inside the run) | PASSES. Right: not a delimiter cell |
+| 3c) a plain `---` after the table | PASSES. Right, as the maker says: a thematic break or setext line |
+| 4) a `:---` line inside the counts block | Rule 24 lets it stand there. It is REFUSED by the counts compare |
+| 5) `$$` in a row's capability cell as honest text ("priced in $$ units") | REFUSED (`line 173 holds display math`). A false positive, and fail-closed |
+| 5b) `$$` in a row's evidence cell | REFUSED. The same |
+| 6) `\begin{` in prose ("The LaTeX \begin{document} …") | REFUSED. A false positive, and fail-closed |
+| 7) `$\begin {array}{ll} … \end {array}$` (a space after `\begin`) | **PASSES `[]`**. See A26 |
+| 8) a plain-TeX `$\matrix{ … & … \cr }$` | **PASSES `[]`**. See A26 |
+| 9) backtick math `` $`\begin{array}…`$ `` | REFUSED |
+| 10) a `<td>` inside the counts block (lie A23b's shape) | REFUSED (`line 115 holds an HTML table tag`) |
+
+### Is the module's stated ceiling now honest? Yes.
+The ceiling says "the counts see every row of the one table". It names what a reader can still be shown: prose, a list item, an image, a `<div>`, a `<pre>`, a `<dl>`, and a lone `<thead>`, `<tbody>` or `<caption>`. It then adds "any shape a renderer draws as a grid that this whitelist does not name", and it says the door's reading of every diff is "the ledger's last guard".
+
+That sentence is the honest one, because the whitelist's math rule is lexical. Edges 7 and 8 are math grids it does not name, and both fall under that clause, as does whatever MathJax or a later renderer adds. The two disclosures added to (f) and (g) match my A15 and A10 as I measured them. My A24's two requests are met: math is named, and the lone-tag and `\|` costs are stated in item 24.
+
+### What my earlier grounds now read
+- **A23 (the tag check's reach inside the table, unwitnessed): CURED.** The lies A23 and A23b make W9′ and W9″ RED.
+- **A24 (name the math grid; tell future hands the whitelist's cost): CURED in the module.**
+  - Item 24 now names `$$`/`\begin{`, the `|` costs ("not in inline code, an HTML comment or an escaped `\|` either"), and the lone tags.
+  - The ledger's own header line (A20) is still the hand's to add at the landing.
+- **A10 and A15 are now disclosed ceilings,** in (g) and (f).
+- **A19, A21, A22, B2 and A11 stay cured,** and A24 / E8 (CRLF) stays cured.
+
+### BLOCKING (re-check, b812c1cb + the step v3)
+
+**None.**
+- The fourteenth commit changes only the ledger test and does what §16 says.
+- No honest ledger is refused at the eight tips, `main` among them, and the counts are unchanged.
+- The module is green with the step, on the branch and on `8ca02dcf`, and the map is byte-equal on both.
+- My generator set is 17 of 17 RED. My ledger set is 48 of 51 RED, including W9′ and W9″. Two survivors cannot hide a row alone. The third, K-C3, is a tooth the committed code has and no lie witnesses (A25).
+- The stated ceiling is honest, and the sweep is unchanged.
+
+### Advisory (re-check, b812c1cb)
+
+- **A25. The colon rule's U+000B/U+000C half has no witness.**
+  - Sabotage K-C3 (`COLON_DELIMITER`'s space class cut to `[ \t]`) leaves the module green.
+  - Under it, a single-column table whose delimiter is `\x0b:---\x0b` passes with `[]`. The committed code refuses it by line.
+  - This is B3's shape, a delimiter spaced with U+000B, which door 4536 showed a renderer draws, carried to the single-column case.
+  - Cure, one fixture lie: X1 with the delimiter `\x0b:---\x0b`, expecting `a single-column table's delimiter row`.
+- **A26. The math rule is lexical, and two spellings pass it.**
+  - `$\begin {array}{ll} … \end {array}$` has a space after `\begin`, which TeX skips after a control word.
+  - `$\matrix{ … & … \cr }$` is plain TeX's matrix, with no `\begin`.
+  - Both give `[]` (edges 7 and 8). Whether GitHub's MathJax draws them as grids I did not render.
+  - The stated ceiling already covers them ("any shape a renderer draws as a grid that this whitelist does not name"), so this is recorded, not owed.
+  - If the hand wants them closed: refuse `\begin\s*{`, and refuse `\matrix`, `\array` and `\cases` in any math, or refuse inline math `$…$` altogether in a ledger that has no use for it.
+
+### Could not verify (re-check, b812c1cb)
+
+- **Not run:** `check_landing` on the landing's eventual base, CI, Linux, the full shards, DB tests and `test_suite_integrity`.
+- **Not rendered:** edges 3c, 7, 8 and K-C3's `\x0b:---` in GitHub. I judged them from the GFM spec and cmark-gfm's table scanner as I understand it, and from TeX's rule for spaces after a control word. Door 4536's B5 is the rendered witness for the single-column shape.
+- **The throwaways of four `main` tips** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
+
+SAFE
