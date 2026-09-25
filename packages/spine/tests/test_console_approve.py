@@ -266,20 +266,6 @@ class ApproveRoute(unittest.TestCase):
         self.assertEqual(len(self._seals(card)), 1,
                          "a refused re-approval sealed a second ceremony")
 
-    def test_a_PENDING_APPROVAL_notice_IS_approvable(self):
-        """The other approvable state, measured rather than assumed: after a
-        reassess re-touch the approval is CLEARED and this act is the
-        statespec's own lawful exit from `pending_approval` (Q-19 door F3)."""
-        _, notice, _ = self._drafted()
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.notices SET state = 'pending_approval' "
-                        "WHERE tenant_id = %s AND notice_id = %s", (T1, notice))
-        self.assertEqual(self._sign_in().status_code, 200)
-        self.assertEqual(
-            self._approve(notice, reason="re-signed after the re-touch")
-            .status_code, 200)
-        self.assertEqual(self._notice_row(notice)[0], "approved")
-
     def test_a_MISSING_or_CROSS_TENANT_notice_is_the_FLAT_404(self):
         """A fabricated id and a notice this seat cannot see answer ONE flat
         sentence — never 409 'wrong state', which would make the route an

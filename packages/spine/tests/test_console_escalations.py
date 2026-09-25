@@ -43,6 +43,13 @@ properties, in the last section:
     campus's task standing;
   * the schema refuses a close with no human behind it (0095's CHECK);
   * the act refuses a caller-owned transaction (ARC-β door P2-1).
+
+**2026-09-25, ruling 99's deletion batch:** properties 2, 4 and 5's drop are
+held by the end-to-end journeys now — 2 by `test_living_loop`'s
+`test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS`, 4 by it and by
+`test_full_loop_rehearsal`, 5 by `test_full_loop_rehearsal`'s ⑧ — and the
+act's close-and-seal claims ride
+`test_a_SECOND_close_refuses_409_and_NAMES_THE_OPERATOR_not_the_person`.
 """
 import inspect
 import os
@@ -247,25 +254,6 @@ class Escalations(unittest.TestCase):
                          "a REACHED person is on the last-inch queue — the "
                          "read shows the roster, not the open work")
 
-    def test_a_SUPPRESSED_obligation_APPEARS_with_its_REASON(self):
-        """Canon's endpoint-invalidation law (ARCHITECTURE.md:462-475): the
-        obligation SURVIVES a suppression and opens a restore-reach task. It
-        surfaces here carrying `endpoint_suppressed` — a human working the
-        last inch needs to know there is no endpoint, not that a clock ran
-        out. DON'T 5: the reason is never bare."""
-        n = self._notice("supp", members=["esc-supp"])
-        self._row(n, "esc-supp", "sms", "endpoint_suppressed",
-                  detail="no_endpoint")
-        open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
-
-        found = self._by_ref(self._read())
-        self.assertIn("esc-supp", found,
-                      "a survives-suppression obligation did not surface — a "
-                      "person still owed the notice fell off the seat")
-        self.assertEqual(found["esc-supp"].reason, "endpoint_suppressed",
-                         "the task surfaced without the reason it opened — the "
-                         "human cannot tell a dead endpoint from a dead clock")
-
     def test_the_read_carries_the_NOTICES_OWN_CONTEXT_from_the_record(self):
         """Nothing invented: the notice's own owner and state travel from
         `spine.notices` onto the escalation, so the operator knows WHICH
@@ -294,68 +282,6 @@ class Escalations(unittest.TestCase):
                              "LEFT-join and carry the context")
         self.assertFalse(e.notice_harm_correction,
                          "an ordinary notice read as a harm correction")
-
-    def test_HIGH_NEED_sorts_FIRST_the_loud_ones_the_seat_meets_first(self):
-        """The read orders `high_need DESC, opened_at ASC` — the most-at-risk
-        person the founder pages is the FIRST thing the seat meets. A queue
-        that buried the high-need person under ordinary ones would be a page
-        that does not page.
-
-        SABOTAGE (`ORDER BY high_need DESC` dropped): the two rows come back
-        in member-ref order and this witness goes red."""
-        n = self._notice("resolve",
-                         members=["aaa-ordinary"], declared=["zzz-highneed"])
-        # names chosen so member-ref order (a < z) is the OPPOSITE of the
-        # high-need-first order — the only way this test can tell them apart.
-        self._row(n, "aaa-ordinary", "email", "dispatched", ago_minutes=61)
-        self._row(n, "zzz-highneed", "email", "dispatched", ago_minutes=61)
-        open_restore_reach_tasks(self.conn, tenant_id=T1, notice_id=n)
-
-        order = [e.member_ref for e in self._read()
-                 if e.member_ref in ("aaa-ordinary", "zzz-highneed")]
-        self.assertEqual(order, ["zzz-highneed", "aaa-ordinary"],
-                         "high-need did not sort first — the person the ruling "
-                         "pages is buried under an ordinary one")
-
-    def test_a_RESOLVED_task_DROPS_OUT_of_the_open_queue(self):
-        """This is the LIVE work, not a history. A task a human has worked
-        stops standing on the seat — otherwise the queue never empties and the
-        calm best-state (§7.1) can never be true.
-
-        **CLOSED THROUGH THE ROUTE (R4a), not a direct write.** This witness
-        used to stand in for the act with `UPDATE … SET resolved_at = now()`,
-        because the act did not exist and the property under test was the
-        READ's. The act exists now, so the loop is closed end to end: a named
-        human posts the resolve, the read is asked again, and the person is
-        gone. The direct write would ALSO no longer be lawful — 0095's
-        `restore_reach_resolved_together` refuses a close with no human behind
-        it, which is its own witness two tests down.
-
-        **AND THE SEAL SURVIVES THE DROP.** Falling off the queue is not
-        disappearing: the row keeps its resolution and the chain keeps the
-        record of who closed it. A surface that dropped the person and a
-        record that forgot the walk would be the same failure twice."""
-        ref = "esc-worked"
-        task_id = self._a_task_on_the_seat(ref)
-        self.assertIn(ref, self._by_ref(self._read()),
-                      "the fixture's task is not on the seat — every "
-                      "assertion below would be vacuous")
-
-        self._sign_in()
-        r = self._resolve(task_id, reason="reached them at the front desk")
-        self.assertEqual(r.status_code, 200, r.text)
-
-        self.assertNotIn(ref, self._by_ref(self._read()),
-                         "a resolved task still stands on the seat — the read "
-                         "shows history, not the open work")
-        # the record does NOT drop with it.
-        resolved_at, resolved_by, resolved_reason = self._task_row(task_id)
-        self.assertIsNotNone(resolved_at)
-        self.assertEqual(resolved_by, APPROVER)
-        self.assertIn("front desk", resolved_reason)
-        self.assertEqual(len(self._staged(task_id)), 1,
-                         "the close left no seal — the person came off the "
-                         "queue and the chain has no record of the walk")
 
     def test_spine_console_reader_is_DENIED_on_the_task_tables(self):
         """THE MEASURED REFUSAL, recorded as a live assertion rather than a
@@ -759,70 +685,6 @@ class Escalations(unittest.TestCase):
                       "gate closed the surface instead of guarding it")
 
     # ── R4a · THE RESOLVE ACT — a named human closes the last inch ────────
-    def test_the_RESOLVE_route_CLOSES_the_task_and_the_SEAL_NAMES_THE_HUMAN(
-            self):
-        """**THE ACT THIS SLICE EXISTS FOR** (founder ruling R4a, frontier
-        council 2026-08-12). Until this route, `resolved_at` was a column
-        nothing in `packages/` had ever written — the last-inch queue could
-        only fill. A named human now closes one, and the permanent record
-        names the human the SYSTEM WITNESSED, resolved from the signed cookie
-        against the directory, never a string a caller supplied.
-
-        **AND THE SEAL FOLDS ONCE.** Staging proves the act wrote something;
-        only `fold_staging` proves it became the sealed record a verifier
-        reads. It folds as a HUMAN's act (`actor_type = 'human'`, not the
-        opener's `system_job`) and CARD-SCOPED against the notice's own card
-        — `restore_reach` is not one of 0002's four system-scoped namespaces,
-        so a card-free seal would have been refused by `card_scope` and
-        quarantined instead of sealed.
-
-        RED-first: the route did not exist (404 on the path), the literal was
-        not minted (`events_literal_fkey` at the fold), and the columns did
-        not exist (`resolved_by` unknown)."""
-        task_id = self._a_task_on_the_seat("esc-closed-by-a-name")
-        self._sign_in()
-        r = self._resolve(task_id, reason="called them; they are at Reach Hall")
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()["resolved_by"], APPROVER,
-                         "the act's own answer does not name the session "
-                         "operator — the surface would report a walk to "
-                         "somebody who did not take it")
-
-        resolved_at, resolved_by, resolved_reason = self._task_row(task_id)
-        self.assertIsNotNone(resolved_at, "the task did not close")
-        self.assertEqual(resolved_by, APPROVER,
-                         "the row does not name the SESSION operator — the "
-                         "resolver is still a caller's string")
-        self.assertIn("Reach Hall", resolved_reason)
-
-        staged = self._staged(task_id)
-        self.assertEqual(len(staged), 1, "the act did not seal, or sealed "
-                                         "twice for one walk")
-        self.assertEqual(staged[0]["_actor"],
-                         {"type": "human", "ref": APPROVER},
-                         "the sealed actor is not the witnessed human — a "
-                         "verifier would read a walk with nobody behind it")
-        self.assertEqual(staged[0]["resolved_by"], APPROVER)
-        self.assertEqual(staged[0]["member_ref"], "esc-closed-by-a-name")
-        self.assertEqual(staged[0]["opened_reason"], "unreached_timeout",
-                         "the seal lost WHY the task opened — the chain can "
-                         "no longer read 'opened because X, closed by Y'")
-
-        fold_staging(self.conn, tenant_id=T1)
-        sealed = self._sealed(task_id)
-        self.assertEqual(len(sealed), 1,
-                         "the close did not fold into the chain exactly once")
-        actor_type, actor_ref, payload, card_id = sealed[0]
-        self.assertEqual((actor_type, actor_ref), ("human", APPROVER))
-        self.assertIsNotNone(card_id,
-                             "the seal folded with NO CARD — `restore_reach` "
-                             "is not a system-scoped namespace and 0002's "
-                             "card_scope would have refused it; a card-free "
-                             "row here means the guard moved")
-        self.assertNotIn("_actor", payload,
-                         "the envelope's actor leaked into the sealed "
-                         "payload — the fold's own contract")
-
     def test_NO_SESSION_refuses_401_and_A_MACHINE_CANNOT_CLOSE_A_TASK(self):
         """No cookie → the acting-plane guard's flat 401, before the body
         runs, and the person STAYS ON THE QUEUE. **There is no machine path
@@ -911,8 +773,15 @@ class Escalations(unittest.TestCase):
         seals a second walk — all three assertions below go RED."""
         task_id = self._a_task_on_the_seat("esc-resolve-twice")
         self._sign_in()
-        self.assertEqual(
-            self._resolve(task_id, reason="reached by phone").status_code, 200)
+        first = self._resolve(task_id, reason="reached by phone")
+        self.assertEqual(first.status_code, 200, first.text)
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_console_escalations.Escalations.test_the_RESOLVE_route_CLOSES_the_task_and_the_SEAL_NAMES_THE_HUMAN`:
+        # its claims about the FIRST close ride this witness's first close —
+        # the act's answer here; the row, the seal and the fold at the end.
+        self.assertEqual(first.json()["resolved_by"], APPROVER,
+                         "the act's own answer does not name the session "
+                         "operator")
 
         again = self._resolve(task_id, reason="reached them again")
         self.assertEqual(again.status_code, 409, again.text)
@@ -928,6 +797,25 @@ class Escalations(unittest.TestCase):
         self.assertIn("reached by phone", self._task_row(task_id)[2],
                       "the second close overwrote the first human's account "
                       "of the walk that actually happened")
+        # (the fold, continued) the row names the SESSION operator; the ONE
+        # seal names the witnessed human and keeps why the task opened; and
+        # it folds into the chain once, card-scoped, as a HUMAN's act.
+        self.assertEqual(self._task_row(task_id)[1], APPROVER,
+                         "the row does not name the SESSION operator")
+        [staged] = self._staged(task_id)
+        self.assertEqual(staged["_actor"], {"type": "human", "ref": APPROVER},
+                         "the sealed actor is not the witnessed human")
+        self.assertEqual(staged["resolved_by"], APPROVER)
+        self.assertEqual(staged["member_ref"], "esc-resolve-twice")
+        self.assertEqual(staged["opened_reason"], "unreached_timeout",
+                         "the seal lost WHY the task opened")
+        fold_staging(self.conn, tenant_id=T1)
+        [(actor_type, actor_ref, payload, card_id)] = self._sealed(task_id)
+        self.assertEqual((actor_type, actor_ref), ("human", APPROVER))
+        self.assertIsNotNone(card_id, "the seal folded with NO CARD — "
+                             "0002's card_scope would have refused it")
+        self.assertNotIn("_actor", payload,
+                         "the envelope's actor leaked into the sealed payload")
 
     def test_a_MISSING_or_CROSS_TENANT_task_is_the_FLAT_404(self):
         """A fabricated id and a task belonging to ANOTHER CAMPUS answer ONE

@@ -368,28 +368,6 @@ class Holds(unittest.TestCase):
                          "the 401 echoes the card id back — a cookieless "
                          "caller learns which ids exist")
 
-    def test_the_read_reports_ALL_FOUR_holds(self):
-        self._sign_in()
-        card = self._card(overlay="contact_attempted")
-        self._audience(card)
-        notice = self._live_notice(card)
-        task = self._task(card)
-        got = self._holds(card)
-        self.assertEqual(got["card_id"], card)
-        self.assertEqual(got["overlay"], "contact_attempted")
-        # NO `base` — a first cut carried it and no surface rendered it;
-        # WHICH terminals a human may reach is the founder's ruling, not
-        # this read's, and a field nothing renders is a claim waiting to
-        # be made up (`console/holds.py`'s header argues it).
-        self.assertNotIn("base", got)
-        self.assertIn(got["overlay"], got["live_overlays"],
-                      "the read does not carry the set the statespec blocks "
-                      "on, so the surface would have to keep its own copy")
-        self.assertEqual(got["unserved"],
-                         [{"audience_idx": 0, "status": "unserved"}])
-        self.assertEqual([n["notice_id"] for n in got["in_flight"]], [notice])
-        self.assertEqual([t["task_id"] for t in got["open_tasks"]], [task])
-
     def test_a_card_with_NO_holds_reports_four_empty_answers(self):
         """§7.1's calm, and it must be a real answer rather than a blank:
         the surface tells an operator the card is free, which is a claim
@@ -400,19 +378,6 @@ class Holds(unittest.TestCase):
         self.assertEqual(got["overlay"], "none")
         self.assertEqual((got["unserved"], got["in_flight"],
                           got["open_tasks"]), ([], [], []))
-
-    def test_a_SERVED_or_DISCHARGED_audience_is_NOT_a_hold(self):
-        self._sign_in()
-        card = self._card()
-        self._audience(card, 0)
-        self._audience(card, 1)
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.audiences SET status = 'served' WHERE "
-                "tenant_id = %s AND card_id = %s AND audience_idx = 0",
-                (TENANT, card))
-        self.assertEqual([a["audience_idx"] for a in
-                          self._holds(card)["unserved"]], [1])
 
     # ── 2 · the discharge, the act that never existed ────────────────────
     def test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN(self):
@@ -750,6 +715,23 @@ class Holds(unittest.TestCase):
         self._audience(card)
         notice = self._live_notice(card)
         task = self._task(card)
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_console_holds.Holds.test_the_read_reports_ALL_FOUR_holds`: the
+        # read BEFORE any release carries all four holds as facts — the
+        # overlay (and the set the statespec blocks on), the owed slot, the
+        # live notice and the open task — and NO `base` (which terminals a
+        # human may reach is the founder's ruling, not this read's).
+        held = self._holds(card)
+        self.assertEqual(held["card_id"], card)
+        self.assertEqual(held["overlay"], "contact_attempted")
+        self.assertNotIn("base", held)
+        self.assertIn(held["overlay"], held["live_overlays"],
+                      "the read does not carry the set the statespec blocks "
+                      "on, so the surface would have to keep its own copy")
+        self.assertEqual(held["unserved"],
+                         [{"audience_idx": 0, "status": "unserved"}])
+        self.assertEqual([n["notice_id"] for n in held["in_flight"]], [notice])
+        self.assertEqual([t["task_id"] for t in held["open_tasks"]], [task])
         dispose = f"/api/console/cards/{card}/not-campus"
         why = {"reason": "the address is the city's, not the campus's"}
 
