@@ -9,7 +9,8 @@
 
 ## 2. In flight at the stop
 
-- **Door 4566 (front share, maker 4555 @ 2b96f669) and door 4569 (engine share, maker 4557 @ beadafd0):** IN_FLIGHT_DOORS
+- **Door 4569 (engine share, maker 4557 @ beadafd0): REFUSED** on B1 (row 24's fold deletes the only witness of HIGH_NEED_SURVIVES_ANY_ORDINARY_MEMBERSHIP) and B2 (row 13's "nothing caught" refuted by a one-hunk σ on 0106's comment); by the hand's reading its A2 (rows 20, 21, 23) and A4 (row 11) are KEEP too, and A1's deleted section header is restored. **Maker 4574's brief is prepared, not dispatched** (`briefs/batch-engine-cure-MAKER-4574.md`): the next window dispatches it, then door 4569 re-checks (resumable; id 4569 a6e529a48e3b5a2ed). Its A7: name G6a's R1 reading (rows 9 and 28) in the batch landing's body. Its A8: re-cut the batch on current main and run the four-way merged full loop (the bypass door does).
+- **Door 4566 (front share, maker 4555 @ 2b96f669):** IN_FLIGHT_4566
 - **Maker 4573 handed back** (`claude/batch-notify-4573` @ `c2ed568c` on `135e65bc`: the four tests restored byte-equal to main by an ast proof, WH's assertion, the ponytail lines corrected; five test files only; the hand's gate passed). **Door 4565's re-check of `c2ed568c` was NOT dispatched** (the stop): it is the next window's first act — `SendMessage` to door 4565's agent (resumable; id in `agent-ids.md`: 4565 ac8ec0f966a5ac900) or a fresh door with the brief `briefs/batch-notify-DOOR-4565.md` pointed at the new tip. `cut-batch.sh` already carries the cure sha; the five commits cherry-pick cleanly onto main `b0a3bc54` in order (dry run at the stop).
 - No scheduled wake-up is armed (ruling 114). The monitors expire on their own.
 
