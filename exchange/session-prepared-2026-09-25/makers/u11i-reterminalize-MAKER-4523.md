@@ -971,3 +971,378 @@ The return HOLDS on all three and decides nothing.
 - **The whole unit:** `git revert 7a0c070a 99bdd4c5 672b6e05` (three commits, newest first; the migration goes with `99bdd4c5`).
 
 Cost: this worker only, about 0.84 M tokens across all three rounds (about 0.18 M for this second cure), read from the harness's remaining-token counter. No agents were spawned.
+
+---
+
+## §11 · The third cure (door 4525's B4, A11)
+
+*§11.1 was written at 2026-09-25T02:40Z (from `date -u`, read in the writing command), before any third-cure byte changed. The worktree was at `7a0c070a` with porcelain 0. Door 4525's "## Second re-check (7a0c070a)" (the report is now 875 lines, sha256 `ce45bd3115988287…`) was read whole. It marks B1, B2, B3, A3, A4, A5, A6 and A10 cured, and C12 kept.*
+
+### 11.1 · Every stretch-bound read in the rule, and whether canon's promise is stretch-bound (the hand's ask, before the code)
+
+A mechanical grep of `notify/correction.py` finds one value that carries the stretch: `reopened = max(seq) of card.reopened on this card`. It is used in exactly one query, `ended`: the confessions whose `notice.resolved|notice.expired` is sealed at `seq > reopened`. `ended` feeds three reads, and nothing else in the rule reads the stretch.
+- `named` has been stretch-blind since B3.
+- `staged` (A6) is stretch-blind.
+- The per-person reach classification reads tasks and rows per notice, with no stretch.
+- `worker.py::_corrected` and `console/holds.py` only select `base = 'reopened_for_correction'`.
+
+**The three reads that `ended` feeds:**
+
+- **E-a. The reach guard, `_reach_holds`, over `ended` only.**
+  - **Is canon's promise stretch-bound? NO.**
+    - Canon's row (ARCHITECTURE.md:1443) is *"every correction-notice terminal + confession-ordering guard satisfied"*.
+    - The guard's terminal (:1125-1130) is per `harm_correction` and per harmed recipient: reached, or a named human on the last inch.
+    - A harmed person of a confession that ended in an earlier stretch, or while the card was active, is still owed that. The card's first terminal never read reach: the engine's escalation axis reads `escalation_tasks`, not `restore_reach_tasks`, and that is outside the unit.
+  - **This is B4. CURE:** read reach over EVERY confession on the card whose honest end is sealed, in any stretch, exactly as B3 made `named` stretch-blind.
+- **E-b. F1b's positive condition:** at least one confession has ended since the latest reopen, or the read holds as `awaiting_confession` with no id.
+  - **Is the promise stretch-bound? YES, by canon's own row.**
+    - The reopen exists for a correction. Row 1442: *"a `harm_correction` or material error on a terminal card reopens it into a correction-only state"*. The return is that correction completing (row 1443).
+    - A stretch in which nothing completed has not completed its correction.
+  - **It is load-bearing for a race B3 does not cover.** The common order is reopen FIRST, then the correction (the first round's journey, and U11g's route). Between the two, `named` is empty. Without this rule, the next beat returns the card before the human has sealed the correction: F1a, driven red in round 1.
+  - **KEEP**, and name its cost. A reopen with nothing new to confess never returns. An example is a reopen made only to finish an earlier confession's last inch. The material-error lifecycle is unbuilt (§9.10). That is a reopen outside canon's row, and it holds conservatively.
+- **E-c. `from_correction`, the sealed word's list:** the corrections of the confessions that ended since the latest reopen.
+  - **Is the promise stretch-bound? It is a record field, not a promise to a person.** It records what THIS return returns FROM: canon's `card.reterminalized{from_correction}` is *"the correction completes"* for the reopen.
+  - After E-a's cure, the return is also GUARDED by the reach of confessions that ended earlier. Their own ends are on the chain already (`notice.resolved`/`notice.expired`, and `restore_reach.resolved` when a human walks the last inch).
+  - Naming them in `from_correction` would claim this reopen corrected them. Leaving them out claims nothing false.
+  - **KEEP stretch-bound, stated here.** It is witnessed: the B4 witness asserts `from_correction == [the stretch's own correction]` after the earlier confession's last inch is walked.
+
+### 11.2 · Failure modes, before the code
+
+- **B4 (E-a).** A confession that ended BEFORE the latest reopen has a harmed person who is unreached, with a last-inch task that no named human has resolved. It does not hold the return.
+  - B4b: the cure must not deadlock on an earlier confession whose harmed people were reached, or whose last inch a named human resolved.
+  - B4c: it must not start naming earlier corrections in `from_correction` (E-c).
+- **A11. A correction the fold QUARANTINED holds nothing.**
+  - `store/fold.py` marks a quarantined staging row `folded` (*"so it blocks nothing"*). So it is neither staged nor sealed, and the rule never sees it.
+  - What the record can honestly say is that a correction exists and cannot be read. The return must HOLD with its own machine word, never pass silently.
+  - Nothing in the tree reconciles an event-shaped quarantine row: `intake/damper.py::readmit_quarantined` refuses them (*"re-staging one is a different act nobody has ruled"*). So the hold is, today, one only that act or his ruling clears, and that is said beside `never_sent` and `no_last_inch`.
+- **A11b (found while reading for A11).** A `correction.issued` whose `harmed_recipients` is not an array can come from a doctored staging row: the fold does not check a payload's shape. `jsonb_array_length` RAISES on it, so `correction_holds` raises, and the terminal organ raises for the whole campus every beat. That campus then has no `resolved`, no return, and `errors["terminal"]`.
+  - The honest read is the same word: a correction the record cannot read.
+  - **ONE rule for A11 and A11b:** a `correction.issued` that is sealed, staged or quarantined, whose harmed set is unreadable (quarantined at all, or a non-array list), holds as `correction_unreadable`. The length expression is made total (`CASE jsonb_typeof … = 'array'`), so no row can raise.
+- **Regressions to hold:** B1, B2, B3, A6, A10, C12, and the F1a/F1b/F4a/F7a/F7c laws.
+
+**Witnesses (planned):**
+- **B4:** an organ witness in E7's shape. The earlier confession is ended before the reopen with its harmed row `failed`, and the real sweep opens the task. After the reopen a second confession ends, reached. The card must HOLD with `(c_before, 'last_inch_open', 1)`. Then the real `resolve_restore_reach_task` is called by a named human, the next beat RETURNS, and `from_correction` equals the stretch's own correction (E-c).
+- **A11 + A11b:** an organ witness with one card and two corrections.
+  - A `correction.issued` staged with no `_actor`, which the real fold quarantines.
+  - A `correction.issued` with a string `harmed_recipients`, which the fold seals.
+
+  Neither may let the card return, and neither may raise. The read must be `(None, 'correction_unreadable', 0)` and `(its id, 'correction_unreadable', 0)`.
+- **The regressions:** every existing witness, E\* at module grain, and the sabotage set plus one per new witness.
+
+**§11.1, appended at 2026-09-25T02:46Z before this edge's code: one more scope-edge of the same shape, found while re-reading `ended` for the hand's ask.**
+- **E-d.** `ended` also requires `n.correction_event_id IS NOT NULL`. So a `harm_correction` notice with NO tie to a sealed correction has its reach read by nobody. That is a confession composed straight through C1b, which `confession.py::confession_reach`'s own docstring names as the one shape that can carry a NULL.
+- **Where it comes from.** Production's only confession path, C1c's `authorize_confession_send`, always sets the tie. The shape exists only through a direct library call.
+- **Is the promise tie-bound? NO.** The guard reads the harmed set off the confession's own approval, not off the tie.
+- **CURE:** the reach guard reads every `harm_correction` notice whose honest end is sealed, tied or not. F1b's "a confession ended since the reopen" and `from_correction` keep requiring the tie, because both speak of a sealed correction.
+- **Witness:** an untied confession, its harmed person unreached with an open task, holds the return. It is written first and shown red first.
+
+### 11.3 · Result
+
+- **The third cure is two NEW commits on `7a0c070a`.** Nothing was amended or force-pushed. The commits are:
+  - `4d29ac6b3b829412cb86056fc70993091bc1e9a3`: B4, A11 and A11b;
+  - `27eca118375bbe919526745b97b7cb6b652eabcb`: edge E-d, found by the hand's enumeration.
+- **Pushed.** The push was `7a0c070a..27eca118  claude/u11i-reterminalize-4523 -> claude/u11i-reterminalize-4523`, and `git ls-remote origin refs/heads/claude/u11i-reterminalize-4523` → `27eca118375bbe919526745b97b7cb6b652eabcb	refs/heads/claude/u11i-reterminalize-4523`. There is no pull request.
+- **The unit is now five commits on `64b004d7`:** `672b6e05`, `99bdd4c5`, `7a0c070a`, `4d29ac6b` and `27eca118`.
+- **What is cured:**
+  - **B4:** the reach guard reads every confession on the card whose honest end is sealed, in any stretch.
+  - **E-d:** it reads them tied to a sealed correction or not.
+  - **A11 and A11b:** a correction the record cannot read holds as `correction_unreadable` — quarantined by the fold, or with a harmed list that is not a list — and never raises.
+- **What stays stretch-bound, each stated in the docstring with its reason (§11.1):**
+  - F1b's "a confession ended since the latest reopen" (E-b);
+  - `from_correction` (E-c).
+- **C12 is kept:** it is all in `correction_holds`.
+
+**A disclosure: my scratch evidence from earlier rounds is gone.** The machine rebooted between rounds; door 4525's second re-check notes the same. My scratch directory `scratchpad/4523/` then held only this round's files. So these files, cited in §9 and §10, no longer exist:
+- `logs/cure2/…`, `logs/cure3/…`, `logs/sab/…`;
+- `sabotage.py`, `sabotage2.py`, `sabotage3.py`;
+- `run_mods.sh`, `run_in.sh`.
+
+The verbatim lines those sections paste are what remain of them. This round's harness was rebuilt as `scratchpad/4523/run_in.sh` and `scratchpad/4523/sabotage4.py`. `sabotage4.py` carries all 27 sabotages, the earlier 22 re-anchored plus 5 new ones. Every log below is under `scratchpad/4523/logs/cure4/`.
+
+### 11.4 · The rule now (`notify/correction.py` at `27eca118`, short code)
+
+```python
+reopened = max(seq) of card.reopened                                  # None -> [reopen_not_sealed]
+ended    = EVERY harm_correction notice on the card whose notice.resolved|expired is sealed,
+           ANY stretch (B4), tied or untied (E-d), with the end's seq
+since    = [(n, k) in ended if seq > reopened and k is not None]      # F1b and from_correction (E-b, E-c)
+named    = every sealed correction.issued on the card, harmed list non-empty OR unreadable,
+           with no confession whose end is sealed, ANY stretch (B3)
+staged   = unfolded staged correction.issued on the card, same filter (A6)
+quarantined = staging_quarantine rows for this card, literal correction.issued, same filter,
+           reconciled_at IS NULL (A11)
+holds    = [correction_not_sealed | correction_unreadable(-1)          for each staged]
+         + [correction_unreadable(None)]                               * quarantined
+         + [awaiting_confession(k, latest confession, n) | correction_unreadable(k) for named]
+         + [awaiting_confession(None)]                                 if not since and not holds
+         + _reach_holds(n) for EVERY (n, k) in ended                    # B4, E-d
+# every harmed-list length is TOTAL: CASE jsonb_typeof(...) = 'array' THEN jsonb_array_length ELSE -1 (A11b)
+RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed", "correction_unreadable",
+                "awaiting_confession", "last_inch_open", "never_sent", "no_last_inch",
+                "unreached", "reach_unreadable")
+```
+
+**`correction_unreadable`, beside `never_sent` and `no_last_inch`.** No act in this tree clears it:
+- a quarantine row of event shape is not re-staged by anything (`readmit_quarantined` refuses them), and `reconciled_at` is never written for them;
+- a sealed malformed correction cannot be confessed.
+
+So the hold stands until the owed re-staging act exists, or until his ruling. **For the digest,** this is the fourth shape of the same question: what is owed to the people a correction named, when the record of that correction cannot be read?
+
+### 11.5 · The witnesses, red first
+
+`test_terminal_organ` grows from 20 to 23 witnesses:
+- **`test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return`** (B4, the shape of the door's E7).
+  - A confession is ended before the reopen (`notice.resolved` staged before `card.reopened`), with its harmed row `failed`. The real sweep opens the task.
+  - After the reopen a second confession is served and reached.
+  - The card must HOLD, with the read `[(c_before, 'last_inch_open', 1)]`.
+  - Then a named human resolves the task through the real `resolve_restore_reach_task`. The next beat RETURNS the card, with `from_correction == [c_after]` (E-c).
+- **`test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING`** (A11 and A11b).
+  - One correction is staged with no `_actor`. The real fold quarantines it: `out["chain"]["quarantined"] == 1`.
+  - One correction is staged with `harmed_recipients` as a string. The fold seals it.
+  - Neither may raise (`errors == {}`), and neither may return. The read must be `[(None, 'correction_unreadable', 0), (sealed id, 'correction_unreadable', 0)]`.
+- **`test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return`** (E-d). A `harm_correction` notice with `correction_event_id` NULL, its harmed row `failed`, and its task open. It must HOLD with the read `[(None, 'last_inch_open', 1)]`.
+
+**Red first on `7a0c070a`'s product** (`logs/cure4/redfirst/organ.log`). This ran before any product byte of the third cure existed, with the two witnesses then written:
+
+```
+FAIL test_a_confession_ended_BEFORE_the_REOPEN_its_harmed_UNREACHED_holds_the_return   line 1170
+     AssertionError: {'resolved': 0, 'returned': 1, 'held': []} != {'resolved': 0, 'returned': 0, 'held': []}
+FAIL test_a_correction_the_record_CANNOT_READ_holds_the_return_and_raises_NOTHING      line 1219
+     AssertionError: {'terminal': 'InvalidParameterValue: cannot get array length of a scalar'} != {}
+Ran 22 tests in 19.568s · FAILED (failures=2)
+```
+
+- A11b's red is the organ ITSELF raising for the campus: `errors["terminal"]`.
+- **The same two witnesses on the final tests with the cure reverted** (`git checkout 7a0c070a -- notify/correction.py worker.py`, run, then `git checkout HEAD -- …`; porcelain 0; `logs/cure4/redfirst_final/organ2.log`): `Ran 2 tests in 15.424s` · `FAILED (failures=2)`, with the same two first reds.
+- **E-d's witness, red on `4d29ac6b`**, before its product line changed (`logs/cure4/redfirst/untied.log`): `FAIL test_an_UNTIED_confession_its_harmed_UNREACHED_holds_the_return line 1247`, `AssertionError: {'resolved': 0, 'returned': 1, 'held': []} != {'resolved': 0, 'returned': 0, 'held': []}`, `Ran 1 test in 16.206s` · `FAILED (failures=1)`.
+- **Green at `27eca118`:** `test_terminal_organ` `Ran 23 tests in 19.209s` · `OK`, and the journey `Ran 1 test in 17.485s` · `OK`.
+
+### 11.6 · Runs after the third cure
+
+Run at `27eca118`, one module per process, `SPINE_TEST_WORKER=4523`, 0 logs carrying `skipped '`.
+
+**E\*** (INV-4507 §3b, 25 modules), at module grain:
+
+```
+test_api | Ran 23 tests in 33.477s | OK
+test_cascade_cancel | Ran 22 tests in 16.566s | OK
+test_console_approve | Ran 12 tests in 16.112s | OK
+test_console_dispatch | Ran 23 tests in 17.574s | OK
+test_console_escalations | Ran 20 tests in 16.535s | OK
+test_console_freeze | Ran 15 tests in 16.364s | OK
+test_console_holds | Ran 27 tests in 20.141s | OK
+test_console_instruction | Ran 12 tests in 17.057s | OK
+test_console_ledger | Ran 9 tests in 18.143s | OK
+test_console_quarantine | Ran 25 tests in 21.531s | OK
+test_console_reject | Ran 14 tests in 18.002s | OK
+test_console_text_boundary | Ran 8 tests in 18.917s | OK
+test_full_loop_rehearsal | Ran 1 test in 17.952s | OK
+test_health_seam | Ran 31 tests in 17.739s | OK
+test_intake_interstitial | Ran 4 tests in 17.817s | OK
+test_lifecycle | Ran 35 tests in 19.990s | OK
+test_living_loop | Ran 20 tests in 36.767s | OK
+test_notice_page | Ran 18 tests in 23.020s | OK
+test_reason_visible | Ran 22 tests in 41.335s | OK
+test_session | Ran 18 tests in 19.765s | OK
+test_session_oidc | Ran 40 tests in 38.860s | OK
+test_stale_clock | Ran 23 tests in 17.855s | OK
+test_third_party_verifier | Ran 10 tests in 19.249s | OK
+test_triage_exits | Ran 36 tests in 19.891s | OK
+test_verification | Ran 20 tests in 19.854s | OK
+```
+
+**The rest.** `test_intake` was added this round because the rule now reads `spine.staging_quarantine`, which the damper owns.
+
+```
+test_migrations | Ran 10 tests in 0.361s | OK
+test_tenancy_guard | Ran 11 tests in 18.185s | OK
+test_suite_integrity | Ran 6 tests in 28.444s | OK
+test_statespec | Ran 33 tests in 3.443s | OK
+test_route | Ran 30 tests in 53.118s | OK
+test_terminal_organ | Ran 23 tests in 24.778s | OK
+test_correction | Ran 7 tests in 18.203s | OK
+test_confession | Ran 53 tests in 26.353s | OK
+test_human_act_actor | Ran 10 tests in 19.016s | OK
+test_worker_seams | Ran 13 tests in 19.599s | OK
+test_restore_reach | Ran 16 tests in 18.926s | OK
+test_workorder | Ran 75 tests in 23.105s | OK
+test_paging | Ran 12 tests in 18.635s | OK
+test_model_routing | Ran 17 tests in 38.666s | OK
+test_prompts | Ran 42 tests in 39.824s | OK
+test_pipeline | Ran 83 tests in 91.124s | OK
+test_notice_templates | Ran 47 tests in 121.036s | OK
+test_walking_skeleton | Ran 5 tests in 19.156s | OK
+test_walk_join | Ran 1 test in 18.828s | OK
+test_console | Ran 55 tests in 20.302s | OK
+test_console_notices | Ran 16 tests in 20.299s | OK
+test_console_design | Ran 20 tests in 0.137s | OK
+test_console_lexicon | Ran 17 tests in 0.316s | OK
+test_console_panel_sentences | Ran 16 tests in 0.151s | OK
+test_console_route_guard | Ran 7 tests in 0.022s | OK
+test_access_matrix | Ran 6 tests in 19.211s | OK
+test_notify_compose | Ran 24 tests in 37.164s | OK
+test_reassess | Ran 4 tests in 18.490s | OK
+test_overlay_release | Ran 8 tests in 18.625s | OK
+test_intake | Ran 18 tests in 18.791s | OK
+```
+
+- **Totals:** 55 distinct modules green, 0 red.
+- **The model is unchanged:** nothing under `statespec/` or `route/` changed since `64b004d7`, so the explorer's `7144 · 29492 · 45 (0 never fired)` stands.
+- **An aborted first launch.** A first launch of these runs was stopped by me through the harness's own task stop (my own background task, nothing else) when edge E-d surfaced. That was a minute in, during `test_api`. Every line above comes from the full relaunch at `27eca118`.
+
+### 11.7 · Sabotages after the third cure: 27, one hunk each, every one red, every one reverted
+
+**How they ran.** `scratchpad/4523/sabotage4.py` was applied to the committed `27eca118`. Each sabotage then ran `test_terminal_organ` and `test_living_loop`, one per process, followed by `git checkout -- <path>`. The tracked porcelain was 0 after all 27, and `grep -c restored` gives 27. The diffs are in `logs/cure4/sab/<σ>/diff.patch`, and the full lines are in `logs/cure4/sab/SUMMARY.txt`.
+
+In the table, T is `test_terminal_organ` and L is `test_living_loop`.
+
+| σ | Mode | T | L |
+|---|---|---|---|
+| S1 since-reopen bypassed | F1b | `Ran 23 tests in 25.303s` · `FAILED (failures=2)` | `Ran 20 tests in 37.676s` · `OK` |
+| S2 served bypassed | F1c | `Ran 23 tests in 24.626s` · `OK` | `Ran 20 tests in 36.608s` · `FAILED (failures=1)` |
+| S3 **guard bypassed** | F4a | `Ran 23 tests in 23.326s` · `FAILED (failures=2)` | `Ran 20 tests in 36.297s` · `OK` |
+| S4 **word unsealed** | F5 | `Ran 23 tests in 22.261s` · `FAILED (failures=1, errors=3)` | `Ran 20 tests in 37.489s` · `FAILED (errors=1)` |
+| S5 **axis overwritten** | F3 | `Ran 23 tests in 24.443s` · `FAILED (failures=1)` | `Ran 20 tests in 35.417s` · `FAILED (failures=1)` |
+| S6 gate skipped | F7a | `Ran 23 tests in 23.293s` · `FAILED (errors=1)` | `Ran 20 tests in 37.335s` · `OK` |
+| S7 pointer dropped | F6 | `Ran 23 tests in 24.133s` · `FAILED (failures=2)` | `Ran 20 tests in 36.541s` · `FAILED (failures=1)` |
+| S8 actor human | F6 | `Ran 23 tests in 24.401s` · `OK` | `Ran 20 tests in 37.164s` · `FAILED (failures=1)` |
+| S9 base filter | F2 | `Ran 23 tests in 23.521s` · `FAILED (failures=1)` | `Ran 20 tests in 37.114s` · `FAILED (failures=1)` |
+| S10 word base | F7c | `Ran 23 tests in 21.760s` · `FAILED (failures=2)` | `Ran 20 tests in 34.815s` · `OK` |
+| S11 reach unread | B1 | `Ran 23 tests in 23.838s` · `FAILED (failures=5)` | `Ran 20 tests in 36.208s` · `FAILED (failures=1)` |
+| S12 named unread | B2/B3 | `Ran 23 tests in 24.274s` · `FAILED (failures=3)` | `Ran 20 tests in 36.295s` · `FAILED (failures=1)` |
+| S13 resolve ignored | C5 | `Ran 23 tests in 23.945s` · `FAILED (failures=1)` | `Ran 20 tests in 34.803s` · `FAILED (failures=1)` |
+| S14 never-sent passed | C3 | `Ran 23 tests in 23.825s` · `FAILED (failures=1)` | `Ran 20 tests in 37.075s` · `OK` |
+| S15 unreadable passes | C7 | `Ran 23 tests in 25.063s` · `FAILED (failures=1)` | `Ran 20 tests in 37.976s` · `OK` |
+| S16 returned hidden | A3 | `Ran 23 tests in 23.549s` · `FAILED (failures=8, errors=1)` | `Ran 20 tests in 35.901s` · `FAILED (failures=2)` |
+| S17 checkpoint dropped | A4 | `Ran 23 tests in 23.646s` · `OK` | `Ran 20 tests in 37.246s` · `FAILED (failures=1)` |
+| S18 read blind | C12 | `Ran 23 tests in 23.666s` · `FAILED (failures=8)` | `Ran 20 tests in 37.073s` · `FAILED (failures=1)` |
+| S19 read names people | C8 | `Ran 23 tests in 24.426s` · `FAILED (failures=1)` | `Ran 20 tests in 37.875s` · `FAILED (failures=1)` |
+| S20 named after reopen only | B3 | `Ran 23 tests in 24.542s` · `FAILED (failures=1)` | `Ran 20 tests in 36.032s` · `FAILED (failures=1)` |
+| S21 staged unread | A6 | `Ran 23 tests in 24.197s` · `FAILED (failures=1)` | `Ran 20 tests in 38.262s` · `OK` |
+| S22 no_last_inch → unreached | A10 | `Ran 23 tests in 24.749s` · `FAILED (failures=1)` | `Ran 20 tests in 36.694s` · `OK` |
+| **S23** reach read over `since` only | **B4** | `Ran 23 tests in 24.395s` · `FAILED (failures=2)` | `Ran 20 tests in 37.255s` · `OK` |
+| **S24** quarantined rows held `* 0` | **A11** | `Ran 23 tests in 24.217s` · `FAILED (failures=1)` | `Ran 20 tests in 37.627s` · `OK` |
+| **S25** the named length read raw (no CASE) | **A11b** | `Ran 23 tests in 23.823s` · `FAILED (failures=1)` | `Ran 20 tests in 37.425s` · `OK` |
+| **S26** `from_correction` over every ended confession | **E-c** | `Ran 23 tests in 22.164s` · `FAILED (failures=2)` | `Ran 20 tests in 34.972s` · `OK` |
+| **S27** reach tied to a sealed correction again | **E-d** | `Ran 23 tests in 22.601s` · `FAILED (failures=1)` | `Ran 20 tests in 35.040s` · `OK` |
+
+**The new sabotages' first reds, and the witnesses each reddens:**
+- **S23:**
+  - `…ended_BEFORE_the_REOPEN…` and `…UNTIED_confession…`;
+  - `{'resolved': 0, 'returned': 1, 'held': []} != {… 'returned': 0 …}`.
+- **S24:**
+  - `…CANNOT_READ…`;
+  - `Lists differ: [('2ffe74c8-…', '[22 chars], 0)] != [(None, 'correction_unreadable', 0), ('2ffe[58 chars], 0)]`.
+- **S25:**
+  - `…CANNOT_READ…`;
+  - `{'terminal': 'InvalidParameterValue: cannot get array length of a scalar'} != {}`.
+- **S26:**
+  - `…CONFESSION_served_BEFORE_the_REOPEN…` and `…ended_BEFORE_the_REOPEN…`;
+  - `Lists differ: ['07221570-…', 'e6d076b5-…'] != ['e6d076b5-…']`.
+  - This is the E-c choice, witnessed.
+- **S27:**
+  - `…UNTIED_confession…`;
+  - `{… 'returned': 1 …} != {… 'returned': 0 …}`.
+
+**What each witness catches alone.**
+- S23 through S27 are caught ONLY by their organ witness, with the end-to-end journey green, so each of those witnesses has signal by the doctrine's §1.
+- S13 (a named human's resolve ignored) now reddens the organ too, at B4's release step.
+
+### 11.8 · Files, `check_landing`, and cleanup
+
+The third cure (`7a0c070a..27eca118`) is `3 files changed, 211 insertions(+), 28 deletions(-)`, all `M`. Of that, `4d29ac6b..27eca118` (E-d) is `correction.py` +6/−4 and `test_terminal_organ.py` +26/−2. The unit (`64b004d7..27eca118`) is `7 files changed, 1424 insertions(+), 98 deletions(-)`.
+
+| File (at `27eca118`) | third cure + | third cure − | sha256 (16 hex) |
+|---|---|---|---|
+| packages/spine/notify/correction.py | 89 | 23 | 4346d35b08b378cc |
+| packages/spine/tests/test_terminal_organ.py | 119 | 3 | 79f55f0fc605f025 |
+| packages/spine/worker.py | 3 | 2 | 1d5f2e156af839a5 |
+| packages/spine/console/holds.py (unchanged since 7a0c070a) | — | — | e31a0c23499cfca8 |
+| packages/spine/tests/test_living_loop.py (unchanged) | — | — | 769cdf60c8418898 |
+| packages/spine/tests/test_worker_seams.py (unchanged) | — | — | 47967de6ec94b388 |
+| db/migrations/0125_the_return_reads_a_notices_seals_by_its_id.sql (unchanged) | — | — | 06b4ebe2bd4a570b |
+
+- **What the removed lines are.**
+  - `correction.py`'s 23 are rewrites: the stretch-bound `ended` query, the raw-length `named` and `staged` queries, the hold assembly, and the `RETURN_HOLDS` tuple. The docstring keeps the old reach scope struck.
+  - `worker.py`'s 2 and `test_terminal_organ.py`'s 3 are a docstring line and fixture-signature lines widened.
+- **Nothing weakened.** No assertion was weakened or dropped.
+- **The marks.** Lines carrying ⌁ or ⚑ in the third cure: 0 deleted, 0 added.
+- **Nothing sealed or out of scope was touched:** no sealed-set file, no canon, nothing under `statespec/`, `route/`, `evals/` or `web/`.
+- **Fictional data only:** the tenants `…00fb`–`…00fd`, `rt-<hex>` member refs, `dean-rivera`.
+- **SQL.** Every new or changed statement carries its own `tenant_id = %s`. `test_tenancy_guard` and `test_suite_integrity` are green (§11.6). There is no f-string SQL.
+
+**`check_landing --base origin/main --head HEAD` on the pick.**
+- `origin/main` = `d68cc7ad0fe37dcbac4ced9c6538e7af70cb1bc8` (fetched).
+- In my worktree I ran `git checkout --detach origin/main` and then `git cherry-pick 672b6e05 99bdd4c5 7a0c070a 4d29ac6b 27eca118`. That gave rc 0, with local commits `86f3f29b`, `2d6e61e5`, `729a3efd`, `55ab803c` and `01df8e96`, never pushed.
+- All 7 files are byte-identical to `27eca118` (rc 0 ×7).
+- I then returned to the branch: `git checkout claude/u11i-reterminalize-4523`, HEAD `27eca118`, porcelain 0. The command's output, rc 0:
+
+```
+check_landing: base origin/main  head HEAD  5 commit(s)  7 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 5 commit(s), parsed by `git interpret-trailers --parse`
+  · 01df8e9 declares: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md at c96283f3
+  · 55ab803 declares: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md at c96283f3
+  · 729a3ef declares: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md at c96283f3
+  · 2d6e61e declares: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md at c96283f3
+  · 86f3f29 declares: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md at c96283f3
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 1424 added line(s) in 7 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+```
+
+**On the pick**, the end-to-end set passes:
+- `test_migrations 10`
+- `test_terminal_organ 23` (`Ran 23 tests in 23.665s` · `OK`)
+- `test_living_loop 20` (`Ran 20 tests in 38.970s` · `OK`)
+- `test_walk_join 1`
+- `test_full_loop_rehearsal 1`
+- `test_walking_skeleton 5`
+- `test_console_holds 27`
+- `test_worker_seams 13`
+- `test_suite_integrity 6`
+
+`test_archmap` is still RED (A8, the landing step): `Ran 9 tests in 3.758s` · `FAILED (failures=1)`. A scratch regeneration differs from `main`'s map ONLY by the unit's own additions:
+- `391 → 393 public symbols`;
+- `CardHolds`' line;
+- `class CorrectionHold`;
+- `def correction_holds`;
+- `124 → 125 migrations`;
+- the `0125_…` row.
+
+`main` still ends at 0124.
+
+On the branch's own base, `check_landing --base 64b004d7 --head HEAD` gives `✓ all five checks clean`.
+
+**Cleanup.**
+- My container `spine-intake-test-pg-4523` was left up by the last pick run. It was removed with `docker rm -f -v` (rc 0), and the filter count is now 0.
+- No test process of mine is left.
+- The worktree porcelain is 0.
+
+### 11.9 · Not done, and what stays with the hand or the founder
+
+- **A1** (the two-process window) is unchanged. The `ponytail:` in `_corrected` names it.
+- **A7, A8 and A9** stay as the hand recorded them:
+  - A7: the sweep re-opens a task after a human's resolve;
+  - A8: the architecture map is regenerated at landing;
+  - A9: the console panel's calm sentence.
+- **E-b's cost, named.** A reopen with nothing new to confess never returns. An example is a reopen made only to finish an earlier confession's last inch. That reopen falls outside canon's row 1442, which says a reopen is for a correction. The founder may rule otherwise; until then it holds conservatively.
+- **For the digest, one question in four shapes.** What is owed to a harmed person the machine will never reach or task:
+  - `never_sent`;
+  - `no_last_inch` (their own revoked declaration);
+  - `no_last_inch` (no delivery row at all);
+  - `correction_unreadable` (the correction's own record cannot be read).
+
+  The return HOLDS on all four and decides nothing (ruling 100).
+- **Not run:** `db/apply_harness.py` and the planner measurement for index 0125, as before.
+
+### 11.10 · Revert
+
+- **The third cure alone:** `git revert 27eca118 4d29ac6b`. That restores `7a0c070a`'s refused B4 reading, so do not do it alone.
+- **The whole unit:** `git revert 27eca118 4d29ac6b 7a0c070a 99bdd4c5 672b6e05` (five commits, newest first).
+
+Cost: this worker only, about 0.78 M tokens across all four rounds, read from the harness's remaining-token counter. That is about 0.44 M for the unit, 0.18 M for the first cure, 0.08 M for the second, and 0.08 M for this third cure. No agents were spawned.
