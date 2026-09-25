@@ -641,8 +641,16 @@ class FullLoopRehearsal(unittest.TestCase):
         #   test_criteria_declared.DeclaredDependencies.test_THE_UNION_ADDS_TO_WHAT_STEP_3_FOUND,
         #   test_criteria_people.ResolvePeople.test_A_TIED_SORT_KEY_RESOLVES_TO_THE_SAME_ROWS_EVERY_REPLAY,
         #   test_criteria_people.ResolvePeople.test_THE_CARD_BINDING_SURVIVES_INTO_THE_AUDIENCE.
-        # ponytail: WREN is reached twice through ONE entity by two sources;
-        # the several-entities shape of the dedupe fold is not walked here.
+        # ponytail: WREN is reached twice through ONE entity by two sources,
+        # her declaration last, and every sealed field sits at this walk's
+        # own values — one shape. The shapes it does not walk stay carried
+        # by the restored test_criteria_dedupe tests (door 4569 B1, A2):
+        # test_A_PERSON_IS_ONE_PERSON_ACROSS_ENTITIES_NOT_PER_ENTITY and
+        # test_EVERY_REASON_SURVIVES_THE_MERGE_NOT_THE_FIRST_ONE_FOUND
+        # (several entities), test_HIGH_NEED_SURVIVES_ANY_ORDINARY_MEMBERSHIP
+        # (the high-need reason in either order) and
+        # test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN (every field
+        # dedupe does not own, at a non-default value).
         with self.conn.cursor() as cur:
             cur.execute("SELECT member_ref, membership_id::text FROM "
                         "spine.memberships WHERE tenant_id = %s AND "

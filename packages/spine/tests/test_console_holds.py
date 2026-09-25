@@ -895,6 +895,8 @@ class Holds(unittest.TestCase):
         self.assertEqual(self._staged(card), [],
                          "a REFUSED act staged an event — the record now "
                          "claims a move that did not happen")
+
+    # ── 6 · THE PROTECT AXIS MOVES (D-6) ─────────────────────────────────
     def test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete(
             self):
         """Leg 10's positive half, through the console's own doors, one
