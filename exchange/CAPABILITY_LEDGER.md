@@ -102,17 +102,10 @@ class journey: 22
 class integration: 19
 class refusal: 61
 class scope: 17
-<<<<<<< HEAD
-state GREEN: 54
-state AMBER: 59
-state RED: 61
-state WAITS-FOUNDER: 12
-=======
 state GREEN: 53
 state AMBER: 59
-state RED: 58
-state WAITS-FOUNDER: 13
->>>>>>> 8308dc6d (tests, exchange: the ledger's cure — the run marker is the module's own name, every row earns leaving RED; seven rows cite a door that names their module, R-ALL.roles goes AMBER (M-2b; door 4533 A13, A14, A15))
+state RED: 62
+state WAITS-FOUNDER: 12
 state SCOPE-PHASE-2: 12
 state SCOPE-PHASE-4: 2
 state SCOPE-PHASE-5: 3
@@ -153,7 +146,7 @@ state SUPERSEDED: 1
 | G-LS-1 | loop | The ride-back ask: a governed send class on `/n/{token}` with the seated sentences (ruling 90). Attestation is refused where the reporter can be asked | — |  | n/a |  | RED |
 | G-LS-2 | loop | Ruling 76's story as one E\* test: the accessible-entrance opener goes from `POST /api/reports` to `resolved` by beats and routes only (the console close, no protect `UPDATE`, a fresh tenant), judged GREEN by the published CLI | — |  | n/a |  | RED |
 | G-LS-3 | loop | §5.5 step 2, the doubt-margin expansion | — |  | n/a | unsettled: whether step 2 is Phase-1 scope (map §5 item 14: Phase 1 names criteria engine v1, Phase 2 names ratified doubt-expansion rules) | AMBER |
-| L-S4.machine-done | loop | Machine-`done` stays (ruling 115): a `system_job` may assert `work_done` with itself named as the actor, and the proof records that no human asserted the completion. Owed: the witness for both clauses on the sealed event and in the export a stranger verifies | — |  | n/a | unsettled: the store accepts a machine done today (docket 2026-09-24 line 22) but whether the sealed event names `system_job` and the proof says no human asserted it is not established; a witness unit is owed (ruling 115) | AMBER |
+| L-S4.machine-done | loop | Machine-`done` stays (ruling 115): a `system_job` may assert `work_done` with itself named as the actor, and the proof records that no human asserted the completion. Not built as promised: the store accepts a machine done today (docket 2026-09-24 line 22) but nothing witnesses that the sealed event names `system_job` or that the proof says no human asserted it — a witness unit is owed | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |
 | L-S7.zero-audience | loop | The zero-audience rest (ruling 118): a card whose audience count is zero after `protect_complete` rests as `resolved_pending_proof` only when no draft is armed and no recall is in flight; otherwise it stays active and says why — evaluate on every act (U11f part 2's shape). The proof never claims protection a recall undid | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |
 | G-A1-a | ac | Scenario generator over 8 fictional scenarios, a fresh-tenant runner and a law-2 run record: ≥30 clean runs, zero flakes, the CLI verifier | — |  | UNMEASURED |  | RED |
 | G-A1-b | ac | A performer for `late_not_campus`, with the D-059 leg driven at the store (today it holds at model level only) | — |  | UNMEASURED |  | RED |
@@ -234,7 +227,7 @@ state SUPERSEDED: 1
 | J-3.delivery | journey | Failure path, delivery failures (J3, J4). A refusal lands `failed` and opens a last-inch task. An ambiguous send is terminal with no reconcile. There is no reaper and no dead-letter (AC-10) | organ:last_inch; packages.spine.notify.send::run_send | tests/test_send_worker.py::SendWorker::test_a_REFUSAL_is_failed_never_dressed_as_delivered | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | AMBER |
 | J-all.privacy | journey | Failure path, privacy boundaries (every journey). Built: RLS and the tenancy guard, the shield's read half, the no-echo refusals and the shred home (0124). Missing: an elevation producer. The export is the whole tenant chain | migration:0124_a_shreddable_home_for_ai_prose.sql; packages.spine.store.envelope::shred_envelope | tests/test_tenancy_guard.py::TenancyGuard::test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED; tests/test_notice_page.py::NoticePage::test_the_page_carries_NO_OTHER_PERSONS_ANYTHING | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md | AMBER |
 | J-1.appeals | journey | Failure path, appeals (J1, J5). The appeal table cannot be removed (0004, 0112), but nothing produces an appeal (AC-13) | — |  | n/a |  | RED |
-| G-J1-b2 | journey | Email opt-out is per channel, as today (ruling 116): "email opt-out arrives with the first email's own link". Not built: no production route lets a member opt out of email before a first email (ruling 116's own question) and the email body has no opt-out logic (door 4537 A6). Owed: the opt-out link in every first email and the witness that using it withholds email and nothing else | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |
+| G-J1-b2 | journey | Email opt-out is per channel, as today (ruling 116): "email opt-out arrives with the first email's own link". Not built: no production route lets a member opt out of email before a first email (ruling 116's own question) and the email body has no opt-out logic (door 4537 A6). Owed: the opt-out link in every first email and the witness that using it withholds email and nothing else — supersedes G-J1-b (ruling 116 answered the question that row waited on) | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |
 | J-1.outsider | journey | Failure path, the outside reporter (ruling 117): a card with no dispatched audience re-enters triage with the reporter told so; the reporter is never left with silence. One unit after U11i's return lands | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |
 | I-1 | integration | [seam] SMS outbound (Twilio). In the code's words, "NOTHING in this repo can reach a phone"; fakes exist only under tests | packages.spine.notify.sms::SmsAdapter | tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT | n/a | evidence/doors/n2-fake-wires-2026-09-24/DOOR-4448.md | AMBER |
 | I-2 | integration | [fake] SMS inbound webhook: "fake-Twilio shape", "UNAUTHENTICATED IN THE SANDBOX". It takes JSON, not Twilio's form-encoded body | route:POST /webhooks/sms/inbound; packages.spine.api.app::SmsInboundIn | tests/test_sms_inbound.py::SmsInbound::test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too | n/a | evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md | AMBER |
