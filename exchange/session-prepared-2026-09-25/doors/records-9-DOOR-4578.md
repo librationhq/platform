@@ -460,3 +460,119 @@ REFUSED
   - No `cd` in any chain this round.
 
 REFUSED
+
+## Round 3: re-check of a70a262a (#261)
+
+### T0. What was run
+
+- **The tip.** I fetched at 2026-09-25T22:34:37Z. #261 is OPEN and MERGEABLE on branch `claude/land-records-9v4-2026-09-26`, tip `a70a262a1c101c1d66ad2fb94bbe13e90564d0e6`. It is one commit, whose parent and merge-base are `3978695a` = `origin/main`. #260 is CLOSED.
+- **The worktree.** I worked in a throwaway detached worktree. `git status --porcelain` printed 0 lines after my runs, and I removed it. At 22:40:05Z main and the tip had not moved.
+- **The shape.** The diff has 23 paths (9 `M`, 14 `A`), with 3,490 added lines and 12 deleted. The 12 deletions are all in `exchange/CAPABILITY_LEDGER.md` (row corrections and the counts block), and no row is removed.
+- **Since `d664e3e0`.** 14 files changed, with 36 insertions and 29 deletions.
+
+### T1. The grounds at a70a262a
+
+| ground | state | evidence |
+|---|---|---|
+| B1 | **CURED** (unchanged since round 2) | §8.9's five ids and doors are as in round 2. Its time label reads 04:03 IST, and the commit is `04:03:47 +0530` |
+| B2 / B9 | **CURED** | Case-insensitive counts give 0 for the co-founder's first name in the commit message, the PR title and body, the 3,490 added lines and the 23 paths. The founder's name is 0 everywhere, and the account name and its given-name part are 0 in any case. The message's path clause reads `evidence/investigations/for-the-co-founder-2026-09-25/`. All 11 offering copies equal their transfer-folder sources with both redactions applied and the headers prefixed (11 of 11 reconstructed). The name headers give body and folder counts of 1+1 (DOOR-JP-8), 0+1 (INV-JP-7) and 1+2 (TRANSFER-NOTE), equal to my counts |
+| B3 / B10 | **CURED** | The message classifies the 14 copies by their first three lines, and every group matches the bytes: this cut's account-name header (night note, DOOR-4579, TRANSFER-NOTE line 3); the offering's own disclosure (INV-JP-1–6 and HAND-RUNS on line 1, INV-JP-7 and DOOR-JP-8 on line 3); CROSSCHECK's "does not appear"; the name header (INV-JP-7, DOOR-JP-8, TRANSFER-NOTE); none (the digest). The modified-files sentence and the map sentence hold as in round 2. The groups overlap (A20) |
+| B4 | **CURED** (unchanged) | The night note carries the door's words, and the eleven GitHub checks are SUCCESS |
+| B5 | **CURED** | The AMBER reason holds, as in round 2. The row now also reads "door 4525 SAFE at its fourth round on 27eca118 after three refusals; #233 was the landing's second cut", which matches `DOOR-4525.md:374`, `:660`, `:877` and `:1118`. The living-loop witness is named by its current name (`test_living_loop.py:2646`) |
+| B6 | **CURED** (unchanged) | Fork 8 and R-S1.overflow-delete are as in round 2 |
+
+### T2. The other checks at a70a262a
+
+- **Byte-prefix, driven by cmp.**
+
+```
+./exchange/DOCKET-2026-09-26.md               main=8320    tip=51884   appended=43564  cmp=0
+./exchange/digests/cost-ledger-2026-09-26.md  main=2073    tip=15499   appended=13426  cmp=0
+./exchange/TESTING_DOCTRINE.md                main=24363   tip=27424   appended=3061   cmp=0
+./evidence/maps/journeys-2026-09-24.md        main=81825   tip=82664   appended=839    cmp=0
+./A45_NOTICE_TEMPLATES.md                     main=34447   tip=34714   appended=267    cmp=0
+./exchange/THE_HANDOFF.md                     main=149068  tip=149650  appended=582    cmp=0
+./exchange/CAPABILITY_LEDGER_IDS.txt          main=2046    tip=2112    appended=66     cmp=0
+./session/HANDOFF_LOG.md                      main=116532  tip=117297  appended=765    cmp=0
+```
+
+  Every figure equals the message's. The three dated notes are round 1's bytes with only the time label moved to 04:03 IST. The log entry reads 04:03 IST, after the 03:04 entry. It names door 4579's record and six gap rows, and says the account name is "written as ~ / <user>".
+- **The sources.** The night note and the digest equal the evidence branch's current copies (with the header). The landed D26 is a byte-prefix of the evidence copy.
+- **The ledger.** A row diff against main gives:
+  - changed rows L-S2, L-S5, AC-6, G-A15-b, J-3, I-7;
+  - new rows G-A14-d, R-S1.sms-help, G-A14-e, R-S1.overflow-delete, G-A14-f, G-J3-f;
+  - none removed;
+  - one state move, G-A15-b RED→AMBER.
+
+  This matches the printed step. Its counts equal the message and the counts block item by item (212; ac 72; RED 68). `unittest` gives `OK`, and the `-m` run exits 0. The header correction is now its own timed paragraph after a blank line.
+- **The new row G-A14-f.**
+  - The route stands (`app.py:1220-1225`, `/api/intake/safety-posture`).
+  - `git grep -i 'safety-posture|safety_posture|safetyPosture' -- web/` finds nothing at the tip and at `12c32372`.
+  - INV-JP-1 §6, item 3 (its line 188) says "No web source reads it".
+  - It is class `ac`, floor UNMEASURED, mechanism `—`, RED, with the account's copy as evidence.
+  - Its capability, the elevated 911 line on load during an outage, is canon's. The row holds, with the label and attribution in A21.
+- **G-J3-f** now cites INV-JP-2 §4 item 1 only, and says "whether any other test refuses D1 is not established", which matches item 1.
+- **The doctrine.** The B13 correction is labelled "§8.7's correction bullet (line 108)" (line 108 is that bullet) and attributes the fifteen to "INV-JP-4 §7(a) … at 96a6c051".
+- **The digest's figures.**
+  - "15 rows have every witness HEDGED … and 23 have at least one, the door's count": holds (my round-1 count, same list).
+  - "(the resume at 02:38 IST)" and "3978695a at 03:19 IST": hold.
+  - The five refusals of part 8: enumerated as 1 + 4 = 5, which holds.
+  - §5's "123 rows, 54 distinct worker ids 4507–4570": holds.
+  - §5's "(102 of 123) sum to 18,320,337" is **reproduced** as 26 plain + 60 per-run beside a cumulative + 14 harness-marked + 1 "(this resume)" + 1 derived = 102 rows, summing to 18,320,337 exactly. The label is in A22.
+- **The PR.** The title equals the subject, and the body equals the message without its subject and trailers. `git interpret-trailers --parse` gives 3 trailers, and Landing-Basis names this door.
+- **Walls.**
+  - `SEALED` ∩ the 23 paths = ∅, and no walled path is in the diff.
+  - `non_fictional_pii` over the 3,490 added lines finds 0 hits.
+  - I opened no walled path. I read the transfer folder only for the byte comparison.
+
+### BLOCKING at a70a262a
+
+**None.**
+
+### Advisory at a70a262a
+
+- **A20. The message's classification of the 14 copies is not a partition.**
+  - Its groups (3 + 9 + 1 + 3 + 1) sum to 17 over 14 files, because INV-JP-7, DOOR-JP-8 and TRANSFER-NOTE each sit in two groups.
+  - Every group is right. THE_HANDOFF §3.3 asks that a split say how its parts relate to the headline, for example "(three copies carry two disclosures)".
+- **A21. G-A14-f cites "§5.1a(iii)" and an attribution the record does not hold.**
+  - The label is the route docstring's own (`app.py:1221`). In ARCHITECTURE.md §5.1a, item (iii) is the `stop_reason: refusal` floor, and the open-breaker elevation of the 911 line is item (iv) (`ARCHITECTURE.md:278`). `FORK_INVENTORY.md:60` and `BOOK_IV_THE_FORKS.md:2191` read (iii) the same way.
+  - The row's "measured … by maker 4580 at 12c32372" is not in the landed record. D26:30, D26:42 and D26:50 and the register's 4580 rows name no such measurement. The fact holds by my own grep at `12c32372` and at the tip.
+- **A22. The digest's §5 labels the 102-row sum as "the rows carrying a harness token figure".**
+  - One of the 102 is the derived 62,242 ("(derived, see task)").
+  - The seven "(resumed ×3) … cumulative" rows are excluded, although their cells are harness figures (cumulative over resumes).
+  - The figure is reproducible, and a command beside it (THE_HANDOFF §3.18) would say which rows it sums.
+- **A23. The digest is not wholly at its send state, although D26:56 says "its §0/§2/§5/§7 brought to the send state".**
+  - §2's second bullet still lists G-J4-d and the RLS probe as "Rows that move on the units in flight". Both landed (#257, #256).
+  - §7's first bullet says records part 9 carries "five gap rows"; it carries six.
+  - §7's "Owed units, in order" still lists journey 4's third cut, G-J4-d, the RLS probe, "the HEDGED pin (4560)" (superseded by 4585 in §2) and the doctrine append, all done or superseded.
+  - These are the founder's reading and change no act, so they are advisory under this door's item 6.
+- **A24. D26:56, the line that reports my round 2, carries four slips.**
+  - It quotes my B9 and B10 headings as prefixes, dropping "(B7 at 70d29472, unchanged)" and ", so round 1's B3(a) is not cured (B8(a) at 70d29472, unchanged)" without an ellipsis.
+  - It says my A14 concerned "the 03:5x IST correction line". That line is D26:51, stamped 03:48 IST.
+  - It says my A15's replaced docket line is "this docket's 02:3x IST line". The line is D26:22, stamped 01:19 IST.
+  - Its A12 note says the name remains on the remote "in #258's paths". It is also in #259's and #260's commit messages and PR bodies, once each (my B7 and B9). All three branches are on the remote at `873705b3`, `70d29472` and `d664e3e0`.
+- **A25. My own round-1 A6 said "(this door drove both)" of J-3's `send.py:952-958` and L-S5's acknowledge route. That was wrong.**
+  - I verified both by reading the bytes: the comment at `send.py:952-958`, and the test at `test_console_dispatch.py:422`, which POSTs the acknowledge route. I ran neither.
+  - D26:56's "driven by the door itself in round 1 (its §3), which the hand accepts as the verification" inherits my word. The verification was by reading, and the test runs in the oracle on every landing.
+- **A26. The digest's §5 says records door 4578 "has refused part 9 twice".**
+  - My report file carries three REFUSED verdict lines: round 1 on `873705b3`; the held section on `70d29472`, which rests on B7 and B8 measured before the hold, on a tip withdrawn before a full round; and round 2 on `d664e3e0`.
+  - "Twice" counts full rounds. A grep counts three, and both are right, as THE_HANDOFF §3.14 says of 4562's eight and nine.
+- **A27. Round 1's advisories A7–A11 not named in this cure stand as written.** Their bytes are unchanged apart from what T1 and T2 record.
+
+### Could not verify at a70a262a
+
+- **The harness figures** in the register's new and filled rows: 4582, 4588, and my round 2's 441,671, 39 and 8 min 3 s.
+- **Hand-back quotations in D26:53–55** of doors 4588 and 4582. Their reports are not in the repository.
+- **The offering's own first-line counts.** These are unchanged from round 1.
+- **That I-12 (SCOPE-PHASE-2) covers C3's runtime-RLS gap.** This is the hand's reading at D26:56. I did not adjudicate it.
+
+### Cost of round 3
+
+- **Tokens:** I give no figure. The counter in my view read about 14,557,000 when the round began and about 14,505,000 at writing; the harness's figure governs.
+- **Tool uses:** about 20, by my own tally.
+- **Wall time:** 2026-09-25T22:34:37Z to about 22:42Z.
+- **What I did not do.** No agents spawned; no push, merge, comment or pull-request action; I did not run the oracle, the gate or `check_landing`.
+- **Runs I did make.** The ledger module (`-m` and `unittest`), the reconstruction of the copies against the transfer folder (read-only), and git and `gh` reads.
+- **Slips, disclosed.** `ugrep` refused one context search on complexity, and I redid it in Python. No `cd` in any chain.
+
+SAFE
