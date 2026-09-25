@@ -294,8 +294,28 @@ class FakeProvider:
 
     def close(self):
         """Kill the wire. A later connect is REFUSED, which is what makes the
-        breaker leg a real transport failure rather than a stubbed one."""
+        breaker leg a real transport failure rather than a stubbed one.
+
+        **SHUT DOWN FIRST, OR LINUX KEEPS LISTENING.** `_accept`'s thread is
+        already blocked in `accept()`. On Linux a bare `close()` does not
+        wake it: the socket stays in LISTEN, the next connect is ANSWERED —
+        a confident U1 from a provider called dead — and only then does the
+        port go quiet. macOS wakes the accept on close, so it was refused
+        here either way. Measured by worker 4561 on this class lifted
+        verbatim, python:3.12 on Linux: without the shutdown 200 of 200
+        first connects answered (and, in a second run, 99 of 100 answered
+        with the next one refused); with it 200 of 200 refused. macOS: 200
+        of 200 refused both ways. It is what reddened journey 4's outage
+        leg on CI (`breaker_open` beside `transport_error` on its first
+        card) and never on a Mac."""
         self._stop = True
+        # ponytail: measured on Linux and macOS only; a port that never
+        # listened (bound, read, closed, no accept thread) is the upgrade if
+        # another platform keeps a shut listener answering.
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)   # wakes the blocked accept
+        except OSError:
+            pass    # macOS: a listener has no peer to shut down (ENOTCONN)
         try:
             self.sock.close()
         except OSError:
