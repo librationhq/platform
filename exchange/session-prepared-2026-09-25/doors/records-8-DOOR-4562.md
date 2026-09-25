@@ -574,3 +574,114 @@ The v4 rewrite turned "unmatched" into "matched". That is §3.15's family, a num
 - A second slip, disclosed and corrected before hand-back: I first typed two figures from memory rather than copying them: the log line's appended bytes in P3 as "639+77" (cmp printed 716), and P0's count of unchanged blobs as 13 (the comparison printed 12 SAME). This is the same slip as B8, caught in my own text.
 
 REFUSED
+
+## Round 5: re-check of c84cd882 (#252)
+
+### V0. What was run
+
+Round five by door 4562 (Opus 5.5, xhigh), which made nothing in this landing and spawned no agents. After `git fetch origin` at 2026-09-25T18:41:31Z, the tip was `origin/claude/land-records-8v5-2026-09-25` = `c84cd8826e7e2b54edc4da62ad1a051fc316b3bc`, one commit, with parent and merge-base `96a6c05129f70a03cc4f224ec58ea096cd113305` = `origin/main` (unmoved). I worked in a throwaway detached worktree of that tip, and nothing was written into it.
+
+The sources were:
+- the evidence branch at `9e5196af`;
+- the fourth cut `bbbb8531`;
+- the hand's `cut-records-8v5.sh` and `copies-records-8v5.txt`.
+
+The diff has 17 paths: 5 `M` and 12 `A`. It adds 8,959 lines and deletes 0. Against bbbb8531:
+- 14 files are the same blob.
+- My report grows from 56,974 to 67,401 bytes, round four appended.
+- The 2026-09-26 docket grows from 3,336 to 6,249 bytes, D26:5–8 appended. Both are byte-prefix extensions.
+- Only the log line changed.
+
+Written 2026-09-25T18:47:19Z.
+
+### V1. The grounds at c84cd882
+
+| ground | state | evidence |
+|---|---|---|
+| B1–B7 | **CURED** (unchanged) | The account name, in any case, occurs 0 times in the 8,959 added lines, and so does its given-name part. The 11 new copies other than D26 are byte-equal to their sources at `9e5196af` with the redaction applied, plus the header when the count is non-zero. G5 is the same blob as at bbbb8531. D26 is a byte-prefix of the evidence copy (6,249 of 6,748 bytes). DOOR-4562 equals my file at the end of round four. |
+| B8 | **CURED** | The clause is generated. The script reads line 52 of my report, requires the regex to parse, and asserts matched + unmatched = total. The line at the tip reads "found **91 of 152** spans verbatim in the landed reports. The other 61 are not in the landed report text". I re-ran the generator over the captured lines, which are identical to v4's, with 16 scanned. It printed "13 copies; 7 redacted; 15 occurrences", and its whole message equals the commit's. |
+
+### V2. The advisories at c84cd882
+
+| advisory | state |
+|---|---|
+| A1–A18 | As in round four; the bytes behind them are unchanged. |
+| A19 | CURED at D26:8. The practice is stated: a new worker's row at dispatch, with its cells "in flight"; a re-check's or further round's row at hand-back. The rows it names exist: round two's and round three's rows in this landing's register, and door 4563's re-check and my round four in the 2026-09-26 register on the evidence branch (A22). |
+| A20 | CURED at D26:8. `12f722e0` is "stamped 2026-09-25 23:50:34 +0530 by `git log`", which matches git. |
+
+### V3. The other checks
+
+- **Byte-prefix, driven by cmp:**
+
+```
+exchange/DOCKET-2026-09-25.md                        main=56799   tip=179589  appended=122790 cmp=0
+exchange/TESTING_DOCTRINE.md                         main=18619   tip=24363   appended=5744   cmp=0
+exchange/digests/cost-ledger-2026-09-25.md           main=17292   tip=52077   appended=34785  cmp=0
+exchange/investigations/dispositions-G5-INV-4520.md  main=169090  tip=176074  appended=6984   cmp=0
+session/HANDOFF_LOG.md                               main=113998  tip=114725  appended=727    cmp=0
+```
+
+  The log line reads 00:10 IST, comes after the 18:52 entry, and matches the author date `2026-09-26 00:10:50 +0530`.
+- **The two new docket lines against my round-four words, and D26:5–6.**
+  - D26:7's four quotations are verbatim in my report: the B8 heading, line 52, and the A19 and A20 headings. Its "the v4 message wrote "matched 61 of 152"" is verbatim in that message.
+  - D26:8's facts hold (V2).
+  - D26:5's "pass=10, the advisory CI door fail=1" for #250 matches gh (10 pass, 1 fail; closed 18:31:19Z).
+  - D26:6's seven quotations are door 4563's words in its report on the evidence branch (`…/doors/rls-probe-DOOR-4563.md`). Five are verbatim. Two join the report's bulleted sentences with the list markers dropped (markup ignored).
+  - The D26 lines run in time order: 00:00, 00:00, 00:01, 00:07, 00:10 and 00:10 IST.
+- **The message and the log line, every count checked against the bytes.** These hold:
+  - fifth cut; the four refused tips and their grounds; "'matched 61 of 152' for 91 matched and 61 not";
+  - the four grounds and the two; seven copies and the limit note; four of twenty-three names; four labels and a fifth; lines 262, 293 and 324 and "those three";
+  - 91, 152 and 61, generated;
+  - line 339, D26's "fourth line", and "the two lines written at 00:00 IST";
+  - A1–A13 as disposed; 327, 1,073, 328 and 1,088;
+  - 13, 7, 15, 5 and the named copies, and 169,090, 6,984 and 0, all generated;
+  - 16 paths, generated;
+  - +122,790, +5,744 and +34,785, generated and equal to cmp;
+  - twenty-three tests and E\* = 195; the seven reports and their numbers; eleven groups; four shares;
+  - the derived row; the four "in flight" rows; two rows corrected in place and lines 340 and D26:4;
+  - the trailer's four refused tips;
+  - in the log line: fifth cut; B1–B4, B5–B6, B7, B8; twenty-three; seven reports (six plus G3b); two doors' reports; main `96a6c051`.
+
+  Two do not hold (B9). The PR title equals the commit subject, and the body equals the commit body without its trailers.
+- **Walls.**
+  - `SEALED` ∩ the 17 paths = ∅, and no walled path is in the diff.
+  - Each hold-close word count is one more than at bbbb8531 (`founder-lane` 9, `sealed-lane` 9, `ANSWERS` 8, and `DOSSIER`, `sheets/` and `.env` 4 each). The extra one is my round-four count sentence.
+  - `non_fictional_pii` over the 8,959 added lines finds 0 hits.
+- **CI at 18:45Z.** Two checks had passed and six were pending, and the CI door failed as before. #252 is open and mergeable.
+
+### BLOCKING at c84cd882
+
+**B9. Two counts in this landing's own words were written for earlier cuts and were not re-derived when their files grew.**
+- The message says "door 4562's own report (both rounds) at evidence/doors/records-8-2026-09-25/DOOR-4562.md". The landed report holds four rounds: the first (its sections from line 7), and three further sections at line 183 ("## Re-check of 91a110bc (#249)"), line 311 ("## Round 3: re-check of 32eb2789 (#250)") and line 457 ("## Round 4: re-check of bbbb8531 (#251)").
+- The log line says "the 2026-09-26 docket (new: its first two lines)". The landed D26 carries six dated lines, D26:3–8, from 00:00 to 00:10 IST.
+
+Each count was true at an earlier cut: two rounds at 32eb2789, and two lines at bbbb8531. Each sits in template prose outside the generator. This is §3.15's family: the text that announces a population did not change when the population did. **The first is my miss:** "(both rounds)" was already false at bbbb8531, whose copy held three rounds. My round four listed B1–B6 as "true as stated" and said nothing else needed to change for SAFE. That was wrong, and it cost this round. **Cure:** generate both counts from the bytes at the cut, as the copies and the 91 of 152 now are (for example, one plus the number of `^## (Re-check|Round)` headings in the copied report, and the number of `^- (` lines in the copied D26), or drop them ("door 4562's own report"; "the 2026-09-26 docket (new)"). V3 lists every other count in the message and the log line, each checked against the bytes this round. Nothing else in this landing needs to change for SAFE.
+
+### Advisory at c84cd882
+
+- **A21. D26:5 (00:01 IST) says the v4 message "states only what was measured about sources".**
+  - B8 found that message's one figure inverted.
+  - D26:7 records B8 without pointing back to D26:5.
+- **A22. D26:6 names the new register by its landing path, `exchange/digests/cost-ledger-2026-09-26.md`, which does not exist at this commit.**
+  - The register is on the evidence branch at `exchange/session-prepared-2026-09-25/cost-ledger-2026-09-26.md`. It was opened by `dfb982cd` (00:07:49 IST), and my round four's row was added by `4e7ce1f2` (00:10:42 IST).
+  - D26:4 says of the digest draft that it is on the evidence branch; this line should say the same.
+  - D26:8's "door 4562's rounds 2–4 have theirs so" leans on the register for round four's row.
+  - For its own landing: its header copies the 2026-09-25 header whole, including "rebuilt after the reboot of 07:30 IST from the session's transcript", which is not true of a register opened at 00:07 IST.
+
+### Could not verify at c84cd882
+
+- The harness's figures in the 2026-09-26 register: door 4563's re-check, and my round four's 389,915, 22 and 7 min 39 s.
+- D26:5's `check_landing` output for #251. I did not run it.
+- That doors 4565, 4566, 4569 and 4570 were still in flight at the cut, as the unchanged register's cells say. No docket line records a hand-back.
+
+### Cost of round 5
+
+- Tokens: I give no figure, because the counter in my view does not track my use. The harness's figure governs.
+- Tool uses: about 17 by my own tally.
+- Wall time: 2026-09-25T18:41:31Z to 2026-09-25T18:47:19Z.
+- No agents spawned. No push, merge, comment or pull request action. I did not run the oracle, the gate or `check_landing`.
+- The worktree is removed after this section is written.
+- I re-ran the hand's generator block from `cut-records-8v5.sh` after reading it. It reads my report file without changing it and wrote only to my scratch path.
+- No `cd` in any chain this round.
+
+REFUSED
