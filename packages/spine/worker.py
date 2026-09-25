@@ -1265,8 +1265,9 @@ def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
     correction on the card, sealed or still staged, before the reopen or
     after it (door 4525 B3, A6),** confessed and ended, at least one
     confession ended since the latest reopen, and every harmed person of
-    every confession that ended since it reached, or their last inch
-    resolved by a named human. A card held there is not at the
+    ~~every confession that ended since it~~ **every confession that ever
+    ended on the card (B4)** reached, or their last inch resolved by a
+    named human — and no correction the record cannot read (A11). A card held there is not at the
     gate and is not in this organ's `held`; its reason is on its own read.
 
     ponytail: read before the engine's lock. It is monotone while the card

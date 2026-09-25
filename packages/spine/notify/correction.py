@@ -168,10 +168,18 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 
 #: WHY A REOPENED CARD'S RETURN HOLDS — machine words, one per hold, carried
 #: on the card's own read (`console/holds.py`, `GET /cards/{id}/holds`) with
-#: ids and a count, never a person (U11i, door 4525 B1/B2; B3/A6/A10).
+#: ids and a count, never a person (U11i, door 4525 B1/B2; B3/A6/A10;
+#: B4/A11).
 #:   `reopen_not_sealed`  the reopen is staged, not yet in the chain;
 #:   `correction_not_sealed` a harm correction is staged on this card and not
 #:        yet in the chain — it has no event id until the fold (A6);
+#:   `correction_unreadable` a correction on this card the record cannot read:
+#:        QUARANTINED by the fold (never sealed, marked folded, and no act in
+#:        this tree re-stages an event-shaped quarantine row — `intake/
+#:        damper.py::readmit_quarantined` refuses them), or staged/sealed with
+#:        a harmed list that is not a list (the fold checks no payload shape).
+#:        Beside `never_sent`: only that owed re-staging act, or his ruling,
+#:        clears it (A11);
 #:   `awaiting_confession` a harm correction on this card — sealed before
 #:        the reopen or after it (B3) — has no confession whose honest end
 #:        is sealed; or, with no id, no confession has ended since the
@@ -190,9 +198,12 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        and no task yet — the clock or the machine IS still running, and
 #:        the last-inch sweep opens their task when it runs out;
 #:   `reach_unreadable`   the confession's sealed harmed set cannot be read.
+#: The reach words (`last_inch_open` … `reach_unreadable`) are read over EVERY
+#: confession on the card whose honest end is sealed, in any stretch (B4).
 RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",
-                "awaiting_confession", "last_inch_open", "never_sent",
-                "no_last_inch", "unreached", "reach_unreadable")
+                "correction_unreadable", "awaiting_confession",
+                "last_inch_open", "never_sent", "no_last_inch", "unreached",
+                "reach_unreadable")
 
 
 def correction_holds(conn, *, tenant_id: str,
@@ -251,8 +262,32 @@ def correction_holds(conn, *, tenant_id: str,
     them, `never_sent`, and decides nothing more. A harmed set the record
     cannot read holds too: an empty confession is never a complete one.
 
-    ponytail: one `confession_reach` per confession that ended in the
-    stretch, per reopened card, per beat — a handful of rows at T0; a
+    **EVERY STRETCH-BOUND READ, NAMED (door 4525's second re-check; the
+    hand's ask).** `reopened` feeds ONE query, `ended`, and three reads:
+      * the reach guard — ~~over the confessions ended since the reopen~~
+        **over EVERY confession on the card whose honest end is sealed, in
+        any stretch (B4)**: canon's guard is per harm correction and per
+        harmed person, and a confession that ended while the card was
+        active, or in an earlier stretch, still owes its people. The card's
+        first terminal never read reach (outside this unit);
+      * F1b's "at least one confession ended since the latest reopen" —
+        STRETCH-BOUND BY CANON'S OWN ROW: the reopen exists for a correction
+        (ARCHITECTURE.md:1442) and the return is that correction completing
+        (:1443). It is load-bearing where `named` is empty: the common order
+        is reopen FIRST, then the correction, and without it the next beat
+        would return the card before the correction is sealed. Its cost,
+        named: a reopen with nothing new to confess never returns;
+      * `from_correction` — STRETCH-BOUND: the sealed word names what THIS
+        return returns FROM, the corrections whose confession ended in this
+        reopened stretch. An earlier confession whose reach now GUARDS the
+        return is already on the chain with its own ends; naming it would
+        claim this reopen corrected it.
+    And ONE rule for what the record cannot read (A11, A11b): a correction
+    quarantined by the fold, or carrying a harmed list that is not a list,
+    holds as `correction_unreadable` — never a silent pass, never a raise.
+
+    ponytail: one `confession_reach` per confession that ever ended on the
+    card, per reopened card, per beat — a handful of rows at T0; a
     per-notice reach column lands if a campus ever carries many."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -262,28 +297,37 @@ def correction_holds(conn, *, tenant_id: str,
         reopened = cur.fetchone()[0]
         if reopened is None:
             return [], [_hold(None, None, "reopen_not_sealed", 0)]
+        # every confession on the card whose honest end is sealed, ANY
+        # stretch (B4), with the seq of that end
         cur.execute(
-            "SELECT n.notice_id::text, n.correction_event_id::text "
+            "SELECT n.notice_id::text, n.correction_event_id::text, e.seq "
             "FROM spine.notices n JOIN spine.events e "
             "  ON e.tenant_id = %s AND e.card_id = n.card_id "
             "  AND e.literal IN ('notice.resolved', 'notice.expired') "
             "  AND e.payload->>'notice_id' = n.notice_id::text "
             "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
-            "  AND n.correction_event_id IS NOT NULL AND e.seq > %s "
-            "ORDER BY e.seq", (tenant_id, tenant_id, card_id, reopened))
+            "  AND n.correction_event_id IS NOT NULL "
+            "ORDER BY e.seq", (tenant_id, tenant_id, card_id))
         ended = cur.fetchall()
         # every harm correction on the card with no confession whose honest
-        # end is sealed — in ANY stretch (B3)
+        # end is sealed — in ANY stretch (B3). The harmed list's length is
+        # TOTAL (-1 where it is not a list): `jsonb_array_length` RAISES on a
+        # scalar, and one doctored row then took the terminal organ down for
+        # the whole campus every beat (door 4525 A11b).
         cur.execute(
             "SELECT e.event_id::text, "
-            "  jsonb_array_length(e.payload->'harmed_recipients'), "
+            "  CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = "
+            "  'array' THEN jsonb_array_length(e.payload->'harmed_recipients')"
+            "  ELSE -1 END AS people, "
             "  (SELECT n.notice_id::text FROM spine.notices n "
             "    WHERE n.tenant_id = %s AND n.card_id = e.card_id "
             "    AND n.correction_event_id = e.event_id "
             "    ORDER BY n.created_at DESC LIMIT 1) "
             "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
             "AND e.literal = 'correction.issued' "
-            "AND jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+            "AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+            "  THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+            "  ELSE true END "
             "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
             "  JOIN spine.events x ON x.tenant_id = %s "
             "  AND x.card_id = n.card_id "
@@ -294,23 +338,43 @@ def correction_holds(conn, *, tenant_id: str,
             "ORDER BY e.seq",
             (tenant_id, tenant_id, card_id, tenant_id, tenant_id))
         named = cur.fetchall()
-        # …and every one STAGED here and not yet in the chain (A6)
+        # …every one STAGED here and not yet in the chain (A6)…
         cur.execute(
-            "SELECT jsonb_array_length(payload->'harmed_recipients') "
-            "FROM spine.event_staging WHERE tenant_id = %s AND card_id = %s "
+            "SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients') = "
+            "  'array' THEN jsonb_array_length(payload->'harmed_recipients') "
+            "  ELSE -1 END FROM spine.event_staging "
+            "WHERE tenant_id = %s AND card_id = %s "
             "AND literal = 'correction.issued' AND NOT folded "
-            "AND jsonb_array_length(payload->'harmed_recipients') > 0 "
+            "AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
+            "  THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
+            "  ELSE true END "
             "ORDER BY created_at, staging_seq", (tenant_id, card_id))
-        staged = [people for (people,) in cur.fetchall()]
-    holds = [_hold(None, None, "correction_not_sealed", people)
-             for people in staged]
-    holds += [_hold(correction, notice, "awaiting_confession", people)
-              for correction, people, notice in named]
-    if not ended and not holds:
+        staged = [n for (n,) in cur.fetchall()]
+        # …and every one the fold QUARANTINED, unreconciled (A11)
+        cur.execute(
+            "SELECT count(*) FROM spine.staging_quarantine "
+            "WHERE tenant_id = %s AND staging_row->>'card_id' = %s "
+            "AND staging_row->>'literal' = 'correction.issued' "
+            "AND CASE WHEN jsonb_typeof(staging_row->'payload'->"
+            "  'harmed_recipients') = 'array' THEN jsonb_array_length("
+            "  staging_row->'payload'->'harmed_recipients') > 0 "
+            "  ELSE true END "
+            "AND reconciled_at IS NULL", (tenant_id, str(card_id)))
+        quarantined = cur.fetchone()[0]
+    holds = [_hold(None, None, "correction_not_sealed", n) if n > 0
+             else _hold(None, None, "correction_unreadable", 0)
+             for n in staged]
+    holds += [_hold(None, None, "correction_unreadable", 0)] * quarantined
+    holds += [_hold(correction, notice, "awaiting_confession", n) if n > 0
+              else _hold(correction, notice, "correction_unreadable", 0)
+              for correction, n, notice in named]
+    since = [(notice, correction) for notice, correction, seq in ended
+             if seq > reopened]
+    if not since and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
-    for notice, correction in ended:
+    for notice, correction, _seq in ended:
         holds += _reach_holds(conn, tenant_id, notice, correction)
-    return list(dict.fromkeys(c for _n, c in ended)), holds
+    return list(dict.fromkeys(c for _n, c in since)), holds
 
 
 def _hold(correction, notice, reason, people) -> dict:
