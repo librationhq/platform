@@ -40,3 +40,6 @@
 - DELETE 1: test_graph_release::test_a_CONJECTURE_must_say_how_it_was_PRODUCED (nothing caught)
 - FOLD 1: test_graph_release::test_routings_edge_set_is_DERIVABLE_from_the_ratified_ontology (E: the 44 named E* red on S51)
 - firm (no other group named)
+
+## G2b (4542), read 19:15 IST
+- DELETE-E 4, FOLD 10 (§5 names each), nothing-caught 1 (A_REPEATED_SEED_IS_ONE_SEED); the two two-layer refusals KEEP by the hand
