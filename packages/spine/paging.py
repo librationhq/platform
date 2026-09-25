@@ -1,6 +1,9 @@
-"""THE PAGE LANE — after hours, a breach reaches one on-call human
-(the ruled arc under "Prep + on-call page", 2026-08-28; channel ruled
-the same day: THE SEAM).
+"""THE PAGE LANE — the law runs and records; no page reaches anyone yet.
+After hours a breach is to reach one on-call human (the ruled arc under
+"Prep + on-call page", 2026-08-28; channel ruled the same day: THE
+SEAM). Until a provider is wired behind that seam (below), a page is a
+row, a seal and a live ack clock, and nothing is sent; the capability
+ledger's page-lane rows (I-10, J-2.unavailable) carry that state.
 
 The charter, from the ruling itself: after hours the machine does ALL
 the work and holds NONE of the authority; urgent breaches page the
