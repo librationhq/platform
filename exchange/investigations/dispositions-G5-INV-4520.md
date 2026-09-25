@@ -984,3 +984,37 @@ Readings the orchestrator should confirm, because a disposition rests on them:
 ---
 
 Cost: this worker only, about 0.70 M tokens (≈ 0.63 M for the investigation by the context counter when the first copy was written, ≈ 0.07 M for this re-emission); no agents spawned; local compute ≈ 48 min for the whole-suite trace, ≈ 5.5 h for the first σ pass, ≈ 1.6 h for the added σ, the extra coverage and the closing baselines — one worker, serial. Nothing was re-run for this copy.
+
+---
+
+## Appended 2026-09-25 18:58 IST (13:28Z): the four unnamed console-refusal E\* of §0, named
+
+*Asked by the coordinator for the doctrine's dated append. §0 counted "4 console refusals of other groups (`test_console_text_boundary` 1, `test_lifecycle` 3)" by module and count only. Re-applied here to every test those two modules gained since `cc207fd5`. No sabotage was run.*
+
+**Tree and method.** `origin/main` = **`f714b7ffa981c99a677754b739e27b93933db363`** (read at 13:25:34Z after `git fetch origin`). A throwaway detached worktree at that sha. The inventory's tracer `per_test.py`, recovered verbatim from its appendix (`testing-inventory-INV-4507.md`, the appendix block), was run once per module: `SPINE_TEST_WORKER=4520 PYTHONDONTWRITEBYTECODE=1 python3 per_test.py <module> <out.json>`. Results: `test_console_text_boundary` ran 8 tests, OK; `test_lifecycle` ran 35 tests, OK. The container was removed before and after each run. The routes were enumerated as inventory §3 describes, by importing `packages.spine.api.app` and walking `app.routes`. **49 routes** came back (35 in `console_api.py`, 9 in `app.py`, 5 in `session.py`), 18 of them GET, the same as the inventory's count. One note on the walk: the installed FastAPI now wraps each included router in an `_IncludedRouter`, so the walk has to descend through `.original_router`. A naive walk finds only 9 routes. Then the inventory's `estar.py` rule, logic unchanged, was applied to each test's per-test trace plus its own body:
+- ENTRY *API-drive* = a non-GET route handler (other than the session routes) ran during the test, or the body itself posts to a non-session URL.
+- ARTIFACT *REFUSAL* = the body asserts a 4xx status. *VERIFIED* = `verify_export` ran. *READBACK* = a GET handler ran.
+- E\* iff a driving entry **and** an artifact.
+
+Scratch for this pass: `scratchpad/4520/estar9/` (`routes.json`, the two `*.pertest.json`, `classified.json`, `classify.py`). The worktree was removed afterwards with a plain `git worktree remove`, and no `spine-intake-test-pg-4520` remains.
+
+**Which tests are new.** Test names come from the AST, compared at `cc207fd5`, `30c6f776` and `f714b7ff`. `test_console_text_boundary` went 6 → 8 → 8. `test_lifecycle` went 28 → 34 → 35. So there are **9 new tests**, the same set the coordinator lists. One correction to the count: **at my report's tree `30c6f776`, `test_lifecycle` had gained 6 of them, not 7.** `test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED` was added after `30c6f776`. It does not qualify (below), so §0's count stands at either tree.
+
+**The count is four, the same four §0 counted.**
+
+| # | test (`module::Class.test`, lines at `f714b7ff`) | ENTRY it runs (traced handler; body line) | ARTIFACT it asserts |
+|---|---|---|---|
+| 1 | `test_console_text_boundary::TextBoundaryRoutes.test_A1_the_CONFESSION_refusal_counts_the_unresolvable_names_none` (`:372-395`) | **API-drive** `POST /api/console/cards/{id}/confessions` → `console_api.py::console_authorize_confession`. Reached through the helper `_confess` (`:186-246`; the post is at `:241-245`). That helper also drives `POST …/corrections` (`console_issue_correction`, `:226`) and `POST /api/console/send-posture/freeze/lift` (`console_lift_freeze`, `:237`). Sign-in is the entry's ceremony. | **REFUSAL:** 409 asserted (`:386`); the detail states the count and leaks no part of any ref. Control: 200 (`:395`). |
+| 2 | `test_lifecycle::Lifecycle.test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED` (`:1146-1213`) | **API-drive** `POST /api/console/notices/{id}/approve` → `console_api.py::console_approve_notice` (`:1160` is the live control; `:1196-1198` is the refused draft) | **REFUSAL:** 409 asserted (`:1199`), detail "it has left the live span". Control: 200. |
+| 3 | `test_lifecycle::Lifecycle.test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first` (`:1215-1255`) | **API-drive** `POST /api/console/cards/{id}/confessions` → `console_authorize_confession` (`:1245-1249`) | **REFUSAL:** 409 asserted (`:1250`), naming `POST /cards/{id}/reopen`. The mint/staging counts are unchanged. |
+| 4 | `test_lifecycle::Lifecycle.test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved` (`:1296-1381`) | **API-drive** `POST /api/console/notices/{id}/approve` → `console_approve_notice` (`:1345-1347`) | **REFUSAL:** 409 asserted (`:1348`) for the stale ordinary draft. The correction's own notice still approves, through the library. |
+
+None of the four runs `worker.beat`, the CLI or `verify_export`, and none reads back through a GET route. All four are API-drive → REFUSAL, the same shape as the 106 refusals already in the named E\*.
+
+**Why the other five do not qualify.** None of them ran any route handler (traced set ∩ the 49 routes = ∅), and none ran `worker.beat`. None of them posts through the TestClient. Their refusals are Python `ValueError`s raised by library calls, not 4xx at a boundary. So none has an entry, and none has an artifact under §3.
+- `test_console_text_boundary::TextBoundaryRoutes.test_A3_the_ACT_refuses_a_BLANK_ref_among_named_ones_value_free` (`:397-424`) calls `notify/correction.py::issue_correction` directly with a blank ref among named ones and asserts the `ValueError` sentence and an unchanged staging count, both read by SQL. Its docstring says the route's own refusal of the same input is U2h's (the model at the edge); this test is the act's.
+- `test_lifecycle::Lifecycle.test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED` (`:1257-1292`) is library calls throughout: `mint_correction_audience`, a direct SQL `UPDATE` of the card, then `compose_and_approve_confession` → `ValueError`. It asserts row counts by SQL.
+- `test_lifecycle::Lifecycle.test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse` (`:1459-1481`) and `…test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse` (`:1483-1507`) both go through the helper `_race` (`:1383-`). It runs `record_approval` and `protect.py::discharge_audience` on two connections in two threads (a lock-interleaving witness). It asserts which side raised, plus rows by SQL. The second test's trace also reaches `worker.py::_arm_approved` through `_would_arm` (`:1122-1132`), an organ function called directly inside a rolled-back transaction, not the worker's beat.
+- `test_lifecycle::Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED` (`:1510-1542`; added after `30c6f776`) calls `record_approval` directly, rewrites the card's base by SQL, and counts the rail items `worker._arm_approved` would create through `_would_arm`. Again this is the organ called directly, not `beat`, and there is no §2 artifact.
+
+**For the append:** the four tests to name are rows 1–4 above, each API-drive → REFUSAL. Named alongside §0's other 20 unnamed E\*-by-the-letter tests, that makes 24. None of these nine tests is in G5's ownership, and none changes a G5 disposition.
