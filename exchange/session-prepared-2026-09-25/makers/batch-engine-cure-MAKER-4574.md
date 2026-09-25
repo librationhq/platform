@@ -264,3 +264,145 @@ The +/− figures come from `git diff --numstat beadafd0 HEAD`. Line counts are 
 - **Agents spawned:** none. **Deliberately not delegated:** everything; the brief forbids it.
 
 Report path: /private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/batch-engine-cure-MAKER-4574.md
+
+## Second commit after door 4582 (b7bc2e7f712cbf570b057e6a29ceea8caca9a788)
+
+*Appended 2026-09-25 22:37:58Z (2026-09-26 04:07 IST), from `date -u` and `TZ=Asia/Kolkata date`. This was ordered by the coordinator's message after door 4582 (`…/546409d0-…/scratchpad/doors/batch-engine-recheck-DOOR-4582.md`, SAFE; its A1 and A2 were acted on). I spawned no agents. Scripts and outputs are in `4574/`: `restore2.py`, `reword.py`, `astproof2.py` and `.out`, `sigrun2.py` and `.out`, `logs2/`, `suite_tip2.log`, `removed2.out`, `check_landing2_prepush.log`, `push2.log`.*
+
+### The tip and the commit
+
+- **Built on `2e411352`.** At 22:29:30Z, `git rev-parse HEAD origin/claude/batch-engine-4574` printed `2e41135207607c9c8f78b5f4e931990b832d2fa3` on both lines, and porcelain was 0. Main was `3978695a7583fc5cf4118c0bad045e05fc4ea26a`; `git merge-base HEAD origin/main` → `96a6c051…`.
+- **One new commit, pushed:** `b7bc2e7f712cbf570b057e6a29ceea8caca9a788`, `tests: the engine share keeps row 25 as well, and the full-loop fold's comment stops calling five kept tests folded (door 4582 A1, A2)`. No amend and no force: push.log shows `2e411352..b7bc2e7f  claude/batch-engine-4574 -> claude/batch-engine-4574`.
+- **After the push:** following `git fetch`, `git rev-parse HEAD origin/claude/batch-engine-4574` printed `b7bc2e7f…` on both lines, and porcelain was 0.
+- **Trailers:** the same three as the first commit (Landing-Basis, `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, and `Claude-Session` of this session).
+- **Revert:** `git revert b7bc2e7f712cbf570b057e6a29ceea8caca9a788`. That returns the branch to `2e411352`.
+
+### A1: row 25 restored, byte-equal to main
+
+- **How.** `restore2.py` inserts `test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT` and its trailing blank line at the head of `class Dedupe`, taken by ast span from `git show 96a6c051:…`. The diff is `+13/−0`.
+- **Base → HEAD for `test_criteria_dedupe.py` is now `−30` only.** Those are the two methods that stay deleted: `DEDUPE_PUTS…` (row 22) and `A_LATER_REASON…` (row 2).
+- **No helper or import** was needed: it uses `_r` and `dedupe_recipients`, both present.
+- **The proof.** `astproof2.py` compares both `ast.get_source_segment` and the full lines (indent included) from `96a6c051` against the bytes. I ran it on the working bytes (`astproof2.out`) and again after the commit (`astproof2_committed.out`, rc 0, `ALL EQUAL`). Verbatim:
+
+```
+row 25 test_criteria_dedupe::Dedupe.test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT base=46-57 work=46-57 sha16(full lines)=08967ffea170bdfc equal=True
+row 24 test_criteria_dedupe::Dedupe.test_HIGH_NEED_SURVIVES_ANY_ORDINARY_MEMBERSHIP base=78-88 work=78-88 sha16(full lines)=d26222b2e466b846 equal=True
+row 13 test_notify_compose::TheSignedContent.test_the_trigger_says_WHY_in_the_catalog base=1056-1069 work=968-981 sha16(full lines)=18aebd1e4e1cad53 equal=True
+row 20 test_criteria_dedupe::Dedupe.test_A_PERSON_IS_ONE_PERSON_ACROSS_ENTITIES_NOT_PER_ENTITY base=142-148 work=128-134 sha16(full lines)=e689dcdb2b1dae65 equal=True
+row 21 test_criteria_dedupe::Dedupe.test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN base=202-236 work=172-206 sha16(full lines)=d6555a206ef92b8f equal=True
+row 23 test_criteria_dedupe::Dedupe.test_EVERY_REASON_SURVIVES_THE_MERGE_NOT_THE_FIRST_ONE_FOUND base=59-76 work=59-76 sha16(full lines)=143029b0cbb89b5e equal=True
+row 11 test_console_posture::SendPostureTest.test_a_campus_that_never_threw_its_switch_is_OPEN base=165-172 work=165-172 sha16(full lines)=974dc389f794022a equal=True
+ALL EQUAL
+```
+
+- **Agreement with door 4582.** The six full-lines sha16s for rows 24, 13, 20, 21, 23 and 11 equal door 4582's `byteeq.out` values. Those are the same extraction, so this closes the difference door 4582 noted in its §2.
+
+### A1: red first, then green (pasted, `sigrun2.out`, rc 0)
+
+The runner is the first commit's `sigrun.py`, restricted to one σ and the one test. It expects porcelain to be the two files of this commit, and it ran on those bytes before the commit.
+
+```
+== D4569-M1 target=packages/spine/criteria/people.py porcelain-as-expected=True
+  apply rc=0  sha16 2e243784c103a2cf -> 395e1da2731ca351
+  [D4569-M1-red-test_ONE_PERSON_REACHED_TWICE_IS_ONE_REC] rc=1 Ran 1 test in 0.001s / FAILED (failures=1)
+      FAIL: test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT (packages.spine.tests.test_criteria_dedupe.Dedupe.test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT)
+      File "/Users/deepankerseth/Work/.libration-platform-worktrees/batch-engine-4574/packages/spine/tests/test_criteria_dedupe.py", line 55, in test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT
+      AssertionError: Lists differ: ['member-1', 'member-1', 'member-2'] != ['member-1', 'member-2']
+  restored sha16=2e243784c103a2cf RESTORED-OK
+  [D4569-M1-green-test_ONE_PERSON_REACHED_TWICE_IS_ONE_REC] rc=0 Ran 1 test in 0.000s / OK
+  porcelain-after-as-expected=True
+container removed rc=0
+ALL RED-THEN-GREEN
+```
+
+- **Consistency with door 4582.** The failing line `:55` and the message equal door 4582's base run. Row 25 sits at the same place in the class as at base, since nothing above it was removed.
+- **Not re-run by me:** that all 26 E\* modules stay green under M1. That is door 4582's measurement (its §1 and A1), and this commit changes no E\* assertion; FL's change is comment lines only.
+
+### A2: the full-loop comment block reworded
+
+In `test_full_loop_rehearsal.py` the change is `+13/−13` and all of it is comment lines. The block's four header lines ("THE AUDIENCE AS SEALED — FOLDED 2026-09-25 … residents this walk seals):") are unchanged.
+- **The FOLDED list** now holds only the four names that stay folded. Their lines are byte-identical and in their order: rows 22, 19, 26 and 27.
+- **The five kept tests** (rows 25, 20, 23, 24 and 21) move under a new heading:
+  ```
+        # One shape carried here; the test itself kept (doors 4569 and 4582:
+        # a σ reddens each and leaves this walk green — D4569-M1 the first
+        # three, D4569-N1 HIGH_NEED…, D4569-B2 DEDUPE_PRESERVES…):
+  ```
+  Each name keeps its original line, in its original relative order, and the last carries the full stop.
+- **The `ponytail:` line** now names all five as the carriers of the shapes FL does not walk:
+  - several entities (ONE_PERSON…, A_PERSON…, EVERY_REASON…);
+  - the high-need reason in either order (HIGH_NEED…);
+  - every field dedupe does not own, at a non-default value (DEDUPE_PRESERVES…).
+- **Where the σ attributions come from.** Each is measured: M1 on rows 25, 20 and 23, N1 on row 24 and B2 on row 21, by door 4569, door 4582 and my own runs. FL stays green under each, by doors 4569 and 4582. The FOLDED sentence is left as it is for the four names that stay. Door 4582 ran rows 22, 19, 26 and 27 under N1, B2 and M1, and all stayed green (its §3), so nothing I know refutes it for them.
+
+### The modules in one process (`suite_tip2.log`, 22:30:48Z → 22:37:30Z)
+
+The same `suite.py` as before (maker 4557's 19 modules in shard order, plus `test_tenancy_guard` and `test_suite_integrity`, all in ONE process), with `SPINE_TEST_WORKER=4574`.
+- Header: `tip2-4574 modules 129 | shards [22, 22, 22, 21, 21, 21] | check_complete [] | sha16 c1efd675d8ad4feb`.
+- End: `tip2-4574 TOTAL-BAD 0` · `suite exit 0` · `container removed rc 0` · `wrapper rc=0`.
+- Every module printed `OK`.
+- **Only one figure moved against the first commit's run:** `test_criteria_dedupe` went from `Ran 13` to `Ran 14 tests in 0.001s`.
+- The other 20 figures are unchanged: adapter_sources 16, campus_window 6, criteria_expand 27, graph_release 22, route 29, criteria_people 23, notify_compose 21, proof_merkle 1, criteria_seal 34, console_holds 27, console_posture 11, freeze 13, criteria_declared 24, full_loop_rehearsal 1, third_party_verifier 21, proof_chain 1, q34_q35 2, tranche_stop_law 40, tenancy_guard 11 and suite_integrity 6.
+- **Sums** (`awk` over the first 19 `Ran` lines): **333**, against maker 4557's 326 (+7) and my first commit's 332 (+1).
+
+### archmap and the landing checker (never through a pipe)
+
+- `python3 …/tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, **rc 0**.
+- **The checker, as ordered, against the merge-base 96a6c051:**
+  - Command: `python3 …/evals/check_landing.py --base 96a6c05129f70a03cc4f224ec58ea096cd113305 --head HEAD > check_landing2_prepush.log 2>&1 && git -C <worktree> push origin claude/batch-engine-4574 > push2.log 2>&1`.
+  - The chain printed **`push-chain rc=0`**.
+  - The log:
+    - `check_landing: base 96a6c05129f7  head HEAD  3 commit(s)  18 path(s)`
+    - `• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched`
+    - `• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared …`
+    - `• trailers: ✓ 3 commit(s), parsed by \`git interpret-trailers --parse\``
+    - `• digests: ✓ 0 claim(s) added, 0 checkable against the tree`
+    - `• person-data: ✓ clean over 124 added line(s) in 9 file(s) …`
+    - `check_landing: ✓ all five checks clean`
+- **Main's move.**
+  - `git diff --name-only 96a6c051 origin/main` touches neither file of this commit (count 0).
+  - `git merge-tree --write-tree origin/main HEAD` → rc 0: no conflict against `3978695a`.
+  - The batch still has to be cut from current main (door 4582's A3).
+- **End state:** porcelain 0, and `docker ps -a --format '{{.Names}}' | grep -c 4574` printed `0`.
+
+### Files changed by this commit (`git diff --numstat 2e411352 HEAD`; sha256/16 of `git show HEAD:<file>`)
+
+| file | +/− | lines now | sha256 (16) |
+|---|---|---:|---|
+| `packages/spine/tests/test_criteria_dedupe.py` | +13 / −0 | 256 | `f10e44851d82835a` |
+| `packages/spine/tests/test_full_loop_rehearsal.py` | +13 / −13 | 1126 | `65340663e0f33743` |
+
+- **The other three files keep the sha256s in §8:** test_console_holds, test_console_posture and test_notify_compose.
+- **The branch over 96a6c051:** `18 files changed, 124 insertions(+), 597 deletions(-)`.
+
+### The corrected counts (verified; the coordinator's split corrected)
+
+- **The coordinator's message** said the branch "would then remove 22 tests in 14 modules: 14 deleted, 8 folded".
+- **The total holds: 22 tests in 14 modules.** `removed.py` (an AST count of `test*` methods, base / maker-tip / work): `total base 355 maker-tip 326 work 333 | removed at work 22 in 14 modules | restored 7`. `test_criteria_dedupe` now reads `base 16 maker-tip 9 work 14 removed 2 restored 5`.
+- **The split is wrong: it is 15 deleted and 7 folded.** Row 25 is a **FOLD** row in maker 4557's §2 table (`| 25 | \`test_criteria_dedupe::Dedupe.test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT\` | FOLD | FL | G2b:206, G2b:344 |`, by `grep`), not a DELETE row. By `awk` over that table:
+  - `DELETE rows kept deleted: 15 modules: 11` (rows 1–10, 12 and 14–17)
+  - `FOLD rows kept folded: 7` (rows 18, 19, 22, 26, 27, 28 and 29)
+  - 15 + 7 = 22, the same as the AST count.
+- **What the 7 folds carry now:**
+  - FL ③: rows 19, 22, 26 and 27 (exactly the FOLDED list's four names);
+  - FL ⓪: row 28;
+  - `test_console_holds`: row 18;
+  - `test_third_party_verifier`: row 29.
+- **Restored in all: 7 tests.** Rows 11, 13, 20, 21, 23, 24 and 25: two DELETE rows and five FOLD rows.
+
+### What the order asked that I did not do, and why
+
+- **"14 deleted, 8 folded".** I did not state that split, because the bytes and the table give 15 deleted and 7 folded (above). The total of 22 in 14 modules is verified.
+- **E\* under M1 at this tip.** Not re-run by me (door 4582's measurement). Nothing I changed touches an E\* assertion.
+- **Not run by anyone I can see:** the four-way merged FL (door 4569 A8, door 4582 A3).
+- **Door 4582's A4** (records for the landing: the G3a disposition reversal for rows 11 and 13, and the σ path) is a records act for the landing, not code. It was not in my order, so it is not done here.
+
+### Cost of this round
+
+- **Tokens:** about 50,000. This is from this session's context counter (about 14,807,000 at the coordinator's message, about 14,757,000 at this writing). It is not a billing figure.
+- **Tool uses:** about 15, counted by hand.
+- **Wall time:** 22:29:30Z → 22:37:58Z, about 8.5 minutes.
+- **Machine time:** 1 σ run (under 1 s) and the one-process suite (6 min 42 s).
+- **Agents spawned:** none.
+
+Report path: /private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/batch-engine-cure-MAKER-4574.md
