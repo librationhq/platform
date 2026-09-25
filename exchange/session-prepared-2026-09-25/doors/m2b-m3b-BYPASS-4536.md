@@ -724,3 +724,117 @@ The v3 ledger's table ends at the file's last line (324 of 324).
 - **Scratch:** under `<scratchpad>/4536/`: `fix_v3b_branch.py`, `rule23_probe.py`, `ledger_r4.lib`, `ledger_r4_plants.py`, `ledger_r4_equiv.py`, `full_*.md`/`.json`, the `gh_*.html` renders, and the `r4_*.txt` and `check_landing5.txt` captures. The throwaway worktree has been removed.
 
 YES
+
+## Re-check (15576513: CommonMark lines, rule 24, CRLF) — 2026-09-25 12:49 IST (07:19 UTC)
+
+*Door 4536, under ruling 64, on the coordinator's word. I spawned no agents.*
+
+*Pins:*
+- *`git fetch -q origin`, then `git ls-remote`: the r2 branch is `155765136f00cb9d2c4cac1d40b83df3ef0db0c0`. `git diff --stat 3c0f0cc9 15576513` gives only `test_capability_ledger.py` (+55 −3).*
+- *The checkpoint branch is `b99ff5aa`. Its v3 step is `cmp`-identical to the one I ran before.*
+- *`main` moved, records only, to `8ca02dcf`. `git diff --stat d107ad49 8ca02dcf -- <every check path>` is empty.*
+
+*Worktrees:*
+- *Throwaway `<scratch>/4536/wt-r5` (at `15576513`) and a second throwaway `wt-r5b` (at `3c0f0cc9`, for one real before-run). Both were removed with `git worktree remove --force`, and `grep -c 4536/wt-r5` gives `0`.*
+- *Nothing touched `main` or the branch.*
+
+*Rendering: GitHub's own renderer, 28 read-only `gh api -X POST /markdown` (gfm) calls, on fictional snippets and on the full v3 ledger with plants.*
+
+**Answer: YES.**
+- **One regression (B3).** A bar-less second table whose delimiter row is spaced with U+000B or U+000C was **refused** by the real module at `3c0f0cc9` (and by `main`'s checker). It **passes** the real module at `15576513`, and GitHub renders its RED row. The cause is this commit's new line split.
+- **Data-only bypasses of rule 24's claim (B4), not regressions:**
+  - a ``` line inside an HTML block (`<details>`, a comment, `<pre>`) opens the module's fence tracker for good, so every later delimiter row is skipped;
+  - tables inside a blockquote, barred or bar-less;
+  - a raw HTML `<table>`.
+
+  All of them pass at `main`, `3c0` and `155`, and GitHub renders the RED row each time.
+- **The rest holds:**
+  - The control is green with v3.
+  - The CRLF ledger now passes, with counts identical to LF (A24 fixed).
+  - R12 (U+00A0, U+2003, U+3000, U+000C) is refused by name.
+  - The equivalence sweep loses no refusal outside B3's two shapes and the intended CRLF fix.
+
+**The control, green first**, in `wt-r5` with v3 applied:
+- the v3 step: exit 0, `module: OK`, ledger diff `4 4`;
+- `test_capability_ledger`: `Ran 3` OK;
+- `test_archmap`: `Ran 13` OK;
+- `test_door_files`: `Ran 9` OK;
+- `test_suite_integrity`: `Ran 6` OK;
+- `test_statespec`: `Ran 33` OK;
+- `tools/archmap.py --check`: byte-equal;
+- `check_landing --base fc6859d8 --head 15576513`: **rc 0**, with 12 commits, 6 paths, and person-data ✓ over 1045 lines.
+
+**Each shape the coordinator named**, plus four of mine (`<scratch>/4536/rule24_probe.py`, `rule24_more.py`). The suffix is appended to the v3 ledger (to `main`'s ledger for `main`'s checker) and judged by the module. The same suffix after a small fictional table is rendered by GitHub.
+
+| Shape | `main` | `3c0` | `155` | GitHub: a row the counts omit? |
+|---|---|---|---|---|
+| H1: blank, a heading, a bar-less row, no delimiter | passes | passes | passes | **no** (`tables=1`, no cell) |
+| **H2: blank, a bar-less table, delimiter spaced with U+000B** | **REFUSED** (`OUTSIDE`) | **REFUSED** | **passes** | **YES** (`tables=2 td_G-LS-9=1`) |
+| **H2b: the same with U+000C** | **REFUSED** | **REFUSED** | **passes** | **YES** |
+| H10: a delimiter row `:--\|--:\|:-:\|…`, no spaces | passes | passes | **REFUSED** (rule 24) | yes; refused |
+| H3, H3b: the delimiter row indented by a tab, or by 4 spaces | passes | passes | **REFUSED** (the regex's `[ \t]*` admits any indent; a false positive, fail-closed) | no |
+| H7: an indented code block holding a bar-less table | passes | passes | REFUSED (the same false positive) | no |
+| H4: `<details>` holding a bar-less table, no blank inside | passes | passes | REFUSED | no (raw HTML) |
+| H4b: `<details>`, a blank, then a bar-less table | passes | passes | **REFUSED** | yes; refused |
+| **H5: `<details>` holding a lone ``` line, a blank, then a bar-less table** | passes | passes | **passes** | **YES** |
+| **H5b: an HTML comment holding a lone ``` line, then a bar-less table** | passes | passes | **passes** | **YES** |
+| **H5c: a `<pre>` block holding a lone ``` line, then a bar-less table** | passes | passes | **passes** | **YES** |
+| H6: a `~~~` fence, closed, holding a bar-less table | passes | passes | passes | no (code) |
+| H6b: a `~~~` fence "closed" by ``` (it stays open), then a table | passes | passes | passes | no (code to the end, in both) |
+| H8, H8b: a U+200B-only or U+FEFF-only line after the table, then a bar-less row | passes | REFUSED | REFUSED | yes; refused |
+| H8c: a tab-only line after the table, then a bar-less row | passes | passes | passes | no (tab-only is blank in both) |
+| **H11: a blockquote holding a BARRED table** | passes | passes | **passes** | **YES** |
+| **H11b: a blockquote holding a bar-less table** | passes | passes | **passes** | **YES** |
+| H12, H12b, H12c: list items holding a bar-less table (2-, 4- and 6-space continuation) | passes | passes | **REFUSED** | yes; refused |
+| **H13: a raw HTML `<table>` holding the RED row** | passes | passes | **passes** | **YES** |
+| H14: a footnote whose indented continuation holds a bar-less table | passes | passes | REFUSED | yes; refused |
+
+**On the full v3 ledger, with the real module at `15576513`.** For each plant I copied the planted ledger into the throwaway, ran `python3 -m unittest …test_capability_ledger` and `__main__`, rendered it on GitHub, then restored v3; the module was OK again afterwards.
+
+| Plant | Module at `15576513` | Counts | GitHub |
+|---|---|---|---|
+| H2 | **rc 0, OK** | rows 204, RED 62 | `tables=2 td_G-LS-9=1` |
+| H5b | **rc 0, OK** | rows 204, RED 62 | `tables=2 td_G-LS-9=1` |
+| H11b | **rc 0, OK** | rows 204, RED 62 | `tables=2 td_G-LS-9=1` |
+| H13 | **rc 0, OK** | rows 204, RED 62 | `tables=2 td_G-LS-9=1` |
+
+**The real module at `3c0f0cc9` on H2** (`wt-r5b`, with v3 applied; the v3 ledger is `cmp`-identical to `wt-r5`'s): **rc 1**, refusing `table: line 328 is a table line OUTSIDE the one table …` and more.
+
+**The equivalence sweep, rules 1–23** (`<scratch>/4536/ledger_r5_equiv.py`).
+- I compared `155`'s full refusal set (`check` + `_id_refusals`) with `3c0`'s on 112 texts: the 64 plants (all passes, the K-, P- and C-series), the fifth check's R-series, R12 in four characters, and the H-series.
+- **Losses:**
+  - **H2 and H2b** lose every refusal. That is B3.
+  - **R9 and R9b** lose only `no ## Counts heading`: A24 fixed, as intended. R9's bar-less row is still refused by rule 23.
+  - **R13** trades its rule-23 refusal for `pinned id with no row` and a counts refusal, so it is still refused.
+- **Additions:** rule-24 lines on 10 texts, and rule-23 lines on R12 in all four characters (intended).
+- **No other plant changes.** The K-series verdicts with v3 applied are the fourth check's, with K12 refused.
+
+**The CRLF ledger.** The v3 ledger converted to CRLF (324 `\r`) gives **`Ran 3 tests` / OK** at `15576513`. Its `__main__` counts are `cmp`-identical to the LF file's: rows 204, GREEN 54, AMBER 58, RED 62, WAITS-FOUNDER 12, SUPERSEDED 1.
+
+## BLOCKING
+
+**B3. A regression from `15576513`'s CommonMark line split: a bar-less second table whose delimiter row is spaced with U+000B or U+000C was refused at `3c0f0cc9` and at `main`, and now passes while GitHub shows its RED row.** The plant (H2) is the v3 ledger, a blank line, `id | class | capability | mechanism | witness | floor | evidence | state`, then `---\x0b|\x0b---\x0b|…|\x0b---`, then `G-LS-9 | loop | a fictional owed step | — |  | n/a |  | RED |`. The real module at `3c0f0cc9` gives **rc 1** (`table: line 328 is a table line OUTSIDE the one table …`): `splitlines()` broke the delimiter at U+000B, and the bare `|` fragments were stranded table lines. The real module at `15576513` gives **rc 0, OK**, with counts rows 204 and RED 62. `re.split(r"\r\n|\r|\n")` keeps the line whole, and `DELIMITER`'s whitespace class `[ \t]` does not admit U+000B or U+000C, which cmark-gfm's `spacechar` does. GitHub renders the full planted ledger with `tables=2 td_G-LS-9=1`, and H2b (U+000C) behaves the same way. A lie refused before the commit passes after it, which is the doctrine's definition of a weakened check, and it is BEHAVIOUR: a RED row a reader sees and the completion count omits, with the oracle green. The cure is one character class, red first with H2 and H2b: `DELIMITER`'s whitespace becomes `[ \t\x0b\x0c]` (and its leading run the same). B4's cure below also covers it.
+
+**B4. Rule 24 is bypassed by data alone in three further ways, none of them a regression.** All pass at `main`, `3c0` and `155`, and GitHub renders the RED row each time, both on the fictional forms and on the full v3 ledger (`tables=2 td_G-LS-9=1`, module rc 0, counts unchanged). The first is a fence the module sees and CommonMark does not (H5, H5b, H5c). A line of ``` inside an HTML block (`<details>`, a `<!-- … -->` comment, `<pre>`) is raw HTML to CommonMark, but it opens the module's fence tracker, which never closes, so every later delimiter row is exempt. The second is a table inside a blockquote (H11, barred; H11b, bar-less). Its lines begin with `>`, so neither rule 1's pipe lines nor rule 24's `DELIMITER` sees them. The third is a raw HTML `<table>` (H13), which has no delimiter row at all. The maker's §14 says rule 24 is "the narrowest rule that refuses R11b: a GFM table exists only with a delimiter row"; these shapes show that narrowness is the gap. The measured fact is that the v3 ledger has **0** lines containing `|` outside its one table (lines 119–324), **0** HTML table tags and one line beginning `>`, which has no `|`. So the smallest sufficient cure is to refuse any line outside the one table that contains `|`, fenced or not, and to refuse any `<table|tr|td|th` tag anywhere in the file. That closes B3, H5–H5c, H11, H11b and H13 together (a GFM table always needs a `|` in its delimiter row), and it drops the fence exemption that H5 exploits. Its witnesses are H2, H2b, H5, H5b, H5c, H11, H11b and H13, red first.
+
+## Advisory
+
+- **A27. Rule 24's regex accepts any indentation.** `^ {0,3}\|?[ \t]*` lets `[ \t]*` absorb a fourth space or a tab. So H3, H3b and H7, which GitHub renders as code or as a paragraph, are refused. That is a false positive and fails closed. B4's cure makes it moot.
+- **A28. The residuals stand, unchanged at `155`:** A9 (N2–N4), A10 (R1–R6), A17 (F3), A19 (F8b), A20 (P5) and A22 (K11/K11c).
+
+## Could not verify
+
+- **GitHub's repository file view against the `/markdown` API.** The same engine by GitHub's account; I viewed no pushed file.
+- **cmark-gfm's `spacechar` set** is taken from its scanner grammar, from memory. The behaviour itself is measured: GitHub renders H2 and H2b as tables.
+- **The landing base `8ca02dcf`.** Not applied or run by me.
+- **Not run, as before:** the full shards, the DB rows, `test_fictional_register` whole, and Linux, Python 3.12 and 3.9.
+
+## Cost (sixth check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.05M more, from this session's counter (about 14.49M → about 14.45M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Network:** 28 read-only GitHub markdown renders: fictional snippets, and 4 full-ledger texts (tracked repository content, not hold-close).
+- **Scratch:** under `<scratchpad>/4536/`: `rule24_probe.py`, `rule24_more.py`, `ledger_r5.lib`, `ledger_r5_equiv.py`, `full6_*.md`/`.json`, the `gh6_*.html` renders, `v3_crlf.md`, and the `r5_*`/`r5b_*` captures. Both throwaways have been removed.
+
+YES
