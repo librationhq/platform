@@ -825,6 +825,15 @@ class FullLoopRehearsal(unittest.TestCase):
         # running process since ARC-δ). Four people, three outcomes, and
         # the covenant is that NOBODY IS SILENTLY DROPPED: a person not
         # messaged is RECORDED as withheld, with the reason.
+        # FOLDED HERE (the deletion batch after ruling 99's fan-out, G3b's
+        # dispositions §5): this notice is UNCLASSIFIED — ③ drafted it with
+        # no urgency — on a campus with no configured timezone, so it goes
+        # only because an unclassified notice resolves to SEND. σ G3b-011
+        # (`_UNPLACED` loses its `None` key) makes it holdable and this call
+        # refuses it, as that σ reddened the test it replaces:
+        #   test_cascade.Cascade.test_UNCLASSIFIED_resolves_to_SEND_and_is_RECORDED
+        # ponytail: its recorded "unclassified" reason met no σ and is not
+        # carried; a σ that drops the reason alone, E* green, brings it back.
         wire = FakeWire(refuse={EP[WREN]})
         out = run_send(self.conn, tenant_id=T1, outbox_id=self._arm(notice),
                        claimant="rehearsal-worker", adapter=wire)

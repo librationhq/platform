@@ -705,8 +705,29 @@ class NoticePage(unittest.TestCase):
         prefetch or not. Gmail's image proxy, Outlook SafeLinks and
         corporate scanners fetch links with no human anywhere near them —
         far more reliably than a handset previews an SMS."""
+        # FOLDED HERE (the deletion batch after ruling 99's fan-out, G3b's
+        # dispositions §5): THE PREMISE, MADE A WITNESS. This notice is
+        # URGENT on a campus with no configured timezone, so it is SENT —
+        # never refused for the missing clock (σ G3b-013 drops `urgent` from
+        # the override and `_sent_notice` refuses it) — and its email leg is
+        # DRIVEN on this pass to §5.6a's own accept rung, never held behind
+        # the SMS (σ G3b-012 drops `urgent` from PARALLEL; the check just
+        # below goes red). The tests it replaces:
+        #   test_cascade.Cascade.test_URGENT_goes_PARALLEL_and_ignores_the_window
+        #   test_cascade.Cascade.test_an_URGENT_notice_is_NEVER_blocked_by_the_missing_timezone
+        #   test_cascade_wire.CascadeWire.test_URGENT_with_NO_campus_clock_still_SENDS
+        #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
+        # ponytail: `urgent` only — the `critical` sub-case and the accept
+        # moment's stamp met no σ and are not carried; a σ that breaks one
+        # alone, E* green, brings its witness back.
         notice, _, _ = self._sent_notice("mail", email=True)
         token, delivery_id = self._leg(notice, "email")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT state FROM spine.delivery_projections "
+                        "WHERE delivery_id = %s", (delivery_id,))
+            self.assertEqual(cur.fetchone()[0], "dispatched",
+                             "the urgent notice's email leg was not driven "
+                             "to the ESP's accept rung on this pass")
         self._window(10)
         self.addCleanup(self._window, 0)
         r = self.client.get(f"/n/{token}")
