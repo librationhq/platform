@@ -16,8 +16,11 @@ The failure modes it witnesses, written before the code:
      RLS disabled, an anchor `spine.current_tenant()` that answers other
      than the session's tenant): tenant B, or a session with no tenant,
      reads tenant A's row.
-  3. A policy's write rule opens (`WITH CHECK (true)`): tenant B inserts a
-     row carrying tenant A's id; or B's UPDATE (DELETE, where granted)
+  3. A policy's write rule opens (`WITH CHECK (true)` on the ALL policy, or
+     a second policy scoped to INSERT or to UPDATE): tenant B inserts a row
+     carrying tenant A's id; or, where UPDATE is granted, B relabels its
+     own row to tenant A (`UPDATE … SET tenant_id = A`) — each must be
+     refused on row security; or B's UPDATE (DELETE, where granted)
      reaches A's row.
   4. The probe proves nothing: A cannot read its own row back, so every zero
      is empty; or a table cannot be seeded, or a policy binds a role the
@@ -31,14 +34,23 @@ table's checks, foreign keys and triggers are lifted inside the probe's own
 transaction, which is always rolled back. The database the rest of the class
 sees is the one the migrations built.
 
-ponytail: FORCE ROW LEVEL SECURITY is not probed here. It binds only a
-table's owner, and every owner is `postgres`, a superuser who bypasses RLS
-with or without it. The text lint (`test_migrations.test_rls_law_every_table`)
-and db-apply §3 hold FORCE. A live FORCE probe needs a non-superuser owner,
-which is Q-7's posture change. An anchor that widens only for a session
-that asks it to (a second setting the probe never sets) stays green here;
-db-apply §3b pins the anchor's body. Views are out of scope as well;
-db-apply's anti-witness (§12) reads those.
+ponytail: FORCE ROW LEVEL SECURITY binds only a table's owner. Every owner
+today is `postgres`, a superuser who bypasses RLS with or without it, so
+the flag on those tables changes nothing spine_app sees; the text lint
+(`test_migrations.test_rls_law_every_table`) and db-apply §3 hold it. The
+one FORCE state that does change what spine_app sees, a table spine_app
+owns without FORCE, is caught live here: the owner is exempt, and B reads
+and writes A's row (door 4563's T4). FORCE for any other non-superuser
+owner is Q-7's posture change, not probed. An anchor or a policy
+expression that widens only for a session that asks it to (a second
+setting the probe never sets) stays green here; it is held by db-apply
+§3b's anchor and expression pins (apply_harness.py:353-382, 416-450).
+The global episodes (`spine.send_freeze_episodes` rows with a NULL
+tenant, `global_episodes_visible`) are witnessed in neither direction:
+no tenant-NULL row is seeded, so neither every campus reading them nor
+the write grant db-apply names is seen, and that policy narrowed to
+`false` passes. Views are out of scope as well; db-apply's anti-witness
+(§12) reads those.
 """
 import pathlib
 import sys
@@ -136,6 +148,37 @@ def probe(conn, table):
             if "row-level security" not in str(e):
                 defects.append("tenant B's write carrying tenant A's id "
                                f"failed, but not on row security: {e}")
+        if update:
+            # B relabels ITS OWN row to A: the write an UPDATE-scoped
+            # `WITH CHECK (true)` opens and the INSERT above cannot see
+            # (door 4563's B1). Rolled back before A's row exists, for the
+            # same reason as above and so B's row cannot redden the reach
+            # check below. No WHERE: one that reads a column makes the ALL
+            # policy's USING check the new row and masks this sabotage.
+            with conn.transaction(force_rollback=True):
+                try:
+                    with conn.transaction():
+                        cur.execute(insert, (B,))
+                except psycopg.Error as e:
+                    raise NotProbed("tenant B could not seed its own row: "
+                                    f"{e}") from e
+                try:
+                    with conn.transaction():
+                        cur.execute(f"UPDATE {table} SET tenant_id = %s",
+                                    (A,))
+                        moved = cur.rowcount
+                except psycopg.Error as e:
+                    if "row-level security" not in str(e):
+                        defects.append("tenant B's relabel of its own row to "
+                                       "tenant A failed, but not on row "
+                                       f"security: {e}")
+                else:
+                    if not moved:
+                        raise NotProbed("tenant B's UPDATE reached not even "
+                                        "its own row, so its refusal would "
+                                        "be empty")
+                    defects.append(
+                        f"tenant B RELABELLED a row to tenant A ({moved})")
         _as(cur, A)
         try:
             with conn.transaction():
@@ -240,6 +283,21 @@ class RowLevelSecurityProbe(unittest.TestCase):
         self.assertIn("tenant B READS tenant A's row", defects, table)
         self.assertIn("tenant B WROTE a row carrying tenant A's id",
                       defects, table)
+
+    def test_the_probe_BITES_on_an_UPDATE_policy_that_lets_B_relabel(self):
+        """Door 4563's B1 as the probe's own control: a second policy
+        scoped to UPDATE with `WITH CHECK (true)` lets tenant B move its own
+        row into tenant A while every read and every INSERT stays refused,
+        so the relabel must be the one defect named."""
+        table = self.rls[0]
+        with self.conn.transaction(force_rollback=True), \
+                self.conn.cursor() as cur:
+            cur.execute(f"CREATE POLICY rls_probe_relabel ON {table} FOR"
+                        " UPDATE USING (tenant_id = spine.current_tenant())"
+                        " WITH CHECK (true)")
+            defects = probe(self.conn, table)
+        self.assertEqual(
+            defects, ["tenant B RELABELLED a row to tenant A (1)"], table)
 
 
 if __name__ == "__main__":
