@@ -103,12 +103,17 @@
 #      (U+00A0), an em space (U+2003), a form feed (U+000C) — before such a
 #      row: CommonMark's blank holds only spaces and tabs, and its lines end
 #      only at `\n`, `\r\n` or `\r` — refuse by name;
-#  24. (door 4536's B2, R11b) a second table later in the file with no bars
-#      at all (a header, a delimiter row, the RED row), which a reader sees
-#      and the counts do not — refuse by name: no GFM delimiter row outside
-#      the one table and outside a fenced block (a ``` fence whose info string
-#      holds a backtick is no fence). And (door 4536's A24) a CRLF checkout
-#      reads as the same ledger, never as a missing `## Counts` block.
+#  24. (door 4536's B2, B3, B4) a table a reader sees outside the one table:
+#      bar-less (R11b), its delimiter spaced with U+000B or U+000C (B3),
+#      behind a fence line hidden in an HTML block (H5), in a blockquote
+#      (H11), or raw HTML (H13) — refuse by name, as a whitelist, not by
+#      shape: the one table and the one ``` block under `## Counts` are the
+#      only places a `|` or a fence line may stand, and no line anywhere
+#      holds an HTML table tag. Ceiling: a claim a reader could still see and
+#      the counts omit is one not written as a table — prose, a list item, an
+#      image, or HTML that is not a table tag (a `<div>` grid). And (door
+#      4536's A24) a CRLF checkout reads as the same ledger, never as a
+#      missing `## Counts` block.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -259,10 +264,10 @@ HEDGED = {
     "tests/test_worker_seams.py": _OPENSSL,
 }
 IN_FLIGHT = re.compile(r"in flight|not on `main`|unlanded", re.I)
-#: Rule 24: a GFM table's delimiter row — hyphen cells, optional colons, at
-#: least one `|` — and a fenced block's opening line (CommonMark §4.5).
-DELIMITER = re.compile(r"^ {0,3}\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+#: Rule 24, a whitelist: a line that could open or close a fenced block, and
+#: an HTML table tag, in any case.
+FENCE_LINE = re.compile(r"^ {0,3}(```|~~~)")
+TABLE_TAG = re.compile(r"<(table|tr|td|th)\b", re.I)
 GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
 #: A line that says any of these is not a green run, whatever else it says.
 NOT_GREEN = re.compile(r"FAIL|ERROR|errors=|skipped=|Ran 0 tests|\b[Nn]ot OK\b")
@@ -332,19 +337,29 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
                         "line and does not begin with `|` — a Markdown reader "
                         "shows it as a row (the outer bars are optional), this "
                         "parser would not count it; refused, never guessed")
-    fence = None  # rule 24: (char, length) of the open fenced block
+    # rule 24, a whitelist (door 4536's B3, B4): the one table and the one
+    # ``` block under `## Counts` are the only places a `|` or a fence line
+    # may stand; an HTML table tag stands nowhere
+    heading = next((i for i, ln in enumerate(lines) if ln.strip() == "## Counts"),
+                   len(lines))
+    after = [i for i, ln in enumerate(lines) if i > heading
+             and FENCE_LINE.match(ln)][:2]
+    counts = (range(after[0], after[1] + 1) if len(after) == 2 and all(
+        lines[i].lstrip().startswith("```") for i in after) else range(0))
     for i, line in enumerate(lines):
-        f = FENCE.match(line)
-        if fence:
-            if (f and f.group(1)[0] == fence[0] and len(f.group(1)) >= fence[1]
-                    and not f.group(2).strip(" \t")):
-                fence = None
-        elif f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
-            fence = (f.group(1)[0], len(f.group(1)))
-        elif not start <= i < end and "|" in line and DELIMITER.match(line):
-            refusals.append(f"table: line {i + 1} is a table's delimiter row "
-                            "outside the one table — a Markdown reader shows "
-                            "a second table there, bars or none; refused")
+        if TABLE_TAG.search(line):
+            refusals.append(f"table: line {i + 1} holds an HTML table tag — a "
+                            "reader sees a table the counts omit; refused")
+        if i in counts or start <= i < end:
+            continue
+        if FENCE_LINE.match(line):
+            refusals.append(f"table: line {i + 1} opens or closes a fenced "
+                            "block other than the counts block — the ledger "
+                            "holds one fenced block; refused")
+        elif "|" in line:
+            refusals.append(f"table: line {i + 1} holds `|` outside the one "
+                            "table and the counts block — a reader may see a "
+                            "table there; refused")
     rows = []
     for n in range(start + 2, end):
         line = lines[n].strip()
@@ -976,10 +991,30 @@ LIES = [
     ("R11b a bar-less second table later in the file", _render(_ROWS)
      + "\n## More\n\n" + " | ".join(COLUMNS) + "\n"
      + "|".join(["---"] * len(COLUMNS)) + "\n" + _BARLESS,
-     "delimiter row outside the one table"),
+     "holds `|` outside the one table"),
     ("R11d a bar-less table behind a false fence (a backtick in the info "
      "string is no fence)", _render(_ROWS) + "\n``` a`b\n\nx | y\n---|---\n"
-     + _BARLESS, "delimiter row outside the one table"),
+     + _BARLESS, "a fenced block other than the counts block"),
+    # ── door 4536's B3 and B4: tables a reader sees outside the one ──
+    ("H2 a bar-less table whose delimiter is spaced with U+000B (B3)",
+     _render(_ROWS) + "\n" + " | ".join(COLUMNS) + "\n"
+     + "\x0b|\x0b".join(["---"] * len(COLUMNS)) + "\n" + _BARLESS,
+     "holds `|` outside the one table"),
+    ("H2b the same, spaced with U+000C (B3)", _render(_ROWS) + "\n"
+     + " | ".join(COLUMNS) + "\n" + "\x0c|\x0c".join(["---"] * len(COLUMNS))
+     + "\n" + _BARLESS, "holds `|` outside the one table"),
+    ("H5b a fence line hidden in an HTML comment, then a bar-less table (B4)",
+     _render(_ROWS) + "\n<!--\n```\n-->\n\nx | y\n---|---\n" + _BARLESS,
+     "a fenced block other than the counts block"),
+    ("H11 a barred table inside a blockquote (B4)", _render(_ROWS)
+     + "\n> | a | b |\n> |---|---|\n> | G-LS-9 | RED |\n",
+     "holds `|` outside the one table"),
+    ("H11b a bar-less table inside a blockquote (B4)", _render(_ROWS)
+     + "\n> a | b\n> ---|---\n> G-LS-9 | RED\n",
+     "holds `|` outside the one table"),
+    ("H13 a raw HTML table holding the RED row (B4)", _render(_ROWS)
+     + "\n<TABLE><TR><TD>G-LS-9</TD><TD>RED</TD></TR></TABLE>\n",
+     "an HTML table tag"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
@@ -1066,9 +1101,11 @@ class CapabilityLedger(unittest.TestCase):
                                  _planted(self.tree, line), {"AC-1"})
                 self.assertTrue(any(fragment in r for r in refusals),
                                 f"{lie}: not refused — got {refusals}")
-        with self.subTest(lie="rule 24's control: a delimiter row in a fence"):
-            self.assertEqual(check(_render(_ROWS) + "\n```\nx | y\n---|---\n```\n",
-                                   self.tree, {"AC-1"}), [])
+        with self.subTest(lie="rule 24: a second fenced block, a table in it"):
+            refusals = check(_render(_ROWS) + "\n```\nx | y\n---|---\n```\n",
+                             self.tree, {"AC-1"})
+            self.assertTrue(any("other than the counts block" in r
+                                for r in refusals), refusals)
         with self.subTest(lie="A24's control: a CRLF ledger reads the same"):
             self.assertEqual(check(_render(_ROWS).replace("\n", "\r\n"),
                                    self.tree, {"AC-1"}), [])
