@@ -468,6 +468,28 @@ class CascadeCancel(unittest.TestCase):
         self.assertEqual(self._state(notice, ref, "sms"),
                          "carrier_delivered")
 
+    def test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling(self):
+        """**THE CANCEL IS KEYED ON THE RUNG REACHED, NOT THE WORD
+        RECEIVED — and this is the measurement behind that choice.** The
+        sibling law (`send.py`) fires on *"the primary is CONFIRMED
+        delivered"*. An MX 250 is not that: canon calls it *"accepted by
+        their mail server"* and gives email no rung above it precisely
+        because the mailbox can still bounce afterwards — which is why
+        `gateway_accepted → failed` exists at all. Cancelling a queued SMS
+        on that evidence trades a DUPLICATE (canon: tolerated) for a
+        possible DROP (canon: *"this machine does not take that trade for
+        anyone"*), backwards. So the SMS still goes."""
+        notice, ref, receipt = self._email_leg("sib", "dispatched",
+                                               sms_state="queued")
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="delivered")
+        self.assertEqual(self._state(notice, ref, "email"),
+                         "gateway_accepted")
+        self.assertEqual(
+            self._state(notice, ref, "sms"), "queued",
+            "an ESP's MX accept cancelled the person's SMS — the notice "
+            "now rests on a mail server that may still bounce it")
+
     # ── THE ESP'S OWN DOOR: POST /webhooks/email/events ──
 
     def _hook(self, provider_ref, event, client=None):
@@ -653,10 +675,18 @@ class CascadeCancel(unittest.TestCase):
         #   test_cascade_cancel.CascadeCancel.test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling
         #   test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL (σ 063)
         #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED (σ 063)
-        # ponytail: the queued SMS sibling surviving an MX accept and the
-        # retried row's unchanged clock met no σ alone and are not carried;
-        # a σ that breaks one alone, E* green, brings its witness back.
+        # ponytail: the queued SMS sibling surviving an MX accept is carried
+        # by the restored (door 4565's B1, σ D4565-C)
+        #   test_cascade_cancel.CascadeCancel.test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling
+        # — it and, by B3,
+        #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
+        # are listed above but restored, not replaced. The retried row's
+        # unchanged clock met no σ alone and is not carried; a σ that breaks
+        # it alone, E* green, brings its witness back.
         self.assertEqual(self._hook(receipt, "Delivery").status_code, 200)
+        self.assertEqual(self._state(notice, ref, "email"), "gateway_accepted",
+                         "the MX's 250 was answered 200 and did not land "
+                         "one rung up")
         seals = self._state_seals()
         for _ in range(3):
             self.assertEqual(self._hook(receipt, "Delivery").status_code,

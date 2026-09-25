@@ -56,6 +56,17 @@ def plan(**kw):
 
 
 class Cascade(unittest.TestCase):
+    def test_URGENT_goes_PARALLEL_and_ignores_the_window(self):
+        for urgency in ("urgent", "critical"):
+            with self.subTest(urgency=urgency):
+                p = plan(urgency=urgency)
+                self.assertEqual(len(p), 2)
+                for channel, plan_ in p.items():
+                    self.assertIsNone(plan_.deferred_until,
+                                      f"{channel} was held for an "
+                                      f"{urgency} notice at 2:14 AM")
+                    self.assertFalse(plan_.refused)
+
     def test_SAFETY_ADJACENT_overrides_the_class_it_rides_on(self):
         """The flag is not an urgency; it is a floor UNDER one. A routine
         notice about something safety-adjacent still overrides."""
