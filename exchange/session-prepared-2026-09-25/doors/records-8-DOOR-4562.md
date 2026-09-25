@@ -307,3 +307,270 @@ None of the three lines says "handed back" or "hand-back" outside the quoted wor
   - The register-chain script ran twice wrong (a wrong cell, then a None format) before the run reported above.
 
 REFUSED
+
+## Round 3: re-check of 32eb2789 (#250)
+
+### Q0. What was run
+
+Round three by door 4562 (Opus 5.5, xhigh), which made nothing in this landing and spawned no agents. After `git fetch origin` at 2026-09-25T18:18:35Z, the tip was `origin/claude/land-records-8v3-2026-09-25` = `32eb2789a5049b40ef0f609673174c46580d5627`, one commit, with parent and merge-base `96a6c05129f70a03cc4f224ec58ea096cd113305` = `origin/main` (unmoved). I worked in a throwaway detached worktree of that tip, and nothing was written into it.
+
+The sources were:
+- the evidence branch at `a29fc4f6`;
+- the second cut `91a110bc`;
+- the hand's `cut-records-8v3.sh` and the lines it captured (`copies-records-8v3.txt`).
+
+The diff has 16 paths: 5 `M` and 11 `A`, the same paths as #249. It adds 8,676 lines and deletes 0. Against 91a110bc:
+- 11 files are the same blob.
+- My report and the docket are byte-prefix extensions: my second round appended, and D25:330–340.
+- Three files changed in place: the evening note, the register and the log line.
+
+Written 2026-09-25T18:28:54Z.
+
+### Q1. The six grounds at 32eb2789
+
+| ground | state | evidence |
+|---|---|---|
+| B1 | **CURED** (unchanged) | The account name, in any case, occurs 0 times in the 8,676 added lines, and so does its given-name part. All twelve copies are byte-equal to their sources at `a29fc4f6` with the redaction applied, plus the first-line header when the count is non-zero. |
+| B2 | **CURED** (G5 unchanged) | main's 169,090 bytes are a byte-prefix (cmp 0), and 6,984 bytes are appended. |
+| B3 | **CURED** (D25:327 unchanged) | |
+| B4 | **CURED** | DOOR-4537 is unchanged. `evidence/doors/records-8-2026-09-25/DOOR-4562.md` is byte-equal to this file as it stood at the end of round two (309 lines, both rounds). |
+| B5 | **CURED** | I extracted the generator block from `cut-records-8v3.sh` and ran it over the captured lines with 15 scanned. It printed "12 copies; 7 redacted; 15 occurrences", and its whole message equals the commit's. The copy account matches the bytes: seven first-line counts summing to 15, four copies with none and no line, and G5's appended section with 0 occurrences and no line. The guard reads `git status --porcelain --untracked-files=all` and prints its count. 15 = 4 modified + 11 new, since the log line is written after the guard. D25:338 points back to 320 and 326, and both of its quotations are verbatim there. |
+| B6 | **CURED as stated** | The v2 sentence is gone. D25:339 names D25:262, 293 and 324's "What holds" and "Could not verify" spans as hand-back text, and its quotations are verbatim in those lines and in DOOR-4549.md. Its last sentence brings in a new rule (B7). |
+
+### Q2. The advisories at 32eb2789
+
+| advisory | state |
+|---|---|
+| A1–A10 | As in round two (cured or recorded); the bytes behind them are unchanged. |
+| A11 | CURED. D25:338 corrects 320, D25:340 corrects 244, the evening note's #234–#236 row is amended before landing (the note is not on main), and the message says "had gone in". A residue remains in D25:340 (A17). |
+| A12 | CURED. The derived row is added at the tail, and 4558's row is filled. Q3 gives the lawfulness, and A16 the residues. |
+| A13 | RECORDED at D25:340 and in the message. With the walls excluded, the counts hold at `d68cc7ad` and at `origin/main`: 327 files and 1,073 occurrences case-sensitive, 328 and 1,088 in any case. The handle was also on main before door 4537's B4. A residue remains (A18). |
+| A14 | The notes land with my report. |
+
+### Q3. The two register questions
+
+- **Is filling a row that has not landed, in place, lawful?** **Yes.**
+  - The append-only law binds landed bytes, and main's 17,292 bytes of the register remain a byte-prefix (cmp 0).
+  - The register's own header, line 1 and already on main, says "every dispatch writes its row before the agent starts". A row therefore exists before its figures do, and completing it before it lands is the register's stated procedure.
+  - The placeholder survives in the evidence branch's history and in #249's cut (`91a110bc`, L108).
+  - It is lawful only while the row is off main. Once a row lands, only a dated row or line can correct it.
+  - The fill is disclosed for its figures (the message and D25:340). It also rewrote the row's outcome cell, and nothing says so (A16).
+- **Is a derived figure labelled as derived lawful?** **Yes, under THE_HANDOFF §3.18** ("A figure in a record is produced by a command over its source … and the command is kept beside the figure").
+  - The row keeps 381,075 − 288,885 − 29,948 = 62,242 beside the figure and labels the cell "(derived, see task)".
+  - It says "not recovered" where it has nothing.
+  - I re-derived it (§3.4), and door 4537's chain now closes: 288,885 + 62,242 + 29,948 = 381,075.
+  - Two conditions follow. First, the header defines the register's tokens as "from the harness's task notifications", so the row's own label is what keeps it honest, and the label is there. Second, §3.15 requires that the sentence announcing the register's figures change with them, and it did not (B7).
+
+### Q4. The other checks
+
+- **Byte-prefix, driven by cmp:**
+
+```
+exchange/DOCKET-2026-09-25.md                        main=56799   tip=177113  appended=120314 cmp=0
+exchange/TESTING_DOCTRINE.md                         main=18619   tip=24363   appended=5744   cmp=0
+exchange/digests/cost-ledger-2026-09-25.md           main=17292   tip=50103   appended=32811  cmp=0
+exchange/investigations/dispositions-G5-INV-4520.md  main=169090  tip=176074  appended=6984   cmp=0
+session/HANDOFF_LOG.md                               main=113998  tip=114637  appended=639    cmp=0
+```
+
+  The log line is one entry at 23:47 IST, after the 18:52 entry, and matches the author date `23:47:14 +0530`. It says "the copies redacted where the account name occurred and disclosed on those copies", which is true.
+- **The four new docket lines against my report's words.**
+  - D25:337's six headings (B5, B6, A11–A14) are verbatim in my report. Its "Its R1, copied" is not (A15).
+  - D25:338's and 339's quotations of D25:262, 293, 320, 324 and 326 and of DOOR-4549.md are verbatim, and their facts hold. The exception is 339's last sentence (B7).
+  - D25:340's facts hold, apart from "landed on #249" (A17) and the digest (A18). Its quotation of the evening row's old words is, by design, no longer in the landed note.
+- **The message, sentence by sentence.** These are true:
+  - the three cuts and their grounds;
+  - B1–B5 as stated;
+  - B6's first two clauses and "61 of 152 spans unmatched";
+  - the advisories' dispositions;
+  - A13's counts;
+  - the copy account and the guard's 15 paths (generated, and matched to the bytes);
+  - the three extensions (+120,314, +5,744, +32,811, each a byte-prefix);
+  - E\* = 195;
+  - the seven reports with G3b as wave 1's final report;
+  - "the deletion batch's four shares are built and with their doors" (D25:331: 4554 and 4555 handed back, doors 4565 and 4566 dispatched; D25:334: 4556 and 4557 handed back, doors 4569 and 4570 dispatched);
+  - "no product, test or map file moves".
+
+  Two are false: the parenthetical rule on "copied" and the closing "Every figure … was copied" (B7). "Go to the founder as a fork in the 09:00 IST digest" reads as intent (A18). The PR title equals the commit subject, the body equals the commit body without its trailers, plus the footer, and Landing-Basis names both refusals.
+- **Walls.**
+  - `SEALED` (12 entries, `tools/session.py:108`) ∩ the 16 paths = ∅, and no walled path is in the diff.
+  - The added lines mention `founder-lane` 7 times, `sealed-lane` 7, `ANSWERS` 6, and `DOSSIER`, `sheets/` and `.env` twice each. Each is one more than at 91a110bc, and the extra one is my round-two count sentence, now landing in DOOR-4562.md.
+  - `non_fictional_pii` over the 8,676 added lines finds 0 hits.
+  - My account-name counts this round excluded the walled paths.
+- **CI at 18:25Z.** The deterministic checker passed. Shard 6 of 6 passed and shards 1–5 were pending. The CI door commented (exit 2 → COMMENT). #250 is open and mergeable.
+
+### BLOCKING at 32eb2789
+
+**B7. The message's two sentences on where the docket's and the register's words and figures come from are each refuted by this landing's own bytes.**
+
+(a) The message's parenthetical "where a line says "copied" without naming a report, the source is the hand-back" is also D25:339's last sentence: "Where a docket line says "copied" without naming a report, the source is the agent's hand-back message." It fails at the lines that report this door:
+- D25:324 says "its headings copied:" and names no report. Its four B quotations are verbatim in my landed report, and my first hand-back worded the grounds differently (for example "The build machine's account name lands 15 times, on 11 lines, in 7 of the 9 new files").
+- D25:337 says "its headings copied:", "Its R1, copied:" and "headings copied:" and names no report. My second hand-back was the report's path alone, so every word it quotes comes from the report.
+- D25:321 says "Copied:" and quotes the CI door's review on #247, which is not a hand-back message. Its words are in that review ("eight legs, in the module"; "the universal that the carried door report A6 measured false").
+
+(b) The closing sentence reads: "Every figure in the docket and the register was copied from the report, the hand-back or the harness that produced it, as each line says". It is false for the register row this same message announces as "derived by subtraction and labelled so" (62,242). It is also false for the two time labels in A15 and A16, which nothing was copied from. This is §3.15's second site: the population of figures changed, and the sentence that announces it did not. The docket's corrections at D25:327 already carried derived arithmetic under the same sentence at 91a110bc, and I did not flag it then.
+
+This is the third form of one failure. Round one's B3 falsified a universal about the figures, and round two's B6 a universal about the quotations. Here one universal is replaced by another, and neither was produced by a command over the lines it describes (§3.18). The substance under both sentences is sound. **Cure:**
+- Drop the parenthetical rule from the message, and add a dated docket line pointing back to D25:339's last sentence.
+- State only what was measured, for example: "the docket quotes agents' hand-back messages as well as their landed reports; D25:262, 293 and 324's 'What holds' and 'Could not verify' spans are hand-back text (D25:339)".
+- Give the closing sentence its derived figures ("… or derived from such figures by the arithmetic its line shows"), or drop "every".
+
+Nothing else in this landing needs to change for SAFE.
+
+### Advisory at 32eb2789
+
+- **A15. D25:337, the line that reports this door, carries two slips.**
+  - "Its R1, copied: "The substance holds: no person-data lands."" is my B5's sentence, not R1's. My text reads "The substance holds: no person-data lands (R1).", so the quotation drops "(R1)" and closes on a period my text does not have there.
+  - "the docket's 02:xx IST lesson at line 202": D25:202 is stamped 08:40 IST.
+- **A16. The register's new and filled rows have three residues.**
+  - The derived row cites "(docket 12:1x IST lines 209 and 243)". D25:209 is stamped 08:44 IST and D25:243 12:40 IST.
+  - The in-place fill of maker 4558's row also rewrote its outcome cell, from "for door 4563" to "for door 4563 (REFUSED on B1; cured by maker 4567)". The added words are true (D25:332, 336), but neither the message nor D25:340 mentions the change.
+  - Doors 4565 and 4566 (dispatched 23:21 IST, D25:331) and 4569 and 4570 (dispatched 23:33 IST, D25:334) have no row. The header says every dispatch writes its row before the agent starts, and the evidence branch's register at `a29fc4f6` has none either.
+- **A17. Two statements about #249 still stand uncorrected.**
+  - D25:340 says maker 4558's row "landed on #249". #249 closed unmerged, so the row was cut, not landed. This is the class of A11's third point, which the message cured as "had gone in".
+  - D25:330, new in this landing, describes the v2 guard as "the cut's own check that no changed file carries the account name (0 left)". D25:338 corrects the guard's reach but points back to 320 and 326 only.
+- **A18. The fork is not yet in a digest.**
+  - D25:340 says "the digest for 09:00 IST carries the fork". No digest on the evidence branch at `a29fc4f6`, and none in the hand's scratchpad, carries 327, 1,073 or 1,088. The 09:00 digest of 2026-09-25 last changed at 08:37 IST, and its one account-name passage concerns the M-3 files.
+  - The same line records that D25:325 spoke ahead of the digest, and then does so again.
+  - The message's "go to the founder as a fork in the 09:00 IST digest" holds as intent.
+
+### Could not verify at 32eb2789
+
+- The harness's figures in the new and filled register rows, because the task notifications are not in the repository. These include 4558's 281,724, 87 and 23 min 52 s, my second round's 238,682, 66 and 23 min 46 s, and the rows for 4554–4567.
+- The hand-back quotations in D25:331–336, from makers 4554–4557, 4561 and 4567 and doors 4563 and 4564. They are not in this landing, and I did not check them against any report.
+- That the derived 62,242 is one run. DOOR-4537.md holds two re-check sections (lines 123 and 235), so one run lies between the rows. A run that wrote no section would sit inside the figure unseen.
+- D25:330's `check_landing` output for #249. I did not run it; its figures (8,527 lines, 16 files) match my count at 91a110bc.
+- Where else B7(a)'s rule fails beyond D25:321, 324 and 337. The scan is as noisy as in round two.
+
+### Cost of round 3
+
+- Tokens: I give no figure. The counter in my view read 14,762,325 left when this round began, and across all of round two it moved by only about 9,800, so it does not track my use. The harness's figure governs.
+- Tool uses: about 21 by my own tally.
+- Wall time: 2026-09-25T18:18:35Z to 2026-09-25T18:28:54Z.
+- No agents spawned. No push, merge, comment or pull request action. I did not run the oracle, the gate or `check_landing`.
+- The throwaway worktree is removed after this section is written.
+- To test "generated", I ran the hand's own generator block (`cut-records-8v3.sh`, lines between `<<'PY'` and `PY`). I read it first: it reads the captured lines and writes one message file. I pointed it at my scratch copy and my scratch output path.
+- Slips, disclosed: one command again put a `cd` into my scratch directory in a chain, before that run. It was read-only as to every repository.
+
+REFUSED
+
+## Round 4: re-check of bbbb8531 (#251)
+
+### P0. What was run
+
+Round four by door 4562 (Opus 5.5, xhigh), which made nothing in this landing and spawned no agents. After `git fetch origin` at 2026-09-25T18:32:19Z, the tip was `origin/claude/land-records-8v4-2026-09-25` = `bbbb8531002fe749266f4a003dc9af87258b9891`, one commit, with parent and merge-base `96a6c05129f70a03cc4f224ec58ea096cd113305` = `origin/main` (unmoved). I worked in a throwaway detached worktree of that tip, and nothing was written into it.
+
+The sources were:
+- the evidence branch at `2e2a0682`;
+- the third cut `32eb2789`;
+- the hand's `cut-records-8v4.sh` and the lines it captured (`copies-records-8v4.txt`).
+
+The diff has 17 paths: 5 `M` and 12 `A`, the new one being `exchange/DOCKET-2026-09-26.md`. It adds 8,834 lines and deletes 0. Against 32eb2789:
+- 12 files are the same blob.
+- My report (round three appended) and the 2026-09-25 docket (D25:341–342) are byte-prefix extensions.
+- The register and the log line changed.
+- D26 is new.
+
+Written 2026-09-25T18:38:31Z.
+
+### P1. The grounds at bbbb8531
+
+| ground | state | evidence |
+|---|---|---|
+| B1–B4 | **CURED** (unchanged) | The account name, in any case, occurs 0 times in the 8,834 added lines, and so does its given-name part. Each of the 13 copies equals its source at the cut with the redaction applied, plus the header when the count is non-zero. Against `2e2a0682`, D26 is a byte-prefix of the evidence copy, which has a fifth line since. The evidence branch's copy of my report is round two's 309 lines (`2b0c29ec`), a byte-prefix of the landed 455 lines, and the landed copy equals my file at the end of round three. |
+| B5 | **CURED** | I re-ran the generator block over the captured lines with 16 scanned. It printed "13 copies; 7 redacted; 15 occurrences", and its whole message equals the commit's. The guard's 16 = 4 modified + 12 new. |
+| B6 | **CURED** | |
+| B7 | **CURED** | The parenthetical rule and "Every figure …" are gone. D26:4 withdraws D25:339's last sentence and gives my three counterexamples. The message now names the hand-back spans of 262, 293 and 324, the one derived figure, the four "in flight" rows and the two in-place corrections, each true of the bytes (P3). The one figure the new sentence carries is B8. |
+
+### P2. The advisories at bbbb8531
+
+| advisory | state |
+|---|---|
+| A1–A14 | As in round three; the bytes behind them are unchanged. |
+| A15 | CURED in D26:4: the R1 misattribution with the dropped "(R1)" named, and line 202 "stamped 08:40 IST". |
+| A16 | CURED. The derived row now reads "docket lines 209, stamped 08:44 IST, and 243, stamped 12:40 IST", corrected in place, which is lawful because the row is not on main (Q3 of round three). D26:4 names 4558's outcome cell. Doors 4565, 4566, 4569 and 4570 have rows whose cells read "in flight", with dispatch times matching D25:331 and 334. |
+| A17 | CURED in D26:4 ("cut on #249"; line 330's guard description). |
+| A18 | CURED. `12f722e0` (2026-09-25 23:50:34 IST, after `a29fc4f6`, on the evidence branch) adds `exchange/digests/2026-09-26-0900.md` (57 lines). It carries 327 files and 1,073 occurrences case-sensitive, 328 and 1,088 with the handle, and 0 occurrences of the account name. |
+
+### P3. The other checks
+
+- **Byte-prefix, driven by cmp:**
+
+```
+exchange/DOCKET-2026-09-25.md                        main=56799   tip=179589  appended=122790 cmp=0
+exchange/TESTING_DOCTRINE.md                         main=18619   tip=24363   appended=5744   cmp=0
+exchange/digests/cost-ledger-2026-09-25.md           main=17292   tip=52077   appended=34785  cmp=0
+exchange/investigations/dispositions-G5-INV-4520.md  main=169090  tip=176074  appended=6984   cmp=0
+session/HANDOFF_LOG.md                               main=113998  tip=114714  appended=716    cmp=0
+```
+
+  - The 2026-09-25 docket ends at D25:342 (23:55 IST, 342 lines).
+  - D26 opens with its title line, a blank line and the two 00:00 IST lines. It came through `copy-report.py` with 0 occurrences and so no header.
+  - The log line reads 00:01 IST, comes after the 18:52 entry, and matches the author date `2026-09-26 00:01:23 +0530`.
+- **The two 00:00 IST lines against my round-three words.**
+  - D26:3's seven quotations are verbatim in my report: the B7 heading, the "third form" paragraph, "Nothing else …" and the A15–A18 headings. Its heading's label now says "copied from the report".
+  - D26:4's quotations match their sources (D25:339, 330 and 340, my report, the register), and its facts are my round-three findings. The exception is one time label (A20).
+- **The message, sentence by sentence.** These are true:
+  - the four cuts and their grounds, with my round-three sentence quoted verbatim;
+  - B1–B6 as stated;
+  - "The docket quotes agents' hand-back messages as well as their landed reports";
+  - the three lines' spans named at D25:339 and D26:4, and D26:4's withdrawal of the rule;
+  - the midnight turn;
+  - the advisories' dispositions and the fork, whose draft now exists;
+  - the copy account and the guard's 16 paths (generated, and matched to the bytes);
+  - the three extensions (+122,790, +5,744, +34,785);
+  - E\* = 195;
+  - the seven reports;
+  - the deletion batch's four shares and their doors;
+  - "no product, test or map file moves";
+  - the derived row "says so";
+  - the four "in flight" rows;
+  - the two in-place corrections of rows not on main (4558's, v2→v3; the derived row, v3→v4; no other register row changed in place);
+  - "Corrections to landed lines stand as dated docket lines pointing back" (no byte of main is rewritten, by cmp).
+
+  One is false: "the door matched 61 of 152 quoted spans to landed reports in its first round" (B8). The PR title equals the commit subject, the body equals the commit body without its trailers, and Landing-Basis names the three refusals.
+- **Walls.**
+  - `SEALED` ∩ the 17 paths = ∅, and no walled path is in the diff.
+  - Each hold-close word count is one more than at 32eb2789 (`founder-lane` 8, `sealed-lane` 8, `ANSWERS` 7, and `DOSSIER`, `sheets/` and `.env` 3 each). The extra one is my round-three count sentence.
+  - `non_fictional_pii` over the 8,834 added lines finds 0 hits.
+- **CI at 18:36Z.** The deterministic checker and the vitest witnesses passed, and the oracle's shards were pending. The CI door failed in 24 s, as on the earlier cuts. #251 is open and mergeable.
+
+### BLOCKING at bbbb8531
+
+**B8. The one figure in the message's new sentence of measured facts is inverted.** The message says "the door matched 61 of 152 quoted spans to landed reports in its first round". My first round, landing in this same commit, says the opposite at `evidence/doors/records-8-2026-09-25/DOOR-4562.md:52`: "found **91 of 152** spans verbatim in the landed reports. The other 61 are not in the landed report text". Three other places in the record give the figure the right way round:
+- the v3 message ("61 of 152 spans unmatched in the door's first round");
+- D25:324's quotation of my hand-back ("61 of 152 quoted spans in the door and maker lines match no text");
+- the register's L110 ("61 of 152 quoted spans matched no landed report text").
+
+The v4 rewrite turned "unmatched" into "matched". That is §3.15's family, a number true of one population stated as true of another. It also breaks §3.18: the figure was retyped, not copied from its source by a command. It sits in the one sentence the hand wrote to state only what was measured, and it attributes the figure to this door, whose review the Landing-Basis names. **Cure:** make that clause read "the door matched 91 of 152 quoted spans to landed reports in its first round; 61 matched none", copied from DOOR-4562.md:52 by a command kept beside it. No docket line carries the inverted figure (0 matches for "152" in D25:341–342 and in D26), so the message is the only site. Nothing else in this landing needs to change for SAFE.
+
+### Advisory at bbbb8531
+
+- **A19. The register's header and its practice disagree on re-checks.**
+  - "every dispatch writes its row before the agent starts" is kept for new workers, which is how the four "in flight" rows came to exist.
+  - A re-check of an existing worker gets its row on hand-back. Door 4563's re-check, asked at 23:44 IST (D25:336), and this round, asked at 00:01 IST, have none at the cut.
+  - Either the header's sentence or the practice should say which (§3.15's announcing sentence).
+- **A20. D26:4 dates the digest draft as "00:00 minus a few minutes".**
+  - `git log` stamps `12f722e0` at 23:50:34 IST.
+  - The label is loose rather than false, but it was not copied from the clock.
+
+### Could not verify at bbbb8531
+
+- The harness's figures in the new rows: door 4568's 168,111, 69 and 29 min 0 s, and my round three's 332,259, 21 and 11 min 17 s.
+- Door 4568's hand-back quotations at D25:342, because the hand-back is not in the repository.
+- That every quoted span of D25:262 and 293 is hand-back text, the wording I proposed in round three. I traced two spans at 262 and one at 293, one span at each also appears elsewhere in the record, and the hand-backs are not in the repository.
+- That none of doors 4565, 4566, 4569 and 4570 had handed back by the cut, which the "in flight" cells assert.
+- D25:341's `check_landing` output for #250. I did not run it; its figures (8,676 lines, 16 files) match my count at 32eb2789.
+
+### Cost of round 4
+
+- Tokens: I give no figure, because the counter in my view does not track my use. The harness's figure governs; for round three the register records 332,259.
+- Tool uses: about 22 by my own tally.
+- Wall time: 2026-09-25T18:32:19Z to 2026-09-25T18:38:31Z.
+- No agents spawned. No push, merge, comment or pull request action. I did not run the oracle, the gate or `check_landing`.
+- The worktree is removed after this section is written.
+- I re-ran the hand's generator block from `cut-records-8v4.sh` after reading it. It wrote only to my scratch path.
+- Slip, disclosed: one command put a `cd` into a chain (`cd /dev/null` before `gh pr view`). It failed, so no directory changed, and the command was read-only.
+- A second slip, disclosed and corrected before hand-back: I first typed two figures from memory rather than copying them: the log line's appended bytes in P3 as "639+77" (cmp printed 716), and P0's count of unchanged blobs as 13 (the comparison printed 12 SAME). This is the same slip as B8, caught in my own text.
+
+REFUSED
