@@ -20,6 +20,10 @@ assert len(hits)==1, (RID, "the row must already exist on main (the landing that
 i=hits[0]; old=[x.strip() for x in rows[i].strip().strip("|").split("|")]
 assert old[7]==OLD, (RID, "old state", old[7], "expected", OLD); assert new[7]==NEW, (RID, "new state proposed", new[7], "expected", NEW)
 new[2]=HISTORY.strip().rstrip(".")+". "+new[2].strip()
+# the door's named corrections of the proposal (door 4564 A6): the sentence "no door has run the witness" dropped now that one has; the maker's sha re-pointed at the sha that reaches main (argv[8] = "old:new" pairs separated by "|")
+for pair in (sys.argv[8].split("|") if len(sys.argv)>8 and sys.argv[8] else []):
+    a,b=pair.split(":",1); assert a in new[2], (a, "not in the proposed text"); new[2]=new[2].replace(a,b)
+new[2]=re.sub(r"\s*;\s*;", ";", new[2]).replace("  "," ").replace(" ,", ",")
 new[3]=_union(old[3], new[3]); new[4]=_union(old[4], new[4]); new[6]=_union(old[6], new[6])
 if DOOR not in new[6]: new[6]=(new[6]+"; "+DOOR) if new[6] and new[6] not in ("n/a","—","") else DOOR
 rows[i]="| "+" | ".join(new)+" |"
