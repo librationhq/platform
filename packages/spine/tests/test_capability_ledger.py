@@ -98,7 +98,17 @@
 #  23. (door 4536's A21) a row written without its leading `|`, at the
 #      table's end or mid-table: a Markdown reader shows it as a row (the
 #      outer bars are optional), this parser would not count it — refuse it by
-#      name: the line after the table is blank or the end of the file.
+#      name: the line after the table is blank or the end of the file. And
+#      (door 4536's B2, R12) a line that only LOOKS blank — a no-break space
+#      (U+00A0), an em space (U+2003), a form feed (U+000C) — before such a
+#      row: CommonMark's blank holds only spaces and tabs, and its lines end
+#      only at `\n`, `\r\n` or `\r` — refuse by name;
+#  24. (door 4536's B2, R11b) a second table later in the file with no bars
+#      at all (a header, a delimiter row, the RED row), which a reader sees
+#      and the counts do not — refuse by name: no GFM delimiter row outside
+#      the one table and outside a fenced block (a ``` fence whose info string
+#      holds a backtick is no fence). And (door 4536's A24) a CRLF checkout
+#      reads as the same ledger, never as a missing `## Counts` block.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -249,6 +259,10 @@ HEDGED = {
     "tests/test_worker_seams.py": _OPENSSL,
 }
 IN_FLIGHT = re.compile(r"in flight|not on `main`|unlanded", re.I)
+#: Rule 24: a GFM table's delimiter row — hyphen cells, optional colons, at
+#: least one `|` — and a fenced block's opening line (CommonMark §4.5).
+DELIMITER = re.compile(r"^ {0,3}\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
 #: A line that says any of these is not a green run, whatever else it says.
 NOT_GREEN = re.compile(r"FAIL|ERROR|errors=|skipped=|Ran 0 tests|\b[Nn]ot OK\b")
@@ -293,7 +307,9 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
     one must be the fixed header, the next the separator, and every table
     line must sit in that one contiguous block — a row stranded after a blank
     line would otherwise be silently dropped from every count."""
-    lines = text.splitlines()
+    # CommonMark's lines (door 4536's B2, A24): a line ends only at `\r\n`,
+    # `\r` or `\n` — never at a form feed or U+2028, as `splitlines` would
+    lines = re.split(r"\r\n|\r|\n", text)
     pipes = [i for i, line in enumerate(lines) if line.lstrip().startswith("|")]
     heads = [i for i in pipes if lines[i].strip() == HEADER]
     if len(heads) != 1:
@@ -310,11 +326,25 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
     refusals = [f"table: line {i + 1} is a table line OUTSIDE the one table "
                 f"(a second table, or a row stranded after a gap)"
                 for i in pipes if not start <= i < end]
-    if end < len(lines) and lines[end].strip():  # rule 23
+    # rule 23; CommonMark's blank holds only spaces and tabs (door 4536's B2)
+    if end < len(lines) and lines[end].strip(" \t\r"):
         refusals.append(f"table: line {end + 1} follows the table with no blank "
                         "line and does not begin with `|` — a Markdown reader "
                         "shows it as a row (the outer bars are optional), this "
                         "parser would not count it; refused, never guessed")
+    fence = None  # rule 24: (char, length) of the open fenced block
+    for i, line in enumerate(lines):
+        f = FENCE.match(line)
+        if fence:
+            if (f and f.group(1)[0] == fence[0] and len(f.group(1)) >= fence[1]
+                    and not f.group(2).strip(" \t")):
+                fence = None
+        elif f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
+            fence = (f.group(1)[0], len(f.group(1)))
+        elif not start <= i < end and "|" in line and DELIMITER.match(line):
+            refusals.append(f"table: line {i + 1} is a table's delimiter row "
+                            "outside the one table — a Markdown reader shows "
+                            "a second table there, bars or none; refused")
     rows = []
     for n in range(start + 2, end):
         line = lines[n].strip()
@@ -343,6 +373,7 @@ def counts_block(rows: list[dict]) -> str:
 
 
 def _counts_in(text: str) -> str | None:
+    text = re.sub(r"\r\n?", "\n", text)  # a CRLF checkout (door 4536's A24)
     m = re.search(r"^## Counts\s*$.*?^```[a-z]*\n(.*?)^```", text, re.M | re.S)
     return m.group(1).rstrip("\n") if m else None
 
@@ -718,6 +749,8 @@ _ROWS = [
     ("G-J1-b2", "journey", "email opt-out per channel (supersedes G-J1-b)",
      "—", "", "n/a", "", "RED"),
 ]
+#: Rules 23 and 24: a RED row written without its bars.
+_BARLESS = "G-LS-9 | loop | a step | — |  | n/a |  | RED |\n"
 #: Rule 22's fixture id file: the fixture's ids in order, and its pin.
 _IDS = "\n".join(r[0] for r in _ROWS) + "\n"
 
@@ -934,6 +967,19 @@ LIES = [
     ("K12b a row without its leading bar mid-table", _render(_ROWS).replace(
         "| G-A9-a |", "G-LS-9 | loop | a step | — |  | n/a |  | RED |\n"
                       "| G-A9-a |", 1), "does not begin with `|`"),
+    ("R12 a no-break-space line, then a bar-less row", _render(_ROWS)
+     + "\u00a0\n" + _BARLESS, "does not begin with `|`"),
+    ("R12b an em-space line, then a bar-less row", _render(_ROWS)
+     + "\u2003\n" + _BARLESS, "does not begin with `|`"),
+    ("R12c a form-feed line, then a bar-less row", _render(_ROWS)
+     + "\x0c\n" + _BARLESS, "does not begin with `|`"),
+    ("R11b a bar-less second table later in the file", _render(_ROWS)
+     + "\n## More\n\n" + " | ".join(COLUMNS) + "\n"
+     + "|".join(["---"] * len(COLUMNS)) + "\n" + _BARLESS,
+     "delimiter row outside the one table"),
+    ("R11d a bar-less table behind a false fence (a backtick in the info "
+     "string is no fence)", _render(_ROWS) + "\n``` a`b\n\nx | y\n---|---\n"
+     + _BARLESS, "delimiter row outside the one table"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
@@ -1020,6 +1066,12 @@ class CapabilityLedger(unittest.TestCase):
                                  _planted(self.tree, line), {"AC-1"})
                 self.assertTrue(any(fragment in r for r in refusals),
                                 f"{lie}: not refused — got {refusals}")
+        with self.subTest(lie="rule 24's control: a delimiter row in a fence"):
+            self.assertEqual(check(_render(_ROWS) + "\n```\nx | y\n---|---\n```\n",
+                                   self.tree, {"AC-1"}), [])
+        with self.subTest(lie="A24's control: a CRLF ledger reads the same"):
+            self.assertEqual(check(_render(_ROWS).replace("\n", "\r\n"),
+                                   self.tree, {"AC-1"}), [])
         pin = _pin(_IDS)
         with self.subTest(lie="rule 22's control: the fixture's ids, pinned"):
             self.assertEqual(_id_refusals(_render(_ROWS), _IDS, pin), [])
