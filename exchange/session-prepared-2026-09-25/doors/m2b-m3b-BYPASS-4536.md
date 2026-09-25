@@ -620,3 +620,107 @@ The pin names the pair's ids, not the heir's content, so P5 above is the residua
 - **Scratch:** under `<scratchpad>/4536/`: `fix_v3_branch.py`, `ledger_r3_probe.py` (+ `.lib`), `ledger_r3_attacks.py`, `ledger_r3_equiv.py`, `ledger_r3_k12.py`, and the `r3_*.txt` and `check_landing4.txt` captures. The throwaway worktree has been removed.
 
 NO
+
+## Re-check (3c0f0cc9: rule 23) — 2026-09-25 12:33 IST (07:03 UTC)
+
+*Door 4536, under ruling 64, on the coordinator's word. I spawned no agents.*
+
+*Pins:*
+- *`git fetch -q origin`, then `git ls-remote`: the r2 branch is `3c0f0cc9b9be20b5c49b7c70e3257c5e97f695b6`. `git diff --stat 9eebc2f6 3c0f0cc9` gives only `test_capability_ledger.py` (+25 −4).*
+- *The checkpoint branch is `08d18db3`. Its v3 step is `cmp`-identical to the scratch copy and to the v3 I ran last round (sha256 `f40058af1bb7ea44`).*
+- *`main` moved, records only, to `9cda4210` and then `d107ad49`. `git diff --stat 9cda4210 d107ad49 -- <every check path>` is empty.*
+
+*Worktrees:*
+- *Every run was in a throwaway, `git worktree add --detach <scratch>/4536/wt-r4 3c0f0cc9`. The only edit in it was the v3 step, plus two planted ledgers that I copied in and restored. It was removed with `git worktree remove --force` (`grep -c wt-r4` gives `0`).*
+- *Nothing touched `main` or the branch.*
+
+*Rendering:*
+- *Local renderer: `pandoc 3.10 -f gfm`. It does not follow GFM spec example 201; it drops the pipe-less row. So for "would a reader see it" I also used **GitHub's own renderer**, `gh api -X POST /markdown -f mode=gfm`, on fictional plants and on the full v3 ledger. It is a read-only render, and nothing is written anywhere.*
+- *GitHub renders spec example 201's pipe-less `bar` as a table row (3 `<tr>`), as the spec says.*
+
+**Answer: YES. Rule 23 has a data-only bypass, so §13's "A21 … closed" is false.**
+- **The bypass.** A line holding only a no-break space (U+00A0), an em space (U+2003) or a form feed (U+000C), placed directly after the table and followed by the bar-less RED row, passes the real module. `test_capability_ledger` gives **`Ran 3 tests` / OK**, and the counts stay `rows: 204`, `state RED: 62`.
+  - **GitHub renders that row inside the ledger's own table.** The full v3 ledger with the plant gives `tables=1 td_G-LS-9=1 trs=207`, against the control's `trs=205`.
+  - The cause: `parse` splits with `str.splitlines()` and judges "blank" with `str.strip()`, which count U+00A0, U+2003 and U+000C as whitespace or line breaks. CommonMark counts a line as blank only when it holds nothing but spaces and tabs.
+- **The same class, older:** a bar-less second table after a blank line and a heading (R11b). The module passes on all three checkers, and GitHub renders a second table with the RED row (`tables=2 td_G-LS-9=1`). This is rule 1's own claim, "a second table … refuse", bypassed.
+- **Neither is a regression against `main`.** Both pass on `main`'s checker and on `9eebc2f6`'s. On `main`, a plain bar-less row (K12) already did this.
+- **Why YES now, when my fourth check answered NO on the same outcome (A21).** This round's question is whether rule 23, built to close A21, can be bypassed. It can, with ledger data alone: no checker or generator edit, which is what separates it from the new-tooth ceilings I recorded as advisory before (TP1/TP2, ST3). Against `main`, no check is weaker.
+- **Everything else holds.** Rules 1–22 are unchanged for every plant, and the K-series and the control are green with v3 applied (below).
+
+**The control, green first**, in the throwaway with v3 applied:
+- the v3 step: exit 0, `module: OK`, ledger diff `4 4`;
+- `test_capability_ledger`: `Ran 3` OK;
+- `test_archmap`: `Ran 13` OK;
+- `test_door_files`: `Ran 9` OK;
+- `test_suite_integrity`: `Ran 6` OK;
+- `test_statespec`: `Ran 33` OK;
+- `tools/archmap.py --check`: byte-equal;
+- `check_landing --base fc6859d8 --head 3c0f0cc9`: **rc 0**, with 11 commits, 6 paths, and person-data ✓ over 992 lines.
+
+The v3 ledger's table ends at the file's last line (324 of 324).
+
+**Rule 23, each shape the coordinator named** (`<scratch>/4536/rule23_probe.py`). For each: the module's verdict on `main` / `9ee` / `3c0`, then whether GitHub or pandoc shows G-LS-9 as a table row.
+
+| Shape | `main` | `9ee` | `3c0` | A reader sees a row the counts omit? |
+|---|---|---|---|---|
+| R1: K12, a bar-less row directly after the table | passes | passes | **REFUSED** (rule 23) | yes (1 cell); refused now |
+| R2: the same without its trailing bar either | passes | passes | **REFUSED** | yes; refused now |
+| R3: one blank line, then the bar-less row | passes | passes | passes (ignored) | no: GitHub (`blankrow`) renders a paragraph, not a row |
+| R4: blank, a heading, then the bar-less row | passes | passes | passes (ignored) | no: a heading and a paragraph |
+| R5: a heading directly after the table | passes | passes | **REFUSED** | — |
+| R6: a fence directly after the table holding the row | passes | passes | **REFUSED** | — |
+| R6b: blank, then a fence holding the bar-less row | passes | passes | passes (ignored) | no: code |
+| R6c: blank, then a fence holding a barred row | REFUSED (`OUTSIDE`) | REFUSED | REFUSED | — |
+| R7, R7b, R7c: a barred row with 1 space, a tab, or 4 spaces before `\|` | **counted** (`lstrip`). Without its id line and counts it is refused on counts; as a lawful add it passes | the same | the same | seen and counted: consistent |
+| R8: U+200B before `\|`, directly after | passes | passes | **REFUSED** | yes; refused now |
+| R8b: blank, then the U+200B-prefixed row | passes | passes | passes (ignored) | no: a paragraph |
+| R9: the whole file CRLF plus a bar-less row; R9b: CRLF alone | REFUSED (`no ## Counts heading`: the counts regex wants `\n`) | REFUSED | REFUSED | fails closed |
+| R10: an HTML comment holding a row, directly after | passes | passes | **REFUSED** | yes. GitHub renders the comment line as a row (pandoc too) |
+| R10b: blank, then the comment | passes | passes | passes (ignored) | no: hidden from everyone |
+| R11: a second table later, with bars | REFUSED (2 headers) | REFUSED | REFUSED | — |
+| **R11b: a second table later, bar-less** (header, delimiter, the RED row), after a blank and a heading | **passes** | **passes** | **passes** | **YES.** GitHub gives `tables=2 td_G-LS-9=1` (fictional 3-line form, `barless2`, and the full v3 ledger) |
+| R11c: a second table, every line prefixed with U+200B | passes | passes | passes | no: GitHub `tables=0` |
+| **R12: a line of only U+00A0 / U+2003 / U+3000 / U+000C directly after the table, then the bar-less row** | **passes** | **passes** | **passes** | **YES for U+00A0, U+2003 and U+000C.** GitHub gives `td_G-LS-9=1`, `trs=4` in the fictional form; the full v3 ledger with the U+00A0 plant gives `tables=1 td_G-LS-9=1 trs=207`. Pandoc shows a paragraph (it does not follow example 201). U+3000 was rendered only by pandoc. |
+| R13: the bar-less row joined to the last row by U+2028 | passes | passes | **REFUSED** (Python splits the line) | no: GitHub keeps one line |
+
+**The real module on the two bypass ledgers.** I copied each full planted ledger into the throwaway's `exchange/CAPABILITY_LEDGER.md`, ran it, then restored v3 with `cp`; the module was OK again afterwards.
+- `full_nbsp`: `python3 -m unittest -v packages.spine.tests.test_capability_ledger` gives **rc 0, `Ran 3 tests` / OK**. `__main__` prints `rows: 204` and `state RED: 62`, and the planted line is `'\xa0'`.
+- `full_barless2`: **rc 0, OK**, rows 204, RED 62.
+
+**Rules 1–22 are unchanged for every plant** (`<scratch>/4536/ledger_r4_equiv.py`).
+- I applied the same 64 plants as the fourth check to the v3 ledger: all four passes' plants, plus K1–K12b, P1–P6 and C1–C4.
+- For each, `3c0`'s full refusal set (`check` + `_id_refusals`) was compared with `9ee`'s. Result: **`plants compared: 64; lost or non-rule-23 additions: 0`**.
+- `3c0` adds only rule-23 lines, on F5c, K10, K10b, K12 and K12b.
+
+**The K-series with v3 applied** (`<scratch>/4536/ledger_r4_plants.py`, on `9ee` and `3c0`):
+- Every K, P and C verdict of the fourth check is unchanged on `3c0`, except K12, which is now **REFUSED** by rule 23.
+- K1–K3, K4, K4e, K5–K10b, K11b, P1–P4, P6 and C1–C4 are REFUSED.
+- K4b–K4d, K11, K11c and P5 pass, as before (A20, A22).
+
+## BLOCKING
+
+**B2. Rule 23 does not close A21: a ledger edit alone can put a RED row in the table GitHub shows while the module is green and the counts omit it.** There are two shapes. The first is **R12**. The planted text is the v3 ledger, then a line holding only U+00A0 directly after the table's last row, then `G-LS-9 | loop | a fictional owed step, planted by door 4536 | — |  | n/a |  | RED |`. The real module gives `Ran 3 tests` / OK with the counts unchanged at rows 204 and RED 62, and GitHub's renderer shows `G-LS-9` as a row of the ledger's own table (`trs=207`, against `205`). The mechanism is in `parse`: `lines = text.splitlines()`, then `if end < len(lines) and lines[end].strip():`. Python's `splitlines` and `strip` treat U+00A0, U+2003 and U+000C as whitespace or line breaks, while CommonMark treats a line as blank only when it holds nothing but spaces and tabs. So rule 23 reads the invisible line as blank, and GitHub reads it as a row that the next bar-less line continues. The second is **R11b**, a bar-less second table after a blank line. It passes, and GitHub renders it as a table, defeating rule 1's own "a second table — refuse". Both pass on `main`'s checker and on `9eebc2f6`'s, so this is not a regression: the unit leaves the class as open as it was on `main`. But this round's question is whether rule 23 can be bypassed, and the maker's §13 says "Both holes are closed". By ruling 89 it is BEHAVIOUR: the ledger can display a RED row the completion count (ruling 108) does not see, with the oracle green. The cure is small and red first, with R12 (U+00A0, U+2003, U+000C) and R11b as its witnesses. In `parse`, split lines as CommonMark does (`re.split(r"\r\n|\r|\n", text)`, not `splitlines()`); judge "blank" as `line.strip(" \t") == ""`; and refuse any line outside the one table that contains `|` and matches a GFM delimiter row (`^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$`).
+
+## Advisory
+
+- **A24. The CRLF ledger is refused, not misread (R9, R9b).** `_counts_in`'s regex requires `\n` after the fence, so a CRLF checkout fails closed on every checker: `no ## Counts heading`. That is harmless, but it is a false refusal on a Windows `autocrlf` checkout. The B2 cure's line split would also let the counts regex accept `\r\n`.
+- **A25. Ceiling (a)'s upgrade is now possible.** `main` (`d107ad49`, part 7c) now carries `exchange/investigations/testing-inventory-INV-4507.md`. The upgrade the module names is "refuse a GREEN whose witnesses are all outside [§3b]". Landing it would close A17/A20's GREEN-by-an-unrelated-witness path for E\* membership, though not for relatedness.
+- **A26. The earlier residuals stand, unchanged on `3c0`:** A9 (N2–N4), A10 (R1–R6), A17 (F3), A19 (F8b), A20 (P5) and A22 (K11/K11c). All pass on `main`, `9ee` and `3c0` alike.
+
+## Could not verify
+
+- **GitHub's rendering of R12 with U+3000.** Rendered only by pandoc, which shows a paragraph.
+- **The fictional R12 forms beyond U+00A0, U+2003 and U+000C.** Not rendered on GitHub.
+- **Whether GitHub's repository file view uses exactly the `/markdown` API's GFM mode.** It is the same cmark-gfm engine by GitHub's own documentation, but I did not view a pushed file.
+- **The landing base `d107ad49`.** Not applied or run by me. The unit sits on `fc6859d8`, and the re-cut is the hand's act.
+- **Not run, as before:** the full shards, the DB rows, `test_fictional_register` whole, and Linux, Python 3.12 and 3.9.
+
+## Cost (fifth check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.05M more, from this session's counter (about 14.54M → about 14.50M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Network:** 10 read-only `gh api -X POST /markdown` renders: 7 fictional snippets and 3 full-ledger texts (the v3 ledger and two plants). The ledger is tracked repository content, not hold-close.
+- **Scratch:** under `<scratchpad>/4536/`: `fix_v3b_branch.py`, `rule23_probe.py`, `ledger_r4.lib`, `ledger_r4_plants.py`, `ledger_r4_equiv.py`, `full_*.md`/`.json`, the `gh_*.html` renders, and the `r4_*.txt` and `check_landing5.txt` captures. The throwaway worktree has been removed.
+
+YES
