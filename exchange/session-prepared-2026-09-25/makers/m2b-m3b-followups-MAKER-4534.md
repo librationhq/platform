@@ -932,3 +932,109 @@ Rules 21 and 22's X21, X21b and X22a–e are also all RED (control `0.507s / OK`
 - **Leaks:** home-path prefixes in the added lines → `0`.
 - **Not verified:** GitHub's rendering. I rely on the door's `gh api /markdown` renders for which shapes a reader sees; I rendered nothing.
 - **Cost:** this round about 0.04M tokens, this worker only.
+
+## 15 · The thirteenth commit: rule 24 as a whitelist (door 4536 B3, B4)
+
+*Appended 2026-09-25 12:57 IST (07:27 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container.*
+
+**Two corrections first.**
+- **§14's line-split change caused a regression (B3).** A bar-less table whose delimiter is spaced with U+000B or U+000C had been refused at `3c0f0cc9` only by accident: `splitlines()` broke that delimiter line apart. My `re.split` kept the line whole, and my `DELIMITER` regex did not admit those spaces, so the table passed.
+- **§14's rule 24 left three data-only bypasses (B4).**
+- Both are closed below by a whitelist in place of shape-chasing.
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`925ee452419a27af5c5ec3a5302ef7168f331cda`**, on `15576513`.
+- **Push line:** `15576513..925ee452  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **File:** only `packages/spine/tests/test_capability_ledger.py`: +64 −27, 1164 lines, 63,393 B, sha256 `8c8e2a6bb28b70d7`.
+- **Not touched:** the ledger's rows, the id file, the generator and the map.
+
+### 15.1 · The whitelist (rule 24, in `parse`)
+1. **Line splits.** Lines split only at `\n`, `\r\n` and `\r`, never with `str.splitlines()`. This is unchanged from `15576513`, and sabotage W6 witnesses it.
+2. **One fenced block.** The one lawful fenced block is the ``` block under `## Counts`: the first two fence lines after that heading, both beginning ```. Any other line beginning with ``` or ~~~ (up to three spaces of indent) is refused by name: `table: line N opens or closes a fenced block other than the counts block — the ledger holds one fenced block; refused`.
+3. **No `|` and no table tag outside the table.**
+   - Outside the one table and that block, any line holding `|` is refused by name: `table: line N holds \`|\` outside the one table and the counts block — a reader may see a table there; refused`.
+   - Anywhere in the file, `<table`, `<tr`, `<td` or `<th`, in any case, is refused by name: `table: line N holds an HTML table tag — a reader sees a table the counts omit; refused`.
+4. **Rule 23 is unchanged.**
+
+**Removed:** the shape-specific `DELIMITER` regex, `FENCE` and the CommonMark fence tracker. Every removed line is in `git diff | grep '^-'`: those, the old item-24 text, and two changes in the self-check:
+- The old control, "a delimiter row in a fence passes", asserted what the whitelist now refuses. It is now a lie: "a second fenced block, a table in it", refused with `other than the counts block`.
+- **R11b and R11d** now expect the whitelist's messages: `holds \`|\` outside the one table` and `a fenced block other than the counts block`. The lies themselves are unchanged.
+
+**The ceiling, stated in item 24:** "a claim a reader could still see and the counts omit is one not written as a table — prose, a list item, an image, or HTML that is not a table tag (a `<div>` grid)."
+
+### 15.2 · Today's ledger: no honest line is caught
+Measured before writing the rule, at `15576513` (325 lines) and at `main` `8ca02dcf` (323 lines):
+- **At `15576513`:** the table spans lines 119–324. `## Counts` is at 98, and its fence lines are 99 and 115, the only fence lines in the file. There are 0 lines holding `|` outside the table and 0 table tags.
+- **At `8ca02dcf`:** the table spans lines 117–322. `## Counts` is at 96, and its fence lines are 97 and 113. There are 0 lines holding `|` outside the table and 0 table tags.
+- **`parse()`, old module (`15576513`) against new:** 204 rows and 204 rows, `[]` and `[]` refusals, the counts block equal (`True`) and the typed block read equal (`True`), on both ledgers.
+
+### 15.3 · Red first
+**The new lies**, written before the code and run on `15576513`'s code: `Ran 3 tests in 0.576s` / `FAILED (failures=7)`:
+- H2 (B3, U+000B) → `not refused — got []`;
+- H2b (B3, U+000C) → the same;
+- H5b (B4, a fence line in an HTML comment) → the same;
+- H11 (B4, a barred table in a blockquote) → the same;
+- H11b (B4, a bar-less table in a blockquote) → the same;
+- H13 (B4, a raw HTML table) → the same;
+- the real-ledger test, on the hand's two rows as before.
+
+**The real module on the full ledger.** The throwaway was a worktree `<scratch>/4534/wt-r13` of `15576513`, with the hand's step v3 (sha256 `f40058af1bb7ea44`) → exit 0. I removed it afterwards: `grep -c wt-r13` → `0`. Each plant was appended to the v3 ledger, then restored.
+
+Before (`15576513`'s module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.524s / OK
+H2 (B3) delimiter spaced with U+000B: rc=0 — Ran 3 tests in 0.486s / OK
+H2b (B3) delimiter spaced with U+000C: rc=0 — Ran 3 tests in 0.498s / OK
+H5b (B4) a fence line in an HTML comment, then a bar-less table: rc=0 — Ran 3 tests in 0.514s / OK
+H11 (B4) a barred table in a blockquote: rc=0 — Ran 3 tests in 0.529s / OK
+H11b (B4) a bar-less table in a blockquote: rc=0 — Ran 3 tests in 0.522s / OK
+H13 (B4) a raw HTML table: rc=0 — Ran 3 tests in 0.519s / OK
+```
+
+After (this commit's module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.514s / OK
+H2 …: rc=1 — FAILED (failures=1) — table: line 326 holds `|` outside the one table and the counts block — a reader may see a table there; refused
+H2b …: rc=1 — FAILED (failures=1) — table: line 326 holds `|` outside the one table and the counts block — …
+H5b …: rc=1 — FAILED (failures=1) — table: line 327 opens or closes a fenced block other than the counts block — the ledger holds one fenced block; refused
+H11 …: rc=1 — FAILED (failures=1) — table: line 326 holds `|` outside the one table and the counts block — …
+H11b …: rc=1 — FAILED (failures=1) — table: line 326 holds `|` outside the one table and the counts block — …
+H13 …: rc=1 — FAILED (failures=1) — table: line 326 holds an HTML table tag — a reader sees a table the counts omit; refused
+```
+
+**The door's whole H-series on the new module** (in memory, on the v3 copy). All 17 shapes are **REFUSED** by name: H1, H2, H2b, H10, H3, H3b, H4b, H5, H5b, H5c, H6, H8c, H11, H11b, H12, H14 and H13.
+- The door's "yes" shapes are among them: H2, H2b, H4b, H5, H5b, H5c, H10, H11, H11b, H12 and H14.
+- **Some are refused though GitHub shows no row:** H1, H3, H3b, H6 and H8c. These fail closed under the whitelist's terms: no `|` and no fence line outside the table and the counts block.
+
+**The sabotages on the same copy** (control `Ran 3 tests in 0.543s / OK`), all **RED**:
+- W1: the fence refusal removed, `failures=3`;
+- W2: the `|` refusal removed, `failures=5`;
+- W3: the tag refusal removed;
+- W4: the tag match made case-sensitive. It first **survived**, because the H13 lie had lowercase `<tr><td>`. I made the lie's tags all uppercase (`<TABLE><TR><TD>…`) before committing; then it is RED;
+- W5: no counts block exempt, `failures=4`;
+- W6: `splitlines()` again;
+- W7: rule 23's blank back to `strip()`, `failures=3`;
+- W8: the CRLF normalisation removed.
+
+X21, X21b and X22a–e are also all RED (control `0.514s / OK`). The CRLF control is kept, and it is green.
+
+### 15.4 · The counts, identical before and after
+- **The v3-re-stated copy:** `15576513`'s module `__main__` against this commit's → `cmp` equal.
+- **The branch's own ledger:** `15576513`'s module, exec'd, against this commit's `__main__` → `cmp` equal, `rows: 204`.
+- **`main`'s ledger at `8ca02dcf`** → the same 204 rows and block under both modules (§15.2).
+- **The module on the v3 copy after the change:** `OK`.
+- **On the branch as pushed:** red only on the hand's two un-re-stated rows, as since `574820f9`.
+
+### 15.5 · The rest
+- **The map:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The sweep (read-only):** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **Time:** `Ran 3 tests in 0.549s`, `real 1.72`.
+- **The landing checker, on the branch's base:** `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0:
+  - `check_landing: base fc6859d8  head HEAD  13 commit(s)  6 path(s)`
+  - sealed ✓, trailers ✓ 13
+  - `person-data: ✓ clean over 1082 added line(s) in 6 file(s)`
+  - `✓ all five checks clean`
+- **`main` is `8ca02dcf`.** The re-cut is the hand's act.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+- **Not verified:** GitHub's rendering. I rely on the door's renders for which shapes a reader sees.
+- **Cost:** this round about 0.04M tokens, this worker only.
