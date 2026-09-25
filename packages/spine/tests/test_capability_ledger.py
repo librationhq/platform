@@ -107,13 +107,22 @@
 #      bar-less (R11b), its delimiter spaced with U+000B or U+000C (B3),
 #      behind a fence line hidden in an HTML block (H5), in a blockquote
 #      (H11), or raw HTML (H13) — refuse by name, as a whitelist, not by
-#      shape: the one table and the one ``` block under `## Counts` are the
-#      only places a `|` or a fence line may stand, and no line anywhere
-#      holds an HTML table tag. Ceiling: a claim a reader could still see and
-#      the counts omit is one not written as a table — prose, a list item, an
-#      image, or HTML that is not a table tag (a `<div>` grid). And (door
-#      4536's A24) a CRLF checkout reads as the same ledger, never as a
-#      missing `## Counts` block.
+#      shape. A table needs a delimiter row, not a bar (door 4536's B5: a
+#      single-column table has none). Outside the one table and the one ```
+#      block under `## Counts`, no line holds a `|` (not in inline code, an
+#      HTML comment or an escaped `\|` either), opens a fence, or is a dash
+#      run with a colon (`:---`, `---:`, `:-:`; a plain `---` stays lawful);
+#      outside the counts block no line holds `$$` or `\begin{` (A29); and
+#      no line anywhere, the table's cells and the counts block included,
+#      holds `<table`, `<tr`, `<td` or `<th` (door 4535's A23). CEILING: the
+#      counts see every row of the one table; what a reader could still be
+#      shown is content GitHub does not draw as a table — prose, a list item,
+#      an image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/
+#      `<caption>` (no cells) — and any shape a renderer draws as a grid that
+#      this whitelist does not name; a door reads every landing's diff of the
+#      ledger and its ids file, and that reading is the ledger's last guard.
+#      And (door 4536's A24) a CRLF checkout reads as the same ledger, never
+#      as a missing `## Counts` block.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -154,13 +163,19 @@
 #       token, so `test_console-holds` counts as `test_console` (door 4536's
 #       G8/G9, contrived). It proves a door recorded the module green at the
 #       door's tree, not that the tree is `main`; the oracle re-runs every
-#       witness on every landing;
+#       witness on every landing. The marker is LEXICAL (door 4536's A10): a
+#       line saying `rc=1`, `NOT OK`, `failures=2`, `Failed` or `expected
+#       failures` beside the module's name and `OK` reads as green;
 #   (g) rule 17 checks that a row's columns SHOW a ground for leaving RED, not
 #       that the ground is true: an AMBER naming a real mechanism and a real
 #       witness unrelated to its capability passes, and so does an
 #       `integration` or `scope` row moved to a later phase (its phase is the
 #       ruling its evidence cites). Both stay a door's reading; upgrade by
 #       refusing a witness module that imports none of the mechanism's modules.
+#       So does a supersession onto a SCOPE-PHASE-n, WAITS-FOUNDER or
+#       `unsettled:` row: it meets rule 19 as written (the heir says
+#       `supersedes <id>` and is neither RED nor superseded), and whether the
+#       heir really carries the work is a door's reading (door 4536's A9);
 #
 # No container, no network; one subprocess, `git ls-files`, to read the
 # tracked tree; stdlib plus the app's own route table. It rides `evals/statespec_shards.py`'s sweep (`GLOB = "test*.py"`)
@@ -268,6 +283,9 @@ IN_FLIGHT = re.compile(r"in flight|not on `main`|unlanded", re.I)
 #: an HTML table tag, in any case.
 FENCE_LINE = re.compile(r"^ {0,3}(```|~~~)")
 TABLE_TAG = re.compile(r"<(table|tr|td|th)\b", re.I)
+#: A single-column table's delimiter row: a dash run with a colon, no bar
+#: (door 4536's B5); a plain `---` is a thematic break and stays lawful.
+COLON_DELIMITER = re.compile(r"^[ \t\x0b\x0c]*:?-+:?[ \t\x0b\x0c]*$")
 GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
 #: A line that says any of these is not a green run, whatever else it says.
 NOT_GREEN = re.compile(r"FAIL|ERROR|errors=|skipped=|Ran 0 tests|\b[Nn]ot OK\b")
@@ -347,10 +365,16 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
     counts = (range(after[0], after[1] + 1) if len(after) == 2 and all(
         lines[i].lstrip().startswith("```") for i in after) else range(0))
     for i, line in enumerate(lines):
-        if TABLE_TAG.search(line):
+        if TABLE_TAG.search(line):  # every line, the table and counts too (A23)
             refusals.append(f"table: line {i + 1} holds an HTML table tag — a "
                             "reader sees a table the counts omit; refused")
-        if i in counts or start <= i < end:
+        if i in counts:
+            continue
+        if "$$" in line or "\\begin{" in line:  # door 4536's A29
+            refusals.append(f"table: line {i + 1} holds display math (`$$`) or "
+                            "a `\\begin{` environment — a renderer may draw a "
+                            "grid the counts omit; refused")
+        if start <= i < end:
             continue
         if FENCE_LINE.match(line):
             refusals.append(f"table: line {i + 1} opens or closes a fenced "
@@ -360,6 +384,11 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
             refusals.append(f"table: line {i + 1} holds `|` outside the one "
                             "table and the counts block — a reader may see a "
                             "table there; refused")
+        elif ":" in line and COLON_DELIMITER.match(line):
+            refusals.append(f"table: line {i + 1} is a single-column table's "
+                            "delimiter row (a dash run with a colon) outside "
+                            "the one table — a table needs a delimiter row, "
+                            "not a bar; refused")
     rows = []
     for n in range(start + 2, end):
         line = lines[n].strip()
@@ -1015,6 +1044,30 @@ LIES = [
     ("H13 a raw HTML table holding the RED row (B4)", _render(_ROWS)
      + "\n<TABLE><TR><TD>G-LS-9</TD><TD>RED</TD></TR></TABLE>\n",
      "an HTML table tag"),
+    # ── door 4536's B5 and A29, door 4535's A23 ──
+    ("X1 a single-column table with no bar, `:---` (B5)", _render(_ROWS)
+     + "\nG-LS-9 · loop · a step · RED\n:---\nG-LS-10 · loop · a step · RED\n",
+     "a single-column table's delimiter row"),
+    ("X1b the same with `---:` (B5)", _render(_ROWS)
+     + "\nG-LS-9 · loop · a step · RED\n---:\nG-LS-10 · loop · a step · RED\n",
+     "a single-column table's delimiter row"),
+    ("X1c the same with `:-:` (B5)", _render(_ROWS)
+     + "\nG-LS-9 · loop · a step · RED\n:-:\nG-LS-10 · loop · a step · RED\n",
+     "a single-column table's delimiter row"),
+    ("A29a display math after the table", _render(_ROWS)
+     + "\n$$\n\\text{G-LS-9 RED}\n$$\n", "display math"),
+    ("A29b an array environment in inline math", _render(_ROWS)
+     + "\nsee $\\begin{array}{ll}\\text{G-LS-9} & \\text{RED}\\end{array}$\n",
+     "display math"),
+    ("A29c display math inside a row's cell", _render(_with(
+        "L-1", capability="intake $$\\text{G-LS-9 RED}$$ (supersedes R-1)")),
+     "display math"),
+    ("A23 an HTML table inside a row's cell", _render(_with(
+        "L-1", capability="intake <table><tr><td>G-LS-9</td><td>RED</td></tr>"
+                          "</table> (supersedes R-1)")), "an HTML table tag"),
+    ("A23b an HTML table tag inside the counts block", _render(
+        _ROWS, counts=counts_block([dict(zip(COLUMNS, r)) for r in _ROWS])
+        + "\n<td>G-LS-9 RED</td>"), "an HTML table tag"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
