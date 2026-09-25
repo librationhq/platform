@@ -1,0 +1,31 @@
+LINES-ADDED-NONE-REMOVED  exchange/THE_HANDOFF.md (+188)
+NEW  evidence/doors/records-6-2026-09-24/DOOR-4515-recheck-2.md
+NEW  evidence/doors/records-6-2026-09-24/DOOR-4515-recheck-3.md
+NEW  evidence/doors/records-6-2026-09-24/DOOR-4515-recheck.md
+NEW  evidence/doors/records-6-2026-09-24/DOOR-4515.md
+NEW  evidence/doors/u11i-reterminalize-2026-09-24/DOOR-4525.md
+NEW  evidence/makers/n1d-beat-report-2026-09-24/MAKER-4509.md
+NEW  evidence/makers/p1b-cli-row-continue-2026-09-24/MAKER-4503.md
+NEW  evidence/makers/p2c-pathone-strict-2026-09-24/MAKER-4505.md
+NEW  evidence/makers/p2d-ca-before-egress-2026-09-24/MAKER-4508.md
+NEW  evidence/makers/r1-engine-unit-2026-09-24/MAKER-4513.md
+NEW  evidence/makers/w1b-reader-guard-2026-09-24/MAKER-4511.md
+NEW  exchange/digests/2026-09-25-0900.md
+NEW  exchange/digests/cost-ledger-2026-09-25.md
+NEW  exchange/DOCKET-2026-09-25.md
+NEW  exchange/RULINGS_2026-09-25.md
+NEW  exchange/THE_MEASURING_SYSTEM-2026-09-25.md
+PREFIX-EXTENSION  evidence/doors/m3-archmap-2026-09-25/BYPASS-4532.md (+2 lines)
+PREFIX-EXTENSION  evidence/doors/m3-archmap-2026-09-25/DOOR-4531.md (+2 lines)
+PREFIX-EXTENSION  evidence/makers/m3-archmap-2026-09-25/MAKER-4529.md (+2 lines)
+PREFIX-EXTENSION  evidence/NEXT_FREE.md (+27 lines)
+PREFIX-EXTENSION  exchange/digests/cost-ledger-2026-09-24.md (+8 lines)
+PREFIX-EXTENSION  exchange/DOCKET-2026-09-24.md (+14 lines)
+PREFIX-EXTENSION  exchange/enacting-testing-doctrine-2026-09-24/README.md (+2 lines)
+PREFIX-EXTENSION  exchange/PRESUMED_RULINGS.md (+112 lines)
+PREFIX-EXTENSION  exchange/TESTING_DOCTRINE.md (+1 lines)
+PREFIX-EXTENSION  fix_plan.md (+2 lines)
+PREFIX-EXTENSION  session/HANDOFF_LOG.md (+2 lines)
+REWRITTEN  exchange/CAPABILITY_LEDGER.md (+14 −8)
+REWRITTEN  exchange/enacting-testing-doctrine-2026-09-24/apply_pointer.py (+11 −4)
+REWRITTEN  exchange/enacting-testing-doctrine-2026-09-24/COMMIT-MESSAGE-DRAFT.txt (+6 −4)
