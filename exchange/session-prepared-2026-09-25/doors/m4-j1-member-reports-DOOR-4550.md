@@ -436,3 +436,157 @@ Round one's B1 is cured. Leg ④'s docstring, comment, message and row now claim
   Plus 2 plants × `test_console_route_guard`, which is DB-free.
 
 REFUSED
+
+---
+
+## Third check, tip b29ca96a — appended 2026-09-25, door 4550 (measured 11:06:52Z–11:24:05Z)
+
+The coordinator asked for a re-check of maker 4544's cure for B2. It is commit `b29ca96a46dd8436d2f9a6fed1924f9cc5127583`. Everything above this line stands as written. The bare headings below are this round's, and the verdict on the last line is this round's.
+
+### The tip and the bytes
+
+- **Pinned** at `2026-09-25T11:06:52Z` by `git fetch`:
+  - branch and `ls-remote`: `b29ca96a46dd8436d2f9a6fed1924f9cc5127583`;
+  - `origin/main`: now `94a280e3e4de4589e5546d2a934e58532647d201` (A16).
+- **Fresh throwaway:** `worktree add --detach <scratchpad>/4550/wt3 b29ca96a…` → exit 0.
+- **Three commits on `9cda4210`,** listed by `git log --oneline 9cda4210..HEAD`: `b29ca96a`, `97bb1f45`, `124e2d97`. `merge-base --is-ancestor 97bb1f45 HEAD` → 0.
+- **The module and the map only:** `git diff --numstat 9cda4210 HEAD` → `2 1 ARCHITECTURE_MAP.md`, `656 0 packages/spine/tests/test_journey_1_member_reports.py`. The cure alone: `48 32` on the module.
+- **The map:** `python3 tools/archmap.py --check` → `byte-equal to regeneration`, exit 0. Its sha256 is `20a3ca144c7693e9…`, unchanged.
+- **The module:** 656 lines, sha256 `b4c8da0ee4c5eb90cce3e1b4a9ed8f26d2f69d02fc5dab9c8af23836f4820fa2`. It matches the maker's figure.
+
+### The session-less clause, against the code
+
+**The code.**
+- `sessionless = {v for v, dep, _ in _resolved()[0] if not _is_gated(dep)}` (`:449`).
+- The SPA key is discarded by name (`:452`).
+- The set is pinned to `SESSIONLESS`, 19 entries (`:448-455`).
+- The GETs among them are then probed with her ids, as in round two.
+
+**The words.**
+- The docstring (`:44-45`): "the app's session-less routes are pinned by method and path from its own table, so no other session-less route exists without this module going red".
+- The J-all.privacy row: "the app's session-less routes are pinned by method and path, so no other session-less route exists".
+- The POST limits are now named, and correctly: "for those three the pin sees a new or removed route, never a changed answer" (`:53-56`).
+
+**What the census reaches** (`test_console_route_guard.py:222-266`):
+- `verbs()` drops `HEAD` and `OPTIONS` from every route (`:225-226`). A route whose only method is one of them yields no row.
+- An opaque mount goes to the second list, `unknown` (`:246-250`). The module reads only `_resolved()[0]` (`:402`, `:449`).
+- The route guard keeps only the refusals that could reach `/api/console` (`:311-313`).
+
+So the absolute "no other session-less route exists" is wider than the pin.
+
+### The plants
+
+**Method:** driver `<scratchpad>/4550/sab4550c.py`, never committed.
+- One hunk at a time, the module run alone on container 4550.
+- Restored by `git checkout --`, then the driver asserts a clean tree and the blob equal to HEAD's.
+- **Every run was restored:** each run in `sab3.log`, `sab3-others.log`, `sab3-D17probe.log` and `sab3-D16b.log` ends `restored by git checkout --: clean=True blob==HEAD:True`.
+- **A live probe for each survivor.** Any plant that leaves a module green is probed while still planted (`probe4550.py`). The probe submits one fictional report by `POST /api/reports`, asks the planted path with no session, and prints what came back and where the census puts the route.
+- **The reused hunks are byte-identical.** D11c and D12b were compared with round two's `sab4550b.py`: `identical: True` for both (366 and 364 bytes).
+
+**Seven plants on the journey module: 3 red, 4 survived.**
+
+| plant (one hunk, `app.py`) | journey module | live probe of a survivor |
+|---|---|---|
+| **D11c** (round two's) session-less `POST /webhooks/reporter/{report_id}` → her contact | **red** · exit 1 · `:453` · `AssertionError: Items in the first set but not the second:` / `'POST /webhooks/reporter/{report_id}'` | — |
+| **D12b** (round two's) session-less `POST /api/intake/reports/{report_id}` → her words | **red** · `:453` · `'POST /api/intake/reports/{report_id}'` | — |
+| D13 `@app.api_route("/webhooks/reports/{report_id}", methods=["PUT", "DELETE"])` → her words | **red** · `:453` · `'PUT /webhooks/reports/{report_id}'`, `'DELETE /webhooks/reports/{report_id}' : a session-less route was added or removed …` | — |
+| **D14** `@app.api_route("/api/intake/reports/{report_id}", methods=["OPTIONS"])` → her words | **survived** · exit 0 · `Ran 1 test in 28.129s OK` | `OPTIONS /api/intake/reports/{report_id} -> 200 · words served: True`; census rows at that stem: `[]`; refusals: `[]` |
+| **D15** an opaque ASGI app mounted at `/exports` → her words | **survived** · `Ran 1 test in 34.062s OK` | `GET /exports/{report_id} -> 200 · words served: True`; census rows: `[]`; census refusals: `['/exports']` |
+| D16 a `GET /{spa_path:path}` catch-all → her words, appended below the SPA mount call | **survived** · `Ran 1 test in 32.642s OK` | `GET /status/{report_id} -> 200 · words served: True`; census row: `['GET /{spa_path:path}']` (the key `:452` discards) |
+| **D16b** the same catch-all, placed just above `if CONSOLE_DIST.is_dir():` | **survived** · `Ran 1 test in 36.510s OK` | `GET /status/{report_id} -> 200 · words served: True` |
+
+**Other modules under the survivors** (the doctrine's S2 question):
+- **`test_console_route_guard`** stays green (`Ran 7 tests … OK`) under D14, D15, D16, D16b, and under D17, an OPTIONS-only route under `/api/console/reports/{report_id}`. D17's live probe, run with the route guard green: `OPTIONS /api/console/reports/{report_id} -> 200 · words served: True`.
+- **`test_health_seam` catches D16:** exit 1, `Ran 31 tests`, `:759`, `Lists differ: ['@app.get'] != []`. That is its "registered BELOW the SPA fallback" tooth.
+- **`test_health_seam` does not catch D16b:** `Ran 31 tests in 29.176s OK`.
+- **Caught by nothing measured:** D14, D15 and D16b.
+
+### The module, the base modules, the stranger
+
+Each was run once on `b29ca96a` (`run3.sh`, with its exit read on its own line into `r3.status`):
+- `test_journey_1_member_reports exit=0`: `Ran 1 test in 27.584s` / `OK`
+- `test_full_loop_rehearsal exit=0`: `Ran 1 test in 26.285s` / `OK`
+- `test_living_loop exit=0`: `Ran 20 tests in 59.680s` / `OK`
+- `test_walk_join exit=0`: `Ran 1 test in 27.577s` / `OK`
+- `test_tenancy_guard exit=0`: `Ran 11 tests in 22.725s` / `OK`
+- `test_suite_integrity exit=0`: `Ran 6 tests in 29.600s` / `OK`
+
+**The stranger** (`stranger4550c.py`, the module run unchanged, `stranger exit=0`):
+- The module's own CLI calls: `EXIT: 0`, `VERDICT: GREEN: 7 anchored card(s); all 110 events covered and verified against your CA bundle(s) (head pinned and reached)`. The re-attributed bundle gives `EXIT: 1`, `VERDICT: RED [canonical]: event seq 1 — the canonical bytes do not reflect the event's own columns`.
+- **By hand, in a fresh process,** on the kept `stranger3/bundle0.json` with `--ca stranger3/ca0.crt --head 110:15d996ed…0f25` → exit 0, the same `GREEN: 7 anchored card(s); …`.
+
+**Afterwards:**
+- `git status --porcelain` → 0.
+- No `spine-intake-test-pg-4550` container remains.
+- `git -C … worktree remove <scratchpad>/4550/wt3` → exit 0, and `worktree list | grep -c 4550/wt` → 0.
+
+### The re-stated rows, against what the module witnesses
+
+- **J-1.distress: true.**
+  - "can reach no terminal by any lawful path" matches the docstring (`:65-70`).
+  - My read-only note is carried as "door 4550 read, and did not drive". That keeps the hedge as a hedge.
+- **J-1.ambiguity: true,** as in round two.
+- **J-1.interrupted: true.**
+  - The queue "answers anyone, with no ids"; the evidence and the notices answer "anyone holding a card id". That is what `:456-500` probes.
+  - The ledger's gate is now cited to the founder's ruling of 2026-08-27, and the export's to C2-3. Round two's A11 is taken.
+- **J-all.privacy: not true as written.** It says "the app's session-less routes are pinned by method and path, so no other session-less route exists" (B3). The rest of the row is true to the module.
+  - One wording note (A18): "the member's two doors and the render seal have their answers pinned" is whole-body for the SMS reply and the render answer, but not for the web receipt.
+
+## BLOCKING
+
+Round two's B2 is cured, as to its plants. D11c and D12b are each red at `:453`, and so is a new PUT/DELETE route (D13).
+
+**B3. The cure's session-less clause is again wider than its pin.**
+- **The claim.** The docstring says "no other session-less route exists without this module going red" (`:44-45`). The proposed J-all.privacy row says "so no other session-less route exists".
+- **Three shapes of session-less route leave the module green.** Each was live-probed to serve her words to a caller with no session:
+  - an **OPTIONS-only** route (D14). The census's `verbs()` drops `OPTIONS` and `HEAD` (`test_console_route_guard.py:225-226`).
+  - an **opaque ASGI mount** at `/exports` (D15). The census lists it among its refusals, `_resolved()[1]`, which the module never reads (`:449` reads `[0]`).
+  - a **GET catch-all under the SPA shell's own key**, placed above the mount call (D16b). The module discards `GET /{spa_path:path}` by name (`:452`), and in a tree without `web/dist` that key is the plant alone. `test_health_seam` catches it only when registered below the mount (D16).
+- **Why it blocks.** By the brief's rule, these are surviving sabotages on a privacy claim the docstring makes, and the row would carry the absolute into the ledger. B1 and B2 had the same shape: the words claimed more than the assertion proves.
+- **A bounded cure.**
+  - **Narrow the words to the census's reach,** in the docstring, the comment and the row: every session-less route that the route guard's census classifies is pinned by method and path. That is `_resolved()`'s rows, over every method but `HEAD` and `OPTIONS`. The SPA shell's key is set aside by name. Opaque mounts, which the census lists apart, are not seen.
+  - **Optionally add two one-line teeth:**
+    - `self.assertEqual(_resolved()[1], [])`, which catches D15. `/assets` may be allowed by name when `app.CONSOLE_DIST.is_dir()`.
+    - an assertion that `GET /{spa_path:path}` is present only when `app.CONSOLE_DIST.is_dir()`. That catches D16 and D16b where no build exists.
+  - **The HEAD/OPTIONS blindness belongs to the shared census** (A15). This module's honest course is to name it, not to fix the census.
+  - **Fixed in advance:** a cure will be judged against these same seven plants.
+
+  I made no cure; the orchestrator dispatches one.
+
+## Advisory
+
+- **A15. A checker gap outside this unit.** The route guard does not see an OPTIONS-only console route. D17, `@app.api_route("/api/console/reports/{report_id}", methods=["OPTIONS"])`, served her words with no session (live probe `-> 200 · words served: True`), and `test_console_route_guard` stayed `Ran 7 tests … OK`.
+  - Every consumer of `_resolved()` shares the `verbs()` subtraction of HEAD and OPTIONS: the route guard, this module, and `test_capability_ledger.py:246`.
+  - An opaque mount outside the console's reach (D15) is refused by no one.
+  - This is pre-existing checker code, and a checker change for the hand to dispatch. It is not a ground against this unit.
+- **A16. The landing.**
+  - `origin/main` is now `94a280e3`: journey 5's module landed and moved the map.
+  - `git merge-tree --write-tree 94a280e3 b29ca96a` → **exit 1, a conflict in `ARCHITECTURE_MAP.md`** (stages 1 and 2 listed). The generator on that merged tree reports `generated: **133 files** (… 127 match test*.py …)`, and the file carries the conflict.
+  - The landing must regenerate the map rather than pick this branch's map commit. This is round one's concern 7, now measured.
+  - `124e2d97`'s missing `Landing-Basis` still stands, per the maker's own disclosure.
+- **A17. Rounds one and two:** A1–A3 and A9 stand. A11 and A12 are taken into the words and the rows. `console_api.py`'s stale header (`:14-21`) is still owed to the hand.
+- **A18. ①'s web receipt is not pinned whole.** From reading: ① asserts the web receipt's status, its `disposition`, its `emergency_redirect`, and the ids it returns, but not its whole body; the SMS reply and the render answers are compared whole. "have their answers pinned" in the docstring (`:53-54`) and the J-all.privacy row is exact for two of the three. Not planted.
+
+## Could not verify
+
+- CI's OpenSSL 3.0.x path. I ran on OpenSSL 3.6.3 and Python 3.14.3 only; the hedge of doors 4506 and 4510 stands.
+- The maker's 18-plant table. Of its plants I re-drove D11c and D12b only.
+- The maker's `check_landing` runs.
+- The rows against main's `test_capability_ledger` at `94a280e3`.
+- Whether a HEAD-only route can serve a body through a real server: not planted. HEAD is dropped by the same `verbs()` line.
+
+## Cost
+
+- **Tokens (this check):** about 37,000, by the session counter's remaining-budget figure: 14,608,735 at the first command of this check, and 14,571,818 at `11:24:05Z`, before this section was written. That is the counter's figure, not a per-call meter.
+- **Tool uses:** about 22, counted by hand; not instrumented.
+- **Wall time:** `11:06:52Z` → `11:24:05Z` by `date -u`, about 17 minutes, plus the writing of this section.
+- **Runs on container 4550:**
+  - 7 plants on the journey module;
+  - 2 plants on `test_health_seam`;
+  - 7 live probes;
+  - 6 green modules;
+  - 1 stranger wrapper.
+
+  Plus 6 DB-free runs of `test_console_route_guard`.
+
+REFUSED
