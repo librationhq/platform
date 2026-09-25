@@ -1193,3 +1193,119 @@ That sentence is the honest one, because the whitelist's math rule is lexical. E
 - **The throwaways of four `main` tips** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
 
 SAFE
+
+## Re-check (the fifteenth commit 4740085c: the blockquote strip, and the ceiling restated) — 2026-09-25 13:28 IST (07:58 UTC)
+
+*Door 4535, under ruling 64, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I used two throwaway worktrees: `<scratch>/4535/wt13-4740085c`, and `<scratch>/4535/wt14-8ca02dcf` with the unit applied.*
+- *Both were removed with `git worktree remove --force`, and `git worktree list` names neither.*
+- *My door worktree is untouched and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+- *I used the local `pandoc 3.10` (`-f gfm -t html`), on fictional text printed to stdout, to see how a CommonMark reader nests the shapes below.*
+
+**Pinned.**
+- The r2 branch = `4740085c81822fab230d8ca6c9408d25ab530beb`, one commit on `b812c1cb`.
+- `origin/main` is still `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2`.
+- `git diff --stat b812c1cb 4740085c` → `packages/spine/tests/test_capability_ledger.py | 37`, for `30 insertions(+), 7 deletions(-)`.
+- `tools`, `exchange`, `evals`, the map and the map test are unchanged (`git diff --quiet` → 0).
+- The added lines carry `0` home-path prefixes. The commit carries the trailers.
+- The step is still v3: sha256 `f40058af1bb7ea44…` for the scratchpad copy and the checkpoint branch's copy at `756d7543`.
+
+### The diff, read whole
+- **`BLOCKQUOTE` = `^(?:[ \t]{0,3}>[ \t]?)+`.** In `parse`, after the counts skip, `line = BLOCKQUOTE.sub("", line)` runs before the math, fence, `|` and colon checks. The table-tag check still reads the raw line, before any skip.
+- **Item 24 is restated.** The ceiling now reads "… a grid that is not a table, drawn by the math renderer; **every GitHub table outside the one table is refused**; a door reads every landing's diff …", which replaces the old catch-all ("any shape a renderer draws as a grid that this whitelist does not name").
+- **Five new lies:**
+  - Y2 (`> :---`);
+  - Y2b (`>:---`);
+  - Y2c (`> > :---`);
+  - Y2d (a list inside a blockquote);
+  - Y11 (a fence line in a blockquote).
+- **The removed lines** are the old ceiling's wording only.
+
+### Runs
+- **4740085c as pushed** (throwaway wt13): `Ran 3 tests in 0.605s` / `FAILED (failures=1)`. The refusals are the two hand rows, `L-S4.machine-done` and `G-J1-b`. Rule 22 returns `[]`.
+- **No honest ledger is refused, and the counts are unchanged.** I ran `parse()` under `b812c1cb`'s module and `4740085c`'s on the ledger at nine tips: `d68cc7ad` (200 rows), `fc6859d8`, `9cda4210`, `d107ad49`, `15576513`, `8ca02dcf`, `925ee452`, `b812c1cb` and `4740085c` (204 each). At every tip:
+  - the new module finds no problems;
+  - the old and new counts are equal (`True`), and the typed block equals the new output (`True`);
+  - each ledger has exactly one blockquote line, the design §0 quote, at line 88, 90 or 92, and it is not caught.
+- **The step v3 on wt13 → exit 0.** It printed its counts whole: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`, then `module: OK`. `git diff --numstat` → `4 4`.
+  - Both modules → `Ran 16 tests in 5.438s` / `OK`.
+  - Refusals `[]` and `[]`; the typed counts equal the module's output.
+  - `--check` → `byte-equal`, rc=0.
+- **`main` `8ca02dcf`** (throwaway wt14): `git diff fc6859d8 4740085c` was written to a file and applied with `git apply --index`: rc=0. The step v3 → exit 0, `module: OK`. Both modules → `Ran 16 tests in 5.432s` / `OK`. `--check` → `byte-equal`, rc=0.
+- **The sweep at `4740085c`:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+
+### My sabotage sets, controls green on the re-stated copy
+- **The ledger, 51 of 55 RED** (`r10_sabotage_ledger_4535.py`). Control: `Ran 3 tests in 0.535s / OK`.
+  - All the standing hunks are RED, including X22f, W9′, W9″, M1–M3 and K-C1/K-C2.
+  - **The strip, four new hunks.** These are RED:
+    - **Q1** (the strip removed), `failures=5`;
+    - **Q2** (one level stripped);
+    - **Q3** (a space required after `>`).
+  - **Survivors:**
+    - **W6** and **W8**, as before: neither can hide a row alone.
+    - **K-C3** (the colon rule without U+000B/U+000C). **Still unwitnessed**: my A25 was not taken in this commit.
+    - **Q5** (no indent allowed before `>`). **Load-bearing:** in memory under Q5, a three-space-indented blockquoted single-column table (`   > :---`) passes with `[]`, while the committed code refuses it (edge 1b). See A28.
+- **The generator, 17 of 17 RED** (`r2_sabotage_map_4535.py` on wt13). Control: `Ran 13 tests in 4.788s / OK`. The tree ended `status after: clean`.
+
+### The strip's edges (in memory, on the re-stated ledger; each shape is a text line `G-LS-9 · loop · a step · RED`, then the delimiter)
+
+| Shape | Result |
+|---|---|
+| 1) `    > …` / `    > :---` (four leading spaces, top level) | PASSES. Right: it is an indented code block (pandoc: `<pre><code>&gt; …`) |
+| 1b) the same with three leading spaces | REFUSED (`a single-column table's delimiter row`) |
+| 2) `>:---` (no space after `>`) | REFUSED |
+| 3) `>>:---` | REFUSED |
+| 3b) `> > > :---` (three levels) | REFUSED |
+| 4) `- > …` / `  > :---` (a blockquote in a bullet item, content column 2) | REFUSED |
+| **4b) `-   x`, a blank line, then `    > …` / `    > :---` (a blockquote inside a list item whose content column is 4)** | **PASSES `[]`**. See A27 |
+| **4c) the same under `10. x`** | **PASSES `[]`**. See A27 |
+| 4d) a single-column table in a list item at column 4, no blockquote | REFUSED. The colon rule allows any leading whitespace |
+| 5) an honest quote holding a `$` and a colon ("The design says: a unit costs $5, per ruling 110.") | PASSES. Right |
+| 5b) an honest quote holding `--` and `:-)` | PASSES. Right |
+| 5c) `> ---` (a thematic break in a quote) | PASSES. Right |
+| 6) a blockquoted `\|` table | REFUSED |
+| 7) a nested blockquoted fence (`> > ```…`) | REFUSED |
+| 8) a quoted `$$` | REFUSED |
+
+**What pandoc shows about 4b, and what it cannot show.**
+- For 4b's text, pandoc's GFM reader gives `<ul><li><p>x</p><blockquote><p>G-LS-9 …`. The four-space `>` lines are a **blockquote inside the list item**, not code. The strip, limited to three spaces, never reaches them.
+- Pandoc draws **no** pipe-less single-column table at all: not B6's `> :---`, and not the bare `:---` under a line (both come out `<p>…</p>`). So pandoc can neither confirm nor refute door 4536's B5/B6 (a GitHub rendering, which I have not reproduced).
+- The claim I can support is conditional: **if GitHub draws B6's quoted `:---` as a table, it draws 4b's the same way**, because 4b is the same blockquote nested one list level deeper.
+
+### Is the ceiling as now written honest? Not in one sentence.
+- **The ceiling's list is honest:** content GitHub does not draw as a table (prose or a heading, a list item, a footnote, an image, a `<div>`, `<pre>` or `<dl>`, a lone `<caption>`), and a non-table grid from the math renderer.
+- **The new absolute clause, "every GitHub table outside the one table is refused", is contradicted by 4b and 4c on B6's own premise.** A single-column table in a blockquote nested inside a list item at column 4 is not refused. It replaced the old catch-all, which did cover such a shape. Door 4536's A31 asked for the pin, and the pin now overclaims.
+- **The math half inherits my A26:** `\begin {array}` and `\matrix` pass. The math clause is phrased as what a reader can still be shown, so those two are inside it and it is honest.
+
+### What my earlier grounds now read
+- **A25 (K-C3): still open.** No lie for a U+000B- or U+000C-spaced single-column delimiter.
+- **A26 (lexical math): unchanged, and covered** by the ceiling's math clause.
+- **A23 stays cured** (W9′ and W9″ RED). So do A19, A21, A22, A24, B2 and A11.
+
+### BLOCKING (re-check, 4740085c + the step v3)
+
+**None.**
+- The fifteenth commit changes only the ledger test. Its strip does what §17 says for every shape door 4536 named, and for the shapes I added at the top level and in a bullet item.
+- No honest ledger is refused at the nine tips (main among them), whose one honest quote passes. The counts are unchanged.
+- The module is green with the step, on the branch and on `8ca02dcf`, and the map is byte-equal on both.
+- My generator set is 17 of 17 RED. My ledger set is 51 of 55 RED. Two survivors cannot hide a row alone, and two are unwitnessed teeth of the committed code (A25, A28).
+- The one shape that passes (4b/4c) needs a deliberate list-and-blockquote edit that a door reads in the diff. It is recorded as A27, consistent with this report's earlier handling of planted shapes absent from every honest ledger (A5, A12, A22).
+
+### Advisory (re-check, 4740085c)
+
+- **A27. The strip stops at three leading spaces, so a blockquote inside a list item at column 4 escapes the colon rule. The ceiling's new absolute clause is false for it.**
+  - Edges 4b and 4c pass with `[]`. Pandoc confirms that the `    >` lines are a blockquote inside the list item.
+  - The `|`, math and tag rules are unaffected. The `|` and math checks are substring tests, and the tag check reads the raw line. Only the pipe-less, single-column shape (B5/B6) escapes.
+  - Cure, one character: `BLOCKQUOTE = ^(?:[ \t]*>[ \t]?)+`. It is fail-closed on indented code that holds `>`, and no honest ledger has any. Alternatively, restore the catch-all beside the pinned sentence: "… every GitHub table outside the one table is refused **except as named here** …".
+- **A28. The strip's allowance for one to three leading spaces has no witness.** Sabotage Q5 (no indent before `>`) leaves the module green. Under it, `   > :---` passes (`[]`). Cure: one lie with three leading spaces before `>`. A27's regex would also need that witness.
+- **Still open from the previous round (A25):** one lie with the delimiter `\x0b:---\x0b`.
+
+### Could not verify (re-check, 4740085c)
+
+- **GitHub's rendering of B5, B6 and 4b/4c.** Pandoc's GFM reader is not cmark-gfm, and it draws none of the pipe-less single-column shapes. B6 rests on door 4536's measurement; A27 rests on the same premise plus pandoc's nesting.
+- **Not run:** `check_landing` on the landing's eventual base, CI, Linux, the full shards, DB tests and `test_suite_integrity`.
+- **The throwaways of four `main` tips** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
+
+SAFE
