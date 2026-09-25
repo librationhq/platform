@@ -231,3 +231,67 @@ Why it blocks: counts presented as copied that their sources contradict (§3.18)
 - **The first round's items.** They stand as written above.
 
 REFUSED
+
+## Third re-check (85b84eeb)
+
+*Appended 2026-09-25 08:42 IST (03:12Z, from `date`). The two sections above stand unedited. Door 4537 again made none of it and spawned no agents. The worktree was moved to `85b84eeb11b9b8681aaf70489e04ca7f3bf9652c` (= `origin/claude/land-records-7v3-2026-09-25`) with `git -C … fetch -q origin && git -C … checkout -q 85b84eeb`; merge-base with `origin/main` is `d68cc7ad`; `git status --porcelain` → 0 lines at the end.*
+
+### T0. What was run
+
+- **The checker:** `python3 evals/check_landing.py --base origin/main --head HEAD` → `EXIT=0`, "✓ all five checks clean" (40 paths; person-data clean over 14,868 added lines).
+- **The categories, re-derived from the bytes by my own loop over `git diff --numstat origin/main HEAD`.** NEW if the path is absent on main; PREFIX-EXTENSION if `git show origin/main:$f | cmp -s - <(git show HEAD:$f | head -c $n)`; LINES-ADDED-NONE-REMOVED if not a prefix and 0 deletions; REWRITTEN otherwise.
+  - Result: NEW 25 · PREFIX-EXTENSION 11 · LINES-ADDED-NONE-REMOVED 1 (`THE_HANDOFF.md` +188 −0) · REWRITTEN 3 (`CAPABILITY_LEDGER.md` +14 −8, `apply_pointer.py` +11 −4, `COMMIT-MESSAGE-DRAFT.txt` +6 −4).
+  - The message's four lists, parsed, `diff` equal to mine: `MESSAGE CATEGORIES EQUAL MEASURED (40 paths)`.
+  - Every stated "+N lines" matches numstat: NEXT_FREE +27; the M-3 files +2, +2, +2; DOCKET-24 +14; PRESUMED +112; TESTING_DOCTRINE +1; cost-ledger-24 +8; README +2; fix_plan +2; the log +2.
+- **The ledger:** `python3 -m unittest packages.spine.tests.test_capability_ledger` → `OK`. The ledger is unchanged since v2 (`git diff --quiet 6ccd6c75 HEAD -- exchange/CAPABILITY_LEDGER.md`), and its counts block still `cmp`s equal to the module's output.
+- **Person-data, by pii.py's patterns over every added line:** the role address only, in 5 files (DOOR-4515 1, DOOR-4525 3, MAKER-4503/4505/4508 1 each). No phone.
+  - The account string occurs 0 times on added lines.
+  - 16 new files open with the "Landed copy" disclosure; 0 files already on main do.
+- **Nothing of his:** no removed line carries ⌁ or ⚑; no walled path is in the diff.
+
+### T1. The grounds, their state at 85b84eeb
+
+| Ground | State | Evidence |
+|---|---|---|
+| B1 / B5 the messages and the log lines | **CURED** | Both messages are lists measured from the hunk (T0; T3 for #230). The full log line names "rulings 100–118", "PR-11…PR-19", "the doctrine's §8.6 correction line" and "door 4525's report on U11i with its three REFUSED verdicts". DOOR-4525.md carries REFUSED at lines 374, 660 and 877, described as "its first report and its two re-checks". D25's 08:37 line carries B1's five sub-points (A21) |
+| B2 the register | CURED (since v2) | 120 lines, no repeated worker id; §12's note reproduces |
+| B6 landed files rewritten | **CURED** | NEXT_FREE and the three M-3 files are PREFIX-EXTENSION (+27, +2, +2, +2). Their notes now say "those lines are not rewritten (a landed record is append-only); every NEW file … writes the path as `~` / `<user>`", true against the bytes. The message says "no file already on main is rewritten for it" |
+| B7 the digest's three figures | **CURED** | "door 4525 REFUSED three times (B1, B2; then B3 …; then B4 …)" matches the report's three verdicts. The G8 line says "the eight §7c-2 can-it-fail controls (by G8's own §6 table)". §2 says "one AMBER … and three RED … (GREEN 54 · AMBER 59 · RED 61)", matching the ledger (L-S4 AMBER; L-S7, G-J1-b2, J-1.outsider RED) |
+| B8 the cost rule | **CURED** | The rule is printed beside each total. My awk of that rule ("tokens cell begins with a number, the first figure") → `cost-ledger-2026-09-24.md: rows 115 sum 33907252` and `cost-ledger-2026-09-25.md: rows 35 sum 7765437`, equal to the digest |
+| B3 (a), (b), (e), (f); B4 | CURED (since v2), unchanged | as in R1 |
+
+### T2. The advisories, their state
+
+- **Cured:**
+  - A17: the register's line 116 reads "door: R-1 the engine unit — SAFE; 5 advisories …", matching DOOR-4522's "SAFE".
+  - A18: the log line names "the doctrine's §8.6 correction line".
+  - A5 still holds at this tip: NEXT_FREE's own command → `| 4542`.
+- **Open — A8:** digest line 17 still reads "byte-equal to regeneration on Linux and this Mac", with no CI citation. Both M-3 doors list Linux under could-not-verify; register entry 3 and #224's six green shards are the source to cite.
+- **A19. #230's basis trailer names the review that refused.** It reads "(records only; the review: records door 4537's re-check of 6ccd6c75)". That re-check REFUSED (its section above). The review this landing lands on is the present re-check of `85b84eeb`. Under the charter's letter this is advisory, because it describes the review, not the hunk. But if #230 merges as it stands, main's permanent record names a refusal as its review (§4.7 item 8). **Cure before the merge:** re-cut #230's landing commit with the trailer naming "records door 4537's third re-check of 85b84eeb". It is a message-only change; the tree stays `021511fb`'s.
+- **A20. D25's 08:29 line describes v2 without a correction pointing back to it.** It says "the account name written as `~` / `<user>` in 20 new files" and "2026-09-24: 114 measured rows". In v2, four of the twenty were files already on main (my B6), and 114 was the unprinted rule (my B8). The 08:37 relay of those grounds implies both corrections, but no dated line points back to 08:29.
+- **A21. D25's 08:37 line claims my wording for all five sub-points.** It introduces them with "In its words:", but only (i) is my text. Sub-points (ii)–(v) are the hand's paraphrases. They are accurate, but they are not quotations.
+
+### T3. The split (v3)
+
+- **#230** is `origin/claude/land-records-7a-2026-09-25` at `021511fb` (OPEN; title equals subject); merge-base `d68cc7ad`.
+- `git diff --stat 021511fb 85b84eeb`: the nine files under `exchange/investigations/` (+10,541) are absent from #230, and `session/HANDOFF_LOG.md` differs by one line, #230's own log line.
+- `comm -3` of the two path sets gives exactly those nine files.
+- The M-1 trees are equal: `2fab13aa…` for both picks.
+- #230's content therefore equals the tip minus `exchange/investigations/`, apart from its log line.
+- **#230's message list equals its own hunk.** Measured the same way as T0, 31 paths: `PR-230 MESSAGE LIST EQUALS ITS HUNK`. Its "+N lines" figures match numstat.
+- #230's log line names what the part carries, and says the investigations follow in 7b–7d.
+- **7b–7d are not cut yet.** Their byte-identity to this tip's nine investigation files is not verified. The hand must show `cmp` equality for each part when it is cut.
+
+### BLOCKING at 85b84eeb
+
+**None.** I found no false count or figure presented as copied, no hedge promoted, no append-only file rewritten (every file on main is a byte-prefix extension except the three the message names as REWRITTEN under their own law or as proposals, and THE_HANDOFF with lines added and none removed), no sealed or walled path, no person-data class beyond the disclosed ones (the role address; the account name only where written as `~` / `<user>` and disclosed), and no message that mis-describes its hunk. A19 must still be cured before #230 merges.
+
+### Could not verify at 85b84eeb
+
+- Parts 7b–7d, not yet cut.
+- Whether DOOR-4525's second re-check (lines 662–877) is the door's own bytes; it carries no pin I could test.
+- Whether each redacted new file is otherwise exactly what its agent wrote; the originals are in no tree.
+- CI on #230; it is outside my mandate.
+- The first two rounds' could-not-verify items stand as written.
+
+SAFE
