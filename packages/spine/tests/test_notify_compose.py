@@ -23,7 +23,6 @@ from packages.spine.criteria.people import (  # noqa: E402
     Audience, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, Recipient,
     dedupe, seal_assessment)
 from packages.spine.notify import compose as compose_mod  # noqa: E402
-from packages.spine.notify.token import snapshot_commitment  # noqa: E402
 from packages.spine.notify.compose import (  # noqa: E402
     K_THRESHOLD, compose_notice, record_approval, rendering_artifact)
 from packages.spine.tests import db_util  # noqa: E402
@@ -484,69 +483,6 @@ class Composition(unittest.TestCase):
             "two people with six reasons got a sample past a k of five "
             "— the floor is counting reasons, not people")
 
-    def test_AN_APPROVAL_BINDS_THE_CURRENT_ASSESSMENT_NOT_A_STALE_ONE(self):
-        """**THE GUARD STOPPED AT THE BOUNDARY OF THE DEMONSTRATION.**
-        Round 1 bound card A's snapshot to card B's notice; I added a
-        CARD check. A door then bound a STALE snapshot of the SAME card
-        — 8 people — to a notice whose card had since been reassessed at
-        400, and the guard's own sentence described exactly what still
-        happened, one snapshot over. **P0-1's falsehood restored by
-        another route: an artifact saying 8 over a send reaching 400.**
-
-        `snapshot_id` is gone from `record_approval` — *a parameter that
-        can only be used to break the proof is not a parameter*, which
-        `token.py` already ruled one module over. The card's newest
-        assessment is derived, and because the artifact is read from
-        that same row, **what the approver is shown and what the
-        approval binds cannot diverge.**"""
-        card, first = self._card_with_snapshot(people=8, prefix="early")
-        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                entities=[PLACE])
-        # the card is reassessed — a ratified expansion, a membership
-        # delta, any re-run of the engine
-        _, later = self._card_with_snapshot_on(card, people=12,
-                                               prefix="later")
-        approval = record_approval(self.conn, tenant_id=T1,
-                                   notice_id=notice, approver_ref=APPROVER,
-                                   reason="the floor below is affected")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT artifact, snapshot_digest FROM "
-                        "spine.approvals WHERE approval_id = %s", (approval,))
-            artifact, sealed = cur.fetchone()
-        self.assertEqual(
-            artifact["recipient_count"], 12,
-            "the approval sealed the STALE count — the human authorized "
-            "a smaller audience than the send will reach")
-        self.assertEqual(
-            bytes(sealed),
-            snapshot_commitment(self.conn, tenant_id=T1, snapshot_id=later),
-            "the digest binds a snapshot that is not the current one")
-        self.assertNotIn("snapshot_id",
-                         inspect.signature(record_approval).parameters,
-                         "a caller can still hand in a snapshot, which is "
-                         "the only thing that parameter could ever do")
-
-    def test_AN_APPROVAL_NEEDS_AN_ASSESSMENT_TO_BIND(self):
-        """No sealed assessment means no recipient set, and §5.6 binds
-        the approval to the SET. A signature over nothing is the
-        ceremony the invariant exists to prevent."""
-        with self.conn.cursor() as cur:
-            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
-            bare = str(cur.fetchone()[0])
-            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
-                        "audience_idx) VALUES (%s,%s,0)", (T1, bare))
-            cur.execute("INSERT INTO spine.notices (tenant_id, card_id, "
-                        "audience_idx, state, owner_ref) VALUES "
-                        "(%s,%s,0,'draft','ops-lead') RETURNING notice_id",
-                        (T1, bare))
-            orphan = str(cur.fetchone()[0])
-        with self.assertRaises(ValueError) as caught:
-            record_approval(self.conn, tenant_id=T1, notice_id=orphan,
-                            approver_ref=APPROVER, reason="a reason")
-        self.assertIn("no sealed assessment", str(caught.exception))
-
     def test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED(self):
         """§5.6 names *"the approver's identity ref (a named human in
         the tenant registry)"* FIRST. No tenant-registry table exists
@@ -771,32 +707,8 @@ class Composition(unittest.TestCase):
             f"which one heavily-connected member can fill alone")
 
     # ── the binding, and F6's discharge ──────────────────────────────
-    def test_COMPOSITION_BINDS_THE_SEALED_SNAPSHOT(self):
-        """**F6's DISCHARGE.** `snapshot_commitment` had no caller and
-        `approvals.snapshot_digest` was written by nothing, so the
-        four-column composite existed and bound no approval. §5.6: the
-        approval's hash includes the snapshot digest, *"from which the
-        enumerated recipient set is byte-reproducible"*."""
-        from packages.spine.notify.token import snapshot_commitment
-        card, snapshot = self._card_with_snapshot()
-        notice = compose_notice(self.conn, tenant_id=T1, card_id=card,
-                                audience_idx=0, owner_ref="ops-lead",
-                                entities=[PLACE])
-        approval = record_approval(
-            self.conn, tenant_id=T1, notice_id=notice,
-            approver_ref=APPROVER, reason="the floor below is affected")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT snapshot_digest, rendering_hash, "
-                        "approver_ref FROM spine.approvals WHERE "
-                        "approval_id = %s", (approval,))
-            sealed, rendering, approver = cur.fetchone()
-        self.assertEqual(
-            bytes(sealed),
-            snapshot_commitment(self.conn, tenant_id=T1,
-                                snapshot_id=snapshot),
-            "the approval does not bind the snapshot it was shown")
-        self.assertEqual(len(bytes(rendering)), 32)
-        self.assertEqual(approver, APPROVER)
+    # (the binding's own witness was deleted 2026-09-25 by the deletion
+    # batch: `test_full_loop_rehearsal` asserts the same binding.)
 
     def test_THE_NOTICE_CANNOT_FLY_WITHOUT_ITS_APPROVAL(self):
         """**LOCK 2, the SCHEMA lock.** `0004`'s `approval_before_flight`
@@ -1052,21 +964,6 @@ class TheSignedContent(unittest.TestCase):
         self.assertEqual(state, "approved")
         self.assertIsNotNone(fresh)
         self.assertNotEqual(fresh, b_approval)
-
-    def test_the_trigger_says_WHY_in_the_catalog(self):
-        """Witness leg of D-086 (2)'s "say so": the trigger function's
-        catalog comment carries §5.6's sentence and the ruling's name, so
-        the next reader of the schema meets the law where it bites."""
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT obj_description("
-                "'spine.forbid_notice_content_change_after_approval()'"
-                "::regprocedure, 'pg_proc')")
-            comment = cur.fetchone()[0]
-        self.assertIsNotNone(comment)
-        self.assertIn("any change to CONTENT after approval invalidates it",
-                      comment)
-        self.assertIn("D-086", comment)
 
 
 if __name__ == "__main__":

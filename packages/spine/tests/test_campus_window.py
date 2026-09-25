@@ -125,7 +125,11 @@ class CampusWindow(unittest.TestCase):
                 "true) ON CONFLICT (tenant_id) DO NOTHING", (tz_less,))
         window_at, reason = assemble_window(self.conn, tenant_id=tz_less)
         self.assertIsNone(window_at)
-        self.assertIn("timezone", reason)
+        # "no timezone", not "timezone": the zone-read refusal's sentence
+        # also says "timezone", so the one word alone let a campus with NO
+        # timezone pass as one with an UNREADABLE one (INV-4541 §3, σ 083;
+        # strengthened 2026-09-25 by the deletion batch).
+        self.assertIn("no timezone", reason)
 
 
 if __name__ == "__main__":

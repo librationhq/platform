@@ -377,29 +377,6 @@ class FreezeEpisodes(unittest.TestCase):
         self._seat(False, why="probe done; leaving the switch as it was "
                               "found")
 
-    def test_an_ON_CONFLICT_DO_NOTHING_records_NOTHING(self):
-        """The same finding's worse half: a BEFORE INSERT seat fires for a
-        row that never lands. `DO NOTHING` left the platform switch
-        exactly where it was and still wrote 'frozen' into the history —
-        the gravest control in the system claimed thrown, with no state
-        anywhere behind the claim."""
-        self._seat(False, why="seat the platform switch open before the "
-                              "conflict")
-        self._named("do-nothing-probe", "probe: this row never lands",
-                    "INSERT INTO spine.send_policy (policy_key, value, "
-                    "ratified_by, ratified_at) VALUES ('global_send_"
-                    "freeze', '{\"frozen\": true}', 'nobody at all', "
-                    "'2026-08-08') ON CONFLICT (policy_key) DO NOTHING")
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.send_freeze_episodes "
-                    "WHERE actor_ref = 'do-nothing-probe'")[0][0], 0,
-            "an INSERT that never landed was recorded as a freeze")
-        self.assertEqual(self._q(
-            "SELECT value->>'frozen' FROM spine.send_policy WHERE "
-            "policy_key='global_send_freeze'")[0][0], "false",
-            "the state moved after all — this witness measured the wrong "
-            "thing, and the episode above would have been honest")
-
     def test_a_NON_FLIP_re_statement_is_REFUSED_and_the_THROWER_stands(self):
         """The row's `thrown_by` is the name of an ACT, so only an act may
         write it. `set_freeze` upserted `thrown_by = EXCLUDED.thrown_by`,

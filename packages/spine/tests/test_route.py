@@ -612,26 +612,6 @@ class RouteSealAndStateTest(unittest.TestCase):
         self.assertEqual(lit, "route.exception")
         self.assertIn("asset-hvac-cedar", payload["reached"])
 
-    def test_the_card_MOVE_and_its_EVENT_are_atomic(self):
-        """§5.7: a card that moved with no event is an unexplained state
-        change in an append-only system; an event for a move that did not
-        happen is a record of something that is not so. Both are worse
-        than neither. Whichever statement runs first, failing it must
-        leave the other undone."""
-        card = self._triaged_card()
-        with self.conn.cursor() as cur:
-            cur.execute("UPDATE spine.cards SET base = 'active' WHERE "
-                        "tenant_id = %s AND card_id = %s", (T1, card))
-        with self.assertRaises(ValueError):
-            route_card(self.conn, tenant_id=T1, card_id=card,
-                       issue_class="access.entrance",
-                       entities=["asset-opener-aspen-w"], urgency="urgent",
-                       calendar_window="business_hours", now=NOW)
-        self.assertEqual(
-            self._events(card), [],
-            "the CAS refused the move and an event was staged anyway — the "
-            "record now claims a routing that did not happen")
-
     def test_atomicity_holds_in_the_OTHER_statement_order_too(self):
         """**THE SECOND LEG, and the test above is blind without it.**
 
@@ -642,6 +622,11 @@ class RouteSealAndStateTest(unittest.TestCase):
         SURVIVED 0/2. *A single-leg atomicity witness is blind in one
         statement order* was already a standing lesson here and I wrote
         the blind version anyway.
+
+        (2026-09-25, the deletion batch: that first leg is no longer
+        above. Its no-event assertion was folded into
+        `test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED`
+        on INV-4541's ledger; this leg stays, the only witness of σ 043.)
 
         This is the order the transaction actually protects: the card
         moves, then the INSERT fails. `spine.event_literals` is a CLOSED

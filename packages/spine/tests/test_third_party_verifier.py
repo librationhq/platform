@@ -46,7 +46,7 @@ from packages.spine.tests.test_proof_export import (  # noqa: E402
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
     PLANTED, _restatus)
 from packages.spine.tests.test_tsa_charter import (  # noqa: E402
-    _authority, _shapes, _stamped)
+    _authority, _shapes, _stamped, cli)
 
 TENANT = "00000000-0000-4000-8000-0000000000d7"
 RELEASE = "third-party-verifier-graph/v1"
@@ -778,6 +778,24 @@ class TheStandaloneVerifier(unittest.TestCase):
         r = self._run(self.bundle)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(r.stdout.startswith("GREEN:"), r.stdout)
+        # …AND THE ROOT BOTH SIDES AGREED ON IS RFC 6962's, by hand-computed
+        # known answers against the stranger's OWN `merkle_root` — FOLDED
+        # 2026-09-25 (the deletion batch; INV-4520 §2, σ 007/008) from
+        # `test_proof_merkle.ProofMerkle.test_merkle_root_matches_RFC6962_known_answers`.
+        # GREEN above says producer and verifier agree; this says what they
+        # agree ON is the spec, so a third implementation can agree too.
+        def h(*parts):
+            return hashlib.sha256(b"".join(parts)).digest()
+        a, b, c, d, e = (x * 32 for x in (b"a", b"b", b"c", b"d", b"e"))
+        n4 = h(b"\x01", h(b"\x01", a, b), h(b"\x01", c, d))
+        for leaves, want in (([a], a), ([a, b], h(b"\x01", a, b)),
+                             ([a, b, c], h(b"\x01", h(b"\x01", a, b), c)),
+                             ([a, b, c, d], n4),
+                             ([a, b, c, d, e], h(b"\x01", n4, e))):
+            with self.subTest(n=len(leaves)):
+                self.assertEqual(cli.merkle_root(leaves), want,
+                                 f"MTH of {len(leaves)} leaves is not "
+                                 "RFC 6962's split")
 
     def test_z_the_tool_imports_NO_libration_code(self):
         """The skeptic's audit surface: stdlib + openssl-CLI only. Held by

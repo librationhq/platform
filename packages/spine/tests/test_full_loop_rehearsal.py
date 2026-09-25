@@ -547,6 +547,21 @@ class FullLoopRehearsal(unittest.TestCase):
 
     # ── THE STORY ───────────────────────────────────────────────────────
     def test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE(self):
+        # ── ⓪ THE LAW THE TWO WALKS SHARE — FOLDED 2026-09-25 (the deletion
+        # batch; INV-4538 §5, σ S51) from
+        # `test_graph_release.GraphReleaseTest.test_routings_edge_set_is_DERIVABLE_from_the_ratified_ontology`:
+        # ② routes along the `routing_never` edge types and ③ expands along
+        # the rest, so an edge type with NO `expands` law is walked by
+        # neither, silently.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM spine.ontology_types WHERE "
+                        "release_id = %s AND kind = 'edge' AND "
+                        "meta->>'expands' IS NULL", (self.ontology,))
+            self.assertEqual(
+                cur.fetchone()[0], 0,
+                "an edge type carries NO `expands` law, so it falls into "
+                "neither traversal — impact will not walk it and routing "
+                "will not either, and nothing anywhere says so")
         # ── ① INTAKE — a member reports, through the REAL member-web route.
         # The covenant here is §5.0's: a tier is PROVENANCE, never a verdict.
         # The route IS the channel and the tier is only what the server can
@@ -613,6 +628,61 @@ class FullLoopRehearsal(unittest.TestCase):
         notice = drafted["notice_id"]
         self.assertEqual(drafted["recipient_count"], 4,
                          "the audience is not the hall's four residents")
+        # THE AUDIENCE AS SEALED — FOLDED 2026-09-25 (the deletion batch;
+        # INV-4542 §5: each σ that reddened these tests reddens this one,
+        # and each test's own assertion lives here now, on the four
+        # residents this walk seals):
+        #   test_criteria_dedupe.Dedupe.test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT,
+        #   test_criteria_dedupe.Dedupe.test_A_PERSON_IS_ONE_PERSON_ACROSS_ENTITIES_NOT_PER_ENTITY,
+        #   test_criteria_dedupe.Dedupe.test_EVERY_REASON_SURVIVES_THE_MERGE_NOT_THE_FIRST_ONE_FOUND,
+        #   test_criteria_dedupe.Dedupe.test_HIGH_NEED_SURVIVES_ANY_ORDINARY_MEMBERSHIP,
+        #   test_criteria_dedupe.Dedupe.test_DEDUPE_PUTS_THE_PEOPLE_ON_THE_AUDIENCE_AND_KEEPS_THE_REASONS,
+        #   test_criteria_dedupe.Dedupe.test_DEDUPE_PRESERVES_EVERY_FIELD_IT_DOES_NOT_OWN,
+        #   test_criteria_declared.DeclaredDependencies.test_THE_UNION_ADDS_TO_WHAT_STEP_3_FOUND,
+        #   test_criteria_people.ResolvePeople.test_A_TIED_SORT_KEY_RESOLVES_TO_THE_SAME_ROWS_EVERY_REPLAY,
+        #   test_criteria_people.ResolvePeople.test_THE_CARD_BINDING_SURVIVES_INTO_THE_AUDIENCE.
+        # ponytail: WREN is reached twice through ONE entity by two sources;
+        # the several-entities shape of the dedupe fold is not walked here.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT member_ref, membership_id::text FROM "
+                        "spine.memberships WHERE tenant_id = %s AND "
+                        "entity_ref = %s", (T1, HALL))
+            refs = {m: [ref] for m, ref in cur.fetchall()}
+            cur.execute("SELECT dep_id::text FROM spine.declared_dependencies "
+                        "WHERE tenant_id = %s AND member_ref = %s", (T1, WREN))
+            refs[WREN] += [d for (d,) in cur.fetchall()]
+            cur.execute("SELECT card_id::text, tenant_id::text, "
+                        "inclusion_traces FROM spine.impact_snapshots "
+                        "WHERE tenant_id = %s AND snapshot_id = %s",
+                        (T1, drafted["snapshot_id"]))
+            sealed_card, sealed_tenant, traces = cur.fetchone()
+        self.assertEqual((sealed_card, sealed_tenant), (card, T1),
+                         "the sealed audience lost its card binding")
+        self.assertEqual(
+            [t["reason_refs"] for t in traces],
+            [refs[m] for m in sorted(refs)],
+            "a person's reasons were dropped, merged, reordered or unlinked "
+            "from their own rows — WREN is ONE recipient carrying her "
+            "residence AND her declaration, in that order")
+        self.assertEqual([t["high_need"] for t in traces],
+                         [m == WREN for m in sorted(refs)],
+                         "the most-at-risk mark is on the wrong people")
+        [assessed] = self._staged(card, "impact.assessed")
+        self.assertEqual(
+            {k: v for k, v in assessed.items() if k != "snapshot_id"},
+            {"_actor": {"type": "system_job", "ref": "criteria.assess"},
+             "recipient_count": 4, "criteria_version": "criteria/v1",
+             "graph_release_ref": RELEASE, "truncated_at_depth": False,
+             "unfollowed": [], "unknown_seeds": [],
+             "included_without_named_relation": [],
+             "coverage_gap": ["registration", "role"], "stale_sources": [],
+             "entities_without_people": [],
+             "entities_whose_people_were_all_excluded": [],
+             "entities_whose_declarations_were_all_revoked": [],
+             "possible_ref_case_mismatch": [],
+             "possible_member_ref_case_mismatch": []},
+            "a narrowing step 3 found did not survive the union and the "
+            "dedupe into the seal")
         with self.conn.cursor() as cur:
             cur.execute("SELECT state, approval_id, owner_ref FROM "
                         "spine.notices WHERE notice_id = %s", (notice,))
