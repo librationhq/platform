@@ -1219,11 +1219,14 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
 
 @app.get("/api/intake/safety-posture", response_model=SafetyPostureOut)
 def intake_safety_posture() -> SafetyPostureOut:
-    """§5.1a(iii): the intake surface reads this ON LOAD to decide whether to
-    ELEVATE the standing 911 line to a prominent interstitial. True when the
-    provider breaker is open — or when it cannot be read at all (fail toward
-    open). A person landing on the form during an outage must see the line
-    elevated immediately, before they type a word."""
+    """§5.1a(iii): the route the intake surface is to read ON LOAD; no
+    surface reads it today (nothing under `web/` names this path or
+    `elevate_safety_line`). The design: the surface reads it to decide
+    whether to ELEVATE the standing 911 line to a prominent interstitial.
+    True when the provider breaker is open — or when it cannot be read at
+    all (fail toward open). The intent, which a surface reading this route
+    would make true: a person landing on the form during an outage sees the
+    line elevated immediately, before they type a word."""
     return SafetyPostureOut(elevate_safety_line=_safety_line_elevated())
 
 

@@ -42,7 +42,7 @@
 - `def deflection_rendered` — The surface confirms the §5.8 deflection RENDERED to the reporter —
 - `def email_events` — THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
 - `def healthz` — **IS THIS PROCESS UP.** Public, unauthenticated, no session, no
-- `def intake_safety_posture` — §5.1a(iii): the intake surface reads this ON LOAD to decide whether to
+- `def intake_safety_posture` — §5.1a(iii): the route the intake surface is to read ON LOAD; no
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member
@@ -457,7 +457,7 @@ The words a member reads: SELECTED from a release, FILLED from the record.
 
 ### `packages/spine/paging.py`
 
-THE PAGE LANE — after hours, a breach reaches one on-call human
+THE PAGE LANE — the law runs and records; no page reaches anyone yet.
 
 - `def acknowledge_page` — `page.acknowledged` — the on-call human answers, by name.
 - `def sweep_pages` — One pass of the page lane. Returns counts:

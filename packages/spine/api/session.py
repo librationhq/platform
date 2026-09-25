@@ -75,9 +75,18 @@ seat or to nobody; that absolute is theirs.
 **THE QUEUE STAYS OPEN BY DECLARED POSTURE, NOT BY OVERSIGHT.** T0's house
 posture is that the queue stays open (§6; `console/escalation_read.py` records
 the same posture beside its own gate) and this repo is a sandbox on fictional
-data. The queue serves only `card_id` from `console.queue`, the shield's own
+data. The queue serves, from `console.queue`, the shield's own projection
+(0015/0017), every field `console/queue.py::QueueRow` names — the `card_id`,
+the card's states, the `report_id`, and the report's own words in
+`content_text` (null where the report is elevated) — and never an
+`actor_ref`, so hop 1 of the retired measured path carries no reporter's
+ref. It does carry a member's words to a caller with no session: the
+capability ledger's J-all.privacy row states that exposure (Q-13).
+(~~"The queue serves only `card_id` from `console.queue`, the shield's own
 projection (0015/0017) — never an `actor_ref` — so hop 1 of the retired
-measured path carries no identity. `test_console_ledger.py::
+measured path carries no identity."~~ — RETIRED 2026-09-26, old words kept:
+the queue serves `report_id` and `content_text` beside the `card_id`.)
+`test_console_ledger.py::
 test_the_LEDGER_REFUSES_without_a_session_and_NAMES_NOBODY` is the event that
 re-graded the pin — loudly, never a quiet green.
 
