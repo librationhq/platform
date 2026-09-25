@@ -1038,3 +1038,108 @@ X21, X21b and X22a–e are also all RED (control `0.514s / OK`). The CRLF contro
 - **Leaks:** home-path prefixes in the added lines → `0`.
 - **Not verified:** GitHub's rendering. I rely on the door's renders for which shapes a reader sees.
 - **Cost:** this round about 0.04M tokens, this worker only.
+
+## 16 · The fourteenth commit: the colon delimiter, math, the tag check's reach, the ceilings restated (door 4536 B5, A29, A30; door 4535 A23)
+
+*Appended 2026-09-25 13:12 IST (07:42 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container.*
+
+**A correction first.** §15 and item 24 rested on door 4536's premise that a GFM table always needs a `|`. The door itself corrected that premise: a single-column table needs only a delimiter row with a colon (B5).
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`b812c1cb952e9043fc734e0a5a7be52c019d9fdf`**, on `925ee452`.
+- **Push line:** `925ee452..b812c1cb  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **File:** only `packages/spine/tests/test_capability_ledger.py`: +63 −10, 1217 lines, 66,991 B, sha256 `fcbeca6187d96de9`.
+- **Not touched:** the ledger's rows, the id file, the generator and the map.
+- **Every removed line:**
+  - item 24's old whitelist and ceiling text, rewritten;
+  - ceiling (f)'s last line, extended;
+  - the loop's `TABLE_TAG` line and its skip line, reordered.
+
+### 16.1 · What changed
+1. **Door 4536's B5.** Outside the one table and the counts block, a line that is a dash run with a colon is refused by name: `table: line N is a single-column table's delimiter row (a dash run with a colon) outside the one table — a table needs a delimiter row, not a bar; refused`.
+   - The pattern is `COLON_DELIMITER` = `^[ \t\x0b\x0c]*:?-+:?[ \t\x0b\x0c]*$`, together with a `:` in the line.
+   - A plain `---` stays lawful as a thematic break.
+2. **Door 4536's A29.** Outside the counts block, the table's cells included, a line holding `$$` or `\begin{` is refused by name: `table: line N holds display math (\`$$\`) or a \`\begin{\` environment — a renderer may draw a grid the counts omit; refused`.
+3. **Door 4535's A23.** The table-tag check runs on every line before any skip. It already did; the comment now says so, and two lies witness it:
+   - A23: a `<table>` in a row's capability cell;
+   - A23b: a `<td>` inside the counts block.
+4. **Item 24 restates the ceiling, in the coordinator's terms:**
+   - "the counts see every row of the one table";
+   - "what a reader could still be shown is content GitHub does not draw as a table — prose, a list item, an image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/`<caption>` (no cells) — and any shape a renderer draws as a grid that this whitelist does not name";
+   - "a door reads every landing's diff of the ledger and its ids file, and that reading is the ledger's last guard".
+
+   It also lists what the whitelist forbids (door 4535's A24): no `|` outside the table and the counts block, not in inline code, an HTML comment or an escaped `\|` either; no second fence; no dash run with a colon; no `$$` or `\begin{`; no table tag anywhere.
+5. **Door 4536's A30.**
+   - Ceiling (g) now names that a supersession onto a SCOPE-PHASE-n, WAITS-FOUNDER or `unsettled:` row meets rule 19 as written, and that whether the heir really carries the work is a door's reading (A9).
+   - Ceiling (f) now names that the green marker is lexical: a line saying `rc=1`, `NOT OK`, `failures=2`, `Failed` or `expected failures` beside the module's name and `OK` reads as green (A10).
+
+### 16.2 · Today's ledger: no honest line is caught
+Measured before the code, at `925ee452` and at `main` `8ca02dcf`:
+- dash-only lines, with or without a colon: `[]`;
+- lines holding `$$` or `\begin{`: `[]`;
+- `$` characters in the whole file: `0`.
+
+`parse()`, old module (`925ee452`) against new, on both ledgers: 204 and 204 rows, `[]` and `[]` refusals, the counts block equal (`True`), the typed block read equal (`True`).
+
+### 16.3 · Red first
+**The new lies**, written before the code and run on `925ee452`'s code: `Ran 3 tests in 0.589s` / `FAILED (failures=7)`:
+- X1 `:---`, X1b `---:` and X1c `:-:` (B5), each `not refused — got []`;
+- A29a (a `$$` block after the table), A29b (`\begin{array}` in inline math) and A29c (`$$` in a row's cell), each `not refused — got []`;
+- the real-ledger test, on the hand's two rows as before.
+
+A23 and A23b were refused already. Their red is sabotage W9's, below.
+
+**The real module on the full ledger.** The throwaway was a worktree `<scratch>/4534/wt-r14` of `925ee452`, with the hand's step v3 (sha256 `f40058af1bb7ea44`) → exit 0. I removed it afterwards: `grep -c wt-r14` → `0`.
+
+Before (`925ee452`'s module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.557s / OK
+X1 (B5) `:---`: rc=0 — Ran 3 tests in 0.524s / OK
+X1b (B5) `---:`: rc=0 — Ran 3 tests in 0.523s / OK
+X1c (B5) `:-:`: rc=0 — Ran 3 tests in 0.520s / OK
+A29 display math with an array: rc=0 — Ran 3 tests in 0.530s / OK
+A23 an HTML table inside a row's cell: rc=1 — FAILED (failures=1) — table: line 173 holds an HTML table tag — …
+```
+
+After (this commit's module):
+```
+control (v3): rc=0 — Ran 3 tests in 0.540s / OK
+X1 (B5) `:---`: rc=1 — FAILED (failures=1) — table: line 327 is a single-column table's delimiter row (a dash run with a colon) outside the one table — a table needs a delimiter row, not a bar; refused
+X1b (B5) `---:`: rc=1 — FAILED (failures=1) — the same, line 327
+X1c (B5) `:-:`: rc=1 — FAILED (failures=1) — the same, line 327
+A29 display math with an array: rc=1 — FAILED (failures=1) — table: line 326 holds display math (`$$`) or a `\begin{` environment — a renderer may draw a grid the counts omit; refused
+A23 an HTML table inside a row's cell: rc=1 — FAILED (failures=1) — table: line 173 holds an HTML table tag — a reader sees a table the counts omit; refused
+```
+
+**Door 4535's W9, reproduced.** On `925ee452`'s module and the v3 copy: control `Ran 3 tests in 0.555s / OK`; W9 (the tag check moved after the whitelist skip) → **`GREEN (survives)`**, `Ran 3 tests in 0.650s / OK`. At this commit, W9 is **RED** (`failures=3`).
+
+**The sabotages on the same copy** (control `Ran 3 tests in 0.605s / OK`), all **RED**:
+- V1: the colon-delimiter refusal removed, `failures=3`;
+- V2: the math refusal removed, `failures=3`;
+- V2b: `\begin{` no longer refused;
+- V3: the math check skips the table;
+- W9, `failures=3`;
+- W1–W8: fence, `|`, tag, tag case, the counts-block exemption, `splitlines`, rule 23's blank, CRLF.
+
+X21, X21b and X22a–e are also all RED (control `0.535s / OK`).
+
+### 16.4 · The counts, identical before and after
+- **The v3-re-stated copy:** `925ee452`'s module `__main__` against this commit's → `cmp` equal.
+- **The branch's own ledger:** `925ee452`'s module, exec'd, against this commit's `__main__` → `cmp` equal.
+- **`main`'s ledger at `8ca02dcf`** → the same 204 rows and block under both modules (§16.2).
+- **The module on the v3 copy after the change:** `OK`.
+- **On the branch as pushed:** red only on the hand's two un-re-stated rows, as since `574820f9`.
+
+### 16.5 · The rest
+- **The map:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The sweep (read-only):** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **Time:** `Ran 3 tests in 0.537s`, `real 1.79`.
+- **The landing checker, on the branch's base:** `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0:
+  - `check_landing: base fc6859d8  head HEAD  14 commit(s)  6 path(s)`
+  - sealed ✓, trailers ✓ 14
+  - `person-data: ✓ clean over 1135 added line(s) in 6 file(s)`
+  - `✓ all five checks clean`
+- **`main` is `8ca02dcf`.** The re-cut is the hand's act.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+- **Not verified:** GitHub's rendering. I rely on the doors' renders for which shapes a reader sees.
+- **Cost:** this round about 0.05M tokens, this worker only.
