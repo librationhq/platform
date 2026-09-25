@@ -181,3 +181,108 @@ Scratch evidence is in `/private/tmp/claude-501/-Users-deepankerseth/546409d0-03
 4. **The reach behind the return is not re-derived by the stranger** (the docstring's WHAT THIS CANNOT DO). The bundle's `delivery.state_changed` payload keys are `delivery_id, from, to, detail, wire, channel` (`notify/send.py`'s `_seal` call), so this module leaves the lawfulness of the return to `correction_holds` and U11i's witness.
 5. **The hedge stands.** All of this was run on this machine's `OpenSSL 3.6.3 9 Jun 2026` and `Python 3.14.3`. Doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x, and CI pins Python 3.12. **A local green is not a CI green (§3.13).**
 6. **I ran each unittest with `cd <worktree> &&`,** because the module runner's cwd must be the repo root, as the shard runner's `cwd=ROOT` is. Every git act used `git -C <abs path>`. No record act depended on the cwd.
+
+## 9 · The cure for door 4549's B1 (appended 2026-09-25T07:54:26Z UTC, from `date -u` in the writing command)
+
+**What was refused.** Door 4549 (`scratchpad/doors/m4-j5-verifier-establishes-DOOR-4549.md`, read whole) refused `f879b495` on B1:
+- leg ③'s docstring said the stranger establishes "the humans' acts under their names";
+- the assertion checked only two acts: `correction.issued` and `card.reopened`;
+- the door's two forged approvals left the module green while the published CLI, rightly, said GREEN. d1 seals every approval as `system_job`/`worker.beat` (`notify/compose.py:876`). d2 binds the apology's approver to `ops-lead` (`notify/confession.py:1368`).
+
+**§2 of this report carried the same overclaim.** Its leg-③ row listed the two acts correctly, but the module's docstring row that §2 summarises claimed more. The earlier sections stay as written; this section corrects them.
+
+**The cure is the door's (a), as the hand ruled.** The bundle does carry each approval's actor: `compose.py`'s seal is `{"notice_id", "approval_id", "_actor": {"type": "human", "ref": approver_ref}}`, folded to `actor_type`/`actor_ref`. So no owed export row is needed. From the verified bundle alone, leg ③ now asserts:
+- the correction's actor is `("human", "dean-rivera")`, the seat the story used;
+- `{notice_id: (actor_type, actor_ref)}` over every `notice.approved` on the card EQUALS `{the notice: ("human", "dean-rivera"), the apology: the correction's own actor}`. So neither approval can be the machine, neither can be another seat, and there can be no missing or extra approval.
+
+The docstring's ③ row now says exactly that. It adds that a forged approval the product sealed faithfully is GREEN in the CLI, so ③ is the reader that refuses it.
+
+**Advisories taken (cheap and true):**
+- **A2.** ① now also refuses at the ledger route: a cookieless GET gives 401 with "no witnessed session", and the body carries neither the card, the harmed resident nor `member_ref`. A signed-in seat asking the export for a fabricated card id not on this campus gets 404, with the id not echoed. Each has its own sabotage (s6, s7 below).
+- **A3.** A substituted content blob (AC-12) is named among the legs not walked.
+- **A5.** The new commit body names all of them: the four legs not walked, plus the blob.
+
+**Advisories not taken, and why:**
+- **A1.** The expiry fence is J-3.stale-approval's, witnessed by the living loop's expired-apology test, not a J-5 leg.
+- **A4.** The CLI's wording is an owed product unit, already open concern 1.
+- **A6.** Re-cutting onto current main is the hand's landing act.
+- **A7.** The breaker row lives in this class's own fresh database (`setUpClass` → `start_db()`), so another module's failures cannot reach it. Borrowing `setUp`/`_close_the_circuit` would guard nothing. Not established by a shard run.
+- **A8.** Hygiene only. I removed my own container again: `docker rm -f -v spine-intake-test-pg-4548` gave `rm-exit=0`, and then `grep -c pg-4548` over `docker ps -a` answered `0`.
+
+**Red first, on the door's two plants, on the cured bytes.** The door's exact hunks were applied by my driver (`scratchpad/4548/sabotage.py`), the module was run, and the file was restored by `git checkout --`. The driver then asserted that the porcelain equals what it was before the plant.
+- **d1** — `compose.py`: `"_actor": {"type": "human", "ref": approver_ref}})))` → `"_actor": {"type": "system_job", "ref": "worker.beat"}})))`. `unittest exit=1`, then `restored; porcelain: M packages/spine/tests/test_journey_5_verifier_establishes.py`. The failure, copied:
+  ```
+  File ".../test_journey_5_verifier_establishes.py", line 249, in test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE
+      self.assertEqual(
+  AssertionError: {'6aa[33 chars]': ('system_job', 'worker.beat'), 'b9d47223-b2[53 chars]at')} != {'6aa[33 chars]': ('human', 'dean-rivera'), 'b9d47223-b273-4e[43 chars]ra')}
+  Ran 1 test in 29.462s
+  FAILED (failures=1)
+  ```
+- **d2** — `confession.py`: `confession_snapshot_id=snapshot_id, approver_ref=actor_ref,` → `…approver_ref="ops-lead",`. `unittest exit=1`, then `restored; porcelain: M packages/spine/tests/test_journey_5_verifier_establishes.py`. The failure, copied:
+  ```
+  File ".../test_journey_5_verifier_establishes.py", line 249, in test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE
+      self.assertEqual(
+  AssertionError: {'22d[64 chars]d48e954-c1e7-4940-9947-985db23964e8': ('human', 'ops-lead')} != {'22d[64 chars]d48e954-c1e7-4940-9947-985db23964e8': ('human', 'dean-rivera')}
+  Ran 1 test in 24.425s
+  FAILED (failures=1)
+  ```
+- Line 249 is ③'s approvals assertion. It sits after `_skeptic`, so ② (the CLI's GREEN with the head pinned) held under both plants, exactly as the door measured.
+
+**Every other sabotage, re-driven on the cured bytes.** Each was restored the same way, and every porcelain after restore was ` M packages/spine/tests/test_journey_5_verifier_establishes.py`, the uncommitted cure and nothing else.
+
+| σ | hunk | exit | first failing line (copied) |
+|---|---|---|---|
+| s6 (A2) | `console_card_ledger` without `operator: WitnessedOperator = Depends(require_operator),` | 1 | line 196: `AssertionError: 200 != 401 : ledger: {"card_id":…` (①) |
+| s7 (A2) | the export's miss `detail=_FLAT_MISS` → `detail=f"{_FLAT_MISS} ({card_id})"` | 1 | line 206: `AssertionError: '00000000-0000-4000-8000-00000000d0e5' unexpectedly found in '{"detail":"no sealed record is readable for that card …` (①) |
+| s1 | the export route ungated | 1 | line 196: `AssertionError: 200 != 401 : export: {"events":…` (①) |
+| s2 | `"from_correction": ids,` → `[]` | 1 | line 231: `AssertionError: Tuples differ: ([], 'resolved') != (['4fd56964-…'], 'resolved')` (③) |
+| s3 | CLI canonical skipped | 1 | line 280: `AssertionError: 0 != 1 : GREEN: 1 anchored card(s); all 44 events covered …` (④a) |
+| s4 | CLI head check skipped | 1 | line 303: `AssertionError: False is not true : RED [merkle]: card … — no checkpoint carries …` (④b) |
+| s5 | CLI composed-path imprint equality skipped | 1 | line 331: `AssertionError: 0 != 1 : a PLANTED imprint anchored a digest no token signed: …` (④c) |
+
+That makes **9 of 9 red, each at its own leg.** The count is d1, d2 and these seven rows, each `unittest exit=1` in my driver's own output. The docstring's red-first list names all nine. It was edited after these runs, and the green runs below are on the final bytes. The line numbers are those of the cured file with the list at its earlier length; the final docstring adds 6 lines above each.
+
+**Green after, on the committed bytes.** The module's sha256 before the commit was `6c57fdbba443e961…`, the same as the committed blob. Every run was `cd <worktree> && SPINE_TEST_WORKER=4548 python3 -m unittest <module> > <file> 2>&1`, with the exit status read directly:
+- `packages.spine.tests.test_journey_5_verifier_establishes` → `j5 exit=0`, `Ran 1 test in 25.368s`, `OK`
+- `packages.spine.tests.test_full_loop_rehearsal` → `full-loop exit=0`, `Ran 1 test in 23.098s`, `OK`
+- `packages.spine.tests.test_living_loop` → `living-loop exit=0`, `Ran 20 tests in 53.647s`, `OK`
+- `packages.spine.tests.test_walk_join` → `walk-join exit=0`, `Ran 1 test in 23.867s`, `OK`
+
+**Unchanged by the cure:**
+- `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, `archmap-exit=0`. The map is unchanged, because it counts files, not lines.
+- The stranger's process: `_skeptic` and `_stranger` are untouched.
+- Product files: no product file differs from `9cda4210`. `git diff --numstat 9cda4210 HEAD` names only the module and the map.
+
+**The commit, the checker and the push:**
+- `git -C <worktree> commit -q -F <msg>` → `commit-exit=0`. `git status --porcelain` afterwards printed nothing (`porcelain-end` directly followed the command).
+- `git -C <worktree> log --oneline 9cda4210..HEAD`:
+  ```
+  1119e872 test: journey 5's leg ③ asserts every approval's human from the bundle alone (door 4549 B1); the ledger's 401 and the export's flat 404 walked (A2)
+  f879b495 test: essential journey 5 — the verifier establishing what happened, walked as one story and judged by the published CLI in its own process (M-4, rehearsal 5 of 5)
+  ```
+- `python3 evals/check_landing.py --base 9cda4210a37651d7d04307e6afe46e7abb8083de --head HEAD` was run as its own command, and the push was gated on it: `check-exit=0`, `trailers: ✓ 2 commit(s)`, `person-data: ✓ clean over 347 added line(s) in 2 file(s)`, `check_landing: ✓ all five checks clean`.
+- `git -C <worktree> push origin claude/m4-j5-verifier-establishes-4548` → `push-exit=0`, remote line `   f879b495..1119e872  claude/m4-j5-verifier-establishes-4548 -> claude/m4-j5-verifier-establishes-4548`. That is a fast-forward, never a force-push.
+- `git ls-remote --heads origin claude/m4-j5-verifier-establishes-4548` → `1119e872a25c22de20e0df7c1075a594f18ba738	refs/heads/claude/m4-j5-verifier-establishes-4548`.
+
+**The branch sha pushed:** `1119e872a25c22de20e0df7c1075a594f18ba738` (two commits on `9cda4210`). `origin/main` is now `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2`, and re-cutting onto it is the hand's act.
+
+**Files at the new tip.** Numbers are from `git diff --numstat`; line counts from `git show HEAD:<f> | wc -l`; sha256 is the first 16 hex of `git show HEAD:<f> | shasum -a 256`.
+
+| file | this commit | vs `9cda4210` | lines at HEAD | sha256 (16 hex) |
+|---|---|---|---|---|
+| `packages/spine/tests/test_journey_5_verifier_establishes.py` | +37 / −9 | +345 / −0 | 345 | `6c57fdbba443e961` |
+| `ARCHITECTURE_MAP.md` | untouched | +2 / −1 | 1417 | `df04c90d45ef5a4f` (unchanged) |
+
+The 347 added lines that check_landing counts are 345 + 2.
+
+**Revert:**
+- `git revert 1119e872a25c22de20e0df7c1075a594f18ba738` removes the cure alone, back to the refused module.
+- `git revert 1119e872a25c22de20e0df7c1075a594f18ba738 f879b49590ce86a7d4f0101cb2ed24e46aa2cb83` removes the unit whole.
+
+**Ledger (amends §4).** The proposed J-5 text stays true as written. The cure lets the hand add that ③ reads every approval's human from the bundle. No state move: J-5 stays AMBER under the OpenSSL hedge, and the as-of question is unbuilt. The `HEDGED` entry proposal stands.
+
+**Cost of the cure.**
+- **Tokens:** by this session's context counter, 14,616,104 left when the coordinator's message arrived and 14,583,105 at the last reading before this append, so **32,999 consumed**. The session total since my first turn is 14,958,399 − 14,583,105 = 375,294, counted the same way. This append and the hand-back are not counted.
+- **Wall time:** from 2026-09-25T07:44:24Z (the clock read after the door's report) to 2026-09-25T07:54:26Z.
+- **Test compute:** 13 module runs: 9 sabotage runs, 1 green run of the cured module, 3 base modules.
+- **Tool calls:** about 16 more, counted by hand.
