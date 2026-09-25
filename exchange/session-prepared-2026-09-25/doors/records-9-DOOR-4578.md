@@ -288,3 +288,175 @@ session/HANDOFF_LOG.md                        main=116532  tip=116996  appended=
   - My tool outputs, never this report, printed EVJ's real path. The name is masked here.
 
 REFUSED
+
+## Round 2: re-check of 70d29472 (#259) — held, not a full round
+
+I began this round at 2026-09-25T22:20:41Z, after `git fetch`. #259 was OPEN with tip `70d29472211caa1c2b03435dd614e8cc1290dedc` and base `3978695a` = `origin/main`, and #258 was CLOSED. I worked in a throwaway detached worktree.
+
+I read the commit message and the new files' first lines. Then the coordinator asked me to hold: #259 was to be closed and re-cut as v3, and round 2 was to run on that tip. I stopped there and removed the worktree (`git status --porcelain` printed 0 lines first). I have **not** judged the cures of B1 and B3–B6 at this tip.
+
+The harness requires a hand-back now, so this section records what I measured before the hold. The full round belongs to the v3 tip.
+
+### BLOCKING at 70d29472
+
+**B7. The commit message and the PR body still carry the co-founder's first name, once each, in a stale path.** The message says the offering "is carried as redacted evidence copies under `evidence/investigations/for-<first name>-2026-09-25/`". The folder at this tip is `evidence/investigations/for-the-co-founder-2026-09-25/`, so the clause is also false as a path. Measured by a case-insensitive count:
+- the message: 1 occurrence;
+- the PR body (`gh pr view 259 --json body`): 1 occurrence;
+- the diff's 3,480 added lines: 0;
+- the new paths: 0.
+
+The template text of this one clause was not moved with the folder. **Cure:** generate the path from the variable that names the folder.
+
+**B8. The message's generated sentences on the copies contain two empty lists. One of them is not the defect the hand found.**
+- **(a)** "0 carry the offering's own first-line account-name disclosure, written before the offering was handed over (); the rest carry none". At this tip, nine copies carry the offering's own account-name disclosure: INV-JP-1 to INV-JP-6 and HAND-RUNS on line 1, INV-JP-7 and DOOR-JP-8 on line 2. INV-JP-1 to INV-JP-6 and HAND-RUNS are byte-unchanged since `873705b3`. So "0" and "the rest carry none" are false, and round 1's B3(a) is not cured. The empty "()" looks like a separate fault in the generator, perhaps reading line 1 only, or matching a string the copies do not carry. If so, reordering the staging will not cure it.
+- **(b)** "Modified files in the commit beyond the copy step's extensions:  (the ledger step and the log line)" lists nothing. The hand found this one.
+
+**Cure:** each list is generated from the committed bytes, and the cut refuses if any count or list is empty where the tree holds members.
+
+### Advisory at 70d29472
+
+- **A13. The name-redaction headers are in place and state counts, but the counts are not verified.**
+  - The headers are on DOOR-JP-8 (2), INV-JP-7 (1) and TRANSFER-NOTE (3), each on the copy's first line. Each disclosure also states that "whether a first name alone is inside the class is the founder's to rule", which keeps the fork where round 1 put it.
+  - I did not compare the counts against the transfer folder at this tip.
+
+### Could not verify at 70d29472
+
+- **Every cure except those observed above.** This covers:
+  - B1 (§8.9's generated names and doors);
+  - B2 beyond the counts in B7;
+  - B3(b) (the message's new "no product or test file moves (0 paths under …); the journeys map gains one dated note");
+  - B4 (the night note and the dated docket line);
+  - B5 (G-A15-b's reason);
+  - B6 (fork 8 and the row);
+  - A1 and A2 in the digest;
+  - the cmp table (the message's new figures: +37,606, +11,259 and +2,978);
+  - the ledger module;
+  - the walls.
+
+  None of these was measured before the hold, and all move to the v3 tip.
+- **Mechanical checks I did make.** The diff has 23 paths (9 `M`, 14 `A`), with 3,480 insertions and 12 deletions. Against the added lines: the account name 0 in any case, and its given-name part 0.
+
+### Cost of round 2 (held)
+
+- **Wall time:** 2026-09-25T22:20:41Z to about 22:24Z.
+- **Tool uses:** about 6.
+- **Actions:** no agents spawned; no push, merge, comment or pull-request action.
+- **Scratch:** my notes for v3 are at `<my session scratchpad>/4578/round2-notes-70d29472.txt`.
+
+The verdict below is on `70d29472` as measured before the hold. B7 and B8 are false statements in the landed record's message, and B7 is person-data. Round 1's REFUSED on `873705b3` stands.
+
+REFUSED
+
+## Round 2: re-check of d664e3e0 (#260)
+
+### R0. What was run
+
+- **The tip.** I fetched at 2026-09-25T22:22:29Z. #260 is OPEN and MERGEABLE on branch `claude/land-records-9v3-2026-09-26`, tip `d664e3e0f04dd6335e91d9f31e89b953cd67c999`. It is one commit, whose parent and merge-base are `3978695a` = `origin/main`. #258 and #259 are CLOSED.
+- **The worktree.** I worked in a throwaway detached worktree. `git status --porcelain` printed 0 lines after my runs, and I removed it. At the end (22:27Z) main and the branch had not moved.
+- **The shape.** The diff has 23 paths (9 `M`, 14 `A`), with 3,483 added lines and 12 deleted. The 12 deletions are all in `exchange/CAPABILITY_LEDGER.md` (in-place row corrections and the counts block), and no row is removed.
+- **A correction to the held section above.** It says the held round ran "to about 22:24Z". My clock read 22:22:29Z at this round's first command, so the held section ended before that.
+
+### R1. The six grounds of round 1, at d664e3e0
+
+| ground | state | evidence |
+|---|---|---|
+| B1 | **CURED** | §8.9 now names `JourneyOne`, `OperatorAccepts`, `RecipientGuided`, `MaintainerRecovers` and `VerifierEstablishes`. My own AST pass (the class that encloses each module's one `def test_`) gives the same five `path::Class::def`, list-equal. The doors are 4550, 4552, 4551, 4553 + 4568 and 4549, which equal the landed reports' titles. The append names the generation. 195 + 5 = 200 |
+| B2 | **CURED in the diff; NOT in the message and the PR body** | Measured with a case-insensitive count: the added lines have 0 occurrences of the co-founder's first name, the new paths 0, the commit message **1** and the PR body **1** (see B9). The founder's name is 0 everywhere, and the account name 0 in any case. Against the transfer folder, every copy equals the redactions applied to its source plus the headers (11 of 11 reconstructed): INV-JP-1–6, HAND-RUNS and CROSSCHECK are byte-identical; DOOR-JP-8 (2), INV-JP-7 (1) and TRANSFER-NOTE (3 + the account name's 1) carry their first-line headers. Each header keeps the fork with the founder |
+| B3 | **(b) CURED; (a) NOT CURED** | (b): "no product or test file moves (0 paths under packages/, web/, db/, verifier/ or tools/); the journeys map gains one dated note" is true (0 such paths; cmp prefix; +839 bytes). The modified-files sentence names the ledger, the ids sidecar and the log line, which are 9 `M` − 6 extended = 3. (a) is B10 |
+| B4 | **CURED, and my ground was overstated (A14)** | The night note's §1, first bullet (line 8) now carries the door's words: exit 0 → APPROVE; RECORDS SAFE; checks 6, 7 and part of 8 could not be judged, with the door's quotation verbatim. It adds "the eleven GitHub checks show pass": `gh pr view 255 --json statusCheckRollup` gives 11 checks, all SUCCESS |
+| B5 | **CURED** | G-A15-b now reads: "door 4525's report is the one door on these witnesses and this records landing cites it without a re-run; the witnesses drive the local test authority's openssl path … which the HEDGED pin does not list". Both witnesses beat with `sign=` from `_generate_local_tsa` (`test_terminal_organ.py:97-111`, `:876`ff; `test_living_loop.py:2418-2422`, `:2679-2682`). `_hedge()` returns None for both, as the row now says |
+| B6 | **CURED** | Fork 8 and R-S1.overflow-delete now count the three `spine.intake_overflow` deletes only. Both name `0116:60`'s grant and `test_access_matrix.py:411-418`'s DELETE True, and option 1 is restated as a grant on `spine.intake_overflow` alone |
+| A1, A2 | **CURED** | The digest's §0 now reads "journey 5 by door 4549, journey 1 by 4550, journey 3 by 4551, journey 2 by 4552", and "doors 4535 ×11 rows and 4536 ×10 in the register" |
+
+### R2. The other checks at d664e3e0
+
+- **Byte-prefix, driven by cmp.**
+
+```
+./exchange/DOCKET-2026-09-26.md               main=8320    tip=46618   appended=38298  cmp=0
+./exchange/digests/cost-ledger-2026-09-26.md  main=2073    tip=14237   appended=12164  cmp=0
+./exchange/TESTING_DOCTRINE.md                main=24363   tip=27341   appended=2978   cmp=0
+./evidence/maps/journeys-2026-09-24.md        main=81825   tip=82664   appended=839    cmp=0
+./A45_NOTICE_TEMPLATES.md                     main=34447   tip=34714   appended=267    cmp=0
+./exchange/THE_HANDOFF.md                     main=149068  tip=149650  appended=582    cmp=0
+./exchange/CAPABILITY_LEDGER_IDS.txt          main=2046    tip=2104    appended=58     cmp=0
+./session/HANDOFF_LOG.md                      main=116532  tip=117204  appended=672    cmp=0
+```
+
+  Every figure equals the message's. The three dated notes are round 1's bytes with only the time label moved from 03:20 to 03:51 IST (cmp 0 after that substitution). The log entry reads 03:51 IST, after the 03:04 entry, and matches the author date `03:51:18 +0530`.
+- **The sources.** The night note and the digest equal the evidence branch's current copies (with the header). The landed D26 is a byte-prefix of the evidence copy.
+- **The in-place edits.** D26:22, D26:26, the night note and the digest were edited in place before landing and are not on main. D26:51 discloses the four edits ("2 in this docket, 1 in the night note, 1 in the digest"). Register rows 4583, 4584 and 4587 were filled at hand-back, which is the register's stated practice.
+- **The ledger.** A mechanical row diff against main matches the printed step exactly: changed rows L-S2, L-S5, AC-6, G-A15-b, J-3, I-7; new rows G-A14-d, R-S1.sms-help, G-A14-e, R-S1.overflow-delete, G-J3-f; none removed; one state move, G-A15-b RED→AMBER. Against round 1, G-A15-b's and R-S1.overflow-delete's capability cells changed, and the five new rows' evidence paths changed (the folder).
+- **The module.** Its counts equal the message and the counts block item by item. `unittest` gives `Ran 3 tests … OK`.
+- **The pull request.** The title equals the subject. The body equals the message without its subject and trailers. `git interpret-trailers --parse` gives 3 trailers, and Landing-Basis names this door.
+- **D26:51's quotations** of my round-1 B1–B6 headings are verbatim, and its facts hold (the doors, `RecipientGuided`, `0116:60`, 0 on main).
+- **Figures in D26:44 and D26:52.** D26:44 says "3461 added line(s) in 23 file(s)" and D26:52 says "3480 … 23"; both equal my counts at `873705b3` and `70d29472`.
+- **Walls.**
+  - `SEALED` ∩ the 23 paths = ∅, and no walled path is in the diff.
+  - `non_fictional_pii` over the 3,483 added lines finds 0 hits.
+  - The account name and its given-name part occur 0 times in the added lines, the message and the PR.
+  - I opened no walled path. I read the transfer folder only for the byte comparison.
+
+### BLOCKING at d664e3e0
+
+**B9. The commit message and the PR body still name the co-founder by his first name, in a path that no longer exists (B7 at 70d29472, unchanged).** The message's clause reads "is carried as redacted evidence copies under `evidence/investigations/for-<first name>-2026-09-25/`", once in the message and once in the PR body, measured case-insensitively. The folder at this tip is `for-the-co-founder-2026-09-25`, so the clause is also false as a path. It is template text in the generator: the path was not moved with `EV` when the folder was renamed.
+- **The record contradicts itself.** The message elsewhere claims "B2 the co-founder's name is written as his role in every added line", and the log line says "each cured".
+- **Where it would land.** On a rebase merge the message becomes part of main's history, which can never be rewritten. So this is the one place a redaction cannot follow later.
+- **Cure:** generate the path from `EV` and re-cut.
+
+**B10. The generated sentence on the copies' first lines is false, so round 1's B3(a) is not cured (B8(a) at 70d29472, unchanged).**
+- **What the message says.** "Of them, by their first lines at the cut: 3 carry this cut's own account-name disclosure (… TRANSFER-NOTE-2026-09-26.md); 0 carry the offering's own first-line account-name disclosure, written before the offering was handed over (); the rest carry none."
+- **What the first lines are at this tip.**
+  - The offering's own disclosure is on line 1 in seven copies: INV-JP-1 to INV-JP-6 and HAND-RUNS ("*Offered copy … N occurrence(s) of the build machine's account name …").
+  - It is on line 3 in INV-JP-7 and DOOR-JP-8, below this cut's name disclosure.
+  - CROSSCHECK's line 1 says "The build machine's account name does not appear".
+  - TRANSFER-NOTE's line 1 is the co-founder name disclosure; this cut's account-name disclosure is its line 3.
+  - Of "the rest" (11 files), only the digest carries no disclosure.
+- **The cause, as I read it.** The `own` filter at `cut-records-9.sh:48` requires "Landed copy" and "build machine" in line 1. The offering's lines begin "*Offered copy", so the list is empty by construction whatever the staging order. The cut printed "0" and "()" and did not refuse.
+- **The same sentence group.** "The co-founder's name is written as [the co-founder] in 3 of the offering's copies" is false for INV-JP-7. Its one occurrence was the folder name, and `[the co-founder]` occurs 0 times in its body (1 in DOOR-JP-8, 1 in TRANSFER-NOTE; the rest of each count is the folder name). The copies' own headers carry the same wording. Their counts are right as totals of the name removed (1, 2 and 3, reconstructed against the transfer folder).
+- **Cure:**
+  - classify each copy by what its first lines say (this cut's account header; the offering's "Offered copy … occurrence(s)"; the name header; "does not appear"; none), and list each group;
+  - make the cut refuse when a group it expects is empty;
+  - split the name count into "written as [the co-founder]" and "in the folder name".
+
+  Nothing else in this landing needs to change for SAFE, apart from B9.
+
+### Advisory at d664e3e0
+
+- **A14. My round-1 B4 was overstated, and one pointer now misses.**
+  - #255 has 11 GitHub checks, all SUCCESS (shards 1–6, the deterministic checker, vitest, the door, success-condition, AI code review). So "all eleven checks pass" was literally true of the checks. Its fault was that the parenthesis hung on the door's approval, which the door's own review qualifies. That is an ambiguity, not a clear promotion of a could-not-judge.
+  - My round 1 did not read the check rollup and listed "eleven" under Could not verify. This round's cure is exact and better.
+  - The residue: D26:51 says it corrects "this docket's 03:20 IST line". The docket has no 03:20 IST line: it runs 03:19, 03:19, 03:21. The sentence it means is D26:21 (01:04 IST), which stands unchanged, as the append-only law requires.
+  - A later dated line should name 01:04 IST.
+- **A15. The name's replacements outside the copies are silent where they stand.**
+  - D26:22, the night note's §3 item 4 (line 23) and the digest's fork 6 (line 45) now point at `~/Work/libration-campaign/for-the-co-founder-2026-09-25/transfer/`. `ls` says no such folder exists on this machine.
+  - Only D26:51 says four lines were rewritten, and the night note's first line still says "nothing else differs from the report the agent wrote". The note equals its edited source, so that is literally true.
+  - A bracketed form (`for-[the co-founder]-2026-09-25`) would show a reader it is a redaction, not a path.
+- **A16. The log line's two loose clauses.**
+  - It says "(the account name and the co-founder's name written as roles)", but the account name is written as `~` / `<user>`, not as a role.
+  - Its "each cured" leans on B9 and B10.
+- **A17. The register row "4578 (round 2)" names the wrong object and time.** It names #259 / `70d29472` and "dispatched 03:50 IST", but the round ran on #260 / `d664e3e0`.
+- **A18. My round-1 cost figures were my own tally.** I gave about 346,000 tokens and about 80 tool uses. The register's row 4578 gives the harness's 364,721, 128 tool uses and 24 min 18 s, and the harness's figures govern.
+- **A19. Round 1's A3–A12 not taken stand as written.** Their bytes are unchanged except the digest's lines 6–7, 45 and 47. They are the register figures in the digest's §5, the digest's staleness, "fourteen rows", A6's two unverified corrections, A7's "SAFE on the second cut", A8's "§8.x", A9, A10, A11's unbulleted header correction, and A12.
+
+### Could not verify at d664e3e0
+
+- **The harness figures** in the register rows filled since round 1: 4578, 4581 (cure), 4583, 4584, 4584 (re-check), 4580 (second commit) and 4587 (re-check).
+- **Hand-back quotations in D26:45–50** of doors 4584 and 4587 and makers 4581, 4583 and 4580. Their reports are not in the repository.
+- **The offering's own first-line counts.** These are unchanged from round 1, and the originals are unavailable.
+- **The outcome of the dispositions' B11 and C3 checks** (round 1's A6). Still unrecorded.
+- **Everything else in round 1's Could not verify.** The bytes are unchanged.
+
+### Cost of round 2
+
+- **Tokens:** I give no figure. The counter in my view read about 14,636,000 when the round began and about 14,560,000 at writing; that is the counter's reading, and the harness's figure governs.
+- **Tool uses:** about 30, by my own tally, including the held part.
+- **Wall time:** 2026-09-25T22:20:41Z (the held start) to about 22:30Z.
+- **What I did not do.** No agents spawned; no push, merge, comment or pull-request action; I did not run the oracle, the gate or `check_landing`.
+- **Runs I did make.** The ledger module (`-m` and `unittest`), an AST pass over the five journey modules, the reconstruction of the copies against the transfer folder (read-only), and `gh` and git reads. I read the hand's `cut-records-9.sh` to place B10's cause and wrote nothing there.
+- **Slips, disclosed.**
+  - One `echo ====` failed under zsh's `=` expansion.
+  - One `git rev-parse` with two revisions and `--short` failed, and I redid it one revision at a time.
+  - No `cd` in any chain this round.
+
+REFUSED
