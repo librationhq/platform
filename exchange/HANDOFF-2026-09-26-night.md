@@ -9,7 +9,7 @@
 ## 2. In flight at the stop
 - **#255 — journey 4, fourth cut** (`claude/land-m4-j4-v4-2026-09-25`, tip `f7c9a13c`: the rehearsal module `03422817` + the fixture cure `755d8797` + the records commit; doors 4553 on the module and 4568 on the cure, both reports carried). #254 (the third cut) was refused by the CI records door for the body's misattribution of the cure's door and closed. IN_FLIGHT_255
 - **Door 4566 (front share, maker 4555 @ 2b96f669) and door 4569 (engine share, maker 4557 @ beadafd0):** IN_FLIGHT_DOORS
-- **Maker 4573 (the notify share's cure — restore #17, #3, #10, #7 byte-equal to main; WH's assertion; red-first under door 4565's σ):** IN_FLIGHT_4573
+- **Maker 4573 handed back** (`claude/batch-notify-4573` @ `c2ed568c` on `135e65bc`: the four tests restored byte-equal to main by an ast proof, WH's assertion, the ponytail lines corrected; five test files only; the hand's gate passed). **Door 4565's re-check of `c2ed568c` was NOT dispatched** (the stop): it is the next window's first act — `SendMessage` to door 4565's agent (resumable; id in `agent-ids.md`: 4565 ac8ec0f966a5ac900) or a fresh door with the brief `briefs/batch-notify-DOOR-4565.md` pointed at the new tip. `cut-batch.sh` already carries the cure sha; the five commits cherry-pick cleanly onto main `b0a3bc54` in order (dry run at the stop).
 - No scheduled wake-up is armed (ruling 114). The monitors expire on their own.
 
 ## 3. Next, in order (one landing open at a time; every script refuses while a placeholder remains)
