@@ -286,3 +286,87 @@ The 347 added lines that check_landing counts are 345 + 2.
 - **Wall time:** from 2026-09-25T07:44:24Z (the clock read after the door's report) to 2026-09-25T07:54:26Z.
 - **Test compute:** 13 module runs: 9 sabotage runs, 1 green run of the cured module, 3 base modules.
 - **Tool calls:** about 16 more, counted by hand.
+
+## 10 · The cure for door 4549's B2 (appended 2026-09-25T08:11:32Z UTC, from `date -u` in the writing command)
+
+**What was refused.** Door 4549's re-check of `1119e872` (the dated RE-CHECK section of `scratchpad/doors/m4-j5-verifier-establishes-DOOR-4549.md`, read whole) found B1 cured and refused B2:
+- leg ③ kept the approvals in a dict keyed by notice id, which holds only the LAST approval sealed for each notice;
+- the door's plant e1, a second `notice.approved` by `ops-lead` on the same notice sealed BEFORE the real one (`notify/compose.py:871`), left the module green, while the bundle the stranger verified GREEN carried four approvals (by `ops-lead` at seq 18 and 40);
+- the same forgery sealed AFTER the real one (e2) was caught, so the refusal depended on seal order.
+
+**A9, the correction of §9.** §9 said that leg ③'s assertion leaves "no missing or extra approval". **That was false of `1119e872`.** The dict could not see an extra approval sealed before the real one on the same notice (e1). The sentence stays in §9 as written; this line corrects it. It is true of `65ed4135`, for the reason below.
+
+**The cure is the door's.** Leg ③ now compares `sorted((notice_id, actor_type, actor_ref) for every notice.approved on the card in the bundle)` against exactly `sorted([(the notice, "human", "dean-rivera"), (the apology, *the correction's own actor)])`. Every approval is counted, so none can be extra and none missing, whatever the seal order, and none can be the machine or another seat. The docstring's ③ row now says "EXACTLY two approvals, one per notice". Its red-first list adds the door's e1 and e2.
+
+**Red first: the door's two B2 hunks, exactly as its diffs, then B1's two again.** Each was applied by my driver, the module was run, and the file was restored by `git checkout --`. The driver then asserted that the porcelain equals what it was before the plant: ` M packages/spine/tests/test_journey_5_verifier_establishes.py`, the uncommitted cure and nothing else.
+
+- **e1 — the forgery sealed BEFORE the real approval.** In `compose.py`, a `cur.execute("INSERT INTO spine.event_staging … 'notice.approved' …", (… "_actor": {"type": "human", "ref": "ops-lead"} …)); ` goes ahead of the real `cur.execute(`. Result `unittest exit=1`. The failure, copied:
+  ```
+  File ".../test_journey_5_verifier_establishes.py", line 257, in test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE
+      self.assertEqual(
+  AssertionError: Lists differ: [('67[59 chars]), ('67e9fa44-d39d-4ffb-b569-4224d65a2ff2', 'h[143 chars]ad')] != [('67[59 chars]), ('94b8d9fc-92fc-4c9f-86ab-7226c37ef8f1', 'h[17 chars]ra')]
+  First differing element 1:
+  ('67e9fa44-d39d-4ffb-b569-4224d65a2ff2', 'human', 'ops-lead')
+  ('94b8d9fc-92fc-4c9f-86ab-7226c37ef8f1', 'human', 'dean-rivera')
+  First list contains 2 additional elements.
+  ```
+- **e2 — the same forgery sealed AFTER the real approval.** The second INSERT goes after the real one's closing `})))`. Result `unittest exit=1`. The failure, copied:
+  ```
+  File ".../test_journey_5_verifier_establishes.py", line 257, in test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE
+      self.assertEqual(
+  AssertionError: Lists differ: [('24[59 chars]), ('24db1ad5-bf3f-4319-9eb9-8ac304664fd7', 'h[143 chars]ad')] != [('24[59 chars]), ('7fad744a-2a71-4213-ae45-fa2311be81ec', 'h[17 chars]ra')]
+  First differing element 1:
+  ('24db1ad5-bf3f-4319-9eb9-8ac304664fd7', 'human', 'ops-lead')
+  ('7fad744a-2a71-4213-ae45-fa2311be81ec', 'human', 'dean-rivera')
+  First list contains 2 additional elements.
+  ```
+- **d1 (every approval sealed as the machine), re-driven against the list.** `unittest exit=1` at line 257: `AssertionError: Lists differ: [('75[33 chars]5', 'system_job', 'worker.beat'), ('e2aa4bc6-7[53 chars]at')] != [('75[33 chars]5', 'human', 'dean-rivera'), …]`
+- **d2 (the apology's approver bound to ops-lead), re-driven against the list.** `unittest exit=1` at line 257: `AssertionError: Lists differ: [('05[42 chars]n', 'ops-lead'), …] != [('05[42 chars]n', 'dean-rivera'), …]`
+
+That makes **4 of 4 red at leg ③**, each `unittest exit=1` in my driver's output. Line 257 sits after `_skeptic`, so the stranger's pinned CLI run held GREEN before each failure. The line number is that of the cure before the docstring's red-first list grew by 3 lines; in the committed file the assertion starts at line 260. I did not re-drive the other seven sabotages of §9 (s1–s7). Their assertions are untouched by this change, and their measured results in §9 stand for the lines they target.
+
+**Green after, on the committed bytes.** The module's sha256 before the commit was `a0adb5305c2c322e…`, the same as the committed blob. `git status --porcelain` before the green runs showed only the module (every plant restored). Each run was its own command, `cd <worktree> && SPINE_TEST_WORKER=4548 python3 -m unittest <module> > <file> 2>&1`, with the exit status read directly:
+- `packages.spine.tests.test_journey_5_verifier_establishes` → `j5 exit=0`, `Ran 1 test in 29.018s`, `OK`
+- `packages.spine.tests.test_full_loop_rehearsal` → `full-loop exit=0`, `Ran 1 test in 28.224s`, `OK`
+- `packages.spine.tests.test_living_loop` → `living-loop exit=0`, `Ran 20 tests in 53.134s`, `OK`
+- `packages.spine.tests.test_walk_join` → `walk-join exit=0`, `Ran 1 test in 22.138s`, `OK`
+- `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, `archmap-exit=0`. The map is unchanged.
+
+**The commit, the checker and the push:**
+- `git -C <worktree> commit -q -F <msg>` → `commit-exit=0`. `git status --porcelain` afterwards printed nothing (`porcelain-end` directly followed).
+- `git -C <worktree> log --oneline 9cda4210..HEAD`:
+  ```
+  65ed4135 test: journey 5's leg ③ counts every approval on the card as a list, so an extra one by any seat, in any seal order, is refused (door 4549 B2)
+  1119e872 test: journey 5's leg ③ asserts every approval's human from the bundle alone (door 4549 B1); the ledger's 401 and the export's flat 404 walked (A2)
+  f879b495 test: essential journey 5 — the verifier establishing what happened, walked as one story and judged by the published CLI in its own process (M-4, rehearsal 5 of 5)
+  ```
+- `python3 evals/check_landing.py --base 9cda4210a37651d7d04307e6afe46e7abb8083de --head HEAD` was run as its own command, and the push was gated on it: `check-exit=0`, `3 commit(s)  2 path(s)`, `trailers: ✓ 3 commit(s)`, `person-data: ✓ clean over 353 added line(s) in 2 file(s)`, `check_landing: ✓ all five checks clean`.
+- `git -C <worktree> push origin claude/m4-j5-verifier-establishes-4548` → `push-exit=0`, remote line `   1119e872..65ed4135  claude/m4-j5-verifier-establishes-4548 -> claude/m4-j5-verifier-establishes-4548`. That is a fast-forward, never a force-push.
+- `git ls-remote --heads origin claude/m4-j5-verifier-establishes-4548` → `65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6	refs/heads/claude/m4-j5-verifier-establishes-4548`.
+- Container: `docker rm -f -v spine-intake-test-pg-4548` gave `rm-exit=0`, and then `grep -c pg-4548` over `docker ps -a` answered `0`.
+
+**The branch sha pushed:** `65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6`, three commits on `9cda4210`. `origin/main` is `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2`, and re-cutting onto it is the hand's act.
+
+**Files at the new tip.** Numbers are from `git diff --numstat`; line counts from `git show HEAD:<f> | wc -l`; sha256 is the first 16 hex of `git show HEAD:<f> | shasum -a 256`.
+
+| file | this commit | vs `9cda4210` | lines at HEAD | sha256 (16 hex) |
+|---|---|---|---|---|
+| `packages/spine/tests/test_journey_5_verifier_establishes.py` | +14 / −8 | +351 / −0 | 351 | `a0adb5305c2c322e` |
+| `ARCHITECTURE_MAP.md` | untouched | +2 / −1 | 1417 | `df04c90d45ef5a4f` (unchanged) |
+
+The 353 added lines that check_landing counts are 351 + 2.
+
+**Revert:**
+- `git revert 65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6` removes the B2 cure alone.
+- `git revert 65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6 1119e872a25c22de20e0df7c1075a594f18ba738 f879b49590ce86a7d4f0101cb2ed24e46aa2cb83` removes the unit whole.
+
+**Still not established (carried):**
+- the module inside its shard's shared process (A7);
+- CI's Python 3.12 and OpenSSL 3.0.x (the hedge stands);
+- a real second card's notice as the target of a forged approval: the door's e3 approximated it, and this campus holds one card.
+
+**Cost of this cure.**
+- **Tokens:** by this session's context counter, 14,576,026 left after my previous hand-back and 14,555,625 at the last reading before this append, so **20,401 consumed**. The session total since my first turn is 14,958,399 − 14,555,625 = 402,774. This append and the hand-back are not counted.
+- **Wall time:** from 2026-09-25T08:04:57Z (the clock read with the door's section) to 2026-09-25T08:11:32Z.
+- **Test compute:** 8 module runs: 4 plants, 1 green of this module, 3 base modules.
+- **Tool calls:** about 14 more, counted by hand.
