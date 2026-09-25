@@ -23,3 +23,4 @@
 | 4583 | maker: a stop during the worker's reconnect backoff is honoured (door 4564 A1) and journey 4's not-walked heading (door 4577 A4), built on #257's tip 4002d60b — dispatched 03:05 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4584 | door: the RLS probe's gating and ceilings (cfde9033) — dispatched 03:10 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4587 | door: the five stale sentences (7b31345f) — dispatched 03:19 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4578 | records door over records part 9 (#258, 873705b3) — dispatched 03:21 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
