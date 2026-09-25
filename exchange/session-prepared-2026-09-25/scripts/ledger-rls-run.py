@@ -1,0 +1,1 @@
+import subprocess, sys; sys.exit(subprocess.call([sys.executable, "/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/ledger-rls.py", sys.argv[1], "evidence/doors/rls-probe-2026-09-25/DOOR-4563.md"]))
