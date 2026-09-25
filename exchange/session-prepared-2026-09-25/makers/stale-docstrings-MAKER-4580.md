@@ -166,3 +166,111 @@ Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
 - **Tokens:** not metered per agent by me. The harness's running "total_tokens left" counter moved from 15,000,000 at my first turn to 14,782,133 at the report's writing, about 218k by that counter's definition. It counts everything this session consumed, not a billed figure.
 - **Wall time:** one module run of 851.958 s (from its own `Ran` line); the rest is small reads and three checker runs.
 - **Deliberately not done:** a second 15-minute module run at `12c32372`. The byte-identity measurement above covers it.
+
+## Second commit after door 4587 (ead3b4c8e3609caab78ded1344c5ea9a662552d5)
+
+Written 2026-09-26 03:41 IST (from `date`). The coordinator relayed door 4587's advisories A2–A5 (`<scratchpad>/doors/stale-docstrings-DOOR-4587.md`, lines 140–152).
+
+- **One new commit** on `claude/stale-docstrings-4580`, parent `7b31345f`. No amend, no force-push: the push printed `7b31345f..ead3b4c8`.
+- **Scope:** docstrings and documents only.
+  - My witness `ast_same.py` compared each touched `.py` file with HEAD `7b31345f`, docstrings stripped. It printed `code-minus-docstrings identical=True` for `app.py` and `session.py`, and `ast exit=0`.
+  - No marked line was touched.
+  - No test changed.
+- **Base:** the branch still sits on `12c32372`. `origin/main` is now `3978695a`, and `git merge-base origin/main HEAD` = `12c32372`. The landing cut from current main is the hand's, per door 4587's A1; it must regenerate the map there.
+
+### Files changed in ead3b4c8 (the +/− columns are from `git diff --numstat 7b31345f ead3b4c8`)
+
+| file | +/− | lines | sha256 (16 hex) |
+|---|---|---|---|
+| `ARCHITECTURE_MAP.md` (regenerated) | +1 −1 | 1422 | `18167f72fd787ad1` |
+| `packages/spine/api/app.py` | +8 −8 | 1403 | `f6b207dfb524df03` |
+| `packages/spine/api/session.py` | +2 −2 | 869 | `ab8445136da275c9` |
+| `verifier/EXPORT_FORMAT.md` | +11 −6 | 434 | `c2770466f5b9acc9` |
+| `verifier/README.md` | +4 −3 | 123 | `7a0f7c69264a8400` |
+
+### Each sentence, before and after
+
+**A2, `packages/spine/api/session.py`**
+
+- **Before:** "…every field `console/queue.py::QueueRow` names — the `card_id`, the card's states, the `report_id`, and the report's own words in `content_text`…"
+- **After:** "…every field `console/queue.py::QueueRow` names — among them the `card_id`, the card's states, the `report_id`, and the report's own words in `content_text`…"
+- This is the door's one-word cure. `QueueRow` has 20 fields, and the four groups are examples.
+
+**A3, `verifier/README.md`**
+
+- **Before:** "…a signer for an independent production authority is not built and waits on the founder's grant."
+- **After:** "…a signer for an independent production authority is not built; it waits on the founder naming the authority and the ceiling under his standing egress grant (ruling 111)."
+- This is the door's wording. Source: `exchange/RULINGS_2026-09-25.md:42-43` on `origin/main`: "Standing egress grant with a ceiling (I-6g)" selected; "the ceiling N and the authority's name are his to state".
+- The next line was re-wrapped ("machine, against a CA bundle YOU choose, …"). Its words did not change.
+
+**A4, `verifier/EXPORT_FORMAT.md`**
+
+- **Before:** "…on the machines where that has been shown, macOS with OpenSSL 3.6.3 and Linux with OpenSSL 3.5.7 (the verifier needs OpenSSL 3.x). Two exceptions are named: stock macOS ships LibreSSL, which the verifier refuses as UNUSABLE by design (exit 2; name a 3.x binary with `--openssl PATH`), and OpenSSL 3.0.x, which this project's CI runs, has not been verified."
+- **After:** "…on the machines where that has been shown (the verifier needs OpenSSL 3.x): macOS with OpenSSL 3.6.3 (`evidence/doors/m4-j1-2026-09-25/DOOR-4550.md`); Linux with OpenSSL 3.5.7 (`evidence/doors/m4-j4-2026-09-25/DOOR-4568.md`); and Linux with OpenSSL 3.0.13 (Ubuntu 24.04's package, the version CI's runner image lists; shown by door 4579 in an `ubuntu:24.04` amd64 container under emulation, not on CI's runner, and no CI log prints the OpenSSL its tests ran — `evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md`). One exception is named: stock macOS ships LibreSSL, which the verifier refuses as UNUSABLE by design (exit 2; name a 3.x binary with `--openssl PATH`)."
+- **One deviation from the literal instruction, disclosed.** The door's sentence begins "and Linux with OpenSSL 3.0.13 …". Placed where the old CI clause stood, it would have listed a shown platform as an "exception". So I moved it into the list of platforms where GREEN was shown, and changed the count sentence from "Two exceptions are named" to "One exception is named" (§3.3, §3.15). The hedges are carried as the door wrote them.
+- **The records cited:**
+  - **DOOR-4550 (macOS 3.6.3).**
+    - :103 shows the CLI run under `/opt/homebrew/opt/python@3.14/bin/python3.14`.
+    - :111 reads "exit 0, first line `GREEN: 7 anchored card(s); all 110 …`".
+    - :248 reads "I ran on `OpenSSL 3.6.3 9 Jun 2026`".
+    - It is on main.
+  - **DOOR-4568 (Linux 3.5.7).** :25-28 and :44. It is on main.
+  - **DOOR-4579 (Linux 3.0.13).**
+    - Scratch report :40-41 gives the platform: `os: Ubuntu 24.04.5 LTS`, `OpenSSL 3.0.13 30 Jan 2024`, dpkg `3.0.13-0ubuntu3.15`.
+    - :124 gives the result: `GREEN: 1 anchored card(s) …`, `cli_exit=0`.
+    - :148 is its A2, the emulation hedge.
+    - :159 is its could-not-verify: "No CI log prints `openssl version`".
+    - :21 gives the runner image readme's `OpenSSL 3.0.13-0ubuntu3.15`.
+    - **Its evidence path is not on main at my base or at `3978695a`:** `git ls-tree -r --name-only origin/main -- evidence/doors/hedged-linux-run-2026-09-26/` printed nothing. The citation resolves only when records part 9 (#258) lands, as the coordinator stated.
+
+**A5, `packages/spine/api/app.py` (`intake_safety_posture`)**
+
+- **Before (first line):** "§5.1a(iii): the route the intake surface is to read ON LOAD; no"
+- **After (first line):** "§5.1a(iii): for the intake surface to read ON LOAD; none reads it today". It is 78 characters, measured by `len()`.
+- The rest of the docstring is the same text, re-wrapped: "(nothing under `web/` names this path or `elevate_safety_line`). The design: … before they type a word."
+- `ARCHITECTURE_MAP.md:45` now reads "- `def intake_safety_posture` — §5.1a(iii): for the intake surface to read ON LOAD; none reads it today".
+
+### The runs (each result line copied from its output)
+
+1. **Door 4587's eleven modules, in one process.** The command was `env -C <worktree> SPINE_TEST_WORKER=4580 python3 -m unittest` over:
+   - test_capability_ledger, test_archmap, test_fictional_register, test_corpus, test_tenancy_guard
+   - test_paging, test_session, test_console_ledger, test_intake_interstitial, test_third_party_verifier, test_console_route_guard
+
+   Result: `Ran 164 tests in 170.269s` / `OK`, `modules exit=0`. `grep -c -i skipped` gave `0`.
+2. **`python3 tools/archmap.py > ARCHITECTURE_MAP.md`**, then **`--check`**: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, `archmap-check exit=0`.
+3. **`python3 evals/check_landing.py --base $(git merge-base origin/main HEAD) --head HEAD`**, with the base = `12c32372f789`: `check_landing: ✓ all five checks clean`, `check_landing exit=0`.
+   - The range is 2 commits and 7 paths.
+   - Trailers ✓ on both `ead3b4c` and `7b31345`.
+   - Person-data ✓ clean over 53 added lines in 7 files.
+4. **The push**, gated on that exit status (`if [ $rc -ne 0 ]; then exit 1; fi`, then the push): `7b31345f..ead3b4c8  claude/stale-docstrings-4580 -> claude/stale-docstrings-4580`, `push exit=0`. `git ls-remote` gives `ead3b4c8e3609caab78ded1344c5ea9a662552d5	refs/heads/claude/stale-docstrings-4580`.
+5. **`git status --porcelain | wc -l`** → `0`.
+6. **Container:** `docker rm -f -v spine-intake-test-pg-4580` gave `rm exit=0`. Afterwards `docker ps -a --format '{{.Names}}' | grep -c 4580` gave `0`.
+
+Trailers on ead3b4c8, contiguous:
+
+```
+Landing-Basis: unattended · rulings 89 99 100 · exchange/RULINGS_2026-09-25.md at 12c32372
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01MFUVHVfGpZ7YgBvUT5U49C
+```
+
+### Not done in this round, and why
+
+- **The advisories I was not asked to take:**
+  - **A1:** the fresh cut from `3978695a`. That is the hand's landing act.
+  - **A6:** the longer sibling list.
+  - **A7:** the unmapped ids.
+  - **A8:** "reaches" read broadly.
+
+  I did not take them. The coordinator named A2–A5 only.
+- **The citations still differ in kind.** For macOS the citation is one door record (4550). The door suggested "a door on this machine", and 4550 is one.
+
+### Revert of this round
+
+`git -C "/Users/deepankerseth/Work/Libration AI Platform" revert ead3b4c8e3609caab78ded1344c5ea9a662552d5`. Reverting both commits takes `revert ead3b4c8 7b31345f`, newest first.
+
+### Cost of this round
+
+- **Agents spawned:** 0.
+- **Tokens:** the harness counter read 14,770,796 when the message arrived and 14,754,136 at the last measurement before this addendum, about 17k by that counter's definition.
+- **Wall time:** one module run of 170.269 s.
