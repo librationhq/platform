@@ -1151,3 +1151,122 @@ YES
 - **Scratch:** under `<scratchpad>/4536/`: `rule27_lib.py`, `rule27_probe.py`, `ledger_r8.lib`, `ledger_r8_equiv.py`, `full9_Z1.*`, `full9_Z3.*`, the `gh9_*.html` renders, and the `r8_*` captures. The throwaway has been removed.
 
 YES
+
+## Re-check (50c55a62: the container strip, item 24 as measured) — 2026-09-25 13:38 IST (08:08 UTC)
+
+*Door 4536, under ruling 64, on the coordinator's word, on the bytes that land. I spawned no agents.*
+
+*Pins:*
+- *`git fetch -q origin`, then `git ls-remote`: the r2 branch is `50c55a62be257e1e5158f84290fed8521d14fb2b`. `git diff --stat 4740085c 50c55a62` gives only `test_capability_ledger.py` (+45 −27).*
+- *The checkpoint branch is `e3d24283`. Its v3 step is `cmp`-identical.*
+- *`origin/main` is `8ca02dcf`.*
+
+*Worktrees:*
+- *The throwaway was `<scratch>/4536/wt-r9` at `50c55a62`. It was removed with `git worktree remove --force`, and `grep -c wt-r9` gives `0`.*
+- *Nothing touched `main` or the branch. My bypass worktree is unchanged and clean.*
+
+*Rendering: 23 read-only GitHub renders (`gh api -X POST /markdown`, gfm), all of fictional snippets.*
+
+**The measurement as item 24 now states it.** After every container prefix is stripped (`CONTAINER` = `^(?:[ \t]+|>|[-*+][ \t]|\d+[.)][ \t]|\[\^[^\]]*\]:)+`), any line outside the one table and the counts block is refused if it holds:
+- a `|`;
+- a colon-bearing dash run;
+- a fence marker.
+
+Outside the counts block, a line holding `$$` or `\begin{` is refused, and a table tag is refused on any line.
+
+**Its CEILING:** content GitHub does not draw as a table, and non-table math grids.
+
+**Answer: NO.** No shape I could build draws a GitHub table outside the one table while the module at `50c55a62` passes.
+- Every shape GitHub drew as a table was refused by name.
+- Every shape the module passed, GitHub drew as no table: a paragraph, a code block, a dropped footnote, or nothing.
+- **One narrowing against `4740085c` (A33), with no table behind it.** A line whose only `|` sits inside a footnote label is now stripped and passes. GitHub draws nothing from it.
+
+**The control, green first**, in `wt-r9` with v3 applied:
+- the v3 step: exit 0, `module: OK`;
+- `test_capability_ledger`: `Ran 3` OK;
+- `test_archmap`: `Ran 13` OK;
+- `test_door_files`: `Ran 9` OK;
+- `test_suite_integrity`: `Ran 6` OK;
+- `test_statespec`: `Ran 33` OK;
+- `--check`: byte-equal;
+- `check_landing --base fc6859d8 --head 50c55a62`: **rc 0**, with 16 commits, 6 paths, and person-data ✓ over 1176 lines.
+
+**The containers and shapes the regex does not name** (`<scratch>/4536/rule28_probe.py`, `rule28_label2.py`). For each: the module on the v3 ledger plus the suffix, then GitHub's render of the suffix after a small fictional table.
+
+| Shape | `main` | `4740` | `50c5` | GitHub |
+|---|---|---|---|---|
+| V1: an HTML `<blockquote>` element wrapping a bar-less colon table | passes | REFUSED | **REFUSED** | a table; refused |
+| V1b: an HTML `<details>` wrapping the same | passes | REFUSED | **REFUSED** | a table; refused |
+| V1c: the colon delimiter on an HTML tag's line (`<b></b>:---`) | passes | passes | passes | **no table** |
+| V2: a task-list item holding a colon table | passes | REFUSED | **REFUSED** | a table; refused |
+| V2b: the delimiter as its own task item (`- [ ] :---`) | passes | passes | passes | **no table** |
+| V3: a definition-style line `: G-LS-10 · RED` | passes | passes | passes | **no table** |
+| V3b: the delimiter `: ---` (a space after the colon) | passes | passes | passes | **no table** |
+| V4: the delimiter split by a backslash hard break | passes | passes | passes | **no table** |
+| V4b: `:---` with two trailing spaces | passes | REFUSED | **REFUSED** | a table; refused |
+| V5: a `<br>`-joined delimiter on the header's line | passes | passes | passes | **no table** |
+| V6: a NBSP before `:---` | passes | passes | passes | **no table** |
+| V7: `>` then a tab and four spaces before `:---` | passes | REFUSED | REFUSED | no table (code in the quote; fail-closed) |
+| V8: a plain `---` under a line | passes | passes | passes | a setext heading, **no table** |
+| V8b: a lone `-:` delimiter | passes | REFUSED | **REFUSED** | a table; refused |
+| V9: U+000C before each `>` | passes | passes | passes | **no table** |
+| V10: `See[^a\|b].` / `[^a\|b]: note` | passes | REFUSED | REFUSED (the reference line's `\|`) | footnotes, no table |
+| V10b: a label-shaped header `[^G-LS-9 \| RED]:` over `---\|---` | passes | REFUSED | REFUSED (the delimiter's `\|`) | a table; refused |
+| V10c: `See[^$$].` / `[^$$]: note` | passes | REFUSED | REFUSED (the reference) | footnotes, no math |
+| V10d: `See[^```].` / `[^```]: note` | passes | passes | passes | footnotes, no fence |
+| V11: Unicode minus dashes `:−−−` | passes | passes | passes | **no table** |
+| **V12: an unreferenced definition `[^a\|b]: note`, its only `\|` in the label** | passes | **REFUSED** | **passes** | **nothing drawn** (the definition is dropped) |
+| **V12b: `G-LS-9 · RED` / `[^---\|---]:` / `G-LS-10 · RED`** | passes | **REFUSED** | **passes** | **no table**: two paragraphs; the label line is consumed |
+| V12c: `[^x]::---` under a header | passes | passes | REFUSED (fail-closed) | no table |
+
+**The rest of the mandate:**
+- **The equivalence sweep, rules 1–23** (`<scratch>/4536/ledger_r9_equiv.py`):
+  - I compared 189 texts: the 64 plants (K-, P- and C-series included) plus the R-, R12-, H-, W-, X-, Y-, Z- and V-series.
+  - With only the rule-24 lines dropped, `4740`'s and `50c5`'s full refusal sets are **identical on all 189**.
+  - **Verdict losses (refused at `4740`, passing at `50c5`): `[]`.**
+  - V12 and V12b sit outside the sweep's texts and are the one narrowing (A33).
+- **The CRLF ledger at `50c55a62`:** `Ran 3` OK. Its `__main__` counts are `cmp`-identical to the LF file's: rows 204, GREEN 54, AMBER 58, RED 62, …, SUPERSEDED 1.
+
+**Every remaining finding, sorted:**
+- **A bypass of the stated measurement: none.**
+- **Content the ceiling names (GitHub draws no table), a door's reading:**
+  - V1c, V2b, V3, V3b, V4, V5, V6, V8, V9, V10d, V11, V12 and V12b;
+  - from earlier checks, W1–W11, Y1, Y4b/Y4c (math), Y5, Y7b and F8c.
+- **Named in the module's ceilings (f), (g), (a) and (b), a door's reading:**
+  - A10 (a lexical green marker), in (f);
+  - A9 (a supersession onto a SCOPE-PHASE, WAITS-FOUNDER or `unsettled:` row), in (g);
+  - A17 and A20 (GREEN on an unrelated witness; a rewritten capability), in (a);
+  - A22 (a post-pin deletion), in (b).
+- **The map side:** ceilings of teeth that need a generator or test-module edit a door reads (A12, A13, A14, A15/S6).
+- **B1–B7:** each cured on the bytes that land, re-driven above or in the checks before.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A33. The footnote-label strip narrows the `|`, `$$` and fence measurements against `4740085c`, with nothing drawn behind it.**
+  - `CONTAINER`'s `\[\^[^\]]*\]:` removes a label whatever it holds. So a line whose only `|` (or `$$`, or fence marker) sits inside a footnote label is no longer refused:
+    - V12, an unreferenced `[^a|b]: note`: REFUSED at `4740`, passes at `50c5`;
+    - V12b, `[^---|---]:` under a header line: the same.
+  - GitHub draws no table, math or fence from a label. V12's definition is dropped; V12b renders two paragraphs. So this is not a bypass of the stated measurement, which names the strip.
+  - Cure, if the hand wants the old strictness back: exclude those characters from the label, `\[\^[^\]|$`~]*\]:`. A label holding them is then not stripped and is refused as before.
+- **A34. Item 24's CEILING is now stated as what is measured, with no absolute about GitHub.** That wording matches the evidence of nine checks. The door's reading of every landing's ledger diff remains, as the item says, the ledger's last guard.
+
+## Could not verify
+
+- **GitHub's repository file view against the `/markdown` API.** The same engine; no pushed file was viewed.
+- **Renderers other than GitHub's.** The ceiling names GitHub; pandoc disagreed with GitHub on spec example 201 in the fifth check.
+- **The landing base `8ca02dcf`.** Not applied by me.
+- **Not run, as before:** the full shards, the DB rows, `test_fictional_register` whole, and Linux, Python 3.12 and 3.9.
+
+## Cost (tenth check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.03M more, from this session's counter (about 14.35M → about 14.33M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Network:** 23 read-only GitHub markdown renders.
+- **Scratch:** under `<scratchpad>/4536/`: `rule28_lib.py`, `rule28_probe.py`, `rule28_label2.py`, `ledger_r9.lib`, `ledger_r9_equiv.py`, the `gh10_*.html` renders, and the `r9_*` captures. The throwaway has been removed.
+
+NO
