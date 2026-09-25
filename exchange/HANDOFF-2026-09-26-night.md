@@ -7,13 +7,13 @@
 - **The doors and makers that finished** (each doored SAFE or cured; none landed yet — see §2/§3): G-J4-d (maker 4559, door 4564 SAFE); the RLS probe (maker 4558, door 4563 REFUSED B1 → maker 4567's cure → door 4563 re-check SAFE); shard 3's Linux-only fixture defect (maker 4561, door 4568 SAFE); the deletion batch's four shares built (makers 4554–4557) — door 4570 SAFE on console (its A1 decided: journey 1's admission to E* precedes the batch), door 4565 REFUSED notify on three folds that lost signal (maker 4573 restoring four tests).
 
 ## 2. In flight at the stop
-- **#254 — journey 4, third cut** (`claude/land-m4-j4-v3-2026-09-25`, tip `a7a938a2`: the rehearsal module `03422817` + the fixture cure `755d8797` + the records commit; doors 4553 and 4568). IN_FLIGHT_254
+- **#255 — journey 4, fourth cut** (`claude/land-m4-j4-v4-2026-09-25`, tip `f7c9a13c`: the rehearsal module `03422817` + the fixture cure `755d8797` + the records commit; doors 4553 on the module and 4568 on the cure, both reports carried). #254 (the third cut) was refused by the CI records door for the body's misattribution of the cure's door and closed. IN_FLIGHT_255
 - **Door 4566 (front share, maker 4555 @ 2b96f669) and door 4569 (engine share, maker 4557 @ beadafd0):** IN_FLIGHT_DOORS
 - **Maker 4573 (the notify share's cure — restore #17, #3, #10, #7 byte-equal to main; WH's assertion; red-first under door 4565's σ):** IN_FLIGHT_4573
 - No scheduled wake-up is armed (ruling 114). The monitors expire on their own.
 
 ## 3. Next, in order (one landing open at a time; every script refuses while a placeholder remains)
-1. **Merge #254** if not merged (required checks green + the two doors): `gh pr merge 254 --repo librationhq/platform --rebase --delete-branch`.
+1. **Merge #255** if not merged (required checks green + the two doors): `gh pr merge 255 --repo librationhq/platform --rebase --delete-branch`. If the CI records door refuses again, read its review (`gh pr view 255 --json reviews`), cure in `cut-j4.sh`, close and re-cut.
 2. **The RLS probe landing:** `bash S/cut-rls-probe.sh` (two commits `8bc3e5fb` `a40ed397`; the ledger step `ledger-rls.py` from maker 4567's deltas with door 4563's A9; door 4563 SAFE) → PR → CI → merge.
 3. **Maker 4572** (brief `briefs/worker-db-restart-carry-MAKER-4572.md`, fill `EDIT_ME_J4_MAIN_SHA` with journey 4's sha on main): carries `f3051bc2` onto main and corrects journey 4's docstring bullet (door 4564 A5) → door 4564 re-checks the second commit (resumable) → `bash S/cut-worker-restart.sh` (fill `EDIT_ME_DOCSTRING_COMMIT`; the ledger step `ledger-move.py` moves G-J4-d RED → AMBER with the door's A6 edits).
 4. **Records part 9 with doctrine §8.9** (`S/doctrine-8.9.md`: the five rehearsals admitted to E* = 200; fill the time and journey 4's PR number): the 2026-09-26 docket and register extensions, the door and maker reports of this window (4563–4570, 4567, 4573), the digest for 09:00 IST (`exchange/digests/2026-09-26-0900.md`, on this branch). A records door over it.
