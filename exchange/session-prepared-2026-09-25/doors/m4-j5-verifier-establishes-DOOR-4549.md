@@ -183,4 +183,96 @@ This machine runs `Python 3.14.3` and `OpenSSL 3.6.3 9 Jun 2026`.
   - the three base modules once each;
   - plus the CLI by hand 4 times: honest pinned, honest unpinned, and the two forged-approval files.
 
+*Verdict on `f879b495`, written 2026-09-25T07:43:39Z: REFUSED (B1).*
+
+---
+
+## RE-CHECK — `1119e872`, the maker's cure for B1 (appended 2026-09-25T08:04:13Z UTC, from the clock in the writing command)
+
+The same door, worker 4549. I asked for this re-check and spawned no agents. It ran in a fresh throwaway worktree, `scratchpad/4549/wt2`, detached at `1119e872a25c22de20e0df7c1075a594f18ba738`. Every plant was restored with `git checkout --` and followed by a porcelain check that asserted the tree empty, and the throwaway has been removed. I read the maker's report §9 (`scratchpad/makers/m4-j5-verifier-establishes-MAKER-4548.md`, lines 185–288) whole.
+
+### The bytes
+
+- `git log --oneline 9cda4210..1119e872` lists two commits: `1119e872 test: journey 5's leg ③ asserts every approval's human from the bundle alone (door 4549 B1); …` and `f879b495 …`. `git merge-base --is-ancestor f879b495 1119e872` exits 0, so this is a fast-forward.
+- `git diff --stat 9cda4210 1119e872`, verbatim:
+  ```
+   ARCHITECTURE_MAP.md                                |   3 +-
+   .../tests/test_journey_5_verifier_establishes.py   | 345 +++++++++++++++++++++
+   2 files changed, 347 insertions(+), 1 deletion(-)
+  ```
+  Excluding those two paths from `git diff --stat 9cda4210 1119e872` prints nothing, and so does `git diff --stat f879b495 1119e872 -- ARCHITECTURE_MAP.md`: the cure leaves the map alone. `git diff --numstat f879b495 1119e872` gives `37 9` on the module only.
+- The module at `1119e872` has 345 lines and sha256 `6c57fdbba443e96148d658b2f813d2858f7bf778f691189d8f3961440f33616a`, which is the maker's `6c57fdbba443e961` ✓.
+- `python3 tools/archmap.py --check` prints `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` and exits 0.
+- `python3 evals/check_landing.py --base 9cda4210a37651d7d04307e6afe46e7abb8083de --head 1119e872a25c22de20e0df7c1075a594f18ba738` exits 0: `2 commit(s)  2 path(s)`, `sealed set: ✓`, `trailers: ✓ 2 commit(s)`, `person-data: ✓ clean over 347 added line(s) in 2 file(s)`, `check_landing: ✓ all five checks clean`.
+
+### My two forged approvals, re-planted on the cure (`door_sabotage2.py`, the same hunks as the first pass)
+
+| σ | exit | the failure, copied from `re-<σ>.run.txt` |
+|---|---|---|
+| d1 · every approval sealed as the machine (`notify/compose.py:876`) | **1** | `File "packages/spine/tests/test_journey_5_verifier_establishes.py", line 255` … `AssertionError: {'898[33 chars]': ('system_job', 'worker.beat'), 'e2a7ad60-d3[53 chars]at')} != {'898[33 chars]': ('human', 'dean-rivera'), 'e2a7ad60-d388-46[43 chars]ra')}` … `: an approval on this card names someone other than the human who made it — the machine, or another seat than the one that named the harm`; `Ran 1 test in 26.234s`, `FAILED (failures=1)` |
+| d2 · the apology's approver bound to `ops-lead` (`notify/confession.py:1368`) | **1** | line 255: `AssertionError: {'e6d[64 chars]347e803-2561-4ed0-b80b-d55156445817': ('human', 'ops-lead')} != {'e6d[64 chars]347e803-2561-4ed0-b80b-d55156445817': ('human', 'dean-rivera')}`; `Ran 1 test in 25.899s`, `FAILED (failures=1)` |
+
+Both of B1's plants **now fail at leg ③, as the maker claims.** Line 255 is ③'s approvals assertion. The maker's "line 249" was measured before the final docstring added 6 lines above it, and 249 + 6 = 255. `_skeptic` is at line 218, so ② (the CLI's GREEN with the head pinned) held before each failure.
+
+### A third plant of my own, on the approvals (the same driver)
+
+| σ | one-hunk change in `notify/compose.py` (`record_approval`'s seal) | J-5 | the bundle the stranger verified (captured under the plant) |
+|---|---|---|---|
+| **e1 · an extra approval by a second human, sealed BEFORE the real one** | line 871: stage a second `notice.approved` with the same `notice_id`/`approval_id` and `"_actor": {"type": "human", "ref": "ops-lead"}`, before the real one | **GREEN: exit 0, `Ran 1 test in 27.425s`, `OK`. NOT CAUGHT** | `18 human ops-lead` and `19 human dean-rivera` on notice `035d5810…`; `40 human ops-lead` and `41 human dean-rivera` on notice `00fc3f48…`. CLI #1: exit 0, `GREEN: 1 anchored card(s); all 46 events covered and verified against your CA bundle(s) (head pinned and reached)` |
+| e2 · the same extra approval, sealed AFTER the real one | line 876: the same second INSERT appended after the real one | **RED: exit 1** at line 255, `AssertionError: {'318[42 chars]n', 'ops-lead'), 'a8caa457-…[28 chars]ad')} != {'318[42 chars]n', 'dean-rivera'), …}` | `18 dean-rivera`, `19 ops-lead`; `40 dean-rivera`, `41 ops-lead`. CLI GREEN, 46 events |
+| e3 · an approval whose notice id points at a notice not on this card | line 875: `"notice_id": notice_id,` → `"notice_id": "00000000-0000-4000-8000-0000000000aa",` | **RED: exit 1** at line 255, `AssertionError: {'00000000-0000-4000-8000-0000000000aa': ('[18 chars]ra')} != {'a75a6071-…': ('[84 chars]ra')}` | both approvals name the absent notice. CLI GREEN, 44 events |
+
+### Leg ③: the docstring read against the code
+
+- **What the docstring claims.** Line 21, the ③ row: *"BOTH approvals on the card — the notice's and the apology's — name that human, never the machine and never another seat, and the apology's approver is the correction's own actor (C1b)"*. The refusal column says ③ is the reader that refuses a forged approval the product sealed faithfully.
+- **What the code does** (lines 249–258). It builds `approvals = {e["payload"]["notice_id"]: (e["actor_type"], e["actor_ref"]) for e in this_card if e["literal"] == "notice.approved"}` and asserts it equals `{notice: ("human", loop.SEAT), confession: named}`. `named` is the correction's actor, itself asserted to be `("human", loop.SEAT)`.
+  - The correction's actor, the machine refusal, the other-seat refusal on the one approval of each notice, and the apology's binding to the correction's actor are all asserted. d1, d2, e2 and e3 prove it.
+- **What it misses.** A dict keeps ONE actor per notice id: the last sealed. A second approval on the same notice is visible only if it seals last. e1 and e2 are the same forgery in the two orders: e2 is caught and e1 is not. The docstring's "BOTH approvals … never another seat" and §9's "there can be no missing or extra approval" (maker's report, line 196) are both refuted by e1. Under e1 the verified bundle carries FOUR approvals on the card, two of them by a seat that never acted, and the module is green.
+
+### Green on `1119e872`
+
+Each was its own command, `SPINE_TEST_WORKER=4549 python3 -m unittest packages.spine.tests.<m> > re-green-<m>.txt 2>&1`, with the exit status read directly:
+- `test_journey_5_verifier_establishes` → exit=0, `Ran 1 test in 25.677s`, `OK`
+- `test_full_loop_rehearsal` → exit=0, `Ran 1 test in 24.518s`, `OK`
+- `test_living_loop` → exit=0, `Ran 20 tests in 47.738s`, `OK`
+- `test_walk_join` → exit=0, `Ran 1 test in 21.404s`, `OK`
+
+### The advisories taken, and the reasons for those not taken
+
+- **Taken.** I read these in the diff `f879b495..1119e872`; I did not re-drive the maker's s6/s7.
+  - A2: ① now loops the cookieless GET over `export` and `ledger`, and asserts a signed-in seat's GET of a fabricated card id gets 404 with the id not echoed.
+  - A3: the blob bullet is among the legs not walked.
+  - A5: the cure's commit body names all five legs not walked.
+- **Advisory A1 (not taken): accepted.** The expiry fence is ledger row `J-3.stale-approval` (`exchange/CAPABILITY_LEDGER.md:226`). That row names `packages.spine.notify.dispatch::current_epoch` and `test_living_loop.py::LivingLoop::test_an_EXPIRED_APOLOGY_NEVER_FLIES_and_the_sweeper_ENDS_it`, and it is not a J-5 leg.
+- **Advisory A4 (not taken): accepted.** The CLI's wording is an owed product unit, and this unit makes no product change.
+- **Advisory A6 (not taken): accepted.** Re-cutting onto current main is the hand's landing act.
+- **Advisory A7 (not taken): accepted, with its own hedge kept.** `db_util.start_db()` (`packages/spine/tests/db_util.py:52–60`) runs `docker rm -f -v` and then `docker run`, so the class's breaker row lives in a fresh database and another module's failures cannot reach it. A shared-process run is still not established, and the maker says so.
+- **Advisory A8 (not taken): accepted.** I can now name the source. `test_walk_join`'s `tearDownClass` (`packages/spine/tests/test_walk_join.py:167–169`) closes its connection and removes its TSA dir but never calls `db_util.stop_db()`, so its container outlives the run. I measured it again here: `spine-intake-test-pg-4549` was `Up 53 seconds` after my walk_join run. I removed my own container (`docker rm -f -v`, `rm-exit=0`, then 0 containers matching `pg-4549`). It is a base module's hygiene, not this unit's.
+
+## BLOCKING
+
+**B2. Leg ③'s approvals are a dict keyed by notice id, so an extra approval by a second seat sealed before the real one on the same notice passes.** The cured docstring's ③ row (module line 21) claims both approvals on the card name the human, "never the machine and never another seat". The maker's §9 claims "there can be no missing or extra approval". My plant e1 is one hunk at `notify/compose.py:871`: it stages a second `notice.approved` by `ops-lead` for the same notice, before the real one. The module stays green (exit 0, `Ran 1 test in 27.425s`, `OK`; `re-e1-extra-approval-by-second-human-BEFORE.run.txt`). The bundle the stranger's CLI verified GREEN carries four approvals on the card: `ops-lead` at seq 18 and 40, and `dean-rivera` at seq 19 and 41. The same forgery sealed after the real one (e2) is red at line 255. So the refusal depends on seal order, because `approvals = {notice_id: actor}` (lines 252–254) keeps only the last approval of each notice. **The cure is the orchestrator's to dispatch; I make none.** Compare the approvals as a list and not a dict. For example, compare `sorted((e["payload"]["notice_id"], e["actor_type"], e["actor_ref"]) for e in this_card if e["literal"] == "notice.approved")` against the two expected tuples, which forbids a duplicate on either notice. Read against the bundle captured under e1, that comparison would be red; this is inferred from the captured bytes, not run. The re-check brief named "an extra approval by a second human" as the plant, and it is on the leg the docstring claims.
+
+## Advisory
+
+- **A9. When B2 is cured, correct the maker's report §9 sentence "there can be no missing or extra approval" (line 196).**
+  - The maker's report is append-only, so the correction belongs in the next dated section, as §9 itself did for §2.
+
+## Could not verify
+
+- **The maker's s6 and s7 were not re-driven by me.** These are A2's two sabotages: the ledger route ungated, and the export's miss echoing the id. I read the assertions they target (module lines 199–213) and not their runs.
+- **e3 approximates "another card".** This campus holds one card, so I pointed the approval at a notice id that exists on no card. A real second card's notice was not driven.
+- **B2's suggested cure turning red under e1 is inferred from the captured bundle, not run.**
+- **CI's Python 3.12 and OpenSSL 3.0.x:** the hedge of the first pass stands unchanged.
+- **The maker's §9 cost figures:** tokens 32,999 and 375,294, about 16 tool calls, and wall time 07:44:24Z–07:54:26Z.
+
+## Cost (re-check)
+
+- **Tokens:** by my session counter, 14,773,435 left at the first tool result of this re-check and 14,742,874 left at the reading before this append, so **30,561 consumed**. This append and the hand-back are not counted.
+- **Tool uses:** about 24, counted by hand. That is not a machine count.
+- **Wall time:** 07:55:23Z (first command of the re-check) to 2026-09-25T08:04:13Z.
+- **Test compute:** the J-5 module 6 times (d1, d2, e1, e2 and e3 under capture, and 1 green); the three base modules once each.
+
+*Verdict on `1119e872`, the cure: B1's two plants are now red at leg ③, but the same leg lets a same-notice extra approval through (B2).*
+
 REFUSED
