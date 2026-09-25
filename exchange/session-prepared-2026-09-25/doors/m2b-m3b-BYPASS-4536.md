@@ -948,3 +948,113 @@ My B4 cure rested on that premise, and the maker's whitelist inherited it.
 - **Scratch:** under `<scratchpad>/4536/`: `rule25_lib.py`, `rule25_probe.py`, `rule25_single.py`, `ledger_r6.lib`, `ledger_r6_equiv.py`, `full7_X1.*`, the `gh7_*.html` renders, and the `r6_*` captures. The throwaway has been removed.
 
 YES
+
+## Re-check (b812c1cb: the colon delimiter, math, the ceiling restated) — 2026-09-25 13:16 IST (07:46 UTC)
+
+*Door 4536, under ruling 64, on the coordinator's word. I spawned no agents.*
+
+*Pins:*
+- *`git fetch -q origin`, then `git ls-remote`: the r2 branch is `b812c1cb952e9043fc734e0a5a7be52c019d9fdf`. `git diff --stat 925ee452 b812c1cb` gives only `test_capability_ledger.py` (+63 −10).*
+- *The checkpoint branch is `d1afdda0`. Its v3 step is `cmp`-identical.*
+- *`origin/main` is `8ca02dcf`, unchanged.*
+
+*Worktrees:*
+- *The throwaway was `<scratch>/4536/wt-r7` at `b812c1cb`. It was removed with `git worktree remove --force`, and `grep -c wt-r7` gives `0`.*
+- *Nothing touched `main` or the branch.*
+
+*Rendering: 20 read-only GitHub renders (`gh api -X POST /markdown`, gfm), all fictional snippets except one full-ledger text.*
+
+**The claim as the module now states it** (item 24): outside the one table and the counts block, no line holds a `|`, opens a fence, or is a dash run with a colon; outside the counts block, no `$$` or `\begin{`; nowhere a table tag.
+
+**Its CEILING:** "the counts see every row of the one table; what a reader could still be shown is content GitHub does not draw as a table — prose, a list item, an image, a `<div>`, `<pre>` or `<dl>`, a lone `<thead>`/`<tbody>`/`<caption>` (no cells) — and any shape a renderer draws as a grid that this whitelist does not name".
+
+**How I read the ceiling.** Its first clause admits only content GitHub does **not** draw as a table. I read its catch-all ("any shape a renderer draws as a grid …") as covering grids that are not GitHub tables, such as math. If it also covered GitHub's own `<table>` elements, the first clause would be empty and item 24's opening ("a table a reader sees outside the one table … refuse") could never be broken. On that reading:
+
+**Answer: YES. One bypass of the stated claim (B6).**
+- **The bypass.** A single-column table inside a blockquote. Its delimiter line is `> :---`, which is not "a dash run with a colon" because it begins with `>`. It passes the real module at `b812c1cb`, and GitHub draws it as a `<table>` whose `<th>` and `<td>` hold the RED claims.
+- It passes on `main`'s and `925`'s checkers too, so it is not a regression.
+- **Everything else is refused, or is content the ceiling names:**
+  - rules 1–23 are unchanged on 154 texts, with no verdict lost;
+  - the K-series is green-controlled with v3;
+  - the CRLF ledger passes with identical counts.
+
+**The control, green first**, in `wt-r7` with v3 applied:
+- the v3 step: exit 0, `module: OK`;
+- `test_capability_ledger`: `Ran 3` OK;
+- `test_archmap`: `Ran 13` OK;
+- `test_door_files`: `Ran 9` OK;
+- `test_suite_integrity`: `Ran 6` OK;
+- `test_statespec`: `Ran 33` OK;
+- `--check`: byte-equal;
+- `check_landing --base fc6859d8 --head b812c1cb`: **rc 0**, with 14 commits, 6 paths, and person-data ✓ over 1135 lines.
+
+**The shapes not yet tried** (`<scratch>/4536/rule26_probe.py`). For each: the module on the v3 ledger plus the suffix, then GitHub's render of the suffix after a small fictional table.
+
+| Shape | `main` | `925` | `b812` | GitHub | Sorting |
+|---|---|---|---|---|---|
+| Y1: a setext heading, the RED row underlined `===` | passes | passes | passes | an `<h1>`, no table | ceiling (prose/heading) |
+| **Y2: a single-column table in a blockquote**: `> G-LS-9 · … · RED` / `> :---` / `> G-LS-10 · … · RED` | passes | passes | **passes** | **`tables=2`, cells `G-LS-9 · loop · … · RED` and `G-LS-10 · journey · … · RED`** | **bypass (B6)** |
+| **Y2b: the same with `>:---`** (no space) | passes | passes | **passes** | **a table**, both cells | **bypass** |
+| **Y2c: nested, `> > :---`** | passes | passes | **passes** | **a table** | **bypass** |
+| **Y2d: a list inside a blockquote, `>   :---`** | passes | passes | **passes** | **a table** | **bypass** |
+| Y3: a bar-less multi-column table in a blockquote | passes | REFUSED (`\|`) | REFUSED (`\|`) | a table; refused | holds |
+| Y4: single-dollar `$\begin{array}…$` | passes | passes | **REFUSED** (`\begin{`) | — | holds |
+| Y4b: single-dollar `$\matrix{… \cr …}$` (no `\begin{`) | passes | passes | passes | `<math-renderer>`, a grid drawn client-side | ceiling (the catch-all: a renderer's grid the whitelist does not name) |
+| Y4c: GitHub's `` $`\pmatrix{…}`$ `` | passes | passes | passes | `<math-renderer>` | ceiling (the same) |
+| Y5: `<img src="data:image/svg+xml;…">` drawing text; Y5c: `![…](data:image/svg+xml;base64,…)` | passes | passes | passes | an `<img>` | ceiling (an image) |
+| Y5b: an inline `<svg>` | passes | passes | passes | stripped; nothing drawn | — |
+| Y6: `<details>`, a blank, then a `:---` single-column table | passes | passes | **REFUSED** | a table; refused | holds |
+| Y6b: `<details>` holding the same with no blank | passes | passes | REFUSED | raw HTML, no table | holds (fail-closed) |
+| Y7: a footnote whose indented body is a `:---` single-column table | passes | passes | **REFUSED** | a table; refused | holds |
+| Y7b: a footnote whose body is the RED row as prose | passes | passes | passes | prose, no table | ceiling (prose) |
+| Y8: `:--- <!-- -->` as the delimiter | passes | passes | passes | no table | — |
+| Y9: ` :---` as the delimiter | passes | passes | passes | no table | — |
+| Y10: a lazy `:---` at column 0 under a list item | passes | passes | REFUSED | no table | holds (fail-closed) |
+
+**Y2 on the full v3 ledger.**
+- **The real module at `b812c1cb`:** `python3 -m unittest -v …test_capability_ledger` gives **rc 0, `Ran 3 tests` / OK**. `__main__` gives `rows: 204`, `state RED: 62`, unchanged. v3 was restored afterwards, and the module was OK again.
+- **GitHub:** `tables=2`. The second table holds `<th align="left">G-LS-9 · loop · a fictional owed step · RED</th>` and `<td align="left">G-LS-10 · journey · another fictional owed step · RED</td>`.
+- **No honest line in the way of a cure.** The v3 ledger has one line beginning `>` (92, the design §0 quote), and it holds no dash run.
+
+**The rest of the mandate:**
+- **The equivalence sweep, rules 1–23** (`<scratch>/4536/ledger_r7_equiv.py`):
+  - I compared 154 texts: the 64 plants (K-, P- and C-series included) plus the R-, R12-, H-, W-, X- and Y-series.
+  - With only the rule-24 lines dropped (old and new), `925`'s and `b812`'s full refusal sets are **identical on all 154**.
+  - **Verdict losses (refused at `925`, passing at `b812`): `[]`.**
+- **The CRLF ledger at `b812c1cb`:** `Ran 3` OK. Its `__main__` counts are `cmp`-identical to the LF file's.
+
+**Every remaining finding, sorted:**
+- **A bypass of the stated claim:** **B6** (Y2, Y2b, Y2c, Y2d).
+- **Content the ceiling names, a door's reading:**
+  - Y1 (a heading) and Y7b (footnote prose);
+  - W1–W3, W10, W11 and F8c (a `<div>`, a list item, an image, `<pre>`, a `<dl>`, prose);
+  - W4/W5 (entity or look-alike bars) and W7/W8 (split tags, a lone `<thead>`/`<caption>`), which GitHub draws as no table;
+  - Y4b/Y4c (math grids without `\begin{`: the catch-all) and Y5/Y5c (images).
+- **Named in the module's ceilings (f), (g), (a) and (b), a door's reading:** A9 (N2–N4), now in (g); A10 (R1–R6), now in (f); A17 and A20 (F3, P5), in (a); A22 (K11/K11c), in (b).
+- **The map side:** ceilings of teeth that need a generator or test-module edit a door reads. These are A12, A13, A14 and A15/S6, and the `setattr`/`__dict__`/`match` route shapes.
+
+## BLOCKING
+
+**B6. A single-column table inside a blockquote is drawn by GitHub as a table outside the one table, and the module at `b812c1cb` passes it.** Item 24's rule refuses "a dash run with a colon" (`COLON_DELIMITER` = `^[ \t\x0b\x0c]*:?-+:?[ \t\x0b\x0c]*$`), but a delimiter line inside a blockquote begins with `>`, so the pattern never sees it, and a single-column table holds no `|` for the bar rule to catch. The plant on the full v3 ledger was `> G-LS-9 · loop · a fictional owed step · RED`, `> :---`, `> G-LS-10 · journey · another fictional owed step · RED`. The real module gives `Ran 3 tests` / OK with counts rows 204 and RED 62, and GitHub renders a second `<table>` whose header and body cells hold both RED claims. The `>:---`, `> > :---` and `> - …` / `>   :---` forms do the same. It passes on `main` and `925` too, so this is not a regression. But it is a table GitHub draws, and the ceiling's first clause admits only "content GitHub does not draw as a table", so it is a bypass of the stated claim. It is BEHAVIOUR: RED claims a reader sees in a table the completion count omits, with the oracle green. The cure is one line and red first, with Y2–Y2d as its witnesses: test the dash-run rule (and, for safety, the `|` and fence rules) on the line with its blockquote markers removed, `re.sub(r"^(?:[ \t]{0,3}>[ \t]?)+", "", line)`. On the v3 ledger that catches no honest line: line 92, the only `>` line, holds no dash run. The same edit should state that the ceiling's catch-all covers grids GitHub does not draw as tables (math), never a GitHub `<table>`.
+
+## Advisory
+
+- **A31. The ceiling's catch-all should be pinned down.** "Any shape a renderer draws as a grid that this whitelist does not name" can be read to swallow any GitHub table the whitelist misses, B6 included. I read it as covering non-table grids (Y4b, Y4c), which is the only reading that leaves item 24's first clause meaningful. The module's text should say which is meant, so the next door does not have to choose.
+
+## Could not verify
+
+- **The client-side render of Y4b and Y4c.** The API returns `<math-renderer>` with the TeX source; I did not run GitHub's JavaScript.
+- **Whether GitHub keeps a `data:` image source** (Y5, Y5c) or rewrites it. Either way it is an image, which the ceiling names.
+- **GitHub's repository file view against the `/markdown` API.** The same engine; no pushed file was viewed.
+- **The landing base `8ca02dcf`.** Not applied by me.
+- **Not run, as before:** the full shards, the DB rows, `test_fictional_register` whole, and Linux, Python 3.12 and 3.9.
+
+## Cost (eighth check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.03M more, from this session's counter (about 14.40M → about 14.38M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Network:** 20 read-only GitHub markdown renders.
+- **Scratch:** under `<scratchpad>/4536/`: `rule26_lib.py`, `rule26_probe.py`, `ledger_r7.lib`, `ledger_r7_equiv.py`, `full8_Y2.*`, the `gh8_*.html` renders, and the `r7_*` captures. The throwaway has been removed.
+
+YES
