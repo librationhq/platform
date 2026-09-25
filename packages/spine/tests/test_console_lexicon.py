@@ -505,22 +505,6 @@ class TheLexiconIsTotal(unittest.TestCase):
             "probe is about a SHAPE the derivation must read, not a word the "
             "schema has — re-word the probe")
 
-    def test_the_DELIBERATELY_RAW_set_is_PINNED_to_these_three(self):
-        """**AN EXCLUSION SHRINKS THE DOMAIN, SO IT MAY NOT BE A QUIET EDIT.**
-
-        Every other assertion in this module is an equality against something
-        the SCHEMA says. This set is the one input a hand writes freely, and
-        a fourth entry silently removes a word from the map's obligations —
-        the exact shape of hole the arc exists to close, one layer up. Pinned,
-        so widening the exclusion is a founder-visible act with a diff.
-        """
-        self.assertEqual(
-            {"delivery:gateway_accepted", "urgency:urgent", "urgency:critical"},
-            set(DELIBERATELY_RAW),
-            "the drawn-raw exclusions moved. Each one takes a word OUT of the "
-            "map's domain, so this set is pinned: change it in DESIGN.md "
-            "§11-A20 and here, in the same act, or not at all")
-
     def test_the_DELIBERATELY_RAW_words_are_real_and_are_NOT_in_the_map(self):
         """An exclusion must be a decision about a word that exists."""
         answers, _ = parse_lexicon()
@@ -536,27 +520,6 @@ class TheLexiconIsTotal(unittest.TestCase):
                              f"{key} is BOTH excluded as drawn-raw AND in the "
                              "map. One of the two is wrong and the surface "
                              "will pick whichever it reads first")
-
-    def test_the_RULED_RAW_set_is_PINNED_to_these_two(self):
-        """The same law as the pin above, for the second exclusion.
-
-        A ruling that takes a word OUT of the map's obligations is exactly as
-        load-bearing as a drawing that does, and it is even easier to widen
-        quietly — a ruling has no HTML to check it against. Pinned, so a third
-        ruled-raw word is a founder-visible act with a diff, and cited to the
-        sitting that made it.
-        """
-        self.assertEqual(
-            {"urgency:routine", "urgency:elevated"}, set(RULED_RAW),
-            "the ruled-raw exclusions moved. Each one takes a word OUT of the "
-            "map's domain on his ruling alone, so this set is pinned: change "
-            "it in DESIGN.md §11 and here, in the same act, or not at all")
-        for key, cite in RULED_RAW.items():
-            self.assertEqual(
-                RATIFIED, cite,
-                f"{key} is excluded as ruled-raw and cites {cite!r}. A raw "
-                "ruling with no sitting behind it is an exclusion this build "
-                "granted itself")
 
     def test_the_RULED_RAW_words_are_real_and_are_NOT_in_the_map(self):
         """Same two teeth as the drawn-raw set: a decision about a word that

@@ -61,6 +61,10 @@ act must be true of — §5.4's own words and the founder's ratified map
  10. (the re-door's A) a blank or invisible `actor_ref` is refused AT THE
      STORE — the route cannot produce one, but the store is public.
 
+**2026-09-25, ruling 99's deletion batch:** property 7's witness was deleted
+with "nothing caught" named (ruling 110) — no sabotage of its covered code
+reddened it; this file no longer holds a witness of property 7.
+
 The campus is the 0001 seed (`db_util.TENANT`) because witness 3 walks the
 REAL road — ratify → route → assign → acknowledge → draft → poll — and the
 route resolves on the seeded graph exactly as `test_workorder.py` does.
@@ -593,31 +597,6 @@ class Attestation(unittest.TestCase):
                       "found ('active', 'in_progress')", text)
 
     # ── 7 · AN IN-FLIGHT NOTICE DOES NOT BLOCK THIS EDGE ─────────────────
-    def test_an_IN_FLIGHT_notice_does_NOT_block_the_resolve_edge(self):
-        """§5.9: the notice hold is `closed_unverified`'s and the base
-        move's. The triad is BUILT (approval + expiry) so the notice row is
-        one the store can hold, exactly as `test_console_holds.py` builds
-        it."""
-        card = self._card()
-        self._q("INSERT INTO spine.audiences (tenant_id, card_id, "
-                "audience_idx) VALUES (%s,%s,0)", T, card)
-        approval = self._q(
-            "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
-            "reason, rendering_hash, artifact) VALUES (%s,%s,%s,'the wing "
-            "is dark','\\x00'::bytea,'{}'::jsonb) RETURNING approval_id",
-            T, card, HANDLE)[0][0]
-        self._q("INSERT INTO spine.notices (tenant_id, card_id, audience_idx, "
-                "state, owner_ref, approval_id, expiry) VALUES (%s,%s,0,"
-                "'notice_active','facilities-day',%s,now() + interval "
-                "'2 days')", T, card, approval)
-        _attest(conn=self.conn, tenant_id=T, card_id=card, actor_ref=HANDLE,
-                reason_code=A_CODE, evidence=EVIDENCE)
-        self.assertEqual(self._tracks(card)[:2],
-                         ("active", "verified_resolved"),
-                         "a live notice held the RESOLVE edge — that hold "
-                         "belongs to closed_unverified and to the base "
-                         "move, never to the work's own verification")
-
     # ── 8 · F-010 (A) · ROUTING SEALS THE LEAF ───────────────────────────
     def test_a_MACHINE_ROUTED_card_attests_on_the_leaf_it_was_ROUTED_ON(
             self):

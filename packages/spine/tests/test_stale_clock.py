@@ -10,6 +10,10 @@ once fired. A gas-leak card drafted at 2:14 AM with the approver asleep
 sat in `draft` forever, and no one was told that no one was told.
 
 AN ISOLATED CAMPUS (the house law): this file sweeps, folds and beats.
+
+**2026-09-25, ruling 99's deletion batch:** its two beat-level tests folded
+into `test_living_loop`'s `test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS`;
+this file no longer calls the beat.
 """
 import json
 import os
@@ -25,7 +29,6 @@ import psycopg  # noqa: E402
 from packages.spine.escalation import (  # noqa: E402
     resolve_stale_task, sweep_stale)
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.worker import beat  # noqa: E402
 
 # …ec — minted HERE, claimed nowhere else (a door caught the first
 # cut squatting …e2, test_console_notices' own campus).
@@ -496,21 +499,6 @@ class StaleClock(unittest.TestCase):
                          "an ASSIGNED card was clocked by the routed arm")
         self.assertEqual(self._tasks(acked), [])
 
-    def test_the_routed_clock_is_IDEMPOTENT_across_beats(self):
-        card = self._card(base="active")
-        self._sealed_route(card, ack_deadline=datetime.now(timezone.utc)
-                           - timedelta(minutes=1))
-        first = self._sweep()
-        second = self._sweep()
-        self.assertEqual(first["routed_tasks"], 1)
-        self.assertEqual(second["routed_tasks"], 0,
-                         "the second sweep re-opened an open clock")
-        self.assertEqual([k for k, _open in self._tasks(card)],
-                         ["card_waiting_owner_assigned"],
-                         "a second sweep duplicated the task")
-        self.assertEqual(len(self._routed_payloads(card)), 1,
-                         "the second sweep re-sealed an open clock")
-
     # ── THE WALL: stale_pending BLOCKS terminals, at the STORE ────────
     def test_an_OPEN_escalation_BLOCKS_closing_the_card_as_a_409(self):
         """**0115's `stale_blocks_terminals`, FIRED FOR THE FIRST TIME
@@ -607,22 +595,6 @@ class StaleClock(unittest.TestCase):
         self.assertIn("card_waiting_received", kinds)
         ages = [t["age_minutes"] for t in r.json()["tasks"]]
         self.assertTrue(all(a >= 0 for a in ages))
-
-    # ── THE ORGAN ─────────────────────────────────────────────────────
-    def test_the_beat_carries_the_clock(self):
-        """Organ 7 runs on every beat with no seam — 0115 seeds its two
-        policy rows, so the clock is configured from migration zero."""
-        out = beat(self.conn, tenant_id=TENANT)
-        self.assertIn("stale", out)
-        self.assertNotIn("stale", out["errors"],
-                         f"the clock organ raised: {out['errors']}")
-        self.assertIn("notice_tasks", out["stale"])
-        self.assertIn("routed_tasks", out["stale"])
-        # organ 9 (2026-09-24) rides the same bare beat: no seam, our
-        # own store is the port, and it must not raise on this campus.
-        self.assertIn("workorder", out)
-        self.assertNotIn("workorder", out["errors"],
-                         f"the work-order organ raised: {out['errors']}")
 
 
 if __name__ == "__main__":

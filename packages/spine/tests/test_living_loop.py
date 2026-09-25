@@ -753,6 +753,11 @@ class LivingLoop(unittest.TestCase):
         # a fixed past.)
         self.assertEqual(b1["stale"]["routed_tasks"], 1, b1["stale"])
         self.assertEqual(self._routed_tasks(card), [True])
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_stale_clock.StaleClock.test_the_beat_carries_the_clock`: the
+        # beat's clock report carries `notice_tasks` beside `routed_tasks`
+        # (`errors` is empty above, so neither it nor organ 9 raised).
+        self.assertIn("notice_tasks", b1["stale"], b1["stale"])
         notice, state = self._notice_of(card)
         self.assertEqual(state, "draft",
                          "THE MACHINE APPROVED ITS OWN DRAFT — the one "
@@ -770,6 +775,12 @@ class LivingLoop(unittest.TestCase):
             f"not the lease, keeps a healthy beat off it: {again['workorder']}")
         self.assertEqual(again["stale"]["routed_tasks"], 0,
                          "the second beat re-opened the routed clock")
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_stale_clock.StaleClock.test_the_routed_clock_is_IDEMPOTENT_across_beats`:
+        # after the second sweep the card still has ONE routed task (here),
+        # and ONE `report.stale_escalated` is sealed (the unpacking below).
+        self.assertEqual(self._routed_tasks(card), [True],
+                         "a second sweep duplicated the routed task")
         # Beat 1 staged the arm's seal AFTER its own fold (organ 7 runs
         # after the chain organ); beat 2 folded it, so it is read from the
         # sealed chain, like every payload this file reads.
@@ -841,6 +852,15 @@ class LivingLoop(unittest.TestCase):
         self.assertEqual(listed[0]["member_ref"], WREN)
         self.assertEqual(listed[0]["reason"], "channel_failed",
                          "a dead channel is not a clock that ran out (R6)")
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_console_escalations.Escalations.test_a_SUPPRESSED_obligation_APPEARS_with_its_REASON`:
+        # the member who said STOP is still OWED, and the seat reads why — a
+        # dead endpoint, not a dead clock (DON'T 5: the reason is never bare).
+        self.assertEqual(
+            {e["member_ref"]: e["reason"] for e in listed}.get(NADIA),
+            "endpoint_suppressed",
+            "the obligation to the member who said STOP did not reach the "
+            "seat with its reason")
         # AND THE BEAT FOLDED ITS OWN WORK INTO THE CHAIN.
         self.assertGreater(b2["chain"]["sealed"], 0)
         self.assertEqual(b2["chain"]["quarantined"], 0)

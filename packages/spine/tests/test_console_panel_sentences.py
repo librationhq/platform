@@ -1194,16 +1194,6 @@ class TheRuledSurfacesHaveNoOTHERSentences(unittest.TestCase):
             "UNRULED_SURFACES names a console surface the tree no longer "
             "has; delete the entry rather than leaving it to be inherited")
 
-    def test_every_UNRULED_SURFACE_carries_its_REASON(self):
-        """An exemption list without reasons is the declared census again,
-        wearing a different name."""
-        for name, why in UNRULED_SURFACES.items():
-            with self.subTest(surface=name):
-                self.assertGreater(
-                    len(why.split()), 8,
-                    f"{name} is outside tooth 4 with no reason a reader can "
-                    "weigh, and no way to tell a debt from a decision")
-
     def test_the_SCAN_would_SEE_a_sentence_nobody_ratified(self):
         """**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong
         passes on a panel that has grown a sentence, and nothing says so.

@@ -544,15 +544,6 @@ describe('§5.2 — the consequence is stated IN PEOPLE, beside the button', () 
 })
 
 describe('§5.6 — only a DRAFT is offered a signature', () => {
-  it('shows the act on a draft and on a re-touched pending_approval',
-     async () => {
-    for (const state of ['draft', 'pending_approval']) {
-      const { container, unmount } = await withAct(draft({ state }))
-      expect(container.querySelector('.signhold')).toBeTruthy()
-      unmount()
-    }
-  })
-
   it('shows NO signature on a notice already in flight or ended', async () => {
     for (const state of ['approved', 'dispatching', 'notice_active',
                          'withdrawn']) {

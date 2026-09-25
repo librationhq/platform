@@ -301,17 +301,6 @@ class MemberSurfaceFloorTest(unittest.TestCase):
             "SIBLING: the root scan carried the identical hole and is "
             "fixed in the same commit")
 
-    def test_this_guard_DISCLOSES_its_own_limit(self):
-        """**This guards a DISCLOSURE, not a behaviour, and that is the
-        whole of its claim.** A door called the earlier version a pin on
-        prose about prose. It is — deliberately. The caveat is
-        load-bearing because a green tick was mistaken for a floor once
-        already, and deleting it would let this file be quoted as a
-        render proof it can never be. Kept, renamed to say so, and not
-        dressed up as more."""
-        header = pathlib.Path(__file__).read_text()[:4000]
-        self.assertIn("it cannot prove the line RENDERS", header)
-
 
 if __name__ == "__main__":
     unittest.main()

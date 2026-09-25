@@ -45,6 +45,7 @@ import pathlib
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -68,6 +69,9 @@ SEAT = "dean-rivera"
 #: A fictional line in the fictional register — what an operator would really
 #: type, and short enough to clear AC-7's ≤ 20 words.
 LINE = "Use the Hargrove Hall entrance until this is cleared."
+#: A body nothing can ever agree with — what a re-rendering read returns
+#: while the renderer is patched (the fold into the SIGNED witness below).
+POISON = "☠ THE CONSOLE READ RE-RENDERED THIS NOTICE ☠"
 
 
 def _asm(*parts: str) -> str:
@@ -364,10 +368,42 @@ class InstructionRoute(unittest.TestCase):
         self.assertEqual(LINE, self._stored(notice),
                          "the signed line moved under the signature")
         # AND THE WORDS THE READ SHOWS ARE STILL THE SIGNED ONES.
-        words = read_notices(self.conn, tenant_id=T1,
-                             card_id=card).notices[0].words
+        # FOLDED (ruling 99's deletion batch) from
+        # `test_console_notices.ConsoleNoticesTest.test_a_SIGNED_notice_reads_the_ARTIFACT_BYTES_not_a_rendering`
+        # and
+        # `test_console_notices.ConsoleNoticesTest.test_the_read_NEVER_RE_RENDERS_a_notice_that_was_SIGNED`:
+        # the words are the signed artifact's own bytes, never a rendering.
+        # The renderer is POISONED, so a read that re-renders comes back
+        # poisoned; the control is an unsigned notice, which MUST come back
+        # from the renderer, or the patch never reached the read.
+        control_card, _ = self._drafted()
+        with mock.patch("packages.spine.console.notice_read.render_body",
+                        return_value=POISON) as renderer:
+            words = read_notices(self.conn, tenant_id=T1,
+                                 card_id=card).notices[0].words
+            renders_for_the_signed = renderer.call_count
+            unsigned = read_notices(self.conn, tenant_id=T1,
+                                    card_id=control_card).notices[0].words
         self.assertEqual(words.source, "signed_artifact")
         self.assertIn(LINE, words.body)
+        self.assertIsNone(words.refusal)
+        self.assertEqual(0, renders_for_the_signed,
+                         "the read re-rendered a notice whose words were "
+                         "already signed — the artifact is the only lawful "
+                         "source there (D-086 (2))")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT a.artifact->>'rendered_body' FROM "
+                        "spine.approvals a JOIN spine.notices n "
+                        "ON n.approval_id = a.approval_id "
+                        "WHERE n.tenant_id = %s AND a.tenant_id = %s "
+                        "AND n.notice_id = %s", (T1, T1, notice))
+            self.assertEqual(words.body, cur.fetchone()[0],
+                             "the read's body is not the sealed artifact's "
+                             "— the well would show one thing and the wire "
+                             "carry another")
+        self.assertEqual(POISON, unsigned.body,
+                         "the patch never reached the read, so the leg "
+                         "above proved nothing")
 
 
 if __name__ == "__main__":
