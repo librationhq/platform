@@ -16,9 +16,9 @@ process (TESTING_DOCTRINE.md §2's model).
 
 | leg | property | refusal |
 |---|---|---|
-| ① privacy (J-all.privacy) | the export is the operator's to fetch | a cookieless GET is the guard's flat 401, naming neither the card nor the harmed resident |
+| ① privacy (J-all.privacy) | the export and the ledger are the operator's to read | a cookieless GET of either is the guard's flat 401, naming neither the card nor the harmed resident; a seat asking for a card id not on this campus gets the export's flat 404, the id not echoed |
 | ② the verdict (J-5) | the route's bytes, as a file, are GREEN in the CLI's own process, CA and head pinned (the living loop's `_skeptic`) | ④ |
-| ③ what happened (J-5, U11i) | this card's story in order; the return is the chain's last word, the machine's, naming the one correction and a checkpoint the bundle carries; the humans' acts under their names | ④ |
+| ③ what happened (J-5, U11i) | this card's story in order; the return is the chain's last word, the machine's, naming the one correction and a checkpoint the bundle carries; the correction and the reopen are the named human's; BOTH approvals on the card — the notice's and the apology's — name that human, never the machine and never another seat, and the apology's approver is the correction's own actor (C1b) | a forged approval the product sealed faithfully is GREEN in the CLI, so ③ is the reader that refuses it |
 | ④a a flipped byte | — | one byte of the correction id the return names: RED [canonical] at the return's seq |
 | ④b a rewritten tail event | — | the return rewritten to name no correction, re-hashed, its leaf rewritten: RED [truncation] with the head pinned, RED [merkle] without it |
 | ④c a planted imprint | — | on the composed (ESS) path Sectigo's tokens take, a genuine token over ANOTHER digest with this card's digest planted in its reply's unsigned status: RED [timestamp], naming the checkpoint; the honest bundle passes by that same path first |
@@ -48,7 +48,10 @@ stubbed:**
     docstring names it a future door, not this one;
   * **the export's reach** (J-all.privacy; G-A16-c): the bundle for one card
     is the tenant's whole chain, every payload's person refs in it. This
-    campus holds one card, so ① is the only privacy leg walked.
+    campus holds one card, so ① is the only privacy leg walked;
+  * **a substituted content blob behind an intact chain** (AC-12): the
+    export carries no content and neither verifier reads a commitment.
+    Nothing the stranger holds could refuse it.
 
 **WHAT THIS CANNOT DO.** The stranger reads THAT the card returned and FROM
 WHICH correction. Whether the return was lawful — every harmed person
@@ -62,7 +65,13 @@ OpenSSL 3.0.x.
 to the tree, the module run, the file restored:**
 
   * the export route without `Depends(require_operator)` → ① RED (200);
+  * the ledger route without it → ① RED (200);
+  * the export's flat miss echoing the card id → ① RED;
   * the terminal organ's return naming `from_correction: []` → ③ RED;
+  * every approval sealed as the machine (`compose.py`'s `_actor` as
+    `system_job`) → ③ RED, the CLI still GREEN (door 4549's d1);
+  * the apology's approver bound to another seat (`confession.py`'s
+    `approver_ref="ops-lead"`) → ③ RED, the CLI still GREEN (its d2);
   * the CLI's CANONICAL layer skipped → ④a RED (the flipped byte is GREEN);
   * the CLI's HEAD check skipped → ④b RED (`[merkle]`, not `[truncation]`);
   * the CLI's composed-path imprint EQUALITY skipped → ④c RED (GREEN over
@@ -188,12 +197,20 @@ class VerifierEstablishes(unittest.TestCase):
         # so it is the operator's to fetch and hand over; the refusal names
         # nobody and nothing it guards.
         self.client.cookies.clear()
-        asked = self.client.get(f"/api/console/cards/{card}/export")
-        self.assertEqual(asked.status_code, 401, asked.text[:400])
-        self.assertIn("no witnessed session", asked.json()["detail"])
-        for guarded in (card, loop.OKAFOR, "member_ref"):
-            self.assertNotIn(guarded, asked.text,
-                             "the refusal names what it exists to guard")
+        for route in ("export", "ledger"):
+            asked = self.client.get(f"/api/console/cards/{card}/{route}")
+            self.assertEqual(asked.status_code, 401,
+                             f"{route}: {asked.text[:400]}")
+            self.assertIn("no witnessed session", asked.json()["detail"])
+            for guarded in (card, loop.OKAFOR, "member_ref"):
+                self.assertNotIn(guarded, asked.text,
+                                 f"the {route} refusal names what it guards")
+        self._sign_in()
+        absent = "00000000-0000-4000-8000-00000000d0e5"
+        missing = self.client.get(f"/api/console/cards/{absent}/export")
+        self.assertEqual(missing.status_code, 404, missing.text[:400])
+        self.assertNotIn(absent, missing.text,
+                         "the miss echoes the id: an enumeration oracle")
 
         # ── ② THE OPERATOR FETCHES; THE STRANGER VERIFIES — the route's
         # bytes, a file, the published CLI in its own process, the CA and
@@ -229,6 +246,17 @@ class VerifierEstablishes(unittest.TestCase):
                     ("card.reopened", "human", loop.SEAT),
                     ("card.reterminalized", "system_job", "worker.terminal")):
             self.assertIn(act, acts)
+        [named] = [(e["actor_type"], e["actor_ref"]) for e in this_card
+                   if e["event_id"] == correction]
+        self.assertEqual(named, ("human", loop.SEAT))
+        approvals = {e["payload"]["notice_id"]:
+                     (e["actor_type"], e["actor_ref"])
+                     for e in this_card if e["literal"] == "notice.approved"}
+        self.assertEqual(
+            approvals, {notice: ("human", loop.SEAT), confession: named},
+            "an approval on this card names someone other than the human "
+            "who made it — the machine, or another seat than the one that "
+            "named the harm")
         self._sign_in()
         bundle = self.client.get(f"/api/console/cards/{card}/export").json()
         self.assertEqual(sorted(bundle["events"], key=lambda e: e["seq"]),
