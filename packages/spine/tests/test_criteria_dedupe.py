@@ -43,6 +43,19 @@ def _r(member, entity="space-a", *, high_need=False, under_doubt=False,
 
 
 class Dedupe(unittest.TestCase):
+    def test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT(self):
+        """The duplicate a door pinned: the same member reached by a
+        membership AND by their own declaration was TWO recipients, and
+        §5.5's bands are counted against exactly this data."""
+        people = dedupe_recipients((
+            _r("member-1", "space-a"),
+            _r("member-1", "asset-elevator", source="member.declaration",
+               relation="I depend on this elevator"),
+            _r("member-2", "space-a")))
+        self.assertEqual([p.member_ref for p in people],
+                         ["member-1", "member-2"])
+        self.assertEqual(len(people[0].reasons), 2)
+
     def test_EVERY_REASON_SURVIVES_THE_MERGE_NOT_THE_FIRST_ONE_FOUND(self):
         """§5.5: each recipient carries an inclusion-reason trace. A
         merge that dropped the second answers *"why was I notified?"*
