@@ -174,6 +174,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine.console.queue import read_queue  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.confession import (  # noqa: E402
     authorize_confession_send, confession_reach)
@@ -194,6 +195,7 @@ from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.health_store import DbProviderHealth  # noqa: E402
+from packages.spine.understand.pipeline import NO_INPUT_KIND  # noqa: E402
 from packages.spine.walk import understand_and_route  # noqa: E402
 
 T1 = db_util.TENANT
@@ -602,6 +604,56 @@ class FullLoopRehearsal(unittest.TestCase):
         self.assertTrue(self._staged(card, "route.resolved"),
                         "the route sealed no reasoning — an unexplainable "
                         "assignment (§5.2 asks for replayable)")
+        # **FOLDED HERE — ruling 99's deletion batch (maker 4555).** Each
+        # assertion below was made by ONE unit test and by no end-to-end
+        # test; that test is deleted and named in full beside the line that
+        # now carries its assertion. All are facts about this one pass.
+        with self.conn.cursor() as cur:
+            # packages/spine/tests/test_pipeline.py::PipelineTest::test_all_eight_steps_run_and_are_sealed
+            # packages/spine/tests/test_pipeline.py::PipelineTest::test_a_NON_STREAMING_client_that_answers_in_time_is_HONOURED
+            # (the stub above never calls `on_progress`): every step of the
+            # DAG leaves its own envelope.
+            cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            self.assertEqual(cur.fetchone()[0], 8,
+                             "every step must leave its own envelope (§5.1)")
+            # packages/spine/tests/test_pipeline.py::PipelineTest::test_U5_IS_NEVER_ASKED_and_the_ROW_SAYS_SO
+            # — founder ruling C5-5: U5 costs nothing and its row says why.
+            cur.execute(
+                "SELECT tokens_in, tokens_out, latency_ms, "
+                "output->>'cause', output->>'failure_kind' "
+                "FROM spine.ai_runs WHERE tenant_id = %s AND card_id = %s "
+                "AND step = 'u5'", (T1, card))
+            self.assertEqual(
+                cur.fetchone(),
+                (None, None, None, "not_dispatched", NO_INPUT_KIND),
+                "U5 was paid for, or its row lost the honest structural-"
+                "skip seal ('no candidate list was available')")
+            # packages/spine/tests/test_walk_front.py::FrontSeam::test_the_ROUTING_SEAL_names_the_REAL_AI_RUN_that_chose_the_LEAF
+            # — ruling 22 of 2026-09-02: the seal names THIS card's U2 run.
+            cur.execute(
+                "SELECT a.step FROM spine.event_staging s "
+                "JOIN spine.ai_runs a ON a.tenant_id = s.tenant_id "
+                "AND a.card_id = s.card_id "
+                "AND a.run_id::text = s.payload->>'issue_class_run' "
+                "WHERE s.tenant_id = %s AND s.card_id = %s "
+                "AND s.literal = 'route.resolved'", (T1, card))
+            self.assertEqual(
+                cur.fetchall(), [("u2",)],
+                "the routing seal names no run, or not this card's U2 run "
+                "— a backfill has nothing to prove itself against")
+        # packages/spine/tests/test_pipeline.py::PipelineTest::test_a_SKIPPED_U5_neither_DEGRADES_the_pass_nor_PULLS_A_HUMAN
+        self.assertEqual(
+            [p["steps_degraded"] for p in
+             self._staged(card, "understand.pipeline_completed")], [[]],
+            "the structurally skipped U5 was sealed as a degraded step")
+        # packages/spine/tests/test_pipeline.py::DegradedLandingTest::test_a_CLEANLY_understood_card_reads_UNDERSTOOD_end_to_end
+        self.assertEqual(
+            [r.assist_state for r in
+             read_queue(self.conn, tenant_id=T1).rows if r.card_id == card],
+            ["understood"],
+            "the model read this card, resolved it and asked for no human "
+            "— and the operator's queue says otherwise")
 
         # ── ③ ASSESS + DRAFT — the back seam (no HTTP route exists). The
         # covenant is the one the whole product turns on: THE MACHINE NEVER

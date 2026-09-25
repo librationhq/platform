@@ -13,6 +13,11 @@ un-routable, U3 ambiguous, or any abstention) is the pipeline's to park
 for a NAMED HUMAN (`operator_ratify`); 1b leaves it there — the machine
 never auto-routes a card it was not confident about, and that human
 surface does not exist yet.
+
+(2026-09-25, ruling 99's deletion batch: the confident walk and the
+routing-seal witness left this module — `test_full_loop_rehearsal` step ②
+walks the same seam on a confident card and now carries the seal's U2-run
+check. This module keeps the fork, the phantom and the outage.)
 """
 import os
 import sys
@@ -25,7 +30,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.walk import understand_and_route  # noqa: E402
-from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.health_store import (  # noqa: E402
     DbProviderHealth, health_provider)
@@ -137,39 +141,6 @@ class FrontSeam(unittest.TestCase):
             taxonomy_release=TAXONOMY, calendar_window="business_hours",
             now=NOW, health=self._health())
 
-    # ── the seam: a confident report card, understood and routed ──
-    def test_a_CONFIDENT_report_card_walks_UNDERSTAND_to_ROUTED(self):
-        card = self._received_card()
-        out = self._run(card)
-
-        self.assertEqual(out["route"], "continue")
-        self.assertIsInstance(
-            out["outcome"], Assignment,
-            "a confident, resolvable card must route to an owner")
-        self.assertEqual(out["outcome"].owner_ref, "seat-vertical-transport")
-        # the inputs 1a will assess rode through from the sealed claims
-        self.assertEqual(out["entities"], ["asset-elev-aspen-3"])
-        self.assertEqual(out["issue_class"], "access.vertical_transport")
-
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",
-                        (card,))
-            self.assertEqual(cur.fetchone()[0], "active",
-                             "routing_success moves triaged → active")
-            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
-                        "card_id = %s AND literal = 'route.resolved'", (card,))
-            self.assertEqual(cur.fetchone()[0], 1, "route.resolved not sealed")
-            # 1b's move RIDES the pipeline's one `pipeline_completed` seal —
-            # it must not re-seal (a second one for one card the console
-            # would read).
-            cur.execute(
-                "SELECT count(*) FROM spine.event_staging WHERE card_id = %s "
-                "AND literal = 'understand.pipeline_completed'", (card,))
-            self.assertEqual(
-                cur.fetchone()[0], 1,
-                "understand.pipeline_completed is sealed more than once — "
-                "the move re-sealed instead of riding the pipeline's event")
-
     # ── the fork: an un-confident card is the human's, not auto-routed ──
     def test_a_TRIAGE_REVIEW_card_is_LEFT_for_a_human(self):
         card = self._received_card()
@@ -248,59 +219,6 @@ class FrontSeam(unittest.TestCase):
             r.json()["elevate_safety_line"],
             "the breaker is open and the surface was NOT told to elevate "
             "the 911 line — the interstitial the tripwire owed never fires")
-
-    # ── F-010 (A) · THE SEALED RUN IS A REAL ROW, AND IT IS U2's ─────────
-    def test_the_ROUTING_SEAL_names_the_REAL_AI_RUN_that_chose_the_LEAF(
-            self):
-        """**THE WHOLE POINT OF THE RUN REFERENCE, AND THE ONLY PLACE IT
-        CAN BE PROVED.** The founder's ruling 22 of 2026-09-02 asks the
-        routing seal to carry the run's reference *"so a backfill is
-        provable"* — and a reference that names no row proves nothing. A
-        witness that only checks the key came back with the string it was
-        handed would pass on a fabricated token; this one resolves the
-        sealed id against `spine.ai_runs`, the immutable table, and
-        insists the row it finds is the U2 step of THIS card.
-
-        U2 is the step the leaf comes from: `understand_and_route` hands
-        `route_card` `u2.leaf`. A seal naming U3's run, or the newest run
-        of any step, would be a provenance pointer aimed at the wrong
-        evidence — which is worse than none, because it reads as proof.
-        This is also the witness that the reference is not recovered by a
-        later SELECT: `run_pipeline` returns the ids it already holds."""
-        card = self._received_card()
-        out = self._run(card)
-        self.assertEqual(out["route"], "continue")
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT payload->>'issue_class', payload->>'issue_class_run' "
-                "FROM spine.event_staging WHERE card_id = %s "
-                "AND literal = 'route.resolved'", (card,))
-            leaf, run = cur.fetchone()
-            self.assertEqual(leaf, "access.vertical_transport",
-                             "the seal does not carry the leaf the walk "
-                             "routed on")
-            self.assertIsNotNone(run, "the routing seal named no run — a "
-                                      "backfill has nothing to prove "
-                                      "itself against")
-            cur.execute("SELECT step FROM spine.ai_runs WHERE card_id = %s "
-                        "AND run_id = %s", (card, run))
-            row = cur.fetchone()
-            self.assertIsNotNone(
-                row, "the sealed run id resolves to NO row in ai_runs: the "
-                     "reference is a token, not a provenance pointer")
-            self.assertEqual(
-                row[0], "u2",
-                "the seal names a run of the wrong step — the leaf is "
-                "U2's, and a pointer aimed at other evidence reads as "
-                "proof while proving nothing")
-            # AND IT IS THIS CARD'S OWN PASS, not a neighbour's: the
-            # ai_runs read above is already scoped to `card`, so a run id
-            # belonging to another card would have failed the row check.
-            cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
-                        "card_id = %s AND step = 'u2'", (card,))
-            self.assertEqual(cur.fetchone()[0], 1,
-                             "this pass sealed more than one u2 run; the "
-                             "witness above would no longer pin WHICH")
 
 
 if __name__ == "__main__":

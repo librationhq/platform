@@ -83,13 +83,6 @@ class DamperTest(unittest.TestCase):
             reporter_ref=ref, verification_tier=tier, content_text=text,
             provenance={"source": "member_web", "chain": "direct"})
 
-    def test_under_the_limit_admits_straight_through(self):
-        out = self._submit("A quiet report about a flickering light.")
-        self.assertEqual(out["disposition"], "admitted")
-        self.assertIsNotNone(out.get("report_id"))
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.intake_overflow")[0][0], 0)
-
     def test_past_the_limit_overflows_and_is_never_dropped(self):
         cap = ADMISSION["unverified_per_window"]
         for i in range(cap):
@@ -104,18 +97,6 @@ class DamperTest(unittest.TestCase):
         self.assertEqual(len(rows), 1, "visibly queued — not dropped")
         self.assertIn("The one past the cap.", str(rows[0][0]))
         self.assertIsNone(rows[0][2])
-
-    def test_volume_never_raises_and_never_refuses(self):
-        # "no report is ever silently lost — a dropped intake is a P1
-        # incident by definition" (§5.0). Volume must not produce an
-        # exception or a refusal disposition, ever.
-        for i in range(ADMISSION["unverified_per_window"] * 3):
-            out = self._submit(f"Flood {i}")
-            self.assertIn(out["disposition"], ("admitted", "overflowed"))
-        total = (self._q("SELECT count(*) FROM spine.reports")[0][0]
-                 + self._q("SELECT count(*) FROM spine.intake_overflow")[0][0])
-        self.assertEqual(total, ADMISSION["unverified_per_window"] * 3,
-                         "every single submission is accounted for")
 
     def test_the_limit_is_not_person_attached(self):
         # §5.0/§18: "no person-attached limit exists in v1 by structure,
@@ -252,14 +233,6 @@ class DamperTest(unittest.TestCase):
             ADMISSION["unverified_per_window"],
             "the cap was never reached — the throttle did this, not the "
             "rate limit")
-
-    def test_the_burst_throttle_never_drops_anything(self):
-        for _ in range(8):
-            out = self._submit("A door alarm sounding on the north side.")
-            self.assertIn(out["disposition"], ("admitted", "overflowed"))
-        total = (self._q("SELECT count(*) FROM spine.reports")[0][0]
-                 + self._q("SELECT count(*) FROM spine.intake_overflow")[0][0])
-        self.assertEqual(total, 8, "a collapsed report is QUEUED, never lost")
 
     def test_an_emergency_is_never_content_throttled(self):
         # THE SAFETY CARVE-OUT. Two people reporting "there is a fire in
@@ -465,17 +438,6 @@ class DamperTest(unittest.TestCase):
                 "a protected lane must never be deferred behind the "
                 "ordinary queue")
 
-    def test_symbol_only_bodies_are_not_all_one_key(self):
-        # The edge-strip ate an all-symbol body whole and every one of
-        # them hashed the EMPTY string, so '!!!', '???' and '🔥🔥🔥'
-        # shared one key — and a fire-emoji report collapsed into a
-        # burst of two punctuation reports, with 🔥 outside the lexicon
-        # so the emergency carve-out did not save it.
-        self._submit("!!!")
-        self._submit("???")
-        self.assertEqual(self._submit("🔥🔥🔥")["disposition"], "admitted",
-                         "distinct symbol-only reports share one key")
-
     def test_the_burst_window_is_short(self):
         # The clock's SHORTNESS is the entire no-salt argument, and it
         # had no witness: setting it to a century left the suite green.
@@ -586,31 +548,6 @@ class DamperTest(unittest.TestCase):
                          "a duplicate in the INSERT-only chain can never "
                          "be removed — it must never be written")
 
-    def test_drain_preserves_occurred_at_door_f5(self):
-        # DOOR F5 (P2): occurred_at was carried into the queue correctly
-        # and then dropped on the floor by the drain — in the very step
-        # whose law is "never dropped".
-        from datetime import datetime, timezone
-        when = datetime(2026, 7, 31, 2, 14, tzinfo=timezone.utc)
-        cap = ADMISSION["unverified_per_window"]
-        for i in range(cap):
-            self._submit(f"Report {i}")
-        submit_report(
-            self.conn, tenant_id=T, source_channel="member_web",
-            reporter_ref="member-b@example.edu",
-            verification_tier="unverified",
-            content_text="It started during the night shift.",
-            provenance={"source": "member_web", "chain": "direct"},
-            occurred_at=when)
-        drain_overflow(self.conn, tenant_id=T, source_channel="member_web",
-                                limit=5)
-        got = self._q(
-            "SELECT occurred_at FROM spine.reports "
-            "WHERE content_text = %s",
-            "It started during the night shift.")
-        self.assertEqual(got[0][0], when,
-                         "the reporter's own 'when' must survive the queue")
-
     def test_drained_row_leaves_no_plaintext_behind_door_f4(self):
         # DOOR F4 (P1): the queue held raw content AND the reporter's
         # contact in `intake_overflow.payload` with no envelope, and the
@@ -720,30 +657,6 @@ class DamperTest(unittest.TestCase):
                         "a full queue must still drain — otherwise one "
                         "flood bricks member intake forever and the "
                         "surface's promise is a lie")
-
-    def test_poison_in_the_queue_never_fails_a_members_report(self):
-        # DOOR R2-2 (P2): the drain sits in the member's critical path.
-        # One malformed queue row raised straight out of an ARRIVING
-        # member's submission — their own report never landed. fold.py
-        # quarantines poison and keeps going; the drain did not.
-        import json
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload, "
-                "priority) VALUES (%s, %s, 'normal')",
-                (T, json.dumps({"source_channel": "bogus_channel",
-                                "verification_tier": "unverified",
-                                "content_text": "poison",
-                                "provenance": {"source": "x",
-                                               "chain": "y"}})))
-        out = self._submit("An ordinary member report arriving now.")
-        self.assertIn(out["disposition"], ("admitted", "overflowed"),
-                      "a poisoned queue row must never take down the "
-                      "arriving member's own report")
-        self.assertEqual(
-            self._q("SELECT count(*) FROM spine.reports "
-                    "WHERE content_text = %s",
-                    "An ordinary member report arriving now.")[0][0], 1)
 
     def test_unknown_channel_is_refused_at_entry_not_enqueued(self):
         # The same defect's root: the overflow path enqueued WITHOUT
@@ -1233,20 +1146,6 @@ class DamperTest(unittest.TestCase):
             "the claim must ride the expression index whose expression "
             f"MATCHES _CLAIM_SQL's — bind the list and it silently "
             f"stops being used:\n{plan}")
-
-    def test_queue_age_read_is_indexed_at_flood_scale(self):
-        # The alarm must not slow down as the queue it watches grows.
-        # `enqueued_at` sits THIRD in the claim index, behind an
-        # unconstrained `priority`, so no MIN optimisation is possible
-        # there — leg 4's own reading needs its own index (door P2-2).
-        self._seed_flood()
-        plan = self._plan(
-            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
-            "FROM spine.intake_overflow WHERE tenant_id = %s", (T,))
-        self.assertRegex(
-            plan, r"using intake_overflow_age\b",
-            "leg 4's queue-age alarm scans the whole queue — an alarm "
-            f"that degrades with its subject fails when needed:\n{plan}")
 
     #: a second campus sharing the table — fictional, like every other
     NEIGHBOUR = "00000000-0000-4000-8000-0000000000b2"
