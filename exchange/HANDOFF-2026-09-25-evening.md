@@ -8,7 +8,7 @@
 |---|---|---|
 | #230 | records part 7a + M-1 (THE_HANDOFF §3.17–3.20, §8.8, §12) | records door 4537 SAFE (the CI door timed out) |
 | #233 | U11i: the reopened card's return (`correction_holds`, migration 0125) — second cut after the CI door refused #232 on two records grounds | door 4525 SAFE on 27eca118 |
-| #234 #235 #236 | records parts 7b, 7c, 7d — the seventh landing whole on main in four parts | records door 4537 SAFE on 85b84eeb; the CI door approved each |
+| #234 #235 #236 | records parts 7b, 7c, 7d — the seventh landing's reports on main in four parts; its record is whole only once door 4537's report lands (records part 8 carries it: records door 4562 B4, A11) | records door 4537 SAFE on 85b84eeb; the CI door approved each |
 | #237 | M-2b + M-3b: the measuring instruments' follow-ups, sixteen commits (the ledger's rules 21–24 after sixteen door rounds; the ids sidecar `exchange/CAPABILITY_LEDGER_IDS.txt`; the map's second cure; register entry 4) | door 4535 SAFE ×10 checks, bypass door 4536 NO on the final bytes |
 | #238 | M-4 journey 5 (the verifier establishing what happened) | door 4549 SAFE after two refusals |
 | #241 | M-4 journey 1 (the member reporting) — third cut | door 4550 SAFE after three refusals; the CI door approved |
