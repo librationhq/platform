@@ -814,3 +814,129 @@ SAFE
 - **The throwaways of `eb0ede4b` and `9cda4210`** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
 
 SAFE
+
+## Re-check (the twelfth commit 15576513: CommonMark lines and blanks, rule 24, A24) — 2026-09-25 12:49 IST (07:19 UTC)
+
+*Door 4535, under ruling 64, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I used two throwaway worktrees: `<scratch>/4535/wt7-15576513`, and `<scratch>/4535/wt8-d107ad49` with the unit applied.*
+- *Both were removed with `git worktree remove --force`, and `git worktree list` names neither.*
+- *My door worktree is untouched and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- The r2 branch = `155765136f00cb9d2c4cac1d40b83df3ef0db0c0`, one commit on `3c0f0cc9`.
+- `origin/main` = `d107ad49b0d75c53235c7bc3a53ec64143a8cb64` (records part 7c). Since `9cda4210` that move touched none of the ledger, the sidecar, `packages/spine`, `db/migrations`, the generator, the map or `evals/` (`git diff --quiet` → 0).
+- `git diff --stat 3c0f0cc9 15576513` → `packages/spine/tests/test_capability_ledger.py | 58`, for `55 insertions(+), 3 deletions(-)`.
+- `tools`, `exchange`, `evals`, the map and the map test are unchanged (`git diff --quiet` → 0).
+- The added lines carry `0` home-path prefixes. The commit carries the trailers.
+- The step is still v3: sha256 `f40058af1bb7ea44…` for the scratchpad copy and the checkpoint branch's copy at `b99ff5aa`.
+
+### The diff, read whole
+- **Items 23 and 24** gain their text.
+- **`DELIMITER` and `FENCE` regexes** are added.
+- **`parse` splits lines** with `re.split(r"\r\n|\r|\n", text)`, CommonMark's line ends, instead of `splitlines()`.
+- **Rule 23's blank** becomes `.strip(" \t\r")`, spaces and tabs only. This is my A21's cure.
+- **Rule 24 is new.** A fenced-block tracker runs over every line: ``` or ~~~, up to 3 spaces of indent, a backtick info string holding a backtick is no fence, and a fence closes only with the same character, at least the same length and no info. Outside a fence and outside the one table, a line holding `|` that matches `DELIMITER` is refused by name.
+- **`_counts_in` normalises `\r\n?`,** which is door 4536's A24.
+- **Five new lies:** R12, R12b and R12c (U+00A0, U+2003 and U+000C lines, then a bar-less row), R11b (a bar-less second table) and R11d (a false fence).
+- **Two controls:** a delimiter row inside a ``` fence, and a CRLF ledger.
+- **The three removed lines** are item 23's last line, rule 23's old `strip()` condition and the `splitlines()` line. No lie or assertion was removed.
+
+### Runs
+- **15576513 as pushed** (throwaway wt7): `test_capability_ledger` → `Ran 3 tests in 0.517s` / `FAILED (failures=1)`. The refusals are the two hand rows, `L-S4.machine-done` and `G-J1-b`. Rule 22 returns `[]`.
+- **The counts are unchanged on today's ledgers and on the newest `main`.** I ran `parse()` under `3c0f0cc9`'s module and `15576513`'s on the ledger at five tips. The new module finds no parse problems at any of them, the old and new counts are equal (`True`), and the typed block equals the new module's output (`True`):
+  - `d68cc7ad`, 200 rows;
+  - `fc6859d8`, 204;
+  - `9cda4210`, 204;
+  - `d107ad49`, 204;
+  - `15576513`, 204.
+- **The step v3 on wt7 → exit 0.** It printed its counts whole: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`, then `module: OK`. `git diff --numstat` → `4 4`.
+  - Both modules → `Ran 16 tests in 5.376s` / `OK`.
+  - Refusals `[]` and `[]`; the typed counts equal the module's output.
+  - `--check` → `byte-equal`, rc=0.
+- **The newest `main`** (throwaway wt8 of `d107ad49`): `git diff fc6859d8 15576513` was written to a file and applied with `git apply --index`: rc=0. The step v3 → exit 0, `module: OK`. Both modules → `Ran 16 tests in 5.214s` / `OK`. `--check` → `byte-equal`, rc=0.
+- **The sweep at `15576513`:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+
+### My sabotage sets, controls green on the re-stated copy
+- **The ledger, 40 of 41 RED** (`r7_sabotage_ledger_4535.py`). Control: `Ran 3 tests in 0.557s / OK`.
+  - My 31 standing hunks are RED, including **X22f**.
+  - The rule-23 hunks were re-spelled for the rewritten clause, and all are RED:
+    - R23a′ (rule 23 removed), `failures=5`;
+    - R23b′ (blanks read by Python's `strip()`), `failures=3`;
+    - R23c′ (`splitlines()` back), `failures=1`.
+  - Rule 24's hunks are RED:
+    - R24a (removed), `failures=2`;
+    - R24b (fences never open);
+    - R24c (a backtick info string opens a fence);
+    - R24e (a fence never closes), `failures=2`;
+    - R24f (the delimiter row must lead with a bar), `failures=2`.
+  - **A24x** (`_counts_in` without CRLF normalisation) is RED.
+  - **The survivor is R24d:** `~~~` fences no longer recognised → `GREEN (survives)`. This is the false-positive direction. Without the `~~~` half, a delimiter row inside a `~~~` fence would be refused, not admitted, so no row can hide by it. It needs no fixture lie.
+- **The generator, 17 of 17 RED** (`r2_sabotage_map_4535.py` on wt7). Control: `Ran 13 tests in 4.656s / OK`. The tree ended `status after: clean`.
+
+### Rule 24's edges (in memory, on the re-stated ledger; each shape follows a blank line after the table)
+
+| Shape | Result |
+|---|---|
+| R11b as planted: a heading, a bar-less header, `---\|…`, a bar-less RED row | REFUSED, rule 24: `line 329 is a table's delimiter row outside the one table` |
+| a) alignment colons (`:---\|:---:\|---:\|…`) | REFUSED, rule 24 |
+| b1) delimiter indented 3 spaces | REFUSED, rule 24 |
+| b2) delimiter indented 4 spaces after a blank line (an indented code block: no table renders) | **REFUSED**, rule 24. A false positive, see A22 |
+| c1) one column, `x \|` / `--- \|` | REFUSED, rule 24 |
+| c2) one column with both bars, `\| - \|` | REFUSED, by rule 24 and the old OUTSIDE rule |
+| c3) two columns, `x \| y` / `---\|---` | REFUSED, rule 24 |
+| c4) a `---` line with no bar (a thematic break) | PASSES. Right: it holds no `\|` |
+| d) inside a `~~~` fence | PASSES. Right |
+| d2) inside a ``` fence (the module's control) | PASSES. Right |
+| e) inside an HTML block (`<div>` with no blank line: raw HTML, no table renders) | **REFUSED**, rule 24. A false positive, see A22 |
+| e2) `<details>` with a blank line after the tag (Markdown inside: a table renders) | REFUSED, rule 24. Right |
+| f) a 4-space indented code block after prose and a blank line | **REFUSED**, rule 24. A false positive, see A22 |
+| g1) a bar-less table in a blockquote (`> …`) | **PASSES `[]`**. A reader sees a table; see A22 |
+| g2) a barred table in a blockquote | **PASSES `[]`**. The same, and it predates this commit |
+| h) a bar-less table in an ordered-list item indented 4 (a table does render) | REFUSED, rule 24. Right, though only by A22's width |
+| h2) the same in a bullet item indented 2 | REFUSED, rule 24 |
+| i) a raw HTML `<table>` holding the row | **PASSES `[]`**. Predates this commit; see A22 |
+| j) a tab before the delimiter (an indented code block) | **REFUSED**, rule 24. A false positive, see A22 |
+
+**The blank-line edges (rule 23 with CommonMark's blank):**
+- A line holding only U+00A0, U+2003, U+000C, U+200B or U+2028, followed by a bar-less row, is **REFUSED** by name each time.
+- A tab-and-space line, followed by a bar-less row, **PASSES**. That is right: it is a true blank, so no table row renders.
+- An `\r` meeting the `\n` (a CRLF line end), then a bar-less row, **PASSES**. That is right: it is a true blank line.
+
+**Would any of today's honest ledgers be refused? No.** The new `parse()` finds no problem at the five tips above. Each ledger has one table, at the end of the file, and its only fence is the closed ``` block under `## Counts`. The fixture's self-check, with both controls, is green.
+
+### What my earlier grounds now read
+- **A21 (rule 23's blank): CURED.** Rule 23 uses `strip(" \t\r")`. R12, R12b and R12c are fixture lies. Every Unicode-space line I tried is refused. R23b′ and R23c′ are RED.
+- **E8 / A24 (a CRLF ledger failed closed on the counts regex): CURED.** The CRLF control is green, and A24x is RED.
+- **E5 (a fenced `|` line after a blank line) is still refused,** by the old contiguity rule, which rule 24's fence tracker does not relax. That is fail-closed, as recorded before. Rule 24's own control uses a bar-less delimiter inside a fence, which passes.
+- **A19 stays cured:** X22f is RED.
+- **B2 and A11 stay cured:** no row is deleted and rule 22 is intact, with X22a–f RED.
+
+### BLOCKING (re-check, 15576513 + the step v3)
+
+**None.**
+- The twelfth commit changes only the ledger test. Its rules do what the maker says: R12's family is refused by name, R11b is refused by rule 24, and a CRLF checkout reads the same.
+- The counts are unchanged on every honest ledger I parsed, including the newest `main`, and none is refused.
+- The module is green with the step, on the branch and on `d107ad49`, and the map is byte-equal on both.
+- My ledger set is 40 of 41 RED, whose one survivor only makes the checker stricter, and my generator set is 17 of 17 RED.
+- The sweep is unchanged.
+
+### Advisory (re-check, 15576513)
+
+- **A22. Rule 24 is wider than CommonMark on one side and narrower on the other. Neither side touches today's ledger.**
+  - **Wider (fail-closed false positives).** `DELIMITER` begins ` {0,3}\|?[ \t]*`. The `[ \t]*` after the optional bar takes any further indent, so the 3-space limit is not a limit.
+    - A delimiter-shaped line in a 4-space or tab-indented code block (b2, f, j) is refused, and so is one inside a raw `<div>` HTML block (e). CommonMark renders no table in any of these.
+    - The cure: move the indent limit behind the bar, e.g. `^ {0,3}(?:\|[ \t]*)?:?-+…`. Or say in item 24 that any indent is refused.
+  - **Narrower (visible rows the machine does not count).** A table inside a blockquote, barred or bar-less (g1, g2), and a raw HTML `<table>` (i) pass with `[]`. A reader sees them, and neither rule 23 nor rule 24 looks behind `>` or into HTML.
+    - The blockquote and HTML shapes predate this unit. Door 4536's R11 family is the same class.
+    - The cure: strip leading `>` markers before the `|` and delimiter tests, and refuse a `<table`/`<tr`/`<td` tag outside a fence. Or name both as ceilings in "WHAT IT CANNOT DO", next to ceiling (b).
+  - Every one of these needs a deliberate edit that a door reads in the diff.
+
+### Could not verify (re-check, 15576513)
+
+- **Not run:** `check_landing` on the landing's eventual base, CI, Linux, the full shards, DB tests and `test_suite_integrity`.
+- **Not rendered.** I did not render any edge in a GFM renderer. The false positives and the passes are judged from the CommonMark and GFM specs' rules for indented code, HTML blocks, blockquotes and blank lines.
+- **The throwaways of `eb0ede4b`, `9cda4210` and `d107ad49`** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
+
+SAFE
