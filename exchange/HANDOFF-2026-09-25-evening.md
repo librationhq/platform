@@ -1,6 +1,6 @@
 # HANDOFF — 2026-09-25, the evening stop before the usage limit
 
-*Written by the hand at 2026-09-25 19:20 IST on the founder's word ("Finish the tasks already in progress, then stop at a clean milestone … Write a short handoff note"). main is `f714b7ff`. The evidence branch is `claude/checkpoint-continuation-20260923` (pushed continuously; every prepared script, brief, report copy and register lives under `exchange/session-prepared-2026-09-25/`). The day docket is `exchange/DOCKET-2026-09-25.md` — the record; this note is its index for the resume.*
+*Written by the hand at 2026-09-25 19:20 IST on the founder's word ("Finish the tasks already in progress, then stop at a clean milestone … Write a short handoff note"). main is `96a6c051`. The evidence branch is `claude/checkpoint-continuation-20260923` (pushed continuously; every prepared script, brief, report copy and register lives under `exchange/session-prepared-2026-09-25/`). The day docket is `exchange/DOCKET-2026-09-25.md` — the record; this note is its index for the resume.*
 
 ## 1. Complete (on main, in landing order since the morning handoff)
 
@@ -13,18 +13,18 @@
 | #238 | M-4 journey 5 (the verifier establishing what happened) | door 4549 SAFE after two refusals |
 | #241 | M-4 journey 1 (the member reporting) — third cut | door 4550 SAFE after three refusals; the CI door approved |
 | #243 | M-4 journey 3 (the recipient guided) — second cut | door 4551 SAFE; the CI door approved |
+| #245 | M-4 journey 2 (the operator accepting) — second cut | door 4552 SAFE on 3ab46adb after one refusal; the CI door could not judge (a stopped run, not a verdict) |
 
 Rulings 100–118 are recorded (`exchange/RULINGS_2026-09-25.md`). Doctrine §8.8 (E\* = 195, twenty-three tests named from G5's measurements) is on the evidence branch, a prefix-extension of main's doctrine, for the next records part.
 
 ## 2. In flight at the stop
 
-- **#245, M-4 journey 2 (second cut):** required checks green; the CI records door still reading at the stop. **The merge is the next live act** if it approves (`gh pr merge 245 --rebase --delete-branch`); if it refuses, read its grounds and re-cut (`cut-j2.sh` with suffix v3).
-- **Journey 4 (maker 4547, door 4553 SAFE on 03422817):** NOT cut, on the founder's stop word. `cut-j4.sh` is ready; its step admits two new RED gap rows (`G-J4-d` the worker-restart gap, `G-J3-e` the last-inch reopen) with their sidecar ids. Run it after #245 has merged, one landing at a time.
+- **Journey 4 (maker 4547, door 4553 SAFE on 03422817):** NOT cut, on the founder's stop word. `cut-j4.sh` is ready; its step admits two new RED gap rows (`G-J4-d` the worker-restart gap, `G-J3-e` the last-inch reopen) with their sidecar ids. Run it first at the resume.
 - **Investigator G3b (4518): handed back and read** (267 tests; FOLD 58 provisional, nothing-caught 3, KEEP 194; the docket line of its reading). **Investigator G6b (4539): still running at the stop** (on the ledger for σ 1–227). Its report arrives at `scratchpad/investigations/dispositions-G6b-INV-4539.md`; if the harness cut them off, resume by message (their ids in `agent-ids.md`). Read each as a claim; copy its figures; update `fanout-lines.md` and `batch-list.md`.
 
 ## 3. Next, in order
 
-1. Merge #245 on the CI door's word; cut journey 4; then the five rehearsals are on main and one dated doctrine append admits their modules to E\*.
+1. Cut journey 4 (`bash <scratchpad>/cut-j4.sh`, one landing at a time); then the five rehearsals are on main and one dated doctrine append admits their modules to E\*.
 2. Read G6b; resolve the conditional rows of the batch list (`session-prepared-2026-09-25/batch-list.md`); brief ONE maker for the deletion batch (deletions are checker changes: one ordinary door, one bypass door, a register entry, a revert path) — firm today: G8 5 firm + G7 3 firm + G6a DELETE 1 FOLD 1 + G2a FOLD 6 + strengthen 1 + G5 FOLD 1 + G2b DELETE-E 4 FOLD 10 (conditions read as met), plus the conditional rows the last two reports settle.
 3. The records part 8: the docket, the registers, doctrine §8.8, the evidence copies of today's doors and makers not yet on main.
 4. The owed units surfaced today (docket, 16:29 IST line and after): the `HEDGED` pin for the rehearsal modules (ruling 64); the census's HEAD/OPTIONS blindness (door 4550 A15); a per-table non-superuser RLS probe (G6a R5); the standing worker's database-restart recovery (maker 4547, door 4553 confirmed); the last-inch reopen against PR-19 (three sightings); the ambiguous apology leg held "unreached" with no task (door 4551); `test_walk_join`'s container; `console_api.py`'s stale header; the CLI's truncation words; J-1.outsider (ruling 117); a product constant for the human-act vocabulary.
