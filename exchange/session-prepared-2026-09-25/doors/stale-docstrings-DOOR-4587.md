@@ -175,3 +175,87 @@ Every new sentence holds against the bytes I drove. No executable line, test or 
 - **Deliberately not done:** the maker's full 37-module run, since the brief allowed a representative set, and any read of CI logs or the cross-check folder.
 
 SAFE
+
+## Re-check of ead3b4c8
+
+Written 2026-09-26 03:46 IST (from `date`). This is the same door, 4587, on the coordinator's relay of maker 4580's second commit.
+
+`git ls-remote` gives `ead3b4c8e3609caab78ded1344c5ea9a662552d5 refs/heads/claude/stale-docstrings-4580`, whose parent is `7b31345f`. `git merge-base origin/main HEAD` gives `12c32372…`. `origin/main` is still `3978695a`.
+
+I checked it in a detached throwaway worktree, `/Users/deepankerseth/Work/.libration-platform-worktrees/door-4587-recheck`. It was removed at the end (`worktree remove exit=0`, and `ls` says "No such file or directory").
+
+### What the re-check measured
+
+`git diff --numstat 7b31345f ead3b4c8` lists five files:
+
+| file | + | − |
+|---|---|---|
+| `ARCHITECTURE_MAP.md` | 1 | 1 |
+| `packages/spine/api/app.py` | 8 | 8 |
+| `packages/spine/api/session.py` | 2 | 2 |
+| `verifier/EXPORT_FORMAT.md` | 11 | 6 |
+| `verifier/README.md` | 4 | 3 |
+
+The maker's report of the second commit is in its maker file, in the section "Second commit after door 4587".
+
+- **No executable change.** My witness (`4587/ast_eq2.py`, the same logic as before with the range as arguments) ran over two ranges:
+  - over `7b31345f..ead3b4c8`: `app.py` and `session.py` both print `code-minus-docstrings equal=True`, then `files compared: 2`, exit 0.
+  - over `12c32372..ead3b4c8`: all four `.py` files print `equal=True`, then `files compared: 4`, exit 0.
+  - Its sabotage lines still print `equal: False`, and the docstring-only sanity line prints `True`.
+- **No test file.** `git diff --name-only 12c32372 ead3b4c8 -- packages/spine/tests web evals` prints nothing.
+- **No marked line.** `git diff 12c32372 ead3b4c8 | grep -e '⌁' -e '⚑'` prints nothing (exit 1).
+- **The map.** `python3 tools/archmap.py --check` gave `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0.
+- **The four sentences:**
+  - **A2 (the `QueueRow` list).** `session.py:79` now reads "— among them the `card_id`, the card's states, the `report_id`, and the report's own words". The four groups are now examples of the 20 fields (AST count, first pass). It holds.
+  - **A3 (ruling 111).** `exchange/RULINGS_2026-09-25.md:42-43` records "Standing egress grant with a ceiling (I-6g)" as selected, and the hand's reading "the ceiling N and the authority's name are his to state". The two lines hash to `5861bfcf44bf3de2` both at the branch base and at `origin/main`. The README's "not built; it waits on the founder naming the authority and the ceiling under his standing egress grant (ruling 111)" matches that. It holds, with one gap in my own suggested wording (A10).
+  - **A4 (the three records cited by path).** It holds on the bytes. The dependency is recorded in A9.
+    - `evidence/doors/m4-j1-2026-09-25/DOOR-4550.md` and `evidence/doors/m4-j4-2026-09-25/DOOR-4568.md` exist at `12c32372` and at `origin/main` (`git cat-file -e`, exit 0 for each). `evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md` exits 128 at both.
+    - **DOOR-4550:** its lines 103-111 record the published CLI giving exit 0 and `GREEN: 7 anchored card(s); all 110 events covered …`. Line 248 reads "I ran on `OpenSSL 3.6.3 9 Jun 2026`". It ran at branch `124e2d97` over main `8ca02dcf`. `git diff --quiet <each> ead3b4c8 -- verifier/verify_libration_export.py` exits 0 for both, so the verifier bytes are the same. My own GREEN on this Mac at OpenSSL 3.6.3 (first pass) agrees.
+    - **DOOR-4568:** as in the first pass.
+    - **DOOR-4579 at #258's tip.** `git ls-remote` gives `873705b304f04cd2a378944af1aa4209ec6925f0 refs/pull/258/head`, the same sha as `refs/heads/claude/land-records-9-2026-09-26`. The path exists there (`cat-file -e`, exit 0), and `origin/main` is an ancestor of it (exit 0).
+    - The landed copy differs from the scratch report only by a one-line "Landed copy" header and one home path written as `~` (`diff`).
+    - Every hedge in the new sentence is in it: the runner image readme's `OpenSSL 3.0.13-0ubuntu3.15` (:24); `FROM --platform=linux/amd64 ubuntu:24.04@…` (:32); `== openssl version: OpenSSL 3.0.13 30 Jan 2024` (:42); the CLI's `GREEN: 1 anchored card(s) …` (:126); "The image. CI runs on the full hosted runner image … Mine was the `ubuntu:24.04` container image"; "A2. The run was under emulation"; and "No CI log prints `openssl version` …; CI's value is taken from the runner image's published readme".
+    - Moving 3.0.13 from "exceptions" into the shown list is right: a platform on which GREEN was shown is not an exception. "One exception" now matches the one named (stock macOS LibreSSL). `grep -n -i exception` finds no other count of these exceptions in either verifier document. Line 7's "exactly one exception" is a different subject: the rules the verifier does not enforce.
+  - **A5 (the map's line 45).** It now reads whole: "- `def intake_safety_posture` — §5.1a(iii): for the intake surface to read ON LOAD; none reads it today". The docstring's first line is 74 characters stripped. The web grep of the first pass still covers "none reads it today", because the commit touches nothing under `web/`. It holds.
+- **The eleven modules, one process.** `env -C <worktree> SPINE_TEST_WORKER=4587 python3 -m unittest` over the same eleven as the first pass gave `Ran 164 tests in 164.951s` / `OK`, `modules exit=0`, and `grep -c -i skipped` gives 0.
+- **`check_landing` against the merge-base** (`--base 12c32372f789ede7bfac8d35fc22a2e88f0478b7 --head HEAD`): `check_landing: ✓ all five checks clean`, exit 0.
+  - The range is 2 commits and 7 paths.
+  - Sealed set ✓ (none of 12, no never-open lane). Append-only ✓.
+  - Trailers ✓ on both `ead3b4c` and `7b31345`.
+  - Digests ✓ (0 claims). Person-data ✓ (53 added lines in 7 files).
+- **`git status --porcelain | wc -l`** gave `0`.
+- **Container:** `docker rm -f -v spine-intake-test-pg-4587` gave `rm exit=0`. Afterwards `docker ps -a --format '{{.Names}}' | grep -c 4587` gave `0`.
+
+### Each finding's new state
+
+- A2, A3, A4 and A5 are taken as described above.
+- A1 stands: the landing must be a fresh cut from current main, with `check_landing --base origin/main` and `archmap --check` run on that cut.
+- A6, A7 and A8 were not asked of the maker and stand as written.
+
+### BLOCKING
+
+**None.**
+
+### Advisory
+
+- **A9. The EXPORT_FORMAT sentence now cites a path that does not exist on main, and no machine will notice if the order slips.** `evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md` is absent at `origin/main` `3978695a` (`cat-file -e` exit 128) and present only at #258's tip `873705b3`.
+  - I found no checker that reads the verifier documents' cited paths. `git grep` over the tests, `tools/`, `evals/` and `scripts/` finds only `test_triage_exits.py`, which names `EXPORT_FORMAT.md` in two comments. `check_landing`'s digest check counted 0 claims.
+  - So "#258 lands first" rests on the hand's order alone. The fresh cut of this landing should run `git cat-file -e origin/main:evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md` and push only on exit 0.
+- **A10. The README's wait omits one dependency G-I-6g names, and the omission was in my own suggested wording.** Ledger `:211` says the production signer "waits on the TSA pair (F-7), and on the ceiling and the authority's name under ruling 111". The new README sentence names only the latter.
+  - It is not contradicted, because the founder's naming is still owed, but it is incomplete.
+  - "ruling 111" is also given without its file. A stranger reading `verifier/README.md` would need `exchange/RULINGS_2026-09-25.md`.
+  - Both belong to the next docstring unit, not to this landing.
+- **A11. The macOS citation is to a door whose GREEN was at an earlier tip.** DOOR-4550's GREEN was at `124e2d97`/`8ca02dcf`. The verifier's bytes are unchanged since (`git diff --quiet` exit 0), so the citation holds for the verifier. A reader following the path finds a journey-1 door rather than a verifier-focused one. No change is needed; I note it so nobody later reads the citation as a run at this tip.
+
+### Could not verify
+
+- **Whether #258 merges before this landing.** The coordinator states it does. I measured only that `origin/main` is an ancestor of `873705b3` and that the path exists there.
+- **The first pass's items still stand:** CI's test-time OpenSSL; Linux 3.5.7 and 3.0.13 GREENs, which are relays of doors 4568 and 4579 (I drove neither); a cut onto `3978695a`, which does not yet exist; the B9–C7 mapping.
+
+### Cost
+
+- **Agents spawned:** 0.
+- **Tokens:** by the harness's running counter, from about 14,799,000 when the relay arrived to about 14,777,000 at this section's writing, roughly 22k. That counts everything the session consumed and is not a billed figure.
+- **Wall time:** one module run of 164.951 s (its own `Ran` line), one checker run, and reads and greps.
+
+SAFE
