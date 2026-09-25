@@ -43,3 +43,7 @@
 
 ## G2b (4542), read 19:15 IST
 - DELETE-E 4, FOLD 10 (§5 names each), nothing-caught 1 (A_REPEATED_SEED_IS_ONE_SEED); the two two-layer refusals (UNRATIFIED_ONTOLOGY_REFUSES, EMPTY_RULE_SET_REFUSES_INSTEAD) HELD OUT pending his ruling: a pair-witness of a two-layer guard — DELETE by ruling 110's letter or KEEP as a witness beyond one hunk's reach (digest question)
+
+## G3b (4518), read 19:27 IST
+- nothing-caught 3: test_cascade_wire::…CAMPUS_CLOCK…REFUSED_AT_THE_SCHEMA (waits G6b), test_notice_templates::…SEVEN_v2_rows… (waits G6b), test_send_deferral::…UNRATIFIED_urgency_word… (G3a: met — conditional DELETE)
+- FOLD 58 (§5 lists each with its E; provisional on other groups' σ — the hand takes the conditions as met where the read ledgers are silent; G6b to confirm for the SQL-touching ones)
