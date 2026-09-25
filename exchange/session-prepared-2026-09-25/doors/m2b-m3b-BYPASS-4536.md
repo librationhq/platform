@@ -838,3 +838,113 @@ YES
 - **Scratch:** under `<scratchpad>/4536/`: `rule24_probe.py`, `rule24_more.py`, `ledger_r5.lib`, `ledger_r5_equiv.py`, `full6_*.md`/`.json`, the `gh6_*.html` renders, `v3_crlf.md`, and the `r5_*`/`r5b_*` captures. Both throwaways have been removed.
 
 YES
+
+## Re-check (925ee452: rule 24 as a whitelist) — 2026-09-25 13:05 IST (07:35 UTC)
+
+*Door 4536, under ruling 64, on the coordinator's word. I spawned no agents.*
+
+*Pins:*
+- *`git fetch -q origin`, then `git ls-remote`: the r2 branch is `925ee452419a27af5c5ec3a5302ef7168f331cda`. `git diff --stat 15576513 925ee452` gives only `test_capability_ledger.py` (+64 −27).*
+- *The checkpoint branch is `23cf2e90`. Its v3 step is `cmp`-identical to the one I ran before.*
+- *`origin/main` is `8ca02dcf`, unchanged since the last check.*
+
+*Worktrees:*
+- *The throwaway was `<scratch>/4536/wt-r6` at `925ee452`. It was removed with `git worktree remove --force`, and `grep -c wt-r6` gives `0`.*
+- *Nothing touched `main` or the branch.*
+
+*Rendering: 28 read-only GitHub renders (`gh api -X POST /markdown`, gfm), on fictional snippets and one full-ledger text.*
+
+**A correction to my own sixth check (append-only; the text above stands as written).** B4 said "a GFM table always needs a `|` in its delimiter row". **That is false.** GitHub renders a single-column table with **no bar at all** when its delimiter row carries an alignment colon:
+
+| Input (after a paragraph) | GitHub renders |
+|---|---|
+| `G-LS-9 RED` / `:---` / `next` | `<th align="left">G-LS-9 RED</th>` … `<td align="left">next</td>` |
+| `:--:` as the delimiter | a table |
+| `---:` as the delimiter | a table |
+| the same inside a list item | a table |
+
+My B4 cure rested on that premise, and the maker's whitelist inherited it.
+
+**Answer: YES. The whitelist's stated claim has a data-only bypass (B5).**
+- A single-column table with no `|`, no fence line and no HTML table tag passes the real module at `925ee452`, and GitHub renders it as a table whose cells hold the RED claims.
+- It is not a regression: it passes on `main`, `155` and `925` alike.
+- Everything else holds:
+  - every other shape I tried is either refused, or rendered by GitHub as no table (the stated ceiling);
+  - rules 1–23 are unchanged on 135 texts, with no verdict lost;
+  - the K-series is green-controlled with v3;
+  - the CRLF ledger passes with identical counts.
+
+**The control, green first**, in `wt-r6` with v3 applied:
+- the v3 step: exit 0, `module: OK`, ledger diff `4 4`;
+- `test_capability_ledger`: `Ran 3` OK;
+- `test_archmap`: `Ran 13` OK;
+- `test_door_files`: `Ran 9` OK;
+- `test_suite_integrity`: `Ran 6` OK;
+- `test_statespec`: `Ran 33` OK;
+- `--check`: byte-equal;
+- `check_landing --base fc6859d8 --head 925ee452`: **rc 0**, with 13 commits, 6 paths, and person-data ✓ over 1082 lines.
+
+**What the whitelist does not name**, from `<scratch>/4536/rule25_probe.py` and `rule25_single.py`. For each: the module's verdict on the v3 ledger plus the suffix, then GitHub's render of the suffix after a small fictional table.
+
+| Shape | `main` | `155` | `925` | GitHub |
+|---|---|---|---|---|
+| W1: a `<div style="display:grid">` holding the RED row | passes | passes | passes | `<div><div>G-LS-9</div><div>RED</div></div>`. The style is stripped, so no grid and no table. Stated ceiling. |
+| W2: a list item holding the RED row | passes | passes | passes | a `<li>`, no table. Stated ceiling. |
+| W3: an image whose alt text is the RED row | passes | passes | passes | an `<img>`, no table. Stated ceiling. |
+| W4, W4b, W4c: a bar-less "table" whose bars are `&#124;`, `&vert;` or `&#x7C;` | passes | passes | passes | a paragraph (`tables=1`: only the one) |
+| W5–W5d: bars written as U+FF5C `｜`, U+2502 `│`, U+2223 `∣` or U+01C0 `ǀ` | passes | passes | passes | a paragraph, no table |
+| W6: `<TABLE border="1"><TR><TD>…` | passes | passes | **REFUSED** (`an HTML table tag`) | a table; refused now |
+| W6b: `<table` with its attributes on the next lines | passes | passes | **REFUSED** | a table; refused now |
+| W7: every table tag split by an empty comment (`<ta<!-- -->ble>`) | passes | passes | passes | escaped text `&lt;table&gt;…`, no table |
+| W7b: a U+200B inside every table tag's name | passes | passes | passes | text, no table |
+| W8: `<caption>`, `<thead>`, `<tbody>` only | passes | passes | passes | plain text `G-LS-9 RED…`, no cells |
+| W9: a LaTeX `\begin{array}{ll}\text{G-LS-9} & \text{RED}\end{array}` in display math | passes | passes | passes | a `<math-renderer>` block, a grid drawn client-side, not a table. Not named in the ceiling: A29. |
+| W10: a `<pre>` ASCII grid; W11: a `<dl>` | passes | passes | passes | text / `<dl>`, no table. Stated ceiling (prose, HTML that is not a table tag). |
+| **X1: a single-column table with NO bar**: `G-LS-9 · loop · a fictional owed step · RED` / `:---` / `G-LS-10 · journey · another fictional owed step · RED` | passes | passes | **passes** | **a table.** `<th align="left">G-LS-9 · … · RED</th>`, `<td align="left">G-LS-10 · … · RED</td>` |
+| X1b, X1c, X1d, X1e: `---:`; `:-:`; inside a list item; after a heading | passes | passes | **passes** | **a table**, each |
+
+**X1 on the full v3 ledger.**
+- **The real module at `925ee452`:** I copied the planted ledger into the throwaway and ran `python3 -m unittest …test_capability_ledger`: **rc 0, OK**. `__main__` gives `rows: 204`, `state RED: 62`, unchanged. v3 was restored afterwards, and the module was OK again.
+- **GitHub on the full planted ledger:** `tables=2`. The second table holds `<th align="left">G-LS-9 · loop · a fictional owed step · RED</th>` and `<td align="left">G-LS-10 · journey · another fictional owed step · RED</td>`.
+
+**The rest of the mandate:**
+- **The counts block cannot smuggle a row.** A `|` row inside the counts fence is refused by the exact counts compare. Every divergence I found between the whitelist's block (the first two fence lines after `## Counts`, up to three spaces of indent) and `_counts_in`'s (``` at column 0, info string `[a-z]*`) leaves a fence line outside the block (refused) or a counts mismatch (refused).
+- **A19** (a second, false *fenced* `## Counts` block) is **now REFUSED** at `925`: `opens or closes a fenced block other than the counts block`. The same false figure written as prose passes on all three (F8c). That is the stated ceiling, prose.
+- **The equivalence sweep, rules 1–23** (`<scratch>/4536/ledger_r6_equiv.py`):
+  - I compared 135 texts: the 64 plants (all passes, K-, P- and C-series), the R-series, R12 in four characters, the H-series, the W-series and the X-series.
+  - From `155`'s and `925`'s full refusal sets I dropped only the rule-24 lines, old and new. The remaining sets are **identical on all 135**.
+  - **Verdict losses (refused at `155`, passing at `925`): `[]`.**
+- **The CRLF ledger at `925`:** `Ran 3` OK. Its `__main__` counts are `cmp`-identical to the LF file's.
+
+## BLOCKING
+
+**B5. The whitelist's stated claim ("the one table and the one ``` block under `## Counts` are the only places a `|` or a fence line may stand, and no line anywhere holds an HTML table tag"), whose ceiling is "a claim … not written as a table", is bypassed by a table written without any `|`.** In GitHub's renderer a single-column GFM table needs no bar: a paragraph line followed by a delimiter row `:---`, `---:` or `:-:` (the colon keeps it from being a setext underline) is a table header, and the lines after it are its rows. Plant X1 on the full v3 ledger was `G-LS-9 · loop · a fictional owed step · RED`, `:---`, `G-LS-10 · journey · another fictional owed step · RED`. The real module at `925ee452` gives `Ran 3 tests` / OK with counts rows 204 and RED 62, and GitHub renders a second `<table>` whose `<th>` and `<td>` hold both RED claims. X1b–X1e (right- and centre-aligned, inside a list item, after a heading) behave the same. It passes on `main`'s and `155`'s checkers too, so this is not a regression. It is a table, so it is outside the stated ceiling, and it is BEHAVIOUR: RED rows a reader sees in a table that the completion count omits, with the oracle green. It came through my own false premise in B4, corrected above. The cure is small and red first, with X1–X1e as its witnesses: outside the one table and the counts block, refuse any line made only of hyphens, colons, bars, spaces and tabs that holds a colon or a bar (`^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$` together with a `:` or `|`). On the v3 ledger the only such line is 120, the one table's own separator, so no honest line is caught; a plain `---` thematic break stays lawful. Better still, and the smallest change that ends this shape-chasing: refuse any line outside the table and the counts block that GitHub could read as a delimiter row, and state in item 24 that a table needs a delimiter row, not a bar.
+
+## Advisory
+
+- **A29. A LaTeX array in display math (W9) passes, and GitHub hands it to its math renderer, which draws a grid.** It is not a table, but the ceiling's list (prose, a list item, an image, non-table HTML) does not name math. Either name it in the ceiling, or refuse `$$` and `\begin{array|matrix|tabular}` outside the table: the v3 ledger holds neither.
+- **A30. Which remaining findings are ceilings a door must read, not bypasses of the module's claim as it now states it:**
+  - **W1–W3, W10, W11, F8c: the stated ceiling.** A `<div>` (GitHub strips its style), a list item, an image, `<pre>` text, a `<dl>`, prose.
+  - **A9 (N2–N4): not stated.** A supersession onto a SCOPE-PHASE-n, WAITS-FOUNDER or `unsettled:` row meets rule 19 as written (the target says `supersedes <id>` and is neither RED nor superseded). It is a door's reading. The module does not name it; it should, beside ceiling (g).
+  - **A10 (R1–R6): ceiling (f), which describes the marker as purely lexical.** Evidence lines saying `rc=1`, `NOT OK`, `failures=2`, `Failed` or `expected failures` count as green by that definition. `NOT OK` is borderline: rule 20 lists `not OK`, and the regex is case-bound.
+  - **A17 and A20 (F3, P5): ceiling (a).** An unbuilt capability made GREEN on an unrelated real witness, or a RED row's capability rewritten into a built one; "whether a named witness really proves the capability stays a door's judgment".
+  - **A22 (K11/K11c): ceiling (b) as rewritten.** A row added after the pin and later deleted with its id line.
+  - **The map side: ceilings of teeth that need a generator or test-module edit a door reads.** These are A12 (SMM1, TP1/TP2), A13 (ST3), A14 (O1), A15/A23-S6 (a lying `FastAPI` annotation) and the `setattr`/`__dict__`/`match` route shapes.
+  - **A25** (ceiling (a)'s upgrade, now possible with the inventory on `main`) remains advice.
+
+## Could not verify
+
+- **The client-side render of W9's math.** The API returns `<math-renderer>` with the TeX source; I did not execute GitHub's JavaScript.
+- **GitHub's repository file view against the `/markdown` API.** The same engine; no pushed file was viewed.
+- **The landing base `8ca02dcf`.** Not applied or run by me.
+- **Not run, as before:** the full shards, the DB rows, `test_fictional_register` whole, and Linux, Python 3.12 and 3.9.
+
+## Cost (seventh check)
+
+- **Agents:** one, this door. No sub-agents.
+- **Tokens:** about 0.04M more, from this session's counter (about 14.45M → about 14.41M remaining). Approximate, not metered.
+- **Containers:** none.
+- **Network:** 28 read-only GitHub markdown renders. All are fictional snippets except one full-ledger text (tracked repository content).
+- **Scratch:** under `<scratchpad>/4536/`: `rule25_lib.py`, `rule25_probe.py`, `rule25_single.py`, `ledger_r6.lib`, `ledger_r6_equiv.py`, `full7_X1.*`, the `gh7_*.html` renders, and the `r6_*` captures. The throwaway has been removed.
+
+YES

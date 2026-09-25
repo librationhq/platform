@@ -940,3 +940,135 @@ SAFE
 - **The throwaways of `eb0ede4b`, `9cda4210` and `d107ad49`** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
 
 SAFE
+
+## Re-check (the thirteenth commit 925ee452: rule 24 as a whitelist) — 2026-09-25 13:05 IST (07:35 UTC)
+
+*Door 4535, under ruling 64, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I used two throwaway worktrees: `<scratch>/4535/wt9-925ee452`, and `<scratch>/4535/wt10-8ca02dcf` with the unit applied.*
+- *Both were removed with `git worktree remove --force`, and `git worktree list` names neither.*
+- *My door worktree is untouched and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- The r2 branch = `925ee452419a27af5c5ec3a5302ef7168f331cda`, one commit on `15576513`.
+- `origin/main` = `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2` (records part 7d). Since `d107ad49` that move touched none of the ledger, the sidecar, `packages/spine`, `db/migrations`, the generator, the map or `evals/` (`git diff --quiet` → 0).
+- `git diff --stat 15576513 925ee452` → `packages/spine/tests/test_capability_ledger.py | 91`, for `64 insertions(+), 27 deletions(-)`.
+- `tools`, `exchange`, `evals`, the map and the map test are unchanged (`git diff --quiet` → 0).
+- The added lines carry `0` home-path prefixes. The commit carries the trailers.
+- The step is still v3: sha256 `f40058af1bb7ea44…` for the scratchpad copy and the checkpoint branch's copy at `23cf2e90`.
+
+### The diff, read whole
+- **`DELIMITER` and `FENCE` are removed,** and so is the fence tracker.
+- **`FENCE_LINE` = `^ {0,3}(```|~~~)`** and **`TABLE_TAG` = `<(table|tr|td|th)\b`, `re.I`**.
+- **In `parse`,** after rule 23, three steps run:
+  - the whitelisted counts range is found: the first two `FENCE_LINE`s after the first line whose strip is `## Counts`, admitted only if both begin with ``` ;
+  - every line anywhere holding a table tag is refused;
+  - every line outside the one table and that range is refused if it is a fence line, or else if it holds `|`.
+- **The new lies:** H2 and H2b (B3: a bar-less table whose delimiter is spaced with U+000B or U+000C), H5b (a fence line inside an HTML comment), H11 and H11b (a blockquote table, barred and bar-less) and H13 (`<TABLE>` upper case).
+- **R11b and R11d** now expect the new refusals.
+- **The old control** ("a delimiter row in a fence" passes) becomes a lie: a second fenced block is refused.
+- **Item 24 states the ceiling:** "a claim a reader could still see and the counts omit is one not written as a table — prose, a list item, an image, or HTML that is not a table tag (a `<div>` grid)".
+- **The removed lines** are the old item-24 text, the two old regexes, the tracker, and the two old fragments and control. No lie was removed without its replacement.
+
+### Runs
+- **925ee452 as pushed** (throwaway wt9): `Ran 3 tests in 0.594s` / `FAILED (failures=1)`. The refusals are the two hand rows, `L-S4.machine-done` and `G-J1-b`. Rule 22 returns `[]`.
+- **No honest ledger is refused, and the counts are unchanged.** I ran `parse()` under `15576513`'s module and `925ee452`'s on the ledger at seven tips. At every tip:
+  - the new module finds no problems;
+  - the old and new counts are equal (`True`) and the typed block equals the new output (`True`);
+  - no `|` line stands outside the table, no table tag stands anywhere, and the only fence lines are the counts block's two.
+
+  | Tip | Rows | The counts block's fence lines |
+  |---|---|---|
+  | `d68cc7ad` | 200 | 95, 111 |
+  | `fc6859d8` | 204 | 97, 113 |
+  | `9cda4210` | 204 | 97, 113 |
+  | `d107ad49` | 204 | 97, 113 |
+  | `15576513` | 204 | 99, 115 |
+  | `8ca02dcf` | 204 | 97, 113 |
+  | `925ee452` | 204 | 99, 115 |
+- **The step v3 on wt9 → exit 0.** It printed its counts whole: `rows: 204 · class loop: 16 · class ac: 69 · class journey: 22 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 1`, then `module: OK`. `git diff --numstat` → `4 4`.
+  - Both modules → `Ran 16 tests in 5.271s` / `OK`.
+  - Refusals `[]` and `[]`; the typed counts equal the module's output.
+  - `--check` → `byte-equal`, rc=0.
+- **The newest `main`** (throwaway wt10 of `8ca02dcf`): `git diff fc6859d8 925ee452` was written to a file and applied with `git apply --index`: rc=0. The step v3 → exit 0, `module: OK`. Both modules → `Ran 16 tests in 5.338s` / `OK`. `--check` → `byte-equal`, rc=0.
+- **The sweep at `925ee452`:** `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. `test_archmap` is in shard 4 at position 2; `test_capability_ledger` is in shard 2 at position 3.
+
+### My sabotage sets, controls green on the re-stated copy
+- **The ledger, 41 of 44 RED** (`r8_sabotage_ledger_4535.py`). Control: `Ran 3 tests in 0.589s / OK`.
+  - My 35 standing hunks are RED, including X22f, R23a′, R23b′, R23c′ and A24x. The six hunks for the removed tracker (R24a–f) were dropped.
+  - **Rule 24's whitelist, nine new hunks.** These are RED:
+    - W1 (the `|` rule removed), `failures=5`;
+    - W2 (the fence-line rule removed), `failures=3`;
+    - W3 (the table-tag rule removed);
+    - W4 (tags read case-sensitively);
+    - W5 (the whitelist runs from the counts block to the end), `failures=8`;
+    - W7 (the `## Counts` heading never found), `failures=4`.
+  - **Three survive:**
+    - **W6** (`~~~` no longer a fence line). Survives, and harmless alone: a `~~~` fence can only turn a table into code, so a reader sees less, and every `|` line stays refused whatever the fences.
+    - **W8** (the whitelisted pair need not be ``` ). Survives, and harmless alone: the counts regex needs ``` fences directly under `## Counts`, and those two lines must then be the whitelisted pair, or they are refused as other fence lines.
+    - **W9** (the table-tag check moved after the whitelist skip, so it no longer looks inside the one table or the counts block). Survives, and **load-bearing**: see A23.
+- **The generator, 17 of 17 RED** (`r2_sabotage_map_4535.py` on wt9). Control: `Ran 13 tests in 4.697s / OK`. The tree ended `status after: clean`.
+
+### The whitelist's own edges (in memory, on the re-stated ledger)
+
+| Shape | Result |
+|---|---|
+| control, as committed | PASSES `[]` |
+| 1) a `x \| y` line inside the counts block | Rule 24 lets it stand there. It is REFUSED by the counts compare (`the \`## Counts\` block differs from the table`), so the counts block can hold nothing but the counts |
+| 2) a `\|` in the header prose (`` `id \| class` `` in inline code) | REFUSED, rule 24 (`line 55 holds \`|\` outside the one table`). A future header may carry no `\|`, even in code |
+| 3) a `~~~` line in the prose | REFUSED (`opens or closes a fenced block other than the counts block`) |
+| 4a) an indented ``` at four spaces, alone | PASSES. Right: it is indented code, not a fence |
+| 4b) the same, then a `\|` line | REFUSED, by the `\|` rule |
+| 5) `<TR>` upper case | REFUSED (`holds an HTML table tag`) |
+| 6a) `<tbody>…</tbody>` alone | PASSES. No cell tag; see A24 |
+| 6b) `<thead>` and `<caption>` alone | PASSES. The same |
+| 7) a nested `<table><tr><td>G-LS-9</td><td>RED</td></tr></table>` inside a row's capability cell | REFUSED (`line 173 holds an HTML table tag`). **Under W9 it PASSES `[]`**: A23 |
+| 8) a LaTeX matrix, `$$ \begin{matrix} \text{G-LS-9} & \text{RED} \end{matrix} $$` | PASSES `[]`. A rendered grid the counts omit; see A24 |
+| 9) a `\|` inside an HTML comment | REFUSED. A false positive, and fail-closed |
+| 10) an escaped `\\|` in prose | REFUSED. The same |
+| 11) a "table" whose pipes are the entity `&#124;` | PASSES. Right: GFM builds no table from entities |
+| 12) a CRLF ledger | PASSES. Right |
+| 13) B3: a U+000B-spaced delimiter, bar-less table | REFUSED, three `\|` lines by name |
+| 14) a fence line hidden in an HTML comment | REFUSED |
+| 15) a second `## Counts` heading with a ``` pair before the real one | REFUSED: the real block's fence lines become other fence lines, and the counts compare fails too |
+
+### Is the module's stated ceiling honest? Yes, with one shape to add.
+Every GFM table needs an ASCII `|` in its delimiter row, and every HTML table needs a `<table>`/`<tr>`/`<td>`/`<th>` tag. The whitelist refuses both everywhere outside its two homes, and the tag everywhere, so what remains is what the ceiling says: "a claim … not written as a table". The ceiling names prose, a list item, an image, and HTML that is not a table tag. It leaves out one rendered grid: a math block (edge 8), which GitHub renders from `$$` without any of those. See A24.
+
+### What my earlier grounds now read
+- **A22 (rule 24 wider and narrower than CommonMark): SUPERSEDED by the whitelist.**
+  - The narrow side is closed: blockquote tables (H11, H11b) and raw HTML tables (H13) are fixture lies, refused.
+  - The wide side is now the design: any `|` or second fence outside the two homes is refused, including in indented code (4b) and comments (9). That is fail-closed, and no honest ledger has one.
+- **A21, A19, B2 and A11 stay cured:** R23a′–c′ are RED, X22f is RED, no row is deleted and rule 22 is intact.
+- **A24 / E8 (CRLF) stays cured:** edge 12 passes, and A24x is RED.
+
+### BLOCKING (re-check, 925ee452 + the step v3)
+
+**None.**
+- The thirteenth commit changes only the ledger test and does what §15 says.
+- No honest ledger is refused at any of the seven tips, including the newest `main`, and the counts are unchanged.
+- The module is green with the step, on the branch and on `8ca02dcf`, and the map is byte-equal on both.
+- My generator set is 17 of 17 RED. My ledger set is 41 of 44 RED. Of the three survivors, two cannot hide a row alone, and the third, W9, is a tooth the committed code has but no lie witnesses (A23).
+- The sweep is unchanged.
+
+### Advisory (re-check, 925ee452)
+
+- **A23. The table-tag check's reach into the one table has no witness.**
+  - Moving the check after the whitelist skip (W9) leaves the module green.
+  - Under W9, a nested `<table><tr><td>G-LS-9</td><td>RED</td></tr></table>` in a row's capability cell passes with `[]`. The committed code refuses it by line (edge 7).
+  - That check is the only guard against a table rendered inside a cell, because the `|` rule exempts the table's own lines.
+  - Cure, one fixture lie: a `<table>` tag in a fixture row's capability, expecting `an HTML table tag`.
+- **A24. Name the math grid in the ceiling, and tell future hands what the whitelist costs.**
+  - Item 24's ceiling should add "a math block (`$$ … \begin{matrix} … $$`)". GitHub renders it as a grid with no `|` and no table tag (edge 8, `[]`).
+  - `<tbody>`, `<thead>` and `<caption>` alone pass (6a, 6b). They render no cells, which is right; the ceiling could say so.
+  - The ledger's header should say what the whitelist now forbids: no `|` anywhere outside the table, not in inline code, an HTML comment or an escaped `\|`, and no second fenced block. Otherwise the next honest prose edit meets the refusal cold (edges 2, 9, 10).
+  - This can go in the header line A20 already asks for.
+
+### Could not verify (re-check, 925ee452)
+
+- **Not run:** `check_landing` on the landing's eventual base, CI, Linux, the full shards, DB tests and `test_suite_integrity`.
+- **Not rendered.** I did not render edges 6, 8 and 11 in GitHub. They are judged from the GFM and HTML parsing rules.
+- **The throwaways of `eb0ede4b`, `9cda4210`, `d107ad49` and `8ca02dcf`** show the patch applies and is green. They do not show that the eventual re-cut commit will be byte-identical to them.
+
+SAFE
