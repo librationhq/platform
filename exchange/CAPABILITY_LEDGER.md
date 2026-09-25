@@ -6,7 +6,7 @@
 
 **What counts as an E\* witness.** E\* is the inventory's 171 tests (§3b) plus the tests admitted by a dated append to `exchange/TESTING_DOCTRINE.md` §8. E\* grows only that way. Today §8.7 admits one: `test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT`, which makes 172. That append lands with the same records landing. The carve-outs are the inventory's §4 rules. A row may also list an isolated witness, or a witness a door could not verify, beside an E\* or carve-out one. Such a witness does not count toward GREEN; it only shows where else the capability is exercised. I-5's `test_worker_seams` witness is one of these (doctrine §8.7).
 
-**What a door report proves, as evidence.** It shows the witness's module run green at the door's own tree. The oracle on `main` re-runs every witness on every landing, in CI's six `spine-statespec` shards. The test's static witness check shows the witness's `def` is on this tree. A GREEN row's evidence must contain a line that names each witness module by its full name, as a whole token, beside a green run marker (the test's rule 13; the short name without `test_` is not read, door 4533's A13). The trees the cited doors ran:
+**What a door report proves, as evidence.** It shows the witness's module run green at the door's own tree. The oracle on `main` re-runs every witness on every landing, in CI's six `spine-statespec` shards. The test's static witness check shows the witness's `def` is on this tree. A GREEN row's evidence must contain a line that names each witness module by its full name, as a whole token, beside a green run marker in the same segment of the line, on a line that reports no failure, error, skip or empty run (the test's rule 13; the short name without `test_` is not read, door 4533's A13; doors 4535 and 4536). The trees the cited doors ran:
 - 4426 (Journey 2): `9c4fcac5`
 - 4430 (the scanner cure): `3d713137`
 - 4447 (U2–U2c): `68351ac5`
@@ -48,6 +48,8 @@ One row is one committed capability. There are six classes:
 - `refusal`: the refusals a capability must make, by class and never by value, each with its witness.
 - `scope`: the committed scope beyond Phase 1, plus the Phase-1 items the other classes do not hold.
 
+A row's class is the one its id names, and the test refuses any other: `AC-`, `G-A`, `G-FM-` are `ac`; `L-`, `G-LS-` are `loop`; `J-`, `G-J` are `journey`; `I-`, `G-I-` are `integration`; `R-` is `refusal`; `SC-` is `scope`.
+
 The map's 67 gaps are rows `G-<gap id>`. They are the build's queue from this landing on.
 
 The columns are fixed: `id · class · capability · mechanism · witness · floor · evidence · state`.
@@ -75,7 +77,7 @@ The columns are fixed: `id · class · capability · mechanism · witness · flo
 - **RED**: the mechanism is `—`, so it is not built on `main`. A row whose capability says its unit is in flight or doored but not landed may also be RED. **RED over AMBER:** an unbuilt `ac` row reads RED even though its floor is `UNMEASURED`.
 - **WAITS-FOUNDER**: blocked on the founder's own act. It is allowed only for the map's thirteen F-gated gaps, which the test pins as `WAITS_FOUNDER`.
 - **SCOPE-PHASE-n** (n from 2 to 5): committed scope for a later phase. It is never allowed for a row the rulings put in Phase 1. The test pins `SC-standing`, which ruling 113 put in Phase 1, and refuses it on every `ac`, `loop`, `journey` and `refusal` row, on every map gap (`G-`), and on an `SC-P<n>.` row naming a phase other than its id's.
-- **SUPERSEDED→id**: a later row replaced this one. `evidence` names the landing that did it, and the row it points at names this row's id in its capability.
+- **SUPERSEDED→id**: a later row replaced this one. `evidence` names the landing that did it, and the row it points at says `supersedes <this id>` in its capability and is neither RED nor itself superseded.
 
 ## The law
 
@@ -102,8 +104,8 @@ class journey: 22
 class integration: 19
 class refusal: 61
 class scope: 17
-state GREEN: 53
-state AMBER: 60
+state GREEN: 54
+state AMBER: 59
 state RED: 61
 state WAITS-FOUNDER: 12
 state SCOPE-PHASE-2: 12
@@ -300,7 +302,7 @@ state SUPERSEDED: 1
 | R-OP.quarantine | refusal | Re-admission refuses a fold-shaped row, and a second readmit is a 409 naming the first human | route:POST /api/console/quarantine/{quarantine_id}/readmit | tests/test_console_quarantine.py::Quarantine::test_a_FOLD_shaped_row_is_VISIBLE_and_REFUSES_re_admission; tests/test_console_quarantine.py::Quarantine::test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | GREEN |
 | R-OP.escalation | refusal | A second close of an escalation is a 409 that names the operator, never the person | route:POST /api/console/escalations/{task_id}/resolve | tests/test_console_escalations.py::Escalations::test_a_SECOND_close_refuses_409_and_NAMES_THE_OPERATOR_not_the_person | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | GREEN |
 | R-ALL.tenancy | refusal | No statement touches a tenant-scoped table without its own tenant predicate, and an unset tenant context refuses | packages.spine.tenancy::assert_session_tenant | tests/test_tenancy_guard.py::TenancyGuard::test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED; tests/test_tenancy_guard.py::TenancyGuard::test_AN_UNSET_CONTEXT_REFUSES_AND_A_MATCHING_ONE_PASSES | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | GREEN |
-| R-ALL.roles | refusal | No application role may write anywhere its rule does not grant (the role × surface matrix). AMBER: the one door that ran `test_access_matrix` green (DOOR-4522) records it only as `access_matrix`, a short name rule 13 no longer reads (door 4533's A13); GREEN again when a door records the run by the module's name | migration:0116_the_role_that_rls_binds.sql | tests/test_access_matrix.py::AccessMatrixTest::test_NO_application_role_may_WRITE_anywhere; tests/test_access_matrix.py::AccessMatrixTest::test_the_matrix_is_NOT_VACUOUS | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | AMBER |
+| R-ALL.roles | refusal | No application role may write anywhere its rule does not grant (the role × surface matrix) | migration:0116_the_role_that_rls_binds.sql | tests/test_access_matrix.py::AccessMatrixTest::test_NO_application_role_may_WRITE_anywhere; tests/test_access_matrix.py::AccessMatrixTest::test_the_matrix_is_NOT_VACUOUS | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evals/records/door-page-lane-2026-08-28.md | GREEN |
 | R-ALL.person-data | refusal | The tracked tree carries fictional data only: every email address and telephone number is in the fictional register | packages.spine.pii::non_fictional_pii | tests/test_fictional_register.py::FictionalRegisterTest::test_every_email_address_is_in_the_fictional_register; tests/test_fictional_register.py::FictionalRegisterTest::test_every_telephone_number_is_in_the_fictional_register | n/a | evidence/doors/scanner-cure-2026-09-24/DOOR-4430.md | GREEN |
 | R-ALL.shield | refusal | The evidence endpoint carries the shield it did not write: a shielded reporter is withheld at read. The elevation producer is G-A16-a | route:GET /api/console/cards/{card_id}/evidence | tests/test_api.py::ApiEvidenceTest::test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/u2g-console-text-2026-09-24/DOOR-4472.md | GREEN |
 | SC-standing | scope | The member's own standing surface: held, warned, appeal. It is the covenant's promise made visible. It is Phase 1 by ruling 113 of 2026-09-25, and G-A13-a's neighbour | — |  | n/a |  | RED |
