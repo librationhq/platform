@@ -608,6 +608,9 @@ class FullLoopRehearsal(unittest.TestCase):
         # assertion below was made by ONE unit test and by no end-to-end
         # test; that test is deleted and named in full beside the line that
         # now carries its assertion. All are facts about this one pass.
+        # (2026-09-26, door 4566 B1: two of the six carried a further
+        # assertion no line here makes, and are RESTORED beside their
+        # fold rather than replaced by it — each is marked below.)
         with self.conn.cursor() as cur:
             # packages/spine/tests/test_pipeline.py::PipelineTest::test_all_eight_steps_run_and_are_sealed
             # packages/spine/tests/test_pipeline.py::PipelineTest::test_a_NON_STREAMING_client_that_answers_in_time_is_HONOURED
@@ -619,6 +622,9 @@ class FullLoopRehearsal(unittest.TestCase):
                              "every step must leave its own envelope (§5.1)")
             # packages/spine/tests/test_pipeline.py::PipelineTest::test_U5_IS_NEVER_ASKED_and_the_ROW_SAYS_SO
             # — founder ruling C5-5: U5 costs nothing and its row says why.
+            # RESTORED (door 4566 B1): the test also pins the seal's
+            # wording ('no candidate list was available'), which this
+            # row read does not; it stays the witness of that.
             cur.execute(
                 "SELECT tokens_in, tokens_out, latency_ms, "
                 "output->>'cause', output->>'failure_kind' "
@@ -643,6 +649,9 @@ class FullLoopRehearsal(unittest.TestCase):
                 "the routing seal names no run, or not this card's U2 run "
                 "— a backfill has nothing to prove itself against")
         # packages/spine/tests/test_pipeline.py::PipelineTest::test_a_SKIPPED_U5_neither_DEGRADES_the_pass_nor_PULLS_A_HUMAN
+        # RESTORED (door 4566 B1): the test also pins that the healthy
+        # pass seals no `cause` (the outage word), which this line does
+        # not; it stays the witness of that.
         self.assertEqual(
             [p["steps_degraded"] for p in
              self._staged(card, "understand.pipeline_completed")], [[]],
