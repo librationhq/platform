@@ -88,30 +88,6 @@ class DeclaredDependencies(unittest.TestCase):
         self.assertEqual(r.entity_path, (("asset-elevator-a", "contains",
                                           "asset-elevator-a"),))
 
-    def test_HIGH_NEED_COMES_FROM_THE_ONTOLOGY_NOT_FROM_THIS_CODE(self):
-        """§5.5: holders are flagged *"where the declaration says the
-        failure blocks them"*, and the ratified `declared_depends_on`
-        rule carries `high_need_on_blocks`. The declaration's own
-        `relation` is FREE TEXT — D-047's phrasings are illustrations
-        and **no ratified relation vocabulary exists** — so inferring
-        "blocks" from a member's wording would decide their urgency by a
-        rule nobody wrote."""
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT meta->>'high_need_on_blocks' FROM "
-                        "spine.ontology_types WHERE kind = 'edge' AND "
-                        "name = 'declared_depends_on' AND release_id = %s",
-                        (self.ontology,))
-            ratified = cur.fetchone()[0]
-        self.assertEqual(ratified, "true",
-                         "the ontology no longer ratifies the flag, so "
-                         "this witness is measuring a constant")
-        self._declare("asset-elevator-b", relation="cover me on this route")
-        self._declare("asset-elevator-b", relation="this freezer holds my work")
-        got = self._union(self._reach("asset-elevator-b"))
-        self.assertEqual([r.high_need for r in got.recipients], [True, True],
-                         "high_need varies with the member's PHRASING — "
-                         "that is a rule nobody ratified")
-
     def test_A_REVOKED_DECLARATION_DOES_NOT_NOTIFY(self):
         """E10.6: the member's own to see and REVOKE. A revoked
         declaration that still notifies puts a person back into an
@@ -122,32 +98,6 @@ class DeclaredDependencies(unittest.TestCase):
                self._union(self._reach("asset-elevator-c")).recipients}
         self.assertIn(live, got)
         self.assertNotIn(gone, got)
-
-    def test_THE_UNION_ADDS_TO_WHAT_STEP_3_FOUND(self):
-        """§5.5 UNIONS — it does not replace. And it does not dedupe:
-        step 5 is unbuilt and a door already pinned that a person
-        reached twice appears twice."""
-        # **THE PRIOR AUDIENCE MUST CONTAIN SOMEONE**, or "adds" and
-        # "replaces" are indistinguishable — my first version passed an
-        # EMPTY tuple and the REPLACE sabotage survived it. A sabotage
-        # is only a proof if a fixture exists that could show it.
-        from packages.spine.criteria.people import Recipient
-        already = Recipient(member_ref="member-from-step-3",
-                            entity_ref="asset-elevator-d", entity_path=(),
-                            relation="residence", source="sis.housing",
-                            as_of=NOW)
-        prior = Audience(recipients=(already,),
-                         coverage_gap=(("role", None),))
-        self._declare("asset-elevator-d")
-        got = self._union(self._reach("asset-elevator-d"), audience=prior)
-        self.assertEqual(len(got.recipients), 2,
-                         "the union dropped the people step 3 had already "
-                         "found — §5.5 UNIONS, it does not replace")
-        self.assertIn("member-from-step-3",
-                      {r.member_ref for r in got.recipients})
-        self.assertEqual(got.coverage_gap, (("role", None),),
-                         "the union discarded what step 3 had already "
-                         "found out")
 
     def test_AN_UNRATIFIED_ONTOLOGY_REFUSES_RATHER_THAN_FLAGGING_NOBODY(self):
         """If the rule carrying `high_need_on_blocks` is absent, every

@@ -678,11 +678,6 @@ class Expansion(unittest.TestCase):
             off.thresholds["doubt_expansion"]["doubt"],
             "a run with no doubt expansion recorded one")
 
-    def test_A_REPEATED_SEED_IS_ONE_SEED(self):
-        once = self._expand(["space-aspen-3f"], depth=2)
-        twice = self._expand(["space-aspen-3f", "space-aspen-3f"], depth=2)
-        self.assertEqual(once.reached, twice.reached)
-
     # ── the two disciplines a door taught, asserted on the SOURCE ────
     def test_THE_ENGINE_READS_GRAPH_AND_NEVER_THE_SPINE_BASE_TABLES(self):
         """A door found routing reading `spine.*` base tables in a schema

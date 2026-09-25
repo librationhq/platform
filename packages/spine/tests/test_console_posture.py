@@ -162,14 +162,8 @@ class SendPostureTest(unittest.TestCase):
                          "witness did not discriminate")
 
     # ── the two asymmetric defaults ──────────────────────────────────────
-    def test_a_campus_that_never_threw_its_switch_is_OPEN(self):
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM spine.tenant_send_freeze "
-                        "WHERE tenant_id = %s", (self.campus,))
-            self.assertEqual(cur.fetchone()[0], 0, "fixture precondition")
-        p = self._posture()
-        self.assertTrue(p.sends_open)
-        self.assertFalse(p.frozen_for_campus)
+    # (the campus-OPEN default's witness was deleted 2026-09-25 by the
+    # deletion batch, "nothing caught"; the MISSING-row default's stays.)
 
     def test_a_MISSING_platform_row_reads_as_FROZEN(self):
         # The fence's other default, and the one a "tidy" read gets

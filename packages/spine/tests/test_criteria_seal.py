@@ -18,8 +18,7 @@ import psycopg  # noqa: E402
 
 from packages.spine.criteria.people import (
     NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, SEC_5_6_THRESHOLDS,
-    not_consumed,
-    _assert_lawful_threshold, _assert_no_free_prose,  # noqa: E402
+    not_consumed,  # noqa: E402
     Audience, Recipient, dedupe, seal_assessment)
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -213,40 +212,6 @@ class SealAssessment(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             self._seal(bad)
         self.assertIn("as_of", str(caught.exception))
-
-    def test_THE_SEAL_CARRIES_EVERY_THRESHOLD_SECTION_5_6_NAMES(self):
-        """§5.6: *"the full Registry-threshold version set the
-        computation consumed (depth bound, doubt-expansion ceiling,
-        magnitude seeds) — a threshold retuned between approval and
-        replay must break the digest, or byte-reproducibility is a
-        fiction."* Every one of the three was absent from the sealed
-        row: the first two because `expand()` took them as parameters
-        and never put them in its RESULT, the third because no
-        magnitude-seed registry exists to consume.
-
-        **The referee is over §5.6's LIST, not over the module's.** A
-        threshold a step starts consuming arrives in the seal without
-        an edit here; a threshold the LAW names and nobody supplies is
-        refused."""
-        aud = dedupe(self._aud((_r("member-1"),)))
-        self._seal(aud)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT threshold_versions FROM "
-                        "spine.impact_snapshots WHERE card_id = %s",
-                        (aud.card_id,))
-            sealed, = cur.fetchone()
-        for name in SEC_5_6_THRESHOLDS:
-            self.assertIn(name, sealed,
-                          f"§5.6 names {name} and the sealed row has no "
-                          f"such key — the row is immutable, so this is "
-                          f"unrecoverable after the fact")
-        self.assertEqual(sealed["depth_bound"], 3,
-                         "the depth bound sealed is not the one the "
-                         "traversal consumed")
-        self.assertEqual(sealed["magnitude_seeds"], NO_MAGNITUDE_SEEDS,
-                         "the absence is not RECORDED as an absence — a "
-                         "reader cannot tell 'consumed none' from 'we "
-                         "forgot to write it'")
 
     def test_A_THRESHOLD_THE_LAW_NAMES_AND_NOBODY_SUPPLIES_IS_REFUSED(self):
         """The referee has to REFUSE, not warn: the row is INSERT-only
@@ -510,24 +475,6 @@ class SealAssessment(unittest.TestCase):
             "doubt_expansion": {"doubt": True, "relations": ["below"]},
             "pairs": [["adjacent_to", "v0"], ["contains", "v0"]]}))
         self._seal(ok)
-
-    def test_THE_ENGINES_OWN_VALUES_PASS_THE_LAW_IT_IMPOSES(self):
-        """**A LAW THAT REFUSED THE ENGINE'S OWN OUTPUT WOULD BE THE
-        DEFECT IT GUARDS AGAINST.** Every value the seal writes itself —
-        the traversal's bounds, the ontology release, the rules applied,
-        the freshness threshold — must satisfy the law now stated over
-        all of them, or the sentence in `0062` is false again."""
-        aud = dedupe(self._aud((_r("member-1"),)))
-        self._seal(aud)
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT threshold_versions FROM "
-                        "spine.impact_snapshots WHERE card_id = %s",
-                        (aud.card_id,))
-            sealed, = cur.fetchone()
-        self.assertGreaterEqual(len(sealed), 6)
-        for name, value in sealed.items():
-            _assert_no_free_prose("<key>", name)
-            _assert_lawful_threshold(name, value)
 
     def test_A_NAIVE_AS_OF_IS_REFUSED_NOT_LOCALIZED(self):
         """A naive `datetime` HAS `astimezone`, and

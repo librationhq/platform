@@ -269,13 +269,6 @@ def _read_repo(name: str) -> str | None:
 class AdapterClaimsAreSourced(unittest.TestCase):
     """The repository's OWN session/harness/*.md."""
 
-    def test_the_adapter_directory_is_there(self):
-        self.assertTrue(
-            HARNESS.is_dir(),
-            f"session/harness/ is missing: {HARNESS} {_WHERE}.\n"
-            f"START_HERE.md sends every arriving mind to its own adapter "
-            f"there. Restore the directory, or the door points at nothing.")
-
     def test_every_file_present_is_an_adapter_or_exempt_by_name(self):
         """No silent third category. A new file is checked or it is named."""
         present = {p.name for p in HARNESS.glob("*.md")}

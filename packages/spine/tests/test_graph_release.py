@@ -409,28 +409,6 @@ class GraphReleaseTest(unittest.TestCase):
                 "appeared by accident, `derived_fact` rows can now be "
                 "created and routed")
 
-    def test_a_CONJECTURE_must_say_how_it_was_PRODUCED(self):
-        """§6.1: every assertion carries its class *with provenance,
-        method/model, confidence, and expiry*. `0031` had provenance and
-        none of the other three.
-
-        It matters least for the seed (all `asserted_fact`, where the
-        source document IS the method) and most for the class the law
-        exists to house: FH-6 promises a hypothesis can be "stored,
-        compared, challenged, and disproven as a first-class claim", and
-        **none of that is possible without the method that produced it or
-        the confidence it carried.** A quarantine with nowhere to record
-        them is a holding pen.
-        """
-        with self.conn.cursor() as cur:
-            with self.assertRaises(psycopg.errors.CheckViolation):
-                cur.execute(
-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
-                    "ontology_release, node_id, node_type, label, "
-                    "epistemic_class, provenance) VALUES "
-                    "(%s,%s,%s,'bare-conjecture','duty_seat','x',"
-                    "'hypothesis','{}')", (T1, RELEASE, ONTOLOGY))
-
     def test_a_CONJECTURE_must_carry_ALL_THREE_companions(self):
         """**`0036` ENUMERATED THREE AND ENFORCED TWO, and I only found
         out because a door landed the third.**
@@ -761,64 +739,8 @@ class GraphReleaseTest(unittest.TestCase):
                                  "is untested")
 
     # ------------------------------- ROUTING'S EDGE SET IS DERIVED, NOT PICKED
-
-    def test_routings_edge_set_is_DERIVABLE_from_the_ratified_ontology(self):
-        """**THE FINDING THAT SHAPES PIECE 2, PINNED HERE SO PIECE 2
-        CANNOT QUIETLY IGNORE IT.**
-
-        `0005` gave every edge type an expansion law in `meta`, and four
-        carry `{"expands": "routing_never"}` — `route_to`, `backup_to`,
-        `escalates_to`, `governed_by` — under a comment that says why:
-        *"routing/policy never traversed for impact"*. So the SAME field
-        partitions both traversals in complementary directions: impact
-        walks every edge EXCEPT those, and routing walks EXACTLY those.
-
-        This test does not assert the four names as a list — that would
-        be the hand-picked thing it exists to prevent. It asserts the
-        PARTITION: the routing set is non-empty, the impact set is
-        non-empty, they are disjoint, and together they are every ratified
-        edge type. A fifth `routing_never` edge in a future release
-        changes the answer and breaks nothing here, which is the point.
-        """
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT name, (meta->>'expands') = 'routing_never' "
-                "FROM spine.ontology_types "
-                "WHERE release_id = %s AND kind = 'edge'", (ONTOLOGY,))
-            rows = cur.fetchall()
-        routing = {n for n, is_routing in rows if is_routing}
-        impact = {n for n, is_routing in rows if not is_routing}
-        self.assertTrue(routing, "no edge type is marked routing_never, so "
-                                 "routing has nothing to traverse and this "
-                                 "partition is vacuous")
-        self.assertTrue(impact, "every edge is routing_never, which would "
-                                "leave impact computation nothing to walk")
-        # **THE FIRST TWO ASSERTIONS HERE WERE TAUTOLOGIES and a door
-        # said so.** `routing` and `impact` were computed as the two
-        # halves of one boolean in this very test, so "disjoint" and
-        # "covering" could not fail for ANY data — they restated the
-        # comprehension above them. The real derivation proof is the
-        # fifth-edge test, which does discriminate; these now ask the
-        # database independently instead of asking themselves.
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT count(*) FROM spine.ontology_types WHERE "
-                "release_id = %s AND kind = 'edge' AND meta->>'expands' "
-                "IS NULL", (ONTOLOGY,))
-            unclassified = cur.fetchone()[0]
-            cur.execute(
-                "SELECT count(*) FROM spine.ontology_types WHERE "
-                "release_id = %s AND kind = 'edge'", (ONTOLOGY,))
-            total = cur.fetchone()[0]
-        self.assertEqual(
-            unclassified, 0,
-            "an edge type carries NO `expands` law, so it falls into "
-            "neither traversal — impact will not walk it and routing will "
-            "not either, and nothing anywhere says so")
-        self.assertEqual(
-            len(routing) + len(impact), total,
-            "the two traversals do not account for every ratified edge "
-            "type")
+    # (folded 2026-09-25 by the deletion batch into ⓪ of
+    # `test_full_loop_rehearsal`: no edge type without an `expands` law.)
 
 
 if __name__ == "__main__":

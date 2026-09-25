@@ -887,8 +887,14 @@ class Holds(unittest.TestCase):
                              json={"reason": "not ours"})
         self.assertEqual(r.status_code, 409, r.text)
         self.assertIn("escalation", r.json()["detail"])
-
-    # ── 6 · THE PROTECT AXIS MOVES (D-6) ─────────────────────────────────
+        # FOLDED 2026-09-25 (the deletion batch; INV-4541 §2.4, σ 042):
+        # `test_route.RouteSealAndStateTest.test_the_card_MOVE_and_its_EVENT_are_atomic`
+        # asserted that a refused engine act stages NO event; its one σ (a
+        # refusal swallowed) reddens this test too, and the no-event leg
+        # lives here now, on this card's refused terminal.
+        self.assertEqual(self._staged(card), [],
+                         "a REFUSED act staged an event — the record now "
+                         "claims a move that did not happen")
     def test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete(
             self):
         """Leg 10's positive half, through the console's own doors, one
