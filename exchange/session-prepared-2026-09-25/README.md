@@ -1,0 +1,1 @@
+# Session-prepared files of 2026-09-25 (the hand's working copies, kept on the evidence branch after the reboot of 07:30 IST cleared the session scratchpad; the scratchpad copies are the ones the scripts read — sync both ways with `cp`)

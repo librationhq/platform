@@ -1,0 +1,2 @@
+
+**Retired 2026-09-25 by the founder's ruling 106 (the worker register replaces this file).** The next free worker id is the largest id in the newest `exchange/digests/cost-ledger-<date>.md` plus one — every dispatched worker has a row there from its dispatch (`running` until its figures land) — by the command `grep -ho '^| 4[0-9]\{3\} ' exchange/digests/cost-ledger-*.md | sort | tail -1`. Nothing is appended here after this line.

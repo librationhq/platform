@@ -1,0 +1,26 @@
+# The one deletion batch after the fan-out (doctrine §6: a checker change — one maker, two doors, one register entry, the revert path, the digest) — accumulating as the groups report; each line names E or "nothing caught"
+## G8 (4521; the hand's reading, doctrine §8.6 / PR-17)
+- vitest `CaseRoom › §5.6 — only a DRAFT is offered a signature › shows the act on a draft and on a re-touched pending_approval` (V044) — nothing caught (the refusal panel carries `.signhold` on both states since D-078; V056, V061, V070 witness the act)
+- `test_console_lexicon.TheLexiconIsTotal.test_the_DELIBERATELY_RAW_set_is_PINNED_to_these_three` (P22) — nothing caught (pins a constant of the test module)
+- `test_console_lexicon.TheLexiconIsTotal.test_the_RULED_RAW_set_is_PINNED_to_these_two` (P24) — nothing caught (the same)
+- `test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_every_UNRULED_SURFACE_carries_its_REASON` (P50) — nothing caught (iterates the test's own dict)
+- `test_member_surface_floor.MemberSurfaceFloorTest.test_this_guard_DISCLOSES_its_own_limit` (P58) — nothing caught (asserts a sentence of its own module's header)
+## G7 (4524; the hand's reading)
+- `test_adapter_sources.AdapterClaimsAreSourced.test_the_adapter_directory_is_there` — nothing caught by any one-hunk σ; the module's three kept tests red on the same absence (the sibling named)
+- `test_tranche_stop_law.TrancheStopLaw.test_the_BY_PATH_LOAD_of_the_harness_stays_TRIPWIRE_FREE` — nothing caught (asserts test-support import lines)
+- `test_tranche_stop_law.TestTheScopeDisclosureAgainstTheReference.test_the_REFERENCES_class_set_has_not_drifted_under_the_pin` — nothing caught (a test-side pin over test-support code)
+## G4b (4519) — CONDITIONAL on G1, G2, G3a, G3b, G4a, G5's ledgers (re-derive at the batch's base; each FOLD moves its assertion into the named E first)
+- DELETE `test_console_approve.ApproveRoute.test_a_PENDING_APPROVAL_notice_IS_approvable` → E `test_console_reject.RejectRoute.test_a_REFUSAL_AGAINST_A_MOVED_NOTICE_is_REFUSED_by_the_CAS`
+- DELETE `test_console_holds.Holds.test_a_SERVED_or_DISCHARGED_audience_is_NOT_a_hold` → E `…test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY…`, `…test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO`
+- FOLD ×3 `test_console_freeze.FreezeRoute.{test_a_CAMPUS_LIFT_never_claims_OPEN_while_the_PLATFORM_stands, test_the_ANSWER_IS_THE_POSTURE_READ_the_strip_already_makes, test_the_LIFT_is_a_NEW_EPISODE_never_an_erasure}` → E `test_full_loop_rehearsal…test_ONE_INCIDENT_WALKS_EVERY_ORGAN_AND_ENDS_PROVABLE` (+ `…test_LIFTING_an_unfrozen_campus_is_409_and_NAMES_NOBODY`)
+- FOLD `test_console_holds.Holds.test_the_read_reports_ALL_FOUR_holds` → E `…test_THE_LOOP_CLOSES`
+- FOLD ×2 `test_console_quarantine.Quarantine.{test_a_DESTROYED_report_is_SEEN_and_a_NAMED_HUMAN_LANDS_it, test_an_OVERFLOWED_re_entry_SEALS_NOTHING_and_the_LIMIT_IS_DECLARED (a gap pin: its declared-limit assertion must move, never vanish)}` → E `…test_a_SECOND_readmit_REFUSES_409_and_NAMES_THE_FIRST_HUMAN`
+- FOLD ×2 `test_stale_clock.StaleClock.{test_the_beat_carries_the_clock, test_the_routed_clock_is_IDEMPOTENT_across_beats}` → E `test_living_loop.LivingLoop.test_ONE_INCIDENT_IS_CARRIED_BY_THE_WORKERS_OWN_BEATS`
+- DELETE-IF ×3 (final only if the other groups' σ also catch nothing): `test_paging.PageLane.test_j_the_beat_carries_the_page_organ`; `test_triage_exits.TriageExits.test_the_organ_says_UNCONFIGURED_rather_than_a_QUIET_ZERO`; `test_verification.Attestation.test_an_IN_FLIGHT_notice_does_NOT_block_the_resolve_edge`
+## G5 (4520)
+- FOLD `test_proof_merkle.ProofMerkle.test_merkle_root_matches_RFC6962_known_answers` → the known answers (n = 1…5) move into `test_third_party_verifier` as a named witness against the CLI's own `merkle_root`, then the test goes
+- DELETE `test_proof_chain.ProofChain.test_THE_WALK_FOLDS_INTO_A_CHAIN_THAT_RECOMPUTES` → E = the named E* of `test_third_party_verifier` that redden on σ 034/036 — CONDITIONAL on G3a's ledger (its C(T) includes `notify/draft.py::assess_and_draft`, `notify/compose.py::record_approval`)
+## G3a (4517) — ALL PROVISIONAL on G6 (the SQL laws), G4a (console/posture.py), G3b; re-derive when those ledgers are in
+- DELETE — nothing caught (10): test_console_posture 2, test_epoch_hold 1, test_freeze 3, test_notify_compose 1, test_q34_q35 2, test_send_policy 1 (named in the report's §4 open item 2)
+- DELETE, naming E (5): test_notify_compose 3, test_notify_dispatch 1 (a can-it-fail control — PR-17 applies: KEEP unless the control certifies nothing), test_send_policy 1
+- FOLD (5): test_console_posture 4 (→ E named per test), test_freeze 1

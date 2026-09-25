@@ -1,0 +1,10 @@
+# The hand's ledger append for rulings 115–118 (apply in the first landing after M-2 is on main; then `python3 -m packages.spine.tests.test_capability_ledger` regenerates the counts block, and the module must be green)
+
+## Edit one existing row
+- `G-J1-b`: state `WAITS-FOUNDER` → `SUPERSEDED→G-J1-b2`; evidence → `exchange/RULINGS_2026-09-25.md; <this landing's pull request>` (ruling 116 answered the question the row waited on).
+
+## Append four rows (in their class blocks)
+| G-J1-b2 | journey | Email opt-out is per channel, as today (ruling 116): "email opt-out arrives with the first email's own link". Owed: the witness that every first email carries a working opt-out link, and that using it withholds email and nothing else | packages.spine.notify.templates::render_body | | n/a | unsettled: whether the first email's body carries an opt-out link today is not established; a witness unit is owed (ruling 116) | AMBER |
+| L-S4.machine-done | loop | Machine-`done` stays (ruling 115): a `system_job` may assert `work_done` with itself named as the actor, and the proof records that no human asserted the completion. Owed: the witness for both clauses on the sealed event and in the export a stranger verifies | — | | n/a | unsettled: the store accepts a machine done today (docket 2026-09-24 line 22) but whether the sealed event names `system_job` and the proof says no human asserted it is not established; a witness unit is owed (ruling 115) | AMBER |
+| J-1.outsider | journey | Failure path, the outside reporter (ruling 117): a card with no dispatched audience re-enters triage with the reporter told so; the reporter is never left with silence. One unit after U11i's return lands | — | | n/a | exchange/RULINGS_2026-09-25.md | RED |
+| L-S7.zero-audience | loop | The zero-audience rest (ruling 118): a card whose audience count is zero after `protect_complete` rests as `resolved_pending_proof` only when no draft is armed and no recall is in flight; otherwise it stays active and says why — evaluate on every act (U11f part 2's shape). The proof never claims protection a recall undid | — | | n/a | exchange/RULINGS_2026-09-25.md | RED |
