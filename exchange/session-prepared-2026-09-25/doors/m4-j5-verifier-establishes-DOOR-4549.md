@@ -275,4 +275,92 @@ Each was its own command, `SPINE_TEST_WORKER=4549 python3 -m unittest packages.s
 
 *Verdict on `1119e872`, the cure: B1's two plants are now red at leg ③, but the same leg lets a same-notice extra approval through (B2).*
 
-REFUSED
+*Verdict on `1119e872`, written 2026-09-25T08:04:13Z: REFUSED (B2).*
+
+---
+
+## SECOND RE-CHECK — `65ed4135`, the maker's cure for B2 (appended 2026-09-25T08:18:55Z UTC, from the clock in the writing command)
+
+The same door, worker 4549, and no agents spawned. The fresh throwaway was `scratchpad/4549/wt3`, detached at `65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6`. Every plant was restored with `git checkout --` and followed by a porcelain check that asserted the tree empty, and the throwaway has been removed. I read the maker's report §10 (lines 290–373) whole.
+
+### The bytes
+
+- `git merge-base --is-ancestor 1119e872 65ed4135` exits 0, so this is a fast-forward. `git log --oneline 9cda4210..65ed4135` lists three commits: `65ed4135`, `1119e872` and `f879b495`.
+- `git diff --stat 9cda4210 65ed4135`, verbatim:
+  ```
+   ARCHITECTURE_MAP.md                                |   3 +-
+   .../tests/test_journey_5_verifier_establishes.py   | 351 +++++++++++++++++++++
+   2 files changed, 353 insertions(+), 1 deletion(-)
+  ```
+- Excluding those two paths prints nothing. `git diff --stat 1119e872 65ed4135` touches the module only (`14 insertions(+), 8 deletions(-)`). `git diff --stat 1119e872 65ed4135 -- ARCHITECTURE_MAP.md` prints nothing, and the map's sha256 is still `df04c90d45ef5a4f…`.
+- The module has **351 lines** (`git show 65ed4135:<module> | wc -l`) and sha256 `a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9`, which matches the maker's `a0adb5305c2c322e` ✓.
+- `python3 tools/archmap.py --check` prints `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` and exits 0.
+- `python3 evals/check_landing.py --base 9cda4210a37651d7d04307e6afe46e7abb8083de --head 65ed41353fd6dad8db67f954bb8f4b7e2ff18ca6` exits 0: `3 commit(s)  2 path(s)`, `sealed set: ✓`, `trailers: ✓ 3 commit(s)`, `person-data: ✓ clean over 353 added line(s) in 2 file(s)`, `check_landing: ✓ all five checks clean`.
+- **What the cure changes.** The diff `1119e872..65ed4135` touches only the docstring's ③ row (line 21), three lines of its red-first list, and ③'s approvals assertion. The dict becomes `sorted((notice_id, actor_type, actor_ref) …)`, compared to `sorted([(notice, "human", loop.SEAT), (confession, *named)])`. Nothing that s1–s7 target moved.
+
+### B2's hunk re-planted in both seal orders, and my two new plants (`door_sabotage3.py`; each run under `capture3.py`)
+
+| σ | one-hunk change in `notify/compose.py` | exit | the failure, copied from `re3-<σ>.run.txt` | approvals in the bundle the CLI verified; CLI #1 |
+|---|---|---|---|---|
+| **e1 · an `ops-lead` approval sealed BEFORE the real one** (B2's hunk) | line 871 | **1** | `File "packages/spine/tests/test_journey_5_verifier_establishes.py", line 260` … `AssertionError: Lists differ: [('0f[59 chars]), ('0f1819f8-f4e9-4977-aa54-9ee5642f684d', 'h[143 chars]ad')] != [('0f[59 chars]), ('bc3e8bb1-a0ab-4ef2-aac6-884e34f472f1', 'h[17 chars]ra')]` / `First differing element 1:` / `('0f1819f8-f4e9-4977-aa54-9ee5642f684d', 'human', 'ops-lead')` / `First list contains 2 additional elements.`; `Ran 1 test in 25.517s`, `FAILED (failures=1)` | 18 ops-lead, 19 dean-rivera, 40 ops-lead, 41 dean-rivera; exit 0 `GREEN: … all 46 events … (head pinned and reached)` |
+| **e2 · the same approval sealed AFTER the real one** | line 876 | **1** | line 260: `AssertionError: Lists differ: [('68[60 chars], ('688f790c-4375-45cb-8655-a4b2146f00f0', 'hu[142 chars]ad')] != …` / `('688f790c-…', 'human', 'ops-lead')` / `First list contains 2 additional elements.`; `Ran 1 test in 24.701s`, `FAILED (failures=1)` | 18 dean-rivera, 19 ops-lead, 40 dean-rivera, 41 ops-lead; GREEN, 46 events |
+| **f1 · the right human, the wrong actor type** | line 876: `{"type": "human", "ref": approver_ref}` → `{"type": "system_job", "ref": approver_ref}` | **1** | line 260: `AssertionError: Lists differ: [('7a[33 chars]1', 'system_job', 'dean-rivera'), ('94e169f1-a[53 chars]ra')] != [('7a[33 chars]1', 'human', 'dean-rivera'), …]` / `First differing element 0:` / `('7a96c36a-0c98-4c21-a820-d616b674d4b1', 'system_job', 'dean-rivera')`; `Ran 1 test in 23.312s`, `FAILED (failures=1)` | 18 and 39 are `system_job`/`dean-rivera`. The fold seals a declared machine faithfully. GREEN, 44 events |
+| **f2 · the real approval sealed twice** | line 876: the identical `record_approval` INSERT, with `approver_ref`, executed a second time | **1** | line 260: `AssertionError: Lists differ: …` / `First differing element 1:` / `('61511b93-45ce-4c10-b6f2-fa1589ef4ba6', 'human', 'dean-rivera')` / `First list contains 2 additional elements.` / `First extra element 2:` / `('ebb9276a-3650-4d0c-878d-abda7060e1c5', 'human', 'dean-rivera')`; `Ran 1 test in 25.293s`, `FAILED (failures=1)` | 18, 19, 40 and 41 are all human/`dean-rivera`, two per notice; GREEN, 46 events |
+
+**4 of 4 red at leg ③, line 260, in either seal order.** `_skeptic` is at line 221. In every capture the stranger's first CLI run exited 0 with the head pinned, so ② held and ③ is the reader that refused. The maker's "line 257 … in the committed file the assertion starts at line 260" matches ✓.
+
+### Leg ③: the docstring read against the code
+
+- **Docstring, line 21:** *"the card carries EXACTLY two approvals, one per notice (the notice's and the apology's), each naming that human — never the machine, never another seat, never an extra one in any seal order — and the apology's approver is the correction's own actor (C1b)"*.
+- **Code, lines 252–265.** `named` (the correction's actor) is asserted equal to `("human", loop.SEAT)`. The sorted list of `(notice_id, actor_type, actor_ref)` over every `notice.approved` whose `card_id` is this card is asserted equal to the sorted pair `(notice, "human", SEAT)` and `(confession, *named)`.
+- **Each clause, against its evidence:**
+  - "Exactly two, one per notice": e1, e2 and f2 fail with 2 additional elements.
+  - "Never the machine": f1 here, and d1 on `1119e872`.
+  - "Never another seat": e1, e2, and d2 on `1119e872`.
+  - "In any seal order": e1 and e2.
+  - "The apology's approver is the correction's own actor": `(confession, *named)`.
+- **The claim now equals the assertion.**
+- **Scope, which is in the docstring's own words:** "the card carries". An approval sealed under another `card_id` is outside `this_card` and outside the claim.
+
+### Green on `65ed4135`
+
+Each was its own command, `SPINE_TEST_WORKER=4549 python3 -m unittest packages.spine.tests.<m> > re3-green-<m>.txt 2>&1`, with the exit status read directly:
+- `test_journey_5_verifier_establishes` → exit=0, `Ran 1 test in 26.832s`, `OK`
+- `test_full_loop_rehearsal` → exit=0, `Ran 1 test in 22.448s`, `OK`
+- `test_living_loop` → exit=0, `Ran 20 tests in 47.541s`, `OK`
+- `test_walk_join` → exit=0, `Ran 1 test in 20.670s`, `OK`
+
+### The earlier findings, closed or carried
+
+- **B1:** closed on `1119e872` (the RE-CHECK section above).
+- **B2:** closed here.
+- **Advisory A9 is taken.** §10 (maker's report, line 297) says §9's "no missing or extra approval" was false of `1119e872`. It leaves §9 as written, which keeps the maker's report append-only.
+- **Advisories A1–A8** stand as settled in the RE-CHECK section.
+- **Container:** walk_join's container outlived its run again (`spine-intake-test-pg-4549`, `Up 42 seconds`). I removed it (`rm-exit=0`, then 0 containers matching `pg-4549`).
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+None new. A1–A9 are settled above.
+
+## Could not verify
+
+- **CI's Python 3.12 and OpenSSL 3.0.x:** the hedge of doors 4506/4510 stands. A local green is not a CI green.
+- **The module inside its shard's shared process (A7):** not run.
+- **The maker's s1–s7 were not re-driven by me on `65ed4135`.** Their target lines are untouched by the B2 cure, per the diff read above. s1–s5 were re-driven by me on `f879b495`. s6 and s7 were never run by me.
+- **An approval aimed at a real second card's notice:** this campus holds one card, so my e3 on `1119e872` approximated it with a fabricated notice id.
+- **The maker's §10 cost figures:** tokens 20,401 and 402,774, about 14 tool calls, and wall time 08:04:57Z–08:11:32Z.
+
+## Cost (second re-check)
+
+- **Tokens:** by my session counter, 14,729,806 left at the first tool result of this re-check and 14,713,478 left at the reading before this append, so **16,328 consumed**. This append and the hand-back are not counted.
+- **Tool uses:** about 12, counted by hand. That is not a machine count.
+- **Wall time:** 08:13:14Z (first command of this re-check) to 2026-09-25T08:18:55Z.
+- **Test compute:** the J-5 module 5 times (4 plants under capture, 1 green); the three base modules once each.
+
+*Verdict on `65ed4135`: B1 and B2 are both cured. Every approval plant I have made on this leg (d1, d2, e1, e2, e3, f1, f2) is now red at leg ③ while the stranger's pinned CLI run stays GREEN. The bytes are the module and the map only, and the map is byte-equal to regeneration.*
+
+SAFE

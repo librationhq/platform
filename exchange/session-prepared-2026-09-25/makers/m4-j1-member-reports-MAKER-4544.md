@@ -190,3 +190,159 @@ All runs below used `SPINE_TEST_WORKER=4544 PYTHONPATH=<worktree> python3 -m uni
 7. **`origin/main` moved** to `8ca02dcf` during the work (records only, no overlap measured). The landing should cherry-pick onto the then-current main. The map's counts stay right unless another test module lands first; `test_archmap` would say so.
 
 /private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/m4-j1-member-reports-MAKER-4544.md
+
+---
+
+## Cure for door 4550's refusal (B1) — appended 2026-09-25, last measurement 08:18:03Z
+
+The door's report: `<scratchpad>/doors/m4-j1-member-reports-DOOR-4550.md`. I read it whole. The coordinator's brief for this cure: widen the assertion over every session-less read, narrow the words to that truth naming the declared posture (R3, C2-3, Q-13), fold in the door's measurements of my open concerns, change no product file, and add one new commit.
+
+**B1, in the door's words.** "Leg ④'s refusal is narrower than the docstring claims, and the docstring's claim is false on the tip's served table." My assertion read only the census rows under `" /api/reports"`, while `GET /api/console/queue`, `…/cards/{card_id}/evidence` and `…/cards/{card_id}/notices` answer anyone. The door's plant D10, an unauthenticated `GET /api/console/reports/{report_id}`, left the module green: `exit=0 Ran 1 test in 30.290s OK`. The door was right; the fault was my words and my assertion's scope.
+
+**What changed in the module** (the commit touches only this file; product, map and ledger untouched):
+- **Leg ④ now claims only the member surface.** `/api/reports` has no route that reads a report back. The docstring, the comment and the assertion's message say that and no more. The message is "the member surface grew a route: a read-back door for a report, with no member session behind it".
+- **A new block after BEAT 1.** Every session-less GET the app serves is taken from its own table: `_resolved()` rows whose dependant `_is_gated` says is ungated, both imported from `test_console_route_guard`.
+  - The set is pinned to a literal `OPEN_READS` of 13 routes, measured on this tree: the 6 console reads (queue, evidence, notices, send-posture, oidc start, oidc callback), the intake safety posture, `GET /n/{token}`, `GET /healthz`, and FastAPI's four schema pages.
+  - The SPA shell `GET /{spa_path:path}` exists only when `web/dist` is on disk, so it is set aside by name, with its reason in a comment.
+  - A new session-less read turns the module red. D10 does, and so do S7 (ledger ungated) and S15 (export ungated).
+- **Each open read is asked with her card and report ids**, with no session. The pins:
+  - no open read's body contains any of the evening's four reporter contacts;
+  - exactly one open read serves her words: `{"GET /api/console/queue"}`;
+  - exactly two carry her ids: the queue, and the notices, which echo the card id;
+  - the queue row's 20 field names, and her row's `report_id`, `source_channel`, `content_withheld` and `content_text` (her words, verbatim);
+  - the evidence rows' 9 field names, and that they are U1–U8;
+  - the one notice's 11 field names, and its `(state, owner_ref, recipient_count, approval)` = `("draft", seat-loop-desk, 4, None)`;
+  - `…/ledger` and `…/export` answer 401 to no session. That is the door's A7: the export's gate is now asserted, not leaned on.
+- **Where the pins come from.** I measured the field lists and the with-words/with-ids sets first, with a scratch probe (`<scratchpad>/4544/probe_open_reads.py`, never committed). The eight steps came from one measuring run: `AssertionError: Lists differ: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8'] != []`, from the `STEPS_SEEN = []` placeholder. The pins record what the tree serves today. They are not a judgment that it is right: the posture is ruled (Q-13; `test_console_route_guard`'s RATIFIED_PUBLIC for the queue and evidence, DOCKETED_OPEN for the notices).
+- **The docstring, folded from the door's advisories:**
+  - It names the SMS dead end the journeys map records (`evidence/maps/journeys-2026-09-24.md`, "SMS: dead end", under J-1.distress's missing half), "named here, not asserted".
+  - It names the walkable legs left out (A4): U3 abstention, the SMS reserved words (reply-only), and a web tripwire report the damper queues.
+  - It names the stub window, `WINDOW`, standing for `window.py::assemble_window` (A5).
+  - ①'s comment now says "a body claiming a tier" (A8).
+
+**My open concerns, against what the door measured:**
+- **Concern 1 was not new** (§3.6). The journeys map that J-1 already cites names the SMS dead end. It now sits in the J-1.distress row text below and in the docstring.
+- **Concern 3 (S12).** By the door's measurement, S12 is caught elsewhere: `test_statespec` (7 failures), `test_overlay_release` (`test_a_LIVE_overlay_still_blocks_the_terminal_at_the_STORE`, 1 error) and `test_console_holds` (`…THE_STORE_LETS_A_CARD_PAST_THEM`, 1 failure). `test_triage_exits` does not catch it. These are the door's runs, relayed, not mine.
+- **Concern 2 (the export's reach):** the door's own measurement is folded into the J-all.privacy row below as the door's.
+
+### Proposed ledger rows, re-proposed
+
+These replace my earlier text for four rows. J-1, J-1.appeals and J-1.outsider stand as proposed above. No state moves. `<…>` is the door report's landed path.
+
+```
+| J-1.distress | journey | Failure path, distress (J1). Built: the tripwire (English and Spanish), the standing 911 line, the web deflection seal and the handoff hold. Missing: the retry ladder, the SMS deflection seal, ten lanes and SEC-5 — so an SMS tripwire card keeps `engaged` and can reach no terminal (the journeys map's "SMS: dead end"). M-4's rehearsal walks the built half from real reports: English on the web through the seal, the hold's refusal of a terminal and the handoff; Spanish by SMS to the reply's redirect | route:POST /api/reports/{report_id}/deflection-rendered; route:POST /api/console/cards/{card_id}/handoff-confirmed; packages.spine.intake.tripwire::tripwire_hit | tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES; tests/test_sms_inbound.py::SmsInbound::test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.ambiguity | journey | Failure path, ambiguity (J1, J2). U3's ambiguity or abstention lands in `triage_review`, and a human ratifies or routes by API; there is no screen. M-4's rehearsal walks the ambiguity half from a real report on a stub model's answer: `triage_review`, ratified by the route, carried on by the next beat's `ratified` organ; U3 abstention is not walked | route:POST /api/console/cards/{card_id}/ratify; organ:ratified | tests/test_triage_exits.py::TriageExits::test_the_ratify_route_REFUSES_without_a_witnessed_session; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.interrupted | journey | Failure path, interrupted session for a member (J1). There is no member session and no status door, so an interrupted member can only report again (G-A13-a). M-4's rehearsal witnesses that one path: the member surface `/api/reports` has no route that reads a report back, and a second report is a second card with the first unchanged. The console's aggregate reads are open by declared posture (Q-13): anyone holding her ids reads her words on the open queue, the mind's claims on her card and the draft about it; the ledger and the export answer only a witnessed seat (R3, C2-3) | — |  | n/a |  | RED |
+| J-all.privacy | journey | Failure path, privacy boundaries (every journey). Built: RLS and the tenancy guard, the shield's read half, the no-echo refusals and the shred home (0124). Missing: an elevation producer. The export is the whole tenant chain. M-4's rehearsal walks J1's member-side boundaries from real reports: both intake doors refuse flat and echo nothing; the SMS receipt is the same to a stranger's number; every session-less read is enumerated and none names a reporter's contact, but the open queue serves each card's `report_id` and `content_text` (Q-13); the ledger and the export refuse a caller with no session. Door 4550 measured the gated export carrying, to any seat, each reporter's contact, SMS `endpoint_matched` and `tripwire.hit` | migration:0124_a_shreddable_home_for_ai_prose.sql; packages.spine.store.envelope::shred_envelope | tests/test_tenancy_guard.py::TenancyGuard::test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED; tests/test_notice_page.py::NoticePage::test_the_page_carries_NO_OTHER_PERSONS_ANYTHING; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; <M-4 J1 door report, at its landed path> | AMBER |
+```
+
+### Evidence
+
+All runs: `SPINE_TEST_WORKER=4544 PYTHONPATH=<worktree> python3 -m unittest packages.spine.tests.<module>`, Python 3.14.3, OpenSSL 3.6.3. Each exit status was read on its own line, never through a pipe.
+
+**1. Red first on the door's D10.** The plant is one hunk in `packages/spine/api/app.py`: `@app.get("/api/console/reports/{report_id}") def read_back(report_id: uuid.UUID) -> dict: return {"report_id": str(report_id)}`, inserted before `@app.post("/api/reports", …)`. That is my S6, one prefix over, as the door describes its D10. The door did not publish its hunk, so this is my reconstruction. Driver: `<scratchpad>/4544/sabotage_j1.py D10`. Failure, verbatim from `<scratchpad>/4544/out-D10.log`:
+```
+  File ".../packages/spine/tests/test_journey_1_member_reports.py", line 436, in test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG
+    self.assertEqual(open_reads, OPEN_READS,
+AssertionError: Items in the first set but not the second:
+'GET /api/console/reports/{report_id}' : a session-less read was added or removed — say what it gives a holder of a member's ids
+----------------------------------------------------------------------
+Ran 1 test in 22.781s
+```
+The plant was restored: `restored sha256 3aad9168b05ef45b ✓`. That run was on the module's pre-rewrap bytes (`4c110043…`). The same plant on the final bytes is D10 in the table below: red at line 437, the same assertion.
+
+**2. All 16 plants on the final bytes.**
+- Module sha256 `55a369466402ccc8bc7d22097dd692a12813491f783519200d8e9b0fb66553c5`, recorded before and after the run (`<scratchpad>/4544/cure-sabotage.log`, first and last lines).
+- The count: 16 plants = the 14 earlier ones + D10 + S15 (the export loses `Depends(require_operator)`). 15 red + 1 survived (S12, as before, and caught elsewhere per the door).
+- Every file restored: each row ends `restored sha256 … ✓`, and the driver's own `exit=0`.
+
+| σ | exit · test line · first assertion |
+|---|---|
+| S1 | 1 · 323 · `(200, {…admitted…}) != (422, {'detail': 'Invalid report input.'})` |
+| S2 | 1 · 323 · `(422, {'detail': [{'type': 'extra_forbidden', …}]}) != (422, {'detail': 'Invalid report input.'})` |
+| S3 | 1 · 355 · `'Your[15 chars]eived.' != '… call 911 or campus safety now.'` |
+| S4 | 1 · 355 · `'… (on file) If this is an emergency…' != …` |
+| S5 | 1 · 376 · `False is not true` |
+| S6 | 1 · 388 · `['GET /api/reports/{report_id}', …] != ['POST /api/reports', …]` |
+| S7 | 1 · 437 · set differs: `'GET /api/console/cards/{card_id}/ledger'` |
+| S8 | 1 · 492 · `0 != 1` (`to_a_human`) |
+| S9 | 1 · 513 · `{'routed': 0, 'drafted': 0, …} != {'routed': 1, 'drafted': 1, …}` |
+| S10 | 1 · 537 · `200 != 409 : a deflection was sealed for a card that never had one` |
+| S11 | 1 · 533 · `200 != 409 : a handoff was confirmed before the deflection was ever shown to her` |
+| **S12** | **0 · OK — survived** |
+| S13 | 1 · 611 · `('redirect.handoff_confirmed', 'human', 'dean-rivera') not found in […]` |
+| S14 | 1 · 633 · `0 != 1 : GREEN: 7 anchored card(s); all 110 events covered …` |
+| **D10** | 1 · 437 · set differs: `'GET /api/console/reports/{report_id}'` |
+| S15 | 1 · 437 · set differs: `'GET /api/console/cards/{card_id}/export'` |
+
+The three set items are quoted from `<scratchpad>/4544/out-{D10,S7,S15}.log`.
+
+**3. Green after, on the same bytes** (`<scratchpad>/4544/cure-greens.status`):
+- `test_journey_1_member_reports exit=0`: `Ran 1 test in 26.480s` / `OK`
+- `test_full_loop_rehearsal exit=0`: `Ran 1 test in 23.497s` / `OK`
+- `test_living_loop exit=0`: `Ran 20 tests in 49.609s` / `OK`
+- `test_walk_join exit=0`: `Ran 1 test in 21.467s` / `OK`
+- `test_tenancy_guard exit=0`: `Ran 11 tests in 22.102s` / `OK`
+- `test_suite_integrity exit=0`: `Ran 6 tests in 28.195s` / `OK`
+
+**The stranger, observed** (`show_stranger exit=0`, `Ran 1 test in 27.830s` / `OK`):
+```
+EXIT: 0
+VERDICT: GREEN: 7 anchored card(s); all 110 events covered and verified against your CA bundle(s) (head pinned and reached)
+EXIT: 1
+VERDICT: RED [canonical]: event seq 1 — the canonical bytes do not reflect the event's own columns
+```
+Both runs were `--ca …/ca.crt --head 110:86e1a0007f2cee33ffde8fc45d0451be6dc7b9c233d9d136637caef8d1472708`.
+
+**Map and container:**
+- `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0. No new file, so the map is unchanged by the cure.
+- `docker ps -a … | grep -c "spine-intake-test-pg-4544$"` → `0`.
+
+**4. check_landing.**
+- **Over this push's range:** `python3 evals/check_landing.py --base 124e2d97… --head 97bb1f45…` → exit 0, `check_landing: ✓ all five checks clean`:
+  - sealed set ✓;
+  - append-only ✓;
+  - trailers ✓ (`97bb1f4 declares: unattended · rulings 89 99 · exchange/RULINGS_2026-09-24.md at 9cda421`);
+  - digests ✓;
+  - person-data ✓ (`clean over 126 added line(s) in 1 file(s)`).
+- **Over the whole branch:** `--base 9cda4210… --head 97bb1f45…` → **exit 1, `✗ REFUSED — check(s) 3`**. The refused commit is `124e2d9`: "no landing-basis trailer". Every other check is clean, including person-data over 642 added lines in 2 files.
+  - **That is my first commit's defect.** Sibling maker commits carry the basis trailer: `65ed4135` (M-4 j5, "Landing-Basis: unattended · rulings 89 99 · … at 9cda4210") and `27eca118` (U11i, cherry-picked to main unchanged). I missed it.
+  - `124e2d97` is pushed, and I do not rewrite pushed history. The hand's landing (cut from main and cherry-picked) must carry the basis on that commit's content: for example `git cherry-pick -n 124e2d97 97bb1f45` committed once with the trailer, or a reworded pick. **I have not established that the hand will do this; it is flagged here.**
+- **Disclosure: I amended one local commit.** The cure was first committed as `5b66db3e91d22e4d235baeee28bda6127f52c801`, without the trailer and never pushed. The remote still read `124e2d97` at that moment (`ls-remote` printed before the amend). I amended its message once, adding the `Landing-Basis` line into the trailer block, so this push would pass check 3. The tree is identical: `git diff --stat 5b66db3e 97bb1f45` printed nothing, exit 0. This is a local, unpublished change, stated so that no reader meets `5b66db3e` elsewhere and wonders.
+
+**5. The commit and the push:**
+- `git log --oneline 9cda4210..HEAD` →
+  ```
+  97bb1f45 test: journey 1's leg ④ says only what it proves — every session-less read enumerated, what each gives a holder of her ids pinned (door 4550 B1; maker 4544)
+  124e2d97 test: essential journey 1 — a member reports a problem, walked as one story to a stranger's verified export (M-4, maker 4544)
+  ```
+- The push was gated on the checker's own exit status in the same command (`if [ $rc -eq 0 ]`): `push exit=0`. Remote line: `   124e2d97..97bb1f45  claude/m4-j1-member-reports-4544 -> claude/m4-j1-member-reports-4544`.
+- `git ls-remote origin refs/heads/claude/m4-j1-member-reports-4544` → `97bb1f4558b44016c301417f55e0ae856a12e59f`.
+- `git status --porcelain | wc -l` → `0`.
+
+**Files changed by the cure commit** (`git diff --numstat HEAD~1..HEAD` on `5b66db3e`, tree-identical to `97bb1f45`): `packages/spine/tests/test_journey_1_member_reports.py` +126/−37. **At HEAD:** 640 lines, sha256 `55a369466402ccc8`. **Branch total over `9cda4210..HEAD`:** module +640/−0, `ARCHITECTURE_MAP.md` +2/−1 (unchanged by the cure).
+
+**Branch sha pushed: `97bb1f4558b44016c301417f55e0ae856a12e59f`.**
+
+**Revert:**
+- `git revert 97bb1f4558b44016c301417f55e0ae856a12e59f` removes the cure alone, restoring the refused words.
+- `git revert 97bb1f45 124e2d97` removes the whole unit (module and map), or revert whatever the landing cherry-picks them to.
+
+### What the door raised that this cure does not do, and why
+
+- **A1–A3 (S12, D6, D3):** out of this module's claims.
+  - S12 is caught elsewhere (the door's runs).
+  - D6 (the verifier's head check) belongs to `test_third_party_verifier`: not run by me, and not run by the door under D6.
+  - D3 (expiry) lies outside a journey that sends nothing.
+- **A9 (six `report.stale_escalated` and six `understand.abstained` events in the chain that the story does not narrate):** I did not trace them, so the docstring does not explain them; not established.
+- **A10:** the door's own disclosure; nothing for me to do.
+- **Concern 1's qualification** (the unauthenticated render route could seal a false `surface: member_web` deflection on an SMS card, by `report_id` taken from the open queue): read from code by the door, and not driven by me. It is a product finding for J-1.distress, owed to the hand. I did not change the product.
+
+### Cost of the cure
+
+- **Tokens:** about 73,000. The counter read 14,565,258 when the coordinator's message arrived and 14,492,297 at `08:18:03Z`. That is the remaining-budget figure, not a per-call meter.
+- **Tool uses:** about 40, counted by hand from this transcript.
+- **Wall time:** the start was not read from a clock. The first measured moment is the probe's database timestamp, `2026-09-25T08:00:05Z`; the last measurement is `08:18:03Z`.
+- **Module runs on container 4544:** 1 probe, 1 measuring run (red on the placeholder), 1 green, 2 D10 runs, 16 plants, and 7 greens (6 modules plus the observer).
+
+/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/m4-j1-member-reports-MAKER-4544.md
