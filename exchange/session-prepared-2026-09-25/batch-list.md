@@ -35,3 +35,8 @@
 
 ## G4a (4543), read 18:54 IST
 - DELETE 4, DELETE-IF 8, FOLD 15 (27 of 270) — every row conditional on another group (§5 table); the ACCOUNT five KEEP by §5; the oidc signer control KEEP (PR-17); gap pins KEEP
+
+## G6a (4538), read 19:02 IST
+- DELETE 1: test_graph_release::test_a_CONJECTURE_must_say_how_it_was_PRODUCED (nothing caught)
+- FOLD 1: test_graph_release::test_routings_edge_set_is_DERIVABLE_from_the_ratified_ontology (E: the 44 named E* red on S51)
+- firm (no other group named)
