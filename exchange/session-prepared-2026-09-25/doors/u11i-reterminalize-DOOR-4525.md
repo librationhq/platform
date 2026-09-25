@@ -656,3 +656,220 @@ That is 25 E\* modules and 14 more: 39 modules green and 0 red.
 Cost: this worker only, about 0.37 M tokens across both rounds (about 0.21 M first, about 0.16 M for this re-check), read from the harness's remaining-token counter. Delegated: nothing.
 
 REFUSED
+
+## Second re-check (7a0c070a)
+
+*Appended 2026-09-25T02:35Z (from `date -u`). Before writing I read my report back whole: 658 lines, sha256 `12b1cba8857c1221…`, restored after the machine reboot. The sections above stand unedited. My scratch drivers were gone, so I re-created them as `scratchpad/4525/door_rc3.py` (route level), `door_rco3.py` (organ level, my own fixtures: tenants `…d461`–`d463`, member refs `d46-<hex>`), and `sab3.py`. I made none of the unit and spawned no agents.*
+
+### S0. The commit pinned
+
+- **The unit.** After `git fetch origin`, `origin/claude/u11i-reterminalize-4523` = `7a0c070a344ba4e729450a866199803083f11a35`, with parent `99bdd4c5`. The unit is `672b6e05` + `99bdd4c5` + `7a0c070a`, on `64b004d7`.
+- **Main.** `origin/main` = `d68cc7ad0fe37dcbac4ced9c6538e7af70cb1bc8`.
+- **The second cure.** `git diff --stat 99bdd4c5..7a0c070a`: 5 files, `233 insertions(+), 47 deletions(-)`, all `M`: `notify/correction.py`, `console/holds.py`, `worker.py`, `tests/test_living_loop.py` and `tests/test_terminal_organ.py`.
+- **The worktree.** `door-4525` was re-added at `7a0c070a` and removed at the end (`removed`, porcelain 0 before).
+- **Leftovers.** No `door-4525*` branch is left. My runs left `spine-intake-test-pg-4525` up at the end. I removed it (`docker rm -f -v` rc 0; count afterwards 0) and touched no other container.
+
+### S1. Every finding, its state at 7a0c070a
+
+| Finding | State | Evidence |
+|---|---|---|
+| B1 (unreached harmed person, last inch open) | CURED, and stays cured | E4, E5 |
+| B2 (a second correction after the reopen) | CURED, and stays cured | E1 (c1 is sealed after the reopen) |
+| B3 (a correction sealed BEFORE the reopen, never confessed) | **CURED** | E1, E2 |
+| B4 (new; present since 99bdd4c5): a confession that ENDED before the latest reopen, whose harmed person is unreached, does not hold the return | **OPEN, BLOCKING** | E7 |
+| A1 (two-process window) | unchanged, advisory | not re-driven. The code under the read did not change the lock story. |
+| A3 (`returned` at zero) | cured, and stays cured | E8 |
+| A4 (the return's checkpoint) | cured, and stays cured | E4 (`checkpoint row 1`). The journey's assertion is still at `test_living_loop.py:2796`. |
+| A5 (index 0125) | cured, and stays cured | E10 |
+| A6 (a correction staged inside the beat's window) | **CURED** | E3 |
+| A7 (the sweep re-opens a task after a named human's resolve) | unchanged. It is outside the unit; seen again in E4 (`last_inch {'opened': 1}` in the return beat) | E4 |
+| A8 (`ARCHITECTURE_MAP.md` on the pick) | unchanged. RED on the pick, and a landing step | E11 |
+| A9 (the console's calm sentence) | unchanged, deferred by the maker to the seating batch | — |
+| A10 (an untaskable person read as `unreached`) | **CURED** | E6 |
+| C12 (organ and read, one function) | kept | 18 states read, all consistent (E1–E7) |
+
+### S2. The drives, verbatim (one process each; abridged only where a line repeats)
+
+**E1. B3 in canon's natural order, with B2's second correction** (`door_rc3.RC.test_b3_natural_order`, log `logs/rc3_test_b3_natural_order.log`, `Ran 1 test … OK`).
+
+The steps: the card is `resolved`. A named human seals `c0` naming `loop-tam` on the resolved card, then reopens it. `c1` naming `loop-okafor` is sealed after the reopen, then confessed, served and reached. Only then is `c0` confessed and ended.
+
+```
+HOLDS[reopened; c0 sealed on the resolved card, unconfessed] http 200 base reopened_for_correction [('74a1940c', None, 'awaiting_confession', 1)] | organ_would_return False | C12 True
+HOLDS[c0 and c1 both unconfessed] … [('74a1940c', None, 'awaiting_confession', 1), ('a927873c', None, 'awaiting_confession', 1)] | organ_would_return False | C12 True
+beat … terminal {'resolved': 0, 'returned': 0, 'held': []}          (c1's confession resolved by a named human)
+HOLDS[c1 served and reached, c0 never confessed] … [('74a1940c', None, 'awaiting_confession', 1)] | organ_would_return False | C12 True
+HOLDS[c0 in flight] … [('74a1940c', 'd699e1c5', 'awaiting_confession', 1)] …
+beat … terminal {'resolved': 0, 'returned': 1, 'held': []}          (c0's confession resolved)
+base ('resolved', 'verified_resolved', 'protect_complete') from_correction [['a927873c-…', '74a1940c-…']]
+```
+
+My first re-check's D4 shape now HOLDS: `c0` is named on the card's own read. The card returns only once `c0` is confessed and ended, and the sealed word names both corrections.
+
+**E2. Confessed and ended in an EARLIER stretch releases (0087 across stretches)** (`RC.test_b3_across_stretches`).
+
+```
+stretch 1 base ('resolved', 'verified_resolved', 'protect_complete')        (c1 confessed, ended, reached; returned)
+HOLDS[stretch 2 opened: c1 confessed+ended in stretch 1, nothing ended since] … [(None, None, 'awaiting_confession', 0)] …
+HOLDS[stretch 2: c2 unconfessed] … [('1541dec2', None, 'awaiting_confession', 1)] …
+beat … terminal {'resolved': 0, 'returned': 1, 'held': []}
+stretch 2 base ('resolved', …) from_correction per return [['beb39f1e-…'], ['1541dec2-…']]
+```
+
+`c1` is not held again in stretch 2. The F1b rule (at least one confession ended since the latest reopen) still holds a reopen that nobody has confessed on.
+
+**E3. A6: a correction posted after the chain organ's fold and before the return's read, with one worker** (`RC.test_a6_staged_window`). `worker._corrected` was patched to post the correction through the route just before its real read, the same shape as my first re-check's A6.
+
+```
+correction naming loop-tam 200
+beat … terminal {'resolved': 0, 'returned': 0, 'held': []}
+the organ's read that beat {}
+HOLDS[the same beat, after it (the correction still staged?)] … [(None, None, 'correction_not_sealed', 1)] | organ_would_return False | C12 True
+beat … terminal {'resolved': 0, 'returned': 0, 'held': []}
+HOLDS[the next beat folded it] … [('d1a0d577', None, 'awaiting_confession', 1)] …
+```
+
+That beat holds the card as `correction_not_sealed`, and the next fold turns the hold into `awaiting_confession` with the correction's own id. At `99bdd4c5` the same drive returned the card.
+
+**E4. B1 regress** (`RC.test_b1_regress`). The confession's wire refuses `loop-okafor`, and a named human resolves the confession:
+
+```
+HOLDS[B1 unreached, task open] … [('132cf1fd', 'a20000ef', 'last_inch_open', 1)] | organ_would_return False | C12 True
+person-data in read? False False
+human resolves last-inch task 200
+beat … terminal {'resolved': 0, 'returned': 1, 'held': []} last_inch {'opened': 1, …}
+word [{"checkpoint_id": "363d3259-…", "export_sha256": "9ad80f1c…", "prior_terminal": "resolved", "from_correction": ["132cf1fd-…"]}]
+checkpoint row 1
+skeptic GREEN; tail ['restore_reach.opened', 'notice.resolved', 'restore_reach.resolved', 'restore_reach.opened', 'card.reterminalized']
+```
+
+**E5. C2 regress: the sweeper ends the confession** (`RC.test_c2_regress`).
+
+```
+beat … lifecycle {'expired': 1} terminal {'resolved': 0, 'returned': 0, 'held': []}
+HOLDS[C2 expired, task open] … [('9b5d9ab4', 'c276b3ac', 'last_inch_open', 1)] | organ_would_return False | C12 True
+```
+
+**E6. A10 and every reach word, at the organ, with my own fixtures** (`door_rco3.RO.test_o_a10_and_the_reach_words`, log `logs/rco3.log`).
+
+Six cards, each reopened, each with ONE confession ended after the reopen by the real `lifecycle.resolve_notice`. The harmed member's rows differ per card. A sweep beat ran, then a terminal beat.
+
+```
+DOOR4525: A10 sweep beat last_inch {'opened': 1, 'standing': 0, 'refused': 0} errors {}
+DOOR4525: A10 terminal {'resolved': 0, 'returned': 1, 'held': []} errors {}
+[revoked]         (sms endpoint_suppressed 'declaration_revoked')  holds [('no_last_inch', 1)]  tasks(open, all) (0, 0)  C12 True
+[no_row]          (no delivery row)                                holds [('no_last_inch', 1)]  tasks (0, 0)           C12 True
+[live_dispatched] (sms 'dispatched', accepted now: clock running)  holds [('unreached', 1)]     tasks (0, 0)           C12 True
+[queued]          (withdrawn at the end: ': never sent')           holds [('never_sent', 1)]    tasks (0, 0)           C12 True
+[failed]          (sms 'failed')                                   holds [('last_inch_open', 1)] tasks (1, 1)          C12 True
+[reached]         (sms 'gateway_accepted')                         card ('resolved', None), holds []                  C12 True
+```
+
+(The row descriptions in parentheses are my fixture's shapes, added here. Each `member-in-read` printed `False`.)
+
+The untaskable person holds as `no_last_inch`, the person with a live channel still reads `unreached`, and the never-sent and last-inch words are unchanged.
+
+**E7. A confession that ENDED BEFORE the latest reopen, its harmed resident unreached, does not hold the return** (`RO.test_o_c7_regress_and_prior_ended_reach`, same log).
+
+The steps:
+- On one card, a confession is ended by the real `resolve_notice`, with its harmed member's row `failed`, BEFORE `card.reopened` is staged. This is the active-time confession shape, door 4471 P7.
+- Then comes the reopen, then a second confession ended after it, reached.
+- The real last-inch sweep opens a task for the first one's harmed member.
+
+```
+PE tasks on the pre-reopen confession (open, all) (1, 1)
+C7/PE terminal {'resolved': 0, 'returned': 1, 'held': []}
+[C7 no snapshot] card ('reopened_for_correction', 'resolved') holds [('reach_unreadable', 0)] organ_would_return False C12 True
+[pre-reopen confession, harmed unreached] card ('resolved', None) holds [] organ_would_return False C12 True
+PE tasks after (open, all) (1, 1)
+```
+
+The card returned while a harmed resident of a confession on it was unreached, with an OPEN last-inch task and no named human on it. The C7 regress (an approval binding no snapshot) still holds as `reach_unreadable`. **This is B4.**
+
+**E8. A3 regress** (`RO.test_o_a3_regress`): `A3 empty campus {'resolved': 0, 'returned': 0, 'held': []}` and `A3 held-only campus {'resolved': 0, 'returned': 0, 'held': []}`.
+
+**E9. Sabotages of the second cure** (`scratchpad/4525/sab3.py`). Each is one exact single-match hunk in `notify/correction.py`, run on `test_terminal_organ` and `test_living_loop`, then reverted. The porcelain was 0 after each.
+
+| σ | Hunk | test_terminal_organ | test_living_loop | First red |
+|---|---|---|---|---|
+| U1 (B3) | `named` narrowed back: `AND e.seq > 0 + <reopened>` | `Ran 20 … FAILED (failures=1)` | `Ran 20 … FAILED (failures=1)` | organ: `{'resolved': 0, 'returned': 1, 'held': []} != {… 'returned': 0 …}`; journey: `[(None, None, 'awaiting_confession', 0)] != [('66a4248e-…', None, 'awaiting_confession', 1)]` |
+| U2 (A6) | the staged read gets `AND false` | `Ran 20 … FAILED (failures=1)` | `Ran 20 … OK` | `…STAGED_after_the_FOLD…`: `{… 'returned': 1 …} != {… 'returned': 0 …}` |
+| U3 (A10) | `no_last_inch` for a revoked declaration → `unreached` | `Ran 20 … FAILED (failures=1)` | `Ran 20 … OK` | `[('0d3885a1-…', 'unreached', 1)] != [('0d3885a1-…', 'no_last_inch', 1)]` |
+
+- **Red first, reproduced.** I reverted `notify/correction.py`, `console/holds.py` and `worker.py` to `99bdd4c5` over the final tests, ran them, and restored the files (porcelain 0). The three new organ witnesses give `Ran 3 tests in 16.054s` · `FAILED (failures=3)`:
+  - `{'resolved': 0, 'returned': 1, 'held': []} != {… 'returned': 0 …}` twice;
+  - `[(…, 'unreached', 1)] != [(…, 'no_last_inch', 1)]` once.
+- This matches the maker's §10.4.
+
+**E10. The engine, the model and A5.**
+- `git diff --quiet 64b004d7 7a0c070a -- packages/spine/statespec packages/spine/route` → rc 0, so the explorer's model is untouched.
+- Migration 0125 is unchanged since `99bdd4c5`: `git diff --quiet 99bdd4c5 7a0c070a -- db/migrations` → rc 0, sha256 `06b4ebe2bd4a570b…`.
+- `test_migrations` is OK (E12). `main` (`d68cc7ad`) still ends at 0124.
+
+**E11. The pick onto current main.**
+- **The pick.** `git checkout -b door-4525-scratch3 origin/main` (`d68cc7ad`), then `git cherry-pick 672b6e05 99bdd4c5 7a0c070a` → `cherry-pick rc=0` (local `8fed04ad`, `ee31cc19`, `950ff117`). All 7 files are byte-identical to `7a0c070a` (`identical rc=0` ×7). The branch was deleted and never pushed.
+- **`check_landing --base origin/main --head HEAD`:** rc 0, `✓ all five checks clean`, 3 commits, 7 paths. `person-data: ✓ clean over 1241 added line(s)`. The trailers are `950ff11`, `ee31cc1` and `8fed04a`, each declaring `unattended · ruling 89 · …`.
+- **`--base 64b004d7 --head 7a0c070a`:** rc 0.
+- **The end-to-end set on the pick:** `test_migrations`, `test_terminal_organ` (20), `test_living_loop` (20), `test_walk_join`, `test_full_loop_rehearsal`, `test_walking_skeleton`, `test_console_holds` (27), `test_worker_seams` (13) and `test_suite_integrity` are all `OK`.
+- **`test_archmap` is still RED on the pick** (`Ran 9 tests in 3.720s | FAILED (failures=1)`). A regeneration differs only by the unit's own additions: `391 → 393 public symbols`, `CardHolds`' line, `class CorrectionHold`, `def correction_holds`, `124 → 125 migrations`, and the `0125_…` row. That is A8, a landing step.
+- **The rest.**
+  - Marks: the second cure's 47 deleted lines carry ⌁/⚑ 0 times, and its added lines 0 times.
+  - The trailers on `7a0c070a`: `Landing-Basis: unattended · ruling 89 · exchange/RULINGS_2026-09-24.md at c96283f3`, `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, `Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc`.
+
+**E12. The modules at 7a0c070a, one per process, `SPINE_TEST_WORKER=4525`, 0 logs carrying `skipped '`.** The E\* set is the 25 modules of INV-4507 §3b; each is `rc=0 … OK`:
+
+```
+test_api 23 · test_cascade_cancel 22 · test_console_approve 12 · test_console_dispatch 23 · test_console_escalations 20 ·
+test_console_freeze 15 · test_console_holds 27 · test_console_instruction 12 · test_console_ledger 9 · test_console_quarantine 25 ·
+test_console_reject 14 · test_console_text_boundary 8 · test_full_loop_rehearsal 1 · test_health_seam 31 · test_intake_interstitial 4 ·
+test_lifecycle 35 · test_living_loop 20 · test_notice_page 18 · test_reason_visible 22 · test_session 18 · test_session_oidc 40 ·
+test_stale_clock 23 · test_third_party_verifier 10 · test_triage_exits 36 · test_verification 20
+```
+
+Beyond E\*, each `OK`: `test_migrations 10`, `test_terminal_organ 20`, `test_worker_seams 13`, `test_correction 7`, `test_confession 53`, `test_restore_reach 16`, `test_tenancy_guard 11`, `test_suite_integrity 6`, `test_walk_join 1`, `test_walking_skeleton 5`, `test_statespec 33`, `test_route 30`, `test_console 55` and `test_human_act_actor 10`.
+
+That is 39 modules green and 0 red. The numbers are each module's `Ran N tests`. Full lines are in `scratchpad/4525/logs/mods3/summary.txt`.
+
+### S3. Recorded, not judged: the maker's second promise question (§10.3, §10.8)
+
+The maker asks, for the founder's digest, what a harmed person is owed whom nothing in the machine will ever task. That covers three shapes:
+- a confession row withdrawn unsent (`never_sent`, the first question);
+- every row withdrawn by their own `declaration_revoked`;
+- no delivery row at all (`no_last_inch`).
+
+As built, the return HOLDS on all three and decides nothing (ruling 100): in E6 the card stays `reopened_for_correction`. I record the question here and do not judge it.
+
+### BLOCKING at 7a0c070a
+
+**B4. A confession that ended BEFORE the latest reopen, whose harmed person is unreached and whose last-inch task no named human has taken, does not hold the return (BEHAVIOUR, against ARCHITECTURE.md:1443 and :1125-1130; B1's own condition, applied to a confession sealed earlier on the same card).**
+- **The code.** `correction_holds` reads reach (`_reach_holds`) only for the confessions in `ended`, which are those whose `notice.resolved|expired` is sealed at `seq > max(seq of card.reopened)` (`notify/correction.py`, the first query; §10.3's own line *"ended = … sealed at seq > reopened … (F1b)"*). The worker's docstring states the same scope: *"every harmed person of every confession that ended since it"*.
+- **Canon.** Row 1443 requires *"every correction-notice terminal + confession-ordering guard satisfied"*. The guard's terminal is per `harm_correction`: *"each harmed recipient's correction reaches gateway-accepted-or-better, OR … a named human who accepts the last-inch task"*.
+- **The maker's own rule.** The second cure already reads *"EVERY harm correction on the card"* for whether a confession exists (B3). It does not read that confession's reach once the confession ended before the reopen.
+- **Driven (E7), organ level, my own fixtures.**
+  - A confession ended by the real `resolve_notice` before `card.reopened`, its harmed member `failed`, and the real sweep opened a task: `(1, 1)` open/all.
+  - After the reopen, a second confession ended, reached.
+  - The card returned: `{'resolved': 0, 'returned': 1, 'held': []}`, base `resolved`, holds `[]`, with the task still open `(1, 1)`.
+- **A product path to it.** A confession may fly on an `active` card (`confession.py::_refuse_off_span` admits `active`, which is door 4471 P7's shape). The card's first terminal does not read reach: the engine's escalation axis reads `spine.escalation_tasks`, not `restore_reach_tasks`, and that is outside this unit. A later reopen for a new harm then returns the card over the earlier harmed person.
+- **Why F1b does not cover it.** F1b's rule, "a confession served before the reopen is history", decides whether the reopen's own confession has flown. It does not say that an earlier confession's unreached people stop counting.
+- **The other reading, named.** The unreached state was already accepted by the card's first terminal (outside the unit), and the return restores that base without naming the earlier correction in `from_correction`. If the hand reads canon's row as scoped to the stretch's own corrections, this becomes advisory. I grade by canon's letter and by consistency with B3's "every harm correction on the card".
+- **I missed this in my first re-check.** The same scoping was already present at `99bdd4c5` (§9.3's `ended … at seq > reopened`), and my re-check did not drive it. It is disclosed here, not presented as new to the second cure.
+- **Not driven by me.** The route-level walk (an active-time confession flown and ended before the card's first terminal) was not driven; the organ drive is the evidence.
+- **For whoever cures this (not commissioned by me).** Read `_reach_holds` over every confession on the card whose honest end is sealed, at any time. Keep "at least one ended since the latest reopen" for F1b.
+
+### Advisory at 7a0c070a
+
+- **A11. A staged correction the fold QUARANTINES holds nothing.**
+  - `store/fold.py` marks a quarantined staging row `folded` ("so it blocks nothing"). Such a row is then neither `correction_not_sealed` nor a sealed `correction.issued`, and so it is not in `named`.
+  - This is consistent with the record, because a quarantined correction never sealed. It is visible on the quarantine surface, and `quarantine.readmitted` is its path back.
+  - I read this and did not drive it. It is named so the next reader does not assume the staged read covers it.
+
+### Could not verify at 7a0c070a
+
+- The route-level shape of B4 (an active-time confession, then the card's first terminal, then a reopen) was not driven. E7 drove it at the organ level with the real `resolve_notice` and the real sweep.
+- A1, A2, A3's RED-verdict path and A4's sabotage were not re-driven this round. The engine, the organ's commit path and the journey's assertion are unchanged since my first re-check, which drove them.
+- `db/apply_harness.py` and the planner's use of index 0125 were not run, as before.
+- The E\* grain is module-level. I did not re-derive INV-4507's 171 E\* tests one by one.
+
+Cost: this worker only, about 0.44 M tokens across all three rounds (about 0.06 M for this second re-check), read from the harness's remaining-token counter. Delegated: nothing.
+
+REFUSED
