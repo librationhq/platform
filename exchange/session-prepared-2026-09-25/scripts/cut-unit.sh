@@ -38,7 +38,7 @@ $body
 
 Landing-Basis: $basis
 Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc
+Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 MSG
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD > "$S/check-landing-$suffix.txt" 2>&1; rc=$?; cat "$S/check-landing-$suffix.txt"; [ $rc -eq 0 ] || { echo "REFUSED by the checker (rc=$rc); nothing pushed"; exit $rc; }
 summary=$(grep -m1 "^check_landing: ✓" "$S/check-landing-$suffix.txt"); mapline=$(grep -m1 -oE "[0-9]+ files[^|]*test\*\.py[^|)]*" "$W/ARCHITECTURE_MAP.md" 2>/dev/null | head -1 || true); git -C "$W" commit -q --amend -F - <<MSG
@@ -47,5 +47,5 @@ MSG
 python3 "$W/evals/check_landing.py" --base origin/main --head HEAD >/dev/null 2>&1 || { echo "REFUSED: the checker refused the amended message"; exit 2; }
 if [ -n "$NOPUSH" ]; then echo "NOPUSH: the landing is cut and checked at $(git -C "$W" rev-parse --short HEAD) on $BR (worktree $W); nothing pushed — push with: git -C \"$W\" push -q -u origin $BR"; exit 0; fi
 git -C "$W" push -q -u origin "$BR" && echo "pushed $BR"
-git -C "$W" log --reverse --format='### %s%n%n%b' origin/main..HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01Az16BvjZgmM8v6eUn1D1Bc\n' >> "$S/pr-$suffix-body.md"; echo "PR body written from the commits only: $S/pr-$suffix-body.md"
+git -C "$W" log --reverse --format='### %s%n%n%b' origin/main..HEAD | grep -v -E '^(Co-Authored-By|Claude-Session|Landing-Basis):' > "$S/pr-$suffix-body.md"; printf '\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE\n' >> "$S/pr-$suffix-body.md"; echo "PR body written from the commits only: $S/pr-$suffix-body.md"
 echo "NEXT: gh pr create --body-file $S/pr-$suffix-body.md; CI; merge after green by the hand at the keyboard (ruling 114)."
