@@ -82,7 +82,18 @@
 #      of the module: `not OK`, `Ran 0 tests`, `ERROR`, `errors=`, `skipped=`;
 #      a marker in another segment of the line than the module's name
 #      (`test_x | Ran 5 tests | OK; test_console_holds not run`); the name
-#      inside a longer word (`xtest_console_holds`) — refuse.
+#      inside a longer word (`xtest_console_holds`) — refuse;
+#  21. (door 4535's B2) rule 19's RED-target clause refuses the one honest
+#      hand-over: a row whose question a ruling answered, superseded onto the
+#      RED row that carries the owed work (`G-J1-b` → `G-J1-b2`, ruling 116) —
+#      admit it only as a pinned pair (`SUPERSEDED_ONTO_RED`) and keep the
+#      clause's teeth for every other row;
+#  22. (door 4535's B2 and A11; the ledger's own law, "a row is never
+#      deleted") a row deleted from the ledger, the counts regenerated, passes
+#      every other rule — refuse: every row's id is a line of
+#      `exchange/CAPABILITY_LEDGER_IDS.txt`, every line there has a row, no
+#      line repeats, and the file's first `IDS_PINNED[0]` lines hash to
+#      `IDS_PINNED[1]`.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -96,10 +107,12 @@
 #       not machine-checked: the inventory's lists are prose; upgrade by reading
 #       `exchange/investigations/testing-inventory-INV-4507.md` §3b once it lands
 #       and refusing a GREEN whose witnesses are all outside it;
-#   (b) a DELETED row is caught only as counts drift, so a hand that regenerates
-#       the counts can delete a row unseen; upgrade by refusing an id present in
-#       the ledger at the merge base and absent here (needs the base in the CI
-#       checkout);
+#   (b) a DELETED row is refused by rule 22 when its id is a line of the id
+#       file; a row deleted TOGETHER with its id-file line passes when that
+#       line lies after the pinned prefix (`IDS_PINNED`), and is then only a
+#       `-` line in a diff a door reads; upgrade by advancing the pin at each
+#       landing that adds rows, or by refusing an id present at the merge base
+#       (needs the base in the CI checkout);
 #   (c) the integration rule is a whole-word match on docstrings; upgrade to a
 #       declared constant per adapter module (`INTEGRATION_CLASS = "…"`) when the
 #       first qualified adapter lands;
@@ -135,6 +148,7 @@
 import ast
 import copy
 import datetime
+import hashlib
 import importlib
 import pathlib
 import re
@@ -185,11 +199,30 @@ LATER_PHASE_CLASSES = ("scope", "integration")
 #: judged each honest). A row leaves this set by a landing that settles it;
 #: none joins — a new unsettled row is a checker change a door reads.
 UNSETTLED = frozenset({"G-LS-3", "G-A2-d", "SC-P1.judge-charter"})
-#: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`
-#: and `HEDGED` only shrink or widen by an edit to this module that a door must
-#: read: "widening any of them is a one-line checker change that only a door
-#: reading the diff will see" (door 4536's A8). Upgrade: refuse a pinned set
-#: that differs from the merge base's (needs the base in the CI checkout).
+#: Rule 21 (door 4535's B2): the only rows rule 19 lets supersede onto a RED
+#: row, each with the one row it may name and the reason. A ruling answered the
+#: question the row waited on, and the RED row carries the owed work: the
+#: promise is counted once, RED. The mapping only grows by an edit a door reads.
+SUPERSEDED_ONTO_RED = {
+    "G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this "
+                          "row waited on; G-J1-b2 carries the owed work "
+                          "(docket 2026-09-25)")}
+#: Rule 22: the ledger's ids, one per line, in the order they were added. A
+#: landing that adds a row appends its id here; no line is ever removed. The
+#: file's first `IDS_PINNED[0]` lines hash (sha256 of the lines joined by
+#: newlines) to `IDS_PINNED[1]`, so a pinned id cannot leave the file without
+#: an edit here that a door reads.
+#: ponytail: a sidecar, not a list in this module — a landing that adds a row
+#: touches data (the ledger and the id file), never the checker; the pin
+#: freezes the 204 ids of 574820f9 and advances by a door-read edit.
+IDS = REPO / "exchange" / "CAPABILITY_LEDGER_IDS.txt"
+IDS_PINNED = (204, "091c08d287b4deeb39fafd65b0e68c01f67bc2e2d98885eadd7e8508d66d0f86")
+#: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`,
+#: `HEDGED`, `SUPERSEDED_ONTO_RED` and `IDS_PINNED` only shrink or widen by an
+#: edit to this module that a door must read: "widening any of them is a
+#: one-line checker change that only a door reading the diff will see" (door
+#: 4536's A8). Upgrade: refuse a pinned set that differs from the merge base's
+#: (needs the base in the CI checkout).
 #: The class each id names (doors 4536 A1, 4535 A4): the column may not
 #: relabel a row into a class whose rules it would pass.
 ID_CLASS = ((r"^(AC-\d|G-A\d|G-FM-)", "ac"), (r"^(L-|G-LS-)", "loop"),
@@ -489,10 +522,13 @@ def _check_row(r: dict, by_id: dict[str, dict], tree: Tree) -> list[str]:
                            target["capability"]):
             no(f"`{state}`: that row's capability does not name {rid} as "
                f"`supersedes {rid}` — a mention is not a supersession")
-        elif target["state"] == "RED" or SUPERSEDED.match(target["state"]):
+        elif SUPERSEDED.match(target["state"]) or (
+                target["state"] == "RED"
+                and SUPERSEDED_ONTO_RED.get(rid, ("",))[0] != sup.group(1)):
             no(f"`{state}`: that row is {'RED' if target['state'] == 'RED' else 'itself superseded'} — "
                "a superseded row's capability moves to a row that is neither "
-               "RED nor superseded")
+               "RED nor superseded (unless the pair is pinned in "
+               "`SUPERSEDED_ONTO_RED`)")
         if not ev or unsettled:
             no("a superseded row names the landing that superseded it in "
                "`evidence`")
@@ -602,6 +638,31 @@ def check(text: str, tree: Tree, required_acs: set[str] | None = None
     return refusals
 
 
+def _pin(ids_text: str, n: int | None = None) -> tuple[int, str]:
+    """`(n, sha256)` of the id file's first `n` lines (all when None)."""
+    lines = ids_text.splitlines()
+    n = len(lines) if n is None else n
+    return n, hashlib.sha256("\n".join(lines[:n]).encode("utf-8")).hexdigest()
+
+
+def _id_refusals(text: str, ids_text: str, pinned=IDS_PINNED) -> list[str]:
+    """Rule 22: no row leaves the ledger, and no row enters it unpinned. File
+    reads only: no git, no network, so it runs in CI's shallow checkout."""
+    rows, _ = parse(text)
+    have, lines = {r["id"] for r in rows}, ids_text.splitlines()
+    out = []
+    if len(lines) < pinned[0] or _pin(ids_text, pinned[0]) != tuple(pinned):
+        out.append(f"ids: the id file's first {pinned[0]} lines are not the "
+                   "pinned ones — a pinned id was removed or changed")
+    out += [f"{i}: a pinned id with no row — a row is never deleted"
+            for i in lines if i not in have]
+    out += [f"{r['id']}: not a line of the id file — append the new row's id"
+            for r in rows if r["id"] not in set(lines)]
+    out += [f"ids: `{i}` is listed {k} times" for i, k in Counter(lines).items()
+            if k > 1]
+    return out
+
+
 # ── the self-check: one planted lie per failure mode ──────────────────────
 #: A real E* witness whose module a tracked door report shows green
 #: (`DOOR-4522.md`'s `test_console_holds | Ran 27 tests … | OK`).
@@ -640,7 +701,14 @@ _ROWS = [
      "RED"),
     ("SC-P1.register", "scope", "the dependency register", "—", "", "n/a", "",
      "RED"),
+    # rule 21's pinned hand-over: a row a ruling answered, onto its RED heir
+    ("G-J1-b", "journey", "an email opt-out door", "—", "", "n/a",
+     "exchange/MERGED_FLOORS_PROPOSAL.md", "SUPERSEDED→G-J1-b2"),
+    ("G-J1-b2", "journey", "email opt-out per channel (supersedes G-J1-b)",
+     "—", "", "n/a", "", "RED"),
 ]
+#: Rule 22's fixture id file: the fixture's ids in order, and its pin.
+_IDS = "\n".join(r[0] for r in _ROWS) + "\n"
 
 
 def _render(rows, counts=None, header=HEADER) -> str:
@@ -845,6 +913,10 @@ LIES = [
                                              "G-A9-a)"),
         state="SUPERSEDED→G-LS-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
      "is RED"),
+    ("L3c the pinned row onto a RED row the pin does not name", _render(_with(
+        "G-J1-b", _with("G-LS-1", capability="the ride-back ask (supersedes "
+                                             "G-J1-b)"),
+        state="SUPERSEDED→G-LS-1")), "is RED"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
@@ -931,6 +1003,24 @@ class CapabilityLedger(unittest.TestCase):
                                  _planted(self.tree, line), {"AC-1"})
                 self.assertTrue(any(fragment in r for r in refusals),
                                 f"{lie}: not refused — got {refusals}")
+        pin = _pin(_IDS)
+        with self.subTest(lie="rule 22's control: the fixture's ids, pinned"):
+            self.assertEqual(_id_refusals(_render(_ROWS), _IDS, pin), [])
+        for lie, rows, ids, fragment in (
+                ("rule 22: a row deleted", [r for r in _ROWS if r[0] != "SC-1"],
+                 _IDS, "a pinned id with no row"),
+                ("rule 22: a row added and not pinned",
+                 _ROWS + [("SC-9", "scope", "a new item", "—", "", "n/a", "",
+                           "RED")], _IDS, "not a line of"),
+                ("rule 22: a row deleted with its pinned line",
+                 [r for r in _ROWS if r[0] != "SC-1"],
+                 _IDS.replace("SC-1\n", ""), "not the pinned ones"),
+                ("rule 22: an id file line repeated", _ROWS,
+                 _IDS + "SC-1\n", "listed 2 times")):
+            with self.subTest(lie=lie):
+                refusals = _id_refusals(_render(rows), ids, pin)
+                self.assertTrue(any(fragment in r for r in refusals),
+                                f"{lie}: not refused — got {refusals}")
         with self.subTest(lie="a tree git cannot list (rule 12 fails closed)"):
             blind = copy.copy(self.tree)
             blind.tracked = set()
@@ -940,9 +1030,21 @@ class CapabilityLedger(unittest.TestCase):
 
     def test_the_LEDGER_tells_the_truth(self):
         self.assertTrue(LEDGER.is_file(), f"{LEDGER} does not exist")
-        refusals = check(LEDGER.read_text(encoding="utf-8"), self.tree)
+        text, ids = (LEDGER.read_text(encoding="utf-8"),
+                     IDS.read_text(encoding="utf-8"))
+        refusals = self._refusals(text, ids)
+        with self.subTest(plant="rule 22 on this ledger: its first row deleted"):
+            first = parse(text)[0][0]["id"]
+            gone = "\n".join(ln for ln in text.split("\n")
+                             if not ln.startswith(f"| {first} |"))
+            self.assertTrue(any(r.startswith(f"{first}: a pinned id with no row")
+                                for r in self._refusals(gone, ids)))
         self.assertEqual(refusals, [], "the capability ledger lies:\n  "
                          + "\n  ".join(refusals))
+
+    def _refusals(self, text: str, ids: str) -> list[str]:
+        """Every refusal the real ledger earns: rules 1–21, then rule 22."""
+        return check(text, self.tree) + _id_refusals(text, ids)
 
 
 if __name__ == "__main__":
