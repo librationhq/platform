@@ -93,7 +93,12 @@
 #      every other rule — refuse: every row's id is a line of
 #      `exchange/CAPABILITY_LEDGER_IDS.txt`, every line there has a row, no
 #      line repeats, and the file's first `IDS_PINNED[0]` lines hash to
-#      `IDS_PINNED[1]`.
+#      `IDS_PINNED[1]` (a file of the right length whose lines are not the
+#      pinned ones — two swapped — is its hash's own lie; door 4535's A19);
+#  23. (door 4536's A21) a row written without its leading `|`, at the
+#      table's end or mid-table: a Markdown reader shows it as a row (the
+#      outer bars are optional), this parser would not count it — refuse it by
+#      name: the line after the table is blank or the end of the file.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -207,8 +212,9 @@ SUPERSEDED_ONTO_RED = {
     "G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this "
                           "row waited on; G-J1-b2 carries the owed work "
                           "(docket 2026-09-25)")}
-#: Rule 22: the ledger's ids, one per line, in the order they were added. A
-#: landing that adds a row appends its id here; no line is ever removed. The
+#: Rule 22: the ledger's ids, one per line, in the table's order (the pinned
+#: 204 as the table stood at 574820f9). A landing that adds a row appends its
+#: id at the end; no line is ever removed. The
 #: file's first `IDS_PINNED[0]` lines hash (sha256 of the lines joined by
 #: newlines) to `IDS_PINNED[1]`, so a pinned id cannot leave the file without
 #: an edit here that a door reads.
@@ -304,6 +310,11 @@ def parse(text: str) -> tuple[list[dict], list[str]]:
     refusals = [f"table: line {i + 1} is a table line OUTSIDE the one table "
                 f"(a second table, or a row stranded after a gap)"
                 for i in pipes if not start <= i < end]
+    if end < len(lines) and lines[end].strip():  # rule 23
+        refusals.append(f"table: line {end + 1} follows the table with no blank "
+                        "line and does not begin with `|` — a Markdown reader "
+                        "shows it as a row (the outer bars are optional), this "
+                        "parser would not count it; refused, never guessed")
     rows = []
     for n in range(start + 2, end):
         line = lines[n].strip()
@@ -917,6 +928,12 @@ LIES = [
         "G-J1-b", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-J1-b)"),
         state="SUPERSEDED→G-LS-1")), "is RED"),
+    ("K12 a row without its leading bar at the table's end", _render(_ROWS)
+     + "G-LS-9 | loop | a step | — |  | n/a |  | RED |\n",
+     "does not begin with `|`"),
+    ("K12b a row without its leading bar mid-table", _render(_ROWS).replace(
+        "| G-A9-a |", "G-LS-9 | loop | a step | — |  | n/a |  | RED |\n"
+                      "| G-A9-a |", 1), "does not begin with `|`"),
     ("L3b two rows superseding each other", _render(_with(
         "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
                                              "G-A9-a)",
@@ -1016,7 +1033,11 @@ class CapabilityLedger(unittest.TestCase):
                  [r for r in _ROWS if r[0] != "SC-1"],
                  _IDS.replace("SC-1\n", ""), "not the pinned ones"),
                 ("rule 22: an id file line repeated", _ROWS,
-                 _IDS + "SC-1\n", "listed 2 times")):
+                 _IDS + "SC-1\n", "listed 2 times"),
+                ("rule 22: the right length, two lines swapped (A19)", _ROWS,
+                 "\n".join([_IDS.splitlines()[1], _IDS.splitlines()[0]]
+                           + _IDS.splitlines()[2:]) + "\n",
+                 "not the pinned ones")):
             with self.subTest(lie=lie):
                 refusals = _id_refusals(_render(rows), ids, pin)
                 self.assertTrue(any(fragment in r for r in refusals),
