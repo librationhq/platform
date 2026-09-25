@@ -1,0 +1,192 @@
+# MAKER REPORT — M-4, journey rehearsal 1 of 5: Member, reporting a problem (worker 4544)
+
+Maker: Opus 5.5 (xhigh), worker 4544. I spawned no agents. I judge nothing here: this is a claim, for a door.
+
+## The tip
+
+- **Built on `origin/main` = `9cda4210a37651d7d04307e6afe46e7abb8083de`**, pinned at start (`git -C "/Users/deepankerseth/Work/Libration AI Platform" fetch origin main` → `fetch_exit=0`; `git … rev-parse origin/main` → `9cda4210a37651d7d04307e6afe46e7abb8083de`; clock `2026-09-25T06:51:26Z` from `date -u`).
+- **U11i check:** `packages/spine/notify/correction.py` at that sha defines `RETURN_HOLDS`. I counted its words from the syntax tree: `git … show 9cda4210…:packages/spine/notify/correction.py | python3 -c "<ast: len(RETURN_HOLDS.elts)>"` → `RETURN_HOLDS words: 9 ['reopen_not_sealed', 'correction_not_sealed', 'correction_unreadable', 'awaiting_confession', 'last_inch_open', 'never_sent', 'no_last_inch', 'unreached', 'reach_unreadable']`.
+- Worktree `/Users/deepankerseth/Work/.libration-platform-worktrees/m4-j1-4544`, branch `claude/m4-j1-member-reports-4544`, made with the brief's command (`HEAD is now at 9cda4210 …`).
+- **`origin/main` moved while I worked**: at `2026-09-25T07:25:56Z` it read `8ca02dcf68a0a7fdb2d042ea5f2190495794faa2`. That is two records commits, `d107ad49` and `8ca02dcf`, both "the seventh records landing … exchange/investigations/". `git diff --stat 9cda4210..8ca02dcf -- ARCHITECTURE_MAP.md packages db exchange/CAPABILITY_LEDGER.md exchange/TESTING_DOCTRINE.md verifier tools evals` printed nothing (`exit=0`), so neither commit touches anything this unit depends on. `git log --oneline origin/main..HEAD` still lists only my commit. A two-dot `git diff origin/main..HEAD` now shows those records files as "deleted". They are main's additions, not my edits; my commit's own diff is below.
+
+## The unit
+
+One module: `packages/spine/tests/test_journey_1_member_reports.py`, with one class `JourneyOne` and one method `test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG`. It tells one fictional evening on the living loop's campus (Loop Hall), reusing the living loop's campus, stub answers, fake wire, sign-in, local authority and skeptic. After the fixture it calls no organ:
+- every member act and every human act goes through its HTTP route;
+- every machine act is a `worker.beat`;
+- everything else is a read, or one refusal probe that writes nothing.
+
+The whole run ends in the route's export, verified by `verifier/verify_libration_export.py` in its own process with `--ca` and `--head` pinned. The same stranger then refuses the file once the member's report is re-attributed.
+
+**Reuse, not invention** (no new mechanism, dependency, config or migration):
+- **Bound whole from `test_living_loop.LivingLoop`:** `_sign_in`, `_authority` and `_skeptic`. `_skeptic` is the CLI-in-a-subprocess helper: route export → file → `[sys.executable, VERIFIER, path, "--ca", ca, "--head", "SEQ:HEX"]`, asserting exit 0, `GREEN:` and `head pinned and reached`.
+- **Imported:** `living._confident`, `living._scripted_prompt`, `living.FakeWire`, and the campus constants (`HALL`, `ANNEX`, `DESK`, `NOW`, `SEAT`, `EP`, `RELEASE`). `VERIFIER` comes from `test_third_party_verifier`. `_resolved` (the app's served route table) comes from `test_console_route_guard`, as `test_capability_ledger` already imports it.
+- **Lifted with attribution:** the campus fixture (graph release, hall/annex/desk nodes, the route edge, four residents with SMS contacts), from `test_living_loop.py`'s `setUpClass`. It is not importable.
+- **Two stub answers derived from `_confident`:** `_ambiguous` (U3 gives the hall 0.55 and the annex 0.50, a gap under `min_candidate_gap` 0.15) and `_off_campus` (U1 `campus_relevant=False`, `emergency_like=True`).
+
+**The legs, each with the property and the refusal it asserts:**
+
+| leg | organ crossed | property asserted | refusal asserted |
+|---|---|---|---|
+| ① receipt, web | `POST /api/reports` | the receipt's `card_id`/`report_id` match a `received` card and a report sealed `member_web` / `unverified` | a body asserting `verification_tier` → `422 {"detail": "Invalid report input."}` exactly (echoes nothing); zero reports written |
+| ② receipt, SMS | `POST /webhooks/sms/inbound` | the reply is exactly `"Your report was received. " + SMS_SAFETY_LINE` (the standing 911 line); provenance `relay`, tier `unverified`, `endpoint_matched` true for a resident and false for a visitor | a body with an extra field → `400 {"detail": "Invalid inbound message."}`, nothing written; the visitor's (unregistered number) whole response equals the resident's (no directory oracle) |
+| ③ distress, Spanish, SMS | same | `emergency_redirect` true; the reply starts with `SMS_EMERGENCY_REDIRECT`; card `(received, engaged)`; after BEAT 1 this card is row 0 of the desk's queue | — (the tripwire is the refusal: a model-free floor) |
+| ④ interrupted member | `POST /api/reports` again; the served route table | a second report is a second card and report, and both report rows read back unchanged, in order | the served table under `/api/reports` is exactly `POST /api/reports` and `POST /api/reports/{report_id}/deflection-rendered`: no read-back door for her or anyone holding the id |
+| BEAT 1 | `worker.beat` (stub mind) | 5 understood and 5 drafted; every notice is `draft` and owned by the desk | the machine signs nothing; the open queue (`GET /api/console/queue`) lists every card and no reporter's contact in its bytes; `GET …/cards/{id}/ledger` without a session → 401 |
+| ⑤ ambiguity | BEAT 2 · `POST …/ratify` · BEAT 3 | `to_a_human` 1 and card `triage_review`; after ratify, `triaged`; BEAT 3's organ reports `{"routed": 1, "drafted": 1, "unclaimed": 0, "failures": []}` and the card is `active` | no `route.resolved` staged (no guess); ratify without a session → 401; ratify with `actor_ref` in the body → 422 |
+| ⑥ distress, English, web | report · `POST /api/reports/{id}/deflection-rendered` · BEAT 4 · `…/handoff-confirmed` · `…/not-campus` | redirect → `engaged`; the render seals once → `contact_attempted`; the gated beat gives `triage_review`; the handoff releases `by` the session's seat; closed `closed_not_campus` / `handoff_confirmed` | handoff without a session → 401; handoff before the render → 409; a render for the ordinary card → 409 with no seal staged; a second render → `already_sealed`, one seal; not-campus while the hold is live → 409 naming the live overlay, base unchanged |
+| ⑦ appeals | route table; `spine.appeals` | after a verdict against her report: no served route contains "appeal", and the table holds 0 rows for the tenant | `TRUNCATE spine.appeals` → `psycopg.errors.RaiseException` carrying 0112's "none can remove it" |
+| ⑧ the stranger | BEAT 5 (fold + anchor) · `GET …/export` · the CLI in another process | GREEN with the head pinned; all 7 cards of the evening are in the verified chain; each card begins `report.received`; her report's actor is `(human, okafor@example.edu)`; ⑤'s card in order `report.received → claim.ratified → route.resolved → notice.drafted` with `claim.ratified` by `(human, dean-rivera)`; ⑥'s card in order `report.received → redirect.deflection_sealed → redirect.contact_attempted → redirect.handoff_confirmed → report.dispositioned` with the handoff by `(human, dean-rivera)` | her `report.received` re-attributed (`actor_ref` changed) → the CLI exits 1 with `RED [canonical]` |
+
+**Red-first, measured.** The product already existed, so "red first" is sabotage:
+- **How each was run:** 14 one-hunk sabotages, each applied in my worktree only (uncommitted), this module run alone on container 4544, and the file restored and re-hashed before the next. Driver: `<scratchpad>/4544/sabotage_j1.py`, never committed.
+- **What was left untouched:** no sealed path and no migration.
+- **The module's bytes during the run:** the final run was on the committed bytes, module sha256 `179edb5a081abb83a2ea2443b2fc05692db04b1f9e11c128456e16d31ba46677`, recorded before and after the run.
+- **The result, 14 = 13 red + 1 survived:**
+
+| σ | one-hunk sabotage | result (exit, test line, first assertion) |
+|---|---|---|
+| S1 | `ReportIn` `extra="forbid"`→`"ignore"` (app.py) | exit=1, line 281: `(200, {...admitted...}) != (422, {'detail': 'Invalid report input.'})` |
+| S2 | report no-echo special case removed (`if endpoint is create_report:`→`if False:`) | exit=1, line 281: `(422, {'detail': [{'type': 'extra_forbidden', …}]}) != (422, {'detail': 'Invalid report input.'})` |
+| S3 | ordinary SMS reply drops `SMS_SAFETY_LINE` | exit=1, line 313: reply `'Your report was received.'` ≠ expected-with-911 |
+| S4 | SMS receipt varies with `matched` (`" (on file)" * bool(matched)`) | exit=1, line 313: `'… (on file) If this is an emergency…' != …` |
+| S5 | `"humo"` removed from the tripwire stems | exit=1, line 334: `False is not true` (no redirect) |
+| S6 | an unauthenticated `GET /api/reports/{report_id}` added | exit=1, line 344: `['GET /api/reports/{report_id}', …] != ['POST /api/reports', …]` |
+| S7 | the ledger route loses `Depends(require_operator)` | exit=1, line 384: `200 != 401 : the read that names the reporter answered a stranger` |
+| S8 | `_ambiguous` gap check → `return False` (pipeline.py) | exit=1, line 403: `0 != 1` (`to_a_human` 0; the card was routed and drafted) |
+| S9 | ratified organ selects `base = 'triage_review'` (worker.py) | exit=1, line 424: `{'routed': 0, 'drafted': 0, …} != {'routed': 1, 'drafted': 1, …}` |
+| S10 | deflection seal allowed for overlay `none` | exit=1, line 448: `200 != 409 : a deflection was sealed for a card that never had one` |
+| S11 | handoff CAS accepts `engaged` (release.py) | exit=1, line 444: `200 != 409 : a handoff was confirmed before the deflection was ever shown to her` |
+| **S12** | `early_not_campus` guard drops `terminals_unblocked` (statespec/model.py) | **exit=0 OK: SURVIVED.** Predicted from code: 0003's `overlay_blocks_terminals` CHECK is the belt, and `_a_refusal` maps it to the same sentence. This module cannot tell which layer refused. I did not measure whether another module catches S12 |
+| S13 | handoff seal's `_actor.ref` → a constant (release.py) | exit=1, line 522: `('redirect.handoff_confirmed', 'human', 'dean-rivera') not found in […]`. Only the verified export catches it (the route's `by` still says the seat) |
+| S14 | the published verifier skips its canonical layer | exit=1, line 544: `0 != 1 : GREEN: 7 anchored card(s); all 110 events covered …` |
+
+- **Every file restored:** each line of `<scratchpad>/4544/sabotage3.log` ends `restored sha256 <16 hex> ✓`.
+- **Tree after the run:** `git status --porcelain` showed only the new module (before commit).
+- **S7's earlier run:** in the first sabotage run, S7 reddened with `404 != 401`, because at leg ④ the card had no sealed entries yet, so the route answered 404 rather than exposing anything. I moved the ledger check to after BEAT 1, and S7 now reddens with `200 != 401`: the real exposure. All 14 numbers above are from the final run on the final bytes.
+
+## Legs not walked (row, missing mechanism)
+
+- **J-1.outsider (ruling 117):** nothing performs the statespec's `reopen_verdict_error` (`reopened_for_correction → triaged`), and nothing tells a reporter that their card re-entered triage.
+  - Command: `git grep -n "reopen_verdict_error" -- packages web`.
+  - Hits: `statespec/TRANSITIONS.generated.md:28`, `statespec/model.py:342` and `:817`, `tests/test_verification.py:976,981` (comments), and `worker.py:885`, a comment reading "It has no performer today".
+  - Ruling 117 says "one unit after U11i's return lands". U11i is at this tip, so that unit is owed. ⑥'s closed-not-campus card is exactly the card it would carry.
+- **J-1.appeals:** there is no producer of `spine.appeals` rows. No served route contains "appeal" (leg ⑦ asserts it), and there is no organ and no member door. ⑦ witnesses only the empty, unremovable container. I made no fake appeal.
+- **J-1.distress, the missing half:** the SMS deflection seal, the retry ladder, the ten lanes and SEC-5.
+  - `git grep -n "overlay = 'contact_attempted'" -- packages`, outside tests, gives `api/app.py:461` (the web surface's `deflection-rendered`, which seals `surface: member_web`) and `triage/release.py:55` (the handoff CAS reading it). So nothing advances an SMS emergency card past `engaged`, and `confirm_handoff` refuses from `engaged`.
+  - My consequence, **from reading the code; this module does not assert it:** an SMS tripwire card (③'s) has no path to any terminal.
+- **J-1.interrupted's cure (G-A13-a):** there is no member session and no status door. ④ walks the one path there is (report again).
+- **Built, but no card of this evening reaches them:**
+  - the breaker's elevation of the 911 line (§5.1a(iii), `GET /api/intake/safety-posture`; the story's breaker stays closed);
+  - the manual route door `POST …/cards/{id}/route` (only from `routing_exception`; the desk always answers here).
+
+## Ledger (proposed verbatim; the hand applies it; I did not edit `exchange/CAPABILITY_LEDGER.md`)
+
+No state moves are proposed.
+- **J-1, J-1.distress, J-1.ambiguity and J-all.privacy stay AMBER.** The rehearsal drives the verifier's OpenSSL path, which doors 4506 and 4510 could not verify on CI's OpenSSL 3.0.x. By the ledger's uniform hedge, this witness cannot earn GREEN.
+- **J-1.interrupted, J-1.appeals and J-1.outsider stay RED.** Their mechanism is `—`.
+- No row is added, so `## Counts` is unchanged.
+- The `<…>` evidence cell is the door's report path once it lands. I cannot name a tracked file that does not exist yet.
+
+```
+| J-1 | journey | Member, reporting a problem (essential journey 1). The member can report by web or by SMS and gets a receipt. The member cannot follow up: no member route reads a report back. M-4's rehearsal walks the journey as one story, from both receipts to the route's export verified by the published verifier in its own process; it drives the verifier's OpenSSL path, which doors 4506 and 4510 could not verify on CI's OpenSSL 3.0.x | route:POST /api/reports; route:POST /webhooks/sms/inbound | tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/maps/journeys-2026-09-24.md; evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.distress | journey | Failure path, distress (J1). Built: the tripwire (English and Spanish), the standing 911 line, the web deflection seal and the handoff hold. Missing: the retry ladder, the SMS deflection seal, ten lanes and SEC-5. M-4's rehearsal walks the built half from real reports: English on the web through the seal, the hold's refusal of a terminal and the handoff; Spanish by SMS to the reply's redirect | route:POST /api/reports/{report_id}/deflection-rendered; route:POST /api/console/cards/{card_id}/handoff-confirmed; packages.spine.intake.tripwire::tripwire_hit | tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES; tests/test_sms_inbound.py::SmsInbound::test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.ambiguity | journey | Failure path, ambiguity (J1, J2). U3's ambiguity or abstention lands in `triage_review`, and a human ratifies or routes by API; there is no screen. M-4's rehearsal walks it from a real report: U3's ambiguity to `triage_review`, ratified by the route, carried on by the next beat's `ratified` organ | route:POST /api/console/cards/{card_id}/ratify; organ:ratified | tests/test_triage_exits.py::TriageExits::test_the_ratify_route_REFUSES_without_a_witnessed_session; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.interrupted | journey | Failure path, interrupted session for a member (J1). There is no member session and no status door, so an interrupted member can only report again (G-A13-a). M-4's rehearsal witnesses that one path: no read-back route in the served table, and a second report is a second card with the first unchanged | — |  | n/a |  | RED |
+| J-all.privacy | journey | Failure path, privacy boundaries (every journey). Built: RLS and the tenancy guard, the shield's read half, the no-echo refusals and the shred home (0124). Missing: an elevation producer. The export is the whole tenant chain. M-4's rehearsal walks J1's member-side boundaries from real reports: both intake doors refuse flat and echo nothing, the SMS receipt is the same to a stranger's number, the open queue names no reporter, and the ledger refuses a stranger | migration:0124_a_shreddable_home_for_ai_prose.sql; packages.spine.store.envelope::shred_envelope | tests/test_tenancy_guard.py::TenancyGuard::test_NO_STATEMENT_TOUCHES_A_TENANT_TABLE_UNSCOPED; tests/test_notice_page.py::NoticePage::test_the_page_carries_NO_OTHER_PERSONS_ANYTHING; tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md; evidence/doors/n2c-wire-in-2026-09-24/DOOR-4464.md; <M-4 J1 door report, at its landed path> | AMBER |
+| J-1.appeals | journey | Failure path, appeals (J1, J5). The appeal table cannot be removed (0004, 0112), but nothing produces an appeal (AC-13). M-4's rehearsal witnesses the absence: no served route, zero rows after a not-campus verdict, and 0112's refusal of TRUNCATE | — |  | n/a |  | RED |
+| J-1.outsider | journey | Failure path, the outside reporter (ruling 117): a card with no dispatched audience re-enters triage with the reporter told so; the reporter is never left with silence. One unit after U11i's return lands. U11i is on `main`; nothing performs the statespec's `reopen_verdict_error` yet, so M-4's rehearsal does not walk it | — |  | n/a | exchange/RULINGS_2026-09-25.md | RED |
+```
+
+Checker-side recommendations. These are not mine to make; each is a change for another hand:
+- **(a)** Add `test_journey_1_member_reports` to `HEDGED` in `packages/spine/tests/test_capability_ledger.py`. That module's ceiling (e) says a new witness on the same OpenSSL path is not caught until it is added.
+- **(b)** E\* admission needs a dated append to `exchange/TESTING_DOCTRINE.md` §8. By §2's letter, the public entries here are the member routes, the worker's beat and the stranger's CLI, and the artifact is the CLI's verdict. A door reads that, not the maker.
+- **(c)** L-S1's text says "The SMS path walks the same damper, witnessed only in isolation (I-2)". This rehearsal now walks the SMS path into a verified export, which the hand may cite after a door.
+
+## Evidence
+
+**Files changed** (commit `124e2d97`; `git diff --numstat 9cda4210..HEAD`; lines and sha256 of each file at HEAD via `git show HEAD:<f> | wc -l` / `shasum -a 256`):
+| file | added/removed | lines at HEAD | sha256 (16) |
+|---|---|---|---|
+| `packages/spine/tests/test_journey_1_member_reports.py` | +551 / −0 (new) | 551 | `179edb5a081abb83` |
+| `ARCHITECTURE_MAP.md` | +2 / −1 | 1417 | `20a3ca144c7693e9` |
+
+All runs below used `SPINE_TEST_WORKER=4544 PYTHONPATH=<worktree> python3 -m unittest packages.spine.tests.<module>` on Python 3.14.3, container `spine-intake-test-pg-4544` (port 10045), with OpenSSL `OpenSSL 3.6.3 9 Jun 2026` at `/opt/homebrew/bin/openssl`. Each exit status was read directly, never through a pipe (`<scratchpad>/4544/greens.sh` → `greens.status`).
+
+1. **The module green:** `test_journey_1_member_reports exit=0`, then `Ran 1 test in 26.819s` / `OK`.
+   **The three base modules:**
+   - `test_full_loop_rehearsal exit=0`: `Ran 1 test in 24.138s` / `OK`
+   - `test_living_loop exit=0`: `Ran 20 tests in 47.824s` / `OK`
+   - `test_walk_join exit=0`: `Ran 1 test in 20.542s` / `OK`
+
+   **The SQL law's two:** my module adds SQL statements (reads, and the TRUNCATE probe).
+   - `test_tenancy_guard exit=0`: `Ran 11 tests in 21.465s` / `OK`
+   - `test_suite_integrity exit=0`: `Ran 6 tests in 29.037s` / `OK`
+
+   **Person-data guard:** `packages.spine.pii.non_fictional_pii` over the branch's 553 added lines (`git diff origin/main..HEAD | grep '^+' | grep -v '^+++'`). 553 = 551 + 2, exactly my commit's added lines per the numstat below; main's later records would appear only as `-` lines in that diff printed `added lines: 553 · non_fictional_pii kinds: []`. All data is fictional: `@example.edu`, and `+1555015x`, the 555-01xx range.
+2. **Discovery.** I did **not** run `python3 evals/statespec_shards.py` as a command. Its `main()` runs the whole `spine-statespec` suite, which is the oracle's row, and the walls forbid the full oracle. I called the runner's own functions instead: `python3 -c "sys.path.insert(0,'<wt>/evals'); import statespec_shards as s; m=s.discover(); sh=s.partition(m, 6); …; s.check_complete(m, sh)"`. CI's `SPINE_SHARDS` is 6 (`ai-code-gates.yml:88`). Output, verbatim:
+   ```
+   modules discovered: 126 · journey module discovered: True
+   shard 1/6: 21 modules
+   shard 2/6: 21 modules
+   shard 3/6: 21 modules
+   shard 4/6: 21 modules
+   shard 5/6: 21 modules
+   shard 6/6: 21 modules  <- test_journey_1_member_reports
+   check_complete problems: []
+   ```
+   **The map:** `python3 tools/archmap.py --check`, before regeneration, gave `exit=1`: `ARCHITECTURE_MAP.md differs from regeneration at line 838` (committed `**131 files** … 125 match test*.py`, generated `**132 files** … 126 match test*.py`). The map counts `*.py` files in the tests directory, so a new test module moves it, and "expect unchanged" did not hold.
+   - I regenerated it with `python3 tools/archmap.py > ARCHITECTURE_MAP.md`.
+   - Diff: line 838 changes `131 files … 125 match` → `132 files … 126 match`, and one line `- \`test_journey_1_member_reports.py\`` is added at line 903.
+   - No removed line carries ⌁ or ⚑ (`… | grep '^-' | grep -c '[⌁⚑]'` → `0`).
+   - Then `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` / `archmap --check exit=0`.
+3. **The separate-process verification**, captured by `<scratchpad>/4544/show_stranger.py`. It wraps `subprocess.run` and runs the module unchanged (`Ran 1 test in 25.019s` / `OK`, `show_stranger exit=0`):
+   ```
+   COMMAND: /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/deepankerseth/Work/.libration-platform-worktrees/m4-j1-4544/verifier/verify_libration_export.py /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-proof-34ry2lzs/proof.json --ca /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-w_p4gxip/ca.crt --head 110:3c2c32bb0b1f5a5282976478a3bdc31fca592a7de2dfed9b78f7f83d76dd8c99
+   EXIT: 0
+   VERDICT: GREEN: 7 anchored card(s); all 110 events covered and verified against your CA bundle(s) (head pinned and reached)
+   COMMAND: /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/deepankerseth/Work/.libration-platform-worktrees/m4-j1-4544/verifier/verify_libration_export.py /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-journey-1-shyy8yl8/re-attributed.json --ca /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-w_p4gxip/ca.crt --head 110:3c2c32bb0b1f5a5282976478a3bdc31fca592a7de2dfed9b78f7f83d76dd8c99
+   EXIT: 1
+   VERDICT: RED [canonical]: event seq 1 — the canonical bytes do not reflect the event's own columns
+   ```
+   - **What the figures mean:** "7 anchored cards" are the evening's 7 cards (5 before BEAT 1, plus ⑤'s and ⑥'s). "110 events" is the verifier's own count of the exported tenant chain.
+   - **Stability:** it was 110 in both observed runs (the first observer run also printed `110`). The head hash differs per run, because payloads carry times.
+   - **The GREEN run printed 8 stdout lines:** the verdict plus one `anchored:` line per card.
+4. **Tree and branch:**
+   - After the commit, `git -C <wt> status --porcelain` printed nothing (`status exit=0`; re-measured later, `wc -l` → `0`).
+   - `git log --oneline origin/main..HEAD` → `124e2d97 test: essential journey 1 — a member reports a problem, walked as one story to a stranger's verified export (M-4, maker 4544)`.
+   - Push: `git -C <wt> push -u origin claude/m4-j1-member-reports-4544` → `push exit=0`; remote line: ` * [new branch]        claude/m4-j1-member-reports-4544 -> claude/m4-j1-member-reports-4544`.
+   - `git ls-remote origin refs/heads/claude/m4-j1-member-reports-4544` → `124e2d977e8b9afb8d1091456f8853e58ebd1ed0`.
+   - Container: `docker ps -a --format '{{.Names}}' | grep -c "spine-intake-test-pg-4544$"` → `0` (removed by `db_util.stop_db()` in each module's tearDown).
+5. **Every other figure** carries its command where it appears above. The sabotage table is copied from `<scratchpad>/4544/sabotage3.log`, whose last lines are `exit=0` (the driver's own exit) and the module's sha256 `179edb5a…`.
+
+**Branch sha pushed: `124e2d977e8b9afb8d1091456f8853e58ebd1ed0`** on `claude/m4-j1-member-reports-4544`.
+
+**Revert:** `git revert 124e2d977e8b9afb8d1091456f8853e58ebd1ed0`, or the revert of whatever sha the landing cherry-picks it to. It removes the module and restores the map's 131/125 counts together.
+
+## What the brief asked that I did not do, and why
+
+- **`python3 evals/statespec_shards.py` as a command:** not run. Its `main()` runs the whole spine-statespec suite (the oracle row), which the walls forbid. I used its `discover`/`partition`/`check_complete` instead (evidence 2).
+- **"Prefer one long test method per leg-group":** I wrote one method for the whole story, not one per leg-group. Every beat is campus-wide, so a leg in its own test would be walked by another test's beat, and the final export must carry every leg. The ceiling this buys is marked `ponytail:` in the code: the first red leg hides the legs after it; the upgrade path is per-leg-group methods, each on its own tenant with its own export.
+- **"archmap … expect unchanged":** it changed, because the map counts test files. I regenerated it and explained the diff (evidence 2).
+- **The ledger:** not edited (the brief's wall); proposals above.
+- **`evals/check_landing.py`:** not run. It is the landing's checker, needs a `Landing-Basis` the hand declares, and reads git from its cwd. I ran its check-5 guard function (`pii.non_fictional_pii`) over the added lines instead (evidence 1).
+
+## Cost
+
+- **Tokens:** about 418,600, by the session counter's "total_tokens left" (15,000,000 at my start; 14,581,417 at `2026-09-25T07:26:47Z`, before this report was written). That is the counter's remaining-budget figure, not a per-call meter.
+- **Tool uses:** about 115, counted by hand from this transcript, not instrumented.
+- **Wall time:** about 36 minutes to the last measurement, `2026-09-25T06:51:26Z` → `07:26:47Z` by `date -u`, plus the time to write this report.
+- **Module runs on container 4544:** 1 failed first run and 1 green run while building; 2 observer runs; 29 sabotage runs (14 + 1 re-run of S7 + 14 final); 6 final green module runs.
+
+## Open concerns
+
+1. **An SMS emergency card appears to have no path to a terminal.** Only the web surface advances the overlay past `engaged`, and the handoff CAS refuses from `engaged`. This is from reading the code (`api/app.py:461`, `triage/release.py:55`), not asserted by this module. The ledger names the SMS seal as missing; I did not find the consequence named, so a door or the hand should confirm it.
+2. **The export is the whole tenant chain.** A holder of Okafor's card's export reads every reporter's contact on the campus (`report.received`'s actor is the reporter). That is what is built, and the route answers only a witnessed seat. It is stated in the module's docstring and already in J-all.privacy's text.
+3. **S12 survives this module** (defence in depth: the CHECK stands behind the statespec guard). I did not measure whether any other module catches the statespec half alone.
+4. **Coupling by reuse.** The class binds `LivingLoop._sign_in`, `_authority` and `_skeptic`, and imports `_confident`, `_scripted_prompt`, `FakeWire` and the campus constants from `test_living_loop`. A change there changes this rehearsal. That is intended (no duplicate helpers), and a door should know it.
+5. **The OpenSSL hedge applies.** This module's GREEN was measured on OpenSSL 3.6.3 only; CI's `ubuntu-latest` OpenSSL 3.0.x path is not verified by me (the hedge of doors 4506/4510, carried as could-not-verify).
+6. **The unit lands in shard 6 of 6** at this tree's partition. Locally the module ran in `Ran 1 test in 26.819s`, plus its container start; I did not measure CI's cost.
+7. **`origin/main` moved** to `8ca02dcf` during the work (records only, no overlap measured). The landing should cherry-pick onto the then-current main. The map's counts stay right unless another test module lands first; `test_archmap` would say so.
+
+/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/m4-j1-member-reports-MAKER-4544.md
