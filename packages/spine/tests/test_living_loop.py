@@ -886,6 +886,17 @@ class LivingLoop(unittest.TestCase):
                          "the beat armed a SECOND item for a notice already "
                          "on the rail — the refused item must survive the "
                          "freeze, not be duplicated by it")
+        # FOLDED HERE (the deletion batch after ruling 99's fan-out, G3b's
+        # dispositions §5): the SMS leg is the PRIMARY and goes on this very
+        # beat — the ruled channel order. σ G3b-009 (`CASCADE_ORDER`
+        # reversed) reddens this line, as it reddened the tests it replaces:
+        #   test_cascade.Cascade.test_ROUTINE_by_day_sends_now_and_CASCADES_the_fallback
+        #   test_cascade.Cascade.test_UNCLASSIFIED_resolves_to_SEND_and_is_RECORDED
+        #   test_cascade.Cascade.test_a_notice_OUTSIDE_the_window_by_MINUTES_is_not_held
+        #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end
+        # ponytail: the order only — their reason texts, the window's minute
+        # arithmetic and the 08:01 boundary met no σ (G3b §2) and ride no
+        # witness now; a σ that reddens one alone, E* green, brings it back.
         self.assertEqual(
             sorted(thawed.sent),
             sorted([EP[OKAFOR], EP[WREN], EP[TAM]]),
@@ -896,6 +907,16 @@ class LivingLoop(unittest.TestCase):
         # G), so that beat minted the emails HELD. The window elapses
         # (pulling a clock earlier is lawful; 0075 refuses only a push-back)
         # and the next beat's release drives them over the email seam.
+        # FOLDED HERE (the same batch): a held leg is never driven before
+        # its clock, and the fallback trails the primary. σ G3b-003 (no
+        # stagger) and σ G3b-050 (the drive loop ignores `deferred_until`)
+        # redden this line, as they reddened the tests it replaces:
+        #   test_cascade.Cascade.test_ROUTINE_by_day_sends_now_and_CASCADES_the_fallback (σ 003)
+        #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end (σ 003, 050)
+        #   test_send_deferral.Deferral.test_the_WIRE_REFUSES_a_row_whose_clock_has_NOT_PASSED (σ 050)
+        # ponytail: the held row's own `queued` state and the `deferred`
+        # count are not re-asserted here; a σ that breaks one alone, E*
+        # green, brings its witness back.
         self.assertEqual(mail.sent, [], "the fallback fired with the primary")
         with self.conn.cursor() as cur:
             cur.execute(
@@ -912,6 +933,13 @@ class LivingLoop(unittest.TestCase):
             rows = self._rows(followup, channel)
             # each fake's accept earns its OWN channel's rung and never a
             # higher one: an ESP's "yes" is `dispatched` (`email.py`).
+            # FOLDED HERE (the same batch): σ G3b-025 (`_ACCEPT_STATE` lets
+            # an ESP accept claim `gateway_accepted`) reddens the email rung
+            # below, as it reddened the test it replaces on that σ:
+            #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
+            # ponytail: its `accepted_at` stamped once and never re-dated by
+            # the MX answer met no σ of G3b's and is not carried; 0089's
+            # schema refusal stands, and a σ past it, E* green, brings it back.
             self.assertEqual({m: s for m, (s, _) in rows.items()},
                              {OKAFOR: rung, WREN: rung, TAM: rung,
                               NADIA: "endpoint_suppressed"}, channel)

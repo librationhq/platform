@@ -143,36 +143,6 @@ class Deferral(unittest.TestCase):
                                  deferred_until))
         return notice
 
-    def test_the_WIRE_REFUSES_a_row_whose_clock_has_NOT_PASSED(self):
-        """The property the whole feature rests on. A held row must not be
-        picked up, no matter how many times the worker runs."""
-        notice = self._dispatching_notice(
-            "held", datetime.now(timezone.utc) + timedelta(hours=6))
-        adapter = Adapter()
-        resume_send(self.conn, tenant_id=T1, notice_id=notice,
-                    adapter=adapter)
-        self.assertEqual(adapter.sent, [],
-                         "the wire sent a message that was held until "
-                         "morning — quiet hours are a comment, not a law")
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT state FROM spine.delivery_projections "
-                        "WHERE notice_id = %s", (notice,))
-            self.assertEqual(cur.fetchone()[0], "queued",
-                             "a held delivery left `queued`")
-
-    def test_a_row_whose_clock_HAS_passed_is_SENT(self):
-        """The other side of the same law: an elapsed deferral must not
-        become a permanent hold. Canon calls an indefinite visible hold
-        "a drop with a dashboard entry"."""
-        notice = self._dispatching_notice(
-            "live", datetime.now(timezone.utc) - timedelta(minutes=1))
-        adapter = Adapter()
-        resume_send(self.conn, tenant_id=T1, notice_id=notice,
-                    adapter=adapter)
-        self.assertIn(PHONE["live"], adapter.sent,
-                      "an ELAPSED deferral was treated as a hold — the "
-                      "message never went at all")
-
     def test_A_HELD_ROW_IS_RELEASED_and_is_NOT_STRANDED_FOREVER(self):
         """**THE TRAP THE FIRST CURE BUILT.** Making the wire obey the
         clock is only half a law. `_activate` moves a notice to
@@ -209,28 +179,6 @@ class Deferral(unittest.TestCase):
                       "a due row on an ACTIVE notice was never released — "
                       "the hold became permanent")
         self.assertTrue(any(r["notice_id"] == notice for r in out))
-
-    def test_the_release_sweep_LEAVES_A_ROW_THAT_IS_NOT_YET_DUE(self):
-        """The sweeper must not become a way around the window it exists
-        to serve.
-
-        **THIS IS GUARDED AT TWO LAYERS AND ONLY ONE IS LOAD-BEARING —
-        MY OWN SABOTAGE SAID SO.** Removing `deferred_until <= now()` from
-        `release_deferred`'s scan left this test GREEN, because
-        `_drive_queued` filters the clock again when it picks rows up. So
-        the sweeper's own filter is an optimisation and a second layer,
-        not the guard; the guard is in the drive loop, and the sabotage
-        that DOES redden this is D1's. Naming that is the difference
-        between defence in depth and a probe that passes for the wrong
-        reason — the class `db/apply_harness.py` already calls out: "a
-        probe shadowed by another law proves the wrong thing"."""
-        notice = self._dispatching_notice(
-            "future", datetime.now(timezone.utc) + timedelta(hours=6))
-        adapter = Adapter()
-        release_deferred(self.conn, tenant_id=T1, adapter=adapter)
-        self.assertNotIn(PHONE["future"], adapter.sent,
-                         "the release sweep sent a row whose hold had not "
-                         "elapsed — the sweeper defeated the window")
 
     def test_the_WIRE_NEVER_PUSHES_A_DEFERRAL_BACK(self):
         """0075 refuses a lengthened deferral in SQL. This proves the

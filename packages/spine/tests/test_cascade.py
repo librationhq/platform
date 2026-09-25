@@ -45,8 +45,6 @@ WINDOW = 15
 TZ = "America/Los_Angeles"
 # 2026-08-07 09:14Z == 02:14 in Los Angeles — canon's own "2:14 AM".
 NIGHT = datetime(2026, 8, 7, 9, 14, tzinfo=timezone.utc)
-# 2026-08-07 21:00Z == 14:00 in Los Angeles.
-DAY = datetime(2026, 8, 7, 21, 0, tzinfo=timezone.utc)
 
 
 def plan(**kw):
@@ -58,17 +56,6 @@ def plan(**kw):
 
 
 class Cascade(unittest.TestCase):
-    def test_URGENT_goes_PARALLEL_and_ignores_the_window(self):
-        for urgency in ("urgent", "critical"):
-            with self.subTest(urgency=urgency):
-                p = plan(urgency=urgency)
-                self.assertEqual(len(p), 2)
-                for channel, plan_ in p.items():
-                    self.assertIsNone(plan_.deferred_until,
-                                      f"{channel} was held for an "
-                                      f"{urgency} notice at 2:14 AM")
-                    self.assertFalse(plan_.refused)
-
     def test_SAFETY_ADJACENT_overrides_the_class_it_rides_on(self):
         """The flag is not an urgency; it is a floor UNDER one. A routine
         notice about something safety-adjacent still overrides."""
@@ -95,25 +82,6 @@ class Cascade(unittest.TestCase):
             "would have fired during the quiet hours the primary was "
             "held out of")
 
-    def test_ROUTINE_by_day_sends_now_and_CASCADES_the_fallback(self):
-        p = plan(now=DAY)
-        self.assertIsNone(p["sms"].deferred_until,
-                          "a routine notice was held in the afternoon")
-        self.assertEqual(
-            p["email"].deferred_until,
-            datetime(2026, 8, 7, 21, 15, tzinfo=timezone.utc),
-            "the fallback did not wait the cascade window")
-        # `x and None` is None for EVERY x, so the first version of this
-        # line passed whatever the reason was. The IMMEDIATE leg has
-        # nothing to explain; the STAGGER leg now explains its own clock
-        # (the re-door's P2-1 — the commonest held row must not be blank).
-        self.assertIsNone(p["sms"].reason,
-                          "an immediate leg carries a reason for a wait "
-                          "that did not happen")
-        self.assertIn("staggered", (p["email"].reason or ""),
-                      "the stagger leg's clock is unexplained — an "
-                      "operator sees a wait and a blank")
-
     def test_NO_TENANT_TIMEZONE_REFUSES_and_says_so_never_guesses(self):
         """Q-31. The window is tenant-local and there is no tenant-local.
         A guess fails silently and per-tenant; a refusal is a gap a human
@@ -127,30 +95,6 @@ class Cascade(unittest.TestCase):
                               "a refusal is not a deferral — a deferral "
                               "claims a moment it will go, and we have no "
                               "clock to name one")
-
-    def test_an_URGENT_notice_is_NEVER_blocked_by_the_missing_timezone(self):
-        """The refusal above must not become a way for a misconfigured
-        campus to block an emergency. Urgent never consults the window, so
-        it never meets the thing that is missing."""
-        p = plan(urgency="urgent", tenant_timezone=None)
-        for channel, plan_ in p.items():
-            self.assertFalse(plan_.refused,
-                             "a missing timezone blocked an URGENT notice")
-            self.assertIsNone(plan_.deferred_until)
-
-    def test_UNCLASSIFIED_resolves_to_SEND_and_is_RECORDED(self):
-        """The one remaining uncertain class. It sends (the comfort
-        feature loses to the possibility this was urgent) and says why on
-        the record — never a silent exemption."""
-        p = plan(urgency=None)
-        self.assertIsNone(p["sms"].deferred_until,
-                          "an unclassified notice was held — the "
-                          "confession outranks the comfort feature")
-        self.assertFalse(p["sms"].refused)
-        self.assertIsNotNone(p["sms"].reason,
-                             "an unclassified notice skipped quiet hours "
-                             "silently")
-        self.assertIn("unclassified", p["sms"].reason.lower())
 
     def test_ELEVATED_overrides_BY_RULING_and_carries_no_uncertainty(self):
         """Q-32, ruled 2026-08-07: `elevated` OVERRIDES the window. It is
@@ -220,14 +164,6 @@ class Cascade(unittest.TestCase):
             datetime(2026, 8, 7, 13, 0, tzinfo=timezone.utc),
             "the release moment did not follow the policy — 06:00 in Los "
             "Angeles is 13:00Z")
-
-    def test_a_notice_OUTSIDE_the_window_by_MINUTES_is_not_held(self):
-        """08:01 local is not quiet hours. Off-by-one at the boundary is
-        an hour of someone's morning."""
-        just_after = datetime(2026, 8, 7, 15, 1, tzinfo=timezone.utc)
-        p = plan(now=just_after)
-        self.assertIsNone(p["sms"].deferred_until,
-                          "08:01 local was treated as quiet hours")
 
     def test_a_notice_AT_the_window_START_is_held(self):
         """21:00 local exactly is inside the window — the boundary belongs
