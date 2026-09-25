@@ -21,13 +21,14 @@ campus-wide, so a leg split into its own test would be walked by another
 test's beat, and the stranger's export at the end must carry every leg.
 
 **WHICH SIDE OF THE LINE EACH ACT IS ON** (the living loop's rule, kept):
-every human act is an HTTP route with a session cookie behind it, and every
-machine act is `worker.beat`, whose calendar seam is the REAL campus window
+every seat's act is an HTTP route with a session cookie behind it (the
+members' reports go through the intake route, which takes no session), and
+every machine act is `worker.beat`, whose calendar seam is the REAL campus window
 (`window.assemble_window` over 0119's ratified row). Three things are
 neither, and each is named. The fixture is the living loop's campus, lifted
 (its hall, annex and desk, its four residents with their SMS numbers, the
-hall's timezone), plus one on-call contact and one extra seat. Mid-story the directory marks that
-seat as left, an HR act no organ performs. An aged session token is minted
+hall's timezone), plus one on-call contact and one extra seat. Mid-story
+the directory marks that seat as left, an HR act no organ performs. An aged session token is minted
 with `session.mint_token`'s `now`, the function the login itself mints
 with. Everything else is a read.
 
@@ -37,23 +38,25 @@ with. Everything else is a read.
 |---|---|---|
 | ① the routed card (J-2) | BEAT 1 routes it to the desk, `(active, owner_assigned)`, the route naming the desk; the draft notice is the desk's; the same beat drafts ONE work order, `linked` in our own store | the next beat drafts no second order, opens no second clock and sends no second page |
 | ② unavailable staff (J-2.unavailable) | at 07:00, before the desk opens, the routed clock opens a `card_waiting_owner_assigned` task and the page lane pages the on-call ONCE, on the `seam` channel; the page's seal names no member; a named seat answers the page | a second answer is 409; the answer closes nothing: the task stays open until a named human resolves it, once (a second resolve is 409) |
-| ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token and a forged one get the SAME 401, and the refused act writes nothing; a seat the directory marks as left stops resolving on its next request. Logout does NOT revoke a copied token: the seam, witnessed as what is built |
+| ③ the interrupted session (J-2.interrupted) | sign-in sets a 12-hour HttpOnly, SameSite=strict cookie; signing in again restores the refused act | no cookie, a 12-hour-old token, this seat's own live payload under a changed signature, and a live payload signed with another key get the SAME 401, and the refused act writes nothing (each forged payload is asserted to parse and name a live seat, so only the signature refuses it); a seat the directory marks as left stops resolving on its next request. Logout does NOT revoke a copied token: the seam, witnessed as what is built |
 | ④ acceptance (J-2) | a named dispatcher assigns; the dispatcher redirects the unanswered hand-off with a typed reason; the assignee acknowledges and the resolve track moves to `acknowledged` | a body naming the dispatcher (422); a seat the directory never had, and one that has left (409); a second assignment (409); an acknowledgment by anyone but the assignee (403); a blank redirect reason (422); acting on the redirected-away row (409) |
 | ⑤ the ten acts with no screen (J-all.inaccessible; J-1.ambiguity) | ratify · route · not-campus · attest-verification · corrections · confessions · reopen · work-order close · withdraw · instruction: each is driven through its route and moves what it exists to move; each seal it makes is in ⑥'s list under the session's name, except the confession's approval, which carries the human who named the harm (C1b) although a second seat posted it | at least one refusal per act (below); and per act, no non-test `.ts`/`.tsx` under `web/src` names its route segment, while the same scan finds the dispatcher lane's routes, which do have a screen |
-| ⑥ the stranger (J-2, J-all.privacy) | GREEN with the head pinned; card A's story in order; EVERY human act on the campus as one exact list (card, word, actor type, actor), with the machine's routing beside it: no act missing, none extra, none under the machine's name or another seat's | the dispatcher lane, the escalations, the ledger and the export refuse a caller with no session, in one flat sentence; the acceptance re-attributed in a copy of the bundle is RED [canonical] |
+| ⑥ the stranger (J-2, J-all.privacy) | GREEN with the head pinned; card A's story in order; every SEALED human act on the campus as one exact list (card, word, actor type, actor). The list takes every event under a human actor and every event whose word the product classes as human (`store.fold.HUMAN_ACT_LITERALS`) or as one either may seal (`test_human_act_actor.MIXED_ACTOR_LITERALS`, held complete against the production sites by that module's tooth two), so the machine's routing and linking stand beside the humans' acts: no act missing, none extra, no human word under the machine's name or another seat's. Two human acts seal no word and are asserted at their rows instead: answering the clock (`resolved_by`) and posting the confession (`authorized_by`) | the dispatcher lane, the escalations, the ledger and the export refuse a caller with no session, in one flat sentence; the acceptance re-attributed in a copy of the bundle is RED [canonical] |
 
 ⑤'s refusals: ratify with no session (401) and with a body naming the human
 (422); a manual route for a card not in `routing_exception` (409);
 not-campus with no session (401); attest before the work is done (409); a
-correction naming an event not on the card (404, the id not echoed); a
+correction naming an event that is sealed on another card of this campus,
+card B's report (404, the id not echoed); a
 confession whose expiry has passed (422) and a second confession of one
 correction (409); reopen of a card that is not closed (409); a close cause
 outside the typed set (422) and a second close (409); withdraw of a notice
 nobody signed (409); a new instruction once the words are signed (409, and
 the signed line stands).
 
-**LEGS NOT WALKED — the tree cannot walk them in one story, so they are
-absent, not stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
+**LEGS NOT WALKED — left out, each with its reason; none is stubbed.**
+Some the tree cannot walk; two are walkable and left out by choice, and
+say so (rows of `exchange/CAPABILITY_LEDGER.md`):
   * **J-2.unavailable, the assignment's own ack clock** (`assign.
     stale_escalated`): the assign route sets the deadline from the wall
     clock plus at least one minute (`AssignIn.ack_minutes > 0`), and the
@@ -96,9 +99,10 @@ the page's seal carries no member. The queue, the evidence and the notices stay 
 declared posture (Q-13; R3 and C2-3 gated the reads that name people), and
 the export is the WHOLE tenant chain, every card's people in it.
 
-**RED-FIRST — MEASURED on this module at `d96e4277`: 27 one-hunk sabotages,
-each applied to the tree, the module run, and the file restored; all 27
-RED, none survived:**
+**RED-FIRST — MEASURED on this module at `d96e4277`: 30 one-hunk sabotages
+(27 of the maker's, and door 4552's m01, m07 and m11b, which the first cut
+of this module survived), each applied to the tree, the module run, and the
+file restored; all 30 RED, none survived:**
 
   * ① the draft's owner not the route's (`worker._understand`); organ 9
     drafting nothing (`_draft_work_orders`' LIMIT);
@@ -107,19 +111,25 @@ RED, none survived:**
     the page's answer closing the task; a page answered twice; the clock
     answered twice (`resolve_stale_task`);
   * ③ an expired token accepted; an expired token refused in other words;
-    the directory's `active` ignored; a 24-hour TTL; logout leaving the
-    cookie (all `api/session.py`);
+    the signature comparison dropped (door 4552's m01); the directory's
+    `active` ignored; a 24-hour TTL; logout leaving the cookie (all
+    `api/session.py`);
   * ④ VALIDATE-AT-ASSIGN off (`assign/store.py`); any seat acknowledging
     (`console_api.py`); the acceptance sealed under the dispatcher's name;
   * ⑤ the instruction's typist not the session; a `done` close walking
     nothing (`workorder/store.py`); the apology's approver bound to another
-    seat (`confession.py`); the correction's 404 echoing the id; ratify
+    seat (`confession.py`); the correction's 404 echoing the id; the
+    card predicate dropped from the correction's event check (door 4552's
+    m11b, `correction.py`); ratify
     ignoring a named actor (`extra="ignore"`); the statespec's reopen guard
-    open (RED as a 500: 0003's `cards_prior_terminal_check` refused the
-    write that the lawful 409 should have refused);
+    open (RED as an ERROR: 0003's `cards_prior_terminal_check` raised
+    through the route, where the lawful answer is a 409);
   * ⑥ every approval sealed as the machine, and an extra approval by a
-    second seat sealed before the real one (`compose.py`); the export and
-    the dispatcher lane ungated; the CLI's CANONICAL layer skipped.
+    second seat sealed before the real one (`compose.py`); a human-act word
+    this story never speaks (`assign.acknowledged_on_behalf`) sealed under
+    the machine's name beside the real acknowledgment (door 4552's m07,
+    `assign/store.py`); the export and the dispatcher lane ungated; the
+    CLI's CANONICAL layer skipped.
 
 **Not sabotaged, so not measured here:** the refusals of the manual route
 and of attest before the work is done (each, as read, a guard beside the
@@ -127,6 +137,7 @@ engine's compare-and-swap), withdraw of a draft (its layers not read), the
 instruction's 409 (0106's trigger, a migration), the one page per subject
 (0120's unique constraint) and the one work order per card (0040's lease).
 """
+import base64
 import copy
 import json
 import os
@@ -139,6 +150,7 @@ import tempfile
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -147,8 +159,10 @@ import psycopg  # noqa: E402
 from packages.spine import worker  # noqa: E402
 from packages.spine.api.session import (  # noqa: E402
     SESSION_COOKIE, SESSION_TTL_SECONDS, mint_token)
+from packages.spine.store.fold import HUMAN_ACT_LITERALS  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
-# A module, not a class: a TestCase imported here would be run here too.
+# Modules, not classes: a TestCase imported here would be run here too.
+from packages.spine.tests import test_human_act_actor as actors  # noqa: E402,E501
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
 from packages.spine.tests.test_third_party_verifier import (  # noqa: E402
     VERIFIER)
@@ -404,9 +418,24 @@ class OperatorAccepts(unittest.TestCase):
         hand_off = {"assignee_ref": ABSENT, "ack_minutes": 30}
         aged = mint_token(me, T1,
                           now=int(time.time()) - SESSION_TTL_SECONDS - 1)
-        forged = ("B" if token[0] != "B" else "C") + token[1:]
+        # Two forgeries of the SIGNATURE, never of the shape: this seat's
+        # own live payload under a changed signature, and a live payload
+        # naming this seat, signed with another campus's key. Each payload
+        # parses and names a live seat, so only the signature refuses it.
+        msg, sig = token.split(".")
+        resigned = f"{msg}.{'B' if sig[0] != 'B' else 'C'}{sig[1:]}"
+        with mock.patch.dict(os.environ,
+                             {"SPINE_SESSION_SECRET": "another-campus-key"}):
+            foreign = mint_token(me, T1)
+        for forged in (resigned, foreign):
+            body = forged.split(".")[0]
+            claims = json.loads(base64.urlsafe_b64decode(
+                body + "=" * (-len(body) % 4)))
+            self.assertEqual((claims["op"], claims["tid"]), (me, T1))
+            self.assertGreater(claims["exp"], time.time())
+        self.assertNotEqual(foreign.split(".")[1], sig)
         refused = [self._post_as(c, assign, hand_off)
-                   for c in (None, aged, forged)]
+                   for c in (None, aged, resigned, foreign)]
         self.assertEqual({(r.status_code, r.text) for r in refused},
                          {(401, flat.text)},
                          "an absent, an expired and a forged session are "
@@ -555,44 +584,6 @@ class OperatorAccepts(unittest.TestCase):
                          200)
         self.assertEqual(self._card(card), ("active", "verified_resolved"))
 
-        # corrections · confessions · harm found after the work: the notice
-        # sent a resident down a stair that was dark too.
-        stranger = "00000000-0000-4000-8000-00000000d0e2"
-        correct = f"/api/console/cards/{card}/corrections"
-        harm = {"reason": "the west stair was dark as well; a resident was "
-                          "sent down it",
-                "corrects_event_id": self._sealed(card, "notice.approved")[0],
-                "corrects_notice_id": notice,
-                "harmed_recipients": [loop.OKAFOR]}
-        missed = self.client.post(correct, json={
-            **harm, "corrects_event_id": stranger})
-        self.assertEqual(missed.status_code, 404, missed.text)
-        self.assertNotIn(stranger, missed.text, "the miss echoes the id")
-        self.assertEqual(self.client.post(correct, json=harm).json()[
-            "issued_by"], DISPATCHER)
-        self._beat()
-        [correction] = self._sealed(card, "correction.issued")
-        confess = f"/api/console/cards/{card}/confessions"
-        apology = {"correction_event_id": correction,
-                   "expiry": (datetime.now(timezone.utc)
-                              + timedelta(days=2)).isoformat()}
-        self._sign_in(ABSENT)
-        self.assertEqual(self.client.post(confess, json={
-            **apology, "expiry": "2026-01-01T00:00:00+00:00"}).status_code,
-            422)
-        confessed = self.client.post(confess, json=apology)
-        self.assertEqual((confessed.json()["approved_by"],
-                          confessed.json()["authorized_by"]),
-                         (DISPATCHER, ABSENT),
-                         f"the apology flies under the seat that posted it, "
-                         f"not the human who named the harm: "
-                         f"{confessed.text}")
-        self.assertEqual(self.client.post(confess, json=apology).status_code,
-                         409)
-        reaching = loop.FakeWire()
-        self._beat(wire=reaching)
-        self.assertEqual(reaching.sent, [loop.EP[loop.OKAFOR]])
-
         # ratify · withdraw · card B: the machine cannot tell the hall from
         # the annex, so a named human ratifies; the desk's draft is signed,
         # then withdrawn before it flies.
@@ -626,6 +617,49 @@ class OperatorAccepts(unittest.TestCase):
         self.assertEqual(self.client.post(withdraw, json=recall).status_code,
                          200)
         self.assertEqual(self._notice_of(b), (b_notice, "withdrawn"))
+
+        # corrections · confessions · harm found after the work: the notice
+        # sent a resident down a stair that was dark too.
+        # The miss names an event that IS sealed — card B's report — on
+        # another card of this campus, so the 404 is the card predicate's.
+        [elsewhere] = self._sealed(b, "report.received")
+        correct = f"/api/console/cards/{card}/corrections"
+        harm = {"reason": "the west stair was dark as well; a resident was "
+                          "sent down it",
+                "corrects_event_id": self._sealed(card, "notice.approved")[0],
+                "corrects_notice_id": notice,
+                "harmed_recipients": [loop.OKAFOR]}
+        missed = self.client.post(correct, json={
+            **harm, "corrects_event_id": elsewhere})
+        self.assertEqual(missed.status_code, 404,
+                         f"card A was corrected by card B's event: "
+                         f"{missed.text}")
+        self.assertNotIn(elsewhere, missed.text, "the miss echoes the id")
+        self.assertEqual(self.client.post(correct, json=harm).json()[
+            "issued_by"], DISPATCHER)
+        self._beat()
+        [correction] = self._sealed(card, "correction.issued")
+        confess = f"/api/console/cards/{card}/confessions"
+        apology = {"correction_event_id": correction,
+                   "expiry": (datetime.now(timezone.utc)
+                              + timedelta(days=2)).isoformat()}
+        self._sign_in(ABSENT)
+        self.assertEqual(self.client.post(confess, json={
+            **apology, "expiry": "2026-01-01T00:00:00+00:00"}).status_code,
+            422)
+        confessed = self.client.post(confess, json=apology)
+        self.assertEqual((confessed.json()["approved_by"],
+                          confessed.json()["authorized_by"]),
+                         (DISPATCHER, ABSENT),
+                         f"the apology flies under the seat that posted it, "
+                         f"not the human who named the harm: "
+                         f"{confessed.text}")
+        self.assertEqual(self.client.post(confess, json=apology).status_code,
+                         409)
+        reaching = loop.FakeWire()
+        self._beat(wire=reaching)
+        self.assertEqual(reaching.sent, [loop.EP[loop.OKAFOR]])
+        self._sign_in(DISPATCHER)
 
         # route · card C: the machine is sure it is the annex, which no seat
         # owns in this graph, so a named human routes it.
@@ -714,26 +748,27 @@ class OperatorAccepts(unittest.TestCase):
                     if e["literal"] == "route.resolved"]
         self.assertEqual(routed["owner_ref"], DESK)
 
-        # EVERY human act on the campus, as a list: each word a seat or a
-        # member speaks, under the name that spoke it, and the machine's
-        # routing beside the human's. None missing, none extra, none under
-        # the machine's name or another seat's.
-        spoken = {"report.received", "route.resolved", "page.acknowledged",
-                  "assign.assigned", "assign.reassigned",
-                  "assign.acknowledged", "notice.approved",
-                  "notice.withdrawn", "workorder.closed",
-                  "verification.class_selected", "verification.confirmed",
-                  "correction.issued", "claim.ratified",
-                  "report.dispositioned", "card.reopened"}
+        # EVERY sealed human act on the campus, as a list, under the name
+        # that made it. The vocabulary is the product's, never typed here:
+        # the words the fold refuses without a human (`HUMAN_ACT_LITERALS`)
+        # and the words a human or the machine may seal
+        # (`MIXED_ACTOR_LITERALS`, which that module's tooth two holds
+        # complete against every production site sealing a human actor),
+        # plus any event under a human actor. None missing, none extra, none
+        # under the machine's name or another seat's.
+        vocabulary = HUMAN_ACT_LITERALS | actors.MIXED_ACTOR_LITERALS
         acts = sorted((label.get(e["card_id"], "?"), e["literal"],
                        e["actor_type"], e["actor_ref"]) for e in events
-                      if e["actor_type"] == "human" or e["literal"] in spoken)
+                      if e["actor_type"] == "human"
+                      or e["literal"] in vocabulary)
         seat = ("human", DISPATCHER)
         member = ("human", REPORTER)
         machine = ("system_job", "route.resolve")
+        linked = ("system_job", "workorder.link")   # organ 9, our own store
         self.assertEqual(acts, sorted([
             ("A", "report.received", *member),
             ("A", "route.resolved", *machine),
+            ("A", "workorder.linked", *linked),
             ("A", "page.acknowledged", *seat),
             ("A", "assign.assigned", *seat),
             ("A", "assign.reassigned", *seat),
@@ -748,15 +783,17 @@ class OperatorAccepts(unittest.TestCase):
             ("B", "report.received", *member),
             ("B", "claim.ratified", *seat),
             ("B", "route.resolved", *machine),
+            ("B", "workorder.linked", *linked),
             ("B", "notice.approved", *seat),
             ("B", "notice.withdrawn", *seat),
             ("C", "report.received", *member),
             ("C", "route.resolved", *seat),
+            ("C", "workorder.linked", *linked),
             ("D", "report.received", *member),
             ("D", "report.dispositioned", *seat),
             ("D", "card.reopened", *seat)]),
-            "the verified chain does not carry every human act, once, "
-            "under the name that made it")
+            "the verified chain does not carry every sealed human act, once, "
+            "under the name that made it (or a human word under another)")
         [(taken, by)] = [(e["payload"]["to"], e["payload"]["from"])
                          for e in story if e["literal"] == "assign.reassigned"]
         self.assertEqual((taken, by), (ASSIGNEE, ABSENT))
