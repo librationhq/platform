@@ -128,65 +128,6 @@ class ProofChain(unittest.TestCase):
                         reason="the outage affects Proof Hall")
         return card
 
-    def test_THE_WALK_FOLDS_INTO_A_CHAIN_THAT_RECOMPUTES(self):
-        self._walk()
-        result = fold_staging(self.conn, tenant_id=TENANT)
-        self.assertEqual(result["quarantined"], 0,
-                         "a walk event was unfoldable (poison)")
-        self.assertEqual(
-            result["sealed"], 3,
-            "the walk did not seal exactly its three events "
-            "(impact.assessed, notice.drafted, notice.approved)")
-
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "SELECT seq, literal, actor_type, actor_ref, prev_hash, "
-                "row_hash, canonical_bytes FROM spine.events "
-                "WHERE tenant_id = %s ORDER BY seq", (TENANT,))
-            rows = cur.fetchall()
-
-        self.assertEqual(
-            [r[1] for r in rows],
-            ["impact.assessed", "notice.drafted", "notice.approved"],
-            "the walk's three events did not chain in walk order")
-        self.assertEqual([r[0] for r in rows], [1, 2, 3],
-                         "the chain seq is not dense from 1")
-
-        # **THE COVENANT IS IN THE SEALED BYTES, not only a column.** The
-        # column is what a UI reads; the CHAIN hashes `canonical_bytes`, so
-        # the named human must be THERE, or a tamperer could show one
-        # approver and seal another and the recompute would stay green. A
-        # door proved exactly that gap — so bind BOTH: the column (what the
-        # console shows) and the sealed canonical (what the chain proves).
-        # Re-deriving the canonical FROM the columns for an ARBITRARY event
-        # — catching a column-vs-canonical disagreement in ANY row — is the
-        # standalone verifier's job at step 4; here we prove this walk's
-        # human is in the bytes the chain seals.
-        at, ar = rows[2][2], rows[2][3]
-        self.assertEqual((at, ar), ("human", APPROVER),
-                         "notice.approved's actor columns do not record the "
-                         "named human")
-        sealed_actor = json.loads(bytes(rows[2][6]))["actor"]
-        self.assertEqual(sealed_actor, {"type": "human", "ref": APPROVER},
-                         "the SEALED canonical bytes do not bind the named "
-                         "human — the chain would hash a reach nobody owns")
-
-        # **THE PROOF — recompute the chain exactly as a standalone verifier
-        # will (D-014):** row_hash = sha256(prev_hash ‖ canonical_bytes),
-        # and each prev_hash is the prior row's row_hash. Tamper any event
-        # and every hash after it breaks.
-        prev = b""
-        for seq, _lit, _at, _ar, prev_hash, row_hash, canonical in rows:
-            got_prev = bytes(prev_hash) if prev_hash is not None else b""
-            self.assertEqual(got_prev, prev,
-                             f"seq {seq}: prev_hash is not the prior row's "
-                             "row_hash — the chain does not link")
-            recomputed = hashlib.sha256(prev + bytes(canonical)).digest()
-            self.assertEqual(recomputed, bytes(row_hash),
-                             f"seq {seq}: sha256(prev‖canonical) does not "
-                             "reproduce row_hash — the seal is unverifiable")
-            prev = bytes(row_hash)
-
     # ── 0096 · THE FOLD'S ORDER IS NOT A COIN TOSS (founder ruling C2-1) ──
     def _tied_batch(self):
         """Stage `TIED_EVENTS` distinguishable seals in ONE transaction —

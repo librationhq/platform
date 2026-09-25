@@ -142,24 +142,10 @@ class ProofMerkle(unittest.TestCase):
                         reason="the outage affects Merkle Hall")
         return card
 
-    # ── the algorithm vs the SPEC (hand-computed, NOT via the producer) ──
-    def test_merkle_root_matches_RFC6962_known_answers(self):
-        a, b, c = b"a" * 32, b"b" * 32, b"c" * 32
-        self.assertEqual(merkle_root([a]), a, "MTH of one leaf is the leaf")
-        self.assertEqual(merkle_root([a, b]), _sha(b"\x01", a, b),
-                         "MTH of two leaves is not node(a,b)")
-        self.assertEqual(merkle_root([a, b, c]),
-                         _sha(b"\x01", _sha(b"\x01", a, b), c),
-                         "MTH of three leaves is not RFC 6962's split")
-        # n≥4 by hand too — a card can carry more than three events, and a
-        # door noted the witness must not stop where this card happens to.
-        d, e = b"d" * 32, b"e" * 32
-        n4 = _sha(b"\x01", _sha(b"\x01", a, b), _sha(b"\x01", c, d))
-        self.assertEqual(merkle_root([a, b, c, d]), n4,
-                         "MTH of four leaves is not node(node(a,b),node(c,d))")
-        # n=5 splits at k=4: node(MTH[a..d], e)
-        self.assertEqual(merkle_root([a, b, c, d, e]), _sha(b"\x01", n4, e),
-                         "MTH of five leaves is not RFC 6962's k=4 split")
+    # ── the algorithm vs the SPEC: its hand-computed RFC 6962 known answers
+    # were folded 2026-09-25 (the deletion batch) into
+    # `test_third_party_verifier`'s untampered-bundle leg, against the
+    # stranger's OWN `merkle_root`.
 
     # ── the producer: events → root → a REAL RFC-3161 anchor ──
     def test_A_CARD_CHECKPOINTS_TO_A_ROOT_ANCHORED_BY_A_REAL_RFC3161_TOKEN(self):

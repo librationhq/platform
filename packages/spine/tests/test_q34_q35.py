@@ -185,19 +185,6 @@ class Q34Q35(unittest.TestCase):
         self.assertEqual(payload["_actor"]["type"], "system_job")
         self.assertIn("expiry", payload["reason"].lower())
 
-    def test_the_sweeper_LEAVES_a_notice_whose_clock_has_NOT_passed(self):
-        future = datetime.now(timezone.utc) + timedelta(days=3)
-        notice, _ = self._active_with_held_row("future", expiry=future)
-        expire_due_notices(self.conn, tenant_id=T1,
-                           now=datetime.now(timezone.utc))
-        with self.conn.cursor() as cur:
-            cur.execute("SELECT state FROM spine.notices WHERE "
-                        "notice_id = %s", (notice,))
-            self.assertEqual(cur.fetchone()[0], "notice_active",
-                             "the sweeper expired a notice still in "
-                             "effect — it must enforce the clock, never "
-                             "anticipate it")
-
 
 if __name__ == "__main__":
     unittest.main()

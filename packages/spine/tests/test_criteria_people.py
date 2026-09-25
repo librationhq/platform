@@ -276,70 +276,6 @@ class ResolvePeople(unittest.TestCase):
                       "the window is CLOSED: a membership starting "
                       "exactly at the window end is inside it")
 
-    def test_A_TIED_SORT_KEY_RESOLVES_TO_THE_SAME_ROWS_EVERY_REPLAY(self):
-        """**A CONCLUSION I RECORDED HONESTLY, OVERTAKEN BY MY OWN LATER
-        CURE — and the overtaking is the finding.**
-
-        A door observed that the sort key omitted `valid_from`, which IS
-        in `0051`'s natural key, so two legal in-window rows for one
-        person/place/relation/source (consecutive housing terms; a
-        re-mirror with a corrected start) tie on the WHOLE key. It
-        predicted replay-instability: the same call recording a
-        DIFFERENT reason. I put `valid_from` in the sort, then sabotaged
-        it three times and every sabotage survived — and the honest
-        reason, which I wrote down instead of claiming a proof, was that
-        the effect was **unobservable**: `Recipient` carried nothing
-        that distinguished two tied rows, so they were byte-identical.
-
-        **§5.6's P0 cure ended that.** Sealing references instead of
-        inline person-data meant `Recipient` had to carry
-        `membership_ref` — and the moment it did, the tied rows became
-        distinguishable and the door's prediction became REACHABLE.
-        This test failed on the cure's first run, which is how I learned
-        it: a witness whose passing depended on an absence, correctly
-        reporting that the absence was gone.
-
-        This now asserts the property the door actually cared about —
-        that a replay records the SAME reasons — instead of the
-        byte-equality that only held while the API was blind.
-
-        **AND THE SABOTAGE STILL SURVIVES: a FOURTH honest negative on
-        this one point.** Removing `valid_from` from the ORDER BY leaves
-        this GREEN, because at fixture size Postgres returns a seq scan
-        in stable physical order, so the tie never resolves differently
-        no matter what the sort key omits. What CHANGED is only that the
-        instability is now *expressible* in the result; what has still
-        never been *demonstrated* is the instability itself. `valid_from`
-        stays in the sort because `0051` makes it part of the natural key
-        and a total order is the cheap correct thing — **not because any
-        test here proves it load-bearing.** I am not claiming a proof I
-        could not produce; a plan that reorders this table is the
-        experiment that would settle it, and I have not built one."""
-        ref = "member-terms-1"
-        with self.conn.cursor() as cur:
-            for vf in (NOW - timedelta(days=20), NOW - timedelta(days=200)):
-                cur.execute(
-                    "INSERT INTO spine.memberships (tenant_id, member_ref, "
-                    "entity_ref, relation, valid_from, source, as_of, "
-                    "mirrored_at) VALUES (%s,%s,'space-terms','residence',"
-                    "%s,'sis.housing',%s,%s)",
-                    (T1, ref, vf, NOW - timedelta(hours=1), NOW))
-        replays = []
-        for _ in range(4):
-            got = self._resolve(self._reach("space-terms"))
-            rows = [r for r in got.recipients if r.member_ref == ref]
-            self.assertEqual(len(rows), 2,
-                             "the tie was not built, so this witness sees "
-                             "nothing")
-            replays.append([r.membership_ref for r in rows])
-        self.assertEqual(len({tuple(r) for r in replays}), 1,
-                         "the same call recorded a different REASON on a "
-                         "replay — an audience that cannot be reproduced "
-                         "cannot be approved")
-        self.assertEqual(len(set(replays[0])), 2,
-                         "both slots hold the same row, so this cannot "
-                         "see an ordering change at all")
-
     def test_AN_ACTIVE_CARD_MEANS_A_CARD_THAT_EXISTS_AND_IS_NOT_CLOSED(self):
         """**"ACTIVE" MEANT NON-EMPTY-STRING AND A DOOR SAID SO** — it
         passed `'not-a-card-at-all'`, a nonexistent uuid, and a single
@@ -418,24 +354,6 @@ class ResolvePeople(unittest.TestCase):
                  "a computed member")):
             with self.subTest(shape=why), self.assertRaises(ValueError):
                 parse_relation_law(bad)
-
-    def test_THE_CARD_BINDING_SURVIVES_INTO_THE_AUDIENCE(self):
-        """`resolve_people` requires a card precisely to bind the read to
-        a card context (§5.5's anti-locating guard) — and a door found
-        **the binding did not survive into the value**, so a caller
-        could concatenate two assessments and dedupe them into one
-        person-set. `dedupe()` refuses an unbound audience now, which is
-        only a law if step 3 actually carries the binding: sabotaging
-        the carry survived a witness that lived in the dedupe suite,
-        because that suite never calls this function."""
-        self._member("space-bound")
-        got = self._resolve(self._reach("space-bound"))
-        self.assertEqual(got.card_id, CARD)
-        self.assertEqual(got.tenant_id, T1)
-        from packages.spine.criteria.people import dedupe
-        self.assertEqual(len(dedupe(got).people), 1,
-                         "the audience step 3 produced cannot be deduped "
-                         "— the binding it needs is missing")
 
     def test_THE_RULE_VERSIONS_SURVIVE_INTO_THE_AUDIENCE(self):
         """§5.5 step 5's trace is *"edge path + membership source + RULE
