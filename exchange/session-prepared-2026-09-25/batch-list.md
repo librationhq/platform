@@ -32,3 +32,6 @@
 
 ## G1 (4540), read 18:24 IST
 - nothing firm today: FOLD 15, DELETE-E 3, nothing-caught 46 — each provisional on another group's ledger (§4d); UNDECIDED 10; the three fixture-routed FOLDs read KEEP by the hand
+
+## G4a (4543), read 18:54 IST
+- DELETE 4, DELETE-IF 8, FOLD 15 (27 of 270) — every row conditional on another group (§5 table); the ACCOUNT five KEEP by §5; the oidc signer control KEEP (PR-17); gap pins KEEP
