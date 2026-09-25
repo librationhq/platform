@@ -69,7 +69,20 @@
 #      row naming another phase; `SUPERSEDED→<id>` onto a row whose
 #      capability does not name this one; `unsettled:` on a row the record did
 #      not leave unsettled (`UNSETTLED`, a set that only shrinks); AMBER
-#      naming a mechanism with no witness — refuse.
+#      naming a mechanism with no witness — refuse;
+#  18. (doors 4536 A1, 4535 A4) a row relabelled into another class to pass
+#      a class rule (`AC-9` relabelled `scope`, then SCOPE-PHASE-3) — refuse:
+#      a row's class is the one its id names (`ID_CLASS`);
+#  19. (doors 4536 A2, 4535 A3) a supersession met by a mention: the target's
+#      capability names the id in passing, or names a longer id (`L-S4.close`
+#      for `L-S4`), or the target is RED or itself superseded (two gaps
+#      superseding each other both leave RED) — refuse: the target's
+#      capability says `supersedes <id>`, and it is neither RED nor superseded;
+#  20. (doors 4536 A3, 4535 A6b) rule 13 met by a line that is not a green run
+#      of the module: `not OK`, `Ran 0 tests`, `ERROR`, `errors=`, `skipped=`;
+#      a marker in another segment of the line than the module's name
+#      (`test_x | Ran 5 tests | OK; test_console_holds not run`); the name
+#      inside a longer word (`xtest_console_holds`) — refuse.
 #
 # **WHAT IT CANNOT DO, said so nobody reads it as more.** It checks the
 # mechanical half of every claim: that the named things exist and that the
@@ -611,9 +624,9 @@ def _render(rows, counts=None, header=HEADER) -> str:
             + "\n".join(table) + "\n")
 
 
-def _with(rid, **cells):
+def _with(rid, rows=None, **cells):
     return [tuple(cells.get(c, v) for c, v in zip(COLUMNS, r))
-            if r[0] == rid else r for r in _ROWS]
+            if r[0] == rid else r for r in (rows or _ROWS)]
 
 
 #: (the lie, the fixture text, a fragment its refusal must carry[, the
@@ -782,6 +795,36 @@ LIES = [
      _render(_with("G-A9-a", state="AMBER",
                    mechanism="packages.spine.worker::beat")),
      "AMBER names a mechanism and no witness"),
+    # ── doors 4536 A1 / 4535 A4: a class is the one its id names ──
+    ("L1 an ac relabelled scope, then a later phase", _render(_with(
+        "AC-1", **{"class": "scope"}, state="SCOPE-PHASE-3")),
+     "the id names class"),
+    ("L1b a loop relabelled journey", _render(_with(
+        "L-1", **{"class": "journey"})), "the id names class"),
+    ("L1c a refusal relabelled scope", _render(_with(
+        "R-1", **{"class": "scope"})), "the id names class"),
+    # ── doors 4536 A2 / 4535 A3: a supersession is said, not mentioned ──
+    ("L2 superseded onto a row that only mentions it", _render(_with(
+        "G-A9-a", _with("AC-1", capability="the loop to resolved (see G-A9-a)"),
+        state="SUPERSEDED→AC-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "does not name"),
+    ("L2b superseded onto a row that names a longer id", _render(_with(
+        "G-A9-a", _with("AC-1", capability="the loop (supersedes G-A9-a.x)"),
+        state="SUPERSEDED→AC-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "does not name"),
+    ("L3 superseded onto a RED row", _render(_with(
+        "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
+                                             "G-A9-a)"),
+        state="SUPERSEDED→G-LS-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "is RED"),
+    ("L3b two rows superseding each other", _render(_with(
+        "G-A9-a", _with("G-LS-1", capability="the ride-back ask (supersedes "
+                                             "G-A9-a)",
+                        state="SUPERSEDED→G-A9-a",
+                        evidence="exchange/MERGED_FLOORS_PROPOSAL.md"),
+        capability="an as-of query layer (supersedes G-LS-1)",
+        state="SUPERSEDED→G-LS-1", evidence="exchange/MERGED_FLOORS_PROPOSAL.md")),
+     "itself superseded"),
 ]
 
 #: Door 4533's A13/A14 run-marker lies need a door line the tree does not
@@ -800,6 +843,25 @@ PLANTED = [
      "shows no green run"),
     ("A13 a longer module's green run", "test_console_holds | Ran 27 tests | OK",
      _CONSOLE, "shows no green run"),
+    # ── doors 4536 A3 / 4535 A6b: a line that names the module, not green ──
+    ("G1 the module's line says not OK", "test_console_holds is not OK",
+     _OK_WITNESS, "shows no green run"),
+    ("G2 the module ran no test", "test_console_holds Ran 0 tests",
+     _OK_WITNESS, "shows no green run"),
+    ("G3 the module's run errored",
+     "test_console_holds Ran 27 tests ERROR (errors=27)", _OK_WITNESS,
+     "shows no green run"),
+    ("G3b the module's run counts errors",
+     "test_console_holds | Ran 27 tests | errors=2", _OK_WITNESS,
+     "shows no green run"),
+    ("G4 the module's tests were skipped", "test_console_holds OK (skipped=27)",
+     _OK_WITNESS, "shows no green run"),
+    ("G5 another module's marker in another segment",
+     "test_x | Ran 5 tests | OK; test_console_holds not run", _OK_WITNESS,
+     "shows no green run"),
+    ("A13c the module's name inside a longer word",
+     "xtest_console_holds | Ran 27 tests | OK", _OK_WITNESS,
+     "shows no green run"),
 ]
 _PLANT_OK = "test_console_holds | Ran 27 tests | OK"
 
