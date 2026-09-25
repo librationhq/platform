@@ -24,6 +24,15 @@ refuses the boot in a pinned sentence; set without a signer, the boot
 names the terminal `unconfigured`. No network and no real authority is
 touched — which one is trusted is his configuration
 (`proof/TSA_CHARTER.md`), never a test's.
+
+And the STANDING process (G-J4-d: maker 4547's finding, door 4553's (1)):
+a real `python3 -m packages.spine.worker --interval 1` whose connection is
+terminated under it, and then whose server is restarted under it,
+reconnects after `BACKOFF_SECONDS` and its mark moves again. Before the
+cure every organ caught the dead connection, so `run_forever`'s `WORLD`
+reconnect never fired and the mark stood still for good. Beside it, the
+half that must not move: an operational error on a LIVE connection (a
+statement timeout) stays one organ's error, and the beat goes on.
 """
 import base64
 import contextlib
@@ -34,8 +43,10 @@ import os
 import pathlib
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -56,6 +67,7 @@ from packages.spine.tests.test_proof_export import (  # noqa: E402
 VAR = "SPINE_LOCAL_TSA_DIR"
 PIN = "SPINE_TSA_CA"
 TENANT = "00000000-0000-4000-8000-0000000000a5"
+REPO = pathlib.Path(__file__).resolve().parents[3]
 
 
 def _local_tsa(cls):
@@ -491,6 +503,123 @@ class ProcessEntryAnchors(unittest.TestCase):
         boot, out = self._main({**here, VAR: self.tsa_dir, PIN: ca})
         self.assertNotIn("SPINE_TSA_CA", boot)
         self.assertEqual(out["terminal"], {"resolved": 0, "returned": 0, "held": []})
+
+
+class StandingWorkerReconnects(unittest.TestCase):
+    """G-J4-d. The failure modes, written before the cure:
+
+    F1  the worker's backend is terminated: every organ catches the dead
+        connection, the reconnect never fires, the mark never moves again;
+    F2  its server restarts: the same, from the server's side;
+    F3  the cure over-reaches: an operational error on a LIVE connection
+        (a statement or lock timeout, a deadlock: each an
+        `OperationalError`, so each in `WORLD`) ends the beat instead of
+        staying one organ's error;
+    F4  the cure raises what `WORLD` does not hold, so the process ends
+        instead of reconnecting.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+
+    def _mark(self):
+        """The campus's mark, read on a connection of its own every time:
+        the server may be mid-restart, so a refused connect is retried."""
+        for _ in range(120):
+            try:
+                with psycopg.connect(db_util.DSN, autocommit=True) as c:
+                    return c.execute(
+                        "SELECT last_beat_at FROM spine.tenants "
+                        "WHERE tenant_id = %s",
+                        (db_util.TENANT,)).fetchone()[0]
+            except psycopg.OperationalError:
+                time.sleep(0.5)
+        self.fail("the database never came back")
+
+    def _moved(self, since, seconds):
+        """The first mark later than `since` (any mark, when `since` is
+        None) within `seconds`; else None."""
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            mark = self._mark()
+            if mark is not None and (since is None or mark > since):
+                return mark
+            time.sleep(0.5)
+        return None
+
+    def test_a_KILLED_connection_then_a_RESTARTED_server_RECONNECT(self):
+        err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
+        self.addCleanup(err.close)
+        standing = subprocess.Popen(
+            [sys.executable, "-m", "packages.spine.worker", "--interval", "1"],
+            cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
+            env={"PATH": os.environ["PATH"],
+                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_TENANT_ID": db_util.TENANT})
+
+        def reap():
+            if standing.poll() is None:
+                standing.kill()
+                standing.wait()
+        self.addCleanup(reap)
+        # One backoff, then a beat, with room for a slow runner.
+        bound = worker.BACKOFF_SECONDS + 30
+        first = self._moved(None, 60)
+        self.assertIsNotNone(first, "the standing worker never beat")
+        self.assertIsNotNone(self._moved(first, 30),
+                             "the standing worker never beat twice")
+
+        # F1. Its backend terminated and WAITED for, so nothing it had in
+        # flight can move the mark after the read that follows.
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            killed = c.execute(
+                "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid, "
+                "5000)) FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
+                "AND backend_type = 'client backend'").fetchone()[0]
+        self.assertGreaterEqual(killed, 1)
+        dead = self._mark()
+        self.assertIsNotNone(
+            self._moved(dead, bound),
+            f"its connection terminated, the worker never reconnected: the "
+            f"mark stood at {dead} for {bound} s")
+
+        # F2. Its server restarted under it.
+        restarted = subprocess.run(["docker", "restart", db_util.CONTAINER],
+                                   capture_output=True, text=True,
+                                   timeout=120)
+        self.assertEqual(restarted.returncode, 0, restarted.stderr)
+        down = self._mark()
+        self.assertIsNotNone(
+            self._moved(down, bound),
+            f"its server restarted, the worker never reconnected: the mark "
+            f"stood at {down} for {bound} s")
+
+        # F4. The same process did it, said so, and still stops clean.
+        self.assertIsNone(standing.poll(),
+                          "the worker died instead of reconnecting")
+        standing.send_signal(signal.SIGTERM)
+        self.assertEqual(standing.wait(timeout=120), 0)
+        err.seek(0)
+        said = err.read()
+        self.assertGreaterEqual(
+            said.count("the world failed (OperationalError) — reconnecting"),
+            2, said[-3000:])
+
+    def test_an_ERROR_on_a_LIVE_connection_stays_ONE_ORGANS(self):
+        conn = worker._connect(db_util.DSN, db_util.TENANT)  # the worker's
+        self.addCleanup(conn.close)
+        timeout = psycopg.errors.QueryCanceled(
+            "canceling statement due to statement timeout")
+        self.assertIsInstance(timeout, worker.WORLD)  # F3 bites on the class
+        with mock.patch.object(worker, "_expire", side_effect=timeout):
+            out = worker.beat(conn, tenant_id=db_util.TENANT)
+        self.assertEqual(out["errors"].get("lifecycle"),
+                         "QueryCanceled: canceling statement due to "
+                         "statement timeout")
+        self.assertIn("page", out, "the organs after it never ran")
+        self.assertNotIn("last_beat", out["errors"])
+        self.assertFalse(conn.closed)
 
 
 if __name__ == "__main__":
