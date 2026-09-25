@@ -502,3 +502,91 @@ The other three hand rows pass.
 - **The sabotage tables on the fixed ledger were not re-run.** The code is byte-identical to `3df0d69f`, where I ran them. A green control on this tip exists only after B1's cure.
 
 REFUSED
+
+## Re-check (the hand's step v2 on 574820f9) — 2026-09-25 11:57 IST (06:27 UTC)
+
+*Door 4535, on the coordinator's word, with times from `date`. I spawned no agents and did not touch `main` or the r2 branch.*
+
+*How I worked:*
+- *I added a fresh throwaway worktree of `574820f9` at `<scratch>/4535/wt2-574820f9` (`git worktree add --detach`) and ran the step there.*
+- *Afterwards I removed it with `git worktree remove --force`. Its only change had been the step's edit to `exchange/CAPABILITY_LEDGER.md`, and `git worktree list` no longer names it.*
+- *My door worktree is unchanged and clean at `574820f9`: `git status --porcelain --ignored` printed 0 lines.*
+
+**Pinned.**
+- `origin/main` = `fc6859d8`.
+- The r2 branch = `574820f9`.
+- `claude/checkpoint-continuation-20260923` = `71f087b9d31efb67b921f4c4bb4b39d9c9c1b643`.
+
+The step exists in two copies: `<scratch>/ledger-hand-rows-fix.py`, and `exchange/session-prepared-2026-09-25/ledger-hand-rows-fix.py` at `71f087b9`. They are identical: `cmp` rc=0, sha256 `7b107e17504aa1c8…`.
+
+### What the step does (read whole)
+- **(a) L-S4.machine-done** becomes RED, with the same text and evidence as v1.
+- **(b) G-J1-b** gets a new capability, evidence `exchange/RULINGS_2026-09-25.md`, and state RED.
+- **(c) G-J1-b2 is deleted:** `k=find("| G-J1-b2 |"); del rows[k]`.
+- **(d)** it regenerates the counts block from the module's `__main__` output, runs the module, and exits with the module's status.
+
+### Run, exit status, counts, diff
+- `python3 <scratch>/ledger-hand-rows-fix.py <scratch>/4535/wt2-574820f9` → **exit 0**. It printed `… counts: rows: 203 · … · state WAITS-FOUNDER: 1 | module: OK`.
+- `test_capability_ledger` → `Ran 3 tests in 0.477s` / `OK`, rc=0. `check()` returns `[]`, and the typed counts equal the module's output (`True`).
+- **The counts, from the module's `__main__` (rc=0):** `rows: 203 · class loop: 16 · class ac: 69 · class journey: 21 · class integration: 19 · class refusal: 61 · class scope: 17 · state GREEN: 54 · state AMBER: 58 · state RED: 62 · state WAITS-FOUNDER: 12 · state SCOPE-PHASE-2: 12 · state SCOPE-PHASE-4: 2 · state SCOPE-PHASE-5: 3 · state SUPERSEDED: 0`.
+  - **The relayed "state WAITS-FOUNDER: 1" is a truncation.** The step's own print cuts the block at 200 characters, and that cut falls inside "12". The true count is **12**. This is my A16's print cut, and it produced a wrong figure in the relay.
+- `git diff --numstat` → `7 8 exchange/CAPABILITY_LEDGER.md`. The changed lines are:
+  - the counts: `rows 204→203`, `journey 22→21`, `AMBER 59→58`, `RED 61→62`, `SUPERSEDED 1→0`;
+  - the L-S4.machine-done row, re-stated;
+  - the G-J1-b row, re-stated;
+  - the G-J1-b2 row, **removed**.
+
+  After the step there are 67 `G-` rows.
+- **With the green control restored, the checker still bites.** I re-ran my 23 ledger sabotages (`r2_sabotage_ledger_4535.py`) against the fixed ledger in the throwaway worktree. Control: `(0, 'Ran 3 tests in 0.472s / OK')`. All **23 of 23 are RED**. The test module was restored after each run.
+
+### Does removing the interim row offend a rule of the ledger or its header? Yes.
+- The ledger's header, at `574820f9` and on `main`, `CAPABILITY_LEDGER.md:84`, reads: "**Append-only in spirit.** A row is never deleted. A superseded row keeps its id, its state becomes `SUPERSEDED→<id>`, and its `evidence` names the landing that superseded it."
+- The design the brief names as the law says the same, in §2.1's Law: "append-only in spirit (a row is never deleted; a superseded row is marked with the landing that superseded it)". That design was adopted by rulings 100–113.
+- G-J1-b2 is a row that landed on `main` in #230, at `fc6859d8`. The step deletes it.
+- **The checker cannot see a deletion.** In memory, on the fixed ledger with the counts regenerated, deleting any row gives `[]  PASSES`. I tried G-A9-a, J-1.appeals and G-LS-1. So the module goes green while the ledger breaks the one law of its own that protects the queue.
+- **The relay of my finding needs one correction.** My A11 said that "a pin must name the map's 67 ids, not count `G-` rows". The header's sentence "The map's 67 gaps are rows `G-<gap id>`" was **true** with 68 `G-` rows, because every one of the map's 67 gaps was a row. Nothing in my A11 asked for a row's removal. The docket line at `71f087b9` (10:09 IST) says "The header's 67 is true again", which reads my finding as saying the header was false. It never was.
+
+### Is G-J1-b's new text true to ruling 116 and to door 4537's A6? Yes, with one citation that does not yet resolve on `main`.
+- **"Email opt-out is per channel, as today".** Ruling 116 (`RULINGS_2026-09-25.md:57–58`) reads: **Selected: "Per-channel opt-out, as today"**.
+- **"email opt-out arrives with the first email's own link".** This is verbatim from the ruling's *As offered* text.
+- **"ruling 102's cross-channel STOP question closes with it".** Ruling 102 (`:11–12`) names "STOP across channels" among the four promise items that are his, and 116 rules that one: "STOP withholds only the channel it arrived on".
+- **"no production route lets a member opt out of email before a first email".** These are the ruling's asked words.
+- **"the email body has no opt-out logic (door 4537 A6)".** Door 4537's A6 reads "render_body has no opt-out logic (read at `templates.py:500-560`)". I checked by `ast`: `render_body` spans `templates.py:500–559`, and it contains no `unsubscribe`, `opt-out` or `stop` token.
+- **"Owed: the opt-out link in every first email and the witness that using it withholds email and nothing else".** This matches the hand's reading recorded under 116 ("every first email carries a working opt-out, witnessed") and the per-channel promise.
+- **The row as a whole:** RED, mechanism `—`, no witness, evidence tracked. That is the shape door 4537 A6's cure asked of the owed-work row. A6's other reading, a superseded row naming its landing, no longer applies, because G-J1-b is not superseded.
+- **The citation that does not resolve yet.** The parenthesis cites "docket 2026-09-25" for the fold-back. On `main`, `DOCKET-2026-09-25.md:197` says the opposite ("G-J1-b … is superseded by G-J1-b2"). The fold-back line exists only on the checkpoint branch (`71f087b9`, the 10:09 IST line). So the row cites a docket line that is not on `main` until that records landing.
+
+### What my earlier grounds now read differently
+- **The instrument code and the map have not moved.** The three instrument files are byte-identical to `3df0d69f` (the previous section), and the step touches only the ledger. My sabotage results stand, and on the fixed ledger the control is green again (23 of 23 RED above).
+- **L-S4.machine-done's re-statement is unchanged from v1 and lawful:** RED, `—`, no `unsettled:`, ruling 115 cited, and `UNSETTLED` does not grow.
+- **The earlier B1 (G-J1-b onto a RED row) no longer arises,** because v2 removes the supersession. It is replaced by B2 below: the price of avoiding rule 19 is a deletion.
+- **A16 stands.** The step still reads and writes without `encoding=` and still cuts its own print, which is what produced the wrong "WAITS-FOUNDER: 1".
+
+### BLOCKING (re-check, the step v2)
+
+**B2. The step deletes a landed ledger row, against the ledger's own law and the adopted design's.**
+- G-J1-b2, landed on `main` by #230, is removed. `CAPABILITY_LEDGER.md:84` says "A row is never deleted", and the design's §2.1, adopted by rulings 100–113, says "a row is never deleted".
+- The module goes green (exit 0, `[]`) only because nothing pins the row ids: deleting any row passes. This is the queue-gaming vector the append-only law exists to stop, used here with honest intent.
+- **Why no honest representation passes without a checker change.** Consider the one gap, "email opt-out owed", that ruling 116 re-framed:
+  - main's `G-J1-b → SUPERSEDED→G-J1-b2 (RED)` is refused by rule 19's RED-target clause;
+  - so is the reverse, `G-J1-b2 → SUPERSEDED→G-J1-b (RED)`;
+  - G-J1-b RED beside G-J1-b2 RED counts one promise twice;
+  - WAITS-FOUNDER claims a wait his ruling ended;
+  - deletion breaks :84.
+- **First recommendation:** a checker change under ruling 64, with one door and a register line: a pinned, door-read exception to rule 19's RED-target clause, for example `SUPERSEDED_ONTO_RED = {"G-J1-b": "ruling 116 of 2026-09-25"}`, a set that only grows by an edit a door reads. Keep main's rows as landed, with G-J1-b2's capability saying `supersedes G-J1-b`, and re-state L-S4.machine-done RED as in v1 and v2. No row is deleted, and rule 19 keeps its teeth for every other pair. The same line could carry my A11 cure: pin the map's 67 `G-` ids and refuse a missing one, which would also make :84 mechanical.
+- **Second recommendation:** if the hand prefers to fold G-J1-b2 back, that amends a law the founder adopted (:84 and §2.1). By START_HERE's third law it is a fork for him, with the options above, not a fix at the landing.
+
+### Advisory (re-check, the step v2)
+
+- **A18. Correct three relays before they reach a record.**
+  - The counts relay: WAITS-FOUNDER is 12, not 1. That figure came from the step's 200-character print cut.
+  - The docket line at `71f087b9`, 10:09 IST: my A11 did not find the header's "67" false, and did not ask for a removal.
+  - G-J1-b's "docket 2026-09-25" citation needs the fold-back line (or its successor under B2's cure) on `main` in the same landing or before it. `DOCKET-2026-09-25.md:197` on `main` says the opposite.
+
+### Could not verify (re-check, the step v2)
+
+- I did not read pull request #231 or #232, or the CI door's refusal of #232 that the docket at `71f087b9` names.
+- I did not run the map module or `--check` again for this step. The step touches only the ledger, and both were green and byte-equal at `574820f9` in the previous section.
+- Not run: CI, the full shards, DB tests, `check_landing` and `test_suite_integrity`.
+
+REFUSED
