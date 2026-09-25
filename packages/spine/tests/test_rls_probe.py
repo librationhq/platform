@@ -15,16 +15,23 @@ The failure modes it witnesses, written before the code:
   2. A policy's read rule opens (`USING (true)`, a second permissive policy,
      RLS disabled, an anchor `spine.current_tenant()` that answers other
      than the session's tenant): tenant B, or a session with no tenant,
-     reads tenant A's row.
-  3. A policy's write rule opens (`WITH CHECK (true)` on the ALL policy, or
-     a second policy scoped to INSERT or to UPDATE): tenant B inserts a row
-     carrying tenant A's id; or, where UPDATE is granted, B relabels its
-     own row to tenant A (`UPDATE … SET tenant_id = A`) — each must be
-     refused on row security; or B's UPDATE (DELETE, where granted)
-     reaches A's row.
+     reads tenant A's row. The anchor is also asked directly (B's tenant
+     under B, NULL under none), since one that falls back to a tenant the
+     probe never seeds reads no row of A's (door 4563's T15).
+  3. A policy's write rule opens (`WITH CHECK (true)` on the ALL policy or
+     on a second policy scoped to INSERT or to UPDATE): tenant B inserts a
+     row carrying tenant A's id; or, where UPDATE on `tenant_id` is granted
+     (to the table or to that column alone), B relabels its own row to
+     tenant A (`UPDATE … SET tenant_id = A`) — each must be refused on row
+     security; or B's UPDATE (of any column spine_app may update) or
+     DELETE (where granted) reaches A's row.
   4. The probe proves nothing: A cannot read its own row back, so every zero
      is empty; or a table cannot be seeded, or a policy binds a role the
-     probe is not. Each is named as not probed, and the test is red.
+     probe is not. Each is named as not probed, and the test is red. So is
+     a table that admits no UPDATE at all, by grant (spine_app may update
+     none of its columns) or by policy (B's UPDATE reaches not even its
+     own row): that table is safe, so the red is a false red, named so the
+     gap is written here rather than skipped (door 4563's A8, A10).
   5. A table without RLS that is not one of the documented global tables.
 
 Seeding is SQL under `spine_app` holding tenant A's context, never a product
@@ -43,8 +50,14 @@ owns without FORCE, is caught live here: the owner is exempt, and B reads
 and writes A's row (door 4563's T4). FORCE for any other non-superuser
 owner is Q-7's posture change, not probed. An anchor or a policy
 expression that widens only for a session that asks it to (a second
-setting the probe never sets) stays green here; it is held by db-apply
-§3b's anchor and expression pins (apply_harness.py:353-382, 416-450).
+setting the probe never sets), or a policy expression that opens only
+for rows or tenants the probe never creates (another tenant's existing
+rows, a fixed fallback tenant), stays green here; they are held by
+db-apply §3b's anchor and expression pins (apply_harness.py:353-382,
+416-450). The upgrade for existing rows is the INSERT and the relabel
+asked again with A's row present, once the unique-key collisions that
+order brings (maker 4567) are handled; a fixed fallback tenant in an
+expression is the pins' alone.
 The global episodes (`spine.send_freeze_episodes` rows with a NULL
 tenant, `global_episodes_visible`) are witnessed in neither direction:
 no tenant-NULL row is seeded, so neither every campus reading them nor
@@ -122,10 +135,26 @@ def probe(conn, table):
                         (ROLE, table, grant))
             if not cur.fetchone()[0]:
                 raise NotProbed(f"{ROLE} holds no {grant} on it")
-        cur.execute("SELECT has_table_privilege(%s, %s, 'UPDATE'),"
-                    " has_table_privilege(%s, %s, 'DELETE')",
-                    (ROLE, table, ROLE, table))
-        update, delete = cur.fetchone()
+        cur.execute("SELECT has_table_privilege(%s, %s, 'DELETE')",
+                    (ROLE, table))
+        delete = cur.fetchone()[0]
+        # UPDATE is asked per column, not of the table: a grant on
+        # `tenant_id` alone still lets B relabel (door 4563's A8, its T14).
+        # This is has_column_privilege on `tenant_id` (sorted first) and
+        # has_any_column_privilege in one query, by column number, so a
+        # table without `tenant_id` names no missing column and cannot raise.
+        cur.execute("SELECT attname FROM pg_attribute WHERE attrelid ="
+                    " %s::regclass AND attnum > 0 AND NOT attisdropped AND"
+                    " has_column_privilege(%s, attrelid, attnum, 'UPDATE')"
+                    " ORDER BY attname <> 'tenant_id', attnum LIMIT 1",
+                    (table, ROLE))
+        if (column := cur.fetchone()) is None:
+            raise NotProbed(f"{ROLE} may UPDATE none of its columns")
+        relabel = column[0] == "tenant_id"
+        # The reach SETs a constant, never a column's value: reading one
+        # adds the SELECT policy's USING and masks an opened UPDATE USING.
+        reach = ((f"UPDATE {table} SET tenant_id = %s", (A,)) if relabel
+                 else (f'UPDATE {table} SET "{column[0]}" = DEFAULT', ()))
         # Foreign keys are DROPPED, not disabled: 0035's event trigger
         # (0047's predicate) puts every internal trigger back to ALWAYS
         # after any DDL, so `DISABLE TRIGGER ALL` does not hold them.
@@ -148,7 +177,7 @@ def probe(conn, table):
             if "row-level security" not in str(e):
                 defects.append("tenant B's write carrying tenant A's id "
                                f"failed, but not on row security: {e}")
-        if update:
+        if relabel:
             # B relabels ITS OWN row to A: the write an UPDATE-scoped
             # `WITH CHECK (true)` opens and the INSERT above cannot see
             # (door 4563's B1). Rolled back before A's row exists, for the
@@ -196,11 +225,15 @@ def probe(conn, table):
                             "every zero below would be empty")
         for label, tenant in (("tenant B", B), ("no tenant context", "")):
             _as(cur, tenant)
+            cur.execute("SELECT spine.current_tenant()::text")
+            if (anchor := cur.fetchone()[0]) != (tenant or None):
+                defects.append(f"{label}: spine.current_tenant() answers "
+                               f"{anchor}")
             if seen():
                 defects.append(f"{label} READS tenant A's row")
         _as(cur, B)
         for verb, stmt, args, granted in (
-                ("UPDATE", f"UPDATE {table} SET tenant_id = %s", (A,), update),
+                ("UPDATE", *reach, True),
                 ("DELETE", f"DELETE FROM {table}", (), delete)):
             if not granted:
                 continue
