@@ -113,10 +113,15 @@
 #       module by its full name as a whole token (every spelling of its path
 #       carries it: `tests/test_x.py`, `packages.spine.tests.test_x`,
 #       `test_x::Class`; never the short name without `test_`) beside a green
-#       marker, with no `FAIL` on the line. It reads one line at a time, so a
-#       `Ran N tests` whose verdict sits on the next line counts as green. It
-#       proves a door recorded the module green at the door's tree, not that
-#       the tree is `main`; the oracle re-runs every witness on every landing;
+#       marker in the same segment of the line (split at `;`, `,` and `·`),
+#       on a line with no `FAIL`, `ERROR`, `errors=`, `skipped=`, `not OK` or
+#       `Ran 0 tests`. It reads one line at a time, so a `Ran N tests` whose
+#       verdict sits on the next line counts as green, and a table row that
+#       names two modules is one segment; `-` or `.` after the name ends the
+#       token, so `test_console-holds` counts as `test_console` (door 4536's
+#       G8/G9, contrived). It proves a door recorded the module green at the
+#       door's tree, not that the tree is `main`; the oracle re-runs every
+#       witness on every landing;
 #   (g) rule 17 checks that a row's columns SHOW a ground for leaving RED, not
 #       that the ground is true: an AMBER naming a real mechanism and a real
 #       witness unrelated to its capability passes, and so does an
@@ -180,6 +185,16 @@ LATER_PHASE_CLASSES = ("scope", "integration")
 #: judged each honest). A row leaves this set by a landing that settles it;
 #: none joins — a new unsettled row is a checker change a door reads.
 UNSETTLED = frozenset({"G-LS-3", "G-A2-d", "SC-P1.judge-charter"})
+#: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`
+#: and `HEDGED` only shrink or widen by an edit to this module that a door must
+#: read: "widening any of them is a one-line checker change that only a door
+#: reading the diff will see" (door 4536's A8). Upgrade: refuse a pinned set
+#: that differs from the merge base's (needs the base in the CI checkout).
+#: The class each id names (doors 4536 A1, 4535 A4): the column may not
+#: relabel a row into a class whose rules it would pass.
+ID_CLASS = ((r"^(AC-\d|G-A\d|G-FM-)", "ac"), (r"^(L-|G-LS-)", "loop"),
+            (r"^(J-|G-J\d)", "journey"), (r"^(I-|G-I-)", "integration"),
+            (r"^R-", "refusal"), (r"^SC-", "scope"))
 _OPENSSL = ("doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x "
             "(`ubuntu-latest`)")
 #: Witnesses a door could not verify where CI runs them. A module path covers
@@ -196,6 +211,8 @@ HEDGED = {
 }
 IN_FLIGHT = re.compile(r"in flight|not on `main`|unlanded", re.I)
 GREEN_RUN = re.compile(r"\bOK\b|Ran \d+ tests?|rc=0|all OK")
+#: A line that says any of these is not a green run, whatever else it says.
+NOT_GREEN = re.compile(r"FAIL|ERROR|errors=|skipped=|Ran 0 tests|\b[Nn]ot OK\b")
 
 
 def _walled(path: str) -> bool:
@@ -211,8 +228,9 @@ def _hedge(witness: str) -> str | None:
 
 def _ran_green(text: str, module: str) -> bool:
     name = re.compile(r"(?<!\w)" + re.escape(module) + r"(?!\w)")
-    return any(name.search(line) and GREEN_RUN.search(line)
-               and "FAIL" not in line for line in text.splitlines())
+    return any(not NOT_GREEN.search(line) and any(
+        name.search(seg) and GREEN_RUN.search(seg)
+        for seg in re.split(r"[;,·]", line)) for line in text.splitlines())
 
 
 def _tracked() -> set[str]:
@@ -350,6 +368,10 @@ def _check_row(r: dict, by_id: dict[str, dict], tree: Tree) -> list[str]:
            "`.` or `-`)")
     if r["class"] not in CLASSES:
         no(f"class `{r['class']}` is outside {CLASSES}")
+    named = next((c for rx, c in ID_CLASS if re.match(rx, rid)), None)
+    if named != r["class"]:
+        no(f"the id names class `{named}` and the row says `{r['class']}` — a "
+           "row's class is its id's, never relabelled")
     if not r["capability"]:
         no("the capability is empty")
 
@@ -460,11 +482,17 @@ def _check_row(r: dict, by_id: dict[str, dict], tree: Tree) -> list[str]:
             no(f"`{state}`: a scope row names Phase 2..5 (Phase 1 is the "
                "ledger's own scope)")
     elif sup:
-        if sup.group(1) not in by_id or sup.group(1) == rid:
+        target = by_id.get(sup.group(1))
+        if target is None or sup.group(1) == rid:
             no(f"`{state}` points at no other row of this ledger")
-        elif not _word(rid, by_id[sup.group(1)]["capability"]):
-            no(f"`{state}`: that row's capability does not name {rid} — the "
-               "row that supersedes says so in its own words")
+        elif not re.search(r"\bsupersedes " + re.escape(rid) + r"(?![\w.\-])",
+                           target["capability"]):
+            no(f"`{state}`: that row's capability does not name {rid} as "
+               f"`supersedes {rid}` — a mention is not a supersession")
+        elif target["state"] == "RED" or SUPERSEDED.match(target["state"]):
+            no(f"`{state}`: that row is {'RED' if target['state'] == 'RED' else 'itself superseded'} — "
+               "a superseded row's capability moves to a row that is neither "
+               "RED nor superseded")
         if not ev or unsettled:
             no("a superseded row names the landing that superseded it in "
                "`evidence`")
@@ -850,6 +878,9 @@ PLANTED = [
      _OK_WITNESS, "shows no green run"),
     ("G3 the module's run errored",
      "test_console_holds Ran 27 tests ERROR (errors=27)", _OK_WITNESS,
+     "shows no green run"),
+    ("G3c the module's run errored, no count",
+     "test_console_holds Ran 27 tests ERROR", _OK_WITNESS,
      "shows no green run"),
     ("G3b the module's run counts errors",
      "test_console_holds | Ran 27 tests | errors=2", _OK_WITNESS,
