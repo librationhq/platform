@@ -275,3 +275,138 @@ ALL SIX EQUAL
 - **Agents spawned:** none. **Deliberately not delegated:** everything, because the brief forbids it.
 
 SAFE
+
+## Re-check of b7bc2e7f
+
+*Appended 2026-09-25 22:57Z (2026-09-26 04:27 IST, from `date -u`) at the coordinator's message. Nothing above this heading is edited. The `SAFE` line above is my verdict on `2e411352`; my verdict on `b7bc2e7f` is this file's last line. The re-check ran in a fresh detached throwaway worktree at the same path, now removed, on container `spine-intake-test-pg-4582`. Scripts and outputs are under `4582/r2/`, copies of §1–§4's scripts with the tip changed to `b7bc2e7f` (`sigrun.py`, `byteeq.py`, `removed.py`, `suite.py`, `suite_run.py`, `walls.py`, `queue.sh`, the `*.out` files and `r2/logs/`). I spawned no agents.*
+
+### R0. The bytes
+
+- **Pinned** (22:39:55Z, after `git fetch`): `origin/claude/batch-engine-4574` = `b7bc2e7f712cbf570b057e6a29ceea8caca9a788`, whose parent is `2e41135207607c9c8f78b5f4e931990b832d2fa3`. Merge-base with main: `96a6c051`.
+- **The new commit** (`git diff --numstat 2e411352 b7bc2e7f`): `test_criteria_dedupe.py +13/−0` and `test_full_loop_rehearsal.py +13/−13`.
+- **The branch over `96a6c051`:** `18 files changed, 124 insertions(+), 597 deletions(-)`. The name filter `grep -vc '^packages/spine/tests/test_[a-z0-9_]*\.py$'` gave `0`, so it is still test files only.
+
+### R1. Row 25: byte-equal, red under M1, green without
+
+**Byte-equal.** By `4582/r2/byteeq.py` (my own extraction, from `git show`):
+- `row 25 test_criteria_dedupe::Dedupe.test_ONE_PERSON_REACHED_TWICE_IS_ONE_RECIPIENT base=46-57 tip=46-57 lines=12 sha256/16 base=08967ffea170bdfc tip=08967ffea170bdfc EQUAL=True`.
+- The other six rows print the same sha16s as in §2, and the script ends `ALL SEVEN EQUAL`.
+- Dedupe's method order is the base's, minus the two tests still removed (`DEDUPE_PUTS…` and `A_LATER_REASON…`).
+- The holds header and the posture file are unchanged from §2.
+
+**Under D4569-M1 at this tip** (`r2/M1.out`; the with-σ sha256 is `395e1da2…`, the same as in §1):
+- Row 25 is red at `test_criteria_dedupe.py:55`, `self.assertEqual([p.member_ref for p in people],`, with `Lists differ: ['member-1', 'member-1', 'member-2'] != ['member-1', 'member-2']`.
+- `test_criteria_dedupe` as a whole: `Ran 14`, `failures=3`, namely rows 25 (`:55`), 20 (`:133`, `3 != 1`) and 23 (`:69`, `3 != 1`).
+- `test_full_loop_rehearsal` is **OK** under M1.
+- After the restore (`RESTORED-OK`, sha256 `2e243784…a461808`), rows 25, 20 and 23 each print `Ran 1 test … OK`.
+
+### R2. The comment block, for all nine names
+
+The block at `b7bc2e7f` is `test_full_loop_rehearsal.py:631-653`. I checked every claim in it against a run at this tip; each restore was `RESTORED-OK`.
+
+**The four names still under "FOLDED…each σ that reddened these tests reddens this one"** (rows 22, 19, 26 and 27; they appear nowhere else in `packages/spine/tests/`):
+
+| row | σ | FL at `b7bc2e7f` |
+|---|---|---|
+| 22 | G2b-279 | red `:629`, `1 != 4 : the audience is not the hall's four residents` |
+| 22 | G2b-278 | ERROR `:624`, `ValueError: the graph release is missing…` |
+| 22 | D4569-B1 (dedupe drops `coverage_gap`) | red at the moved (d) `:679`, the sealed payload |
+| 19 | G2b-198 | red `:629`, `1 != 4` |
+| 19 | D4569-C1 (union drops `coverage_gap`) | red at the moved (d) `:679` |
+| 26 | G2b-166 | red at the moved (b) `:669`, `Lists differ: [[''], [''], [''], …` |
+| 27 | G2b-177 | ERROR `:624`, `ValueError: this audience names no card and no tenant…` |
+
+- Under N1, B2 and M1, the four still-deleted tests stayed green at base bytes (§3's sweep). So no σ I or door 4569 measured reddens one of them and leaves FL green.
+- The claim holds for all four as far as it is measured. Door 4569's §3 caveat stands: row 27's moved (a) cannot be reached by a one-hunk σ.
+
+**The five names under "One shape carried here; the test itself kept … D4569-M1 the first three, D4569-N1 HIGH_NEED…, D4569-B2 DEDUPE_PRESERVES…":**
+
+| σ | the kept test | FL under the σ |
+|---|---|---|
+| M1 | rows 25, 20, 23 red (R1) | **OK** |
+| N1 (`r2/N1.out`) | row 24 red at `:86`, `self.assertTrue(dedupe_recipients(order)[0].high_need)`, `False is not true` | **OK** |
+| B2 (`r2/B2.out`) | row 21 red at `:202` (`field='rules_applied'`), `Tuples differ: () != (('contains', 'fwd'),)` | **OK** |
+
+- Each of the three restored tests printed `OK` after its restore.
+- **The block is now true for all nine names**, by these runs.
+- The ponytail line's shapes also match what bites: several entities (rows 25, 20, 23 under M1), either order (row 24 under N1), non-default fields (row 21 under B2).
+- My A2 is cured.
+
+### R3. The corrected count
+
+`4582/r2/removed.py` (an AST count over all 129 modules on both sides) prints `test methods base 2549 tip 2527 (diff 22); removed 22 in 14 modules; added 0`.
+
+I mapped each removed name to its act in maker 4557's §2 table (parsed mechanically, 30 rows):
+- `DELETE 15 rows [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 17] modules 11`
+- `FOLD 7 rows [18, 19, 22, 26, 27, 28, 29] modules 6`
+- `removed 22 modules 14`
+
+**The maker's correction is right:** 22 tests in 14 modules, 15 deleted and 7 folded. Row 25 was a FOLD row.
+
+### R4. The suite and the walls
+
+**The one-process run.** 19 modules, `r2/suite_tip.log`, 22:44:15Z → 22:50:18Z.
+- Header: `tip-4582-b7bc modules 129 | shards [22, 22, 22, 21, 21, 21] | check_complete [] | sha16 c1efd675d8ad4feb`.
+- Every module OK, `TOTAL-BAD 0`, `suite rc 0`, `container-rm rc 0 | porcelain-empty True`.
+- `Ran` per module, in shard order: `test_adapter_sources 16`, `test_campus_window 6`, `test_criteria_expand 27`, `test_graph_release 22`, `test_route 29`, `test_criteria_people 23`, `test_notify_compose 21`, `test_proof_merkle 1`, `test_criteria_seal 34`, `test_console_holds 27`, `test_console_posture 11`, `test_freeze 13`, `test_criteria_declared 24`, `test_full_loop_rehearsal 1`, `test_third_party_verifier 21`, `test_criteria_dedupe 14`, `test_proof_chain 1`, `test_q34_q35 2`, `test_tranche_stop_law 40`.
+- **Sum by `awk`: 333**, against maker 4557's 326 (+7: dedupe +5, compose +1, posture +1). Only dedupe moved from §4 (13 → 14).
+
+**The walls** (`r2/walls.out`; each command judged by its own exit status, no pipe):
+- `archmap --check`: `byte-equal to regeneration`, rc 0.
+- `check_landing --base 96a6c05129f70a03cc4f224ec58ea096cd113305 --head HEAD`: **rc 0**.
+  - `3 commit(s)  18 path(s)`; sealed ✓; append-only ✓.
+  - `trailers: ✓ 3 commit(s)`, `b7bc2e7` among them, declaring `unattended · rulings 89 99 110 · …`.
+  - digests ✓; `person-data: ✓ clean over 124 added line(s) in 9 file(s)`.
+  - `✓ all five checks clean`.
+- `check_landing --base origin/main --head HEAD`: **rc 1**, `✗ REFUSED — git did not confirm base origin/main as an ancestor of head HEAD`. By then `origin/main` was `7bd83e50…`, one more commit ("records: part 9 v4 of 2026-09-26…").
+  - `git diff --name-only 96a6c051 7bd83e50` gives 54 paths; their intersection with the branch's 18 is 0.
+  - `git merge-tree --write-tree 7bd83e50 b7bc2e7f` → rc 0.
+
+**The end state.**
+- 12 runner invocations: 10 σ in `queue.sh` plus the 2 journey sweeps in R5. All 12 printed `RESTORED-OK` and `porcelain-empty=True`, and the porcelain was empty before the removal.
+- `docker ps -a … | grep -c 4582` → 0, and no process of mine is left running.
+- `git worktree remove` → rc 0, and `git worktree list | grep -c door-4582` → 0.
+
+### R5. What main's §8.9 changes
+
+`7bd83e50` appends doctrine §8.9: **E\* = 200**, adding the five journey rehearsals. It says a "nothing caught" row "is measured against E\* as it stands at the batch's landing". Four of the five journeys exist at this tree, and I ran them under the σ that make the five kept dedupe tests KEEP:
+- Journeys 1, 2, 3 and 5 are all OK under M1 and under B2 (`r2/JM1.out`, `r2/JB2.out`; restores OK).
+- Under N1 they were OK at `2e411352` (§1). The journeys' bytes and the product bytes are identical at both tips.
+
+So rows 20, 21, 23, 24 and 25 stay KEEP under E\* = 200, minus journey 4, which is not at this tree. The wider E\* can only make a kept test redundant; it cannot make a deleted test necessary.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A5. The commit message of `b7bc2e7f` miscounts my advisories.** It says "door 4582's re-check of 2e411352, SAFE with two advisories that the hand takes". My report above carries four (A1–A4), and this commit takes two of them (A1, A2).
+  - Its other figures hold by my measurement: 22 tests in 14 modules, 15 deleted in 11 modules, 7 folded, and "all 26 E\* modules green" under M1.
+  - The landing body, or the re-cut's message, should read "four advisories, of which A1 and A2 are taken here" (THE_HANDOFF §3.3, §3.18).
+- **A6. Re-cut on current main, now `7bd83e50`** (11 commits over `96a6c051`; 54 paths, none shared with the branch; `merge-tree` clean).
+  - My A3 stands: re-run the touched modules and `check_landing` against the new base, and run the four-way merged FL (door 4569's A8).
+  - Under §8.9, the register entry should measure its "nothing caught" rows (5, 6, 7, 8, 9, 12) against E\* = 200 and name the E where a journey catches one.
+- **A7. The comment block cites door ids and σ names** (`doors 4569 and 4582`, `D4569-M1`, `-N1`, `-B2`) whose diffs live only in scratchpads (`…/383a960a-…/scratchpad/4569/sigma/`).
+  - The citation resolves for a stranger only when the two door reports land in `evidence/doors/`. The batch's records landing should carry them.
+
+## Could not verify
+
+- **Journey 4 (E\* by §8.9) under any σ.** It is not at this tree, so it was not run. Row 11's L1 and row 13's J1 were not run against journeys 1, 2, 3 or 5 either. Either could only make a kept test redundant, not unsafe.
+- **The 26 E\* modules under M1, N1 and B2 at `b7bc2e7f` itself.** Only FL was re-run at this tip. The whole-set runs are §1's, at `2e411352`. Between the two tips only `test_criteria_dedupe.py` (+13) and FL's comment lines (13/13) differ, and no product byte differs.
+- **CI's Python 3.12.** Every run here was local `Python 3.14.3`.
+- **The four-way merged FL and the revert of `b7bc2e7f`.** Neither was run. The revert is judged by construction: test files only.
+
+## Cost
+
+- **Tokens:** about 7,000 for this re-check, by the session's context counter (14,722,419 at the coordinator's message → about 14,715,000 at this writing). It is not a billing figure.
+- **Tool uses:** about 12, counted by hand.
+- **Wall time:** 22:39:55Z → about 22:58Z, about 18 minutes (`date -u`).
+- **Machine time** (serial, worker 4582):
+  - 10 σ runs: 22:41:15Z → 22:44:15Z.
+  - The one-process suite: 22:44:15Z → 22:50:18Z.
+  - The walls: to 22:50:20Z.
+  - The journey sweeps under M1 and B2: 22:50:48Z → 22:53:52Z.
+- **Agents spawned:** none. **Deliberately not delegated:** everything, because the brief forbids it.
+
+SAFE
