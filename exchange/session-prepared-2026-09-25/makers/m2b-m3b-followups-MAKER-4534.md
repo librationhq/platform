@@ -506,3 +506,248 @@ K10 (a function's own bindings shadow module names) **survived** in the first cu
 - **The G3c lie was added in the cure commit**, after its rule existed. Its witness is sabotage G-ERR, which is RED.
 - **No walled path was read.**
 - **Cost:** this round alone, about 0.15M tokens (the remaining-token counter went from about 14.71M to about 14.56M). This worker only.
+
+## 11 · The re-cut on fc6859d8
+
+*Appended 2026-09-25 09:50 IST (04:20 UTC), from `date`. Maker 4534. I spawned no agents. The old branch and worktree are untouched: `claude/m2b-m3b-instrument-followups-4534` is still `3df0d69f`. Nothing was force-pushed.*
+
+**Where the re-cut lives**
+- **Base:** I fetched first. `origin/main` = **`fc6859d8c74b04472e630a1965b47e11c77f19cc`**, the same again before the push.
+- **New branch:** `claude/m2b-m3b-instrument-followups-4534-r2`.
+- **New worktree:** `~/Work/.libration-platform-worktrees/m2b-4534-r2`.
+- **Pushed:** **`574820f9120c1ff75c5a5b2212cd10d38209a4ec`** (`git ls-remote` agrees).
+
+**Headline: the re-cut is done, but it is NOT green.** The ledger module refuses two of the hand's rows (§11.3). The coordinator told me not to edit them, so I did not.
+
+### 11.1 · What `main` changed in my five files since `d68cc7ad`
+Only `exchange/CAPABILITY_LEDGER.md` (+14 −8):
+- the header's pin note (records door 4537, A7), after the HEDGED paragraph;
+- four new rows: `L-S4.machine-done` (AMBER, `unsettled:`), `L-S7.zero-audience` (RED), `G-J1-b2` (RED) and `J-1.outsider` (RED);
+- `G-J1-b` changed from WAITS-FOUNDER to `SUPERSEDED→G-J1-b2`;
+- the counts: rows 204, AMBER 59, RED 61, WAITS-FOUNDER 12, SUPERSEDED 1.
+
+`tools/archmap.py`, the map and both test modules are byte-identical on `main` to `d68cc7ad`.
+
+### 11.2 · The nine commits, and the conflicts hunk by hunk
+
+| Original | Re-cut | patch-id (`git patch-id --stable`, 12 hex) | Conflict |
+|---|---|---|---|
+| `9f6dbe81` | `e1ed28ee` | `e9d1139fab5f` = equal | none |
+| `8308dc6d` | `fcd674a6` | `8a643042bb64` → `0b06b3cf383b` | **one hunk: the Counts block** |
+| `5e7e0627` | `d5fc5e74` | `fa500fd838de` = equal | none |
+| `5705a111` | `66e68929` | `bcae8a53cc7d` = equal | none |
+| `d1deb55e` | `1ea268d8` | `7056760f8b13` = equal | none |
+| `310ec7ff` | `f52ef55d` | `b5d832958fa8` = equal | none |
+| `fa44f0c4` | `c5618352` | `b68f7586b5c3` → `edd3b2d65abb` | **one hunk: the Counts block** |
+| `e82820fe` | `facf7ebe` | `008a75535b1d` = equal | none |
+| `3df0d69f` | `574820f9` | `0fc76ab0aba2` = equal | none |
+
+**Both conflicts were the fenced `## Counts` block alone.** Every row and header edit of mine applied cleanly on top of `main`'s content. The two conflicts:
+- `8308dc6d`: HEAD `GREEN 54 / AMBER 59 / RED 61 / WAITS-FOUNDER 12` against mine `53 / 59 / 58 / 13`;
+- `fa44f0c4`: HEAD `53 / 60 / 61 / 12` against mine `54 / 58 / 58 / 13`.
+
+**The resolution** (`<scratch>/4534/resolve_counts.py`), each time:
+1. Drop the markers.
+2. Write the block that the module's own `__main__` prints for the table as it stands at that commit.
+
+Diffing each re-cut patch against its original shows they differ **only** in the two `state AMBER:` lines of the counts block; main's extra AMBER row, L-S4.machine-done, is the reason. The test-module patches are byte-identical (0 lines of diff).
+
+**What stands as `main` has it:**
+- the pin note;
+- the four new rows;
+- the superseded `G-J1-b`.
+
+**What I applied on top:**
+- R-ALL.roles GREEN on `evals/records/door-page-lane-2026-08-28.md`, in `main`'s capability words;
+- the seven DOOR-4472 evidence cells;
+- the header's rule text (rules 13, 18 and 19; the AMBER, SCOPE-PHASE-n and SUPERSEDED vocabulary lines).
+
+**The final Counts block, from `__main__`:** `rows: 204` / loop 16 · ac 69 · journey 22 · integration 19 · refusal 61 · scope 17 / GREEN 54 · AMBER 59 · RED 61 · WAITS-FOUNDER 12 · SCOPE-PHASE-2 12 · SCOPE-PHASE-4 2 · SCOPE-PHASE-5 3 · SUPERSEDED 1. That is identical to `main`'s block: `git diff origin/main` shows no change to any state line. The unit's net state change is zero.
+
+### 11.3 · My rules against the hand's rows: two refusals, NOT fixed
+
+Following the coordinator's instruction, I edited none of the hand's rows. The results:
+- **Rule 18 (class = id) accepts all four new rows and G-J1-b.** `L-S4.`/`L-S7.` are `loop`; `G-J1-b2` and `J-1.outsider` are `journey`.
+- **Rule 20 has nothing to judge:** none of the new rows is GREEN.
+- **Rules 17 and 19 refuse two rows.** `test_the_LEDGER_tells_the_truth` at `574820f9` fails with exactly these two lines:
+
+```
+L-S4.machine-done: `unsettled:` on a row that is not one the record left unsettled (`UNSETTLED`) — an unbuilt row is RED
+G-J1-b: `SUPERSEDED→G-J1-b2`: that row's capability does not name G-J1-b as `supersedes G-J1-b` — a mention is not a supersession
+```
+
+- **L-S4.machine-done.** `UNSETTLED` was pinned from `d68cc7ad`'s ledger, and "none joins" without a checker edit a door reads.
+  - This row is a new `unsettled:` row that the hand added in records landing #230.
+  - Admitting it is a one-word widening of `UNSETTLED`. That is exactly the edit door 4536's A8 says a door must read, so it is the orchestrator's call, not mine.
+  - The alternative is for the hand to write the row RED. Its mechanism is `—`, and "RED over AMBER" applies.
+- **G-J1-b.** The coordinator's message says G-J1-b2 says "supersedes G-J1-b". Its bytes do not: the capability begins "Email opt-out is per channel, as today (ruling 116)…" and never names G-J1-b. That is the first refusal.
+  - **In memory only**, I added "(supersedes G-J1-b; …)" to G-J1-b2's capability. A second refusal then follows: rule 19's RED-target clause refuses it, because G-J1-b2 is RED, with `that row is RED — a superseded row's capability moves to a row that is neither RED nor superseded`.
+  - **That clause (door 4536 A2) and the hand's supersession disagree in substance.** A founder-gated row that his ruling moved to a RED successor hides no owed work: the successor carries it RED.
+  - **A narrowing I tested in memory and did NOT commit:** refuse a RED target only when the superseded row is not in `WAITS_FOUNDER`, i.e. `(target["state"] == "RED" and rid not in WAITS_FOUNDER)`. It keeps L3 and L3b refused; every one of the 70-plus self-check lies is still refused.
+  - With the hand's two fixes plus that narrowing, the real ledger gives **`[]`**. The fixes are "supersedes G-J1-b" in G-J1-b2, and L-S4.machine-done either RED or pinned.
+- **What the orchestrator must decide:**
+  1. **The hand's two rows:** G-J1-b2 names `supersedes G-J1-b`; L-S4.machine-done goes RED, or `UNSETTLED` is widened by a door-read edit.
+  2. **Whether rule 19's RED-target clause narrows as above.** It is one line in `_check_row`; I would make it red first on a WAITS-FOUNDER plant.
+
+### 11.4 · Commands, with their verbatim result lines (at `574820f9`)
+
+**The map**
+- `python3 tools/archmap.py > ARCHITECTURE_MAP.md` → no change (`git status --short` empty).
+- `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`.
+- `python3 -m unittest packages.spine.tests.test_archmap` → `Ran 13 tests in 4.581s` / `OK`.
+
+**The brief's three-module run**
+- `python3 -m unittest packages.spine.tests.test_capability_ledger packages.spine.tests.test_archmap packages.spine.tests.test_suite_integrity` → exit 1:
+  - `FAIL: test_the_LEDGER_tells_the_truth`
+  - `Ran 22 tests in 33.659s`
+  - `FAILED (failures=1)`
+- **Only the real-ledger test fails**, on the two lines in §11.3. The ledger's self-check tests are green.
+
+**The landing checker**
+- `python3 evals/check_landing.py --base origin/main --head HEAD` → exit 0:
+  - `check_landing: base origin/main  head HEAD  9 commit(s)  5 path(s)`
+  - sealed ✓, append-only ✓, trailers ✓ 9, digests ✓ 0
+  - `person-data: ✓ clean over 660 added line(s) in 5 file(s)`
+  - `check_landing: ✓ all five checks clean`
+
+**The push**
+- `git push -u origin claude/m2b-m3b-instrument-followups-4534-r2` → `* [new branch] claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`.
+
+### 11.5 · Files at `574820f9` (`git diff --numstat origin/main..HEAD`)
+
+| File | +/− | Lines | Bytes | sha256 (16) |
+|---|---|---|---|---|
+| `packages/spine/tests/test_capability_ledger.py` | +243 −17 | 952 | 50,146 | `bd4cc15e3ce544f8` (= `3df0d69f`'s) |
+| `exchange/CAPABILITY_LEDGER.md` | +15 −13 | 324 | 81,193 | `f07102b4e7ac6dcb` |
+| `tools/archmap.py` | +164 −35 | 657 | 36,909 | `97b6a01c605940b2` (= `3df0d69f`'s) |
+| `ARCHITECTURE_MAP.md` | +4 −4 | 1413 | 80,318 | `c86f7f34d52701cf` (= `3df0d69f`'s) |
+| `packages/spine/tests/test_archmap.py` | +234 −5 | 563 | 34,154 | `6d43c7e3906e905b` (= `3df0d69f`'s) |
+
+**Revert of the re-cut:** `git revert --no-edit 574820f9 facf7ebe c5618352 f52ef55d 1ea268d8 66e68929 d5fc5e74 fcd674a6 e1ed28ee`.
+
+### 11.6 · Not done, and why
+- **Both modules green:** not established. The ledger module is red on the hand's two rows, and I was told not to edit them.
+- **I did not widen `UNSETTLED` or narrow rule 19** on my own: each is a checker decision a door must read. The recipe is in §11.3, tested in memory only.
+- **Cost:** this re-cut alone, about 0.03M tokens. This worker only. No container was started.
+
+## 12 · Rules 21 and 22 on r2, from door 4535's B2 and A11
+
+*Appended 2026-09-25 12:10 IST (06:40 UTC), from `date`. Maker 4534, on the hand's word, under ruling 64. I spawned no agents and started no container. The old branch is untouched.*
+
+**Result: pushed, green on the re-stated copy, green on the moved `main`, the map unchanged.**
+
+**The commit.** One commit on `claude/m2b-m3b-instrument-followups-4534-r2`:
+- **Sha:** **`9eebc2f6ffb24ad78e664bf1f2c5f1944a14e530`**, on `574820f9`.
+- **Push line:** `574820f9..9eebc2f6  claude/m2b-m3b-instrument-followups-4534-r2 -> claude/m2b-m3b-instrument-followups-4534-r2`. `git ls-remote` agrees.
+- **Files** (the brief allowed only these two):
+  - `packages/spine/tests/test_capability_ledger.py`: +115 −13, 1054 lines, 56,243 B, sha256 `c6217a2c39ab2c8b`;
+  - **new** `exchange/CAPABILITY_LEDGER_IDS.txt`: +204, 204 lines, 2,032 B, sha256 `fb1c6aea932b3b3f`.
+- **Not touched:** the ledger's rows, the generator and the map.
+
+### 12.1 · Failure modes, written first (the module's items 21 and 22)
+- **21.** Rule 19's RED-target clause refuses the one honest hand-over: `G-J1-b` → `G-J1-b2`, ruling 116. It must be admitted only as a pinned pair, and the clause must keep its teeth for every other row.
+- **22.** A row deleted with the counts regenerated passes every rule. At `574820f9`, in memory, deleting G-A9-a from the branch's ledger changes nothing: refusals before 2, after 2, `identical: True`. This is door 4535's measurement, reproduced.
+
+### 12.2 · What the code is
+- **Rule 21: `SUPERSEDED_ONTO_RED`.**
+  - The mapping is `{"G-J1-b": ("G-J1-b2", "ruling 116 of 2026-09-25 answered the question this row waited on; G-J1-b2 carries the owed work (docket 2026-09-25)")}`.
+  - It pins the PAIR: the one row the pinned row may name, and the reason.
+  - It is consulted only in rule 19's RED-target clause: `elif SUPERSEDED.match(target["state"]) or (target["state"] == "RED" and SUPERSEDED_ONTO_RED.get(rid, ("",))[0] != sup.group(1))`.
+  - The words half of rule 19 (`supersedes <id>`) and the superseded-target half (cycles) still apply to the pinned row.
+- **Rule 22: `_id_refusals(text, ids_text, pinned=IDS_PINNED)`.** It reads two files only, with no git and no network. It refuses:
+  - a pinned id with no row;
+  - a row not listed in the id file;
+  - a repeated line;
+  - an id file whose first `IDS_PINNED[0]` = 204 lines do not hash to `IDS_PINNED[1]` = `091c08d287b4deeb39fafd65b0e68c01f67bc2e2d98885eadd7e8508d66d0f86`, the sha256 of those lines joined by newlines.
+- **The shape: a sidecar, not a list in the module.**
+  - A landing that adds a row then touches data only: it appends one line beside the row, never the checker.
+  - The pinned prefix still makes removing any of today's 204 ids a module edit that a door reads.
+- **The remaining ceiling** is ceiling (b), rewritten in the module. A row deleted together with its id-file line passes if that line lies after the pinned prefix. It is then only a `-` line in a diff. The upgrade is to advance the pin at each landing that adds rows.
+- **The pinned-sets comment** now names `SUPERSEDED_ONTO_RED` and `IDS_PINNED` beside the other five, in door 4536's A8 words.
+- **The real-ledger test** runs rules 1–21, then 22, through one method, `_refusals`. It also plants its own first row's deletion in memory and asserts rule 22 refuses it. So dropping rule 22 from the real check (X22e) turns the module red.
+
+### 12.3 · Red first, pasted (before the code, on the branch)
+```
+ERROR: test_the_LEDGER_tells_the_truth … NameError: name '_id_refusals' is not defined
+ERROR: test_the_SELF_CHECK_every_planted_lie_is_refused_by_name … NameError: name '_pin' is not defined
+FAIL: … (lie='the planted door line is read (control)') AssertionError: Lists differ: ["G-J1-b: `SUPERSEDED→G-J1-b2`: that row i[84 chars]ded"] != []
+FAIL: test_the_SELF_CHECK_the_honest_fixture_is_clean … Lists differ: ["G-J1-b: `SUPERSEDED→G-J1-b2`: that row i[84 chars]ded"] != []
+Ran 3 tests in 0.458s
+FAILED (failures=2, errors=2)
+```
+- The two FAILs are the fixture's pinned hand-over, `G-J1-b` → `G-J1-b2` RED, refused by the RED clause.
+- The two ERRORs are the guard not yet existing.
+
+### 12.4 · The module green on the ledger with the hand's rows re-stated (a throwaway copy, never the branch)
+
+**How the copy was made.**
+- A throwaway worktree `<scratch>/4534/wt-restated` of `574820f9`, with the commit's two files copied in.
+- The hand's **v1** step, run there: `git show 40b17e12:exchange/session-prepared-2026-09-25/ledger-hand-rows-fix.py`, sha256 `e9819ba869f6b794`, read whole first. It printed `the hand's two rows re-stated; counts: … | module: OK`, **exit 0**.
+- The worktree was removed afterwards with `git worktree remove --force`.
+
+**The diff it applied** (`git diff -- exchange/CAPABILITY_LEDGER.md`; the full text is in `<scratch>/4534/restatement.diff`). Its changed cells:
+```
+-state AMBER: 59
+-state RED: 61
++state AMBER: 58
++state RED: 62
+- L-S4.machine-done | capability tail: … Owed: the witness for both clauses on the sealed event and in the export a stranger verifies | evidence: unsettled: the store accepts a machine done today (docket 2026-09-24 l… | state: AMBER
++ L-S4.machine-done | capability tail: …026-09-24 line 22) but nothing witnesses that the sealed event names `system_job` or that the proof says no human asserted it — a witness unit is owed | evidence: exchange/RULINGS_2026-09-25.md | state: RED
+- G-J1-b2 | capability tail: … Owed: the opt-out link in every first email and the witness that using it withholds email and nothing else | evidence: exchange/RULINGS_2026-09-25.md | state: RED
++ G-J1-b2 | capability tail: …withholds email and nothing else — supersedes G-J1-b (ruling 116 answered the question that row waited on) | evidence: exchange/RULINGS_2026-09-25.md | state: RED
+```
+
+**The runs on that copy.**
+- `python3 -m unittest -v packages.spine.tests.test_capability_ledger` → all three `ok`, then `Ran 3 tests in 0.536s` / `OK`.
+- **(a) One row deleted** (G-A9-a, counts regenerated) → `rc=1 Ran 3 tests in 0.514s / FAILED (failures=1)`, with the refusal line `G-A9-a: a pinned id with no row — a row is never deleted`.
+- **(b) An unpinned row superseded onto a RED row.** G-A9-a becomes `SUPERSEDED→G-J1-b2`, with evidence `exchange/RULINGS_2026-09-25.md`, and G-J1-b2's capability is made to say `supersedes G-A9-a` → `rc=1 … FAILED (failures=1)`, with the refusal line ``G-A9-a: `SUPERSEDED→G-J1-b2`: that row is RED — a superseded row's capability moves to a row that is neither RED nor superseded (unless the pair is pinned in `SUPERSEDED_ONTO_RED`)``.
+- **(c) The pinned G-J1-b** → `SUPERSEDED→G-J1-b2` (RED), as re-stated → `rc=0 Ran 3 tests in 0.505s / OK`.
+
+**The sabotages of rules 21 and 22** (`<scratch>/4534/sabotage_r2_rules21_22.py`, run on that copy, restored after each). Control: `Ran 3 tests in 0.547s / OK`. All seven are **RED**:
+- X21: the exception removed (`failures=3`);
+- X21b: the pin keyed by the row alone, not the pair;
+- X22a: the prefix not checked;
+- X22b: a pinned id with no row not refused (`failures=2`);
+- X22c: an unpinned row not refused;
+- X22d: a repeated line not refused;
+- X22e: rule 22 dropped from the real ledger's check.
+
+**Door 4535's missing green control, restored.**
+- My 26 earlier ledger sabotages, re-run against the same copy (`sabotage_ledger_restated.py`): control `Ran 3 tests in 0.523s / OK`. 24 are RED.
+- The two rule-19 hunks were re-spelled for the rewritten clause, as U3′ and U4′. Both are RED (`failures=2`, `failures=1`).
+
+### 12.5 · The rest of the evidence
+- **The map:** `python3 tools/archmap.py --check` on the branch → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`. `test_archmap` → `OK`.
+- **The shards: I did not run the runner.** `python3 evals/statespec_shards.py` has no listing mode: run bare, it takes the lock and runs every shard, containers included, which my never-line forbids. Instead I read its own functions: `discover()` / `partition(mods, 6)` / `check_complete` → `modules 125 | check_complete clean | sizes [21, 21, 21, 21, 21, 20]`. The count is unchanged; no module was added. `test_capability_ledger` is in shard 2 at position 3; `test_archmap` is in shard 4 at position 2.
+- **Time:** `test_capability_ledger` on the branch took `Ran 3 tests in 0.520s`, `real 1.68`. It is red there only on the hand's two un-re-stated rows, as at `574820f9`.
+- **Leaks:** home-path prefixes in the added lines → `0`.
+
+**`main` moved during this round, and the unit still applies.**
+- `origin/main` is now `eb0ede4b` (U11i's landing, which touches `packages/spine/worker.py` and seven other files). My branch sits on `fc6859d8`.
+- So `check_landing --base origin/main` refused: `✗ REFUSED — git did not confirm base origin/main as an ancestor of head HEAD`. The rest is on the branch's own base: `python3 evals/check_landing.py --base fc6859d8 --head HEAD` → exit 0: `10 commit(s) 6 path(s)`, sealed ✓, trailers ✓ 10, `person-data: ✓ clean over 971 added line(s) in 6 file(s)`, `✓ all five checks clean`.
+- In a second throwaway worktree of `eb0ede4b` (removed afterwards), I applied `git diff fc6859d8 9eebc2f6` with `git apply --index`, and it applied cleanly. Then:
+  - `--check` → `byte-equal to regeneration`. U11i's landing had already regenerated `main`'s map, so the unit's map lines sit on it unchanged.
+  - `test_archmap` → `OK`.
+  - The v1 step there → `module: OK`, exit 0.
+  - `test_capability_ledger` → `OK`.
+- The ledger is unchanged on `main` since `fc6859d8` (`git diff --quiet` rc=0). The landing needs a re-cut onto `eb0ede4b` with no conflict expected in the unit's files. That is the hand's act.
+
+### 12.6 · Disclosed
+- **Every removed line of the commit** (`git diff | grep '^-'`):
+  - item 20's full stop, which became a semicolon;
+  - ceiling (b)'s old text, rewritten;
+  - the pinned-sets comment, rewritten with two more sets;
+  - rule 19's RED-clause condition and the last line of its message;
+  - the real-ledger test's one `check(...)` line, now `_refusals`.
+
+  No test, lie or assertion was removed.
+- **New lies, all refused:**
+  - L3c: the pinned row onto a RED row the pin does not name;
+  - rule 22's four fixture lies: a row deleted; a row added unpinned; a row deleted with its pinned line; a line repeated;
+  - rule 22's fixture control.
+- **The fixture gains two rows,** G-J1-b and G-J1-b2, so the honest fixture carries the pinned hand-over.
+- **For the hand at the landing:**
+  - the rows re-stated as v1 does, **not** v2: v2 deletes G-J1-b2, which rule 22 now refuses (`G-J1-b2: a pinned id with no row`);
+  - one header line in the ledger naming `exchange/CAPABILITY_LEDGER_IDS.txt` and the append-one-line law. The brief kept the ledger's text out of this commit.
+- **The register line should name** `SUPERSEDED_ONTO_RED`, `IDS_PINNED` and the id file beside the other pinned sets (door 4535 A17).
+- **Cost:** this round about 0.05M tokens, this worker only.

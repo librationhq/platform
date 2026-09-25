@@ -9,7 +9,7 @@ i=find("| L-S4.machine-done |"); c=cells(i)
 c[2]="Machine-`done` stays (ruling 115): a `system_job` may assert `work_done` with itself named as the actor, and the proof records that no human asserted the completion. Not built as promised: the store accepts a machine done today (docket 2026-09-24 line 22) but nothing witnesses that the sealed event names `system_job` or that the proof says no human asserted it — a witness unit is owed"
 c[6]="exchange/RULINGS_2026-09-25.md"; c[7]="RED"; rows[i]="| "+" | ".join(c)+" |"
 j=find("| G-J1-b2 |"); c=cells(j)
-if "supersedes G-J1-b" not in c[2]: c[2]=c[2]+" — supersedes G-J1-b (ruling 116 answered the question that row waited on; its state stays SUPERSEDED→G-J1-b2 by the ledger's own law, :84)"
+if "supersedes G-J1-b" not in c[2]: c[2]=c[2]+" — supersedes G-J1-b (ruling 116 answered the question that row waited on)"
 rows[j]="| "+" | ".join(c)+" |"
 p.write_text("\n".join(rows)+"\n", encoding="utf-8")
 env={**os.environ,"PYTHONPATH":str(W)}
