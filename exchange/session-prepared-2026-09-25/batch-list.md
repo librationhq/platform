@@ -47,3 +47,8 @@
 ## G3b (4518), read 19:27 IST
 - nothing-caught 3: test_cascade_wire::…CAMPUS_CLOCK…REFUSED_AT_THE_SCHEMA (waits G6b), test_notice_templates::…SEVEN_v2_rows… (waits G6b), test_send_deferral::…UNRATIFIED_urgency_word… (G3a: met — conditional DELETE)
 - FOLD 58 (§5 lists each with its E; provisional on other groups' σ — the hand takes the conditions as met where the read ledgers are silent; G6b to confirm for the SQL-touching ones)
+
+## G6b (4539), read 21:15 IST
+- nothing to remove; conditions "on G6" for G3b's two SQL-law tests and G4a's DELETE-IF rows: met as far as G6b's σ reach (none reddened them)
+
+## THE FAN-OUT IS WHOLE (21:15 IST): all eleven groups read. The batch brief is the resume's first delegation after journey 4 lands.
