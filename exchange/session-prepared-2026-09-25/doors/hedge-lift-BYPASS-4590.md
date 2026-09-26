@@ -204,3 +204,131 @@ From `4590/pin.py` (`06-pin.log`):
 - **Deliberately not run.** No test module but the ledger's, no oracle, and no gate.
 
 SAFE
+
+## Re-check at 97bd7622 (2026-09-26 06:03 IST (00:33 UTC))
+
+*The coordinator asked for this re-check. It covers `claude/hedge-lift-4602` at `97bd762288ce63c2c7adaae087b0b242c8a3330f`, two commits on main `df55890c`: `62749fcc` (the rebase with the doors' points) and `97bd7622` (four text points). I read maker 4602's report whole, its appended section included. The method and the drivers are the same as above, with `df55890c` as main. The logs are under `<session scratchpad>/4590/r2/`. The throwaway worktree (`~/Work/.libration-platform-worktrees/bypass-4590-r2`, detached at the tip) was removed with `git worktree remove` (exit 0), and `git status --porcelain --ignored` printed 0 lines before that. No agent was spawned.*
+
+**The answer is NO again, but the rule-14 class is now nine rows, not eight: G-J4-d has joined it.**
+- **The cause is main's own `df55890c`, not maker 4602's bytes.** Main's commit added `evidence/doors/worker-stop-2026-09-26/DOOR-4588.md` to G-J4-d's evidence. Its lines 171–172 (`test_worker_seams.StandingWorkerReconnects` … `Ran 3 tests in 86.598s` · `OK`; `test_worker_seams` `Ran 16 tests in 105.721s` · `OK`) are a green run of `test_worker_seams` by rule 13's reading.
+- **So rule 13 no longer refuses G-J4-d's GREEN flip.** At `df55890c` that flip is refused by rule 14 alone, and at the tip it is accepted.
+- **This is inside the class judged by design above.** Judgment item 5 already covered these tests (then two).
+- **The register entry text must name nine rows at the landing, not eight (A8).**
+
+### The tip
+
+- **The fetch and the tips.** `git fetch origin` exited 0. `origin/main` was `df55890c781f5954432f26716b53dc9af962d1c4` and `origin/claude/hedge-lift-4602` was `97bd762288ce63c2c7adaae087b0b242c8a3330f`.
+- **The ancestry.** `git merge-base --is-ancestor df55890c 97bd7622` exited 0.
+- **The unit.** `git diff --numstat df55890c 97bd7622` gives `20 18 exchange/CAPABILITY_LEDGER.md` and `30 16 packages/spine/tests/test_capability_ledger.py`, and no other path.
+- **No tip moved during the check.** At the end, `git ls-remote` still printed main `df55890c…` and the branch `97bd7622…`.
+- **Main's instrument and id file are unchanged** from `2b0e9cea` to `df55890c` (`git diff --quiet` exit 0 for each). So "main" is the same instrument as in the first check.
+
+### The instrument: the syntax-tree comparison of every top-level definition (`r2/14-astdiff.log`)
+
+- Only in main (`df55890c`): `_OPENSSL`.
+- Only at the tip: `_PLANT_HEDGE` and `from unittest import mock`.
+- Changed: `HEDGED`, `IDS_PINNED`, and `CapabilityLedger`, whose only difference is its one decorator ("CapabilityLedger identical apart from decorators: True").
+- Every function and the 22 named constants are identical.
+- Against `491ae2d9`, the instrument's diff is two comment hunks: ceiling (e)'s dated clause (`:155-157`, "(2026-09-26: `HEDGED` is empty since door 4579's record; the mechanism stays for the next hedge class)") and "two" becoming "three" at `:283`.
+
+### The lies re-driven (`r2/02`, `r2/03`, `r2/04`; each exit 0, and each baseline 0 on its own ledger)
+
+The counts are copied by `python3` from the output files.
+
+| | main `df55890c` | tip `97bd7622` |
+|---|---|---|
+| the 25 L-lies | 21 refused; 4 accepted (`L1`, `L11c`, `L11d`, `L12b`) | 24 refused; 1 accepted (`L1`) |
+| X1 (L-S2 to GREEN) | REFUSED, rule 14 alone | ACCEPTED |
+| X2 (G-J4-d to GREEN) | REFUSED, rule 14 alone | ACCEPTED |
+| X3 (L-S1 GREEN without DOOR-4579) | REFUSED, rule 14 | ACCEPTED |
+
+- **Refused on main and accepted at the tip:** `X1`, `X2` and `X3`, all in rule 14's class.
+- **Accepted on main and refused at the tip:** `L11c`, `L11d` and `L12b`. These are tightenings, the same as in the first check.
+- **Against the first check:**
+  - Main's verdicts are identical.
+  - The tip's verdicts and fragment hits on all 25 L-lies are identical.
+  - Every refusal line is byte-identical except X2's. The first check's tip refused X2 by rule 13 ("no green run of `test_worker_seams`"), and its main refused it by rule 14 and rule 13. Now main refuses it by rule 14 alone, and the tip accepts it.
+
+### F1's class at the new base (`r2/05-compare.log`)
+
+Every one of the 153 non-GREEN rows of the tip's ledger was flipped to GREEN, one at a time, with the counts regenerated:
+- **The tip accepts 19 flips,** and main's instrument on the same ledger accepts 10 of them. Those 10 are the same as in the first check (I-10, I-2, I-8, I-9, J-1, J-1.distress, L-S5.verify, R-S1.handoff-state, R-S1.sms-body, R-S2.pin).
+- **Accepted only at the tip: 9.** They are G-J4-d, I-1, I-3, I-6, I-11, L-S2, L-S6, L-S7 and L-S8, and for each, main's only refusal is rule 14.
+- **Accepted only by main: 0.**
+- **AC-12** loses its rule-14 line and stays refused on its UNMEASURED floor.
+
+**The eight rows of F1 are unchanged. The class has one more member, G-J4-d, and its only machine guard was rule 14.** No other verdict moved in the loosening direction.
+
+### The mechanism, the module and the counts
+
+- `r2/07-selfcheck.log`, with no plant: both rule-14 lies are unrefused.
+- With the plant: none is unrefused.
+- σ1 (rule 14 off): both are unrefused.
+- σ2 (no module-wide key): the A14 lie is unrefused.
+- A leaked plant refuses L-S1, L-S3 and L-S4, which fails closed. After the patch, `HEDGED == {}`.
+- With main's five keys restored in memory, the tip's ledger refuses L-S1, L-S3, L-S4, I-5 and R-S8.egress.
+- The module at the tip: exit 0, `Ran 3 tests in 0.607s`, `OK`. In reverse order: exit 0, `Ran 2 tests in 0.614s`, `OK`. Both ran on Python 3.14.3.
+- `## Counts` equals the regenerated block (True): `state GREEN: 59`, `state AMBER: 55`.
+
+### The pin (`r2/06-pin.log`)
+
+- **The id file is the same at the tip and on main `df55890c`,** and it has 212 lines. The ledger's 212 row ids equal its lines in order at both.
+- **The tip's pin equals the sidecar at the tip.** `_pin(ids, 212)` equals the tip's `IDS_PINNED` `(212, "d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4")`, which is also `_pin(ids)` over every line.
+- **Main's pin is still the file's prefix.** `_pin(ids, 204)` equals main's pin.
+- **The first 212 lines are `e04556f5`'s 206 plus part 9's six** (True).
+- **Appending behaves as before.** A new row with its id at line 213 gives `[]`, and an id at line 213 with no row gives "G-LS-99: a pinned id with no row".
+
+### The first check's advisories, at `97bd7622`
+
+- **A1 is resolved as maker 4602 describes.**
+  - `r2/15-rows.log`: 16 rows differ from `df55890c` (L-S1, L-S3, L-S4, L-S5, L-S8, J-1 to J-5, I-5, I-11, R-S8.tamper, R-S8.truncation, R-S8.egress, G-J4-d). That is the same set `491ae2d9` changed against its own base.
+  - Only the five moved rows change state (AMBER to GREEN).
+  - G-J4-d's mechanism, witness (three tests), floor and state equal main's. Its capability loses main's doubled "(no §2 artifact)" and ", its module is HEDGED", and gains ", its three tests were not in door 4579's recorded run (they landed after its tree `e04556f5`)". Its evidence gains DOOR-4579.
+  - `git show e04556f5:…/test_worker_seams.py` holds 0 mentions of `StandingWorkerReconnects`.
+- **A2 is resolved.**
+  - `git grep` for "Witnessed at CI's", "CI's OpenSSL 3.0.13" and "CI's Python" over the two files exits 1 (no match).
+  - Each of the 15 sentence rows carries both "under amd64 emulation on an arm64 host" and "the runner image readme's package; no CI process prints it". G-J4-d carries neither and names that run's omission instead.
+- **A3 is present** in the header's correction (`CAPABILITY_LEDGER.md:41`, "The reconciling clause (4590 A3) …"). The maker's register entry text refers to it ("carrying the hand's reconciling clause under SR-7").
+- **A4 is present in the register entry text only,** in the maker's report ("(4590 A4) Eight rows rule 14 alone guarded — I-1, I-3, I-6, I-11, L-S2, L-S6, L-S7, L-S8 …"). It is not in the header (`grep -c` = 0). At the new base it owes a ninth row (A8).
+- **A5 is present in the register entry text only** ("the HEDGED-pin unit … is withdrawn, superseded by this landing"). It is not in the header (`grep -c` = 0), and the register is its place.
+- **A6 is resolved.** Ceiling (e) carries the dated clause, which is a comment.
+- **A7 is unchanged.** It is not owed by this unit.
+
+### The walls
+
+| check | exit | result |
+|---|---|---|
+| `python3 evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD` | 0 | "✓ all five checks clean": 2 commits, 2 paths; sealed set untouched; both commits' trailers parsed (`unattended · rulings 64 89 99`); 0 digest claims; person-data clean over 50 added lines |
+| walled paths | — | `git diff --name-only df55890c HEAD` names the 2 paths, neither walled; 0 added lines name a walled path |
+| `git status --porcelain` | — | 0 lines (0 with `--ignored`) |
+
+### Re-check: BLOCKING
+
+**None.** The instrument at `97bd7622` accepts no lie that main `df55890c` refuses outside rule 14's by-design class. Its members at this base are the five moved rows plus nine flippable rows.
+
+### Re-check: Advisory
+
+- **A8. The register entry's (4590 A4) bullet should name nine rows, adding G-J4-d.** G-J4-d's GREEN flip is now refused on main by rule 14 alone (X2). The entry's (4589 A2) bullet also says "no row at the tip rests on that path alone". That is not true of G-J4-d's witness column: all three of its witnesses are `StandingWorkerReconnects` tests, and it is AMBER. "No GREEN row at the tip …" would be true. The hand writes the entry at the landing, so the correction belongs there.
+- **A9. G-J4-d's part of the lift rests on a reading, not a run.**
+  - What was read: the two subprocess tests start the worker with only `PATH`, `SPINE_DATABASE_URL` and `SPINE_TENANT_ID` (`test_worker_seams.py:565`, `:633`), and the third calls `worker.beat(conn, tenant_id=…)` in process. Lines 511–690 hold 0 tokens `tsa`, `openssl` or `anchor`. So they do not appear to take the OpenSSL path.
+  - Door 4579's run did not include them.
+  - Since their row's GREEN is now machine-accepted, the disclosure should say "read, not driven" for these three.
+- **A10. The reconciling clause cites a docket line that is not on main.** The line is "(05:41 IST) … `exchange/DOCKET-2026-09-26.md`", and it is on the evidence branch only (maker 4602's item 4). Until a records landing carries it, a reader of main finds the file but not the line.
+  - Two smaller points: the clause's "in door 4579's report and the header's correction" holds for the two taken together (the maker's disclosure), and the clause sits inside the header's correction that it names.
+
+### Re-check: Could not verify
+
+- **The first check's items stand:** CI's own OpenSSL at test time, native x64, and the emulator; CI's native green runs of these witnesses; the module under Python 3.12 (every run here was 3.14.3).
+- **Whether G-J4-d's three tests reach `openssl`.** I read this and did not drive it.
+- **Whether the hand appends the register entry as maker 4602 wrote it.** That text is in the maker's report, not in the tree. I checked the text, not a landing.
+- **The platform and OpenSSL of DOOR-4588's run.** It is not needed for rule 13, and I did not read it.
+
+### Re-check: Cost
+
+- **Agents.** One: this door. No sub-agents.
+- **Tokens.** About 45k for the re-check by this session's context counter (about 14,725,900 at the first report's handback, 14,685,000 before this section was written). That is a counter reading, not the cost ledger.
+- **Docker.** None.
+- **Worktrees.** One detached throwaway at the tip, removed.
+- **Files written.** Only `<session scratchpad>/4590/r2/` and this appended section.
+
+SAFE

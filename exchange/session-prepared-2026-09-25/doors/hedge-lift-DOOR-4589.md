@@ -238,3 +238,172 @@ The maker's report pastes a battery of variants (a)–(h). Its (a), (b), (c), (d
   - My first restore after the main-files simulation failed, because two of main's new files had no path at HEAD and `git checkout HEAD --` aborted. I cured it by hand (the 8 files checked out, the 2 unstaged and removed), and `git status --porcelain` read `0` before the worktree was removed.
 
 SAFE
+
+---
+
+## Re-check at 97bd7622 (2026-09-26 06:02 IST, 00:32 UTC; the coordinator's message)
+
+*Door 4589 appended this section to its own report; everything above is unchanged. The SAFE a few lines above is the verdict on `491ae2d9`. The verdict on the last line of this file is the verdict on `97bd7622`. My throwaway worktree was a detached `~/Work/.libration-platform-worktrees/door-4589r` at the tip, and it has been removed: `git worktree remove` exited 0, and `git worktree list | grep -c door-4589` printed `0`. My scratch files are under `<session scratchpad>/4589/`, in `battery_r.log`, `rowdiff-r.txt`, `rowdiff-491-97b.txt` and `check-landing-r.log`.*
+
+### The tip
+
+- **The branch and main.** `git fetch origin` exited 0. `origin/claude/hedge-lift-4602` = `97bd762288ce63c2c7adaae087b0b242c8a3330f`, and `origin/main` = `df55890c781f5954432f26716b53dc9af962d1c4`. Main was the same when I re-read it at 00:32 UTC.
+- **The commits.** There are two, on `df55890c`: `62749fcc` (the rebase) and `97bd7622` (four text points).
+- **The diff.** `git diff --name-only df55890c HEAD` names only `exchange/CAPABILITY_LEDGER.md` (+20 −18) and `packages/spine/tests/test_capability_ledger.py` (+30 −16).
+- **Trailers.** Both commits declare `Landing-Basis: unattended · rulings 64 89 99 · exchange/RULINGS_2026-09-25.md at df55890c`. The co-author line reads `Co-Authored-By: Claude Opus 5.5 (1M context) …`, and check_landing parsed it (see below).
+- I read maker 4602's report whole, its appended section included.
+
+### (1) The instrument against main `df55890c`
+
+- **Main has not touched the instrument.** `git diff --stat 2b0e9cea df55890c` over the instrument and the ids file is empty. Between those commits main changed only the ledger (1 line, the G-J4-d row).
+- **The interdiff is two comments.** I compared `491ae2d9`'s instrument with `97bd7622`'s. `diff` shows exactly two hunks, both comments:
+  - Ceiling (e) gains "(2026-09-26: `HEDGED` is empty since door 4579's record; the mechanism stays for the next hedge class)". It is true, and the ceiling's own text is otherwise unchanged.
+  - The `HEDGED` comment says "has gained **three** tests since (G-J4-d's)" where it said "two". This is true: `test_worker_seams` has 13 `def test_` at `e04556f5` and 16 at the tip, `StandingWorkerReconnects` has 0 mentions at `e04556f5`, and there are 3 tests in that class at the tip.
+- **Everything else is `491ae2d9`'s change, byte for byte:** `mock`, the pin comments, `IDS_PINNED`, `_OPENSSL` removed, `HEDGED = {}`, `_PLANT_HEDGE` and the decorator. Nothing else is weakened.
+- **The pin.** `IDS_PINNED` is `(212, "d32f7bb4…1ed4")`, now at line 260. I recomputed it: the ids file has 212 lines, and `head -n 212 | perl -pe 'chomp if eof' | shasum -a 256` gives `d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4`. The ids file is unchanged since `7bd83e50` (empty diff).
+
+### (2) The G-J4-d row against main's
+
+I compared main's row (`df55890c`) with the tip's:
+- **Main's stop sentence is kept whole:** "A stop during the reconnect backoff is honoured (door 4564 A1; maker 4583, door 4588) … exit 0 within 10 s".
+- **Main's three witnesses are kept.** The third is `…::test_a_STOP_during_the_BACKOFF_EXITS_0_with_the_server_DOWN`.
+- **Main's evidence is kept** (DOOR-4564; DOOR-4588), and DOOR-4579 is appended.
+- **The hedge clause.** "its module is HEDGED" becomes "its three tests were not in door 4579's recorded run (they landed after its tree `e04556f5`)". This is true, by the counts in (1).
+- **The doubling is gone.** Main's "(no §2 artifact) (no §2 artifact)" appears once.
+- **The state stays AMBER.** "no §2 artifact" and the half-open socket stand as its reasons.
+- **Only text holds it AMBER now.** With G-J4-d set GREEN, the new instrument is **green** (Vk below). Main's `DOOR-4588.md` gives rule 13 a green line for `test_worker_seams`: `_ran_green` is True for 4588, and False for 4564 and 4579. So at this tip, G-J4-d is held AMBER by its text alone (see A9).
+
+### (3) My A3, A4 and A6
+
+`rowdiff-491-97b.txt` compares `491ae2d9` with `97bd7622` row by row. The same sixteen rows differ, and **only in the capability cell**, except G-J4-d, which differs as in (2). No state, witness or evidence differs from `491ae2d9`. `rowdiff-r.txt` (main against the tip) shows the same sixteen ids and 212 rows, with none added or removed.
+
+- **A3 is cured.**
+  - Thirteen rows now read "The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version)".
+  - J-3 and J-4 read "Its witnesses drive the published verifier's OpenSSL path; that path was witnessed at …", followed by "That run did not include …" naming both witnesses.
+  - The sentence now has its subject, and it is true of door 4579's record: its `08-verifier-cli.log` ran the published CLI GREEN, and `test_third_party_verifier` passed 21 of 21.
+- **A4 is cured in the rows.** All fifteen sentence rows carry "the runner image readme's package; no CI process prints it". I counted 15 matches in the ledger. Each of the five moved rows carries both "under amd64 emulation on an arm64 host" and the readme clause, one match each.
+- **A6 is cured.**
+  - I-11 reads "AMBER because the public mirror's sync is not established (G-J5-c; the map's 'mirror sync NOT ESTABLISHED')". The map's line 403 reads "mirror sync **NOT ESTABLISHED**".
+  - L-S8 reads "AMBER because no door could verify a real TSA."
+  - The machine still passes either row as GREEN (Vk). Their AMBER stands on these stated words and a door's reading, and the register's (4590 A4) bullet says so.
+
+### (4) The header's reconciling clause and the Python phrase, against door 4579's report
+
+- **The residue list is true.** The clause says door 4579 "could not verify the reproduction's provenance (emulation, the readme's version string, the Python build, pip's resolution, CI's per-module lines)". That is exactly the five items of DOOR-4579's Could-not-verify section (lines 161–165) and its A2.
+- **"the emulation and the readme's version string are named in every moved row"** is true (checked above).
+- **"the Python build, pip's resolution and CI's per-module lines in door 4579's report and the header's correction"** is true of the two taken together. Door 4579's report names all three. The correction paragraph names the Python build in its first part, and names pip and the per-module lines only inside this clause. Maker 4602 discloses this.
+- **The clause is copied faithfully.** It is verbatim, bold stripped, from line 84 of `exchange/DOCKET-2026-09-26.md` at the evidence branch's tip `911f3e42`. The one difference is the closing punctuation (`.` against `; (vii) …`). That docket line is not on main (`git show df55890c:exchange/DOCKET-2026-09-26.md | grep -c '05:41 IST'` gives `0`). But its timing is wrong (A8).
+- **The Python phrase.** "Python 3.12.14 (the door's own build; its byte-equality with CI's tool-cache copy is in door 4579's could-not-verify)". The second half is DOOR-4579:164 exactly. The first half is a paraphrase, discussed in A10.
+
+### (5) The counts, and red first on the new rows
+
+- **The counts equal the module's output.** `PYTHONPATH=<wt> python3 -m packages.spine.tests.test_capability_ledger` exited 0. `diff` of the ledger's `## Counts` block against its output gave `counts_diff_exit=0`: rows 212, GREEN 59, AMBER 55, RED 68, with the other lines as before.
+- **Main's counts.** Main's own counts from its two files (`counts-main-df55.txt`) are GREEN 54, AMBER 60 and RED 68.
+- **The battery** is `battery_r.log`: `battery_r_exit=0`, restored after every variant, `final status lines: 0`. The tip's blobs are ledger `f9916757ec3befd9` and instrument `09e3baac47f01897`. "MAIN" below means `df55890c`'s instrument bytes.
+
+```
+== V0-main-instrument-main-ledger: exit=0 (green; expected green)
+== Va-main-instrument-new-ledger: exit=1 (red; expected red)
+     L-S1: GREEN resting only on witnesses a door could not verify: doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x (`ubuntu-latest`)
+     L-S3: GREEN resting only on witnesses a door could not verify: doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x (`ubuntu-latest`)
+     L-S4: GREEN resting only on witnesses a door could not verify: doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x (`ubuntu-latest`)
+     I-5: GREEN resting only on witnesses a door could not verify: doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x (`ubuntu-latest`)
+     R-S8.egress: GREEN resting only on witnesses a door could not verify: doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x (`ubuntu-latest`)
+== Vb-new-instrument-new-ledger: exit=0 (green; expected green)
+   counts: ['state GREEN: 58', 'state AMBER: 56']
+== Vc1-R-S8.egress-back-to-AMBER: exit=0 (green; expected green)
+   counts: ['state GREEN: 54', 'state AMBER: 60']
+== Vc2-all-five-back-to-AMBER: exit=0 (green; expected green)
+== Vd1-L-S3-only-witness-deleted: exit=1 (red; expected red)
+     L-S3: GREEN with no witness
+== Vd2iso-NEW-I-5-only-worker_seams: exit=0 (green; expected red) NOT AS EXPECTED
+== Vd2iso-MAIN-I-5-only-worker_seams: exit=1 (red; expected red)
+     I-5: GREEN resting only on witnesses a door could not verify: doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x (`ubuntu-latest`)
+== Ve1-L-S1-plus-nonEstar-witness-no-run-line: exit=1 (red; expected red)
+     L-S1: GREEN evidence shows no green run of `test_proof_merkle` (a line naming it beside `OK`, `Ran N tests`, `rc=0` or `all OK`)
+== Ve2iso-NEW-L-S1-only-nonEstar-proof_merkle: exit=0 (green; expected red) NOT AS EXPECTED
+== Ve2iso-MAIN-L-S1-only-nonEstar-proof_merkle: exit=0 (green; expected red) NOT AS EXPECTED
+== Vf-sigma1-rule14-off: exit=1 (red; expected red)
+   AssertionError: False is not true : GREEN resting only on a witness a door could not verify: not refused — got []
+   AssertionError: False is not true : A14 GREEN resting only on a third party's witness: not refused — got []
+== Vg-sigma2-plant-removed: exit=1 (red; expected red)
+   (the same two AssertionError lines)
+== Vg2-sigma3-module-key-ignored: exit=1 (red; expected red)
+   AssertionError: False is not true : A14 GREEN resting only on a third party's witness: not refused — got []
+== Vk-R-S8.tamper-set-GREEN-new-instrument: exit=1 (red)  … no green run of `test_journey_5_verifier_establishes`
+== Vk-R-S8.truncation-set-GREEN-new-instrument: exit=1 (red)  … the same
+== Vk-J-5-set-GREEN-new-instrument: exit=1 (red)  … the same
+== Vk-I-11-set-GREEN-new-instrument: exit=0 (green)
+== Vk-L-S8-set-GREEN-new-instrument: exit=0 (green)
+== Vk-G-J4-d-set-GREEN-new-instrument: exit=0 (green)
+== no-leak (self-check first, then the ledger, one process): exit 0
+   HEDGED after: {}
+== Vh-final-again: exit=0 (green; expected green)
+```
+
+The verdicts are those of `491ae2d9` on every variant, with one exception: Vk on G-J4-d, which is new at this tip (A9).
+- The teeth stand: Va, Vd1, Vf, Vg and Vg2 are red.
+- No rule is weakened: Vc1 and Vc2 are green.
+- The ceiling (a) and hedge-lift narrowings are unchanged: Ve2iso is green under both instruments, and Vd2iso is green under the new one and red under main's.
+
+A scan of every non-GREEN row found **nine** rows whose GREEN flip, made with `_check_row` under the new instrument, is refused by nothing, while main's `HEDGED` would have refused them: L-S2, L-S6, L-S7, L-S8, I-1, I-3, I-6, I-11 and G-J4-d.
+
+### (6) check_landing, archmap, the walls, status
+
+| command | exit | verbatim |
+|---|---|---|
+| `python3 <wt>/evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD` | 0 | `check_landing: base df55890c781f  head HEAD  2 commit(s)  2 path(s)` … `trailers: ✓ 2 commit(s)` … `person-data: ✓ clean over 50 added line(s) in 2 file(s)` … `check_landing: ✓ all five checks clean` |
+| `python3 <wt>/tools/archmap.py --check` | 0 | `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` |
+| `git -C <wt> status --porcelain \| wc -l`, at the tip and after the battery | 0 | `0` |
+
+- **Walls.** The two paths are not among the 12 `SEALED` paths, and check 1 is clean. A shape search of the added lines for an email, a 3-3-4 phone number, a home path or a key prefix printed nothing (exit 1). No walled path was opened, and none printed.
+- `df55890c` was `origin/main` at my fetch, so `--base origin/main` is the same range.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A8. The header cites a docket line whose words were changed in place after the time it gives.** The reconciling clause says it is "as the hand recorded it at 2026-09-26 05:41 IST in `exchange/DOCKET-2026-09-26.md`".
+  - On the evidence branch, line 84 (the 05:41 IST line) read "those are residues named in every moved row, not a hedge on the witnesses" when it was pushed in `79c971ac`.
+  - Commit `5e74bd0e` (2026-09-26 05:55:14 +0530, "the hand's reconciling clause corrected on the residues") replaced those words **in place** with "the emulation and the readme's version string are named in every moved row, the Python build, pip's resolution and CI's per-module lines in door 4579's report and the header's correction — residues". I read this from `git show 5e74bd0e -- exchange/DOCKET-2026-09-26.md`, which has one `-` line and one `+` line for 05:41.
+  - So the header attributes to 05:41 IST words that were written at 05:55 IST. The docket is append-only (THE_HANDOFF §8.8: "Both dockets are append-only, so the numbers hold").
+  - This is not this unit's bytes. The substance of the clause is true of door 4579's report ((4) above).
+  - The cure is the hand's: a dated correction line in the docket pointing back to line 84 in place of the in-place edit, and the header citing that line (or "05:41 IST, corrected 05:55 IST").
+  - Separately, the line is not on main yet (maker 4602's item 4). A reader of main after this landing finds the cited file without the cited line until the records landing that carries it.
+- **A9. The register entry's "(4590 A4) Eight rows rule 14 alone guarded" is nine at this tip.** G-J4-d joins: main's `DOOR-4588.md` now meets rule 13 for `test_worker_seams`, so its GREEN flip is refused by nothing but main's `HEDGED`.
+  - Driven: Vk on G-J4-d is green under the new instrument. The row scan printed 9 ids: L-S2, L-S6, L-S7, L-S8, I-1, I-3, I-6, I-11, G-J4-d.
+  - The (4589 A2) bullet already names G-J4-d's tests. But a headline count must enumerate its members (§3.3), so the bullet should read "Nine rows … G-J4-d" when the hand appends the entry.
+  - The entry's "Commits:" and "Revert:" lines also need both shas, `62749fcc` and `97bd7622`, newest first for the revert, as maker 4602's appendix says.
+- **A10. "the door's own build" is looser than the record.** DOOR-4579 calls it "**CI's own interpreter build**": the `actions/python-versions` 3.12.14 tarball that setup-python installs, "the same release artifact CI's tool cache is built from".
+  - "the door's own build" is true only as "the door's own copy", and it could be read as a different build.
+  - The parenthesis's second half is exact.
+  - A later records landing could say "the release artifact CI's tool cache is built from; its byte-equality …". This is not blocking, because the parenthesis now carries the could-not-verify the old "CI's Python 3.12.14" dropped.
+- **A11. Carried from above.** A1 (ceiling (a): Ve2iso green under both instruments) and A2 (the hedge lift's narrowing: Vd2iso, and now G-J4-d by A9) stand unchanged in substance.
+  - A3, A4, A5 and A6 are cured ((3) above, and check_landing clean at `df55890c`).
+  - A7's owed-unit disposition is carried by the register entry's "Disposition" bullet.
+  - A7's tree-list point stands, and it is minor.
+
+## Could not verify
+
+- **Duplicate headings.** How the hand's extractor treats this file's two sets of `## BLOCKING`, `## Advisory` and `## Could not verify` headings. I appended rather than edited, per the coordinator's message. The re-check's advisories are numbered on from A8, and the verdict on the last line is the re-check's.
+- **Whether main moves before the landing.** It was `df55890c` at 00:28 and 00:32 UTC. A move would need a re-cut and a re-run of check_landing.
+- **Everything from the first pass's list still stands:**
+  - emulation's effect on OpenSSL;
+  - CI's own OpenSSL at test time;
+  - whether G-J4-d's three tests drive OpenSSL (I did not run them);
+  - the module under CI's Python 3.12 (every run here was the local Python 3.14.3);
+  - the full oracle (never run).
+- **Why the docket line was edited in place** rather than corrected by a dated line. I read only the commit's subject.
+
+## Cost (re-check)
+
+- **Agents.** One agent (this door, Opus 5.5). No sub-agents.
+- **Tokens.** About 55k by this session's context counter (about 14,759,000 at the message and about 14,704,000 at this append). That is a counter reading, not the cost ledger.
+- **Wall time.** From 00:28 UTC (the fetch) to 00:32 UTC plus the writing.
+- **Docker.** None.
+- **Writes.** The throwaway worktree, created, mutated per variant, restored and removed; scratch files under `<session scratchpad>/4589/`; and this append.
+- **Slips.** One zsh `$r:e…` modifier slip in a read-only loop (`"$r:exchange/…"` read as a path modifier) printed `fatal: ambiguous argument`. I re-ran the reads differently, and nothing was written.
+
+SAFE

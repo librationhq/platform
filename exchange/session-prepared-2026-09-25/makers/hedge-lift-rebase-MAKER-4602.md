@@ -345,3 +345,79 @@ Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 **Slips:** none new. Every command used absolute paths and `git -C`, with no `cd`.
 
 **Cost of this commit:** about 10 tool uses and about 20k tokens by the context counter (14,800,848 before and about 14,793,000 after). The wall time was from 05:55 to 05:56 IST.
+
+## Appended 2026-09-26 06:07 IST (00:37 UTC): the third commit, on the re-checks' A8, A9, A10
+
+**What this commit is.** It is `0f9182a5b9a9e8d7282f667a0d9314c9c0f568be` on `claude/hedge-lift-4602`, and its parent is `97bd7622`. Before writing it, I read both doors' "Re-check at 97bd7622" sections; both end SAFE.
+- **Text only.** `git diff --numstat 97bd7622 HEAD` prints `1 1 exchange/CAPABILITY_LEDGER.md`, and the line changed is the header's correction paragraph (line 41). No row changed state and no instrument line changed.
+- **The script.** `4602/edit3.py` asserted each replacement's count before it wrote, and printed `A8 and A10 applied`.
+
+**The three points:**
+1. **(4589 A8).** "as the hand recorded it at 2026-09-26 05:41 IST in `exchange/DOCKET-2026-09-26.md`" becomes "as the hand recorded it at 05:41 IST and corrected at 05:55 IST in `exchange/DOCKET-2026-09-26.md`".
+   - I checked the evidence branch at `origin/claude/checkpoint-continuation-20260923` = `2df2262d`. Its line 93, `(05:55 IST)`, records the correction: "the hand's 05:41 IST reading was wrong on that count and is corrected in place above (unlanded)".
+2. **(4589 A9; 4590's re-check A8).** The ledger's header states no count of these rows. `sed -n '1,100p'` over the ledger, searched for `eight|nine`, finds only line 48's "the loop's eight steps". So there is nothing to change in the tree, and the count is corrected in the register entry text below.
+3. **(4589 A10).** "Python 3.12.14 (the door's own build; its byte-equality …" becomes "Python 3.12.14 (in door 4579's words "CI's own interpreter build": the `actions/python-versions` 3.12.14 tarball setup-python installs; its byte-equality with CI's tool-cache copy is in door 4579's could-not-verify)".
+   - The source is `DOOR-4579.md:34`: "**CI's own interpreter build.** The image carries `python-3.12.14-linux-24.04-x64.tar.gz` from `actions/python-versions` release `3.12.14-31661455385`, which is the tarball setup-python installs".
+
+**The runs:**
+
+| command | exit | verbatim result line |
+|---|---|---|
+| `SPINE_TEST_WORKER=4602 PYTHONPATH=<wt> python3 -m unittest packages.spine.tests.test_capability_ledger` | 0 | `Ran 3 tests in 0.619s` / `OK` |
+| `PYTHONPATH=<wt> python3 -m packages.spine.tests.test_capability_ledger`, then `diff` against the ledger's lines 104–118 | 0 / 0 | the counts are unchanged, including `state GREEN: 59`, `state AMBER: 55` and `state RED: 68` |
+| `python3 <wt>/tools/archmap.py --check` | 0 | `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` |
+| `git -C <wt> commit -q -F 4602/commit-msg-3.txt` | 0 | HEAD = `0f9182a5b9a9e8d7282f667a0d9314c9c0f568be` |
+| `python3 <wt>/evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD > 4602/19-check-landing-c3.log 2>&1` | **0** | `check_landing: base df55890c781f  head HEAD  3 commit(s)  2 path(s)` … `trailers: ✓ 3 commit(s)` … `check_landing: ✓ all five checks clean` |
+| `git -C <wt> push origin claude/hedge-lift-4602:claude/hedge-lift-4602` (its own command, run after the checker's exit was read) | 0 | `   97bd7622..0f9182a5  claude/hedge-lift-4602 -> claude/hedge-lift-4602` |
+| `git -C <wt> ls-remote origin refs/heads/claude/hedge-lift-4602` | 0 | `0f9182a5b9a9e8d7282f667a0d9314c9c0f568be	refs/heads/claude/hedge-lift-4602` |
+| `git -C <wt> status --porcelain \| wc -l` | 0 | `0` |
+
+- **Main.** `origin/main` was still `df55890c781f5954432f26716b53dc9af962d1c4` at the push.
+- **Trailers.** They are the same as before. The subject is "ledger: the hedge lift's third commit, on the re-checks' A8, A9, A10 (maker 4602)".
+
+**The files at the new tip** (`git diff --numstat df55890c HEAD`; the sha256 is of the committed blob, first 16 hex):
+
+| file | lines | numstat vs `df55890c` | sha256 |
+|---|---|---|---|
+| `exchange/CAPABILITY_LEDGER.md` | 336 | +20 −18 | `11cbd9a5400c9771` |
+| `packages/spine/tests/test_capability_ledger.py` | 1272 | +30 −16 | `ae3e9fed63a07074` (unchanged) |
+
+**The register entry text, corrected.** This replaces the text in the section above; everything not listed below is as written there.
+- **The rows.** The "(4590 A4)" bullet names nine rows, G-J4-d among them (4589 A9; 4590's re-check A8).
+- **One sentence of mine was false.** The "(4589 A2)" bullet said "no row at the tip rests on that path alone". G-J4-d's three witnesses are all `StandingWorkerReconnects` tests, so that is untrue (4590's re-check A8). It now says "no GREEN row".
+- **The reading.** The bullet also says that G-J4-d's tests not taking the OpenSSL path is "read, not driven" (4590's re-check A9).
+- **The shas.** The commit, door and revert lines name the three shas.
+- **Not established:** the nine-row count is the doors' measurement (4589's row scan, and 4590's `r2/05-compare.log`). I did not re-drive it.
+
+```
+## 5 · 2026-09-26 — the OpenSSL hedge lifted on door 4579's record: `HEDGED` emptied, rule 14's self-check planted, the ids pin advanced (rulings 64, 89, 99)
+
+- **What changed:** `packages/spine/tests/test_capability_ledger.py` — `HEDGED` is empty (its mechanism, `_hedge` and rule 14, kept; a new hedge is one entry), its comment naming door 4579's record and, as a `ponytail:` ceiling, its residue; ceiling (e) carries a dated clause ("2026-09-26: `HEDGED` is empty since door 4579's record; the mechanism stays for the next hedge class"); `_OPENSSL` removed (nothing else read it); rule 14's self-check plants the lifted hedge's two shapes (one test by name, one module-wide key) in memory with `mock.patch.dict` on the one self-check method, so its two lies are still refused; `IDS_PINNED` advances from (204, `091c08d2…`) to (212, `d32f7bb4…`), the id file unchanged since `7bd83e50`. `exchange/CAPABILITY_LEDGER.md` — sixteen rows that named the hedge: five AMBER → GREEN (L-S1, L-S3, L-S4, I-5, R-S8.egress); ten keep AMBER for their own reasons (L-S8, I-11, J-1, J-2, J-3, J-4, J-5, G-J4-d, R-S8.tamper, R-S8.truncation), I-11 and L-S8 saying "AMBER because"; L-S5 stays GREEN; in fifteen rows the hedge words become "The published verifier's OpenSSL path was witnessed at OpenSSL 3.0.13-0ubuntu3.15 — the runner image readme's package; no CI process prints it — on ubuntu 24.04 by door 4579's recorded run, under amd64 emulation on an arm64 host (a native run needs the sealed workflow to print the version)" (J-3 and J-4: "Its witnesses drive the published verifier's OpenSSL path; that path was witnessed at …"), and G-J4-d says its three tests were not in that run; door 4579's report added to each row's evidence; the witnesses that run did not include named; a dated correction under the header's hedge paragraph, carrying the hand's reconciling clause under SR-7 (reversible by the founder; recorded at 05:41 IST and corrected at 05:55 IST in the day's docket); the counts regenerated (GREEN 54 → 59, AMBER 60 → 55).
+- **Why:** door 4579's record (`evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md`, landed in records part 9) — the five `HEDGED` witnesses green at OpenSSL 3.0.13 (`3.0.13-0ubuntu3.15`) on ubuntu 24.04 with Python 3.12.14 (in its words "CI's own interpreter build"; its byte-equality with CI's tool-cache copy is in its could-not-verify) at its tree `e04556f5`, each alone and together (`Ran 58 tests in 285.381s`, `OK`), and the published CLI by hand GREEN: the record the header said the hedge waited for.
+- **Red first (the makers' reports, 4585 and 4602):** main's instrument on the new ledger refuses L-S1, L-S3, L-S4, I-5 and R-S8.egress by rule 14; `HEDGED` emptied without the plant leaves rule 14's two self-check lies unrefused; σ1 (rule 14 off) and σ2 (a module-wide key no longer covering its tests) each red the self-check; a moved row back to AMBER is green; a moved row's witness deleted is red.
+- **Commits:** `62749fcc`, `97bd7622` and `0f9182a5` (maker 4602, Opus 5.5; branch `claude/hedge-lift-4602`, on main `df55890c`), carrying `491ae2d9` (maker 4585; branch `claude/hedge-lift-4585`) with the G-J4-d conflict resolved and doors 4589's A3, A4, A6, A8, A10 and 4590's A1, A2, A3, A6 applied.
+- **The doors:** door 4589 (ordinary) and bypass door 4590, SAFE on `491ae2d9` and SAFE on their re-check of `97bd7622`; [the hand fills: any reading of `0f9182a5`].
+- **Disclosed ceilings:**
+  - the run was the amd64 userland under emulation on an arm64 host (door 4579's A2: "I did not measure it"), and no CI log prints CI's own OpenSSL; a native x64 run needs the sealed workflow to print `openssl version` (the founder's act) — the module's `ponytail:` line names it.
+  - `HEDGED` stays hand-kept (ceiling (e)): a witness on the same path that no door ran at CI's OpenSSL is not refused by rule 14 (the journey rehearsals never were in it; the rows say which witnesses that run did not include).
+  - Rule 13 does not read DOOR-4579 as a green run of any module; the five GREEN rows meet rule 13 through their earlier doors (4470, 4522, 4454, 4510).
+  - (4590 A4; 4589 A9; 4590 re-check A8) Nine rows rule 14 alone guarded at `df55890c` — G-J4-d, I-1, I-3, I-6, I-11, L-S2, L-S6, L-S7, L-S8: their GREEN flip was refused by rule 14 alone; from this landing only a door's reading guards them. G-J4-d joins the first check's eight because main's `evidence/doors/worker-stop-2026-09-26/DOOR-4588.md` meets rule 13 for `test_worker_seams`.
+  - (4589 A2; 4590 re-check A9) A GREEN resting only on `test_worker_seams`'s non-E\* tests, G-J4-d's three `StandingWorkerReconnects` tests among them, is no longer machine-refused; no GREEN row at the tip rests on that path alone. That those three tests do not take the OpenSSL path is read, not driven (their worker starts with `PATH`, `SPINE_DATABASE_URL` and `SPINE_TENANT_ID` only; the third calls `worker.beat` in process), and door 4579's run did not include them.
+- **Disposition:** the HEDGED-pin unit (docket 2026-09-25 16:57 IST item 1; brief 4560) is withdrawn, superseded by this landing (4590 A5, 4589 A7): journey 5 was never run at CI's OpenSSL by any door, and its rows say so.
+- **Revert:** `git revert 0f9182a5 97bd7622 62749fcc` (newest first; on a re-cut, the landed shas).
+- **Digest:** [the hand fills].
+```
+
+**The branch pushed:** `claude/hedge-lift-4602` at **`0f9182a5b9a9e8d7282f667a0d9314c9c0f568be`**.
+
+**Revert this commit alone:** `git revert 0f9182a5b9a9e8d7282f667a0d9314c9c0f568be`.
+
+**Still standing from the doors' re-checks and not owed by this commit:**
+- Door 4590's re-check A10 and my item 4: the docket line is on the evidence branch, not on main, until a records landing carries it.
+- Door 4589's A11: A1, A2 and A7 unchanged in substance.
+
+**Slips.**
+- One slip, disclosed: a `grep -o -E` with long `{0,160}` repetitions was refused by ugrep ("exceeds complexity limits", exit 2). I re-ran the read in Python. It was read-only, and nothing was written.
+- Every command used absolute paths and `git -C`, with no `cd`.
+
+**Cost of this commit:** about 13 tool uses and about 22k tokens by the context counter (14,789,734 before, about 14,767,000 after). The wall time was from 06:03 to 06:07 IST.
