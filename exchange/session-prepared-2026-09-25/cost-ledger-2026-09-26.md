@@ -39,3 +39,5 @@
 | 4591 | maker: the front share's twelve unprobed rows and S19 measured (E* per row; keep/delete by the recorded rule) on a branch from 199c7e03 — dispatched 05:22 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4592 | maker: a stop during the sleep between beats is honoured (door 4588 A1) — one helper at both sleeps, a real-process witness, on a branch from #264's tip c8a14e00 — dispatched 05:31 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4593 | maker: the stale sentences' siblings say what the bytes do (door 4587 A6, A10) and the RLS probe's two points (door 4584 A5, A6) — dispatched 05:33 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4594 | maker: the route guard's census sees HEAD- and OPTIONS-only routes (door 4550 A15; a checker change, ruling 64) — dispatched 05:41 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4595 | maker: test_walk_join stops its container (door 4549); the published verifier's truncation words say what was measured (door 4549 A4) — dispatched 05:41 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
