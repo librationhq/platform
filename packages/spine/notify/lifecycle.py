@@ -515,14 +515,17 @@ REST_HOLDS = ("draft_armed", "recall_in_flight")
 
 
 def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
-    """What holds a card whose protection reached NOBODY — no audience slot
-    `served`, every obligation discharged or none seated — from resting:
+    """What holds a card AT THE REST GATE — `(active, verified_resolved,
+    protect_complete)` — whose protection reached NOBODY (no audience slot
+    `served`, every obligation discharged or none seated) from resting:
     each of its notices in one of `_REST_REASON`'s states (all outside the
     model's flight set) whose rail item is still live, as
-    `{notice_id, state, reason}`. Empty for a card any slot
-    of which was served: the ruling is the zero-audience card's alone. The
-    terminal organ decides by this and `console/holds.py` shows it, so the
-    hold and its reason are one read.
+    `{notice_id, state, reason}`. Empty for a card any slot of which was
+    served — the ruling is the zero-audience card's alone — and for a card
+    off the gate, which is not resting for a reason the four clauses (or
+    the resolve track) already name (door 4613 A5). The terminal organ
+    decides by this and `console/holds.py` shows it, so the hold and its
+    reason are one read.
 
     The statespec has no rail axis, so this is a store-side clause beside
     `resolve_pending_proof`'s guard (the `belt=` precedent): it refuses
@@ -531,6 +534,10 @@ def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
     cur.execute(
         "SELECT n.notice_id::text, n.state FROM spine.notices n "
         "WHERE n.tenant_id = %s AND n.card_id = %s AND n.state = ANY(%s) "
+        "AND EXISTS (SELECT 1 FROM spine.cards c "
+        "  WHERE c.tenant_id = %s AND c.card_id = n.card_id "
+        "    AND c.base = 'active' AND c.resolve = 'verified_resolved' "
+        "    AND c.protect = 'protect_complete') "
         "AND NOT EXISTS (SELECT 1 FROM spine.audiences a "
         "  WHERE a.tenant_id = %s AND a.card_id = n.card_id "
         "    AND a.status = 'served') "
@@ -539,7 +546,8 @@ def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
         "    AND o.payload_ref->>'notice_id' = n.notice_id::text "
         "    AND o.state IN ('pending', 'claimed')) "
         "ORDER BY n.created_at, n.notice_id",
-        (tenant_id, card_id, sorted(_REST_REASON), tenant_id, tenant_id))
+        (tenant_id, card_id, sorted(_REST_REASON), tenant_id, tenant_id,
+         tenant_id))
     return [{"notice_id": n, "state": s, "reason": _REST_REASON[s]}
             for n, s in cur.fetchall()]
 
@@ -551,7 +559,9 @@ def complete_recalls(conn, *, tenant_id: str) -> int:
     is not `approved`, and nothing leaves `withdrawn` or `rejected` — so
     until this every beat's drain tried it and the claim refused it,
     forever, and a zero-audience card waiting on it never rested (ruling
-    118).
+    118). The terminal organ runs it, per tenant, before it reads the gate
+    — never gated on the SMS seam, so a campus with no seam still completes
+    a recall (door 4613 A3, its D5).
 
     `pending` only. A `claimed` item is a dispatcher's lease, possibly at
     the wire: its own fence refuses the superseded approval and releases it
