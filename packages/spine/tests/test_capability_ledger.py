@@ -152,7 +152,9 @@
 #   (e) `HEDGED` is kept by hand from the doors' could-not-verify sections, so a
 #       new witness that drives the same OpenSSL path is not caught until it is
 #       added; upgrade by deriving it from the witnesses' imports of the
-#       openssl-calling symbols once a second hedge class exists;
+#       openssl-calling symbols once a second hedge class exists
+#       (2026-09-26: `HEDGED` is empty since door 4579's record; the
+#       mechanism stays for the next hedge class);
 #   (f) rule 13's run marker is the door's own scan: a line that names the
 #       module by its full name as a whole token (every spelling of its path
 #       carries it: `tests/test_x.py`, `packages.spine.tests.test_x`,
@@ -192,6 +194,7 @@ import re
 import subprocess
 import unittest
 from collections import Counter
+from unittest import mock
 
 from packages.spine.tests.test_console_route_guard import _resolved
 from tools.session import NEVER_OPEN, NEVER_OPEN_SUBSTR
@@ -245,16 +248,16 @@ SUPERSEDED_ONTO_RED = {
                           "row waited on; G-J1-b2 carries the owed work "
                           "(docket 2026-09-25)")}
 #: Rule 22: the ledger's ids, one per line, in the table's order (the pinned
-#: 204 as the table stood at 574820f9). A landing that adds a row appends its
+#: 212 as the table stood at 7bd83e50). A landing that adds a row appends its
 #: id at the end; no line is ever removed. The
 #: file's first `IDS_PINNED[0]` lines hash (sha256 of the lines joined by
 #: newlines) to `IDS_PINNED[1]`, so a pinned id cannot leave the file without
 #: an edit here that a door reads.
 #: ponytail: a sidecar, not a list in this module — a landing that adds a row
 #: touches data (the ledger and the id file), never the checker; the pin
-#: freezes the 204 ids of 574820f9 and advances by a door-read edit.
+#: freezes the 212 ids of 7bd83e50 and advances by a door-read edit.
 IDS = REPO / "exchange" / "CAPABILITY_LEDGER_IDS.txt"
-IDS_PINNED = (204, "091c08d287b4deeb39fafd65b0e68c01f67bc2e2d98885eadd7e8508d66d0f86")
+IDS_PINNED = (212, "d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4")
 #: ponytail: `WAITS_FOUNDER`, `PHASE_ONE`, `LATER_PHASE_CLASSES`, `UNSETTLED`,
 #: `HEDGED`, `SUPERSEDED_ONTO_RED` and `IDS_PINNED` only shrink or widen by an
 #: edit to this module that a door must read: "widening any of them is a
@@ -266,20 +269,24 @@ IDS_PINNED = (204, "091c08d287b4deeb39fafd65b0e68c01f67bc2e2d98885eadd7e8508d66d
 ID_CLASS = ((r"^(AC-\d|G-A\d|G-FM-)", "ac"), (r"^(L-|G-LS-)", "loop"),
             (r"^(J-|G-J\d)", "journey"), (r"^(I-|G-I-)", "integration"),
             (r"^R-", "refusal"), (r"^SC-", "scope"))
-_OPENSSL = ("doors 4506 and 4510 could not verify CI's OpenSSL 3.0.x "
-            "(`ubuntu-latest`)")
 #: Witnesses a door could not verify where CI runs them. A module path covers
 #: every test in it. Such a witness may be listed beside a clean one; it never
-#: carries a GREEN alone.
-HEDGED = {
-    "tests/test_living_loop.py::LivingLoop::"
-    "test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT":
-        _OPENSSL,
-    "tests/test_third_party_verifier.py": _OPENSSL,
-    "tests/test_proof_verify.py": _OPENSSL,
-    "tests/test_tsa_charter.py": _OPENSSL,
-    "tests/test_worker_seams.py": _OPENSSL,
-}
+#: carries a GREEN alone. A new hedge is one entry here: `path[::Class::test]`
+#: mapped to the door's could-not-verify, in its words.
+#: EMPTY since door 4579's record
+#: (`evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md`): the five
+#: witnesses doors 4506 and 4510 could not verify on CI's OpenSSL 3.0.x (the
+#: loop-ends test, `test_third_party_verifier`, `test_proof_verify`,
+#: `test_tsa_charter`, `test_worker_seams`) ran green at its tree `e04556f5`
+#: at OpenSSL 3.0.13 (`3.0.13-0ubuntu3.15`, the runner readme's package
+#: string) on ubuntu 24.04 with Python 3.12.14, and the published CLI by hand
+#: GREEN. `test_worker_seams` has gained three tests since (G-J4-d's), which
+#: that run did not include.
+#: ponytail: that run was the amd64 userland under emulation on an arm64 host
+#: (its A2: "I did not measure it"), and no CI log prints CI's own OpenSSL;
+#: upgrade: the sealed workflow prints `openssl version` on native x64 (the
+#: founder's act), and a door reads it.
+HEDGED: dict[str, str] = {}
 IN_FLIGHT = re.compile(r"in flight|not on `main`|unlanded", re.I)
 #: Rule 24, a whitelist: a line that could open or close a fenced block, and
 #: an HTML table tag, in any case.
@@ -768,6 +775,12 @@ _HEDGED = ("tests/test_living_loop.py::LivingLoop::"
            "test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT")
 _THIRD_PARTY = ("tests/test_third_party_verifier.py::TheStandaloneVerifier::"
                 "test_a_CANONICAL_tamper_is_refused_by_name")
+#: Rule 14's teeth while `HEDGED` is empty: the self-check plants a hedge IN
+#: MEMORY (never in `HEDGED`'s source) in the lifted hedge's two shapes, one
+#: test by name and one module-wide key.
+_PLANT_HEDGE = {_HEDGED: "a hedge the self-check plants",
+                "tests/test_third_party_verifier.py":
+                    "a hedge the self-check plants"}
 #: Door 4533's A13 example: this door never names `test_intake`; its
 #: line 114 carries `spine-intake-test-pg-4494` beside `rc=0`.
 _INTAKE = "tests/test_intake.py::IntakeSliceTest::test_report_lands_atomically"
@@ -1177,6 +1190,7 @@ class CapabilityLedger(unittest.TestCase):
     def test_the_SELF_CHECK_the_honest_fixture_is_clean(self):
         self.assertEqual(check(_render(_ROWS), self.tree, {"AC-1"}), [])
 
+    @mock.patch.dict(HEDGED, _PLANT_HEDGE)
     def test_the_SELF_CHECK_every_planted_lie_is_refused_by_name(self):
         for lie, text, fragment, *required in LIES:
             with self.subTest(lie=lie):
