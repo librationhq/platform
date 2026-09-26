@@ -208,6 +208,12 @@ def _printable(k):
     return k if k is not None and str(k).isprintable() else None
 
 
+# a UUID's text, RFC 4122's 8-4-4-4-12 hex digits: the one card_id `detail`
+# prints bare, whole-string (`fullmatch`) and ASCII only, as the CLI's UUID
+# (door 4621's A5)
+_UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
 def _token_refusal(token_der: bytes, digest: bytes,
                    ca_pem: bytes) -> str | None:
     """Why the token does NOT verify over `digest` against the pinned CA —
@@ -311,15 +317,21 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     string's is quoted and escaped, so a line break in it draws no
     #     line of its own (door 4607's A4).
     for e in events:
-        envelope = {
-            "tenant_id": e["tenant_id"], "seq": e["seq"],
-            "card_id": e["card_id"], "literal": e["literal"],
-            # The two actor COLUMNS are load-bearing for canonical equality:
-            # `store/fold.py` hashes an `actor` of exactly {type, ref}. A
-            # future producer staging a wider `_actor` must widen this too.
-            "actor": {"type": e["actor_type"], "ref": e["actor_ref"]},
-            "payload": e["payload"],
-        }
+        try:
+            envelope = {
+                "tenant_id": e["tenant_id"], "seq": e["seq"],
+                "card_id": e["card_id"], "literal": e["literal"],
+                # The two actor COLUMNS are load-bearing for canonical
+                # equality: `store/fold.py` hashes an `actor` of exactly
+                # {type, ref}. A future producer staging a wider `_actor`
+                # must widen this too.
+                "actor": {"type": e["actor_type"], "ref": e["actor_ref"]},
+                "payload": e["payload"],
+            }
+        except KeyError as k:  # a field it needs is missing: this layer's
+            # refusal, one line, as the CLI's — it raised (door 4621's A9)
+            return _fail("canonical", f"event seq {e['seq']!r}: "
+                         f"[{k.args[0]}] missing")
         if _canonical(envelope) != e["canonical_bytes"]:
             return _fail("canonical", f"event seq {e['seq']!r}: canonical "
                          "bytes do not reflect the event's columns")
@@ -351,7 +363,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     if expected_head is not None:
         seq, pin = events[-1]["seq"], expected_head["seq"]
         if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
-            return _fail("truncation", f"the chain head is seq {pin}, the "
+            return _fail("truncation", f"the chain head is seq {pin!r}, the "
                          "pinned seq, but its row_hash is not the pinned "
                          "row_hash — the head, or an earlier event with the "
                          "chain re-derived after it, was rewritten")
@@ -368,13 +380,24 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     its recomputed root matches a checkpoint whose token verifies
     #     against the PINNED CA — ANY checkpoint over that root (P-1; the
     #     header says why "the last one" was retired).
+    #     A card_id is a string or null and an event_id a string, as the
+    #     CLI reads them: an array or object as a key raised (door 4621's
+    #     A9). A leaf keyed by anything else is no card's leaf, and an event
+    #     whose card_id is neither is refused here, on one line. ponytail:
+    #     such a leaf row is passed over unnamed, as in the CLI; name it in a
+    #     `malformed:` line if a reader needs to see it.
     leaves_by_card = {}
     for m in export["card_merkle"]:
-        leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
-            m["leaf_hash"]
+        if isinstance(m.get("card_id"), str) and isinstance(
+                m.get("event_id"), str):
+            leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
+                m["leaf_hash"]
     cards = {}
     for e in events:
         if e["card_id"] is not None:
+            if not isinstance(e["card_id"], str):
+                return _fail("merkle", f"event seq {e['seq']!r}: [card_id] "
+                             "not a string")
             cards.setdefault(e["card_id"], []).append(e)
 
     verified_cards = set()
@@ -385,15 +408,16 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         return "\n".join([first, *lines])
 
     for card_id, card_events in cards.items():
-        # the card as `detail` prints it: its id when printable one-line
-        # text, else the id's repr — a line break in it drew lines of its own
-        # (door 4607's A4), as a checkpoint_id's did (P-2c)
-        card = _printable(card_id) or repr(card_id)
+        # the card as `detail` prints it: bare when it is a UUID's text, else
+        # its repr — a line break in it drew lines of its own (door 4607's
+        # A4), and a space ran its text into the line (door 4621's A5)
+        card = card_id if _UUID.fullmatch(card_id) else repr(card_id)
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [_leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, leaf in zip(card_events, recomputed):
-            if stored.get(e["event_id"]) != leaf:
+            eid = e.get("event_id")  # a leaf is keyed by a string (above)
+            if not isinstance(eid, str) or stored.get(eid) != leaf:
                 return _fail("merkle", said(
                     f"card {card}: a card_merkle leaf does not match "
                     "sha256(0x00 ‖ row_hash)"))

@@ -92,6 +92,11 @@ any other non-printable character drew verdict lines of its own (a forged
 printable`, and is named by its position alone. The UNUSABLE line names
 the first three rows and counts the rest, so it stays ONE line.
 
+AN EVENT'S `seq` IS PRINTED AS ITS REPR, AND A `card_id` BARE ONLY WHEN IT
+IS A UUID'S TEXT (8-4-4-4-12 hex, RFC 4122), ELSE AS ITS REPR (door 4607's
+A4 and door 4621's A5, 2026-09-26): a line break in either drew verdict
+lines of its own, and a space in a card_id ran its text into the line.
+
 Usage:
     python3 verify_libration_export.py EXPORT.json --ca CA_BUNDLE.pem
 Options:
@@ -130,6 +135,12 @@ def printable(k):
     """`k` as the verdict may print it — None when it is not printable
     one-line text (a newline in it would draw a line of its own)."""
     return k if k is not None and str(k).isprintable() else None
+
+
+#: a UUID's text, RFC 4122's 8-4-4-4-12 hex digits: the one card_id a
+#: verdict line prints bare, whole-string (`fullmatch`, so no trailing
+#: newline slips past an anchor) and ASCII only (door 4621's A5)
+UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
 def row_defect(c):
@@ -369,10 +380,16 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     # prints these bytes only if it escapes alike; specify it in
     # EXPORT_FORMAT.md when a second implementation exists.
     for e in events:
-        envelope = {"tenant_id": e["tenant_id"], "seq": e["seq"],
-                    "card_id": e["card_id"], "literal": e["literal"],
-                    "actor": {"type": e["actor_type"], "ref": e["actor_ref"]},
-                    "payload": e["payload"]}
+        try:
+            envelope = {"tenant_id": e["tenant_id"], "seq": e["seq"],
+                        "card_id": e["card_id"], "literal": e["literal"],
+                        "actor": {"type": e["actor_type"],
+                                  "ref": e["actor_ref"]},
+                        "payload": e["payload"]}
+        except KeyError as k:  # a field it needs is missing: this layer's
+            # refusal, one line — it was a stack-trace (door 4621's A9)
+            return False, (f"RED [canonical]: event seq {e['seq']!r} — "
+                           f"[{k.args[0]}] missing")
         if canonical(envelope) != e["canonical_bytes"]:
             return False, (f"RED [canonical]: event seq {e['seq']!r} — the "
                            "canonical bytes do not reflect the event's own columns")
@@ -421,12 +438,24 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
 
     # 3+4 · MERKLE + TIMESTAMP, per card — anchored if ANY checkpoint over
     # the card's root verifies; each one that does not is NAMED (P-1)
+    # A card_id is a string or null and an event_id a string (EXPORT_FORMAT):
+    # an array or object as a key was a stack-trace (door 4621's A9). A leaf
+    # keyed by anything else is no card's leaf, and an event whose card_id is
+    # neither is refused here, on one line. ponytail: such a leaf row is
+    # passed over unnamed, as one whose event_id no event carries is; name it
+    # in a `malformed:` line if a stranger needs to see it.
     leaves_by_card = {}
     for m in merkle:
-        leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = m["leaf_hash"]
+        if isinstance(m.get("card_id"), str) and isinstance(
+                m.get("event_id"), str):
+            leaves_by_card.setdefault(m["card_id"], {})[m["event_id"]] = \
+                m["leaf_hash"]
     cards = {}
     for e in events:
         if e["card_id"] is not None:
+            if not isinstance(e["card_id"], str):
+                return False, (f"RED [merkle]: event seq {e['seq']!r} — "
+                               "[card_id] not a string")
             cards.setdefault(e["card_id"], []).append(e)
 
     # lines: the verdict's lines after its first — the malformed rows first
@@ -436,15 +465,16 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         return "\n".join([first, *lines])
 
     for card_id, card_events in cards.items():
-        # the card as a verdict line prints it: its id when printable one-line
-        # text, else the id's repr — a line break in it drew lines of its own
-        # (door 4607's A4), as a checkpoint_id's did (P-2c)
-        card = printable(card_id) or repr(card_id)
+        # the card as a verdict line prints it: bare when it is a UUID's text,
+        # else its repr — a line break in it drew lines of its own (door
+        # 4607's A4), and a space ran its text into the line (door 4621's A5)
+        card = card_id if UUID.fullmatch(card_id) else repr(card_id)
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, lf in zip(card_events, recomputed):
-            if stored.get(e["event_id"]) != lf:
+            eid = e.get("event_id")  # a leaf is keyed by a string (above)
+            if not isinstance(eid, str) or stored.get(eid) != lf:
                 return False, said(f"RED [merkle]: card {card} — a stored "
                                    "leaf does not equal sha256(0x00 ‖ row_hash)")
         root = merkle_root(recomputed)
