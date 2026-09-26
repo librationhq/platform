@@ -1,11 +1,13 @@
-"""THE PAGE LANE's witnesses — after hours, a breach reaches one on-call
+"""THE PAGE LANE's witnesses — after hours, a breach is to reach one on-call
 human (the "Prep + on-call page" ruling, 2026-08-28; channel: THE SEAM).
+Nothing reaches anyone yet: `paging.py` has no sender, so a page is a row, a
+seal and an ack clock (the capability ledger's I-10 and J-2.unavailable).
 
 **THE HOLE THESE WITNESS:** floor 4's engine opens escalation tasks and
 the fold quarantines broken seals — but at 2 AM nothing carried either
 to a human. The ruling's own words: after hours the machine does ALL the
 work and holds NONE of the authority; urgent breaches page the on-call
-human. These witness that lane end to end: the trigger, the row, the
+human. These witness that lane as built: the trigger, the row, the
 seal, the ack clock, the window-blind stale arm, and the fold accepting
 all three ratified words.
 

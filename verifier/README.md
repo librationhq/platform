@@ -6,9 +6,11 @@ the time authority that signed them; each token carries that authority's
 signing certificate, so the export names it. Today the platform's only
 signer is a LOCAL test authority, and that is the authority its exports
 name; a signer for an independent production authority is not built; it
-waits on the founder naming the authority and the ceiling under his
-standing egress grant (ruling 111). This tool checks all of it on YOUR
-machine, against a CA bundle YOU choose, importing none of Libration's code.
+waits on the TSA pair (F-7), and on the founder naming the authority and
+the ceiling under his standing egress grant (ruling 111,
+`exchange/RULINGS_2026-09-25.md`; the capability ledger's row G-I-6g).
+This tool checks all of it on YOUR machine, against a CA bundle YOU
+choose, importing none of Libration's code.
 The file itself is specified field-by-field, from the reader's side, in
 [EXPORT_FORMAT.md](EXPORT_FORMAT.md).
 
@@ -18,16 +20,25 @@ The file itself is specified field-by-field, from the reader's side, in
   — checked first: any other (LibreSSL, as stock macOS ships; OpenSSL
   1.1.1) is one `UNUSABLE:` line naming the version found, exit 2, and
   `--openssl PATH` names a 3.x binary.
-- a CA bundle you trust for the timestamp authorities (e.g. your OS's
-  bundle, or the authority's published roots). **Never** use a CA file
-  that came with the export.
+- a CA bundle you trust for the timestamp authority the export names.
+  For today's exports that is the local test authority's own CA
+  certificate, the one the platform's worker pins (the file
+  `SPINE_TSA_CA` names, else `ca.crt` in the directory
+  `SPINE_LOCAL_TSA_DIR` names), obtained out of band from whoever runs
+  the platform. Your OS's bundle does not vouch for it:
+  `--ca /etc/ssl/cert.pem` (macOS) on the test fixture's export is
+  `RED [timestamp]`, exit 1.
+  **Never** use a CA file that came with the export.
 
 ## Run it
 ```
-python3 verify_libration_export.py EXPORT.json --ca /etc/ssl/cert.pem
+python3 verify_libration_export.py EXPORT.json --ca ca.crt
 ```
-`--ca` is repeatable; a token verifies if ANY supplied bundle vouches for
-its authority (useful when the export anchors to two independent TSAs).
+Here `ca.crt` is the local test authority's CA (above). `--ca` is
+repeatable; a token verifies if ANY supplied bundle vouches for its
+authority. Today every export anchors to one local test authority, so one
+bundle suffices; no signer here yet anchors an export to two independent
+TSAs (the production TSA pair, F-7, is not built).
 Add `--head SEQ:ROWHASH_HEX` to pin the tenant's true chain head (obtained
 out of band, exactly as you obtain the CA) — see layer 6.
 Add `--explain` for the per-layer transcript. Exit 0 and a line starting
