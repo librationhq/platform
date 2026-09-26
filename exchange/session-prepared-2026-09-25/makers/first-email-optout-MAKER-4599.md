@@ -229,3 +229,118 @@ After the row edit, the counts block must be regenerated with `python3 -m packag
 - **Tokens:** about 400,000, read from the harness's remaining-token counter (15,000,000 at the start, 14,598,976 at the last reading before this report). This is a counter reading, not a measurement of this unit alone.
 - **Tool uses:** about 120, counted by hand from my transcript (±5).
 - **Wall time:** 00:44:25 UTC (the first `date -u`) to about 01:17 UTC, about 33 minutes. Of that, the one-process run took 3m42s, the red and green runs 52s and 66s, and the seven sabotages about 17–18s of test time each.
+
+---
+
+## 11 · Appended 2026-09-26 (01:42–01:53 UTC, from `date -u`) — the second commit, on door 4612's A1 and A5
+
+Door 4612 returned SAFE on `3d0166a0` with no blocking finding. I read its report's Advisory whole. As the coordinator asked, the second commit cures two of the advisories, A1 and A5; nothing else moves. Sections 0–10 above stand as written. Where this section supersedes one of them, it says so.
+
+**The tip.** The pushed sha is `7c65b4ad134c20d4509b1ede21654669ad7a4fae`, on `3d0166a0`, on the base `df55890c`, which is unchanged. `origin/main` has since moved to `ce2ecb52`; the branch was not rebased. `git ls-remote` printed `7c65b4ad134c20d4509b1ede21654669ad7a4fae	refs/heads/claude/first-email-optout-4599`. The push was run as its own command after check_landing's exit 0 was read, and printed `3d0166a0..7c65b4ad  claude/first-email-optout-4599 -> claude/first-email-optout-4599`. `git status --porcelain` printed nothing. The container was removed again (`rm-exit=0`, name count `0`).
+
+**Revert:** `git revert 7c65b4ad` alone undoes this commit. The whole unit comes back with `git revert 7c65b4ad 3d0166a0`, or by not landing it.
+
+**Files in the second commit** (numstat against `3d0166a0`; lines and sha256 at the tip):
+| file | +/− | lines | sha256 (16) |
+|---|---|---|---|
+| `packages/spine/api/app.py` | +26 −14 | 1506 | `e7f1f60ef8bd02aa` |
+| `packages/spine/notify/send.py` | +16 −11 | 1758 | `c75f048801fc910b` |
+| `packages/spine/tests/test_notice_page.py` | +98 −2 | 1217 | `fc4cb998f8e6cc11` |
+
+The other four files of §1 are unchanged, and so are their shas.
+
+**A1, the race (the door's D8/E2): cured and witnessed.**
+- `api/app.py::_email_stop` now catches `psycopg.errors.UniqueViolation` around the connection and answers it with the same flat 404. The loser's transaction has already rolled back, and the winner's stop stands.
+- The witness is `packages.spine.tests.test_notice_page.EmailStopLink.test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat`. The interleaving is forced, not timed: a third connection holds an uncommitted live email row for the same address. Both route POSTs (two threads, `raise_server_exceptions=False`) pass the check and then wait at the index. The test polls `pg_locks` until two `transactionid` waits are ungranted, then rolls the third writer back. One POST inserts, and the other meets that insert.
+- The test asserts statuses `[200, 404]`, that the 404's body equals the flat refusal a forged link gets, and exactly one new suppression row.
+
+**A1, the key ceiling: still a ceiling, and the refusal no longer lies.** No keyring was built. `EMAIL_STOP_REFUSED` gains one clause and now reads:
+> This link stops nothing: it is not one this campus sent, it was already used, email to this address is already stopped, or this campus now checks links with a different key than the one that signed it.
+
+This **supersedes the refusal words in §3.**
+
+Why that wording and not the coordinator's suggested "has changed": "changed" is true of a rotation, and of a restart while the key is unset. It is not literally true when the key is unset in one runtime and the worker's per-process key was never the API's. "Now checks links with a different key than the one that signed it" is true in all three cases, and of a forged key too.
+
+The clause is witnessed by one added assertion in `…EmailStopLink.test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING`: the refusal of a link signed under another key (a rotation, from the API's side) contains "a different key". The `_stop_key` ponytail comment now names the clause, and says the member has no working stop until the next email.
+
+**A5, sD (domain separation): witnessed.** The witness is `packages.spine.tests.test_notice_page.EmailStopLink.test_a_SESSION_signature_never_reads_as_a_STOP_link`. Under one deploy key (`mock.patch.dict` `SPINE_SESSION_SECRET`):
+- the operator-session signer (`session._sign`) signs 32 ASCII id bytes: `'0'×16` for the campus and `'1'×16` for the row. ASCII is the only shape it can sign;
+- the stop reader refuses the token built from that signature;
+- a control, the stop signer's own token for the same ids, verifies.
+
+This property existed in the first commit, so there is no red-first against the code. Its bite is shown by sD below.
+
+**A5, sE (the used-by-source leg): no witness possible, so the docstring now says so.** A used link is refused today by the "already stopped" branch. The `source = %s` leg adds refusal only once the address is no longer stopped, a state only an email START could make, and none exists. A witness would have to plant a START-shaped row by fixture, which amounts to the test inventing the START. So `stop_email_by_link`'s docstring now calls that leg unwitnessed (door 4612's A5, its sE) and says its witness lands with the START. The "refused for good — even after a later START" claim is gone. The sE sabotage below stays green, which is exactly what the docstring now says.
+
+**Red first** (`SPINE_TEST_WORKER=4599 python3 -m unittest packages.spine.tests.test_notice_page.EmailStopLink`, witnesses written, product still at `3d0166a0`):
+```
+Ran 5 tests in 16.275s
+FAILED (failures=2)
+```
+- `FAIL: test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING (…)` — `AssertionError: 'a different key' not found in '{"detail":"This link stops nothing: it is not one this campus sent, it was already used, or email to this address is already stopped."}' : a genuine link signed under a key the campus no longer checks with (a …`
+- `FAIL: test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat (…)` — `AssertionError: Lists differ: [200, 500] != [200, 404]`
+
+**Green**, same command, after the cure:
+```
+Ran 5 tests in 16.379s
+OK
+```
+
+**Sabotages.** Each was one hunk, applied, the class run, the file restored and its sha checked. The restored shas equal the committed ones: `e7f1f60ef8bd02aa` for app.py and `c75f048801fc910b` for send.py.
+
+| σ | hunk | result |
+|---|---|---|
+| sA1-race-uncaught | `except psycopg.errors.UniqueViolation:` → `except LookupError:` | `Ran 5 tests in 16.440s` / `FAILED (failures=1)`, the race witness |
+| sD-no-domain | `_STOP_DOMAIN = b""` | `Ran 5 tests in 16.320s` / `FAILED (failures=1)`, the session-signature witness |
+| sE-no-source-leg | `(source = %s AND false OR (…))` | `Ran 5 tests in 16.229s` / `OK`, as the docstring now states: unwitnessed until a START exists |
+| sK-old-refusal | the refusal back to its first-commit words | `Ran 5 tests in 16.403s` / `FAILED (failures=1)`, the forged/used witness |
+
+S2 (E\* on each σ) is still not measured.
+
+**The §5 modules, re-run in one process** (the same eleven modules and the same command as §5; 01:48:07 to 01:51:50 UTC):
+```
+Ran 142 tests in 221.779s
+OK
+```
+The exit status was 0. That is 140 plus the two new witnesses.
+
+**archmap:** `python3 tools/archmap.py --check` → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` (exit 0), before and after the commit. No public symbol or route changed.
+
+**check_landing:** `python3 evals/check_landing.py --base df55890c --head HEAD` → exit 0:
+```
+check_landing: base df55890c  head HEAD  2 commit(s)  7 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  · 7c65b4a declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+  · 3d0166a declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 668 added line(s) in 7 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+check_landing: ✓ all five checks clean
+```
+
+**The ledger delta, amended for A1.** The race is cured, so it leaves the row. The key ceiling joins the row's "Not built". This supersedes §6's row text in one place: the clause "Not built: the member's standing surface … (wire gate 2c)" becomes
+
+`Not built: the member's standing surface showing opt-outs per channel (ruling 113; SC-standing), an email START, the ESP's List-Unsubscribe headers (wire gate 2c), and a link key of its own: the link rides SPINE_SESSION_SECRET, so a rotation, or the key unset in either runtime, refuses every link already sent (the refusal says so) until the next email`
+
+Add these to the witness column:
+- `tests/test_notice_page.py::EmailStopLink::test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat`
+- `tests/test_notice_page.py::EmailStopLink::test_a_SESSION_signature_never_reads_as_a_STOP_link`
+
+The state stays **AMBER**. A4's rewording of the AMBER ground and the GREEN path, A4's J-3 line cite, and the counts regeneration are the landing's, as the coordinator scoped them. I have not applied them.
+
+**Not done, and why.**
+- No keyring, as instructed.
+- No START-shaped fixture for sE, for the reason above.
+- A2, A3, A4, A6, A7, A8 and A9 are not addressed; the coordinator scoped this commit to A1 and A5.
+
+**Could not verify.**
+- The race witness forces the index interleaving with a third writer. A browser's real double-submit (two requests racing without that hold) was not driven, although the door's D8 drove it at the SQL level.
+- The key clause's truth in a two-runtime deploy is read from the code (`_stop_key`, `read_email_stop_token`), not run: every run is one process.
+
+**Slips.** Test runs again used `cd <worktree> && python3 …`, as in §9. Every git command used `git -C`.
+
+**Cost of this pass.**
+- Tokens: about 34,000, read from the harness's remaining-token counter (14,587,415 at the coordinator's message; about 14,553,000 at this append). A counter reading, not a measurement.
+- Tool uses: about 24, counted by hand.
+- Wall time: 01:42:37 to about 01:54 UTC, about 12 minutes. The one-process run took 3m43s.
