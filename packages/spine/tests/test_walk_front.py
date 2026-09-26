@@ -217,9 +217,10 @@ class FrontSeam(unittest.TestCase):
         whole loop, through the REAL machinery: walks against a DEAD
         provider (the call raises) record failures into the DURABLE
         breaker (piece 1, under the ONE key of piece 3a) until it opens —
-        and the piece-2 endpoint a member's browser reads then says
-        ELEVATE. No layer is faked; drift in any of them (the key, the
-        table, the endpoint) reddens this."""
+        and the piece-2 endpoint a member's browser would read then says
+        ELEVATE (no browser reads it yet: nothing under `web/` names it;
+        the capability ledger's G-A14-f). No layer is faked; drift in any
+        of them (the key, the table, the endpoint) reddens this."""
         # two-sided: with a healthy record, the line is NOT elevated —
         # a permanent interstitial is one nobody reads.
         r = self.client.get("/api/intake/safety-posture")
