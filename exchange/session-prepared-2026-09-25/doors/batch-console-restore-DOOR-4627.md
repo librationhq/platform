@@ -243,3 +243,103 @@ P-ctrl-no-sigma ['Ran 4 tests in 0.000s'] ['OK'] rc=0 wall=0.1s
 - **Agents spawned:** none. **Delegated:** nothing.
 
 SAFE
+
+## Addendum · 2026-09-26, from 15:02:54 IST — the cures of this report's A1 (`d713d39e`) and A2 (the prepared §8.9 bullet)
+
+*This addendum answers the coordinator's follow-up. The verdict above, on `a462969e`, stands as written. This addendum judges `d713d39eac0ff0cd280619a772595ebfe672dd88` and the bullet's text.*
+- *It is read-only. I made no worktree, started no container and ran no suite: the commit moves docstring lines only, and the bullet is in no commit.*
+- *I spawned no agents, used no `cd`, and touched neither main nor the share branch.*
+- *Scratch: `…/scratchpad/4627/a1/` (`docproof.py`, `msg.txt`) and `…/scratchpad/4627/a2/` (my copies of the doctrine, and `applytest/`).*
+
+### The cure of A1 — `d713d39e`: confirmed, docstring lines only
+
+- **Pinned.** `git fetch -q origin` → rc 0.
+  - `origin/claude/batch-console-4556` → `d713d39eac0ff0cd280619a772595ebfe672dd88`, whose parent is `a462969e8fa8…` (`git log --format='%H %P' -1`).
+  - `origin/main` → `47c82414f79afe2a290f63de1f1d05cc80a4c60f`.
+- **The diff.** `git diff --numstat a462969e d713d39e` → `8	3	packages/spine/tests/test_verification.py`, and nothing else.
+  - With context it is one hunk, `@@ -61,9 +61,14 @@`; `-U0` gives `@@ -64,3 +64,8 @@`.
+  - The three removed lines are the old sentence. The eight added lines are the new sentence, at lines 64–71 of `d713d39e`.
+- **Only the docstring moved: my own proof.** `docproof.py` parses the file at both refs, checks that body[0] is the module docstring, then hashes two things: `ast.dump` of every statement after it, and the raw bytes after its closing line. Verbatim:
+  ```
+  a462969e docstring L1-71 ast-after-docstring a4a519ab82b9116f bytes-after-docstring aefab57d3a416047 def test_ 19 lines 1028
+  d713d39e docstring L1-76 ast-after-docstring a4a519ab82b9116f bytes-after-docstring aefab57d3a416047 def test_ 19 lines 1033
+  ast after docstring equal: True | bytes after docstring equal: True | def test_ equal: True
+  rc=0
+  ```
+  - The docstring's closing `"""` is at line 76, and the file has 19 `def test_` at both refs, as the hand counted.
+  - The hunk (61–71) lies inside the docstring (1–76), and the bytes before it are unchanged.
+  - Nothing reads this module's text. `git grep -n 'test_verification' d713d39e -- packages tools evals` (walls excluded) finds only `attest_verification` substrings, in product and test code, and no reader of the file.
+- **Every claim in the new sentence, against the measurements:**
+  - "property 7's witness (`test_an_IN_FLIGHT_notice_does_NOT_block_the_resolve_edge`) was deleted and the deletion stands, but not as "nothing caught"". True: §1 lists it among the 22 removals, and the sections above it are unchanged.
+  - "Door 4571's one-hunk σ O10 (`verification.py`: a live notice refuses the resolve edge) reddens it". True.
+    - Door 4571 §3a O10: `FAILED (errors=1)`.
+    - Mine: `RF-45-deleted-under-O10` → `ValueError: a live notice holds the resolve edge`, on the share tip's product bytes, and green without the σ (§4).
+    - O10 is one `@@` hunk in `packages/spine/verification.py`.
+  - "E* journey 2 refuses O10 as well — its attest after the work order closes answers 409, not 200". True.
+    - Mine: `RF-45-J2-under-O10` → `test_journey_2_operator_accepts.py:583 | AssertionError: 409 != 200`.
+    - At `a462969e` that assertion is the second `post(attest, json=vouched)`, which expects 200 (`:583-584`). It comes after the work-order close answers 200 (`:577-579`) and after the card reads `("active", "work_done")` (`:582`).
+    - Journey 2 is in E\* by doctrine §8.9 on main.
+  - "It is DELETE naming journey 2". This is the disposition of the maker's §6, and of my §4.
+  - "this file no longer holds a witness of property 7". True: the test is absent at both refs.
+- **No line number that main's movement would falsify.** The sentence names the module, not a line. The assertion sits at `:583` at `a462969e` and at `:585` on `origin/main` (`git show origin/main:… | grep -n 'post(attest, json=vouched).status_code'` → `574`, `585`).
+- **The walls for this commit.**
+  - `git interpret-trailers --parse` of its message returns the three contiguous trailers (`Landing-Basis: unattended · rulings 89 99 110 · …`, `Co-Authored-By`, `Claude-Session`).
+  - The added-line phone, email and URL shape scan → `0`. Removed ⚑/⌁ lines → `0`.
+  - `test_verification.py` is not in the sealed set.
+  - The message's own account ("Docstring lines only … Nothing else in the file moves") matches the bytes.
+- **Cured: this report's A1.**
+
+### The cure of A2 — the prepared bullet: confirmed as text, with one clause to tighten; it is in no commit yet
+
+- **Why it is not on the branch holds.**
+  - The branch's doctrine at `d713d39e` has 109 lines and seven `### 8.` headings (8.1–8.7).
+  - `head -109` of main's file equals it byte for byte (`cmp` rc 0), so an append on the branch would land under §8.7.
+- **The bytes.**
+  - `bullet.md` sha256 `717d6d8fe54a0645dbf1…`, and the patch `efd867b5d507deff…`, both as stated.
+  - My own copy of `47c82414:exchange/TESTING_DOCTRINE.md` has 151 lines, sha256 `2f6661bef05e03dd…`, and is `cmp`-equal to the maker's copy.
+  - `git -C <scratch>/applytest apply --check <patch>` → rc 0, then `apply` → rc 0. The result has 152 lines: the first 151 are byte-equal to main's, and the one added line is `bullet.md`'s text.
+  - **It edits no existing line.** Main's line 149 is the bullet it corrects ("What this changes for the deletion batch (ruling 110)"), and in an append-only file its "(line 149)" cannot move.
+- **Sentence by sentence:**
+  1. *Lead-in* ("Correction under … (line 149), 2026-09-26 14:58 IST (door 4627's A2; maker 4622, …)"). Holds.
+     - The line is right, and the attribution is right: this report's A2.
+     - The stamp takes the form of the correction above it (`2026-09-26 04:03 IST`) and is later than it.
+     - That 14:58 was read from the clock is the maker's account; its files' mtimes agree to the minute.
+  2. "of that bullet's six `ConsoleReadPathTest` deletions, five are restored and one stays DELETE naming journey 1". Holds on the bytes of `a462969e` and `d713d39e` (§1, §2). It is true on main only when it lands together with those commits (A7).
+  3. "Bypass door 4571 (B1; FINDINGS 5–9) cut a one-hunk σ of each deleted test's own assertion class — O5–O8 in `db/migrations/0038_…sql`, O9 in `packages/spine/console/queue.py` — and found each refused at the base only by the deleted test, and at the tip by nothing in the 14 modules that name the queue, journey 1 among them (`Ran 281 tests … OK`, its §3a)."
+     - B1 and FINDINGS 5–9 are right, and so are the files (each σ's `+++ b/` header, §3).
+     - "Ran 281 … OK" over 14 modules is right: door 4571's report lines 150–154, the `W-O5`…`W-O9` rows of §3a's sweep table.
+     - "journey 1 among them" is right: its §3a says "FL and journey 1 among them".
+     - "refused at the base only by the deleted test" is door 4571's FINDINGS wording. Its base runs covered `test_console` alone (`1 mod, Ran 55 tests`).
+     - **One phrase reads wider than the evidence: "each deleted test's".** Placed after "that bullet's six", it can be read as all six. Door 4571 cut five σ, one per restored test, and says of the sixth "I did not re-drive it (Could not verify)" (its line 338). See A6.
+  4. "Maker 4622 restored the five byte-equal to `96a6c051` (… at `a462969e`), each red alone under its σ and green without; door 4627 re-drove them on that commit and passed it SAFE." Holds: §2, §3 and the verdict above.
+  5. *The five names and their glosses* (O5 `merged` left off the terminal list; O6 the representative's tiebreak dropped; O7 the row takes the representative's arrival; O8 an empty report read as shredded; O9 the queue sorted by report arrival). Hold: each name pairs with its σ exactly as in door 4571's FINDINGS 5–9 and in the diffs (§3).
+  6. "The one that stays is `test_the_queue_is_NOT_EMPTY_and_reaches_the_seeded_cards`: door 4570's `LIMIT 0` σ (its A1) is refused at the tip by journey 1 and by kept `test_console` tests, so the bullet's reading holds for it alone." Holds as scoped.
+     - Door 4570's A1: at `e163e359`, 16 kept `test_console` tests are red (plus one `test_console_ledger` test, which the bullet omits harmlessly), and journey 1 is red at `:495`.
+     - The "so" ties the conclusion to that one σ.
+     - Nobody σ-probed the sixth's per-seed `assertIn`s (own, urgent, shielded). By my reading, kept tests that are not E\* assert each seed (Could not verify above). This is not an overstatement, because the basis is named in the sentence.
+  7. "Door 4570's A1 had said the six were not "nothing caught"; journey 1's admission answered it for the gross σ only, and door 4571's O5–O9 are the properties it did not reach." Holds.
+     - Door 4570's A1 heading says so.
+     - Door 4571's line 320: "§8.9's "DELETE naming journey 1" holds for the gross σ only".
+     - Its `W-O5`…`W-O9` runs leave journey 1 green.
+- **Cured as text: this report's A2**, once the hand appends it where and when A7 says.
+
+### Addendum findings
+
+Blocking on `d713d39e` and on the bullet's text: **None.** The commit moves docstring lines only, and every claim in it is measured. The bullet edits no line, and none of its sentences contradicts the bytes or the reports.
+
+- **A6. Tighten one phrase in the bullet before it is appended.** In sentence 3, "cut a one-hunk σ of each deleted test's own assertion class" should read, for example, "cut a one-hunk σ of each of five of them, in the test's own assertion class". As written it can be read to cover the sixth, which door 4571 did not probe (its line 338). A wording point, not a behaviour; the maker's text is its own to cure.
+- **A7. The bullet is true on main only in the landing that also carries `a462969e` and `d713d39e`.** It says "five are restored". Appended in any records commit before the batch's code lands, it would be false on main. The hand's plan puts it in the batch landing's own records commit, after main's line 151, and that satisfies this. If main's doctrine grows first, the patch's context moves, but the "(line 149)" citation cannot.
+
+**Could not verify (addendum).**
+- `check_landing`, `archmap --check` and the `test_verification` run at `d713d39e` are the maker's (exit 0; `Ran 19 tests … OK`). I re-ran none of them. My AST and bytes proof shows the code after the docstring unchanged.
+- The 14:58 IST stamp's clock read is the maker's own account.
+- A σ of the sixth test's per-seed assertions, as above.
+
+**Cost of the addendum.**
+- **Tokens:** about 0.03 M by my context counter: 14,747,264 after the first hand-back, about 14,716,000 at this writing.
+- **Tool uses:** 12, counted from my transcript, this append and the hand-back included.
+- **Wall time:** 15:02:54 IST (the first command's `date`) to about 15:10 IST.
+- **Machine time:** none beyond git and the scripts.
+- **Agents spawned:** none. **Delegated:** nothing.
+
+SAFE
