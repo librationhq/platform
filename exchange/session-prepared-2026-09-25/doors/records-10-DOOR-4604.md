@@ -340,3 +340,115 @@ The new opening parenthesis is **false** in one clause and silent in another. Th
 - **What I did not do.** No agents, no push, merge, comment or pull-request action.
 
 REFUSED
+
+## Re-check at 789c4bd3 (#267) — written 2026-09-26 06:24 IST
+
+### S0. What was run
+
+- **The tip.** I fetched at 06:21 IST. #267 is OPEN and MERGEABLE on `claude/land-records-10v3-2026-09-26`, tip `789c4bd313497ba4107bd1268b651989704d4a1c`. It is one commit, whose only parent is `df55890c` = `origin/main`, committed at 06:21:02 +0530. #265 was CLOSED at 00:50:53Z and #266 at 00:51:52Z, both unmerged, so A14 is cured.
+- **The worktree.** I worked in a throwaway detached worktree, `door-4604-r3`. `git status --porcelain` printed 0 lines after my runs, and I removed it at the end.
+- **The shape.** The diff against main has 7 paths (5 `M`, 2 `A`), with 759 added lines and 1 deleted: the old G-A14-f row.
+- **Against #266 (`b209147a..789c4bd3`).** 5 files changed: the docket, the handoff (2 lines), the digest paragraph (its time label), the register and the log line. `git diff --quiet b209147a HEAD -- exchange/CAPABILITY_LEDGER.md evidence/` gives rc 0, so the ledger and DOOR-4578.md are byte-identical to #266's.
+- **The PR.** The title equals the subject. The body equals the commit body without its trailers, plus the footer. `interpret-trailers` gives 3 trailers, and `Landing-Basis` names records door 4604.
+
+### S1. Append-only
+
+```
+exchange/DOCKET-2026-09-26.md                main=51884   tip=92638   +40754  cmp_rc=0
+exchange/digests/cost-ledger-2026-09-26.md   main=15499   tip=34357   +18858  cmp_rc=0
+exchange/digests/2026-09-26-0900.md          main=20254   tip=21739   +1485   cmp_rc=0
+session/HANDOFF_LOG.md                       main=118374  tip=118727  +353    cmp_rc=0
+```
+
+- Every figure equals the message's.
+- The only deletion is the G-A14-f row, and the counts block is byte-equal to main's.
+- `DOOR-4578.md` is `cmp`-equal to its source.
+- The handoff's body equals its current evidence-branch source with 1 occurrence redacted. Its header's count of 1 is right, and the account name remains 0 times.
+
+### S2. The cures of my second refusal
+
+| finding | the bytes at 789c4bd3 | state |
+|---|---|---|
+| B3 | The false sentence is gone. The parenthesis says "records door 4604 refused #265 on B1 and B2 and the second cut #266 on B3, B4 and B5 — each cured here". It then lists "the files that differ from the first cut's tip 515f988b, from git diff --name-only at the generator's run": six paths. `git diff --name-only 515f988b HEAD` gives the same six (all but DOOR-4578.md). "re-checking each cut by message" states no act in advance | **CURED** |
+| B4 | D26:99 now reads "the sentence was the morning note's alone, unlanded (the hand's line here first claimed the night note carried it too — it does not: records door 4604 B4)". That holds: the night note, unchanged since `7bd83e50`, has no such sentence | **CURED** |
+| B5 | D26:88 reads "+20/−6, … +19/−6, … +73/−1 (numstat)", which equals `git diff --numstat b9c6381a^ b9c6381a`. The register's 4602 row reads "(the ledger +20/−18; the module +30/−16, by numstat)", which equals numstat of `62749fcc`. The new rows' per-file figures also equal numstat: 4596 (`437b09c6`, 7 files), 4597 (`8228aaf3`), 4598 (`360d67a9`), 4592 · second commit (`49b1f91d`) and 4595 · second commit (`b66c96e7`) | **CURED** |
+| A13 | D26:99 reads "read the tree at #261's tip `a70a262a`". **The G-A14-f row still reads "records door 4578's A21 read the attribution against main at a70a262a, before #263"**, because the ledger is byte-identical to #266's. The coordinator's message says the row carries "#261's tip"; the bytes do not. Nothing in the landed record claims it does | half cured. Advisory, A19 |
+| A14 | #265 and #266 are CLOSED, unmerged | cured |
+| A15 | The handoff §6 heading reads "Cost by the 2026-09-26 register (every row of the register, the night's rows before this window and the rows dispatched after the stop included)". The parenthesis reads "computed … at the 06:07 IST correction, not at the note's writing." | cured. A snapshot residue is in A18 |
+| A16 | D26:97 attributes its two quotations to "its cross-session message, not in any report" and to the founder's word "in the chat and in no report" | cured |
+
+### S3. The message, sentence by sentence, at 789c4bd3
+
+Every carried sentence holds against these bytes:
+- the three extensions and their byte figures;
+- the 4575 row (`:16`, inside the prefix);
+- the classification (the handoff's line 1 `*Landed copy: 1 occurrence(s) …`, DOOR-4578's line 1 its title; 1 + 1 = 2);
+- the two other modified files;
+- the guard: 0 of 759 added lines carry the account name, over 7 paths;
+- the digest paragraph;
+- the ledger step's printed line, which is unchanged;
+- the counts, equal to the block;
+- "seven typed literals over six agents";
+- the readings and the HEDGED-pin disposition;
+- 0 product paths.
+
+The new parenthesis holds as S2 says.
+
+### S4. The docket's new lines (D26:100–106) and the changed ones (D26:88, 97, 99)
+
+- **Shas and parents.** They resolve, and they are as stated:
+  - `8228aaf3` on `df55890c` (5 files);
+  - `437b09c6` on `df55890c` (7 files);
+  - `360d67a9` on `df55890c` (3 files);
+  - `49b1f91d` on `d6008485` (worker.py +2/−0, test_worker_seams.py +29/−3);
+  - `b66c96e7` on `b9c6381a` (3 files);
+  - `0f9182a5` on `97bd7622` (the ledger only, +1/−1);
+  - `b209147a` (#266).
+- **Dispatch times.** Each is the first line of each transcript (UTC + 5:30), and each holds: 4609 06:11:00; 4599 and 4600 06:14:18; 4610 06:14:42. D26:105 says door 4611 is "to be briefed", and its transcript begins at 06:21:50, after the cut.
+- **Quotations.** I checked them as before against the reports under `S/doors/` and `S/makers/`. All are found, with a join or a case difference at most:
+  - doors 4606 (2), 4603 (3), 4589 (1), 4590 (1) and 4608 (4);
+  - makers 4597 (3), 4592 (1) and 4598 (4). Maker 4598's first quotation begins "the bundle's", where the report's line 19 has "The bundle's".
+  - my own B3, B4, B5, A13, A14, A15 and A16 (7), in D26:106.
+  - **Four of D26:100's quotations of door 4607 are not in its report.** That is A17.
+- **D26:106** reports my second refusal: three grounds and four advisories, "B1, B2 and A1–A12 cured". Its copied fragments match my report.
+
+### S5. The walls
+
+- `SEALED` ∩ the 7 paths = ∅, and no walled path is in the diff.
+- `non_fictional_pii` over the 759 added lines gives `[]`. Over the message it gives `['email']`, the `Co-Authored-By` no-reply address.
+- The co-founder's first name appears 0 times in the added lines, the message and #267's title and body. The tree carries it once, at `MAKER-4580.md:148`, as the handoff now says.
+- The ledger module: `OK`, rc 0 (`SPINE_TEST_WORKER=4604`).
+- `git status --porcelain` printed 0 lines.
+
+### BLOCKING at 789c4bd3
+
+**None.**
+
+### Advisory at 789c4bd3
+
+- **A19. A13 stands for the ledger row.** G-A14-f's attribution still says door 4578's A21 "read the attribution against main at a70a262a". At that round main was `3978695a`, and `a70a262a` was #261's tip. D26:99 has the precise words and the row does not. It is one phrase in `ledger-part10.py`, for the next ledger step.
+- **A17. Four of D26:100's quotations of door 4607 are not in its report. They are introduced as "copied:" with no hand-back attribution, which is the A1 class again.**
+  - "A2: the words '(a rewritten head)' also appear when only an earlier event was rewritten and the chain re-derived". The report's A2 reads "\"(a rewritten head)\" is also said when only an earlier event was rewritten."
+  - "A3: the in-tree verifier now raises `TypeError` where main returned a refusal, when the pin's seq is not an int". The report reads "The in-tree verifier can now raise where main refused, on a pin outside its own contract."
+  - "A5: `test_third_party_verifier` leaves its own container when run alone". The report reads "leaves its container when run alone (measured)".
+  - "A4 … the canonical, chain and coverage verdicts still print the raw seq … may be an owed unit". The report says "The same raw `e['seq']` interpolation remains in lines this unit did not touch: `RED [canonical]` … `RED [chain]` … `RED [coverage]`" and "it is an owed unit for the orchestrator to weigh".
+  - The substance matches in all four. If these words are the door's hand-back message, the line should say so, as D26:58 and D26:71 now do.
+- **A18. The handoff's §6 is a 06:07 IST snapshot, and the register landing beside it has moved on.**
+  - The snapshot: 52 rows, 42 with a harness figure, 11,899,280 tokens. The parenthesis names that time.
+  - At this tip the register has 64 rows, 57 with a harness figure summing 16,139,279, and 7 without. Rows the note lists as "in flight" (4596, 4597, 4604, 4606, 4607, 4608, 4598) are filled in the landed register.
+  - The heading's "every row of the register" is true only of 06:07. A reader should take the register, not the note, for the landed total.
+
+### Could not verify at 789c4bd3
+
+- **Door 4607's hand-back message** (A17). My transcript reads were confined to first lines.
+- **D26:102's account of the co-founder account's document.** This covers `THE-RECORD-AS-THE-SYSTEM-2026-09-26.md`, sha256 `5a5007b6…`, 88 lines, and door JP-11's verdict "by the offering session's account". The document sits outside the repository and outside this brief. I did not open it.
+- **D26:103's "six agents were running"**, and the harness figures in the new register rows, including this door's own row: 238,393, 84, 16 min 14 s.
+
+### Cost of this re-check
+
+- **Tokens.** I give no figure; the harness's governs. My counter read about 14,671,000 at the start and about 14,637,000 at writing.
+- **Tool uses.** About 12, by my own tally.
+- **Wall time.** 06:21 IST (fetch) to the heading's clock read.
+- **What I did not do.** No agents, no push, merge, comment or pull-request action, no `cd`.
+
+SAFE
