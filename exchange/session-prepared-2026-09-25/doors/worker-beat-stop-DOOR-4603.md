@@ -1,0 +1,260 @@
+# DOOR 4603: a stop during the sleep between beats is honoured (branch `claude/worker-beat-stop-4592`, tip `d6008485`; maker 4592; the finding is door 4588's A1)
+
+Written 2026-09-26 06:0x IST (the clock read 00:30:50 UTC just before writing) by door 4603 (Opus 5.5). I made nothing, landed nothing, opened no pull request, touched neither main nor the branch, and spawned no agents. Every figure below is copied from a capture in my scratch directory, `/private/tmp/claude-501/-Users-deepankerseth/383a960a-882e-476f-8d74-9d1f5fa3fb17/scratchpad/4603/`, named in each row. Before any command chain I read `exchange/THE_HANDOFF.md` §2, §3, §5 and §8 (with its curated index) and `exchange/TESTING_DOCTRINE.md` §1–§3 and §8, at main `df55890c`.
+
+## 1 · The tip and the bytes
+
+- **The fetch.** `git fetch origin claude/worker-beat-stop-4592 main`, then `rev-parse` answered `d6008485f20b453a7c95aea0e739aa7265db455e` (branch) and `df55890c781f5954432f26716b53dc9af962d1c4` (main). After my work, `ls-remote origin refs/heads/claude/worker-beat-stop-4592` still answered `d6008485…`.
+- **The shape.** `git log --format='%H %P' -1 d6008485` printed `d6008485… c8a14e00452baa179447144a8e5bf94045d4a9b4`: one commit on the base. `merge-base --is-ancestor c8a14e00 d6008485` exited 0; `merge-base --is-ancestor df55890c d6008485` exited 1 (main is not an ancestor, as the brief says).
+- **Main carries the base's bytes.** `git diff --quiet c8a14e00 df55890c -- packages/spine/worker.py packages/spine/tests/test_worker_seams.py` exited **0**. The ledger file is the same on both too (`git diff --quiet c8a14e00 df55890c -- exchange/CAPABILITY_LEDGER.md` exited 0).
+- **The files.** `git diff --numstat c8a14e00 d6008485`:
+
+| path | + / − (numstat) | lines at HEAD | sha256 (16 hex) | blob tip / base |
+|---|---|---|---|---|
+| `packages/spine/worker.py` | 20 / 7 | 2261 | `85eecff924624537` | `7d0df32a` / `d1353c6f` |
+| `packages/spine/tests/test_worker_seams.py` | 66 / 1 | 755 | `c6123a8068bd7aa0` | `ee5135ed` / `05977ac9` |
+
+- **My worktree.** `git worktree add --detach …/.libration-platform-worktrees/door-4603 d6008485` (outside every checkout, no branch). It was removed at the end: `git worktree remove` exited 0, and `worktree list | grep -c door-4603` printed 0.
+
+## 2 · The diff, line by line
+
+**The helper** (`worker.py:352–363` at the tip), placed directly after `_stop_requested`:
+- `deadline = time.monotonic() + seconds`; `while not _stop_requested() and time.monotonic() < deadline: time.sleep(1)`; `return _stop_requested()`.
+- **The flag is read** before every slice, and once more after the loop. A SIGTERM during a slice runs the handler; PEP 475 resumes that slice for its remainder; the loop condition then fails and the helper returns True. So a stop waits at most the slice in progress, which is what the moved ponytail line says ("a stop waits up to one").
+- **With no stop**, for an integer `seconds` the loop runs `seconds` slices and returns False after `seconds` plus the slices' accumulated overshoot. This is below the maker's stated bound of `interval` + 1 s, and the `--interval 1` cadence is one slice, as before. This is a reading; I did not time the cadence.
+- **`seconds <= 0`**: the loop does not run and the helper returns False at once (see A4).
+
+**Call site 1, between beats** (`run_forever`, `worker.py:2117–2123`):
+- `time.sleep(interval)` became `if _sleep_unless_stopped(interval): log.info("beat: stop requested between beats — exiting"); return out`, with a two-line comment.
+- `if once or _stop_requested(): return out` stays before it, unchanged in the diff's context lines. So `--once`, and a stop that arrived during the beat, return before any sleep, as before.
+- On a stop the path returns the last completed beat's report. No further `beat` runs, so no organ is called and `_mark_beat` does not stamp. The `finally` closes the open connection. `main` discards the value and returns 0 (`worker.py:2254–2256`).
+
+**Call site 2, the backoff** (`worker.py:2135–2142`):
+- `abe663fd`'s `deadline`/`while`/`time.sleep(1)`/`if _stop_requested():` became `if _sleep_unless_stopped(BACKOFF_SECONDS):`. That is the same loop and the same final flag read, with `BACKOFF_SECONDS` as the argument.
+- `if once: raise` stays before it. The log line `beat: stop requested during the reconnect backoff — exiting` and `return {}  # no beat ran` are unchanged context lines.
+- The ponytail comment moved into the helper with its words unchanged. The door 4564 A1 comment is kept.
+- The behaviour is the same by construction. The backoff witness ran green on these bytes (§6), and it goes red under the slices-blind sabotage of the shared helper (§4).
+
+**The test file.** Three hunks and nothing else: the module header gains two sentences (+3/−1), the class docstring gains F6–F8 (+8), and the new method is added (+55).
+- The method sits between `test_a_KILLED_…` and `test_a_STOP_during_the_BACKOFF_…` (tip lines 569, 627, 682, 738).
+- It reuses `_mark` and `_moved` unchanged.
+
+**What else changed, and whether it is needed.** Nothing else changed. `git diff --name-only c8a14e00 HEAD` lists only the two paths. The signal handler, `beat`, `_mark_beat`, `_connect`, `main` and `packages/spine/intake/worker.py` are outside every hunk. Each hunk is needed: the helper, its two uses, and the witness with its failure modes.
+
+**Other behaviour of `run_forever`, by reading and by run.**
+- The WORLD classification (`intake/damper.py:139`), the reconnect, `--once` on both paths, the `finally` close and the organ-by-organ stop inside `beat` (`worker.py:1531–1537`) are untouched.
+- `git grep` (walls excluded) finds `run_forever` called in-process only at `test_living_loop.py:1700` (`once=True`, which returns before any sleep) and wrapped by the spy at `test_worker_seams.py:281`. No test patches `worker.time.sleep`, so the monotonic deadline cannot turn a patched no-op sleep into a spin.
+- Journey 4's stop leg asserts exit 0 and the handler's line `beat: stop requested — finishing the current organ` (`test_journey_4_maintainer_recovers.py:472`). Both are kept. It does not read `stopped_before`.
+- **The mark's meaning is kept.** 0098's header says the column "records that a beat COMPLETED". The comment in `beat` (`worker.py:1636–1645`) keeps a stop *during* a beat stamping the mark, and that path is untouched. The cure removes only the all-skipped beat that the bare sleep used to run after a stop. I find no canon that asks for that beat's stamp.
+
+## 3 · The witness, driven by me
+
+`SPINE_TEST_WORKER=4603` throughout, with container `spine-intake-test-pg-4603` and `PYTHONPATH` set to my worktree, on `python3` 3.14.3 and Docker 29.8.0.
+
+| # | what | result (verbatim) | capture |
+|---|---|---|---|
+| G1 | the witness alone, on the tip (`7d0df32a`) | `test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS (…) ... ok` · `Ran 1 test in 17.490s` · `OK` · exit=0 | `g1-tip.txt` |
+
+**What it reads back, printed by my own driver.** `drive4603.py` is the witness's shape with each value printed instead of asserted. It starts `--interval 20`, reads the first mark by SQL, waits 1 s, sends SIGTERM, waits up to 45 s, re-reads the mark, and counts the log lines.
+
+| run | blob | exit after SIGTERM | mark after exit = first | `beat: {` lines before → after | handler · between-beats line · `stopped_before` | capture |
+|---|---|---|---|---|---|---|
+| D1 | tip `7d0df32a` | `exit 0 0.80 s after SIGTERM` | `True` (`00:18:35.797253` both) | `1 -> 1` | `1` · `1` · `0` | `drive-tip.txt` |
+| D2 | base `d1353c6f` | `exit 0 18.80 s after SIGTERM` | `False` (first `00:19:12.799492`, after `00:19:32.814976`) | `1 -> 2` | `1` · `0` · `1` | `drive-base.txt` |
+
+D2's log shows the base's extra beat verbatim: `beat: {"stopped_before": ["understanding", "lifecycle", "dispatch", "last_inch", "chain", "terminal", "ratified", "workorder", "stale", "page"]}`. That is door 4588 §6's reading, measured, and the maker's D2, reproduced.
+
+## 4 · Red first
+
+**The base's `worker.py`, swapped in.** `git show c8a14e00:packages/spine/worker.py` was written into my worktree, and `hash-object` answered `d1353c6f…`.
+
+| # | `worker.py` | the witness (verbatim) | capture |
+|---|---|---|---|
+| R1 | base `d1353c6f` | `AssertionError: None != 0 : SIGTERM between beats: exit None (None: still alive) 5.0 s later` · `Ran 1 test in 22.275s` · `FAILED (failures=1)` · exit=1 | `r1-base.txt` |
+
+It fails on the **bound**. The mark assertion and the stop-line assertion would also refuse the base whatever the timing: D2 shows the mark moving and the base has no such line.
+
+**The sabotages.** `sab4603.py` applies each one as a single hunk to the tip's bytes and refuses unless the hunk occurs exactly once. Each diff is kept as `sab-<name>.diff`.
+
+| σ | the hunk (blob) | the witness (verbatim) | journey 4 on the same σ | captures |
+|---|---|---|---|---|
+| beats-once-more (maker's) | call site 1 becomes a bare `_sleep_unless_stopped(interval)` (`ee8e8737`) | `AssertionError: datet[22 chars]26, 0, 20, 33, 582614, … != datet[22 chars]26, 0, 20, 31, 574354, … : understanding: unconfigured — …` (the **mark**) · `Ran 1 test in 17.743s` · `FAILED (failures=1)` · exit=1 | `Ran 1 test in 25.038s` · `OK` · exit=0 | `sab-beats-once-more.txt`, `j4-sab-beats-once-more.txt` |
+| slices-blind (maker's) | `while time.monotonic() < deadline:` (`a1b5c959`) | `AssertionError: None != 0 : SIGTERM between beats: exit None (None: still alive) 5.0 s later` (the **bound**) · `Ran 1 test in 21.759s` · `FAILED (failures=1)` · exit=1 | `Ran 1 test in 25.832s` · `OK` · exit=0 | `sab-slices-blind.txt`, `j4-sab-slices-blind.txt` |
+| no-sleep (maker's) | the helper's loop removed (`ab687038`) | `AssertionError: datet[22 chars]26, 0, 23, 0, 218904, … != datet[22 chars]26, 0, 22, 59, 208170, … : it beat again inside its 20 s interval` (**F8**) · `Ran 1 test in 18.016s` · `FAILED (failures=1)` · exit=1 | `Ran 1 test in 23.976s` · `OK` · exit=0 | `sab-no-sleep.txt`, `j4-sab-no-sleep.txt` |
+| flag-unread (mine) | the helper's `return _stop_requested()` becomes `return False` (`51e56849`) | `AssertionError: datet[22 chars]26, 0, 23, 54, 840222, … != datet[22 chars]26, 0, 23, 52, 826731, … : understanding: unconfigured — …` (the **mark**) · `Ran 1 test in 18.305s` · `FAILED (failures=1)` · exit=1 | not run | `sab-flag-unread.txt` |
+
+**The backoff witness under slices-blind.** This was the maker's could-not-verify (their §8), and I ran it: `AssertionError: None != 0 : SIGTERM in the backoff with the server down: exit None (None: still alive) 10.0 s later` · `Ran 1 test in 28.692s` · `FAILED (failures=1)` · exit=1 (`backoff-sab-slices-blind.txt`).
+
+**Restored.** After the last σ, `git checkout -- packages/spine/worker.py`, then `hash-object` answered `7d0df32af23fd3b592ccbb4657a2f23c326ea4e2`, and the porcelain printed 0 lines.
+
+**Signal (doctrine §1).** S1 holds for each assertion class: the bound, the mark and F8 each go red under their σ. S2 is measured for journey 4 only: it stays green under all three of the maker's σ, so it does not refuse them. I did not run the rest of E\* (see Could not verify).
+
+## 5 · The bound
+
+**Measured once.** Exit 0 came **0.80 s** after the SIGTERM on the tip (D1), against the maker's 0.84 s.
+
+**The two sides of the 5 s bound.**
+- *Against a flake (a cured run that fails).*
+  - The cured exit costs at most the slice in progress (≤ 1 s), plus a connection close and interpreter exit.
+  - The slack over the measured 0.80 s is 4.2 s, a little over five times the measured exit.
+- *Against a false pass (a sabotaged run that passes).*
+  - A σ that waits out the interval passes only if the SIGTERM lands in the interval's last 5 s. That needs about 14 s between the mark's stamp and the SIGTERM.
+  - Measured, that gap is about 1.2 s. D2's after-mark is 20.015 s after the first mark, and the exit came 18.80 s after the SIGTERM.
+  - Of the σ above, only slices-blind depends on the bound alone. The base, beats-once-more and flag-unread also move the mark, which the witness re-reads after the process has exited, so for them the timing cannot hide the defect.
+- I see **no practical window**. A theoretical one exists only if the test's own SQL reads stall for 14 s or more (`_mark` retries a refused connect for up to 60 s); see A5.
+
+**CI's load.**
+- `.github/workflows/ai-code-gates.yml:41–46` runs the six shards as a matrix, each on its own `ubuntu-latest` runner.
+- `evals/statespec_shards.py` gives a matrix job exactly one slice (`chosen = [(k, shards[k - 1])]`, a pool of one).
+- So on CI the witness shares its machine with its own shard's single test process and that shard's PostgreSQL container, not with the other five shards. Six concurrent workers on one machine is the local gate's shape, not CI's.
+- I judge 5 s safe on both. I did not observe a CI run (Could not verify).
+
+## 6 · The runs, one process
+
+| # | command | exit | verbatim | capture |
+|---|---|---|---|---|
+| M1 | `/usr/bin/time -p python3 -m unittest -v packages.spine.tests.test_worker_seams packages.spine.tests.test_journey_4_maintainer_recovers` on `7d0df32a`/`ee5135ed` | 0 | `Ran 18 tests in 130.171s` · `OK` · `real 130.49` (clock `00:24:25` → `00:26:35` UTC) | `run-modules.txt` |
+
+- All four `StandingWorkerReconnects` tests print `... ok`, including the new witness and `test_a_STOP_during_the_BACKOFF_EXITS_0_with_the_server_DOWN` on the helper form.
+- The workers' stderr interleaves with the runner's output, so only 15 lines end in `... ok` (`grep -c`). The run's `Ran 18 tests` · `OK` covers all 18.
+- Journey 4's tear-down removed my container: afterwards `docker ps -a --filter name=spine-intake-test-pg-4603` listed 0 lines, and no `packages.spine.worker` process was running.
+
+## 7 · The gates and the walls
+
+```
+$ python3 <wt>/evals/check_landing.py --base c8a14e00 --head HEAD        (check-landing.txt, abridged here: its three `·` sub-lines (two under append-only, one under trailers) and the person-data parenthetical are omitted; HEAD = d6008485)
+check_landing: base c8a14e00  head HEAD  1 commit(s)  2 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+• trailers: ✓ 1 commit(s), parsed by `git interpret-trailers --parse`
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 86 added line(s) in 2 file(s) (…)
+check_landing: ✓ all five checks clean
+exit=0
+```
+
+```
+$ python3 <wt>/tools/archmap.py --check        (archmap.txt)
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+exit=0
+```
+
+- **The porcelain.** `git status --porcelain` printed 0 lines, before and after the base swap and every sabotage.
+- **The walls.**
+  - Neither path is in the sealed set, and no never-open lane is touched (check 1).
+  - His marks: `git diff c8a14e00 HEAD | grep -c '⌁\|⚑'` printed `0`.
+  - Every `git grep` I ran excluded `sheets`, `exchange/founder-lane`, `exchange/sealed-lane`, `*DOSSIER*`, `crucible/ANSWERS*` and `*.env`, and none printed a walled line. I opened no walled path and did not read the vault.
+- **Person-data.** Check 5 above. My own scan of the added lines for `@`, phone shapes, `key`, `secret`, `token` and `password` matched nothing (grep exit 1). The witness passes the worker only `PATH`, the test DSN and the seeded tenant id.
+
+## 8 · The ledger sentence and A2's correction (the maker's §7)
+
+**The G-J4-d sentence.** It is true of the bytes, with one word too strong (A2):
+- "Both of run_forever's sleeps go through `_sleep_unless_stopped`": yes. `run_forever` has exactly two sleeps, and both call the helper.
+- "One-second slices": yes, `time.sleep(1)`.
+- "Exits 0 without another beat and the mark stays at the last completed beat": yes. D1, the witness, and `main`'s `return 0`.
+- **The witness by its full dotted name exists.** I ran it by exactly `packages.spine.tests.test_worker_seams.StandingWorkerReconnects.test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS` (G1). The proposed witness-column entry `tests/test_worker_seams.py::StandingWorkerReconnects::test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS` has the column's existing form (line 327 at `c8a14e00`, column 6).
+- The parenthesis's figures are the maker's: 0.84 s, and 18.80 s on `c8a14e00`'s bytes. I reproduced 18.80 s and measured 0.80 s where they had 0.84 s.
+- **The AMBER clause** as #264 worded it, "the witnesses are real worker processes whose mark, exit code and log are read back", covers the new witness, which reads all three. AMBER stays; the witness has no §2 artifact.
+- **The doubled "(no §2 artifact) (no §2 artifact)"** is at line 327 at `c8a14e00`, and main's ledger is byte-identical. The maker is right.
+
+**A2's correction.** Its account of what holds is precise and true of the bytes:
+- **The exit code:** 0 on both paths.
+- **The mark:** it stays at the last completed beat on both paths. Between beats this is witnessed by F7 and D1. In the backoff it is door 4588's D3/D4.
+- **What differs:** only the exit line and `run_forever`'s discarded return (`out` against `{}`).
+
+Its wording needs one repair (A3).
+
+**The maker's citations**, checked at `df55890c` and in the commit messages:
+- `git grep -i 'identical to a stop between beats'` finds exactly door 4588's report, `exchange/DOCKET-2026-09-26.md:54` and `exchange/digests/cost-ledger-2026-09-26.md:27`.
+- `abe663fd`'s message holds "returns, as a stop between beats does (exit 0 from main)".
+- `c8a14e00`'s message holds "the exit code is the same; the mark is not stamped, since no beat runs, and stays at the last completed beat (door 4588 A2)".
+- `evidence/makers/worker-stop-2026-09-26/MAKER-4583.md:45` holds "which is how a stop between beats leaves".
+- None is to be edited; all are history.
+
+## 9 · The maker's figures against my captures
+
+**Reproduced exactly:**
+- the numstat (20/7, 66/1), the line counts (2261, 755), the two sha256 prefixes, and the four blobs;
+- the sabotage blobs `ee8e8737`, `a1b5c959` and `ab687038`, each σ's assertion class, and journey 4 `OK` under each;
+- R1/R2's assertion line;
+- D2's `exit 0 18.80 s after SIGTERM`, with `False`, `1 → 2` and `1 · 0 · 1`; D1's `True`, `1 → 1` and `1 · 1 · 0`;
+- M1's `Ran 18 tests` · `OK`;
+- the check_landing text line for line, including "86 added line(s)", and the archmap line;
+- the `run_forever` callers (`test_living_loop.py:1700`, the spy at `test_worker_seams.py:281`), and every §7 citation above.
+
+**Reproduced in kind, not in figure (timings):** D1 0.84 s (mine 0.80 s); G1 17.902 s (17.490 s); R1 21.973 s (22.275 s); the witness under the σ 17.897 / 22.436 / 17.651 s (17.743 / 21.759 / 18.016 s); journey 4 under the σ 25.258 / 25.210 / 22.862 s (25.038 / 25.832 / 23.976 s); M1 127.122 s, `real 127.47` (130.171 s, `real 130.49`).
+
+**Not reproduced by me:** the maker's own cost figures (139,685 context tokens, about 57 tool uses, `sum 320.173 over 10 runs`), and the base's `rev-parse origin/claude/land-worker-stop-2026-09-25`. I did not fetch that branch; I verified only that `d6008485`'s parent is `c8a14e00`.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A1. The brief's diff figures are not the numstat. Copy the numstat into the record.**
+  - The brief gives `worker.py` as "+27/−8" and the test as "+67/−1".
+  - `git diff --numstat c8a14e00 d6008485` prints `20 7` and `66 1`.
+  - `git show --stat` prints the per-file totals `27` and `67`, and "86 insertions(+), 8 deletions(-)" across both files. The brief mixed those.
+  - The maker's report carries the right figures.
+- **A2. The ledger sentence's "returns as soon as a stop is asked for" is one step stronger than the bytes.**
+  - The helper returns when the slice in progress ends, up to one second after the stop. PEP 475 resumes the slice, and the moved ponytail line says "a stop waits up to one".
+  - Wording such as "returns within one slice (up to a second) of a stop being asked for" is true of the bytes.
+  - The rest of the sentence holds (§8).
+- **A3. The dated correction line of A2 says the opposite of what it means, and its quotation is altered.**
+  - "door 4588's A2 ("identical … holds for the exit code, not for the mark") now holds for both the exit code and the mark" reads as if A2's claim, which is "not for the mark", now holds for the mark.
+  - The intended fact is that the identity A2 found only for the exit code now holds for the mark too.
+  - The quotation lowercases A2's opening word and drops its inner quotation marks. A2 reads: `"Identical to a stop between beats" holds for the exit code, not for the mark.`
+  - Suggested form: 'After d6008485 (maker 4592), the identity that door 4588's A2 scoped to the exit code ("\"Identical to a stop between beats\" holds for the exit code, not for the mark") holds for the mark too: neither path runs a beat after the stop, and only the exit line (and run_forever's discarded return) differs by path.'
+  - The substance, exit code and mark alike on both paths, is true (§8).
+- **A4. A non-positive `--interval` now beats back to back instead of ending the process. This is a behaviour delta, by reading.**
+  - On the base, `time.sleep(-1)` raises `ValueError: sleep length must be non-negative` (`python3 -c` printed exactly that). `ValueError` is not in `WORLD` (`intake/damper.py:139–140`), so the worker ended after its first beat.
+  - On the tip, the helper's loop never runs and returns False, so a negative interval behaves like `--interval 0`, which both versions already accept: beats without pause.
+  - This is operator input, not a trust boundary, and it is not blocking.
+  - Refusing `--interval < 1` at argparse would close it, if it ever matters. I did not run it.
+- **A5. The bound's false-pass window is theoretical only. Two cheap ways to harden it are optional.**
+  - For the slices-blind σ, which only the bound refuses, a false pass needs the test's own reads to stall for 14 s or more between the mark's stamp and the SIGTERM. Measured, that gap is about 1.2 s (§5).
+  - Asserting that the database clock at the SIGTERM is within `interval / 4` of `first` would make the window impossible rather than improbable.
+  - A separate flake route, a false fail and never a false pass: the `beat: {` count is read 1 s after the mark. A worker that stalls for more than 1 s between committing the mark and `_log_beat` would fail the count assertion spuriously.
+  - Neither was observed.
+- **A6. The cadence with no stop is witnessed only for its first second. The maker disclosed this, and I confirm it by reading.**
+  - F8 refuses a sleep that returns within about 1 s, as the no-sleep σ shows.
+  - A σ that shortened the sleep to a few seconds would pass the witness, and journey 4's `--interval 1` leg would not see it either. I did not run such a σ.
+  - The base had no cadence witness either, so this is not a regression.
+- **A7. The maker's could-not-verify on the backoff witness under slices-blind is now measured: red.**
+  - `SIGTERM in the backoff with the server down: exit None (None: still alive) 10.0 s later`, `Ran 1 test in 28.692s`, `FAILED (failures=1)` (`backoff-sab-slices-blind.txt`).
+  - The record may lift that hedge, citing this door by path. It is my measurement, on this machine only.
+- **A8. The landing must cut from main and cherry-pick, then re-run check_landing against origin/main.**
+  - main `df55890c` is not an ancestor of the tip (exit 1).
+  - Both paths are byte-identical at `c8a14e00` and `df55890c` (exit 0), so the cherry-pick lands on the bytes I ran.
+  - The trailer reads "at c8a14e00", which is true of where the commit was made.
+- **A9. My own writes, disclosed.**
+  - This door's standing rule says a door writes nothing in any worktree. The brief's red-first and sabotage mandate needed product bytes written in my own throwaway detached worktree: the base's `worker.py` and four sabotages.
+  - I checked each write and each restore by blob hash (`7d0df32a` after the last), and the porcelain was 0 before removal.
+  - The worktree is removed. No git act touched the branch, main or any other worktree.
+  - I did not remove my container explicitly: journey 4's tear-down had already removed it (0 lines listed).
+
+## Could not verify
+
+- **CI (ubuntu-latest, Python 3.12, Linux Docker).**
+  - Every run was on this machine, under `python3` 3.14.3 and Docker 29.8.0, and I observed no CI run of this branch.
+  - The 4.2 s of slack under the 5 s bound is measured here, once (0.80 s).
+  - By reading, the diff uses nothing newer than 3.12: `time.monotonic`, `os.pread`, and f-strings with no backslash inside a replacement field. I did not run it under 3.12.
+- **S2 over the whole of E\*.** Only journey 4 ran under the maker's three σ. For the rest of E\*, the claim rests on a reading of `run_forever`'s callers (§2), not on a run. Journey 4 was not run under my flag-unread σ.
+- **The cadence with no stop.** That a beat still follows about `interval` s after the last is a reading of the loop; I did not time it (A6).
+- **A stop during a beat.** It is untouched by the diff and still stamps the mark; that is a reading only.
+- **The negative-interval delta (A4)** is a reading plus a one-line Python check of `time.sleep(-1)`. I did not run the worker with a negative interval.
+
+## Cost
+
+- **Agents.** One, this door. I spawned none.
+- **Tokens.** Not measured as billing. The harness's context counter read 14,987,340 left after I read the brief and 14,843,641 left before I wrote this report: about **143,699** context tokens. Writing the report is not counted.
+- **Tool uses.** About 40 by my own count, including this report and the handback.
+- **Wall clock.** `date -u` read `00:15:55 UTC` at the first fetch and `00:30:50 UTC` before this report: about 15 minutes, plus the report.
+- **Test wall clock.** The command below printed `sum 349.297 over 11 runs`: G1, R1, the four witness σ runs, the backoff σ run, the three journey-4 σ runs and M1. My two driver runs are not in the sum.
+
+  ```
+  set -o pipefail; grep -H '^Ran ' <scratch>/*.txt | awk '{…; t=$5; gsub("s$","",t); s+=t; n++} END {printf "sum %.3f over %d runs\n", s, n}'
+  ```
+
+SAFE
