@@ -77,8 +77,10 @@ say so (rows of `exchange/CAPABILITY_LEDGER.md`):
     not walked; card B walks only the ambiguity gap.
   * **The CMMS:** the stub vendor refuses every create; card A's work order
     lives in our own store and is closed by a person, not polled.
-  * **The return of card D:** `reopen_verdict_error` has no performer
-    (ruling 117), so the not-campus card reopened in ⑤ stays reopened.
+  * **The return of card D:** `reopen_verdict_error`'s performer is the
+    terminal organ (J-1.outsider, ruling 117), and these beats pin no
+    authority, so that organ is unconfigured and the not-campus card
+    reopened in ⑤ stays reopened here; journey 1's ⑥b walks the return.
   * **Card A's terminal:** D-7's walk to `resolved` is the living loop's;
     card A stops at `(active, verified_resolved)`.
 

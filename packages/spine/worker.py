@@ -269,9 +269,10 @@ from packages.spine.proof.export import export_card, read_export, write_export
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import (ActionRefused, _actor,
-                                        _card_is_elevated, commit_action,
-                                        route_card)
+                                        _card_is_elevated, _literal,
+                                        commit_action, route_card)
 from packages.spine.route.resolve import Assignment
+from packages.spine.statespec.model import Notice
 from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
                                          local_tsa_signer, make_query,
                                          verify_reply, verify_token)
@@ -855,6 +856,33 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
 #: that routed an unbounded backlog would starve every organ after it.
 RATIFIED_PER_BEAT = 10
 
+#: THE RETURN THAT DISOWNS (J-1.outsider, ruling 117): the word
+#: `reopen_verdict_error` seals, asked of the model's REFINEMENT. It is also
+#: `reterminalize`'s word, and on a `triaged` card that changes nothing: no
+#: other act returns a card to `triaged`, so a return newer than a
+#: ratification on a `triaged` card is always the verdict error's.
+_REENTRY = _literal("reopen_verdict_error")
+
+#: DOES CARD `c` CARRY A LIVE RATIFICATION — one spelling, asked by the window
+#: and the backlog count in `_route_ratified` and by `_ratified_claims`, so the
+#: three cannot answer one card two ways (the RATIFICATION_LITERALS lesson).
+#: Live: a ratification with no return sealed AFTER it (the seal the verdict
+#: error leaves, which disowns every ratification before it), and no return
+#: STAGED and not yet folded (an unfolded row is newer than every sealed one:
+#: `seq` is assigned at the fold). Parameters: `_LIVE_PARAMS`.
+#: ponytail: a return the fold QUARANTINES is marked folded and never sealed,
+#: so it would disown nothing; the fold quarantines no row `commit_action`
+#: stages today — read `spine.staging_quarantine` here the day one does.
+_LIVE_RATIFICATION = (
+    "EXISTS (SELECT 1 FROM spine.events e WHERE e.tenant_id = c.tenant_id "
+    "AND e.card_id = c.card_id AND e.literal = ANY(%s) AND NOT EXISTS "
+    "(SELECT 1 FROM spine.events r WHERE r.tenant_id = c.tenant_id "
+    "AND r.card_id = c.card_id AND r.literal = %s AND r.seq > e.seq)) "
+    "AND NOT EXISTS (SELECT 1 FROM spine.event_staging s "
+    "WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+    "AND s.literal = %s AND NOT s.folded)")
+_LIVE_PARAMS = (list(RATIFICATION_LITERALS), _REENTRY, _REENTRY)
+
 
 def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
     """The claims a named human ratified, read back OFF THE CHAIN.
@@ -884,18 +912,30 @@ def _ratified_claims(conn, *, tenant_id: str, card_id: str) -> dict | None:
     therefore asks for BOTH words: asking for one while the writer sealed
     the other would silently revert this organ to OLDEST-wins, which is
     the same silent overwrite pointing the other way.
-    The OTHER hazard, named rather than guarded and unchanged by that
+    ~~The OTHER hazard, named rather than guarded and unchanged by that
     ruling: `reopen_verdict_error` returns a card to `triaged` still
     carrying the ratification that preceded the error, so this read would
     hand routing a claim a human has since disowned. It has no performer
-    today; the day one is wired, that act owes a fresh ratification.
+    today; the day one is wired, that act owes a fresh ratification.~~ —
+    **THE DAY CAME (J-1.outsider, ruling 117): the terminal organ performs
+    the act, and the fresh ratification is owed by THIS read.** Newest
+    still wins, and only a LIVE ratification is read (`_LIVE_RATIFICATION`:
+    none when a return is sealed after it, or staged and not yet folded),
+    so a card back in triage waits, counted `unclaimed`, until a named
+    human ratifies it afresh — `claim.reratified`, pointing at the one it
+    supersedes. The choice between a seal that supersedes and a read that
+    refuses was the read's: the return's seal already exists and every
+    read of the chain honours seal order, where a machine-made
+    supersession would be a ratification no human made.
     """
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT payload FROM spine.events WHERE tenant_id = %s "
-            "AND card_id = %s AND literal = ANY(%s) "
-            "ORDER BY seq DESC LIMIT 1",
-            (tenant_id, card_id, list(RATIFICATION_LITERALS)))
+            "SELECT e.payload FROM spine.cards c JOIN spine.events e "
+            "ON e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
+            "WHERE c.tenant_id = %s AND c.card_id = %s "
+            "AND e.literal = ANY(%s) AND " + _LIVE_RATIFICATION
+            + " ORDER BY e.seq DESC LIMIT 1",
+            (tenant_id, card_id, list(RATIFICATION_LITERALS), *_LIVE_PARAMS))
         row = cur.fetchone()
     return row[0] if row else None
 
@@ -941,16 +981,16 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # writer seals with (`triage/ratify.py`): "does this card
             # carry a ratification" must mean the same thing in all three
             # places that ask it, or a supersession would answer one and
-            # not the next.
+            # not the next. **And a LIVE one (J-1.outsider):** a card
+            # back in triage whose ratification its return disowned would
+            # otherwise sit in the window unrouted, the starvation above.
             "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'triaged' AND EXISTS (SELECT 1 FROM spine.events e "
-            "WHERE e.tenant_id = c.tenant_id AND e.card_id = c.card_id "
-            "AND e.literal = ANY(%s)) "
+            "AND c.base = 'triaged' AND " + _LIVE_RATIFICATION
             # OLDEST FIRST, by the card's own clock. `card_id` is a random
             # uuid, so ordering by it is arbitrary rather than fair —
             # and fairness here is a person waiting longest.
-            "ORDER BY c.created_at LIMIT %s",
-            (tenant_id, list(RATIFICATION_LITERALS), RATIFIED_PER_BEAT))
+            + " ORDER BY c.created_at LIMIT %s",
+            (tenant_id, *_LIVE_PARAMS, RATIFIED_PER_BEAT))
         cards = [str(r[0]) for r in cur.fetchall()]
         # COUNTED, NEVER WORKED: a `triaged` card with no ratification is
         # the machine path's own momentary state, or one whose routing
@@ -958,10 +998,8 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
         # instead of silent — and never guessed at.
         cur.execute(
             "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'triaged' AND NOT EXISTS (SELECT 1 FROM "
-            "spine.events e WHERE e.tenant_id = c.tenant_id "
-            "AND e.card_id = c.card_id AND e.literal = ANY(%s))",
-            (tenant_id, list(RATIFICATION_LITERALS)))
+            "AND c.base = 'triaged' AND NOT (" + _LIVE_RATIFICATION + ")",
+            (tenant_id, *_LIVE_PARAMS))
         unclaimed = int(cur.fetchone()[0])
     routed = drafted = 0
     failures: list[dict] = []
@@ -1294,6 +1332,50 @@ def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
     return out
 
 
+#: A notice DISPATCHED to its audience: every state the model reaches only
+#: through `notice_dispatch` (approved → dispatching → notice_active →
+#: notice_resolved | expired). G-4's decidable predicate, "a dispatched
+#: audience-of-record exists" (ARCHITECTURE.md, Guard note G-4), is a notice
+#: on the card in one of these.
+_DISPATCHED = sorted(n.value for n in (
+    Notice.DISPATCHING, Notice.NOTICE_ACTIVE, Notice.NOTICE_RESOLVED,
+    Notice.EXPIRED))
+
+
+def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
+    """The reopened cards that go back to TRIAGE (J-1.outsider, ruling 117:
+    *"a card with no dispatched audience re-enters triage with the reporter
+    told so; the reporter is never left with silence"*).
+
+    **THE CONDITION, NAMED:** `base = reopened_for_correction`,
+    `prior_terminal = closed_not_campus`, and no notice on the card was
+    ever dispatched (`_DISPATCHED`). Guard note G-4 decides it on exactly
+    that predicate — *"No dispatched audience → reporter-facing (a wrong
+    disposition corrected to them, re-entering triage …); a dispatched
+    audience-of-record → a `harm_correction` reaches those
+    `harmed_recipients[]` through the full confession machinery"* — so a
+    card that DID dispatch stays on U11i's return (`_corrected`), and the
+    two sets cannot meet: that return needs a confession that ended, and a
+    confession ends only after it dispatched. The reopen is a named
+    human's act with its reason; with no audience there is nothing left to
+    correct but the verdict, so the reopen IS the finding that the verdict
+    was the error, and the machine performs the statespec's return.
+    ponytail: the corner canon does not draw — a harm correction naming
+    people on a card that never dispatched goes back to triage with the
+    card, its confession waiting for the card's next live span (read, not
+    driven); ask him if such a card ever appears."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
+            "AND c.base = 'reopened_for_correction' "
+            "AND c.prior_terminal = 'closed_not_campus' "
+            "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+            "WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id "
+            "AND n.state = ANY(%s)) ORDER BY c.created_at, c.card_id",
+            (tenant_id, _DISPATCHED))
+        return [c for (c,) in cur.fetchall()]
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -1334,6 +1416,20 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     selection, so a card returned to `resolved_pending_proof` seals its
     proof on the next beat, over a checkpoint that covers its return.
     A refusal holds the card at `guard` (`reterminalize`), like the rest.
+
+    **AND THE OTHER RETURN ON THAT ROW (J-1.outsider, ruling 117).** Canon's
+    row reads *"prior terminal (or `triaged`, if the not-campus verdict
+    itself was the error)"* (ARCHITECTURE.md §5.9). A card `_verdict_errors`
+    names goes back to `triaged` by the statespec's own
+    `reopen_verdict_error`, through the same engine and the same gate,
+    sealed `card.reterminalized{verdict_error, prior_terminal}` and counted
+    in `returned`. The statespec calls that move *"NOT a terminal commit"*
+    (the overlay rides along); it rides the proof gate anyway, because X-11
+    names *"each `card.reterminalized`"* — the conservative reading, whose
+    cost is that a tenant whose export does not verify holds this return
+    too, named in `held`. The ratification the wrong verdict followed is
+    disowned by the same seal (`_ratified_claims`), and the reporter's read
+    says the card is back (`api/app.py::report_read`).
 
     **IT VERIFIES WHAT IS ALREADY ANCHORED, AND SIGNS NOTHING FIRST** (door
     4470 A1, A3). The first cut folded and re-anchored every pending card
@@ -1387,7 +1483,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 continue
         pending.append(card_id)
     returning = _corrected(conn, tenant_id=tenant_id)
-    if not pending and not returning:
+    reentering = _verdict_errors(conn, tenant_id=tenant_id)
+    if not pending and not returning and not reentering:
         return {"resolved": 0, "returned": 0, "held": held}
     try:
         with tempfile.TemporaryDirectory() as d:
@@ -1395,7 +1492,7 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
             # the bytes a skeptic is handed, hashed as written, read back
             write_export(path, export_card(
                 conn, tenant_id=tenant_id,
-                card_id=(pending or list(returning))[0]))
+                card_id=(pending or list(returning) or reentering)[0]))
             with open(path, "rb") as f:
                 export_sha256 = hashlib.sha256(f.read()).hexdigest()
             verdict = verify_export(read_export(path),
@@ -1411,8 +1508,13 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                      "from_correction": ids,
                      "prior_terminal": card.prior_terminal.value},
                  {"expect_base": "reopened_for_correction"})
-                for card_id, ids in returning.items()])
-    done = {"seal_proof": 0, "reterminalize": 0}
+                for card_id, ids in returning.items()]
+             + [(card_id, "reopen_verdict_error",
+                 lambda card: {"verdict_error": True,
+                               "prior_terminal": card.prior_terminal.value},
+                 {"expect_base": "reopened_for_correction"})
+                for card_id in reentering])
+    done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0}
     first, *lines = verdict.detail.split("\n")
     for card_id, action, words, expect in moves:
         if not verdict.ok:
@@ -1443,7 +1545,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except Exception as exc:  # noqa: BLE001 — one card, never the beat
             held.append({"card_id": card_id, "layer": "seal",
                          "detail": f"{type(exc).__name__}: {exc}"})
-    resolved, returned = done["seal_proof"], done["reterminalize"]
+    resolved = done["seal_proof"]
+    returned = done["reterminalize"] + done["reopen_verdict_error"]
     # `returned` beside `resolved`, at zero too (door 4525 A3): a beat line
     # that omitted it could not say whether the return leg ran at all.
     out = {"resolved": resolved, "returned": returned, "held": held}

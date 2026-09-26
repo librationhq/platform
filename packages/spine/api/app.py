@@ -377,6 +377,26 @@ class DeflectionSealOut(BaseModel):
     already_sealed: bool = False
 
 
+#: WHAT THE REPORTER'S READ SAYS when the campus turned her report away and
+#: the verdict was the error (J-1.outsider, ruling 117). The hand's words,
+#: under ruling 100 ("wording seatings that change no promise" — the promise
+#: is ruling 117's), in the register of the seated reporter's return
+#: (`exchange/SEATED_SENTENCES_2026-09-24.md` §3, whose not-campus row this
+#: answers); his to strike or amend. What happened, who is answerable (the
+#: campus), what is not known yet, and what she need not do. It claims no
+#: telling that never happened: nothing told her the first verdict.
+REENTERED_TRIAGE = (
+    "Your report was looked at again. The campus had decided it was not "
+    "something the campus can act on, and that decision was wrong. It is "
+    "back with the campus, and a person will look at it next. We do not "
+    "know yet who will handle it. You do not need to report it again.")
+
+
+class ReportReadOut(BaseModel):
+    state: Literal["reentered_triage"]
+    words: str
+
+
 class SafetyPostureOut(BaseModel):
     # True → a surface reading this is to elevate the standing 911 line to
     # a prominent interstitial (§5.1a(iii)); none reads it yet (the route's
@@ -487,6 +507,51 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
                     return DeflectionSealOut(sealed=True,
                                              already_sealed=True)
     return DeflectionSealOut(sealed=True)
+
+
+@app.get("/api/reports/{report_id}", response_model=ReportReadOut,
+         responses={404: {"model": Refusal}})
+def report_read(report_id: uuid.UUID) -> ReportReadOut:
+    """THE REPORTER'S READ — and it tells ONE thing (J-1.outsider, ruling
+    117): her report went back to triage because the not-campus verdict was
+    the error. No member read existed before this one (the route census
+    found none under `/api/reports`), so this is a new route, not a new
+    answer on an old one.
+
+    It answers while her card is back in `triaged` and carries the return
+    the verdict error seals (`worker.py::_verdict_errors`, sealed
+    `card.reterminalized{verdict_error}`), read from staging so the telling
+    moves with the row. Everything else — an id that names no report, a
+    report that never went back, one whose card has since left triage — is
+    ONE flat 404, so the read tells no one which reports exist.
+
+    **WHO CAN ASK, said plainly:** it takes no session and is keyed by the
+    report id her receipt gave her, which Q-13's open queue also serves
+    beside every card. So anyone holding an id learns what the queue does
+    not show — that the card went back to triage — and nothing more: no
+    person, no words of hers, no reason of the human who reopened it.
+    ponytail: keyed by the receipt's id; an opaque per-ask token (the seated
+    reporter's-return pattern, F-009 (A)) when the queue closes or this
+    read says more. The other rows of that seated table — routed, done,
+    closed — are this read's to carry when their unit lands; until then a
+    card that left triage reads as the flat 404."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                    (tenant_id,))
+        cur.execute(
+            "SELECT 1 FROM spine.reports r JOIN spine.cards c "
+            "ON c.tenant_id = r.tenant_id AND c.card_id = r.card_id "
+            "WHERE r.tenant_id = %s AND r.report_id = %s "
+            "AND c.base = 'triaged' AND EXISTS (SELECT 1 FROM "
+            "spine.event_staging s WHERE s.tenant_id = c.tenant_id "
+            "AND s.card_id = c.card_id "
+            "AND s.literal = 'card.reterminalized' "
+            "AND s.payload ? 'verdict_error')",
+            (tenant_id, report_id))
+        if cur.fetchone() is None:
+            raise HTTPException(404, "Nothing to tell on this report.")
+    return ReportReadOut(state="reentered_triage", words=REENTERED_TRIAGE)
 
 
 @app.get("/api/console/queue", response_model=QueuePage)

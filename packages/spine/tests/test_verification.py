@@ -78,16 +78,21 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.assign.store import acknowledge, assign_card  # noqa: E402
-from packages.spine.route.apply import override, route_card  # noqa: E402
+from packages.spine.notify.correction import (  # noqa: E402
+    reopen_for_correction)
+from packages.spine.route.apply import (  # noqa: E402
+    _actor, commit_action, override, route_card)
 from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
-from packages.spine.triage.ratify import ratify  # noqa: E402
+from packages.spine.triage.ratify import (  # noqa: E402
+    dispose_not_campus, ratify)
 from packages.spine.understand.runs import record_step  # noqa: E402
 from packages.spine.understand.taxonomy import load_release  # noqa: E402
 from packages.spine.workorder.contract import Created, PollResult  # noqa: E402
 from packages.spine.workorder.store import (  # noqa: E402
     OwnStore, draft_work_order, record_poll)
+from packages.spine.worker import _ratified_claims  # noqa: E402
 
 T = db_util.TENANT
 NOW = datetime(2026, 8, 4, 4, 0, tzinfo=timezone.utc)
@@ -972,16 +977,22 @@ class Attestation(unittest.TestCase):
                              "into the verification record")
 
     def test_a_RE_ROUTED_card_attests_on_its_NEWEST_routed_leaf(self):
-        """**NEWEST FIRST, AMONG ROUTING SEALS** (item 1's door, A6 ii). A
-        card can be routed twice: `reopen_verdict_error` returns it to
-        `triaged` (`statespec/model.py`) and it is routed again, perhaps
-        on another leaf. The read is newest-first, so the leaf it was LAST
-        routed on is the one verified. The rewind is written by hand, as
-        the precedence witness writes its ratification: no built act
-        performs `reopen_verdict_error` (`worker.py::_ratified_claims`
-        says so), and this witness is about the READ's order, not the
-        writer's. The two leaves map to DIFFERENT person-facing classes,
-        so `override.old` says which seal was read as well."""
+        """**NEWEST FIRST, AMONG ROUTING SEALS** (item 1's door, A6 ii). The
+        statespec lets a card be routed twice: `late_not_campus` and then
+        `reopen_verdict_error` return a routed card to `triaged`
+        (`statespec/model.py`) and it is routed again, perhaps on another
+        leaf. The read is newest-first, so the leaf it was LAST routed on
+        is the one verified. The rewind is written by hand, as the
+        precedence witness writes its ratification, and it STAYS by hand
+        now that the act has a performer (J-1.outsider): no ROUTED card
+        reaches `closed_not_campus` in this tree (`early_not_campus` leaves
+        only the pre-routing bases and `late_not_campus` has no producer),
+        and a card the act returns is routed again only on a fresh
+        ratification, which always wins this read — so no built path asks
+        it to order two routing seals. This witness is about the READ's
+        order, not the writer's; the rewind the act performs is the witness
+        after the next. The two leaves map to DIFFERENT person-facing
+        classes, so `override.old` says which seal was read as well."""
         card = self._triaged_card()
         route_card(self.conn, tenant_id=T, card_id=card,
                    issue_class="access.entrance",
@@ -1043,6 +1054,69 @@ class Attestation(unittest.TestCase):
         seal = self._class_selected(card)
         self.assertEqual((seal["leaf"], seal["leaf_source"]),
                          ("access.entrance", "machine"))
+
+    def test_a_card_RE_ENTERED_by_the_ACT_attests_on_its_FRESH_ratification(
+            self):
+        """**THE REWIND, PERFORMED BY THE ACT** (J-1.outsider, ruling 117).
+        A named human ratifies a card and then rules it not the campus's;
+        the verdict is found wrong, the card is reopened, and the
+        statespec's own `reopen_verdict_error` returns it to `triaged`. The
+        ratification the wrong verdict followed is DISOWNED — the hazard
+        `worker.py::_ratified_claims` named while the act had no performer:
+        the read "would hand routing a claim a human has since disowned".
+        Nothing is read back for routing while the return is staged and
+        not yet folded, nor once it is sealed; a named human ratifies
+        afresh, and the card is routed and attested on the FRESH leaf."""
+        card = self._triaged_card()
+        ratify(self.conn, tenant_id=T, card_id=card,
+               issue_class="access.entrance",
+               entity_ref="asset-opener-aspen-w", urgency="urgent",
+               safety_adjacent=False, actor_ref=HANDLE,
+               reason="the west door opener, as reported")
+        dispose_not_campus(self.conn, tenant_id=T, card_id=card,
+                           actor_ref=HANDLE,
+                           reason="the opener is the transit shelter's")
+        reopen_for_correction(self.conn, tenant_id=T, card_id=card,
+                              actor_ref=HANDLE,
+                              reason="the opener is ours after all")
+        fold_staging(self.conn, tenant_id=T)
+        commit_action(self.conn, T, card, "reopen_verdict_error",
+                      {"verdict_error": True,
+                       "prior_terminal": "closed_not_campus",
+                       **_actor("worker.terminal")},
+                      expect_base="reopened_for_correction")
+        self.assertEqual(self._tracks(card)[0], "triaged")
+        self.assertIsNone(
+            _ratified_claims(self.conn, tenant_id=T, card_id=card),
+            "the disowned ratification was read back for routing while the "
+            "card's return to triage was staged and not yet folded")
+        fold_staging(self.conn, tenant_id=T)
+        self.assertIsNone(
+            _ratified_claims(self.conn, tenant_id=T, card_id=card),
+            "the disowned ratification was read back for routing after the "
+            "card's return to triage was sealed")
+        ratify(self.conn, tenant_id=T, card_id=card,
+               issue_class="access.vertical_transport",
+               entity_ref="asset-elev-aspen-3", urgency="urgent",
+               safety_adjacent=False, actor_ref=HANDLE,
+               reason="the elevator, on a second look")
+        fold_staging(self.conn, tenant_id=T)
+        claims = _ratified_claims(self.conn, tenant_id=T, card_id=card)
+        self.assertEqual(claims["issue_class"], "access.vertical_transport")
+        route_card(self.conn, tenant_id=T, card_id=card,
+                   issue_class=claims["issue_class"],
+                   entities=list(claims["entities"]),
+                   urgency=claims["urgency"],
+                   calendar_window="business_hours", now=NOW)
+        self._walk_to_work_done(card, expect_no_claims=False)
+        _attest(conn=self.conn, tenant_id=T, card_id=card, actor_ref=HANDLE,
+                reason_code=A_CODE, evidence=EVIDENCE,
+                override_reason=WEAKENING)
+        seal = self._class_selected(card)
+        self.assertEqual((seal["leaf"], seal["leaf_source"]),
+                         ("access.vertical_transport", "ratified"),
+                         "the card was attested on the leaf its verdict "
+                         "error disowned")
 
 
 if __name__ == "__main__":
