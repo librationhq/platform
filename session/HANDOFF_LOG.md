@@ -1494,3 +1494,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 08:51 IST — landing: the stale sentences' siblings say what the bytes do (door 4587 A6, A10) and the RLS probe reads on past a refused seed (door 4584 A5, A6); maker 4593; door 4608 SAFE on both commits; no ledger move; ruling 89's one line — cut from main 8e8edac1
 
 ## 2026-09-26 09:05 IST — landing: ruling 115 witnessed — a machine's done names system_job and its proof says no human asserted it (row L-S4.machine-done RED → AMBER); maker 4598; door 4610 SAFE; ruling 89's one line — cut from main 13880ed5
+
+## 2026-09-26 09:23 IST — landing: J-1.outsider under ruling 117 — a reopened not-campus card with no dispatched audience re-enters triage and its reporter's read says so (RED → AMBER); maker 4596; door 4611 SAFE; J-1 and J-1.interrupted restated; ruling 89's one line — cut from main e11a0f5a
