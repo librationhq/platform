@@ -1072,7 +1072,8 @@ class Dispatch(unittest.TestCase):
         cause, a body naming the closer, a note that is not one visible
         plain line; 404 FLAT for an absent and a rival campus's id alike,
         the rival's row untouched; 409 with the store's own sentence for
-        a work order no longer closable."""
+        a work order no longer closable. And (ruling 115, 2026-09-25) the
+        machine's "no human asserted it" never rides this human's seal."""
         with self.conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, resolve, "
@@ -1150,6 +1151,11 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(len(sealed), 1)
         self.assertEqual((sealed[0][0], sealed[0][1]), ("human", HANDLE),
                          "the close folded as system_job")
+        # ruling 115's F3: the machine's "no human asserted it" never rides
+        # a human's close (`test_workorder`'s machine-done witness has F1-F4).
+        self.assertNotIn("human_asserted", sealed[0][2],
+                         "the proof says no human asserted a close the "
+                         "session's named human made")
         with self.conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM spine.event_staging "
                         "WHERE tenant_id = %s AND card_id = %s "

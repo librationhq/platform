@@ -728,8 +728,16 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
     choosing.** Without `actor_ref` the seal is the store's own
     `system_job` (`workorder.close`), as it always was; the console
     close (`console_api.py`, `POST /work-orders/{id}/close`) passes the
-    SESSION's human. Whether a machine may assert `done` at all is not
-    in the ruling's text — his question, not this function's."""
+    SESSION's human. ~~Whether a machine may assert `done` at all is not
+    in the ruling's text — his question, not this function's.~~
+
+    **HE RULED IT — ruling 115 (2026-09-25, `exchange/RULINGS_2026-09-25.md`):
+    *"A `system_job` may assert `work_done` with itself named as the actor;
+    the proof records that no human asserted it."*** The first clause is the
+    actor above, unchanged. The second is one payload key on the machine's
+    seal alone, `human_asserted: false`: inside the canonical bytes, so the
+    export a stranger verifies carries it under the proof, not beside it. A
+    human's close carries no such key; its actor names the human."""
     if cause not in CLOSE_CAUSES:
         # The word itself is not echoed (this module's law for a word it
         # cannot read, `record_poll`); the set it must come from is.
@@ -749,8 +757,12 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
     if row is None:
         raise ValueError(f"no work order {wo_id}")
     card_id = str(row[0])
-    actor = (_actor("workorder.close") if actor_ref is None
-             else {"_actor": {"type": "human", "ref": actor_ref}})
+    # ponytail: only OUR machine close says "no human"; THEIR close
+    # (`record_poll`) relays a foreign record a person may have closed, so
+    # it states nothing. Upgrade when a tracker's PollResult says who closed.
+    who = ({**_actor("workorder.close"), "human_asserted": False}
+           if actor_ref is None
+           else {"_actor": {"type": "human", "ref": actor_ref}})
     with conn.transaction():
         # arc 1's lock law, as `record_poll` keeps it: the card lock,
         # ONCE, FOR UPDATE, first — before the projection's row moves.
@@ -768,7 +780,7 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
               expect=("linked", "status_synced"), to="closed",
               literal="workorder.closed",
               payload={"wo_id": wo_id, "cause": cause, "reason": reason,
-                       **actor})
+                       **who})
         if cause == "done":
             _walk_to_work_done(conn, tenant_id, card_id, tracks)
 

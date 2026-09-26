@@ -13,7 +13,11 @@
 import concurrent.futures
 import contextlib
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import threading
 import pathlib
 import sys
@@ -26,8 +30,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.assign.store import acknowledge, assign_card  # noqa: E402
+from packages.spine.proof.export import export_card, write_export  # noqa: E402
 from packages.spine.route.apply import override, route_card  # noqa: E402
+from packages.spine.store.anchor import (  # noqa: E402
+    checkpoint_card, local_tsa_signer)
+from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
+from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.workorder.contract import (  # noqa: E402
     CONFLICT_MATRIX, Created, CreateRequest, DIVERGENT_STATUS,
     FOREIGN_STATUS, POLLABLE_STATES, POLL_OUTCOMES, PollResult,
@@ -40,6 +49,12 @@ from packages.spine.workorder.stub import StubbedVendor  # noqa: E402
 
 T1 = db_util.TENANT
 NOW = datetime(2026, 8, 4, 4, 0, tzinfo=timezone.utc)
+#: The published verifier a stranger runs, in its own process.
+VERIFIER = str(pathlib.Path(__file__).resolve().parents[3] / "verifier"
+               / "verify_libration_export.py")
+#: Ruling 115's campus — b5 was unclaimed across packages/ and db/ when this
+#: was written (the 00000000-0000-4000-8000-0000000000?? family).
+MACHINE_DONE_TENANT = "00000000-0000-4000-8000-0000000000b5"
 
 
 class _RollbackProbe(Exception):
@@ -2190,6 +2205,114 @@ class WorkOrderTest(unittest.TestCase):
                          "a refused cause moved the projection")
         self.assertEqual(self._literals(card), before,
                          "a refused cause sealed something")
+
+    def test_a_MACHINE_DONE_seals_system_job_and_the_VERIFIED_PROOF_says_NO_HUMAN_asserted_it(
+            self):
+        """**RULING 115 (2026-09-25), "MACHINE-`done` STAYS":** *"A
+        `system_job` may assert `work_done` with itself named as the actor;
+        the proof records that no human asserted it."* Its two clauses,
+        witnessed as one unit, on a campus of its own: the export carries
+        the tenant's WHOLE chain, so one card's proof needs a campus that
+        holds only that card.
+
+        The ways it can fail, written before the code:
+          F1. the machine's `done` seals a human, or no actor at all (the
+              fold would then name `unattributed`): clause one, read back
+              from the SEALED row by SQL, not from staging;
+          F2. the proof is silent: the bundle's close carries an actor type
+              a reader must interpret, and no statement that no human
+              asserted the completion. Clause two, read from the bundle a
+              stranger verifies GREEN with the published CLI in its own
+              process, the CA and the head pinned;
+          F3. the statement rides a HUMAN's close too, so the proof says
+              "no human" over a named human's `done`. Witnessed on the
+              console's own close (`test_console_dispatch`'s CLOSE route
+              test), whose seal still names the session's human;
+          F4. the machine's `done` moves nothing, so "asserts `work_done`"
+              is a word with no act behind it: the card's tuple.
+
+        **THE ENTRY IS THE STORE, and that is the ceiling.** No production
+        caller closes without an `actor_ref` today (the console always
+        passes its session's human), so this drives
+        `close_work_order` itself; the day an organ asserts a machine
+        `done`, the witness moves to that organ's entry."""
+        tenant, seat = MACHINE_DONE_TENANT, "seat-locksmith-day"
+        conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(conn.close)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
+                "synthetic) VALUES (%s, 'machine-done', 'Machine Done "
+                "College', true)", (tenant,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, %s, "
+                "crypt('meridian-sandbox', gen_salt('bf')))",
+                (tenant, seat, seat))
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, protect) "
+                "VALUES (%s, 'active', 'owner_assigned', 'impact_assessing') "
+                "RETURNING card_id", (tenant,))
+            card = str(cur.fetchone()[0])
+        wo, out = draft_work_order(conn, tenant_id=tenant, card_id=card,
+                                   port=OwnStore(conn, tenant))
+        self.assertIsInstance(out, Created)
+        assign_card(conn, tenant_id=tenant, card_id=card, assignee_ref=seat,
+                    assigned_by="dispatch.rivera",
+                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+        acknowledge(conn, tenant_id=tenant, card_id=card,
+                    now=NOW + timedelta(minutes=4))
+        # ── the machine's done: the store's own close, no actor_ref ──
+        close_work_order(conn, tenant_id=tenant, wo_id=wo, cause="done")
+        fold_staging(conn, tenant_id=tenant)
+        with conn.cursor() as cur:
+            cur.execute("SELECT base, resolve FROM spine.cards WHERE "
+                        "tenant_id = %s AND card_id = %s", (tenant, card))
+            self.assertEqual(cur.fetchone(), ("active", "work_done"),
+                             "F4: the machine's done did not walk the card "
+                             "to work_done")
+            # ── clause one: the SEALED row names the machine, no human ──
+            cur.execute(
+                "SELECT actor_type, actor_ref, payload->>'cause' "
+                "FROM spine.events WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'workorder.closed'", (tenant, card))
+            self.assertEqual(
+                cur.fetchall(), [("system_job", "workorder.close", "done")],
+                "F1: the machine's done is not sealed with the machine "
+                "named as its actor (ruling 115, clause one)")
+            cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                        "WHERE tenant_id = %s", (tenant,))
+            head_seq, head_hash = cur.fetchone()
+        # ── clause two: the proof a stranger verifies says no human ──
+        d = tempfile.mkdtemp(prefix="libration-machine-done-")
+        self.addCleanup(shutil.rmtree, d, True)
+        _generate_local_tsa(d)
+        checkpoint_card(conn, tenant_id=tenant, card_id=card,
+                        sign=local_tsa_signer(d))
+        path = os.path.join(d, "proof.json")
+        write_export(path, export_card(conn, tenant_id=tenant, card_id=card))
+        stranger = subprocess.run(
+            [sys.executable, VERIFIER, path, "--ca",
+             os.path.join(d, "ca.crt"),
+             "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+            capture_output=True, text=True, timeout=600)
+        self.assertEqual(stranger.returncode, 0,
+                         stranger.stdout + stranger.stderr)
+        self.assertTrue(stranger.stdout.startswith("GREEN:"), stranger.stdout)
+        self.assertIn("head pinned and reached", stranger.stdout)
+        with open(path, encoding="utf-8") as f:
+            closes = [(e["actor_type"], e["actor_ref"],
+                       e["payload"].get("cause"),
+                       e["payload"].get("human_asserted", "absent"))
+                      for e in json.load(f)["events"]
+                      if e["card_id"] == card
+                      and e["literal"] == "workorder.closed"]
+        self.assertEqual(
+            closes, [("system_job", "workorder.close", "done", False)],
+            "F2: the verified proof does not record that no human asserted "
+            "the completion (ruling 115, clause two)")
 
     def test_an_ABANDONED_release_BEFORE_the_ack_walks_NOTHING(self):
         """The third twin: a release that never crossed (0042,
