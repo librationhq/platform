@@ -7,7 +7,7 @@ MAIN="/Users/deepankerseth/Work/Libration AI Platform"; git -C "$MAIN" fetch -q 
 python3 - "$S/register-entry-route-guard.md" "$S/register-entry-route-guard-filled.md" "$N" "$COST" <<'PYF'
 import sys, pathlib
 src, dst, n, cost = sys.argv[1:5]; t = pathlib.Path(src).read_text(encoding="utf-8")
-rep = {"ENTRY_NUMBER_AT_CUT": n, "COST_AT_CUT": cost.replace("- **Cost (the 2026-09-25 and 2026-09-26 registers, harness figures; a cumulative row supersedes an agent's earlier rows):** ", ""),
+rep = {"ENTRY_NUMBER_AT_CUT": n, "COST_AT_CUT": cost.replace("- **Cost (the 2026-09-25 and 2026-09-26 registers, harness figures; a cumulative row supersedes an agent's earlier rows):** ", "").rstrip(".").rstrip(),
        "ORDINARY_DOOR_ID_AT_CUT": "4619", "ORDINARY_REPORT_PATH_AT_CUT": "`evidence/doors/route-guard-duplicates-2026-09-26/DOOR-4619.md`",
        "BYPASS_DOOR_ID_AT_CUT": "4620", "BYPASS_REPORT_PATH_AT_CUT": "`evidence/doors/route-guard-duplicates-2026-09-26/BYPASS-4620.md`",
        "DIGEST_AT_CUT": "the next digest after the landing (the 2026-09-26 docket carries the unit's dispatch, its doors and its cut)"}
