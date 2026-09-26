@@ -5,7 +5,9 @@ member's side: someone says something is wrong, by web or by text, and is
 told it was received; a frightened person is sent to 911 first and the card
 is HELD until a named human confirms the handoff; a report the machine cannot
 place waits for a person instead of a guess; a member who lost her page can
-only report again, and loses nothing when she does. ONE fictional evening on
+only report again, and loses nothing when she does; a report the campus turned
+away by mistake comes back to triage, and its reporter's read says so. ONE
+fictional evening on
 the living loop's campus (Loop Hall), ONE method, and the whole of it ends in
 the route's export verified by the published verifier IN ITS OWN PROCESS
 with the CA and the head pinned — and refused there once her report is
@@ -29,7 +31,8 @@ a read (a row, the route table) or a refusal probe that writes nothing.
 | — | **BEAT 1** understands, routes, drafts | the WORKER |
 | — | every session-less route the route census classifies, pinned; its GETs asked with her ids | ANYONE |
 | ⑤ ambiguity | report · **BEAT 2** · `POST …/ratify` · **BEAT 3** | member · worker · NAMED HUMAN · worker |
-| ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
+| ⑥ distress, English | report · `POST /api/reports/{id}/deflection-rendered` · **BEAT 4** · `…/handoff-confirmed` · `…/ratify` · `…/not-campus` | member · surface · worker · NAMED HUMAN |
+| ⑥b the outsider re-enters | `…/reopen` · **BEAT** with the pinned authority · `GET /api/reports/{id}` · `…/ratify` · **BEAT** | NAMED HUMAN · worker · the MEMBER · NAMED HUMAN · worker |
 | ⑦ appeals | reads, and one refused TRUNCATE | — |
 | ⑧ the stranger | **BEAT 5** · `GET …/export` · `verifier/verify_libration_export.py` | worker · named human · ANOTHER PROCESS |
 
@@ -39,9 +42,10 @@ fixed sentence that echoes nothing; ② a receipt by SMS carrying the standing
 911 line — and the same text to a stranger's number, so the reply is no
 directory; a malformed message refused flat; ③ the tripwire in Spanish leads
 the reply with 911 and puts the card first on the desk's queue; ④ a second
-report is a second card and the first is untouched — and the route census
-finds no route under the member surface, `/api/reports`, that reads a report
-back. THE CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
+report is a second card and the first is untouched — and the member surface,
+`/api/reports`, has one read, ⑥b's, which answers her report exactly as it
+answers an id that names no report, so nothing reads her report back. THE
+CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
 `test_console_route_guard._resolved()` classifies the app's routes by method
 and path over every method but HEAD and OPTIONS, which its `verbs()` drops —
 so an OPTIONS- or HEAD-only route is not seen here, a blindness of the shared
@@ -67,14 +71,16 @@ route, never a changed answer; ⑤ an ambiguous card is not routed on a guess �
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
 after the render, only by a session — and no terminal while the hold is live;
+⑥b her read tells her nothing — the same flat 404 as an id that names no
+report — until her card is back in triage, and then says so in words; the
+ratification the wrong verdict followed is disowned, so the beat that returns
+the card routes nothing, and only a fresh one carries it on, after which the
+read again has nothing to say that it can stand behind;
 ⑦ nothing produced an appeal, and the table refuses its own removal; ⑧ GREEN
 with the head pinned — and RED on a re-attributed report.
 
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
-  * **J-1.outsider** (ruling 117): nothing performs the statespec's
-    `reopen_verdict_error` or tells a reporter anything; ⑥'s card, closed
-    not-campus, has no reporter-facing path back.
   * **J-1.appeals**: no producer — no route, no organ, no member door. ⑦
     witnesses only the empty container that cannot be removed.
   * **J-1.distress, the missing half**: the SMS deflection seal, the retry
@@ -103,7 +109,11 @@ stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
 is a seal of a stub. The campus window is a stub too (`WINDOW`, standing
 for `window.py::assemble_window`, 0119's row). Nothing is approved or sent:
 the member's journey ends at drafts no human has signed, and the fake wire
-carries nothing. The
+carries nothing. ⑥b's words are the hand's, drafted under ruling 100 in the
+register of the seated reporter's return
+(`exchange/SEATED_SENTENCES_2026-09-24.md` §3) and his to strike or amend; no
+screen links to that read and no text or email carries it, so a reporter
+learns of it only by asking with the report id her receipt gave her. The
 anchoring authority is the local test-TSA; doors 4506 and 4510 could not
 verify the verifier's OpenSSL path on CI's OpenSSL 3.0.x, and this file
 drives that same path. The export is the WHOLE tenant chain
@@ -119,6 +129,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from datetime import timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -151,11 +162,12 @@ WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: (`_resolved()`'s rows — every method but HEAD and OPTIONS — that
 #: `_is_gated` calls ungated), measured at `9cda4210`. The GETs: the
 #: console's declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC
-#: and DOCKETED_OPEN), the intake posture, the notice page, the liveness
-#: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
-#: the render seal, the seat's sign-in and sign-out, and the two provider
-#: webhooks.
+#: and DOCKETED_OPEN), the member's one read (⑥b's, J-1.outsider), the intake
+#: posture, the notice page, the liveness probe and FastAPI's own schema
+#: pages. The POSTs: the member's two doors and the render seal, the seat's
+#: sign-in and sign-out, and the two provider webhooks.
 SESSIONLESS = {
+    "GET /api/reports/{report_id}",
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
     "POST /api/console/session/login", "POST /api/console/session/logout",
@@ -295,10 +307,13 @@ class JourneyOne(unittest.TestCase):
                         "LIMIT 1", (T1, number))
             return r.json(), cur.fetchone()[0]
 
-    def _beat(self, answers=None):
+    def _beat(self, answers=None, ca=None):
         """ONE beat of the real worker: the stub model (when the story
         has a card to understand), the fake wire, the local authority and
-        the campus window — the seams `worker.beat` takes as arguments."""
+        the campus window — the seams `worker.beat` takes as arguments —
+        and, given `ca`, the pinned authority the terminal organ verifies
+        against (⑥b's beat; every other beat leaves that organ
+        unconfigured)."""
         mind = answers and worker.Understanding(
             call=lambda step, prompt, on_progress: answers(step),
             prompts_for=living._scripted_prompt,
@@ -308,7 +323,8 @@ class JourneyOne(unittest.TestCase):
                 lambda: psycopg.connect(db_util.DSN, autocommit=True)))
         out = worker.beat(self.conn, tenant_id=T1,
                           adapter=living.FakeWire(), understanding=mind,
-                          sign=self.sign, window_at=WINDOW, now=NOW)
+                          sign=self.sign, window_at=WINDOW, now=NOW,
+                          trusted_ca_pem=ca)
         self.assertEqual(out["errors"], {}, out)
         return out
 
@@ -336,7 +352,7 @@ class JourneyOne(unittest.TestCase):
     # split per leg-group, each on its own tenant with its own final export,
     # if a red ever needs the later legs measured in the same run.
     def test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG(self):
-        self.sign, _, ca_path = self._authority()
+        self.sign, ca, ca_path = self._authority()
 
         # ── ① THE WEB RECEIPT. The route is the channel and the tier is
         # what the server witnessed: a body claiming a tier is refused, in
@@ -404,19 +420,28 @@ class JourneyOne(unittest.TestCase):
         self.assertEqual(self._card(nadia_card), ("received", "engaged"))
 
         # ── ④ THE INTERRUPTED MEMBER. She lost the page before reading her
-        # receipt. There is no member session, and the route census finds no
-        # status route on the member surface, so she can only report again,
-        # and that second report is a second card with the first untouched.
-        # (What the console's open reads give anyone holding her ids is
-        # pinned after BEAT 1, once there is something to read; the census's
-        # reach is the docstring's.)
+        # receipt. There is no member session, and the member surface's one
+        # read (⑥b's) tells only a report that went back to triage: asked
+        # about hers, it answers exactly as it answers an id that names no
+        # report. So she can only report again, and that second report is a
+        # second card with the first untouched. (What the console's open
+        # reads give anyone holding her ids is pinned after BEAT 1, once
+        # there is something to read; the census's reach is the
+        # docstring's.)
         served = sorted(verb_path for verb_path, _, _ in _resolved()[0])
         self.assertEqual([v for v in served if " /api/reports" in v],
-                         ["POST /api/reports", "POST /api/reports/"
+                         ["GET /api/reports/{report_id}",
+                          "POST /api/reports", "POST /api/reports/"
                           "{report_id}/deflection-rendered"],
                          "the census finds a new route on the member "
                          "surface: a read-back door for a report, with no "
                          "member session behind it")
+        nowhere = self.client.get(f"/api/reports/{uuid.uuid4()}")
+        self.assertEqual(nowhere.status_code, 404, nowhere.text)
+        self.assertEqual(
+            self.client.get(f"/api/reports/{receipt['report_id']}").json(),
+            nowhere.json(), "the member surface's read told her report "
+                            "apart from one that does not exist")
         again = self._report(OKAFOR, "Reporting again: the Loop Hall lounge "
                                      "is still dark and I lost my receipt.")
         self.assertNotEqual(again["card_id"], first)
@@ -562,6 +587,17 @@ class JourneyOne(unittest.TestCase):
                                      "building across the street from Loop "
                                      "Hall.")
         fire = smoke["card_id"]
+        mine = f"/api/reports/{smoke['report_id']}"
+
+        def untold(when):
+            # ⑥b's read of her report, answering as it answers an id that
+            # names no report: it has nothing yet that it may tell her
+            r = self.client.get(mine)
+            self.assertEqual((r.status_code, r.json()),
+                             (404, nowhere.json()),
+                             f"her read {when} is not the answer an id that "
+                             "names no report gets")
+
         self.assertTrue(smoke["emergency_redirect"])
         self.assertEqual(self._card(fire), ("received", "engaged"))
         handoff = f"/api/console/cards/{fire}/handoff-confirmed"
@@ -601,10 +637,76 @@ class JourneyOne(unittest.TestCase):
         released = self.client.post(handoff, json=why)
         self.assertEqual(released.status_code, 200, released.text)
         self.assertEqual(released.json()["by"], SEAT)
+        # …the desk first takes the smoke for the hall's own and ratifies it
+        # so; before any beat routes it, a second look calls it the city's.
+        # This is the ratification ⑥b's verdict error disowns.
+        taken = self.client.post(f"/api/console/cards/{fire}/ratify", json={
+            "issue_class": "condition.environmental", "entity_ref": HALL,
+            "urgency": "urgent", "safety_adjacent": True,
+            "reason": "smoke beside the hall; taken as the hall's own"})
+        self.assertEqual(taken.status_code, 200, taken.text)
+        self.assertEqual(self._card(fire), ("triaged", "handoff_confirmed"))
+        untold("while her card is in triage the first time")
         closed = self.client.post(dispose, json=verdict)
         self.assertEqual(closed.status_code, 200, closed.text)
         self.assertEqual(self._card(fire),
                          ("closed_not_campus", "handoff_confirmed"))
+
+        # ── ⑥b THE OUTSIDER RE-ENTERS TRIAGE (J-1.outsider, ruling 117).
+        # The verdict was the error: the smoke was the hall's own. A named
+        # human reopens the closed card; no notice was ever dispatched on
+        # it, so the next beat with the pinned authority returns it to
+        # `triaged` by the statespec's own `reopen_verdict_error` and
+        # disowns the ratification the wrong verdict followed — that beat
+        # routes nothing, and only a fresh ratification carries the card on.
+        # Her read says nothing until the card is back in triage (the same
+        # answer as an id that names no report), then says so in words, and
+        # says nothing again once the card has left triage for an owner.
+        untold("of her closed report")
+        again_ours = self.client.post(
+            f"/api/console/cards/{fire}/reopen",
+            json={"reason": "the smoke was the hall's own boiler vent; "
+                            "the not-campus verdict was wrong"})
+        self.assertEqual(again_ours.status_code, 200, again_ours.text)
+        self.assertEqual(self._card(fire),
+                         ("reopened_for_correction", "handoff_confirmed"))
+        untold("before her card is back in triage")
+        b6 = self._beat(ca=ca)
+        self.assertEqual(b6["terminal"],
+                         {"resolved": 0, "returned": 1, "held": []})
+        self.assertEqual(self._card(fire), ("triaged", "handoff_confirmed"),
+                         "a reopened not-campus card with no dispatched "
+                         "audience did not re-enter triage")
+        self.assertEqual(b6["ratified"], {"routed": 0, "drafted": 0,
+                                          "unclaimed": 1, "failures": []},
+                         "the beat routed the card on — or held the window "
+                         "with — the ratification its verdict error "
+                         "disowned")
+        told = self.client.get(mine)
+        self.assertEqual((told.status_code, told.json()),
+                         (200, {"state": "reentered_triage",
+                                "words": self.api.REENTERED_TRIAGE}))
+        for kept in (OKAFOR, SEAT, "boiler", "smoke", fire):
+            self.assertNotIn(kept, told.text, "her read says more than that "
+                                              "her report is back")
+        fresh = self.client.post(f"/api/console/cards/{fire}/ratify", json={
+            "issue_class": "utility.electric_power", "entity_ref": HALL,
+            "urgency": "urgent", "safety_adjacent": True,
+            "reason": "the smoke was the hall's electrical room venting"})
+        self.assertEqual(fresh.status_code, 200, fresh.text)
+        b7 = self._beat()
+        self.assertEqual(b7["ratified"], {"routed": 1, "drafted": 1,
+                                          "unclaimed": 0, "failures": []})
+        self.assertEqual(self._card(fire), ("active", "handoff_confirmed"))
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT payload->>'issue_class' FROM "
+                        "spine.event_staging WHERE tenant_id = %s AND "
+                        "card_id = %s AND literal = 'route.resolved'",
+                        (T1, fire))
+            self.assertEqual(cur.fetchall(), [("utility.electric_power",)],
+                             "the card was routed on the claim its verdict "
+                             "error disowned")
+        untold("once her card has an owner")
 
         # ── ⑦ APPEALS. A verdict went against her report, and nothing
         # produced an appeal: no route in the census offers one and the
@@ -641,8 +743,10 @@ class JourneyOne(unittest.TestCase):
                         "route.resolved", "notice.drafted"]),
                 (fire, ["report.received", "redirect.deflection_sealed",
                         "redirect.contact_attempted",
-                        "redirect.handoff_confirmed",
-                        "report.dispositioned"])):
+                        "redirect.handoff_confirmed", "claim.ratified",
+                        "report.dispositioned", "card.reopened",
+                        "card.reterminalized", "claim.reratified",
+                        "route.resolved"])):
             rest = [lit for lit, _, _ in by_card[card]]
             for literal in story:
                 self.assertIn(literal, rest, f"{card} is missing {literal!r} "
@@ -651,6 +755,10 @@ class JourneyOne(unittest.TestCase):
         self.assertIn(("claim.ratified", "human", SEAT), by_card[wren])
         self.assertIn(("redirect.handoff_confirmed", "human", SEAT),
                       by_card[fire])
+        for act in (("card.reopened", "human", SEAT),
+                    ("card.reterminalized", "system_job", "worker.terminal"),
+                    ("claim.reratified", "human", SEAT)):
+            self.assertIn(act, by_card[fire])
 
         # …and the same stranger refuses her report re-attributed after the
         # fact: one changed field, the same pins, another process.
