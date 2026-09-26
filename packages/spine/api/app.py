@@ -35,8 +35,9 @@ from packages.spine.console.queue import (
 from packages.spine.intake.damper import submit_report
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.notify.dispatch import EpochStale
-from packages.spine.notify.send import (record_dlr,
-                                        record_endpoint_suppression)
+from packages.spine.notify.send import (read_email_stop_token, record_dlr,
+                                        record_endpoint_suppression,
+                                        stop_email_by_link)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
@@ -1215,6 +1216,96 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         "record.</p>"
         "<p>If this is an emergency, call 911.</p>"
         "</body>")
+
+
+#: THE EMAIL OPT-OUT's ONE REFUSAL (ruling 116) — the same sentence for a
+#: forged link, a used one, another campus's, a text message's row, and an
+#: address already stopped. A refusal that varied would tell whoever holds a
+#: link which of those it is; the notice page's flat 404 is the precedent.
+EMAIL_STOP_REFUSED = ("This link stops nothing: it is not one this campus "
+                      "sent, it was already used, or email to this address "
+                      "is already stopped.")
+
+
+def _email_stop(token: str, *, record: bool) -> None:
+    """Refuse flat, or (with `record`) stop email for the link's address —
+    `notify/send.py::stop_email_by_link` holds the law. The signature is
+    checked before any connection opens."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    delivery_id = read_email_stop_token(token, tenant_id)
+    if delivery_id is None:
+        raise HTTPException(404, EMAIL_STOP_REFUSED)
+    with _conn() as conn:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                        (tenant_id,))
+            assert_session_tenant(cur, tenant_id)
+            if not stop_email_by_link(cur, tenant_id=tenant_id,
+                                      delivery_id=delivery_id,
+                                      record=record):
+                raise HTTPException(404, EMAIL_STOP_REFUSED)
+
+
+def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
+    """The opt-out's page, the notice page's shape: server-rendered, no
+    script, no address and no person on it (a forwarded email forwards the
+    link), and the capability kept out of any Referer."""
+    return HTMLResponse(
+        "<!doctype html><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        f"<title>{title}</title>"
+        "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
+        f"<h1>{title}</h1>"
+        + "".join(f"<p>{line}</p>" for line in lines)
+        + ("<form method=post><button type=submit>Stop routine email"
+           "</button></form>" if button else "")
+        + "<p>If this is an emergency, call 911.</p></body>",
+        headers={"Referrer-Policy": "no-referrer",
+                 "X-Content-Type-Options": "nosniff",
+                 "Cache-Control": "no-store"})
+
+
+@app.get("/stop-email/{token}", response_class=HTMLResponse)
+def email_stop_confirm(token: str) -> HTMLResponse:
+    """RULING 116's LINK, OPENED — AND OPENING IT STOPS NOTHING. The token
+    is the authority (no session: the member has none); a forged or used
+    one is refused flat (`EMAIL_STOP_REFUSED`).
+
+    **WHY A GET WRITES NOTHING.** Mail scanners — Gmail's proxy, Outlook
+    SafeLinks, a campus gateway — fetch every link in a message with no human
+    near it (`_record_fetch` names them). A GET that stopped email would let
+    a scanner stop it for the member on arrival and spend the link before
+    they ever saw it. So this page says what the button does, and the POST
+    beside it does it; the POST takes no body, so a mail client's RFC 8058
+    one-click POST lands the same act the day the ESP adapter sends a
+    `List-Unsubscribe` header (wire gate 2c; not built)."""
+    _email_stop(token, record=False)
+    return _email_stop_html(
+        "Stop routine email",
+        "This stops routine campus notices by email to the address this "
+        "link was sent to. Emergency alerts may still be sent to it. Text "
+        "messages are not affected.",
+        "Opening this page changed nothing. Only the button below stops the "
+        "email.",
+        button=True)
+
+
+@app.post("/stop-email/{token}", response_class=HTMLResponse)
+def email_stop_record(token: str) -> HTMLResponse:
+    """RULING 116's ACT: email to the link's address stops, and nothing
+    else does — `notify/send.py::stop_email_by_link` writes the one email
+    suppression, the SMS STOP's store and idiom (Q-37). Routine and elevated
+    email is withheld from the next mint and drive; the Q-38 band still
+    reaches the address. A used or forged link is refused flat."""
+    _email_stop(token, record=True)
+    return _email_stop_html(
+        "Routine email stopped",
+        "Routine email to this address is stopped. Emergency alerts may "
+        "still be sent to it.",
+        "Text messages are not affected: to stop routine texts, reply STOP "
+        "to a campus text.",
+        "Nothing here can turn routine email back on yet.",
+        button=False)
 
 
 @app.get("/api/intake/safety-posture", response_model=SafetyPostureOut)

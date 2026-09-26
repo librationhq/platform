@@ -61,9 +61,10 @@ serves her words, and no GET names a reporter's contact; the ledger (gated
 with no session. The session-less POSTs are the member's two doors and the
 render seal, whose answers ①–⑥ pin (the SMS reply and the render answers
 whole, the web receipt by its disposition, redirect flag and ids), and the
-seat's sign-in and sign-out and the mail provider's callback, which are not
-probed for what they return: for those three the pin sees a new or removed
-route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
+seat's sign-in and sign-out, the mail provider's callback and the email
+opt-out's act (ruling 116; its GET, asked with her ids above, is refused
+flat), which are not probed for what they return: for those four the pin
+sees a new or removed route, never a changed answer; ⑤ an ambiguous card is not routed on a guess —
 and only a witnessed seat may ratify it, after which the worker carries it on;
 ⑥ the deflection seal only for a card that has one, once — the handoff only
 after the render, only by a session — and no terminal while the hold is live;
@@ -149,12 +150,13 @@ VISITOR = "+15550159"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: Every session-less route the route census classifies, by method and path
 #: (`_resolved()`'s rows — every method but HEAD and OPTIONS — that
-#: `_is_gated` calls ungated), measured at `9cda4210`. The GETs: the
-#: console's declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC
-#: and DOCKETED_OPEN), the intake posture, the notice page, the liveness
-#: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
-#: the render seal, the seat's sign-in and sign-out, and the two provider
-#: webhooks.
+#: `_is_gated` calls ungated), measured at `9cda4210` and grown by the email
+#: opt-out's two (ruling 116; G-J1-b2). The GETs: the console's declared-open
+#: reads (`test_console_route_guard`'s RATIFIED_PUBLIC and DOCKETED_OPEN), the
+#: intake posture, the notice page, the email opt-out's confirmation, the
+#: liveness probe and FastAPI's own schema pages. The POSTs: the member's two
+#: doors and the render seal, the seat's sign-in and sign-out, the two
+#: provider webhooks, and the email opt-out's act.
 SESSIONLESS = {
     "POST /api/reports", "POST /api/reports/{report_id}/deflection-rendered",
     "POST /webhooks/sms/inbound", "POST /webhooks/email/events",
@@ -165,7 +167,8 @@ SESSIONLESS = {
     "GET /api/console/session/oidc/start",
     "GET /api/console/session/oidc/callback", "GET /api/intake/safety-posture",
     "GET /n/{token}", "GET /healthz", "GET /openapi.json", "GET /docs",
-    "GET /docs/oauth2-redirect", "GET /redoc"}
+    "GET /docs/oauth2-redirect", "GET /redoc",
+    "GET /stop-email/{token}", "POST /stop-email/{token}"}
 #: What the three open reads that know her card give back, field by field.
 QUEUE_ROW = ["assist_state", "base", "card_created_at", "card_id",
              "content_shredded", "content_text", "content_withheld",

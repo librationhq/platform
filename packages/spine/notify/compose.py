@@ -122,10 +122,17 @@ OFF_SPAN = frozenset(
 #: PERSON-FREE; each recipient's capability link is appended AT SEND TIME,
 #: OUTSIDE the signed bytes. The artifact carries the base-URL FORM and the
 #: rule — never a person's token, because the artifact is one-per-notice
-#: and a token is one-per-person (the fork's own forcing fact).
+#: and a token is one-per-person (the fork's own forcing fact). Since
+#: ruling 116 an EMAIL also carries, after that link, its own opt-out line
+#: (`send.py::EMAIL_STOP_LINES`), and the rule says so: what the wire
+#: appends is what the human signed a rule for (D-086 (2)). An approval
+#: sealed before this line holds the shorter rule; its emails carry the
+#: opt-out line all the same.
 LINK_RULE = ("{base}/n/{page_token} — the per-recipient capability link, "
              "appended at send time outside the signed body (F-A45-7 fork "
-             "(a)); this artifact never carries a person's token")
+             "(a)); this artifact never carries a person's token. An email "
+             "then carries ruling 116's opt-out line and its own link, "
+             "{base}/stop-email/{token}")
 
 
 def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
