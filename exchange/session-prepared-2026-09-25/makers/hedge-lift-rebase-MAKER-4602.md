@@ -290,3 +290,58 @@ Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 - **Wall time.** From 05:44 IST (the first `date`) to 05:52 IST at this report's writing, plus the writing.
 - **Docker.** None.
 - **Deliberately not done.** No other test module, no oracle, no gate, no landing and no pull request.
+
+## Appended 2026-09-26 05:56 IST (00:26 UTC): the second commit, on the coordinator's message
+
+**What this commit is.** It is `97bd762288ce63c2c7adaae087b0b242c8a3330f` on `claude/hedge-lift-4602`, and its parent is `62749fcc`. It changes the ledger's text only: `git diff --numstat 62749fcc HEAD` prints `4 4 exchange/CAPABILITY_LEDGER.md` and names no other path. No row changed state and no instrument line changed.
+
+**The script.** `4602/edit2.py` asserts each replacement's count before it writes. It printed `four text points applied`, and `grep -c "CI's Python"` over the ledger now prints `0`.
+
+**The four text points.** Each was taken from the word diff and read back from the file.
+1. **L-S8.** "AMBER because no door could verify a real TSA (the production signer is G-I-6g)." becomes "AMBER because no door could verify a real TSA." The row now reads "All of this runs under the local test authority only (the production signer is G-I-6g). AMBER because no door could verify a real TSA. The published verifier's OpenSSL path was witnessed at …".
+2. **J-3 and J-4.** "…; the published verifier's OpenSSL path was witnessed at" becomes "…; that path was witnessed at", once in each row. `grep -c "that path was witnessed at OpenSSL 3.0.13-0ubuntu3.15"` prints `2`.
+3. **The reconciling clause.** "those are residues named in every moved row, not a hedge on the witnesses" becomes "the emulation and the readme's version string are named in every moved row, the Python build, pip's resolution and CI's per-module lines in door 4579's report and the header's correction — residues, not a hedge on the witnesses".
+   - I checked that the cited docket line carries the same words: `git show origin/claude/checkpoint-continuation-20260923:exchange/DOCKET-2026-09-26.md | grep -c "the emulation and the readme's version string are named in every moved row"` prints `1`.
+   - What each source names:
+     - Door 4579's report names all three residues under Could not verify, at lines 162, 164 and 165 ("CI's per-module result lines", "Byte-equality of my Python 3.12.14 with CI's tool-cache copy", "Whether the transitive pip resolution matches CI's").
+     - The header's correction names only the Python build, after point 4.
+   - So "in door 4579's report and the header's correction" holds for the two sources taken together, not for each one on its own.
+4. **The header's correction.** "and CI's Python 3.12.14, each alone" becomes "and Python 3.12.14 (the door's own build; its byte-equality with CI's tool-cache copy is in door 4579's could-not-verify), each alone".
+
+**The runs:**
+
+| command | exit | verbatim result line |
+|---|---|---|
+| `SPINE_TEST_WORKER=4602 PYTHONPATH=<wt> python3 -m unittest packages.spine.tests.test_capability_ledger` | 0 | `Ran 3 tests in 0.591s` / `OK` |
+| `PYTHONPATH=<wt> python3 -m packages.spine.tests.test_capability_ledger`, then `diff` against the ledger's lines 104–118 | 0 / 0 | the counts are unchanged, including `state GREEN: 59`, `state AMBER: 55` and `state RED: 68` |
+| `python3 <wt>/tools/archmap.py --check` | 0 | `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` |
+| `git -C <wt> commit -q -F 4602/commit-msg-2.txt` | 0 | HEAD = `97bd762288ce63c2c7adaae087b0b242c8a3330f` |
+| `python3 <wt>/evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD > 4602/14-check-landing-c2.log 2>&1` | **0** | `check_landing: base df55890c781f  head HEAD  2 commit(s)  2 path(s)` … `check_landing: ✓ all five checks clean`. The trailers of both commits were parsed, there were 0 digest claims, and person-data was clean over 50 added lines. |
+| `git -C <wt> push origin claude/hedge-lift-4602:claude/hedge-lift-4602` (its own command, run after the checker's exit was read) | 0 | `   62749fcc..97bd7622  claude/hedge-lift-4602 -> claude/hedge-lift-4602` |
+| `git -C <wt> ls-remote origin refs/heads/claude/hedge-lift-4602` | 0 | `97bd762288ce63c2c7adaae087b0b242c8a3330f	refs/heads/claude/hedge-lift-4602` |
+| `git -C <wt> status --porcelain \| wc -l` | 0 | `0` |
+
+- **Main.** `origin/main` was still `df55890c781f5954432f26716b53dc9af962d1c4` at the push.
+- **Trailers.** They are the same as the first commit's. The subject is "ledger: the hedge lift's second commit on the doors' points - four text points (maker 4602)".
+
+**The files at the new tip** (`git diff --numstat df55890c HEAD`; the sha256 is of the committed blob, first 16 hex):
+
+| file | lines | numstat vs `df55890c` | sha256 |
+|---|---|---|---|
+| `exchange/CAPABILITY_LEDGER.md` | 336 | +20 −18 | `3bc994ba33d65f29` |
+| `packages/spine/tests/test_capability_ledger.py` | 1272 | +30 −16 | `ae3e9fed63a07074` (unchanged) |
+
+**What this commit makes stale.** Items 1–3 under "Not done, or done differently", and the part of item 8 about "CI's Python 3.12.14", are cured by this commit. Items 4–7, 9 and 10 stand.
+
+**The register entry.**
+- Its "Commits:" line should read `62749fcc` and `97bd7622` (maker 4602).
+- Its "Revert:" line should read `git revert 97bd7622 62749fcc`, newest first; on a re-cut, the landed shas.
+- The hand fills both at the landing.
+
+**The branch pushed:** `claude/hedge-lift-4602` at **`97bd762288ce63c2c7adaae087b0b242c8a3330f`**.
+
+**Revert this commit alone:** `git revert 97bd762288ce63c2c7adaae087b0b242c8a3330f`.
+
+**Slips:** none new. Every command used absolute paths and `git -C`, with no `cd`.
+
+**Cost of this commit:** about 10 tool uses and about 20k tokens by the context counter (14,800,848 before and about 14,793,000 after). The wall time was from 05:55 to 05:56 IST.
