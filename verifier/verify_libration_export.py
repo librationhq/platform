@@ -388,14 +388,28 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
 
     # HEAD (D-141) — the chain proves its prefix, not its head; a pinned
     # head closes the clean-tail-drop gap. `events` is seq-sorted.
+    # It compares the LAST event's `seq` and `row_hash` with the pin, and
+    # says which of them missed (door 4549's A4: a rewrite once read as a
+    # deletion); a seq that is not an integer is refused as before, never
+    # ordered. ponytail: past the pin only the last event is compared, so
+    # the words cannot say whether the pinned seq's row here is the pinned
+    # one — look that row up by seq when a stranger needs the difference.
     if expected_head is not None:
-        head = events[-1]
-        if (head["seq"] != expected_head["seq"]
-                or head["row_hash"] != expected_head["row_hash"]):
+        seq, pin = events[-1]["seq"], expected_head["seq"]
+        if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
+            return False, (f"RED [truncation]: the chain head is seq {pin}, "
+                           "the pinned seq, but its row_hash is not the "
+                           f"pinned row_hash — the chain at seq {pin} is not "
+                           "the pinned chain (a rewritten head)")
+        if seq != pin:
+            how = (f"not the pinned head seq {pin} (not an integer)"
+                   if type(seq) is not int else
+                   f"short of the pinned head seq {pin} — the events after "
+                   f"seq {seq} are missing (a dropped tail)" if seq < pin else
+                   f"past the pinned head seq {pin} — the bundle runs beyond "
+                   "the pinned head")
             return False, (f"RED [truncation]: the chain head is seq "
-                           f"{head['seq']}, not the pinned head seq "
-                           f"{expected_head['seq']} — a trailing card may "
-                           "have been deleted after export")
+                           f"{seq!r}, {how}")
         log("  head: reaches the pinned head")
 
     # 3+4 · MERKLE + TIMESTAMP, per card — anchored if ANY checkpoint over

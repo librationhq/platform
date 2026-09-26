@@ -39,7 +39,8 @@ from packages.spine.store.anchor import (  # noqa: E402
     checkpoint_card, checkpoint_digest, local_tsa_signer, make_query)
 from packages.spine.proof.export import (  # noqa: E402
     export_card, read_export, write_export)
-from packages.spine.proof.verify import verify_export  # noqa: E402
+from packages.spine.proof.verify import (  # noqa: E402
+    _canonical, verify_export)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
@@ -400,6 +401,77 @@ class TheStandaloneVerifier(unittest.TestCase):
         r = self._run_head(self._true_head_arg(delta=1))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("RED [truncation]", r.stdout)
+
+    def test_a_MISSED_head_is_SAID_as_what_was_COMPARED_in_both_verifiers(
+            self):
+        """Maker 4548's open concern 1, door 4549's A4: a head at the pinned
+        seq whose row_hash differs was said as "the chain head is seq 44,
+        not the pinned head seq 44 — a trailing card may have been deleted
+        after export": a seq unequal to itself, a rewrite blamed on a
+        deletion. The check compares the bundle's last event's `seq` and
+        `row_hash` with the pin; each way they can miss is said as what was
+        compared, in the CLI and the in-tree verifier alike, and what is
+        refused is unchanged. A pin whose row_hash differs at the head's own
+        seq is what a rewritten head is to this check (journey 5's ④b
+        rewrites the event itself); a pin past the head is what a dropped
+        tail is (the test above). A seq that is not an integer — every
+        event's a string, the chain re-derived over it, so layers 1 and 2
+        pass — is still refused here in one line, never ordered into a
+        stack trace."""
+        seq, rh = self._true_head_arg().split(":")
+        seq, other = int(seq), ("0" if rh[0] != "0" else "1") + rh[1:]
+
+        def stringly(o):
+            prev = None
+            for e in sorted(o["events"], key=lambda e: e["seq"]):
+                e["seq"] = f"{e['seq']:06d}"  # sorts as the integers did
+                canon = _canonical({
+                    "tenant_id": e["tenant_id"], "seq": e["seq"],
+                    "card_id": e["card_id"], "literal": e["literal"],
+                    "actor": {"type": e["actor_type"], "ref": e["actor_ref"]},
+                    "payload": e["payload"]})
+                e["prev_hash"] = prev
+                e["canonical_bytes"] = base64.b64encode(canon).decode()
+                prev = e["row_hash"] = base64.b64encode(hashlib.sha256(
+                    (base64.b64decode(prev) if prev else b"")
+                    + canon).digest()).decode()
+        cases = {
+            "a rewritten head": (
+                self.bundle, f"{seq}:{other}",
+                f"the chain head is seq {seq}, the pinned seq, but its "
+                f"row_hash is not the pinned row_hash — the chain at seq "
+                f"{seq} is not the pinned chain (a rewritten head)"),
+            "a dropped tail": (
+                self.bundle, f"{seq + 1}:{rh}",
+                f"the chain head is seq {seq}, short of the pinned head seq "
+                f"{seq + 1} — the events after seq {seq} are missing "
+                f"(a dropped tail)"),
+            "a chain past the pin": (
+                self.bundle, f"{seq - 1}:{rh}",
+                f"the chain head is seq {seq}, past the pinned head seq "
+                f"{seq - 1} — the bundle runs beyond the pinned head"),
+            "a seq that is not an integer": (
+                self._tampered(stringly, "t_stringly.json"), f"{seq}:{rh}",
+                f"the chain head is seq '{seq:06d}', not the pinned head seq "
+                f"{seq} (not an integer)"),
+        }
+        with open(self.ca_path, "rb") as f:
+            ca = f.read()
+        for case, (bundle, pin, words) in cases.items():
+            with self.subTest(case):
+                r = subprocess.run(
+                    [sys.executable, VERIFIER, bundle, "--ca", self.ca_path,
+                     "--head", pin], capture_output=True, text=True,
+                    timeout=120)
+                self.assertEqual((r.returncode, r.stdout.splitlines()[:1]),
+                                 (1, [f"RED [truncation]: {words}"]),
+                                 r.stdout + r.stderr)
+                s, h = pin.split(":")
+                v = verify_export(read_export(bundle), trusted_ca_pem=ca,
+                                  expected_head={"seq": int(s),
+                                                 "row_hash": bytes.fromhex(h)})
+                self.assertEqual((v.ok, v.failed_layer, v.detail),
+                                 (False, "truncation", words))
 
     def test_a_MALFORMED_seq_range_is_UNUSABLE_not_a_crash(self):
         """The tool's F-1 contract: ONE verdict line, never a stack-trace.
