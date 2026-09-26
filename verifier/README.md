@@ -63,15 +63,24 @@ A third kind (also 2026-09-24), `malformed: checkpoint row #<n> …`, names a
 checkpoint row the tool cannot read; the tool reads on past it. Of the
 checkpoint rows, only a bundle that has some and not one readable is
 unusable on their account; a bundle with no checkpoint rows at all is
-`RED [merkle]`, and a defect in the file itself, an event or a Merkle leaf
-still makes it unusable, as before. A row's `checkpoint_id` is printed only
+`RED [merkle]`, and a defect in the file itself, or an event's `seq` or a
+base64 value that cannot be read, still makes it unusable, as before. A
+field whose shape the layer reading it cannot use is that layer's refusal,
+on one line, never a stack trace: an event missing any field of its
+canonical envelope but `seq` is `RED [canonical]`, and one whose `card_id`
+is neither a string nor null is `RED [merkle]`; a Merkle leaf whose
+`card_id` or `event_id` is not a string is no card's leaf, and an event
+whose `event_id` is not a string has none (door 4621's A9, 2026-09-26).
+A row's `checkpoint_id` is printed only
 when it is printable one-line text (an id carrying a newline drew lines of
 its own); such a row is `malformed` and named by its position.
 An event's `seq` in any line is printed as Python's `repr` of it (an
 integer as its digits, a string in quotes with a line break or any other
-unprintable character escaped), and so is a `card_id` that is not printable
-one-line text, so no value in the bundle draws a line of its own (door
-4607's A4, 2026-09-26).
+unprintable character escaped), and a `card_id` is printed bare only when
+it is a UUID's text (RFC 4122's 8-4-4-4-12 hexadecimal digits, as the
+platform writes every card_id) and as its `repr` otherwise, so no value in
+the bundle draws a line of its own or runs its text into the words around
+it (door 4607's A4 and door 4621's A5, 2026-09-26).
 
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own

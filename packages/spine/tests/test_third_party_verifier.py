@@ -45,7 +45,7 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
-    BREAKS, PLANTED, _hostile_bundles, _restatus)
+    BREAKS, PLANTED, _hostile_bundles, _restatus, _shape_bundles)
 from packages.spine.tests.test_tsa_charter import (  # noqa: E402
     _authority, _shapes, _stamped)
 
@@ -496,7 +496,8 @@ class TheStandaloneVerifier(unittest.TestCase):
         same in every merkle and timestamp refusal and in the `anchored:`/
         `unverified:` lines after them. Now each verdict line is one line
         and shows the value's repr: the seq always (an integer's is its
-        digits), a card_id when it is not printable one-line text. Exit 1,
+        digits), a card_id when it is not a UUID's text (door 4621's A5, the
+        test below). Exit 1,
         or 0 for the one GREEN case. `test_proof_verify`'s twin holds the
         in-tree verifier on the same `_hostile_bundles`. RED-first
         (53eee491): every case split, for each of the three breaks."""
@@ -518,6 +519,43 @@ class TheStandaloneVerifier(unittest.TestCase):
                     0 if layer is None else 1,
                     ("GREEN" if layer is None else f"RED [{layer}]", *after),
                     shows)
+        self.maxDiff = None  # a RED shows the whole table, every case
+        self.assertEqual(said, want)
+
+    def test_a_WRONG_SHAPE_is_one_line_and_only_a_UUID_card_is_bare(self):
+        """Door 4621's A9 and A5 (maker 4617's §10). A9: the tool's F-1
+        contract is ONE verdict line, never a stack-trace, and a card_id
+        that is a JSON array or object (`TypeError: cannot use 'list' as a
+        dict key`), an event without `literal` (`KeyError: 'literal'`) or
+        without `event_id`, or a leaf keyed by an array, was a traceback on
+        stderr and an empty stdout; a card_id that is a number, which the
+        format does not allow, went GREEN. Now each is the refusal of the
+        layer that reads the field, one line, exit 1. A5: a card_id holding
+        a space was printed bare, its text run into the line a stranger's
+        parser reads; now a card_id is bare only when it is a UUID's text,
+        in a RED and in a GREEN alike, and quoted (its repr) otherwise.
+        `test_proof_verify`'s twin holds the in-tree verifier on the same
+        `_shape_bundles`. RED-first (3bd11065): eight of the twelve cases;
+        the four the rule leaves as they were (the UUID's two, which it
+        keeps bare, and the trailing newline's two, already quoted as not
+        printable) hold there and guard the cure's own match."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        path = os.path.join(self.workdir, "a9.json")
+        for case, (bundle, layer, after, shows) in (
+                _shape_bundles(sign).items()):
+            with open(path, "w") as f:
+                json.dump(bundle, f)
+            r = self._run(path)
+            said[case] = (
+                r.returncode, tuple(ln.split(":")[0]
+                                    for ln in r.stdout.splitlines()),
+                all(s in r.stdout for s in shows), "Traceback" in r.stderr)
+            want[case] = (
+                0 if layer is None else 1,
+                ("GREEN" if layer is None else f"RED [{layer}]", *after),
+                True, False)
         self.maxDiff = None  # a RED shows the whole table, every case
         self.assertEqual(said, want)
 
