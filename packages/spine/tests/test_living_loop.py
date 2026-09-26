@@ -894,11 +894,17 @@ class LivingLoop(unittest.TestCase):
         #   test_cascade.Cascade.test_UNCLASSIFIED_resolves_to_SEND_and_is_RECORDED
         #   test_cascade.Cascade.test_a_notice_OUTSIDE_the_window_by_MINUTES_is_not_held
         #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end
-        # ponytail: the order only — their reason texts, the window's minute
-        # arithmetic and the 08:01 boundary met no σ (G3b §2) and ride no
-        # witness now; a σ that reddens one alone, E* green, brings it back.
-        # Listed above but restored (door 4565's A5), not replaced:
+        # ponytail: the order only. Every test listed above is restored
+        # beside this line, not replaced by it, and carries what the order
+        # does not. Door 4565's A5 restored
         #   test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end
+        # RESTORED (door 4571 B1): the UNCLASSIFIED test (its recorded
+        # reason, σ O1) and the OUTSIDE_the_window_by_MINUTES test (the
+        # minute arithmetic and the 08:01 boundary, σ O2), each reddening
+        # only its own test and nothing in E* in door 4571's runs. RESTORED
+        # (door 4571 A5, maker 4622): the ROUTINE_by_day test (the stagger
+        # leg's "staggered" reason, σ A5-N1b: red alone, its 48-module
+        # reach set green).
         self.assertEqual(
             sorted(thawed.sent),
             sorted([EP[OKAFOR], EP[WREN], EP[TAM]]),
@@ -922,6 +928,14 @@ class LivingLoop(unittest.TestCase):
         # — listed above, restored, not replaced. A held row's `queued`
         # state after `resume_send` is not re-asserted here; a σ that breaks
         # it alone, E* green, brings its witness back.
+        # (Door 4571's A5, probed by maker 4622: σ A5-N29, the drive picking
+        # a row held a day early, reddens the line below. By reading, the
+        # drive's own SELECT is the only code that can move a held row on a
+        # resume, so no one-hunk σ reaches its `queued` state without the
+        # send this line refuses.)
+        # RESTORED (door 4571 A5, maker 4622): the ROUTINE_by_day test listed
+        # above is restored too, not replaced — for its stagger reason, as
+        # the fold block before N2 says.
         self.assertEqual(mail.sent, [], "the fallback fired with the primary")
         with self.conn.cursor() as cur:
             cur.execute(

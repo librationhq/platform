@@ -680,8 +680,10 @@ class FullLoopRehearsal(unittest.TestCase):
         # (`_UNPLACED` loses its `None` key) makes it holdable and this call
         # refuses it, as that σ reddened the test it replaces:
         #   test_cascade.Cascade.test_UNCLASSIFIED_resolves_to_SEND_and_is_RECORDED
-        # ponytail: its recorded "unclassified" reason met no σ and is not
-        # carried; a σ that drops the reason alone, E* green, brings it back.
+        # RESTORED (door 4571 B1): that test is restored beside this fold,
+        # not replaced by it, and carries the recorded "unclassified"
+        # reason — door 4571's σ O1 (the reason dropped) reddened that test
+        # and nothing in E*.
         wire = FakeWire(refuse={EP[WREN]})
         out = run_send(self.conn, tenant_id=T1, outbox_id=self._arm(notice),
                        claimant="rehearsal-worker", adapter=wire)
