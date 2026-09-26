@@ -39,10 +39,12 @@ band — delivery_id, fetch_count, first_fetched_at, and nothing about the
 requester. The history: D2 shipped with NO literal because none was
 honest, the fact lived on the row, and the founder ratified the word.
 """
+import base64
 import json
 import pathlib
 import re
 import sys
+import threading
 import time
 import unittest
 import uuid
@@ -854,7 +856,12 @@ class EmailStopLink(unittest.TestCase):
       * using it does not withhold the next routine email;
       * a forged link (a flipped byte, another key, another campus, a text
         message's row, no row, a session token, garbage) or a used one acts,
-        or refuses in words that vary with the cause.
+        or refuses in words that vary with the cause — or in words none of
+        which is true when the campus's key changed (door 4612's A1);
+      * two POSTs of one link racing answer the member a 500 (door 4612's
+        A1, its D8/E2);
+      * an operator-session signature, under the same deploy key, reads as a
+        stop link (door 4612's A5, its sD).
 
     Driven over the fake wires, through `run_send`, `release_deferred` and
     the app's own route, one Stop Hall per test so no test's stop is
@@ -899,7 +906,7 @@ class EmailStopLink(unittest.TestCase):
                 "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
                 (T1, RELEASE, ontology,
                  '{"source":"synthetic fixture","ingestion_run":"116"}'))
-            for sfx in ("first", "only", "forge"):
+            for sfx in ("first", "only", "forge", "race"):
                 space = f"space-stop-{sfx}"
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
@@ -1107,6 +1114,11 @@ class EmailStopLink(unittest.TestCase):
         self.assertEqual(self._stops(), before, "a forged link wrote")
         self.assertEqual(len(refusals), 1,
                          "the refusal varies with its cause — an oracle")
+        self.assertIn("a different key", next(iter(refusals)),
+                      "a genuine link signed under a key the campus no "
+                      "longer checks with (a rotation, or an unset key in "
+                      "either runtime) is refused in words none of which "
+                      "is then true")
         self.assertEqual(self.client.post(link).status_code, 200)
         for verb in ("get", "post"):
             again = getattr(self.client, verb)(link)
@@ -1115,6 +1127,90 @@ class EmailStopLink(unittest.TestCase):
                              f"a USED link answered a {verb} as if unused")
         self.assertEqual(len(self._stops() - before), 1,
                          "the used link wrote a second time")
+
+    def test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat(
+            self):
+        """A double-submit (door 4612's A1; its D8/E2): both POSTs pass the
+        check before either writes, the one-live index refuses the loser, and
+        the member must meet the flat refusal, never a 500, while the
+        winner's stop stands.
+
+        THE INTERLEAVING IS FORCED, NOT HOPED FOR. A third writer holds an
+        uncommitted live row for the same address, so both POSTs pass the
+        check (the row is invisible to them) and both wait at the index;
+        once both wait, it rolls back, one POST inserts, and the other meets
+        that insert at the index."""
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        a = "stop-race-a@example.edu"
+        _, _, mail = self._send("race", "urgent")
+        link = self._link(mail, a)
+        before, answers = self._stops(), []
+
+        def post():
+            answers.append(TestClient(app, raise_server_exceptions=False)
+                           .post(link))
+
+        third = psycopg.connect(db_util.DSN)   # one open transaction
+        try:
+            with third.cursor() as cur:
+                cur.execute("INSERT INTO spine.channel_suppressions "
+                            "(tenant_id, channel, endpoint, suppressed, "
+                            "source, as_of) VALUES (%s,'email',%s,true,"
+                            "'the third writer',now())", (T1, a))
+            racers = [threading.Thread(target=post) for _ in range(2)]
+            for racer in racers:
+                racer.start()
+            deadline = time.monotonic() + 30
+            while True:
+                with self.conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM pg_locks WHERE "
+                                "locktype = 'transactionid' AND NOT granted")
+                    if cur.fetchone()[0] == 2:
+                        break
+                self.assertLess(time.monotonic(), deadline,
+                                "the two POSTs never both reached the index")
+                time.sleep(0.05)
+        finally:
+            third.rollback()
+            third.close()
+        for racer in racers:
+            racer.join(30)
+        got = sorted((r.status_code, r.text) for r in answers)
+        self.assertEqual([code for code, _ in got], [200, 404],
+                         "two racing POSTs did not answer one stop and one "
+                         f"flat refusal: {[(c, t[:60]) for c, t in got]}")
+        self.assertEqual(got[1][1],
+                         self.client.post("/stop-email/not-a-token").text,
+                         "the loser's refusal is not the flat one")
+        self.assertEqual(len(self._stops() - before), 1,
+                         "the race wrote other than one suppression")
+
+    def test_a_SESSION_signature_never_reads_as_a_STOP_link(self):
+        """Domain separation (door 4612's A5, its sD). The stop MAC and the
+        operator session's share the deploy's key, so a session signature
+        over the same bytes must never verify as a link. The session signer
+        signs only ASCII, so the ids here are ASCII ('0's for the campus,
+        '1's for the row) — the one shape it could ever sign; no production
+        caller signs chosen bytes today, which is why this is a witness and
+        not an exploit. The control shows the same shape verifies when the
+        stop signer signs it, so the refusal is the separation's."""
+        from packages.spine.api import session
+        from packages.spine.notify.send import (email_stop_token,
+                                                read_email_stop_token)
+        ids = b"0" * 16 + b"1" * 16
+        campus = str(uuid.UUID(bytes=ids[:16]))
+        row = str(uuid.UUID(bytes=ids[16:]))
+        with mock.patch.dict(os.environ,
+                             {"SPINE_SESSION_SECRET": "one-deploy-key"}):
+            self.assertEqual(
+                read_email_stop_token(email_stop_token(campus, row), campus),
+                row, "the control: the stop signer's own token is refused")
+            mac = session._b64d(session._sign(ids.decode("ascii")))
+            borrowed = base64.urlsafe_b64encode(ids + mac).rstrip(b"=")
+            self.assertIsNone(
+                read_email_stop_token(borrowed.decode("ascii"), campus),
+                "an operator-session signature reads as an email stop link")
 
 
 if __name__ == "__main__":
