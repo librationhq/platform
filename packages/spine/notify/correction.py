@@ -184,7 +184,11 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        the reopen or after it (B3) — has no confession whose honest end
 #:        is sealed; or, with no id, no confession has ended since the
 #:        latest reopen at all;
-#:   `last_inch_open`     harmed people unreached, a last-inch task open;
+#:   `last_inch_open`     harmed people unreached, a last-inch task open —
+#:        since maker 4597 this is also the word for a harmed person whose
+#:        every row on a reopened card's confession is `outcome_ambiguous`:
+#:        no clock runs for them, so the sweep tasks them at once and a
+#:        named human's walk is the way out (door 4551 A9(c));
 #:   `never_sent`         harmed people whose confession row was withdrawn
 #:        unsent at its end, and no last-inch task — what they are owed is
 #:        the founder's question (ruling 100), so the return only HOLDS;
@@ -196,7 +200,12 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:        ladder;
 #:   `unreached`          harmed people unreached with a channel still live
 #:        and no task yet — the clock or the machine IS still running, and
-#:        the last-inch sweep opens their task when it runs out;
+#:        the last-inch sweep opens their task when it runs out. Two shapes
+#:        still read here that this does not fit, named, not cured: a
+#:        person on a notice the sweep REFUSED to classify (P2-2 — the
+#:        refusal is the beat's loud error), and an ORDINARY person with an
+#:        ambiguous leg beside a closed one, whom R5's all-lapsed clock
+#:        never reaches (door P1-1's trade, not maker 4597's unit);
 #:   `reach_unreadable`   the confession's sealed harmed set cannot be read.
 #: The reach words (`last_inch_open` … `reach_unreadable`) are read over EVERY
 #: confession on the card whose honest end is sealed, in any stretch (B4).

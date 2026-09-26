@@ -47,7 +47,11 @@ write the schema refuses.
 and Tam is not on it: `restore_reach.py` opens no task for a person whose
 only row is `outcome_ambiguous` ("that gap is the wire-refusal gap one state
 over, it is NOT ruled"), and the schema forbids the move a reconcile would
-make (⑤). The day a cure lands, ④ must move with it.
+make (⑤). The day a cure lands, ④ must move with it. Since maker 4597 the
+sweep DOES task such a person on a REOPENED card's confession — the second
+class below, `AnUnknownApology`, walks that story on its own campus (door
+4551's A9(c)) — and ④ does not move: this notice is an ordinary one on a
+card never reopened, door P1-1's trade.
 
 **NAMED, NOT ASSERTED:** after a named human closes Wren's last inch, the
 next beat opens a new task for her (door 4525's A7, docketed as a follow-up
@@ -155,6 +159,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 
+from packages.spine import worker  # noqa: E402
 from packages.spine.notify.sms import SendAmbiguous  # noqa: E402
 # Modules, not classes: a TestCase imported here would be run here too.
 from packages.spine.tests import test_living_loop as loop  # noqa: E402
@@ -520,6 +525,169 @@ class RecipientGuided(unittest.TestCase):
                          stranger.stdout + stranger.stderr)
         self.assertTrue(stranger.stdout.startswith("RED [canonical]"),
                         stranger.stdout)
+
+
+class AnUnknownApology(unittest.TestCase):
+    """**Door 4551's A9(c), walked (maker 4597): an apology whose send died
+    after the bytes left, on a REOPENED card.** A named human names Tam
+    harmed on a resolved card and reopens it; the confession flies and Tam's
+    transport dies after the bytes left, so their only row is
+    `outcome_ambiguous` — no accept moment, no clock, no outbound edge
+    (0089). The machine will never run for them again, so R5's bound (no
+    queue noise while the machine still honestly works) does not reach
+    them: the dispatching beat hands Tam to the seat AT ONCE, under
+    `channel_failed` (its ratified sentence: "no clock will fix it — the
+    machine will not try again, so reaching them is a human's walk"). A
+    named human ends the confession; the return HOLDS as `last_inch_open`,
+    beat after beat, and never over a person nobody reached. The human
+    walks Tam's last inch; the next beat returns the card, and the stranger
+    verifies the route's export in its own process.
+
+    RED-FIRST, measured before the arm existed: no task for Tam at the
+    dispatching beat, and three beats after the end each held
+    `unreached` — the word that says a clock is still running — with no
+    task and the card reopened (the door's probe `ProbeC_ambiguous_apology`,
+    as a witness).
+
+    **NAMED, NOT ASSERTED:** the beat that returns the card sweeps first and
+    re-opens a task for Tam after the human closed theirs — door 4525's A7,
+    the shape every last-inch reason has today (`restore_reach.py`'s
+    `ON CONFLICT` guards only open tasks), docketed as its own unit.
+
+    **NOT THIS UNIT:** an ambiguous leg beside another leg, or on a card
+    that is not reopened (door P1-1's trade; ①–⑨'s Tam pin above)."""
+
+    maxDiff = None  # a red prints every beat it measured, not a count
+
+    # BORROWED WHOLE, as `RecipientGuided` borrows them — the living loop's
+    # campus (this class builds its own database), seams and skeptic.
+    setUpClass = loop.LivingLoop.__dict__["setUpClass"]
+    tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+    _understanding = loop.LivingLoop._understanding
+    _beat = loop.LivingLoop._beat
+    _report = loop.LivingLoop._report
+    _notice_of = loop.LivingLoop._notice_of
+    _rows = loop.LivingLoop._rows
+    _sign_in = loop.LivingLoop._sign_in
+    _authority = loop.LivingLoop._authority
+    _skeptic = loop.LivingLoop._skeptic
+    _to_the_gate = loop.LivingLoop._to_the_gate
+    _one_authority = loop.LivingLoop._one_authority
+    _tuple_of = loop.LivingLoop._tuple_of
+    _work_orders_of = loop.LivingLoop._work_orders_of
+
+    def test_an_APOLOGY_whose_send_DIED_goes_to_a_HUMAN_at_once_and_the_card_RETURNS_once_walked(  # noqa: E501
+            self):
+        sign, ca, ca_path = self._authority()
+        card, notice = self._to_the_gate(
+            "The west stair of Loop Hall is dark and its exit sign is out.")
+        self._one_authority(sign)
+        waiting = {"resolved": 0, "returned": 0, "held": []}
+
+        def beat(wire=None):
+            out = worker.beat(self.conn, tenant_id=T1,
+                              adapter=wire or loop.FakeWire(), sign=sign,
+                              trusted_ca_pem=ca, now=loop.NOW)
+            self.assertEqual(out["errors"], {}, out)
+            return out["terminal"]
+
+        def ledger(literal):
+            return [e["event_id"] for e in self.client.get(
+                f"/api/console/cards/{card}/ledger").json()["entries"]
+                if e["literal"] == literal]
+
+        def holds():
+            """The card's own read — what the console's Holds panel fetches."""
+            r = self.client.get(f"/api/console/cards/{card}/holds")
+            self.assertEqual(r.status_code, 200, r.text)
+            return [(h["correction_event_id"], h["notice_id"], h["reason"],
+                     h["people"]) for h in r.json()["correction_holds"]]
+
+        def owed(notice_id):
+            r = self.client.get("/api/console/escalations")
+            self.assertEqual(r.status_code, 200, r.text)
+            return [(e["task_id"], e["member_ref"], e["reason"],
+                     e["high_need"]) for e in r.json()["escalations"]
+                    if e["notice_id"] == notice_id]
+
+        self.assertEqual(beat(), {"resolved": 1, "returned": 0, "held": []})
+        # ── HARM FOUND AFTER THE CARD CLOSED: named, then reopened.
+        self._sign_in()
+        named = self.client.post(
+            f"/api/console/cards/{card}/corrections",
+            json={"reason": "the notice named the west stair, which was dark",
+                  "corrects_event_id": ledger("notice.approved")[0],
+                  "corrects_notice_id": notice,
+                  "harmed_recipients": [TAM]})
+        self.assertEqual(named.status_code, 200, named.text)
+        reopened = self.client.post(
+            f"/api/console/cards/{card}/reopen",
+            json={"reason": "a resident took the dark stair"})
+        self.assertEqual(reopened.status_code, 200, reopened.text)
+        self.assertEqual(beat(), waiting)
+        [c1] = ledger("correction.issued")
+        confessed = self.client.post(
+            f"/api/console/cards/{card}/confessions",
+            json={"correction_event_id": c1,
+                  "expiry": (datetime.now(timezone.utc)
+                             + timedelta(days=2)).isoformat()})
+        self.assertEqual(confessed.status_code, 200, confessed.text)
+        apology, _ = self._notice_of(card, harm=True)
+
+        # ── THE APOLOGY FLIES, and Tam's transport dies after the bytes left.
+        self.assertEqual(beat(Phones(lose={EP[TAM]})), waiting)
+        self.assertEqual(
+            (self._rows(apology), self._rows(apology, "email")),
+            ({TAM: ("outcome_ambiguous",
+                    "the transport died after the bytes left")}, {}))
+        at_once = [row[1:] for row in owed(apology)]
+
+        # ── A NAMED HUMAN ENDS THE CONFESSION; three beats follow.
+        ended = self.client.post(f"/api/console/notices/{apology}/resolve",
+                                 json={"reason": "the apology stands"})
+        self.assertEqual(ended.status_code, 200, ended.text)
+        three = [(beat(), holds(), self._tuple_of(card)[0],
+                  [row[1:] for row in owed(apology)]) for _ in range(3)]
+        self.assertEqual(
+            (at_once, three),
+            ([(TAM, "channel_failed", False)],
+             [(waiting, [(c1, apology, "last_inch_open", 1)],
+               "reopened_for_correction",
+               [(TAM, "channel_failed", False)])] * 3),
+            "a harmed resident whose only row is ambiguous was left with no "
+            "task, or the return held on them under a word that says a "
+            "clock is running, or returned over them")
+
+        # ── A NAMED HUMAN WALKS THE LAST INCH; the next beat returns.
+        [(task, *_)] = owed(apology)
+        walked = self.client.post(
+            f"/api/console/escalations/{task}/resolve",
+            json={"reason": "reached the resident at the desk; the apology "
+                            "had arrived"})
+        self.assertEqual(walked.status_code, 200, walked.text)
+        self.assertEqual(beat(), {"resolved": 0, "returned": 1, "held": []})
+        self.assertEqual(self._tuple_of(card)[0], "resolved")
+        self.assertEqual(holds(), [])
+
+        # ── THE STRANGER: the route's export, verified in its own process.
+        mine = [e for e in self._skeptic(card, ca_path)
+                if e["card_id"] == card]
+        rest = [e["literal"] for e in mine]
+        for literal in ("correction.issued", "card.reopened",
+                        "notice.approved", "notice.dispatched",
+                        "restore_reach.opened", "notice.resolved",
+                        "restore_reach.resolved", "card.reterminalized"):
+            self.assertIn(literal, rest, f"the verified chain does not carry "
+                          f"{literal!r} after the acts before it")
+            rest = rest[rest.index(literal) + 1:]
+        opened = [(e["payload"]["member_ref"], e["payload"]["reason"],
+                   e["actor_type"]) for e in mine
+                  if e["literal"] == "restore_reach.opened"
+                  and e["payload"]["notice_id"] == apology]
+        self.assertEqual(opened[0], (TAM, "channel_failed", "system_job"))
+        [back] = [e["payload"] for e in mine
+                  if e["literal"] == "card.reterminalized"]
+        self.assertEqual(back["from_correction"], [c1])
 
 
 if __name__ == "__main__":

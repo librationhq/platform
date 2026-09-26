@@ -104,7 +104,8 @@ class RestoreReach(unittest.TestCase):
                 (T1, RELEASE, cls.ontology,
                  '{"source":"synthetic fixture","ingestion_run":"rr"}'))
             for sfx in ("main", "hn", "supp", "grain", "clock", "edge",
-                        "ghost", "wire", "seal", "pin"):
+                        "ghost", "wire", "seal", "pin", "amb",
+                        "amb-plain", "amb-active"):
                 cur.execute(
                     "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                     "ontology_release, node_id, node_type, label, "
@@ -972,6 +973,62 @@ class RestoreReach(unittest.TestCase):
                 raise _Rollback
         except _Rollback:
             pass
+
+    def test_an_AMBIGUOUS_harmed_person_on_a_REOPENED_card_is_TASKED_at_once_and_NOBODY_ELSE(  # noqa: E501
+            self):
+        """**Maker 4597 (door 4551's A9(c)): a person the machine will never
+        run for gets a human.** A harmed resident whose EVERY row on a
+        reopened card's confession is `outcome_ambiguous` has no accept
+        moment, no clock and no outbound edge (0089), so the return held on
+        them forever with nothing to clear it. The sweep now tasks them at
+        once, under `channel_failed` — the ruled word whose sentence is true
+        of them. The same arm must NOT reach three others, one per clause of
+        it: a harmed resident with a live email leg beside the ambiguous SMS
+        (R5's bound: the machine still works for them); and the same
+        ambiguous-only row on an ORDINARY notice of a reopened card, and on
+        a confession of a card never reopened (door P1-1's trade, which is
+        not this unit).
+
+        RED-FIRST against the tree before the arm: `rr-amb-only` did not
+        derive. SABOTAGES, each run against the finished arm and restored:
+        `bool_and` → `bool_or` (the mixed resident tasked); the reopened
+        clause dropped (the never-reopened confession tasked); the
+        harm_correction clause dropped (the ordinary notice tasked)."""
+        n = self._notice("amb", members=["rr-amb-only", "rr-amb-mixed"])
+        plain = self._notice("amb-plain", members=["rr-amb-plain"])
+        active = self._notice("amb-active", members=["rr-amb-active"])
+        with self.conn.cursor() as cur:
+            # a confession is a harm_correction notice (0086) …
+            cur.execute("UPDATE spine.notices SET harm_correction = true "
+                        "WHERE tenant_id = %s AND notice_id = ANY(%s::uuid[])",
+                        (T1, [n, active]))
+            # … and two of the three cards are reopened for correction
+            # (0003's `prior_terminal_discipline`)
+            cur.execute(
+                "UPDATE spine.cards SET base = 'reopened_for_correction', "
+                "prior_terminal = 'resolved' WHERE tenant_id = %s AND "
+                "card_id IN (SELECT card_id FROM spine.notices WHERE "
+                "tenant_id = %s AND notice_id = ANY(%s::uuid[]))",
+                (T1, T1, [n, plain]))
+        died = "the transport died after the bytes left"
+        self._row(n, "rr-amb-only", "sms", "outcome_ambiguous", detail=died)
+        self._row(n, "rr-amb-mixed", "sms", "outcome_ambiguous", detail=died)
+        self._row(n, "rr-amb-mixed", "email", "dispatched", ago_minutes=5)
+        self._row(plain, "rr-amb-plain", "sms", "outcome_ambiguous",
+                  detail=died)
+        self._row(active, "rr-amb-active", "sms", "outcome_ambiguous",
+                  detail=died)
+        self.assertEqual(
+            [(r["member_ref"], r["reason"], r["high_need"]) for r in
+             derive_unreached(self.conn, tenant_id=T1, notice_id=n)],
+            [("rr-amb-only", "channel_failed", False)],
+            "the ambiguous-only harmed resident was left untasked, or a "
+            "resident with a live leg was tasked beside them")
+        for other in (plain, active):
+            self.assertEqual(
+                derive_unreached(self.conn, tenant_id=T1, notice_id=other),
+                [], "the arm reached past a reopened card's confession — "
+                "door P1-1's trade, which is not this unit")
 
 
 if __name__ == "__main__":

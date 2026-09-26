@@ -62,7 +62,8 @@ crossed through `TestClient` in this process.
   * **an ambiguous send** (J-3.delivery): `outcome_ambiguous` is terminal
     by schema, `delivery.resent_on_ambiguity` has no producer, and an
     ordinary person whose only row is ambiguous gets no last-inch task
-    (`restore_reach.py`, door P1-1);
+    (`restore_reach.py`, door P1-1) — except, since maker 4597, a harmed
+    person on a reopened card's confession;
   * **a repeatedly refused item** (J-3.delivery, AC-10): no dead-letter
     and no retry ceiling;
   * **a watcher that pages on a stopped beat** (G-J4-c): nothing watches

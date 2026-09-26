@@ -95,10 +95,27 @@ dispatched at all (a `queued` leg held for quiet hours, a `sending` row)
 is not closed, so it holds an ordinary person's task open-ended — if that
 leg never moves, no task is ever opened for them. That is the trade R5
 makes on purpose ("no queue noise while the machine still honestly
-works"), and it is bounded by the machine actually working: the leg — EXCEPT `outcome_ambiguous`, which is terminal by schema (no outbound edge): an ordinary person with one ambiguous leg is dropped PERMANENTLY, not pending — a different trade than `queued`, named here (door P1-1)
+works"), and it is bounded by the machine actually working: the leg — EXCEPT `outcome_ambiguous`, which is terminal by schema (no outbound edge): an ordinary person with one ambiguous leg is dropped PERMANENTLY, not pending — a different trade than `queued`, named here (door P1-1) — except, since maker 4597, a harmed person whose EVERY leg is ambiguous on a reopened card's confession (below)
 either accepts (reached, or a clock starts) or fails (dead, closed). A
 worker that has stopped is a different failure, and §8.4's honest
 visibility is where it belongs — not a task opened on a guess.
+
+**AND ONE AMBIGUITY IS NO LONGER LEFT WITH SILENCE (maker 4597; door
+4551's A9(c), the sibling of door 4525's A10).** A harmed person whose
+EVERY row of a confession on a card `reopened_for_correction` is
+`outcome_ambiguous` had no task, and the card's return
+(`correction.py::correction_holds`) held on them forever under
+`unreached` — a word that says the machine is still working. For them it
+is not: no accept moment, no clock, no outbound edge. R5's bound ("no
+queue noise while the machine still honestly works") therefore does not
+reach them, and the sweep opens their task AT ONCE — R6's reasoning one
+state over: no clock is waited because none can help. The return then
+holds as `last_inch_open` until a named human walks it. The task's word
+is `channel_failed`, the ruled word whose sentence is true of them but
+for one clause (the `ponytail:` at the arm names it); the row keeps
+`outcome_ambiguous` and the transport's own words. SCOPED to that card's
+confessions: an ambiguous person on any other notice, and a person with
+any leg beside the ambiguous one, are P1-1's trade, unchanged.
 
 **WHAT THE STATES MEAN HERE, measured against the ladder as built.** The
 bar is `gateway-accepted-or-better` and the built rungs above it are
@@ -411,8 +428,9 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
     for an ordinary one over the SAME `_CLOSED` predicate, so this read
     must know which class each person is in before it can say whether
     they are unreached. `_high_need` is therefore asked here, of the
-    CANDIDATES — everyone not reached who has either a closed channel or
-    a suppression — rather than of the final set: a person the sealed
+    CANDIDATES — everyone not reached who has a closed channel, a
+    suppression, or (maker 4597) every row ambiguous on a reopened card's
+    confession — rather than of the final set: a person the sealed
     traces cannot classify makes the answer UNREADABLE for the clock as
     well as for the mark, and refusing over the wider set is the safe
     direction of that (it refuses in one shape more than the mark alone
@@ -449,7 +467,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             "  array_agg(DISTINCT coalesce(d.detail,'')) FILTER "
             "    (WHERE d.state = 'endpoint_suppressed'), "
             "  array_agg(DISTINCT d.channel) FILTER "
-            "    (WHERE NOT d.channel = ANY(%(known)s)) "
+            "    (WHERE NOT d.channel = ANY(%(known)s)), "
+            # …and whether EVERY row is ambiguous on a reopened card's
+            # confession: a person the machine will never run for (4597).
+            "  bool_and(d.state = 'outcome_ambiguous') AND EXISTS ("
+            "    SELECT 1 FROM spine.notices n JOIN spine.cards c "
+            "      ON c.tenant_id = %(t)s AND c.card_id = n.card_id "
+            "    WHERE n.tenant_id = %(t)s AND n.notice_id = d.notice_id "
+            "      AND n.harm_correction "
+            "      AND c.base = 'reopened_for_correction') "
             "FROM spine.delivery_projections d "
             "WHERE d.tenant_id = %(t)s "
             "  AND (%(n)s::uuid IS NULL OR d.notice_id = %(n)s::uuid) "
@@ -461,7 +487,7 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
         rows = cur.fetchall()
         candidates = []
         for (nid, member_ref, reached, any_closed, all_closed, any_dead,
-             suppressions, unknown) in rows:
+             suppressions, unknown, stranded) in rows:
             if reached:
                 continue
             if unknown:
@@ -474,12 +500,12 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                     "which has no ratified channel-timeout — refusing to "
                     "decide whether they are unreached on a clock nobody "
                     f"set (ratified today: {sorted(_TIMEOUT_ROW)})")
-            if not any_closed and not suppressions:
+            if not any_closed and not suppressions and not stranded:
                 # every channel still live and nothing suppressed: the
                 # machine is still working, under either leg of R5.
                 continue
             candidates.append((str(nid), member_ref, any_closed, all_closed,
-                               any_dead, suppressions))
+                               any_dead, suppressions, stranded))
         if not candidates:
             return []
         owed: dict[str, set[str]] = {}
@@ -539,8 +565,8 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
                     "of the campus", nid, len(exc.member_refs))
                 refused[nid] = str(exc)
     unreached = []
-    for nid, member_ref, any_closed, all_closed, any_dead, suppressions \
-            in candidates:
+    for nid, member_ref, any_closed, all_closed, any_dead, suppressions, \
+            stranded in candidates:
         if nid in refused:
             # **THE REFUSAL SURFACES ITS PEOPLE, AND ALL OF THEM.** Not the
             # named ghost alone: with `_high_need` refused there is no
@@ -562,6 +588,15 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None
             # a dead channel is not a clock that ran out, and the human
             # working the last inch is owed the difference (R6, 0094).
             reason = "channel_failed" if any_dead else "unreached_timeout"
+        elif stranded:
+            # EVERY ROW AMBIGUOUS, ON A REOPENED CARD'S CONFESSION (4597): no
+            # accept moment, no clock, no outbound edge — so no clock waits.
+            # ponytail: `channel_failed`'s sentence is true of them but for
+            # "the channel is dead" (the outcome is UNKNOWN, not dead); a
+            # fourth word, `outcome_ambiguous`, is one arm on 0094's CHECK
+            # and one sentence in the lexicon, the day he wants the unknown
+            # told apart on the task.
+            reason = "channel_failed"
         elif suppressions and _obligation_survives(suppressions, member_ref):
             reason = "endpoint_suppressed"
         else:
@@ -604,7 +639,8 @@ def _high_need(cur, tenant_id: str, notice_id: str,
     REASON, by the same idiom, reached by a different road.** `owed` is
     the CANDIDATE set — since R5 the clock itself depends on this answer,
     so the callers ask before they know who will be tasked, and the set is
-    everyone not reached with a closed channel or a suppression. Every
+    everyone not reached with a closed channel, a suppression, or (maker
+    4597) every row ambiguous on a reopened card's confession. Every
     name in it is derived from a delivery row of THIS notice — and
     `run_send` writes those rows only for people the sealed snapshot
     signed. So a name in `owed` that the
