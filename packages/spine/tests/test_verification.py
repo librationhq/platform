@@ -61,9 +61,14 @@ act must be true of — §5.4's own words and the founder's ratified map
  10. (the re-door's A) a blank or invisible `actor_ref` is refused AT THE
      STORE — the route cannot produce one, but the store is public.
 
-**2026-09-25, ruling 99's deletion batch:** property 7's witness was deleted
-with "nothing caught" named (ruling 110) — no sabotage of its covered code
-reddened it; this file no longer holds a witness of property 7.
+**2026-09-25, ruling 99's deletion batch; corrected 2026-09-26:** property
+7's witness (`test_an_IN_FLIGHT_notice_does_NOT_block_the_resolve_edge`)
+was deleted and the deletion stands, but not as "nothing caught". Door
+4571's one-hunk σ O10 (`verification.py`: a live notice refuses the resolve
+edge) reddens it, and E* journey 2 refuses O10 as well — its attest after
+the work order closes answers 409, not 200
+(`test_journey_2_operator_accepts`). It is DELETE naming journey 2; this
+file no longer holds a witness of property 7.
 
 The campus is the 0001 seed (`db_util.TENANT`) because witness 3 walks the
 REAL road — ratify → route → assign → acknowledge → draft → poll — and the
