@@ -61,11 +61,14 @@ people") holds for all four clauses without a carve-out, because an audience
 is a SLOT and a notice is a DRAFT: the people behind them live in
 `delivery_projections`, which this read never touches.
 
-**AND WHAT HOLDS A REST (ruling 118, 2026-09-26).** A card whose protection
-reached nobody — no slot `served` — rests only when nothing it armed is still
-on §5.7's rail; `rest_holds` carries each notice that is (a draft armed, a
-recall in flight), read by `notify/lifecycle.py::rest_holds`, the same function
-the terminal organ decides with. Still facts: a notice id, its state, a word.
+**AND WHAT HOLDS A REST (ruling 118, 2026-09-26).** A card at the rest gate
+— `(active, verified_resolved, protect_complete)` — whose protection reached
+nobody (no slot `served`) rests only when nothing it armed is still on §5.7's
+rail; `rest_holds` carries each notice that is (a draft armed, a recall in
+flight), read by `notify/lifecycle.py::rest_holds`, the same function the
+terminal organ decides with. Off the gate it is empty (door 4613 A5): such a
+card is not resting for a reason the four clauses already name. Still facts:
+a notice id, its state, a word.
 It reads `spine.outbox` beside the four tables named above, the same way:
 the connected role, the tenant predicate written into the statement.
 
@@ -222,8 +225,8 @@ class CardHolds(BaseModel):
     open_tasks: list[TaskHold]
     #: U11i (door 4525): empty unless `base` is `reopened_for_correction`.
     correction_holds: list[CorrectionHold] = []
-    #: Ruling 118: empty unless no audience slot is `served` and a notice's
-    #: rail item is still live.
+    #: Ruling 118: empty unless the card is at the rest gate, no audience
+    #: slot is `served`, and a notice's rail item is still live.
     rest_holds: list[RestHold] = []
 
 

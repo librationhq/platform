@@ -118,6 +118,11 @@ export type NoticeHold = {
   state: string
 }
 export type TaskHold = { task_id: string; kind: string; opened_at: string }
+/** Ruling 118 (door 4613 A1): a notice holding a card whose protection
+ *  reached nobody from resting — `holds.py`'s `RestHold`. Not rendered yet
+ *  (its sentences are his to seat); read only so the calm cannot speak over
+ *  it. */
+export type RestHold = { notice_id: string; state: string; reason: string }
 export type CardHolds = {
   card_id: string
   overlay: string
@@ -125,6 +130,10 @@ export type CardHolds = {
   unserved: AudienceHold[]
   in_flight: NoticeHold[]
   open_tasks: TaskHold[]
+  // The read's fifth and sixth lists (U11i; ruling 118), served empty by
+  // default. Not rendered here; each silences the calm when it holds.
+  correction_holds?: unknown[]
+  rest_holds?: RestHold[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -607,9 +616,16 @@ export function Holds(
   // carries that set so this file keeps no copy of `OVERLAY_LIVE`.
   const overlayHolds = data !== null
     && data.live_overlays.includes(data.overlay)
+  // AND NOTHING HOLDS ITS REST OR ITS RETURN (door 4613 A1): a card the
+  // terminal organ holds at `rest` (ruling 118), or a reopened card whose
+  // return is held, reads four clauses clear. This surface renders neither
+  // list yet — their sentences are his to seat — so it stays SILENT there,
+  // never calm.
   const clear = data !== null && !overlayHolds
     && data.unserved.length === 0 && data.in_flight.length === 0
     && data.open_tasks.length === 0
+    && (data.rest_holds ?? []).length === 0
+    && (data.correction_holds ?? []).length === 0
 
   return (
     // ⚑ the section's name to a screen-reader user.

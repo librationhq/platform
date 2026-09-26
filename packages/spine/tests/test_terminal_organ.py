@@ -1438,6 +1438,10 @@ class TheTerminalHolds(unittest.TestCase):
         claim_for_send(conn, tenant_id=tenant, outbox_id=item,
                        claimant="terminal-stalled", lease_seconds=600)
         self._recall(conn, tenant, notice)
+        # door 4613's D7 / A5: off the rest gate — `guiding`, its slot still
+        # owed — the read carries no rest hold; the card is not resting for
+        # a reason the four clauses already name.
+        self.assertEqual(self._waits(conn, tenant, card), [])
         self._discharge(conn, tenant, card, 0)
         self.assertEqual(self._protect(conn, tenant, card), "protect_complete")
 
@@ -1461,9 +1465,9 @@ class TheTerminalHolds(unittest.TestCase):
         out = worker.beat(conn, tenant_id=tenant, adapter=wire,
                           sign=self.sign, trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
-        self.assertEqual(out["dispatch"]["recalled"], 1)
         self.assertEqual(out["terminal"],
-                         {"resolved": 1, "returned": 0, "held": []})
+                         {"resolved": 1, "returned": 0, "held": [],
+                          "recalled": 1})
         self.assertEqual(self._base(conn, tenant, card), "resolved")
         self.assertEqual(self._rail(conn, tenant, notice),
                          [(item, "dead_letter")])
@@ -1496,6 +1500,37 @@ class TheTerminalHolds(unittest.TestCase):
             [], "the proof claims a reach the recall undid")
         self.assertLess(literals.index("protect.obligation_discharged"),
                         literals.index("card.proof_finalized"))
+
+    def test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM(
+            self):
+        """Door 4613's D5 and A3 (F6 on a campus with no SMS seam): the
+        dispatch organ is `unconfigured` there, so a recall the rail must
+        still let go would hold the card forever if only that organ completed
+        it. The terminal organ completes it itself, per tenant, and the card
+        rests in the same beat. (The arm is the worker's own function, called
+        as if a seam had been configured once.)"""
+        tenant = "00000000-0000-4000-8000-0000000000c3"
+        conn = self._campus(tenant, "terminal-zero-noseam")
+        card = self._card(conn, tenant, protect="guiding")
+        self._slot(conn, tenant, card, 0)
+        notice, _ = self._approved(conn, tenant, card)
+        self.assertEqual(worker._arm_approved(conn, tenant_id=tenant), 1)
+        [(item, _)] = self._rail(conn, tenant, notice)
+        self._recall(conn, tenant, notice)
+        self._discharge(conn, tenant, card, 0)
+        self.assertEqual(self._waits(conn, tenant, card),
+                         [(notice, "withdrawn", "recall_in_flight")])
+
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertIn("unconfigured", out["dispatch"])
+        self.assertEqual(out["terminal"], {"resolved": 1, "returned": 0,
+                                           "held": [], "recalled": 1})
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        self.assertEqual(self._rail(conn, tenant, notice),
+                         [(item, "dead_letter")])
+        self.assertEqual(self._waits(conn, tenant, card), [])
 
 
 if __name__ == "__main__":

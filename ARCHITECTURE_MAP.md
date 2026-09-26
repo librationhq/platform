@@ -389,7 +389,7 @@ D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
 - `def expire_notice` — notice_active → expired: the notice's window ended. Human-actored
 - `def reject_notice` — draft/pending_approval → rejected: the approver declines, with the
 - `def resolve_notice` — notice_active → notice_resolved: the incident is over and a named
-- `def rest_holds` — What holds a card whose protection reached NOBODY — no audience slot
+- `def rest_holds` — What holds a card AT THE REST GATE — `(active, verified_resolved,
 - `def withdraw_from_approved_notice` — approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
 - `def withdraw_notice` — draft/pending_approval → withdrawn: the drafter abandons
 

@@ -150,6 +150,22 @@ describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
     expect(container.querySelector('.esccard')).toBeNull()
   })
 
+  it('a card held at REST or at its RETURN is never read as calm (door '
+     + '4613 A1) — the panel stays silent', async () => {
+    const rest = {
+      notice_id: NOTICE, state: 'withdrawn', reason: 'recall_in_flight' }
+    for (const held of [{ rest_holds: [rest] },
+                        { correction_holds: [{ reason: 'last_inch_open' }] }]) {
+      const { container, unmount } = await withRead(
+        holds({ ...CLEAR, ...held }))
+      await waitFor(() =>
+        expect(container.querySelector('section.holds')).toBeTruthy())
+      expect(container.querySelector('.esccalm')).toBeNull()
+      unmount()
+      vi.restoreAllMocks()
+    }
+  })
+
   it('a FAILED read is an amber admission and never the calm', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('the wire'))
     const { container } = render(
