@@ -329,3 +329,123 @@ exit=0
 - **Tool uses.** About 22.
 - **Wall clock.** `00:34:08` → `00:40:18` UTC: about 6 minutes, plus this append.
 - **Test wall clock.** `sum 192.238 over 4 runs` (R3, G2, the late-signal run, and M2), by the same `grep -H '^Ran ' … | awk` under `set -o pipefail`.
+
+## 13 · Appended 2026-09-26 07:58 IST (02:28:33 UTC): #268's shard 5 red, and the third commit
+
+**The request.** The coordinator's message: #268 (`d6008485` and `49b1f91d` cherry-picked onto main `ce2ecb52`) failed CI on shard 5 of 6, with no log kept. Reproduce it, find the failing test, and cure it.
+
+**The headline.** The failing test is **not established**. I could not reproduce the red, and no log exists to name it. The third commit removes the two clock-dependent false-fail routes of my own witness, which runs last in shard 5. It does not claim that this witness was the failure.
+
+### 13.1 · What GitHub kept
+
+Read-only `gh api` calls against run `36207294709`, job `108306373792`:
+- **The oracle step.** "Run the oracle" ran `01:07:06Z` → `01:16:35Z`, `failure`, 9.5 minutes.
+- **The post steps.** All three are `skipped` at `01:16:35Z`. There is no "Complete job" step.
+- **The job.** It ran `01:06:47Z` → `01:53:53Z`, conclusion `cancelled`.
+- **Annotations.** Only "The run was canceled by @DeepankerSeth." and a notice about the ubuntu-latest label.
+- **The log.** `gh api …/actions/jobs/108306373792/logs` answered `BlobNotFound` (HTTP 404).
+
+**Shard 5 on recent main runs.** Its oracle step took 8.25 to 10.9 minutes on the four main runs before it (`36207213173`, `36203407773`, `36200085641`, `36199220259`, all `success`). So 9.5 minutes is in range: the failure came at or near the end of the shard, where `test_worker_seams` runs last.
+
+**The comparator.** An ordinary red shard is run `36165553696`'s shard 3 (branch `claude/land-m4-j4-v2-2026-09-25`). It shows oracle `failure` at `17:22:32Z`, then "Post Run actions/checkout@v4: success" and "Complete job: success" in the same second.
+
+**My reading, not established.** #268's shard 5 skipped the checkout post step, never completed, and stayed open 37 minutes until the cancel. That fits a runner that stopped reporting at `01:16:35Z` better than a red test. It is not established: the failing step's own output is gone.
+
+### 13.2 · The reproduction
+
+**The worktree.** A fresh detached worktree at the landing tip `161d770f`: `…/worker-beat-stop-4592-repro`, made by `git worktree add --detach`. Its blobs equal my branch's (`worker.py` `a07f8032`, test `dfc40300`).
+
+**Why not `run_evals.py` itself.**
+- `statespec_shards.run_shard` sets `SPINE_TEST_WORKER` to the shard index, so run through `run_evals.py`, shard 5 would use `spine-intake-test-pg-5`, not my container.
+- So `run_shard.py` (in my scratch directory) imports the sealed runner read-only. It calls its `discover()`, `partition(modules, 6)` and `check_complete()` (problems `[]`, 131 modules). It then runs shard 5's 22 modules exactly as `run_shard` does: one `[sys.executable, "-m", "unittest", *modules]` process, cwd the worktree, under `SPINE_TEST_WORKER=4592`.
+- The sealed files were imported, never edited.
+
+**The environments.**
+- `python3` 3.14.3.
+- A scratch venv of `/opt/homebrew/bin/python3.12` (3.12.14) holding only the workflow's five pins: `psycopg[binary]==3.3.4 fastapi==0.141.1 uvicorn==0.52.0 procrastinate==3.9.0 httpx==0.28.1`.
+- Docker 29.8.0 on macOS, not Linux.
+
+| # | bytes | interpreter | result (verbatim) | capture |
+|---|---|---|---|---|
+| S1 | landing tip `161d770f` | 3.14.3 | `Ran 372 tests in 407.743s` · `OK` · `exit=0 wall=408.6s` | `c3-shard5-py314.txt` |
+| S2 | landing tip `161d770f` | 3.12.14 + CI pins | `Ran 372 tests in 404.167s` · `OK` · `exit=0 wall=407.2s` | `c3-shard5-py312.txt` |
+| S3 | `161d770f` + the third commit cherry-picked (`175a88e2`, local only) | 3.12.14 + CI pins | `Ran 372 tests in 401.673s` · `OK` · `exit=0 wall=402.3s` | `c3-shard5-py312-third.txt` |
+
+**One interpreter check by hand.** Python 3.12's argparse parses `--interval -1` and `ap.error` exits 2 with the same line.
+
+### 13.3 · The cure (the third commit)
+
+**The commit.** `24be41625cc67aec93596cce590085c740ee9077`, `test: third commit on #268's shard 5 red, failing test not established; the between-beats witness judges after the exit`.
+- **The push.** `git push` exited 0 (`49b1f91d..24be4162`), and `ls-remote` answered `24be41625cc67aec93596cce590085c740ee9077`.
+- **What changed.** Only `packages/spine/tests/test_worker_seams.py`, `19 / 19` by numstat. `worker.py` is unchanged at `a07f8032`.
+
+| path | this commit + / − | unit + / − (c8a14e00..HEAD) | lines at HEAD | sha256 (16 hex) | blob |
+|---|---|---|---|---|---|
+| `packages/spine/worker.py` | 0 / 0 | 22 / 7 | 2263 | `dfe1c3031c0e405a` | `a07f8032` |
+| `packages/spine/tests/test_worker_seams.py` | 19 / 19 | 92 / 1 | 781 | `90cec5e61440bbd0` | `679cefc0` |
+
+**The two clock-dependent routes to a false red, both removed:**
+1. **The beat count read 1 s after the mark** (door 4603 A5's route). If a worker stalled more than 1 s between committing the mark and `_log_beat`, the count went red falsely.
+   - It is replaced by a read **after the exit**: `assertNotIn("stopped_before", said())`.
+   - Every beat that starts after the stop skips all its organs and names them in `stopped_before`, so the check does not depend on when the first beat's line was written.
+   - The first beat's organs all ran before the SIGTERM, since its mark, the beat's last statement, was read before it. So the first beat never carries `stopped_before`.
+2. **49b1f91d's premise, "the SIGTERM left within 5 s of the first mark".** It went red whenever the test process itself was slow.
+   - It is replaced by the database's clock read **once the process is gone**: `(gone - first) < interval`, "it exited only once the next beat was due".
+   - A sleep blind to the flag cannot end before `first + interval`, however late the SIGTERM left. So the false pass stays impossible, and a slow test process delays the witness but cannot red it.
+   - The 5 s bound from the SIGTERM is kept. The cure's exit is one 1 s slice plus a close and an interpreter exit: 0.80 s (door 4603) and 0.84 s (mine) measured.
+
+The mark re-read after the exit and the exit-line assertion are unchanged.
+
+### 13.4 · Red first still holds under the door's mutations
+
+**Hardened witness, bytes swapped.** Each run was restored by hash, to `worker.py` `a07f8032` and test `679cefc0`.
+
+| run | `worker.py` | result (verbatim) | capture |
+|---|---|---|---|
+| green | `a07f8032` | `Ran 1 test in 17.470s` · `OK` | `c3-green.txt` |
+| base | c8a14e00's `d1353c6f` | `AssertionError: None != 0 : SIGTERM between beats: exit None (None: still alive) 5.0 s later` · `FAILED` | `c3-base.txt` |
+| beats-once-more | `5729bcaa` | the **mark** (`… 2, 15, 36, 22488 … != … 2, 15, 34, 18188 …`) · `FAILED` | `c3-beats-once-more.txt` |
+| slices-blind | `486db0cd` | `… exit None (None: still alive) 5.0 s later` · `FAILED` | `c3-slices-blind.txt` |
+| no-sleep | `099b0ef3` | `… : it beat again inside its 20 s interval` · `FAILED` | `c3-no-sleep.txt` |
+| flag-unread (door 4603's) | `6f3c0d6e` | the **mark** (`… 2, 16, 33, 759254 … != … 2, 16, 31, 735943 …`) · `FAILED` | `c3-flag-unread.txt` |
+
+**The new clauses, each shown to bite.** `test_mutation.py` edits the test in the worktree; each run was restored by hash.
+
+| mutation | `worker.py` | result (verbatim) | capture |
+|---|---|---|---|
+| the SIGTERM sent 16 s after the first mark (settle 1 s → 16 s) | cure `a07f8032` | `... ok` · `Ran 1 test in 33.029s` · `OK`: a late signal no longer reds the cure (49b1f91d's premise refused a 6 s-late one) | `c3-late-signal-cure.txt` |
+| the same | slices-blind `486db0cd` | `AssertionError: 20.204928 not less than 20 : it exited only once the next beat was due` · `FAILED`: the late signal lets it pass the 5 s bound, and the new clause refuses it | `c3-late-signal-slices-blind.txt` |
+| the mark re-read removed | beats-once-more `5729bcaa` | `AssertionError: 'stopped_before' unexpectedly found in '… beat: {"stopped_before": ["understanding", …]}\n'` · `FAILED`: the post-exit log check bites on its own | `c3-no-mark-reread-beats-once-more.txt` |
+
+**The module run.** `test_worker_seams` and journey 4 in one process, on `a07f8032` / `679cefc0`: `Ran 19 tests in 128.421s` · `OK` · `real 128.82` · exit 0 (`c3-run-modules.txt`, `02:18:38` → `02:20:47` UTC). The five `StandingWorkerReconnects` tests each print `... ok`.
+
+**The gates.**
+- `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0 (`c3-archmap.txt`).
+- `check_landing --base c8a14e00 --head HEAD` (`c3-check-landing.txt`), read before the push: `3 commit(s)  2 path(s)`; sealed ✓; append-only ✓; trailers ✓ for `24be416`, `49b1f91`, `d600848`; digests ✓; `person-data: ✓ clean over 114 added line(s) in 2 file(s)`; `check_landing: ✓ all five checks clean`; `exit=0`.
+
+### 13.5 · Could not verify
+
+- **The failing test on CI.** It is not established. No log exists, and I did not reproduce the failure on macOS under 3.14.3, or under 3.12.14 with the CI pins, three runs in all (S1–S3).
+- **Linux.** Neither Linux Docker nor an ubuntu-latest runner's load was reproduced. Whether the runner lost contact is my reading of the step record (§13.1), not a measurement.
+- **Whether the third commit prevents #268's red.** It removes two false-fail routes of one witness. If the red was a runner fault, or another test's flake, this commit does not touch it. The next CI run on the cut is the only oracle for that.
+- **The job's 37-minute hang.** Its cause is not investigated beyond the step record.
+
+### 13.6 · Slips, disclosed
+
+- **A `cd` in a chain.** One command used `cd <repro worktree> && gh pr view 268 …` to give `gh` its repository. It was read-only, and later `gh` calls used `-R librationhq/platform`. This is the errors ledger's E-3 class again.
+- **A glob that did not match.** One `git grep` over `exchange/DOCKET-2026-09-2*.md` failed at zsh's glob ("no matches found"). I re-ran it with quoted git pathspecs; it found nothing about hung or lost runners.
+
+### 13.7 · Cleanup and cost
+
+**Cleanup.**
+- Shard 5's last module leaves its container up (`test_worker_seams` has no `stop_db`), so after S3 I ran `docker rm -f -v spine-intake-test-pg-4592` (exit 0), and 0 are listed now.
+- `pgrep -fl packages.spine.worker` exited 1, so no worker process was left.
+- The repro worktree was clean (0 porcelain lines) and is removed (`git worktree remove`, exit 0). Its local cherry-pick `175a88e2` was never pushed.
+- My branch worktree is clean, at `24be4162`.
+
+**Cost.**
+- **Agents.** None spawned.
+- **Tokens.** Not measured as billing. The context counter read 14,772,420 left at my first reading after the message, and 14,686,359 before this append: about **86,061** consumed.
+- **Tool uses.** About 40.
+- **Wall clock.** `01:56:19` → `02:28:33` UTC: about 32 minutes. Of that, three shard runs of about 6.8 minutes each.
+- **Test wall clock.** `sum 1543.103 over 13 runs` (S1–S3, the nine witness runs of §13.4, and the module run), by `grep -H '^Ran ' … | awk` under `set -o pipefail`.
