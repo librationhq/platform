@@ -149,3 +149,130 @@ Started 2026-09-26T00:37:08Z. Result: `EXIT=0 WALL=89s` · `Ran 149 tests in 88.
 - **Tool uses:** about 98.
 - **Wall time:** 2026-09-26T00:23:30Z (start, from `date -u`) to about 00:44Z, roughly 21 minutes. The test wall inside that: 17 + 16 + 16 + 16 + 32 + 17 + 89 s ≈ 3.4 minutes of runs.
 - **Not delegated:** everything. I spawned no agents.
+
+---
+
+## Appended 2026-09-26 (about 01:10Z): the second commit, for door 4610's A3
+
+The coordinator relayed that door 4610 was SAFE on `360d67a9`, with AMBER as the row's right state, and asked for a second commit for A3. It asked for three things:
+1. a dated section in the spec, "Reading a completion";
+2. one sentence in the store's docstring naming the two absences;
+3. the witness asserting the section's three readings against a machine close, a human close and a relayed close.
+
+Nothing above this line is edited. Where this section changes a statement made above, it says so.
+
+### Tip and base
+- **Base:** unchanged, `df55890c781f5954432f26716b53dc9af962d1c4`. `origin/main` was re-fetched at the start of this round and was still `df55890c`.
+- **Commits:**
+  - first, `360d67a96104163124a9c7a9bf75a66905439187`;
+  - **second, `35c02b9f010b4a0ff8aec4c73e193034857ce976`**. Subject: "fix: door 4610's A3 (second commit) — the spec says what human_asserted and its two absences mean, and the witness reads it". The trailers are as before and contiguous at the end.
+- **Pushed sha:** `35c02b9f010b4a0ff8aec4c73e193034857ce976`. The push printed `360d67a9..35c02b9f  claude/machine-done-witness-4598 -> claude/machine-done-witness-4598`, and `git ls-remote` returned the same sha.
+- **Tree:** `git status --porcelain` printed 0 lines after the push.
+
+### Files in the second commit (`git diff --numstat 360d67a9 HEAD`)
+| file | +/− | lines now | sha256 (16 hex) |
+|---|---|---|---|
+| `verifier/EXPORT_FORMAT.md` | +52/−5 | 481 | `1e90f6d39fcaac5e` |
+| `packages/spine/tests/test_workorder.py` | +79/−23 | 2888 | `c43e04abde933c6c` |
+| `packages/spine/workorder/store.py` | +6/−1 | 876 | `9dc5e3e68b1a6c40` |
+
+`packages/spine/tests/test_console_dispatch.py` is unchanged in this commit (1176 lines, `3c8ddbe50c511d3e`).
+
+### What changed
+**(1) `verifier/EXPORT_FORMAT.md`** gains an appended, dated section at the end:
+- **Heading:** "## Added 2026-09-26 — Reading a completion: `workorder.closed`, whose `payload` the verifier does not check". It follows the form of *Reading a supersession*: the unenforced disclaimer comes first, and the proof binds the bytes but no layer reads them.
+- **A three-row table** (`actor_type` | `actor_ref` | `human_asserted` in `payload` | what it means):
+  - `system_job` · `workorder.close` · `false`: the machine asserted the completion, and no human did (ruling 115);
+  - `human` · the person's handle · absent: the named person asserted it;
+  - `system_job` · `workorder.record_poll` · absent: a foreign system's close relayed by the poll, and this proof states nothing about who asserted it at their end.
+- **A sentence:** the absence alone never tells the two apart.
+- **A "What this cannot tell you" list:**
+  - a machine close sealed before 2026-09-26 has no key;
+  - the track can reach `work_done` inside a later `assign.acknowledged` transaction, and that event is the owner's acknowledgment, not an assertion of completion;
+  - a `released` or `cancelled` close, or an `abandoned: true` close, records no completion.
+
+**Positional sentences, read first as asked.** Old words are kept with `~~…~~` and a NARROWED/corrected note. I report what was false and when it became false:
+- **"The penultimate section, *Reading a supersession*" was ALREADY FALSE on main.** That section is the 7th of 10 `##` sections, because two sections dated 2026-09-24 follow it. My append did not make it false. It is corrected in place: "~~The penultimate section,~~ The section *Reading a supersession* (no longer the penultimate section, …; corrected 2026-09-26)".
+- **"with exactly one exception, and that exception is marked as one" was ALREADY FALSE on main.** The first section dated 2026-09-24 marks the array order as "the producer's promise, not a rule the verifier checks". My append would have made it false a second time. It is narrowed to "with more than one exception", naming the order promise and adding "The exception added 2026-09-26 is the last section, *Reading a completion*…".
+- **"This section is the spec's one unenforced part"** (in *Reading a supersession*) would have become false with my append. It is narrowed to "an unenforced part of the spec (NARROWED 2026-09-26: not the only one; *Reading a completion*, at the end, is another)".
+- **Not changed:** the `payload` row of the `events[]` table still points only at *Reading a supersession*. It is not false, only incomplete, and the header now names both sections.
+- **The verifier's code is unchanged,** including its docstring's mention of "Reading a supersession", which says "matters for one Libration word in particular" and makes no claim that only one exists.
+
+**(2) `store.py`.** One sentence was added to `close_work_order`'s docstring: "So the key's absence means two things, which only the actor tells apart: under `human`, the named human asserted it; under `system_job` `workorder.record_poll`, a foreign close was relayed and the proof says nothing about who asserted it (the `ponytail:` ceiling at `who` below; `verifier/EXPORT_FORMAT.md`, *Reading a completion*)." No code changed.
+
+**(3) The witness** (`WorkOrderTest.test_a_MACHINE_DONE_seals_system_job_and_the_VERIFIED_PROOF_says_NO_HUMAN_asserted_it`, same name and id as before):
+- **Setup.** The same campus now holds three acknowledged cards, built by a nested `acknowledged()` helper:
+  - the machine's close: `close_work_order`, no `actor_ref`;
+  - a human's close: `close_work_order(..., actor_ref=seat)`;
+  - THEIR close relayed: `record_poll(..., PollResult(their_ref=ref, status="closed"))`.
+- **What is unchanged.** F4, F1 (SQL) and F2 are as before. All three cards are anchored for COVERAGE. The published CLI verifies the export GREEN, with the head pinned and reached.
+- **The new F5 checks:**
+  - it reads the section's table from `verifier/EXPORT_FORMAT.md` (the rows under the heading, header row skipped);
+  - a presence assertion: `len(readings) == 3`;
+  - **one assertion per close:** the close's `(actor_type, actor_ref or "the person's handle", key)` read from the verified bundle must equal its row: machine to row 1, human to row 2, relayed to row 3.
+- **Docstring:** now lists F5 and says that F3's reading is also witnessed here.
+
+### Red first, then green (verbatim; each plant applied, run, and restored with `cmp` exit 0)
+| run | result line(s) |
+|---|---|
+| **GREEN**, the extended witness | `Ran 1 test in 15.641s` · `OK` |
+| σ5a: the section removed from the spec (36 lines), **plant of its absence** | `AssertionError: 0 != 3 : F5: the published spec does not carry ruling 115's three readings of a close` · `Ran 1 test in 16.551s` · `FAILED (failures=1)` |
+| σ5b: `"human_asserted": False` added to THEIR relayed close (`record_poll`'s payload, `store.py:443`) | ``AssertionError: Tuples differ: ('`system_job`', '`workorder.record_poll`', '`false`') != ('`system_job`', '`workorder.record_poll`', 'absent')`` · `Ran 1 test in 16.658s` · `FAILED (failures=1)` |
+| σ5c: the key on the HUMAN branch of `close_work_order` (the shape the earlier security review flagged, planted again for this one run) | ``AssertionError: Tuples differ: ('`human`', "the person's handle", '`false`') != ('`human`', "the person's handle", 'absent')`` · `Ran 1 test in 16.412s` · `FAILED (failures=1)` |
+
+- The machine row's F5 assertion was **not planted separately.** Its plant is main's store bytes, which have no key, and there F2 goes red first (the first round's `red1-main`).
+- The plant diffs are `sigma5a.diff`, `sigma5b.diff` and `sigma5c.diff` in my scratch directory.
+
+### The runs
+- **The four modules, one process, on the committed bytes** (started 2026-09-26T01:06:59Z; `test_workorder`, `test_console_dispatch`, `test_third_party_verifier`, `test_proof_verify`): `EXIT=0 WALL=90s` · **`Ran 134 tests in 89.621s` · `OK`**.
+  - An earlier run of the same four at 01:03:49Z (`Ran 134 tests in 85.993s` · `OK`) was over the spec's pre-correction prose. See the slips below.
+- **The two wall modules** (`test_tenancy_guard`, `test_suite_integrity`), run because the test's SQL was re-wrapped: `Ran 17 tests in 44.990s` · `OK`.
+  - They ran before the spec's final prose corrections. The test file has not changed since.
+  - Neither module reads `EXPORT_FORMAT.md`. That is read, not measured.
+- **The published verifier stays GREEN on the fixture export,** which now carries three closes. This is measured by the passing witness's assertions (exit 0, `GREEN:`, `head pinned and reached`). The CLI's stdout is not printed on a pass.
+- **archmap:** `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` · `ARCHMAP_EXIT=0`.
+- **check_landing** (`--base df55890c --head HEAD`): `EXIT=0`, read on its own before the push. It judged the branch; output verbatim:
+  ```
+  check_landing: base df55890c  head HEAD  2 commit(s)  4 path(s)
+  • sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+  • append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+    · fix_plan.md untouched
+    · session/HANDOFF_LOG.md untouched
+  • trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+    · 35c02b9 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+    · 360d67a declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+  • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+  • person-data: ✓ clean over 260 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+  check_landing: ✓ all five checks clean
+  ```
+- **Container:** `spine-intake-test-pg-4598` was **still running** after the four-module run. I removed it (`docker rm -f -v spine-intake-test-pg-4598` → `EXIT=0`), and a filtered `docker ps -a` then counted 0.
+  - This updates the first section's container line, which was true when it was written: the container was absent then.
+
+### A fork for the founder, recorded as asked
+**Whether ruling 115 reaches a relayed foreign close.**
+- **The hand's conservative reading, as built:** it does not. THEIR close, relayed by `record_poll`, is a `system_job` seal that walks the card to `work_done`, but it relays a foreign record that a person at their end may have closed. So it carries no key, and the spec says this proof states nothing about who asserted it.
+- **Options as I see them:**
+  - (A) as built;
+  - (B) the relay also seals `human_asserted: false`. This would claim what the platform cannot know;
+  - (C) a tracker's `PollResult` reports who closed it, and the relay seals that. This is the `ponytail:` upgrade path.
+- **My recommendation as maker:** (A) until (C) exists, then (C). (B) is not recommended. The decision is his.
+
+### The ledger delta, amended
+- **L-S4.machine-done stays AMBER,** as door 4610 judged. The witnesses and mechanism are unchanged.
+- **Add to the capability text:** "the published spec (`verifier/EXPORT_FORMAT.md`, *Reading a completion*) carries the three readings of a close, and the witness holds a machine, a human and a relayed close to them".
+- **Add `verifier/EXPORT_FORMAT.md` to the evidence.** It is a tracked file.
+
+### Revert
+`git revert 35c02b9f010b4a0ff8aec4c73e193034857ce976 360d67a96104163124a9c7a9bf75a66905439187`, newest first. Both commits are the whole unit.
+
+### Slips this round, disclosed
+- **The count phrases I first typed into the spec were false.** They were "two exceptions", "the second exception", "one of two" and "the spec's second unenforced part", and the 2026-09-24 order promise makes each of them false. My own joined read-back caught them before the commit, and I replaced them with wording that carries no count. The four-module run at 01:03:49Z was over those bytes; I re-ran it at 01:06:59Z on the final bytes.
+- **One invocation ERROR.** When I dropped the `cd` I did not set `PYTHONPATH`, so the first run printed `ModuleNotFoundError: No module named 'packages'` (`Ran 1 test in 0.000s`, `FAILED (errors=1)`). This was my invocation, not the code. Every later run used `PYTHONPATH=<absolute worktree>`, with no `cd` chains this round.
+- **σ5c planted the human-branch key again,** the shape the security review read as my bytes. It lasted one run, and the file was restored (`cmp` exit 0) before anything else ran.
+
+### Cost of this round
+- **Tokens:** about 50,000 by the harness's remaining-token counter (about 14,707,000 when the message arrived; 14,657,839 at the last reading). This is my count.
+- **Tool uses:** about 30.
+- **Wall time:** I did not record this round's start. It ended about 01:10Z, and the previous hand-back was about 00:44Z, so the round took at most about 26 minutes; not measured precisely.
+- I spawned no agents.
