@@ -440,6 +440,66 @@ class CascadeCancel(unittest.TestCase):
         self.assertEqual(self._state(notice, ref, "sms"), "gateway_accepted",
                          "the unruled complaint moved the row anyway")
 
+    def test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN(self):
+        """**LENS A's F1: THE TAIL CLAUSE TOLD A DUPLICATE ITS FACT WAS
+        LOST.** A retried Bounce reads a row already `failed` — the same
+        fact told twice, exactly like the retried Delivery its twin
+        witness covers. But `_DLR_MOVE` carried no
+        ("email","failed","failed") key, so the duplicate fell through to
+        the LOUD refusal and the webhook logged that this bounce is NOT
+        on the record — about a bounce that IS on the record, by this
+        function's own hand. That line is the only place an operator
+        learns a provider is answering about sends we do not have, and
+        every real SNS retry would have filled it with noise.
+
+        So the log silence is asserted, not just the state: a witness
+        that only checked the row would pass while the operator's one
+        signal drowned."""
+        notice, ref, receipt = self._email_leg("dupbnc", "dispatched",
+                                               endpoint="dup@example.edu")
+        self.assertEqual(self._hook(receipt, "Bounce").status_code, 200)
+        self.assertEqual(self._state(notice, ref, "email"), "failed")
+        seals = self._state_seals()
+        with self.assertNoLogs("packages.spine.api.app", level="WARNING"):
+            self.assertEqual(self._hook(receipt, "Bounce").status_code, 200,
+                             "a duplicate bounce answered outside the "
+                             "anti-oracle 200")
+        self.assertEqual(self._state_seals(), seals,
+                         "the duplicate bounce grew the chain")
+        self.assertEqual(self._state(notice, ref, "email"), "failed")
+
+    def test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL(self):
+        """**AN UNAUTHENTICATED PORT MUST NOT BE AN UNBOUNDED
+        CHAIN-APPEND PRIMITIVE** — `_sms_consent`'s lesson (`opted_out IS
+        DISTINCT FROM`) and the notice page's first-counted-fetch-only
+        seal, both in `api/app.py`, are the same law. ESPs retry; a
+        same-state move is LAWFUL in the schema (`OLD.state = NEW.state`
+        returns NEW), so without a guard every retry would rewrite the
+        row and seal another `delivery.state_changed` forever."""
+        notice, ref, receipt = self._email_leg("idem", "dispatched")
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="delivered")
+        after_first = self._state_seals()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT updated_at FROM spine.delivery_projections "
+                        "WHERE notice_id = %s AND channel = 'email'",
+                        (notice,))
+            stamp = cur.fetchone()[0]
+        record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+                   status="delivered")
+        self.assertEqual(self._state(notice, ref, "email"),
+                         "gateway_accepted")
+        self.assertEqual(self._state_seals(), after_first,
+                         "a retried delivery event sealed a second state "
+                         "change — the record churns on the provider's "
+                         "retry schedule")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT updated_at FROM spine.delivery_projections "
+                        "WHERE notice_id = %s AND channel = 'email'",
+                        (notice,))
+            self.assertEqual(cur.fetchone()[0], stamp,
+                             "the retry rewrote the row's clock")
+
     def test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA(self):
         """`carrier_delivered → failed` is not in the edge list and this
         slice does not add it: a late contradiction after a carrier said
@@ -680,9 +740,12 @@ class CascadeCancel(unittest.TestCase):
         #   test_cascade_cancel.CascadeCancel.test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling
         # — it and, by B3,
         #   test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED
-        # are listed above but restored, not replaced. The retried row's
-        # unchanged clock met no σ alone and is not carried; a σ that breaks
-        # it alone, E* green, brings its witness back.
+        # are listed above but restored, not replaced. RESTORED (door 4571
+        # B1): the retried row's unchanged clock is carried by
+        #   test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL
+        # — listed above, restored, not replaced: door 4571's σ O4 (the
+        # identity return rewrites `updated_at`) reddened that test and
+        # nothing in E*.
         self.assertEqual(self._hook(receipt, "Delivery").status_code, 200)
         self.assertEqual(self._state(notice, ref, "email"), "gateway_accepted",
                          "the MX's 250 was answered 200 and did not land "
@@ -696,8 +759,11 @@ class CascadeCancel(unittest.TestCase):
         # return removed) reddens the line below, as it reddened:
         #   test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL (σ 065)
         #   test_cascade_cancel.CascadeCancel.test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN
-        # ponytail: the duplicate bounce's log silence met no σ and is not
-        # carried; a σ that logs on the identity return, E* green, brings it back.
+        # RESTORED (door 4571 B1): both tests above are restored beside
+        # this line, not replaced by it. The duplicate bounce's log silence
+        # is carried by the second (door 4571's σ O3: `_DLR_MOVE` loses the
+        # ("email","failed","failed") key; it reddened that test and nothing
+        # in E*); the retried row's clock by the first (σ O4, above).
         self.assertEqual(self._state_seals(), seals,
                          "the ESP's retries grew the chain")
         # ...and the complaint now RIDES THIS DOOR (founder ruling 7).
