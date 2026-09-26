@@ -146,8 +146,10 @@ def write_export(path, export: dict) -> None:
 
 def read_export(path) -> dict:
     """Read an export FILE back into the bytes-bearing form `verify_export`
-    consumes. Raises (KeyError/ValueError) on a malformed file — a missing key
-    or corrupt base64 — so a skeptic learns the bundle is broken, never a
+    consumes. Raises (KeyError/ValueError/TypeError) on a malformed file — a
+    missing key, corrupt base64, or a value of the wrong JSON type where an
+    object, an array or base64 text belongs (TypeError, unnamed here until
+    door 4628's A9) — so a skeptic learns the bundle is broken, never a
     silent pass. (`verify_export` is what renders a VALID export's verdict;
     this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
     (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
