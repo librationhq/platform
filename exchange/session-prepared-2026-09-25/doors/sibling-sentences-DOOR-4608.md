@@ -224,3 +224,79 @@ Door 4608 (Opus 5.5, xhigh). I made nothing in this unit, spawned no agents, and
   - any cherry-pick onto current main.
 
 SAFE
+
+## Confirmation at 7a73fb93
+
+Written 2026-09-26 06:2x IST. The clock read `Sat Sep 26 06:23:14 IST 2026` at the cleanup. This is the same door, 4608, confirming maker 4593's second commit at the coordinator's request. I made nothing and spawned no agents.
+- **Worktree:** a detached throwaway, `/Users/deepankerseth/Work/.libration-platform-worktrees/door-4608-recheck`. It was removed at the end: `worktree remove exit=0`, `ls` says "No such file or directory", and `worktree list | grep -c door-4608` gives `0`.
+- **Container:** `spine-intake-test-pg-4608`. At the end, `docker ps -a --format '{{.Names}}' | grep -c 4608` gave `0`.
+- **Refs:** `git ls-remote` gives `7a73fb93dd3c12668af3f79057182143ab3cf7c9 refs/heads/claude/sibling-sentences-4593`, whose parent is `01a12ae0`, whose parent is `23cf69b7`. `main` is still `df55890c`.
+
+### The diff is those two files and those points
+
+- **Files:** `git diff --numstat 01a12ae0 7a73fb93` gives `4 3 packages/spine/tests/test_walk_front.py` and `4 3 verifier/README.md`. Nothing else changed.
+- **My A2 is taken, in my suggested form, with a scope clause added.** `verifier/README.md:38-42` now reads: "Today each anchored export's tokens come from the local test authority its worker pinned, so one bundle suffices while the worker keeps that one authority; no signer here yet anchors an export to two independent TSAs (the production TSA pair is not built; G-I-6g, above)."
+- **My A3 is taken by dropping the id.** `grep -n 'F-7' verifier/README.md` finds one line, `:9`, the mention keyed through "the capability ledger's row G-I-6g" at `:11`. The second mention now cites "G-I-6g, above".
+- **My A4 is taken.** `test_walk_front.py:220-223` now reads "the piece-2 endpoint a member's browser would read then says ELEVATE (no browser reads it yet: nothing under `web/` names it; the capability ledger's G-A14-f)". The borderline conditionals are left, as my A4 allowed.
+- **The test file changed only in a docstring.** `test_walk_front.py` gives `code-minus-docstrings equal=True; full-ast equal=False` (the same docstring-blanking AST compare as before, 01a12ae0 against 7a73fb93).
+- **No marked line changed.** `grep -c -e '⌁' -e '⚑'` over the diff gives `0`.
+- **Neither new path is in main's drift.** `grep -x -F` against `git diff --name-only 23cf69b7 df55890c` gave exit 1.
+
+### Each new sentence against the bytes
+
+- **The README against `worker.py:2016-2034`.** `git diff --quiet 01a12ae0 HEAD -- packages/spine/worker.py verifier/verify_libration_export.py web` gave exit 0, so these bytes are the ones I read in the first pass.
+  - With no `SPINE_LOCAL_TSA_DIR`, the worker returns `None` (unconfigured) and anchors nothing. So scoping the sentence to "anchored" exports removes the case my A2 named.
+  - Otherwise it reads the pin once (`ca = env.get("SPINE_TSA_CA") or os.path.join(where, "ca.crt")`, then `pin = f.read()`) and signs with `local_tsa_signer(tsa_dir)`.
+  - Every token is checked by `verify_reply(query_der, token, pinned)`, and a refusal raises `ValueError("the pinned authority refused the token")` before anything stores it (`:2036-2046`). So each stored token is one the pinned authority vouches for.
+  - "while the worker keeps that one authority" carves out the mid-life authority change, which I did not drive.
+  - **Holds.**
+- **The README against `verify_libration_export.py:468`.** An export with no verified checkpoint is `RED [coverage]: no checkpoint verified — this proves nothing` (`:454`, `:468`) under any bundle. The new sentence makes no claim about such an export. **Holds.**
+- **The test against the web grep.** `git grep -n -i -e 'safety-posture' -e 'safety_posture' -e 'elevate_safety_line' -e 'safety_line_elevated' -e 'elevateSafety' -e 'intake/safety' -- web` gave `web-grep exit=1`.
+  - "nothing under `web/` names it" is true of the endpoint's path.
+  - The test's own assertions are on that endpoint: `GET /api/intake/safety-posture` with `elevate_safety_line` false, then true (`test_walk_front.py`, the lines after the docstring).
+  - **Holds.**
+
+### The runs
+
+- **Four modules, one process:** `env -C <worktree> SPINE_TEST_WORKER=4608 PYTHONDONTWRITEBYTECODE=1 /usr/bin/time -p python3 -m unittest packages.spine.tests.test_third_party_verifier packages.spine.tests.test_walk_front packages.spine.tests.test_fictional_register packages.spine.tests.test_corpus`
+  - Result: **`Ran 92 tests in 82.924s`** / **`OK`**, with `modules exit=0` and `real 83.33`. `grep -c -i skipped` gives `0`.
+  - `date -u`: 00:51:22Z before, 00:52:45Z after.
+- **`python3 evals/check_landing.py --base 23cf69b7 --head HEAD`**, run as its own command, gave `check_landing exit=0`. Verbatim:
+  - `check_landing: base 23cf69b7  head HEAD  2 commit(s)  9 path(s)`
+  - `• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched`
+  - `• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer`
+  - `• trailers: ✓ 2 commit(s), parsed by git interpret-trailers --parse` · `7a73fb9 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at 23c` · `01a12ae declares: …` (the same)
+  - `• digests: ✓ 0 claim(s) added, 0 checkable against the tree`
+  - `• person-data: ✓ clean over 130 added line(s) in 9 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)`
+  - `check_landing: ✓ all five checks clean`
+- **`python3 <worktree>/tools/archmap.py --check`:** `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, `archmap exit=0`.
+- **`git status --porcelain --ignored --untracked-files=all | wc -l`:** `0`.
+- **The walls:** I opened no walled path, wrote nothing in any worktree, and used no `cd`. Every command used absolute paths or `env -C`.
+
+### Each finding's new state
+
+- A2, A3 and A4 are taken, as above.
+- A1 stands. The landing must be a fresh cut from current main (`df55890c`), with `check_landing --base origin/main --head HEAD` and `archmap --check` run on that cut. There are now two commits to cherry-pick, `01a12ae0` and `7a73fb93`, or their squash.
+- A5, A6, A7 and A8 were not asked of the maker and stand as written. A6 applies to the re-cut's message.
+
+### BLOCKING
+
+**None.**
+
+### Advisory
+
+**None new.**
+
+### Could not verify
+
+- Everything in the first pass's list still stands.
+- **The mid-life authority change.** An export whose tokens come from two local authorities is now outside the sentence's claim, by its "while the worker keeps that one authority". I still did not drive one.
+- **Modules I did not run here.** At this commit I ran only the four modules the coordinator named. The first pass's thirteen modules ran at `01a12ae0`. This commit changes only a README and one docstring, and the AST witness shows that docstring change is the only change to `test_walk_front.py`.
+
+### Cost
+
+- **Agents spawned:** 0.
+- **Tokens:** about 8k of context by the harness's counter, from about 14,715,500 when the message arrived to about 14,707,000 at this append. That is not a billed figure.
+- **Wall time:** 06:20:55 IST to about 06:24 IST. That covers one module run of 82.924 s (its own `Ran` line), one checker run and one archmap check.
+
+SAFE
