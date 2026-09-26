@@ -304,15 +304,46 @@ def _is_gated(dependant) -> bool:
     return False
 
 
-def console_routes() -> dict[str, bool]:
-    """`"VERB /path" -> is it gated`, for every console route the app
-    SERVES, derived."""
+def console_routes() -> list[tuple[str, bool]]:
+    """`("VERB /path", is it gated)` for EVERY row of every console route
+    the app SERVES, derived, in the order the walk meets them.
+
+    ~~A dict, `"VERB /path" -> is it gated`~~ — RETIRED 2026-09-26 (bypass
+    door 4606's A1). The LAST row with a key won, while Starlette serves the
+    FIRST route that matches: an ungated `GET /api/console/dup-words`
+    followed by a gated twin read as gated, and live, in memory, answered
+    `-> 200 · words in body: True` with this suite GREEN. Every row is kept
+    now: the totality tooth counts each one, and
+    `shadowed_console_routes()` names a key served twice.
+    """
+    # ponytail: a caller that looks one key up takes `dict()` of this, which
+    # keeps the LAST row: lossless while the shadowed-duplicate test is
+    # green, and the very reading it refuses. Take the first row per key
+    # instead if a lookup must read what is served while that test is red.
     rows, _unknown = _resolved()
-    out: dict[str, bool] = {}
-    for key, dep, _shape in rows:
-        if _under_console(key.split(" ", 1)[1]):
-            out[key] = _is_gated(dep)
-    return out
+    return [(key, _is_gated(dep)) for key, dep, _shape in rows
+            if _under_console(key.split(" ", 1)[1])]
+
+
+def shadowed_console_routes() -> list[str]:
+    """Every console `"VERB /path"` that more than one served route answers
+    to, each row named with its gating in walk order: the first is the one
+    Starlette serves; the rest sit behind it and never run."""
+    # ponytail: walk order stands for serving order. That holds for
+    # `app.routes` and an include's candidates; a low-priority route (a
+    # router's `frontend()`, none in this app today) is served after every
+    # other route but met inline, so its "served" label could be wrong while
+    # the refusal stands. Key identity only: a twin spelled `{a}`/`{b}`, or
+    # reached through a catch-all, is another key; every row still counts in
+    # the totality tooth, so neither hides an ungated route, but neither is
+    # named here. Ask each route's own `matches()` to name those.
+    by_key: dict[str, list[bool]] = {}
+    for key, gated in console_routes():
+        by_key.setdefault(key, []).append(gated)
+    word = {True: "gated", False: "UNGATED"}
+    return [f"{key} — served: {word[seen[0]]}; shadowed behind it, never "
+            f"served: {', '.join(word[g] for g in seen[1:])}"
+            for key, seen in sorted(by_key.items()) if len(seen) > 1]
 
 
 def unclassifiable_console_shapes() -> list[str]:
@@ -342,8 +373,7 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         GREEN over every one. The census is taken from the app's own
         resolved table now, and what it cannot classify it refuses out loud.
         """
-        ungated = sorted(k for k, gated in console_routes().items()
-                         if not gated)
+        ungated = sorted(k for k, gated in console_routes() if not gated)
         declared = sorted(set(RATIFIED_PUBLIC) | set(DOCKETED_OPEN))
         self.assertEqual(
             declared, ungated,
@@ -352,7 +382,9 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
             "and not the right is a declaration that has gone stale; a "
             "route in the right column and not the left is an opening "
             "nobody ruled — write its name and its reason into "
-            "RATIFIED_PUBLIC, or put the guard on it")
+            "RATIFIED_PUBLIC, or put the guard on it (a name in the right "
+            "column twice is two routes on one key: "
+            "test_a_SHADOWED_DUPLICATE_route_is_REFUSED names them)")
 
     def test_NOTHING_THE_APP_SERVES_IS_SILENTLY_OMITTED(self):
         """**THE REFUSAL TOOTH — a census that cannot classify a shape must
@@ -411,7 +443,7 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         app.include_router(probe, prefix=sorted(CONSOLE_PREFIXES)[0],
                            dependencies=[Depends(require_operator)])
         try:
-            served = console_routes()
+            served = dict(console_routes())
             key = (sorted(CONSOLE_PREFIXES)[0] + "/inverse-trap-probe")
             self.assertIn(
                 f"GET {key}", served,
@@ -453,7 +485,7 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         for path, methods in probes.items():
             app.add_api_route(path, _probe, methods=methods)
         try:
-            served = console_routes()
+            served = dict(console_routes())
             for path, methods in probes.items():
                 for verb in methods:
                     with self.subTest(route=f"{verb} {path}"):
@@ -467,6 +499,45 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
             app.router.routes[:] = [r for r in app.router.routes
                                     if getattr(r, "path", None)
                                     not in probes]
+
+    def test_a_SHADOWED_DUPLICATE_route_is_REFUSED(self):
+        """**TWO ROUTES ON ONE "VERB /path": STARLETTE SERVES THE FIRST, AND
+        THE CENSUS MUST NOT READ THE OTHER** (bypass door 4606's A1,
+        2026-09-26).
+
+        The census was a dict, so the LAST row with a key won. The door
+        planted an ungated `GET /api/console/dup-words` and a gated twin
+        after it: the app served the words to a caller with no session while
+        this suite ran GREEN, reading the twin that never runs. Every row is
+        kept now, and a key served twice is refused here by name, whatever
+        its gating. The control builds that exact pair in memory first, so
+        the refusal cannot pass by seeing nothing.
+        """
+        from fastapi import Depends
+        path = sorted(CONSOLE_PREFIXES)[0] + "/shadow-probe"
+
+        def _probe() -> dict:
+            return {}
+
+        app.add_api_route(path, _probe, methods=["GET"])
+        app.add_api_route(path, _probe, methods=["GET"],
+                          dependencies=[Depends(require_operator)])
+        try:
+            self.assertEqual(
+                [f"GET {path} — served: UNGATED; shadowed behind it, never "
+                 "served: gated"],
+                [s for s in shadowed_console_routes() if path in s],
+                "an ungated route with a gated twin behind it is not named "
+                "— the census can read the twin that never runs")
+        finally:
+            app.router.routes[:] = [r for r in app.router.routes
+                                    if getattr(r, "path", None) != path]
+        self.assertEqual(
+            [], shadowed_console_routes(),
+            "a console route is served twice on one \"VERB /path\". "
+            "Starlette runs only the FIRST; the rest never run, and a census "
+            "that reads one of them is reading a route nobody reaches. "
+            "Delete the twin, or give it its own path")
 
     def test_the_DOCKET_is_not_a_ratification(self):
         """**IT FIRES IN BOTH DIRECTIONS, ON PURPOSE.**
@@ -516,7 +587,7 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
         second independent expression of "the routes this app serves": the
         app IS the only source. The controls are what stand in for one.
         """
-        routes = console_routes()
+        routes = dict(console_routes())
         self.assertGreater(
             len(routes), 25,
             "the route walk is reaching almost nothing. MEASURED at this "
@@ -539,7 +610,7 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
     def test_no_exemption_OUTLIVES_the_route_it_was_written_for(self):
         """An exemption for a route that no longer exists is a hole waiting
         for the next route to take that name."""
-        served = set(console_routes())
+        served = {key for key, _gated in console_routes()}
         for name in sorted(set(RATIFIED_PUBLIC) | set(DOCKETED_OPEN)):
             with self.subTest(route=name):
                 self.assertIn(
