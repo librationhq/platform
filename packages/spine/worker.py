@@ -349,6 +349,20 @@ def _stop_requested() -> bool:
     return _STOPPING
 
 
+def _sleep_unless_stopped(seconds: float) -> bool:
+    """`run_forever`'s one sleep, between beats and in the backoff: the stop
+    flag is read between 1 s slices, and True means a stop was asked for, so
+    the caller returns instead of beating or reconnecting (door 4564 A1;
+    door 4588 A1). A bare `time.sleep` resumes after the handler (PEP 475)
+    and waits the whole span out."""
+    # ponytail: 1 s slices, so a stop waits up to one; an Event the handler
+    # sets if that second ever matters.
+    deadline = time.monotonic() + seconds
+    while not _stop_requested() and time.monotonic() < deadline:
+        time.sleep(1)
+    return _stop_requested()
+
+
 def _connect(dsn: str, tenant_id: str):
     """`intake/worker.py::_connect`, verbatim in intent: autocommit, with
     the tenant GUC applied AT CONNECT.
@@ -2102,7 +2116,11 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 _log_beat(out)
                 if once or _stop_requested():
                     return out
-                time.sleep(interval)
+                # A STOP BETWEEN BEATS IS HONOURED NOW (door 4588 A1), and no
+                # further beat runs: the mark stays the last completed one's.
+                if _sleep_unless_stopped(interval):
+                    log.info("beat: stop requested between beats — exiting")
+                    return out
             except WORLD as exc:
                 log.warning("beat: the world failed (%s) — reconnecting "
                             "in %ss", type(exc).__name__, BACKOFF_SECONDS)
@@ -2118,12 +2136,7 @@ def run_forever(dsn: str, *, tenant_id: str, interval: int = BEAT_SECONDS,
                 # flag is read between slices and before the reconnect, so
                 # a SIGTERM with the server down exits now, not once it
                 # answers. No connection is open here; nothing is cut.
-                # ponytail: 1 s slices, so a stop waits up to one; an Event
-                # the handler sets if that second ever matters.
-                deadline = time.monotonic() + BACKOFF_SECONDS
-                while not _stop_requested() and time.monotonic() < deadline:
-                    time.sleep(1)
-                if _stop_requested():
+                if _sleep_unless_stopped(BACKOFF_SECONDS):
                     log.info("beat: stop requested during the reconnect "
                              "backoff — exiting")
                     return {}  # no beat ran

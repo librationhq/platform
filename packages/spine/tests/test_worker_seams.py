@@ -35,7 +35,9 @@ half that must not move: an operational error on a LIVE connection (a
 statement timeout) stays one organ's error, and the beat goes on.
 And a SIGTERM while its server is STOPPED (door 4564 A1) is honoured in
 the backoff, not once the database answers: the process exits 0 within a
-third of `BACKOFF_SECONDS` and says why.
+third of `BACKOFF_SECONDS` and says why. A SIGTERM in the sleep BETWEEN
+beats (door 4588 A1) exits 0 within a quarter of the interval, with no
+further beat: its mark stays the last completed beat's.
 """
 import base64
 import contextlib
@@ -525,6 +527,14 @@ class StandingWorkerReconnects(unittest.TestCase):
         `_connect` without asking whether a stop was requested, so a
         SIGTERM while the server is down is honoured only once it
         answers, and a supervisor's stop timeout SIGKILLs the worker.
+    F6  a stop during the sleep BETWEEN beats waits the interval out (door
+        4588 A1): `time.sleep(interval)` never reads the flag and PEP 475
+        resumes it after the handler, so at the default 30 s the stop sits
+        at a supervisor's stop timeout;
+    F7  and then one more beat runs, every organ skipped, whose mark still
+        stamps: the mark claims a beat completed after the stop was asked;
+    F8  the cure over-reaches: the sliced sleep returns without a stop, and
+        the worker beats again inside its interval.
     """
 
     @classmethod
@@ -613,6 +623,61 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertGreaterEqual(
             said.count("the world failed (OperationalError) — reconnecting"),
             2, said[-3000:])
+
+    def test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS(self):
+        err = tempfile.TemporaryFile("w+")  # a file, never a pipe that fills
+        self.addCleanup(err.close)
+
+        def said():  # pread: a seek would move the offset the child shares
+            fd = err.fileno()
+            return os.pread(fd, os.fstat(fd).st_size, 0).decode(
+                errors="replace")
+        interval = 20  # long, so that waiting it out cannot hide in the bound
+        before = self._mark()  # an earlier test's mark is not this process's
+        standing = subprocess.Popen(
+            [sys.executable, "-m", "packages.spine.worker",
+             "--interval", str(interval)],
+            cwd=REPO, stdout=subprocess.DEVNULL, stderr=err, text=True,
+            env={"PATH": os.environ["PATH"],
+                 "SPINE_DATABASE_URL": db_util.DSN,
+                 "SPINE_TENANT_ID": db_util.TENANT})
+
+        def reap():
+            if standing.poll() is None:
+                standing.kill()
+                standing.wait()
+        self.addCleanup(reap)
+        first = self._moved(before, 60)
+        self.assertIsNotNone(first, "the standing worker never beat")
+        # The mark is the beat's last statement, so a second after it is
+        # read the worker is inside its sleep, and (F8) still there.
+        time.sleep(1)
+        self.assertEqual(self._mark(), first,
+                         f"it beat again inside its {interval} s interval")
+        beats = said().count("beat: {")
+
+        # F6. The bound: the cure reads the flag within one 1 s slice, then
+        # closes its connection and exits; the uncured loop sleeps out the
+        # rest of the interval (over 15 s here) and beats once more. A
+        # quarter of the interval refuses that wait and leaves a slow
+        # runner some four seconds.
+        bound = interval / 4
+        standing.send_signal(signal.SIGTERM)
+        asked = time.monotonic()
+        try:
+            code = standing.wait(timeout=bound)
+        except subprocess.TimeoutExpired:
+            code = None
+        self.assertEqual(
+            code, 0,
+            f"SIGTERM between beats: exit {code} (None: still alive) "
+            f"{time.monotonic() - asked:.1f} s later\n{said()[-2000:]}")
+        # F7. No further beat: the mark read again by SQL is the first
+        # beat's, and the log holds no beat line after the stop.
+        self.assertEqual(self._mark(), first, said()[-2000:])
+        self.assertEqual(said().count("beat: {"), beats, said()[-2000:])
+        self.assertIn("beat: stop requested between beats — exiting",
+                      said())
 
     def test_a_STOP_during_the_BACKOFF_EXITS_0_with_the_server_DOWN(self):
         def start():  # whatever happens below, the class's server is back
