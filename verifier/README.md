@@ -36,9 +36,10 @@ python3 verify_libration_export.py EXPORT.json --ca ca.crt
 ```
 Here `ca.crt` is the local test authority's CA (above). `--ca` is
 repeatable; a token verifies if ANY supplied bundle vouches for its
-authority. Today every export anchors to one local test authority, so one
-bundle suffices; no signer here yet anchors an export to two independent
-TSAs (the production TSA pair, F-7, is not built).
+authority. Today each anchored export's tokens come from the local test
+authority its worker pinned, so one bundle suffices while the worker keeps
+that one authority; no signer here yet anchors an export to two
+independent TSAs (the production TSA pair is not built; G-I-6g, above).
 Add `--head SEQ:ROWHASH_HEX` to pin the tenant's true chain head (obtained
 out of band, exactly as you obtain the CA) — see layer 6.
 Add `--explain` for the per-layer transcript. Exit 0 and a line starting
