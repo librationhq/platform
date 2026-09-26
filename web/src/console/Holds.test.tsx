@@ -55,6 +55,8 @@ function holds(over: Partial<CardHolds> = {}): CardHolds {
       kind: 'waiting_card',
       opened_at: new Date(Date.now() - 3 * 3600000).toISOString(),
     }],
+    correction_holds: [],
+    rest_holds: [],
     ...over,
   }
 }
@@ -164,6 +166,13 @@ describe('§7.1 / §7.3 — the calm is EARNED, the admission is AMBER', () => {
       unmount()
       vi.restoreAllMocks()
     }
+    // …and a 200 without those lists is not the contract: admitted amber,
+    // never read as calm (the lexicon guard's cure reads them as served).
+    const { rest_holds: _r, correction_holds: _c, ...bare } = holds(CLEAR)
+    const { container } = await withRead(bare)
+    await waitFor(() =>
+      expect(container.querySelector('.escrefused')).toBeTruthy())
+    expect(container.querySelector('.esccalm')).toBeNull()
   })
 
   it('a FAILED read is an amber admission and never the calm', async () => {
