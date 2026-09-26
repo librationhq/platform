@@ -322,3 +322,166 @@ All of this is read, not measured. **The door should run these modules.**
 - **Tokens:** by the session counter, about 467,000 (from 15,000,000 at start to about 14,533,000 at report time). That is read from the counter, not measured per call.
 - **Agents:** none spawned.
 - **Test wall time inside that:** the four-module run 140.42 s; the law run 44.05 s; the sabotage runner about 5 minutes (13 module runs); the red and green runs about 90 s.
+
+---
+
+## 11. Appended 2026-09-26 06:5x IST (`date` read 06:56:12 IST): the second commit, on door 4611's A1, A2, A3, A4 and A10
+
+*The coordinator asked for this after door 4611 returned SAFE on `437b09c6` (`…/scratchpad/doors/outsider-reenters-triage-DOOR-4611.md`). I read its Advisory whole. Nothing outside these five items moved. I spawned no agents. I worked in the same worktree, with worker 4596 and container `spine-intake-test-pg-4596`, and at the end no container of that name exists (`docker ps -a | grep -c`: 0).*
+
+### 11.1 Tip, files, revert
+
+- **Second commit:** `348837443ba04b062422c046c6874efbd53406a2`, on `437b09c6`.
+- **Pushed:** `437b09c6..34883744`. `ls-remote` returns `348837443ba04b062422c046c6874efbd53406a2`.
+- **Revert this commit only:** `git revert 348837443ba04b062422c046c6874efbd53406a2`.
+- **`origin/main` moved during the work:** it now reads `ce2ecb52b3f73c8b036d821fa17c5795c1004e01`. The branch is still on `df55890c`, and check_landing ran against `df55890c` as the coordinator named.
+
+`git diff --numstat 437b09c6 HEAD`, with each file's line count and sha256 at HEAD:
+
+| file | +/− | lines | sha256 (16) |
+|---|---|---|---|
+| `packages/spine/notify/correction.py` | +37 −3 | 474 | `0e9bb4dda6c46518` |
+| `packages/spine/worker.py` | +7 −19 | 2339 | `c159510c1b1aa76c` |
+| `packages/spine/console/holds.py` | +3 −2 (one field comment) | 250 | `ddc86656ded12363` |
+| `packages/spine/verification.py` | +12 −3 (docstring and comment only) | 412 | `98425a367291d0df` |
+| `verifier/EXPORT_FORMAT.md` | +6 −1 | 439 | `7eac0c86fdb6e50c` |
+| `packages/spine/tests/test_terminal_organ.py` | +94 −0 | 1352 | `ff42408a1c7a511d` |
+
+`app.py`, journey 1 and test_verification are unchanged in this commit. `app.py` is still `ca3a839e0e9fac39`.
+
+### 11.2 What each item became
+
+**A1: the proof gate, witnessed.**
+
+- New test: `test_terminal_organ.py::TheTerminalHolds::test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD`. It is F7a's sibling.
+- The setup: a turned-away card, which the new helper `_turned_away` makes as reopened from `closed_not_campus`, no notice, and its `card.reopened` staged by a named human. Beside it is a bystander whose token is flipped after the anchoring beat.
+- The assertions: `held` is exactly `[(card, "timestamp")]`, `returned` is 0, the card is still reopened, and no `card.reterminalized` is staged.
+- **Red under the door's σ10** (`if not verdict.ok and action != "reopen_verdict_error":`):
+  ```
+  AssertionError: Lists differ: [] != [('01b0ed45-95b1-4dc0-b002-510ac5d39d46', 'timestamp')]
+  ```
+  My first spelling of this test unpacked `[held]`, and under σ10 it went red as an *error* (`ValueError: not enough values to unpack (expected 1, got 0)`), not as a failure. I rewrote it as a list comparison with its own message, and then re-ran σ10 to get the line above.
+- The code under test did not change for A1. The gate was already right (the door's drive showed it), so this witness is red first under the sabotage, not on the first commit's code. Its green on the first commit's code is `Ran 2 tests … FAILED (failures=1)`, where the one failure is the A10 assertion of the other test (below).
+
+**A2 and A10: the branch in one spelling, and the true word.**
+
+- The predicate now lives once, in `notify/correction.py`:
+  - `DISPATCHED`, the states reached only through `notice_dispatch`;
+  - `BACK_TO_TRIAGE`, an SQL fragment over card alias `c`: `c.prior_terminal = 'closed_not_campus' AND NOT EXISTS (… spine.notices n … n.state = ANY(%s))`.
+- Two readers ask it:
+  - `worker.py::_verdict_errors` (worker's `_DISPATCHED` and its `Notice` import are removed);
+  - `correction_holds`, which checks it first and returns `([], [returns_to_triage])` for such a card.
+- **The new word** is `returns_to_triage`. It is appended to `RETURN_HOLDS`, and its definition sits in the same comment block, in that block's form.
+- **Its consumers, checked by `git grep`:**
+  - `console/holds.py::CorrectionHold.reason` is `Literal[RETURN_HOLDS]`, so the word is derived. I also corrected that field's comment on when `correction_event_id` is `None`.
+  - `worker.py::_corrected` reads "no holds", so the card is still never returned to its terminal.
+  - No `web/src` file names any `RETURN_HOLDS` word (the console screen does not render `correction_holds`).
+  - The tests that pin hold lists are `test_living_loop`, `test_terminal_organ` and journey 5, and all their cards are reopened from `resolved`. They pass in the eight-module run below.
+- **Witness for both**, with the setup in one test: `test_terminal_organ.py::TheTerminalHolds::test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE`. It has a turned-away card beside a card reopened from `resolved` with no notice at all, which is a zero-audience rest.
+- **What it asserts:**
+  - after the folding beat, the holds read gives `[(None, "returns_to_triage", 0)]` for the first card and `[(None, "awaiting_confession", 0)]` for the second;
+  - the beat with the pinned CA gives `{"resolved": 0, "returned": 1, "held": []}`;
+  - the bases become `("triaged", "reopened_for_correction")`;
+  - the one return sealed carries `(verdict_error: True, prior_terminal: "closed_not_campus")`.
+- It bites without a new state: a wrongly selected card is refused by the statespec's guard under the lock and shows up as a `held` entry.
+- **Red first on the first commit's code** (06:47 IST):
+  ```
+  AssertionError: Lists differ: [(None, 'awaiting_confession', 0)] != [(None, 'returns_to_triage', 0)]
+  Ran 2 tests in 15.892s
+  FAILED (failures=1)
+  ```
+- **Red under sabotage** (runner `scratchpad/4596/sabotage.py`, each hunk restored and sha-checked; the final line was `restored: c159510c1b1aa76c ca3a839e0e9fac39 0e9bb4dda6c46518`, `EXIT=0`):
+
+| σ | the hunk | result |
+|---|---|---|
+| s11 | `BACK_TO_TRIAGE` loses `c.prior_terminal = 'closed_not_campus'` (the door's σ11; now the one spelling) | exit 1: `Lists differ: [(None, 'returns_to_triage', 0)] != [(None, 'awaiting_confession', 0)]` |
+| s11b | the organ's selection alone loses the clause | exit 1: `{'res[30 chars]d': [{'card_id': '08eae0d8-…', … 'r'}]} != {'res[30 chars]d': []}`, the `held` guard entry for `reopen_verdict_error` |
+| s12 | the holds read ignores the branch | exit 1: `Lists differ: [(None, 'awaiting_confession', 0)] != [(None, 'returns_to_triage', 0)]` |
+
+**A3: one sentence.**
+
+- `verifier/EXPORT_FORMAT.md`, *Reading a supersession*. Right after the bold sentence, in the file's own *AMENDED <date>, old words kept* form, I added: *unless* a `card.reterminalized` whose `payload` carries `verdict_error` has a higher `seq` than that ratification — the return a wrong not-campus verdict seals disowns every ratification before it, and no claims are in force on the card until a later ratification.
+- No other sentence in the file changed, the bold sentence is kept verbatim, and I touched no positional claim. The header's "penultimate section" is untouched and is maker 4598's to handle.
+- By `git grep`, nothing in code pins this file's text.
+
+**A4: two sentences.**
+
+- In `verification.py`, the module docstring and the comment beside the leaf read now say that it takes `_ratified_claims`'s **newest-wins half only**, not its live clause (`_LIVE_RATIFICATION`).
+- They also say why the two cannot differ in this tree: a card the verdict error returned reaches `('active', 'work_done')` only through a fresh ratification, which is then the newest. The door's §3 found the same by reading.
+- No code in that file changed.
+
+### 11.3 The runs
+
+**The door's eight modules, one process** (`date` gave 06:51:18 before the run and 06:54:49 after):
+
+```
+SPINE_TEST_WORKER=4596 PYTHONPATH=<worktree> /usr/bin/time -p python3 -m unittest packages.spine.tests.test_journey_1_member_reports packages.spine.tests.test_journey_2_operator_accepts packages.spine.tests.test_verification packages.spine.tests.test_statespec packages.spine.tests.test_console_route_guard packages.spine.tests.test_terminal_organ packages.spine.tests.test_living_loop packages.spine.tests.test_worker_seams
+Ran 124 tests in 210.819s
+OK
+real 211.45
+EXIT=0
+```
+
+That is the door's 122 plus the two new tests in `test_terminal_organ`, which now has 25 tests; that 25 is inferred from 122 + 2, and I did not re-count it with the loader.
+
+**The SQL law's two modules.** This commit adds a statement in `correction_holds` and edits `_verdict_errors`'s, so these ran:
+
+```
+python3 -m unittest packages.spine.tests.test_tenancy_guard packages.spine.tests.test_suite_integrity
+Ran 17 tests in 43.326s
+OK
+real 43.61
+```
+
+The new `BACK_TO_TRIAGE` constant scopes itself with the join leg `n.tenant_id = c.tenant_id`, and both statements that use it carry `c.tenant_id = %s`.
+
+**archmap** (no route changed, and the new constants are not `def`s or `class`es):
+
+```
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+ARCHMAP_EXIT=0
+```
+
+**check_landing** (its own command; the exit status was read before the push; the push's output went to a file, not a pipe):
+
+```
+python3 evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD
+check_landing: base df55890c781f  head HEAD  2 commit(s)  11 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  · 3488374 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+  · 437b09c declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 564 added line(s) in 11 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+check_landing: ✓ all five checks clean
+CHECK_LANDING_EXIT=0
+PUSH_EXIT=0
+```
+
+`git status --porcelain` shows 0 lines.
+
+### 11.4 The ledger delta, amended
+
+- **J-1.outsider's mechanism** gains `packages.spine.notify.correction::BACK_TO_TRIAGE`.
+- **Witnesses:** add `tests/test_terminal_organ.py::TheTerminalHolds::test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD` and `tests/test_terminal_organ.py::TheTerminalHolds::test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE`. These are isolated witnesses and do not count toward GREEN. J-1.outsider stays **AMBER** on journey 1.
+- **The row text:** the clause "the card's holds read says `awaiting_confession` until the return" is no longer true. It should read "the card's holds read says `returns_to_triage` until the return".
+- **Door 4611's A5** is untouched here. The J-1 row's "no member route reads a report back" and J-1.interrupted's "no status door" still want restating in the ledger landing.
+
+### 11.5 Not done, not verified, slips
+
+**Not done, and outside this ask:** A5–A9. They are the ledger landing's and the founder's (A6 and A7 are digest questions); A8 is a hazard for the day merge is performed, and A9 is fail-safe.
+
+**Not measured:**
+
+- σ9 was not re-run against the moved predicate. My runner's old σ9 hunk targets a worker line that no longer exists. The door drove σ9 red in `test_terminal_organ`'s closed-bases test on the first commit, and the dispatch clause is now inside the one spelling, so by reading the same test and the holds read would both go red. I did not drive it.
+- Per-module test counts for this run come from the arithmetic above, not from the loader.
+
+**Slip:** my first spelling of the A1 witness went red under σ10 as an unpacking error, not an assertion failure. I rewrote it before committing and re-ran σ10; the line in §11.2 is from that re-run.
+
+**Cost of this section:**
+
+- About 30 minutes (06:4x to 06:56 IST) and about 45 tool uses, by my count.
+- About 57,000 tokens by the session counter (about 14,521,000 before the coordinator's message and about 14,463,000 now), read from the counter and not measured per call.
+- Test wall time: the eight-module run 211.45 s real, the law run 43.61 s, the two red and green runs of the new tests about 32 s, and five sabotage runs about 80 s.
+- No agents spawned.
