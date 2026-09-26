@@ -420,8 +420,12 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     the last one.
     #     It compares the last event's `seq` and `row_hash` with the pin and
     #     says which missed, in the CLI's words (door 4549's A4); a seq that
-    #     is not an integer, the bundle's or the pin's, is refused as before,
-    #     never ordered (door 4607's A3).
+    #     is not an integer, the bundle's or the pin's, is never ordered
+    #     (door 4607's A3): unequal to the other, it is refused as not an
+    #     integer; equal to it (`12.0 == 12`, `true == 1`), the row_hash
+    #     compare decides, and a head whose canonical bytes say `12.0` or
+    #     `true` never carries the row_hash of one whose bytes say `12` or
+    #     `1` (door 4628's A12).
     #     ponytail: past the pin only the last event is compared, as in the
     #     CLI — look the pinned seq's row up when the difference matters.
     if expected_head is not None:
@@ -476,7 +480,9 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         # its repr — a line break in it drew lines of its own (door 4607's
         # A4), and a space ran its text into the line (door 4621's A5)
         card = _shown(card_id)
-        card_events.sort(key=lambda e: e["seq"])
+        # already in the order `events` was sorted into, as `cards` was
+        # filled walking it; a second sort compared seqs the first never
+        # compared, and raised (door 4628's A8)
         recomputed = [_leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, leaf in zip(card_events, recomputed):
