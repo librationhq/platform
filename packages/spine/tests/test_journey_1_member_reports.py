@@ -43,10 +43,13 @@ report is a second card and the first is untouched — and the route census
 finds no route under the member surface, `/api/reports`, that reads a report
 back. THE CENSUS'S REACH, SAID ONCE FOR EVERY CLAIM HERE THAT RESTS ON IT:
 `test_console_route_guard._resolved()` classifies the app's routes by method
-and path over every method but HEAD and OPTIONS, which its `verbs()` drops —
-so an OPTIONS- or HEAD-only route is not seen here, a blindness of the shared
-census named and not fixed (door 4550's A15); it lists opaque mounts apart,
-and this module requires none but the console build's `/assets`, whose
+and path; its `verbs()` drops HEAD and OPTIONS beside another method
+(a Starlette `Route`, as FastAPI's schema pages are, adds HEAD beside GET)
+and keeps them where they are all a route has (door 4550's A15, cured in
+the shared census) — so a HEAD- or OPTIONS-only route is seen here, while a
+HEAD or OPTIONS added to a route that has another method is counted under
+that method's row, never its own; it lists opaque mounts apart, and this
+module requires none but the console build's `/assets`, whose
 contents it cannot see; and the SPA shell's key, `GET /{spa_path:path}`, is
 counted against the build (once with one, never without) and otherwise set
 aside by name. Within that reach, after BEAT 1, every session-less route the
@@ -148,8 +151,9 @@ NADIA = living.EP[living.NADIA]
 VISITOR = "+15550159"
 WINDOW = lambda now: "business_hours"  # noqa: E731 — the seam, as a stub
 #: Every session-less route the route census classifies, by method and path
-#: (`_resolved()`'s rows — every method but HEAD and OPTIONS — that
-#: `_is_gated` calls ungated), measured at `9cda4210`. The GETs: the
+#: (`_resolved()`'s rows — HEAD and OPTIONS only where they are all a route
+#: has — that `_is_gated` calls ungated), measured at `9cda4210`; the same
+#: set at `23cf69b7` under the cured census (door 4550's A15). The GETs: the
 #: console's declared-open reads (`test_console_route_guard`'s RATIFIED_PUBLIC
 #: and DOCKETED_OPEN), the intake posture, the notice page, the liveness
 #: probe and FastAPI's own schema pages. The POSTs: the member's two doors and
@@ -448,9 +452,10 @@ class JourneyOne(unittest.TestCase):
                              "a report reached no named owner, or the "
                              "machine signed its own draft")
         # ── WHAT ANYONE REACHES WITH NO SESSION, WITHIN THE CENSUS'S REACH
-        # (the docstring's: every method but HEAD and OPTIONS; no opaque
-        # mount but the build's `/assets`; the SPA key counted against the
-        # build). Every session-less route the census classifies is pinned
+        # (the docstring's: HEAD and OPTIONS only where they are all a route
+        # has; no opaque mount but the build's `/assets`; the SPA key
+        # counted against the build). Every session-less route the census
+        # classifies is pinned
         # by method and path, so a new one turns this red by membership
         # alone. The GETs
         # among them are asked with her card and report ids: the console's
