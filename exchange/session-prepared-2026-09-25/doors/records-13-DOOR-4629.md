@@ -271,3 +271,154 @@ The pushed cut's 19 (line 269, `P/cut-batch-run.log`) is these 17 plus BYPASS-45
 - **Agents spawned:** none. **Delegated:** nothing.
 
 REFUSED
+
+**I did not write a file.** This harness tells sub-agents not to write report `.md` files. This message is the re-check, to be appended verbatim to `P/doors/records-13-DOOR-4629.md` after the first report. `P/`, `T/`, `M/` and `E/` are as defined in the first report.
+
+## Re-check at 809ad876 (#301, the re-cut), written 2026-09-26 16:12 IST
+
+### R0. What was run
+
+- **The tip.**
+  - `git fetch` at 16:06:33 IST gave `origin/main` = `5f149842d9425cb4c025468a844960d7ebd4fea3`, unchanged.
+  - PR #301 is OPEN on `claude/land-records-13v3-2026-09-26` at `809ad87620585992dc79c31ce8f407c9861539ae`: one commit, parent `5f149842`, committed 16:05:54 +0530.
+  - #300 is CLOSED at 10:35:46Z (16:05:46 IST) with mergedAt null, and `ls-remote` finds none of its branch.
+  - Only the v3 branch exists, locally and on the remote. The `records-13` and `records-13v2` branches are gone.
+- **Where I judged.** In a detached throwaway worktree `door-4629-r2`, now removed: `git worktree remove` rc 0, and `worktree list | grep -c door-4629` prints 0.
+- **The diff** (`git diff --numstat origin/main HEAD`, 4 files, +840/−0):
+  - `evidence/doors/records-part12-2026-09-26/DOOR-4625.md` +786 (A);
+  - the docket +30;
+  - the register +22;
+  - `session/HANDOFF_LOG.md` +2.
+- **The PR body and title.** The body equals the message less the subject and the trailers, plus the standard footer. The title equals the subject.
+- **The trailers**, read with `git interpret-trailers --parse`: `Landing-Basis: unattended · … the review: records door 4629 (dispatched on the part's first pushed cut and resumed by message on each later cut it reviews, …)`, `Co-Authored-By`, `Claude-Session`.
+- **CI on #301 at 16:11 IST.** The deterministic checker and vitest are SUCCESS, the six shards were still IN_PROGRESS, and the CI door is a could-not-judge COMMENT (10:36:52Z). I do not gate on CI.
+
+### R1. Append-only
+
+- **Byte-prefixes.** Main's bytes are a byte-prefix of each file (Python `startswith` True):
+  - the docket: 213,652 → 250,013 (+36,361), lines 251 → 281;
+  - the register: 81,043 → 104,660 (+23,617), lines 144 → 166;
+  - the log: +205.
+- **#300's bytes are kept.** #300's docket and register are each a byte-prefix of #301's. Lines 252–274 and rows 145–163 are unchanged, and the new material is lines 275–281 and rows 164–166 only.
+- **No deletions.** Zero `-` lines in all four files.
+- **The ledger.** `git diff --quiet origin/main HEAD -- exchange/CAPABILITY_LEDGER.md` gives rc 0.
+- **The log line.** `## 2026-09-26 16:05 IST — records part 13 … ruling 89's one line — cut from main 5f149842`.
+
+### R2. Each finding against the cure
+
+| finding | the cure at 809ad876 | status |
+|---|---|---|
+| B1 (the copy's note) | Line 1 now reads "… the door's later hand-backs (its re-checks) are appended after the first report in order, each opening with the door's own first line naming which re-check it is." It is `cmp`-equal to `P/doors/records-12-DOOR-4625.md`, and lines 2–786 are identical to #300's copy (`diff` rc 0). The body after the note equals `"\n\n".join` of the four SubagentHandback texts plus "\n", each found once. The three re-checks open "This message is the re-check …", "… the second re-check …" and "… the third re-check …". | cured |
+| B2 (door 4576's "cumulative") | Line 280 and row 165 point at line 262 (label and 14:46 IST exact) and row 155. They name the two passes, give row 17 as the run, and give my true form verbatim: "cumulative over the run (its re-check of `c2ed568c`) and this confirmation". | cured |
+| B3 ("eighteen reports") | Line 279 points at line 256 (label and 14:32 IST exact) and gives my three measurements. Its "the pushed cut's 19 are those 17 plus BYPASS-4571 and DOOR-4627" is exact: `diff` of the two records commits' `evidence/` lists shows only those two added. | cured |
+| A1 (the trailer) | "dispatched on the part's first pushed cut" | cured |
+| A2 (the stretch bound) | "from its first new docket line, at 14:12 IST, to this cut; records part 12's landing, #297, merged at 14:25 IST by the docket's own line". The generator reads `{tfirst}` from the line (`P/cut-records-13.sh:58`). | cured |
+| A3 (markup in quotations) | Lines 253–273 and rows 145–163 are append-only and unchanged. | stands, cosmetic |
+| A4 (row 161's bars) | Row 165 gives the escaped reading. Row 161 itself still splits for a renderer: 10 unescaped bars, where every other new row has 8. That is all the append-only law allows. | cured in the record |
+| A5 (row 152) | Row 165 gives "door 4570 was not resumed (… a cross-window resume was not tried)". | cured |
+| A6 (the brief's premises) | Needed no cure. | n/a |
+
+### R3. The message, sentence by sentence
+
+Every sentence holds against the bytes. The first-report table stands for the unchanged clauses, and these are the changed ones:
+
+- **The byte counts.** The two extensions give +36,361 / 213,652 and +23,617 / 81,043, which are my measurements and `P/copies-records-13v3.txt` alike.
+- **The new lines.** They number 30, file lines 252–281. My re-extraction of the 30 labels, joined with "; ", equals the message's span exactly.
+- **The landings recorded as merged.** #297, #298 and #299 remain the only `**#N merged` lines (254, 271 and 273), and all three are MERGED on gh.
+- **Records door 4629's verdicts.** "#300 (REFUSED)", from line 278, the only `**Records door 4629 SAFE|REFUSED` line.
+- **The ledger counts.** They equal the module's own printer at the tip: rows 212 … SUPERSEDED 1. `P/ledger-records-13v3.txt` is identical to v2's.
+- **The guard.** It printed "the added lines of 4 staged file(s) … 0 added line(s) carry it", and my own scan finds 0 in 840 lines.
+- **The rest.** The copy's first three lines carry no `*Landed copy:` line, and 0 paths move under packages/, web/, db/, verifier/ or tools/.
+
+### R4. The docket's new lines (275–281)
+
+I checked every quoted span mechanically against my saved report, the run logs and the reports (`M/r2/quotes2.py`). The only spans matching nothing outside the docket itself are the founder's words in line 277 and the hand's own proposed forms.
+
+- **275.**
+  - Every quoted run line is verbatim in `P/cut-records-13v2-run.log`, including "message generated: 3989 bytes; 23 new docket lines" and "pushed claude/land-records-13v2-2026-09-26 tip 3319b582".
+  - #300 was opened 10:11:23Z (15:41:23 IST).
+  - The first attempt matches `P/cut-records-13-run.log` (mtime 15:40): it ends at `File "<stdin>", line 24` / `AssertionError`, with no "message generated", no check_landing and no push. With `set -eo pipefail` the commit step is never reached, and no `records-13` branch remains anywhere.
+  - "the generator now reads the tip's docket" holds (`p12=[l for l in tip_docket …]`). The first attempt's own code is not preserved (see Could not verify).
+- **276.**
+  - My transcript's first line (`T/a4f41fa…`) is 10:12:26Z (15:42:26 IST).
+  - Row 164 is my dispatch row.
+  - The brief at `E/…/briefs/records-13-DOOR-4629.md` is `cmp`-equal to the one I was given.
+- **277.**
+  - The founder's quotation is the hand's relay from its own transcript, which I do not read (see Could not verify).
+  - "the two required checks stand green (they do at 15:57 IST)" holds: #300's deterministic checker completed 10:11:38Z and the oracle 10:24:13Z (15:54:13 IST).
+  - The handoff note `exchange/HANDOFF-2026-09-26-afternoon.md` exists on the evidence branch, added in `558e102a` at 15:58:52. The branch is pushed: the remote equals HEAD `de987d08`. See A9 for the tense.
+- **278.**
+  - My saved report (`E/…/doors/records-13-DOOR-4629.md`, `cmp`-equal to `P/doors/records-13-DOOR-4629.md`) is the hand's note line, a blank, my SubagentHandback text (27,167 chars, 16:03:49 IST) exactly, and "\n". That is saved verbatim.
+  - The three B headings are copied exactly.
+  - The A1–A6 summaries are fair.
+  - The could-not-verify list is partial (A8).
+- **279.** Pointer, label, figure and measurements all hold (R2).
+- **280.** Pointer, label, row 17 and the true form all hold (R2).
+- **281.**
+  - Closed at 16:05:46 IST, its branch deleted.
+  - Row 166 is my hand-back row.
+  - Its "(next line)" and "door 4629 resumed on it by message" point past this cut (A9, A10).
+
+### R5. The register's new rows (164–166)
+
+- **164.** My dispatch at 15:42 IST, from my transcript's first line, and the brief path hold.
+- **165.** It points at rows 155, 152 and 161, and each resolves. Its quotations of rows 155 and 152 are in those rows, and its escaped form is row 161's text with `\|`.
+- **166.**
+  - The B1–B3 quotations are my headings verbatim.
+  - My counts "about 108, counted by hand" and "about 0.26 M by my context counter" are verbatim.
+  - The harness figure of 117 tool uses equals the 117 tool_use blocks in my first pass (`T/a4f41fa…`). My hand count was 9 under.
+  - 21 min 37 s is 14 s over my transcript's span (15:42:26 → 16:03:49 IST).
+  - I could not verify 279,941 tokens.
+  - "every other sentence of the message held" and the one-item could-not-verify list are A7 and A8.
+- **Table shape.** Every new row has 8 unescaped bars except row 161.
+
+### R6. The walls
+
+- **Sealed paths.** None of the 4 paths is sealed.
+- **Person-data.** `packages/spine/pii.py` returns `[]` for each file's added lines (786, 30, 22, 2; 840 in all), and check_landing's capture says "clean over 840 added line(s) in 4 file(s)".
+- **Names.** The build machine's account name and the co-founder's first name and surname occur 0 times in the added lines, the message and the PR body.
+- **The ledger module.** `SPINE_TEST_WORKER=4629 python3 -m unittest packages.spine.tests.test_capability_ledger` gives `Ran 3 tests in 0.534s` / `OK`, rc 0.
+- **A clean tree.** `git status --porcelain --ignored` printed 0 lines before removal.
+- **Nothing walled.** Nothing walled was opened, and no repository-wide search was run.
+
+### BLOCKING at 809ad876
+
+**None.**
+- B1, B2 and B3 are cured, and so are A1, A2, A4 and A5.
+- I found no false statement of fact in the 30 new lines, the 22 new rows, the message or the trailers against the bytes, git, gh or the transcripts.
+
+### Advisory at 809ad876
+
+- **A7. Row 166 says "every other sentence of the message held".** My first report's table marked two sentences "loose" rather than "holds": the stretch bound (A2) and the trailer's "first cut" (A1).
+  - The row goes straight on to "A1–A6 advisory", and line 278 describes both, so the record read whole does not mislead.
+  - A later row could say "held, the stretch bound and the trailer's wording loose (A1, A2)".
+- **A8. Line 278 and row 166 relay my could-not-verify only in part.** Line 278 lists three items and row 166 one, neither marked "among them". My list had seven. The four missing items:
+  - line 252's check_landing for #297's cut (no capture);
+  - line 259's `set -e` cause (the hand's test, not re-run);
+  - line 268's "removed at 15:07 IST" (the hand's act);
+  - whether door 4570 could have been resumed across windows.
+  - THE_HANDOFF §3.17 asks that a door's hedges travel whole. A dated line in the next part naming the four would close it.
+- **A9. Two lines record acts ahead of the acts.** This is the class line 257 names, though here each act did follow.
+  - Line 277 was committed at 15:57:36 (`E/` `dea74ddf`). It says, under "Taken:", "the handoff note is exchange/HANDOFF-2026-09-26-afternoon.md on the evidence branch, the branch pushed; the memory's resume point rewritten". The note was added at 15:58:52. The memory I did not check.
+  - Line 281 is in the 16:05:54 commit. It says "door 4629 resumed on it by message", and my resume arrived at 16:06:27 IST (`T/a4f41fa…` line 465).
+  - Both are now true, except the unchecked memory. Future-tense wording would have been exact.
+- **A10. Line 281's "(next line)" resolves only on the evidence branch.** It is `E/` docket line 282 ("(16:07 IST) **Records part 13 re-cut from main `5f149842`, pushed and opened as #301**"). #301's docket is a byte-prefix of that one. In this landing the pointer has nothing below it, and it lands with part 14 (the shape of door 4625's A17).
+- **A3 stands**, cosmetic. Row 161's rendering stands too: the law allows only the correction row.
+
+### Could not verify at 809ad876
+
+- **The founder's words in line 277** ("We're close to the session limit … Then stop."). They are relayed from the hand's transcript, which I do not read.
+- **The first attempt's generator code.** `P/cut-records-13.sh` has since been edited (mtime 16:05). Its stdin line 24 still falls on the `#297 merged` lookup, which is consistent with line 275's account, but the old line itself is not preserved.
+- **"the memory's resume point rewritten"** (line 277).
+- **The harness token figure of row 166** (279,941), and every other harness token figure.
+- **#301's shards.** They were still running at 16:11 IST.
+
+### Cost of this re-check
+
+- **Tokens:** about 0.05 M by my context counter: 14,723,279 after my first hand-back, about 14,675,000 at this writing. It is not a billing figure.
+- **Tool uses:** 26 by my own count this time, including this hand-back. My first pass's harness figure of 117 equals its transcript's tool_use count, so my "about 108" was 9 under.
+- **Wall time:** 16:06:33 IST (the first command's `date`) to about 16:14 IST.
+- **Machine time:** one ledger-module run and one person-data scan.
+- **Agents spawned:** none. **Delegated:** nothing.
+
+SAFE
