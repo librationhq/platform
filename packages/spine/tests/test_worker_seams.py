@@ -659,37 +659,37 @@ class StandingWorkerReconnects(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(self._mark(), first,
                          f"it beat again inside its {interval} s interval")
-        beats = said().count("beat: {")
 
-        # F6. The bound: the cure reads the flag within one 1 s slice, then
-        # closes its connection and exits; the uncured loop sleeps out the
-        # rest of the interval (over 15 s here) and beats once more. A
-        # quarter of the interval refuses that wait and leaves a slow
-        # runner some four seconds.
+        # F6. Two bounds, and neither rests on how fast THIS process runs.
+        # Prompt: the cure's exit is one 1 s slice, a connection close and
+        # an interpreter exit (0.80 s and 0.84 s measured), so a quarter of
+        # the interval from the SIGTERM leaves a loaded runner four seconds.
+        # Before the next beat was due, by the database's clock read once
+        # the process is gone (door 4603 A5): a sleep blind to the flag
+        # cannot end before `first + interval` however late the SIGTERM
+        # left, so a slow test can delay this witness but never pass it.
         bound = interval / 4
         standing.send_signal(signal.SIGTERM)
         asked = time.monotonic()
-        # The database's clock, read once the SIGTERM has left, within the
-        # bound of the first mark (door 4603 A5): a sleep blind to the flag
-        # then has at least interval - bound (three bounds) still to run,
-        # so no late signal can let it pass the bound.
-        with psycopg.connect(db_util.DSN, autocommit=True) as c:
-            sent = c.execute("SELECT clock_timestamp()").fetchone()[0]
-        self.assertLess((sent - first).total_seconds(), bound,
-                        "the SIGTERM left too late for the bound to bite")
         try:
-            code = standing.wait(
-                timeout=max(0, asked + bound - time.monotonic()))
+            code = standing.wait(timeout=bound)
         except subprocess.TimeoutExpired:
             code = None
         self.assertEqual(
             code, 0,
             f"SIGTERM between beats: exit {code} (None: still alive) "
             f"{time.monotonic() - asked:.1f} s later\n{said()[-2000:]}")
-        # F7. No further beat: the mark read again by SQL is the first
-        # beat's, and the log holds no beat line after the stop.
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            gone = c.execute("SELECT clock_timestamp()").fetchone()[0]
+        self.assertLess((gone - first).total_seconds(), interval,
+                        f"it exited only once the next beat was due"
+                        f"\n{said()[-2000:]}")
+        # F7. No further beat, read only once the process is gone, never
+        # on a clock: the mark read again by SQL is the first beat's, and
+        # no beat line lists organs a stop skipped (every beat that starts
+        # after the stop skips them all and names them in `stopped_before`).
         self.assertEqual(self._mark(), first, said()[-2000:])
-        self.assertEqual(said().count("beat: {"), beats, said()[-2000:])
+        self.assertNotIn("stopped_before", said(), said()[-2000:])
         self.assertIn("beat: stop requested between beats — exiting",
                       said())
 
