@@ -182,6 +182,7 @@ class TheStandaloneVerifier(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
+        db_util.stop_db()
         shutil.rmtree(cls.tsa_dir, ignore_errors=True)
         shutil.rmtree(cls.workdir, ignore_errors=True)
         shutil.rmtree(cls.foreign_dir, ignore_errors=True)
@@ -412,12 +413,15 @@ class TheStandaloneVerifier(unittest.TestCase):
         `row_hash` with the pin; each way they can miss is said as what was
         compared, in the CLI and the in-tree verifier alike, and what is
         refused is unchanged. A pin whose row_hash differs at the head's own
-        seq is what a rewritten head is to this check (journey 5's ④b
-        rewrites the event itself); a pin past the head is what a dropped
-        tail is (the test above). A seq that is not an integer — every
+        seq is what a rewrite at or before the head is to this check — the
+        head's row_hash carries every row before it (journey 5's ④b
+        rewrites the head itself; door 4607's A2 an earlier event, the chain
+        re-derived); a pin past the head is what a dropped tail is (the test
+        above). A seq that is not an integer — every
         event's a string, the chain re-derived over it, so layers 1 and 2
         pass — is still refused here in one line, never ordered into a
-        stack trace."""
+        stack trace; and so is a pin whose seq is not an integer, which
+        only the in-tree verifier can be handed (door 4607's A3)."""
         seq, rh = self._true_head_arg().split(":")
         seq, other = int(seq), ("0" if rh[0] != "0" else "1") + rh[1:]
 
@@ -439,8 +443,9 @@ class TheStandaloneVerifier(unittest.TestCase):
             "a rewritten head": (
                 self.bundle, f"{seq}:{other}",
                 f"the chain head is seq {seq}, the pinned seq, but its "
-                f"row_hash is not the pinned row_hash — the chain at seq "
-                f"{seq} is not the pinned chain (a rewritten head)"),
+                f"row_hash is not the pinned row_hash — the head, or an "
+                f"earlier event with the chain re-derived after it, was "
+                f"rewritten"),
             "a dropped tail": (
                 self.bundle, f"{seq + 1}:{rh}",
                 f"the chain head is seq {seq}, short of the pinned head seq "
@@ -472,6 +477,12 @@ class TheStandaloneVerifier(unittest.TestCase):
                                                  "row_hash": bytes.fromhex(h)})
                 self.assertEqual((v.ok, v.failed_layer, v.detail),
                                  (False, "truncation", words))
+        v = verify_export(read_export(self.bundle), trusted_ca_pem=ca,
+                          expected_head={"seq": str(seq),
+                                         "row_hash": bytes.fromhex(rh)})
+        self.assertEqual((v.ok, v.failed_layer, v.detail), (
+            False, "truncation", f"the chain head is seq {seq}, not the "
+            f"pinned head seq '{seq}' (not an integer)"))
 
     def test_a_MALFORMED_seq_range_is_UNUSABLE_not_a_crash(self):
         """The tool's F-1 contract: ONE verdict line, never a stack-trace.

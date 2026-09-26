@@ -340,7 +340,8 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     the last one.
     #     It compares the last event's `seq` and `row_hash` with the pin and
     #     says which missed, in the CLI's words (door 4549's A4); a seq that
-    #     is not an integer is refused as before, never ordered.
+    #     is not an integer, the bundle's or the pin's, is refused as before,
+    #     never ordered (door 4607's A3).
     #     ponytail: past the pin only the last event is compared, as in the
     #     CLI — look the pinned seq's row up when the difference matters.
     if expected_head is not None:
@@ -348,12 +349,12 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
             return _fail("truncation", f"the chain head is seq {pin}, the "
                          "pinned seq, but its row_hash is not the pinned "
-                         f"row_hash — the chain at seq {pin} is not the "
-                         "pinned chain (a rewritten head)")
+                         "row_hash — the head, or an earlier event with the "
+                         "chain re-derived after it, was rewritten")
         if seq != pin:
             return _fail("truncation", f"the chain head is seq {seq!r}, " + (
-                f"not the pinned head seq {pin} (not an integer)"
-                if type(seq) is not int else
+                f"not the pinned head seq {pin!r} (not an integer)"
+                if type(seq) is not int or type(pin) is not int else
                 f"short of the pinned head seq {pin} — the events after seq "
                 f"{seq} are missing (a dropped tail)" if seq < pin else
                 f"past the pinned head seq {pin} — the bundle runs beyond the "
