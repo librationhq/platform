@@ -31,7 +31,9 @@ replaced by this one; the two are siblings.
      drained through `notify.send.run_send`, and held rows whose clock has
      elapsed are released (`release_deferred`). Every one of those goes
      through the REAL fence: a freeze refuses, a revocation refuses, the
-     cap refuses, a suppression is recorded per person.
+     cap refuses, a suppression is recorded per person. A pending item
+     whose notice a human recalled is ended first (`complete_recalls`,
+     ruling 118): it can never fly, and the rail lets it go.
   4. **THE LAST INCH** — `open_restore_reach_tasks` opens the tasks a named
      human must work, and seals that it did.
   5. **THE CHAIN** — `fold_staging` folds this beat's staged events into
@@ -49,7 +51,9 @@ replaced by this one; the two are siblings.
      GREEN verdict seals `card.proof_finalized` — naming a checkpoint over
      the card's root whose token verifies against the pin — and reaches
      `resolved`. Anything less holds there, named with the layer that
-     failed.
+     failed. A card whose protection reached nobody does not move while a
+     draft is still armed or a recall still in flight on the rail: it
+     stays `active`, held at layer `rest` with the reason (ruling 118).
 
 Fold is LAST on purpose: everything the beat sealed lands in the chain
 before the process sleeps, and a correction a human staged through the
@@ -261,7 +265,8 @@ from packages.spine.paging import sweep_pages
 from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
-from packages.spine.notify.lifecycle import expire_due_notices
+from packages.spine.notify.lifecycle import (complete_recalls,
+                                             expire_due_notices, rest_holds)
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
@@ -811,8 +816,11 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None) -> dict:
-    """Arm, drain, release. Every send rides the REAL fence — on BOTH
-    wires (ruling 71): the email seam goes wherever the SMS seam goes.
+    """Complete recalls, arm, drain, release. Every send rides the REAL
+    fence — on BOTH wires (ruling 71): the email seam goes wherever the SMS
+    seam goes. The recalls first (ruling 118): a pending item whose notice's
+    approval was superseded ends before the drain, so it is never claimed
+    and refused again, and a zero-audience card waiting on it may rest.
 
     The pending set is read ONCE per beat and each item is attempted at
     most once, so an item the fence permanently refuses cannot spin inside
@@ -820,6 +828,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     gap, which is `dispatch.py`'s and not this worker's to invent a cure
     for).
     """
+    recalled = complete_recalls(conn, tenant_id=tenant_id)
     armed = _arm_approved(conn, tenant_id=tenant_id)
     dispatched, refused = [], []
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
@@ -847,8 +856,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # once due.
     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
                                 email_adapter=email_adapter)
-    return {"armed": armed, "dispatched": dispatched, "refused": refused,
-            "released": released}
+    return {"recalled": recalled, "armed": armed, "dispatched": dispatched,
+            "refused": refused, "released": released}
 
 
 # ── organ 6: the ratified card ───────────────────────────────────────────
@@ -1460,6 +1469,22 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     held, pending = [], []
     for card_id, base in rows:
         if base == "active":
+            # RULING 118: a card whose protection reached nobody rests only
+            # when nothing it armed is still on the rail — otherwise it
+            # stays `active` and the hold says which (`rest_holds`, the read
+            # the card's holds show). ponytail: read before the engine's
+            # lock, sound because at this gate a hold can only clear —
+            # nothing arms a notice that is not `approved`, and nothing
+            # approves on a completed track; re-read it under the lock (a
+            # `belt=` over a cursor) if a writer ever arms another state.
+            with conn.cursor() as cur:
+                waits = rest_holds(cur, tenant_id=tenant_id, card_id=card_id)
+            if waits:
+                held.append({"card_id": card_id, "layer": "rest",
+                             "detail": "; ".join(
+                                 f"{w['reason']} {w['notice_id']}"
+                                 for w in waits)})
+                continue
             try:
                 commit_action(conn, tenant_id, card_id,
                               "resolve_pending_proof", None,
