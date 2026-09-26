@@ -1486,3 +1486,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 06:20 IST — records part 10 v3 of 2026-09-26: the docket and register to the resume (the register's landed rows kept, a completion row appended), the morning handoff, records door 4578's report, the 09:00 digest's dated corrections (A22, A23, A26), G-A14-f's label and attribution (A21); ruling 89's one line — cut from main df55890c
 
 ## 2026-09-26 07:55 IST — landing: the OpenSSL hedge lifted on door 4579's record — HEDGED emptied, five rows AMBER → GREEN (L-S1, L-S3, L-S4, I-5, R-S8.egress), the ids pin advanced (a checker change under ruling 64: door 4589 SAFE, bypass door 4590 SAFE, the register entry); maker 4585; ruling 89's one line — cut from main ce2ecb52
+
+## 2026-09-26 08:22 IST — landing: the route guard's census keeps HEAD- and OPTIONS-only routes (door 4550 A15) — a checker change under ruling 64: maker 4594; door 4605 SAFE; bypass door 4606 SAFE on 561332f2; the register entry; J-1.interrupted, J-all.privacy and R-OP.census deltas, no state move; ruling 89's one line — cut from main c990f6ce
