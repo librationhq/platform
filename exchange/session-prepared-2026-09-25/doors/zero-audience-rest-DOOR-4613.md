@@ -265,3 +265,98 @@ I checked the maker's §8 against the bytes.
 - **Delegated:** nothing. I spawned no agents.
 
 SAFE
+
+## Confirmation at 943805ce (2026-09-26, 01:48Z–01:53Z; 07:23 IST at writing, from `date`)
+
+The coordinator asked for this after maker 4600's second commit. I ran it in a new throwaway worktree, `door-4613-c`, detached at `943805cefd5247d81c50ee9c34c2292daa686a54`. The worktree is removed (`git worktree remove`, exit 0). `docker ps -a --filter name=spine-intake-test-pg-4613` printed nothing afterwards. I spawned no agents and wrote nothing to the branch.
+
+**The tip and the diff.**
+- `git ls-remote origin refs/heads/claude/zero-audience-rest-4600` gives `943805cefd5247d81c50ee9c34c2292daa686a54`.
+- `git log --oneline df55890c..943805ce` shows two commits: `943805ce` on `f564146a`.
+- `git diff --numstat f564146a 943805ce` lists exactly seven files, matching the coordinator's figures:
+  - ARCHITECTURE_MAP.md 1/1
+  - console/holds.py 10/7
+  - notify/lifecycle.py 18/8
+  - tests/test_terminal_organ.py 37/2
+  - worker.py 17/13
+  - web/src/console/Holds.test.tsx 16/0
+  - web/src/console/Holds.tsx 16/0
+- No path under `db/`, `packages/spine/statespec` or `evals` changed (`git diff --name-only df55890c HEAD -- …` prints 0 lines). There is still no migration and the statespec is still untouched.
+
+**The points, against the bytes.**
+- **The panel stays silent over a held rest (door A1).** `Holds.tsx:627-628` adds `(data.rest_holds ?? []).length === 0` and `(data.correction_holds ?? []).length === 0` to `clear`, so the calm sentence at :648 renders only when both lists are empty. Neither list is rendered. `RestHold` is typed, and `correction_holds` is typed `unknown[]`.
+- **The rest read is keyed on the gate (door A5).** `rest_holds` gains `EXISTS (… spine.cards c WHERE c.tenant_id = %s AND … base 'active' AND resolve 'verified_resolved' AND protect 'protect_complete')` (lifecycle.py:537-540). A sixth parameter is passed for the added `c.tenant_id = %s`, so the placeholders and parameters match (6/6). The header, docstring and field comment say "off the gate it is empty".
+- **`complete_recalls` moved to the terminal organ (door A3).** It is at worker.py:1377, per tenant, before the gate read. The dispatch-side call and its `recalled` key are removed from `_dispatch`. `_terminal`'s output carries `recalled` only when it is non-zero (:1419, :1478).
+  - The only readers of `"recalled"` at the tip are the two witness assertions (test_terminal_organ.py:1470, :1529). A grep over `packages` and `web` finds the word elsewhere only as a reason string in `test_lifecycle`.
+  - The terminal organ is gated on `sign` and `trusted_ca_pem` (worker.py:1601-1605), not on the SMS seam.
+- **The first commit's message (door A2)** is corrected in the second commit's body ("the base rested all three cards, two of them zero-audience"). The first commit's message itself stands, as append-only history.
+
+**Driven by me.** The module is `<my scratchpad>/4613/drive_c_4613.py`, five drives on fictional tenants, run with `SPINE_TEST_WORKER=4613`, 01:52:42Z–01:52:58Z. It gave `Ran 5 tests in 16.432s` / `OK` / `real 16.74`.
+- **D5's shape now rests: a pending recall with no SMS seam.**
+  - Before the beat, the read gives `rest: [('withdrawn', 'recall_in_flight')]`.
+  - The beat, with `adapter=None`, returns `dispatch: {'unconfigured': 'adapter (the SMS seam — no provider exists at T0)'}` and `terminal: {'resolved': 1, 'returned': 0, 'held': [], 'recalled': 1}`.
+  - The base is `resolved`, the rail is `['dead_letter']`, and the read gives `rest: []`.
+  - At `f564146a`, the same shape held for two beats (D5 above).
+- **D7's shape reads no rest hold.**
+  - A `guiding` card with its slot unserved and a claimed recall reads `{'unserved': 1, …, 'rest': []}`.
+  - After the discharge the card reaches the gate (`protect_complete`) and the read gives `rest: [('withdrawn', 'recall_in_flight')]`. So the hold appears on the gate and only there.
+- **D4's shape still holds, then rests.**
+  - Beat 1 returns `held: [{'layer': 'rest', 'detail': 'recall_in_flight <n>'}]` with the rail `['claimed']`.
+  - The dispatcher's `proceed_to_wire` raises `EpochStale`.
+  - Beat 2 returns `terminal: {'resolved': 1, 'returned': 0, 'held': [], 'recalled': 1}` with the rail `['dead_letter']` and `wire.sent: []`.
+- **The fate of the dispatch-side call is as the maker states it.**
+  - *A recall made between beats is tried once by the drain, which claims nothing, and then ends in the terminal organ the same beat.* D3's shape with the SMS seam: `dispatch.refused` names the item once ("notice … is 'withdrawn' with approval None:"). The terminal returns `{'resolved': 1, 'returned': 0, 'held': [], 'recalled': 1}`. The item ends `('dead_letter', claimant None, attempt_count 0, dead_lettered_at set)`, and `wire.sent: []`.
+  - *With the SMS seam but no proof seam, the item is tried and refused every beat and no card rests.* Two beats with `adapter=FakeWire()` and no `sign`/CA: `dispatch refused n=1` on each, `terminal: {'unconfigured': 'sign + trusted_ca_pem …'}`, the base stays `active`, the rail stays `['pending']`, and `wire.sent: []`.
+  - Neither case changes what is sent or what rests.
+
+**The console witnesses.**
+- I ran `npm --prefix <worktree>/web ci` (exit 0), then `npm --prefix <worktree>/web test`, which is `vitest run --reporter=verbose`. CI runs `npx vitest run`: the same runner, a different reporter. The result was exit 0:
+```
+ ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a card held at REST or at its RETURN is never read as calm (door 4613 A1) — the panel stays silent 9ms
+ Test Files  10 passed (10)
+      Tests  282 passed (282)
+```
+- **The witness bites.** With the one line `&& (data.rest_holds ?? []).length === 0` deleted from `Holds.tsx`, `npm --prefix <worktree>/web test -- src/console/Holds.test.tsx` gave `× … a card held at REST or at its RETURN is never read as calm (door 4613 A1) …` / `Test Files  1 failed (1)` / `Tests  1 failed | 29 passed (30)` / exit 1. The bytes were restored (sha256 `7966b023e3a2fe04` before and after), and `git status --porcelain` printed 0 lines.
+- I did not delete the `correction_holds` clause separately.
+
+**The runs, one process.** The command was `SPINE_TEST_WORKER=4613 PYTHONPATH=<worktree> /usr/bin/time -p python3 -m unittest` over the same nine modules as §6 (test_console_holds is among them), 01:49:28Z–01:52:34Z:
+```
+Ran 179 tests in 185.453s
+
+OK
+real 186.35
+exit=0
+```
+The split is test_terminal_organ 26 + test_statespec 33 + test_console_holds 27 + test_tenancy_guard 11 + test_suite_integrity 6 + test_living_loop 20 + test_send_worker 20 + test_journey_3_recipient_guided 1 + test_lifecycle 35 = 179. test_terminal_organ has gained `test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM` (test_terminal_organ.py:1504).
+
+**check_landing and archmap.**
+- `python3 evals/check_landing.py --base df55890c --head HEAD` gave **exit 0**, read in its own command:
+  - `2 commit(s)  8 path(s)`;
+  - sealed set: none touched, no never-open lane touched;
+  - append-only: `fix_plan.md` and `session/HANDOFF_LOG.md` untouched;
+  - trailers: both commits declare `unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5`;
+  - digests: 0 claims;
+  - person-data: `clean over 489 added line(s) in 8 file(s)`;
+  - the last line: `check_landing: ✓ all five checks clean`.
+- `python3 tools/archmap.py --check` printed `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` (exit 0).
+- `git status --porcelain` printed 0 lines throughout; `web/node_modules` is ignored by `web/.gitignore`.
+
+**Disposition of my advisories at 943805ce.**
+- **Door A1 (the calm over a held rest): cured.** It is witnessed by the vitest test above, which bites. The same cure silences the calm over `correction_holds`, which is door 4525's A9.
+- **Door A2 (the first message): corrected** in the second commit's body.
+- **Door A3 (indefinite holds): partly cured.** D5's no-SMS-seam case now rests. A claim whose dispatcher died (ceiling iii, no reaper) still holds indefinitely. Recalls complete only where the terminal organ runs, which needs the proof seam, and there no card rests in any case.
+- **Door A4 (tenant-wide scope): stands as written.** It is now in the terminal organ.
+- **Door A5 (the read off the gate): cured** (D7 above).
+- **Door A6 and door A7: stand unchanged.**
+- **One small precision, not a blocking matter.** `complete_recalls`' docstring says "never gated on the SMS seam, so a campus with no seam still completes a recall". It is still gated on the proof seam. The maker's commit body says so; the docstring does not.
+
+**BLOCKING at 943805ce: none.** The behaviour I drove matches the ruling's reading of §2, and the three cures do what the coordinator's message says.
+
+**Could not verify at 943805ce:**
+- The journeys 1, 2, 4 and 5 and the rest of the oracle were not run here. They are the oracle's.
+- The `correction_holds` half of the calm's cure was not mutated separately.
+- CI's Python 3.12 and OpenSSL 3.0.x, as before.
+
+**Cost of the confirmation:** about 17,000 tokens by the harness counter (about 14,752,000 to about 14,735,000), about 30 tool uses (an estimate), and 01:48Z–01:53Z of wall time. Test compute was 186 s for the module run, 16.7 s for the drive, about 30 s for vitest and about 10 s for the vitest mutation, plus the `npm ci`. Nothing was delegated.
+
+SAFE

@@ -219,3 +219,158 @@ This is a delta to merge into the base row. It is not a paste.
 - **Tool uses:** about 100, counted by hand from my transcript. That is an estimate, not a measurement.
 - **Wall time:** from 00:44:23Z (the first `date`) to about 01:17Z, roughly 33 minutes.
 - **Test compute:** the red run 17.1 s; the green run 17.8 s; nine sabotage runs of about 18 s each; two five-module runs of 89.5 s and 87.9 s.
+
+---
+
+## APPENDED 2026-09-26 01:48Z · the second commit, on door 4613's A1, A3 and A5
+
+This section follows the coordinator's message relaying door 4613 (SAFE on `f564146a`, no blocking finding). I read the door report's Advisory whole: `…/scratchpad/doors/zero-audience-rest-DOOR-4613.md`. I spawned no agents.
+
+### A · Tip
+
+- **Base:** still `df55890c781f5954432f26716b53dc9af962d1c4`.
+- **Branch:** now carries two commits:
+  - `f564146ac435af5398096476b647d30890340c8b` (the unit);
+  - `943805cefd5247d81c50ee9c34c2292daa686a54` (this cure).
+- **Pushed:** `git push origin claude/zero-audience-rest-4600`, run as its own command with no pipe, printed `f564146a..943805ce  claude/zero-audience-rest-4600 -> claude/zero-audience-rest-4600`. `git ls-remote` then gave `943805cefd5247d81c50ee9c34c2292daa686a54	refs/heads/claude/zero-audience-rest-4600`.
+- **Tree state:** `git status --porcelain` printed 0 lines.
+- **`origin/main`:** has moved to `ce2ecb52` ("records: part 10 v3 …"). I did not rebase onto it; the coordinator named `--base df55890c`.
+
+### B · Files changed by the second commit
+
+Numstat is `git diff --numstat f564146a HEAD`; line counts and sha256 (first 16 hex) are at HEAD `943805ce`.
+
+| file | +/− | lines | sha256 (16) |
+|---|---|---|---|
+| `web/src/console/Holds.tsx` | +16 / −0 | 711 | `7966b023e3a2fe04` |
+| `web/src/console/Holds.test.tsx` | +16 / −0 | 480 | `e67072b160b75231` |
+| `packages/spine/worker.py` | +17 / −13 | 2277 | `59db45f6e7a10b5a` |
+| `packages/spine/notify/lifecycle.py` | +18 / −8 | 590 | `ec4018f3d77ab7c4` |
+| `packages/spine/console/holds.py` | +10 / −7 | 286 | `9fabe9faba03eb00` |
+| `packages/spine/tests/test_terminal_organ.py` | +37 / −2 | 1537 | `9526c482402acba8` |
+| `ARCHITECTURE_MAP.md` (regenerated) | +1 / −1 | 1425 | `fc9941a4f3bd1767` |
+
+For the first commit's own file table, §4 above still holds at `f564146a`.
+
+### C · What changed, per advisory
+
+**A1: the panel is silent, not calm, over a held rest.**
+- `Holds.tsx`'s `clear` now also requires `(data.rest_holds ?? []).length === 0` and `(data.correction_holds ?? []).length === 0`.
+- `CardHolds` gains the two optional fields, plus a `RestHold` type.
+- Neither list is rendered and no sentence was added; their sentences are his to seat.
+- No line carrying ⚑ or ⌁ was edited. The ⚑ comment block above the calm paragraph is untouched, and my explanation sits at the `clear` computation.
+- Absent fields read as empty. The Python read always serves both, defaulting to `[]`. The older vitest fixtures omit them and still speak the calm, so the change is compatible with them.
+
+**A3: `complete_recalls` moved to the terminal organ.**
+- It runs per tenant, before the organ reads the gate, and is not gated on the SMS seam. The terminal organ's own seam, sign plus the pinned CA, is required for any rest at all.
+- The terminal's output carries `"recalled": n` only when n > 0 (the `unverified` key's shape), so every existing exact-dict assertion on `out["terminal"]` is unchanged when nothing is recalled.
+- **The dispatch-side call is removed.** It did only two things the terminal's does not, and neither changes what is sent or what rests:
+  - It ended a recall made between beats before that beat's drain attempted it once. The fence refuses it at `claim_for_send` (`current_epoch` raises before the claim UPDATE), so nothing is claimed; the attempt shows once in `dispatch.refused`.
+  - On a campus with the SMS seam but no proof seam, it ended recalled items the drain would otherwise attempt and refuse every beat. No card rests on such a campus, since the terminal organ does not run there.
+- The first witness's (c) assertion moved with the call: `out["dispatch"]["recalled"] == 1` became `"recalled": 1` inside `out["terminal"]`.
+- The worker header's organ 3 and organ 10 sentences, and `complete_recalls`' docstring, say where it runs.
+- `dispatch.py`'s amended sentence ("the one writer of `dead_letter` is `lifecycle.py::complete_recalls`") is still true and unchanged.
+
+**A5: `rest_holds` is keyed on the rest gate.** I chose to key the read, not reword the paragraph.
+- The SELECT now also requires `EXISTS (spine.cards c … base = 'active' AND resolve = 'verified_resolved' AND protect = 'protect_complete')`, with its own `c.tenant_id = %s`.
+- A card off the gate reads `[]`. Such a card is not resting for a reason the four clauses, or its resolve track, already name.
+- The `holds.py` header paragraph and field comment, and the `rest_holds` docstring, say so.
+- One consequence to know: on an off-gate card whose four clauses are clear, for example `(active, work_done, protect_complete)` with a recall's rail item still live, the calm still renders. `rest_holds` is empty there by this choice, and the calm sentence "claims nothing about whether an act exists to close this card". The rest hold appears once the card reaches the gate.
+
+### D · Red first, then green
+
+- **Vitest red** (`npm --prefix web test -- src/console/Holds.test.tsx`, after the types and the witness were added, before the `clear` change):
+  ```
+  × src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a card held at REST or at its RETURN is never read as calm (door 4613 A1) — the panel stays silent 8ms
+    → expected <p class="esccalm"></p> to be null
+   Test Files  1 failed (1)
+        Tests  1 failed | 29 passed (30)
+  ```
+- **Vitest green**, the same module: `Test Files  1 passed (1)` / `Tests  30 passed (30)`.
+- **Vitest, the whole console suite** (`npm --prefix web test`): `Test Files  10 passed (10)` / `Tests  282 passed (282)` / `Duration  29.61s`.
+- **`npm --prefix web run build`** (`tsc -b && vite build`): exit 0, `✓ built in 420ms`. I installed the locked set first with `npm --prefix <worktree>/web ci` (exit 0), because my worktree had no `web/node_modules`.
+- **Python red**, `SPINE_TEST_WORKER=4600`, on `f564146a` plus the new witnesses:
+  - `test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH`: `AssertionError: Lists differ: [('3f8b9a9c-…', 'withdrawn', 'recall_in_flight')] != []`. This is the D7 shape: off the gate, the read carried the hold.
+  - The new `test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM`: `AssertionError: {'resolved': 0, 'returned': 0, 'held': [{'card_id': '4[118 chars]8'}]} != {'resolved': 1, 'returned': 0, 'held': [], 'recalled': 1}`. This is D5: with no seam, the card held.
+  - Result: `Ran 2 tests in 15.936s` / `FAILED (failures=2)`.
+- **Python green**, the three ruling-118 witnesses: `Ran 3 tests in 16.831s` / `OK`.
+- The new witness's full dotted name: `packages.spine.tests.test_terminal_organ.TheTerminalHolds.test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM`.
+
+**Sabotages.** Each is one hunk, restored and re-hashed after the run; the driver is `<my scratchpad>/4600/sabotage2_4600.py`. All four bite. E\* was not run on any of them.
+
+| σ | hunk | result line |
+|---|---|---|
+| t1 | terminal never completes (`recalled = 0`) | `FAILED (failures=2)`: the (c/d) witness and the D5 witness |
+| t2 | gate clause made vacuous (`… OR true)`) | `FAILED (failures=1)`: the (c/d) witness, D7 assertion |
+| t3 | calm ignores `rest_holds` | `Tests  1 failed \| 29 passed (30)` |
+| t4 | calm ignores `correction_holds` | `Tests  1 failed \| 29 passed (30)` |
+
+### E · The module runs, one process, on `943805ce`'s bytes
+
+Command: `SPINE_TEST_WORKER=4600 … python3 -m unittest packages.spine.tests.test_terminal_organ packages.spine.tests.test_statespec packages.spine.tests.test_console_holds packages.spine.tests.test_tenancy_guard packages.spine.tests.test_suite_integrity`, run 01:44:41Z–01:46:09Z:
+```
+Ran 103 tests in 87.563s
+
+OK
+real 88.17
+```
+That is 102 plus the one new witness. Afterwards `docker ps -a --filter name=spine-intake-test-pg-4600` printed nothing.
+
+### F · archmap and check_landing
+
+- **archmap:** `--check` first printed `differs from regeneration at line 392` (the `rest_holds` docstring's first line). I regenerated the map, and the check then printed `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0.
+- **check_landing:** `python3 evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD` gave exit 0. I read the exit status before pushing.
+  ```
+  check_landing: base df55890c781f  head HEAD  2 commit(s)  8 path(s)
+  • sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+  • append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  • trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+    · 943805c declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+    · f564146 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+  • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+  • person-data: ✓ clean over 489 added line(s) in 8 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+  check_landing: ✓ all five checks clean
+  ```
+- **Trailers:** as before. The subject names door 4613's A1, A3 and A5. The body also corrects the first commit's sentence: "rested all three zero-audience cards" should read "rested all three cards, two of them zero-audience" (A2).
+
+### G · Corrections to the sections above, pointing back
+
+- **§3 (A2):** the exact wording is that the base rested and sealed all three cards of the first witness, **two of them zero-audience**. The third has slot 0 `served` and is the scope control. §3's words were true but did not give the split. The first commit's body got it wrong ("all three zero-audience cards"), and the second commit's body corrects it.
+- **§4, `worker.py` bullet:** `_dispatch` no longer calls `complete_recalls` and no longer reports `recalled`. The terminal organ does both (§C above).
+- **§8, the ledger delta** is superseded in these points:
+  - **mechanism:** `packages.spine.notify.lifecycle::rest_holds; packages.spine.notify.lifecycle::complete_recalls; organ:terminal; route:GET /api/console/cards/{card_id}/holds`. `organ:dispatch` is dropped.
+  - **capability, the sentences that change:**
+    - "rests … only when … no recall is in flight" now reads at the rest gate, and the holds read is empty off it.
+    - "The rail completes a recall" now reads: the terminal organ, per tenant and whatever the SMS seam, ends every **pending** item of every `withdrawn` or `rejected` notice before it reads the gate, and the card rests in that beat.
+    - **A4, as the ledger sentence should say:** this rail change is wider than the rest. It ends such items on every card of the tenant, including cards with a served slot and cards off the gate. That is safe because those items could never fly and no edge leaves either state.
+    - The console panel stays silent, not calm, while `rest_holds` or `correction_holds` holds.
+  - **witness:** add `tests/test_terminal_organ.py::TheTerminalHolds::test_a_PENDING_RECALL_completes_and_the_card_RESTS_with_NO_SMS_SEAM`. The Holds vitest case ("a card held at REST or at its RETURN is never read as calm") is the surface's witness; the ledger's witness syntax names Python tests only, so it is listed here for the record.
+  - **ceilings:**
+    - (iv) now reads: a recall completes wherever the terminal organ runs, which needs the sign and pinned-CA seam. That is the same seam a rest itself needs, so the SMS seam no longer matters.
+    - (v) now reads: the surface does not render `rest_holds` and stays silent over it.
+    - (i), (ii), (iii) and (vi) stand.
+    - New: an off-gate card with clear clauses and a live recall item can still read calm (§C, A5).
+  - **state:** AMBER, unchanged.
+
+### H · Not done, and not verified
+
+- **A6 (the future dead-letter page) and A7 (E\* admission)** are the door's notes for later units and for the orchestrator. I made no change for them.
+- **E\* against the new sabotages:** not run, so doctrine S2 is unmeasured for t1–t4, as for s1–s8.
+- **The door's could-not-verify items** stand as the door wrote them. I did not drive D6, the `executed`-then-recalled leg.
+- **Modules outside the allowed set** were not run, including `test_living_loop`, the journeys and `test_worker_seams`.
+  - Read, not run: `test_living_loop.py:2601`, `test_worker_seams.py:503/508` and journeys 5 and the loop's `waiting` compare `out["terminal"]` to an exact dict. I found no recall of an armed notice in those tests (a grep for withdraw/reject over the relevant spans came back empty), so `recalled` stays absent there.
+
+### I · Slips in this part
+
+- None new that I know of. Every command used absolute paths or `git -C`. The push ran as its own command with no pipe.
+
+### J · Cost of this part
+
+- **Tokens:** about 60,000, by my count from the counter (about 14,562,700 at the first handback, about 14,502,000 now). This is context accounting, not a billed measurement.
+- **Tool uses:** about 22, counted by hand. That is an estimate.
+- **Wall time:** from the door read to this line, about 12 minutes; `npm ci` started at 01:38:50Z.
+- **Test compute:**
+  - Python: the red run 15.9 s; the green run 16.8 s; two Python sabotages of about 16 s each; the module run 88.2 s real.
+  - Vitest: the red and green module runs, two vitest sabotages, and the whole suite (29.6 s).
+  - The build.
