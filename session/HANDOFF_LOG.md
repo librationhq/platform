@@ -1508,3 +1508,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 12:30 IST — landing: the console route guard refuses a shadowed duplicate route (bypass door 4606 A1) — a checker change under ruling 64: maker 4618; door 4619 SAFE; bypass door 4620 NO on 1111bdc1; the register entry; R-OP.census's witness and evidence, no state move; ruling 89's one line — cut from main 7d940962
 
 ## 2026-09-26 12:45 IST — landing: a hostile seq or card_id stays on one verdict line in both verifiers (door 4607 A4) — maker 4617; door 4621 SAFE; R-S8.tamper's sentence, mechanism, witnesses and evidence, no state move; ruling 89's one line — cut from main 7724bf8f
+
+## 2026-09-26 13:43 IST — landing: a field of the wrong shape is its layer's one-line refusal in both verifiers; a card_id is bare only as a UUID (door 4621 A5, A7, A8, A9) — maker 4623; door 4624 SAFE; R-S8.tamper's and R-S8.truncation's sentences, witnesses and evidence, no state move; ruling 89's one line — cut from main 3bd11065
