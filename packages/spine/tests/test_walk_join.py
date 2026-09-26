@@ -167,6 +167,7 @@ class JoinSeam(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.conn.close()
+        db_util.stop_db()
         shutil.rmtree(cls.tsa_dir, ignore_errors=True)
 
     @staticmethod
