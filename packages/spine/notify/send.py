@@ -107,8 +107,13 @@ constraint before the design.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
+import secrets
+import uuid
 from datetime import datetime, timezone
 
 from packages.spine.notify.cascade import plan_channels
@@ -1001,6 +1006,13 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
             counts["withheld"] += 1
             continue
         body = f"{rendered}\n{base}/n/{page_token}"
+        if channel == "email":
+            # RULING 116: every email carries its own opt-out link — the
+            # first one and every later one — after the page link and,
+            # like it, outside the signed bytes (`compose.LINK_RULE`).
+            body += EMAIL_STOP_LINES.format(
+                link=f"{base}{EMAIL_STOP_PATH}"
+                     f"{email_stop_token(tenant_id, delivery_id)}")
         said = {"wire": wires[channel], "channel": channel}
         _move(conn, tenant_id=tenant_id, card_id=card_id,
               delivery_id=delivery_id, expect="queued", to="sending",
@@ -1273,6 +1285,117 @@ def record_endpoint_suppression(cur, *, tenant_id: str, channel: str,
             "endpoint, suppressed, source, as_of) "
             "VALUES (%s,%s,%s,%s,%s,now())",
             (tenant_id, channel, endpoint, suppressed, source))
+
+
+#: RULING 116 (2026-09-25), G-J1-b2: *"email opt-out arrives with the first
+#: email's own link"*. `_drive_queued` appends these lines to EVERY email —
+#: a later one carrying it costs nothing, and the ruling's word is the
+#: link's, not a count's — after the page link and, like it, outside the
+#: signed bytes (F-A45-7 fork (a)); `compose.LINK_RULE` records them in the
+#: artifact the human signs. The words mirror `api/app.py::SMS_STOP_REPLY`:
+#: routine only, emergencies may still come, the other channel untouched.
+#: The path is served by `api/app.py::email_stop_confirm`/`_record`.
+EMAIL_STOP_PATH = "/stop-email/"
+EMAIL_STOP_LINES = ("\n\nTo stop routine campus notices by email, open this "
+                    "link: {link}\nEmergency alerts may still be sent. Text "
+                    "messages are not affected.")
+
+#: The MAC's own prefix: a session signature (`api/session.py`, the same
+#: key, over ASCII base64) can never read as a stop signature — this one
+#: carries a NUL no base64 text holds.
+_STOP_DOMAIN = b"libration.email-stop\x00"
+_EPHEMERAL_STOP_KEY = secrets.token_bytes(32)
+
+
+def _stop_key() -> bytes:
+    # ponytail: the deploy's ONE HMAC secret, `SPINE_SESSION_SECRET`, which
+    # infra/secrets.tf hands to BOTH runtimes — the worker signs, the API
+    # verifies. Unset, a per-process key (session.py's own law), so a link one
+    # process signed is refused by another; and a rotation voids every link
+    # already sent. A dedicated link key with a keyring (current + previous)
+    # is the upgrade the day either bites.
+    env = os.environ.get("SPINE_SESSION_SECRET")
+    return env.encode("utf-8") if env else _EPHEMERAL_STOP_KEY
+
+
+def _stop_mac(ids: bytes) -> bytes:
+    return hmac.new(_stop_key(), _STOP_DOMAIN + ids, hashlib.sha256).digest()
+
+
+def email_stop_token(tenant_id, delivery_id) -> str:
+    """The opt-out link's token for ONE email row: the tenant's and the
+    delivery row's uuids (32 bytes) and their HMAC-SHA256 (32 bytes),
+    base64url — 86 characters naming the campus and the row, never the
+    address or the person, and forgeable only with the deploy's key."""
+    ids = uuid.UUID(str(tenant_id)).bytes + uuid.UUID(str(delivery_id)).bytes
+    return base64.urlsafe_b64encode(ids + _stop_mac(ids)).rstrip(
+        b"=").decode("ascii")
+
+
+def read_email_stop_token(token: str, tenant_id: str) -> str | None:
+    """The delivery row a token names, when THIS campus's key signed it for
+    THIS campus; None for anything else — a wrong length, a character
+    outside base64url, a flipped byte, another key, another campus. No
+    database is touched, so a forged link costs the public route no
+    connection."""
+    if len(token) != 86:
+        return None
+    try:
+        raw = base64.b64decode(token + "==", altchars=b"-_", validate=True)
+    except ValueError:  # binascii.Error is one
+        return None
+    ids, mac = raw[:32], raw[32:]
+    if (not hmac.compare_digest(mac, _stop_mac(ids))
+            or uuid.UUID(bytes=ids[:16]) != uuid.UUID(tenant_id)):
+        return None
+    return str(uuid.UUID(bytes=ids[16:]))
+
+
+def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
+                       record: bool) -> bool:
+    """RULING 116's ACT: may the link for `delivery_id` stop email, and —
+    with `record` — stop it. False, and nothing written, unless the row is
+    one of this campus's EMAIL rows with an address, its link was never
+    used, and that address is not already stopped.
+
+    **EMAIL, THAT ADDRESS, NOTHING ELSE.** The one write is
+    `record_endpoint_suppression` on (`email`, the row's address) — the one
+    store and the one idiom the SMS STOP and the ESP complaint use (Q-37,
+    founder rulings 5 and 7). No text, no other address, no member row
+    moves; `_consent_why` reads the suppression at the mint and the drive,
+    so routine and elevated email to that address is withheld and the Q-38
+    band (safety_adjacent · urgent · critical) still reaches it — minus
+    R1's harm_correction, which a stop withholds too.
+
+    **USED ONCE.** The row's `source` is `email_link:<delivery_id>`, and a
+    source row is undeletable and never rewritten (0081), so a link that
+    stopped email is refused for good — even after a later START, the day
+    email has one. A link whose address is ALREADY stopped (by another
+    email's link, or an ESP complaint) is refused too: it has nothing to
+    stop, and one refusal for every cause is the route's anti-oracle.
+    ponytail: two POSTs of one link racing — the loser meets the one-live
+    index and answers 500 while the winner's stop stands; catch
+    UniqueViolation into the flat refusal if double-submits show up."""
+    cur.execute(
+        "SELECT endpoint FROM spine.delivery_projections WHERE "
+        "tenant_id = %s AND delivery_id = %s AND channel = 'email' "
+        "AND endpoint IS NOT NULL", (tenant_id, delivery_id))
+    row = cur.fetchone()
+    if row is None:
+        return False
+    source = f"email_link:{delivery_id}"
+    cur.execute(
+        "SELECT 1 FROM spine.channel_suppressions WHERE tenant_id = %s "
+        "AND channel = 'email' AND (source = %s OR (endpoint = %s "
+        "AND superseded_at IS NULL AND suppressed))",
+        (tenant_id, source, row[0]))
+    if cur.fetchone() is not None:
+        return False
+    if record:
+        record_endpoint_suppression(
+            cur, tenant_id=tenant_id, channel="email", endpoint=row[0],
+            suppressed=True, source=source)
+    return True
 
 
 #: THE PROVIDER'S ANSWER → THE RUNG IT GROUNDS: (channel, the provider's

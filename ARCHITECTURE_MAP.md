@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**88 modules · 395 public symbols**
+**88 modules · 400 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -42,6 +42,8 @@
 - `def create_report` — —
 - `def deflection_rendered` — The surface confirms the §5.8 deflection RENDERED to the reporter —
 - `def email_events` — THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
+- `def email_stop_confirm` — RULING 116's LINK, OPENED — AND OPENING IT STOPS NOTHING. The token
+- `def email_stop_record` — RULING 116's ACT: email to the link's address stops, and nothing
 - `def healthz` — **IS THIS PROCESS UP.** Public, unauthenticated, no session, no
 - `def intake_safety_posture` — §5.1a(iii): for the intake surface to read ON LOAD; none reads it today
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
@@ -418,13 +420,16 @@ RESTORE-REACH — the person the machine did not reach gets a human.
 
 G-23 slice D1 — THE SEND WORKER: authorized wire → honest per-person record.
 
+- `def email_stop_token` — The opt-out link's token for ONE email row: the tenant's and the
 - `def mark_ambiguous` — Crash schedule (iii)'s recovery: rows STUCK in `sending` (the
+- `def read_email_stop_token` — The delivery row a token names, when THIS campus's key signed it for
 - `def record_dlr` — The PROVIDER's half (webhook-shaped): `delivered` or `failed` for a
 - `def record_endpoint_suppression` — THE ONE SUPPRESSION STORE'S ONE WRITE IDIOM (0081; founder ruling
 - `def release_deferred` — Drive every delivery whose HOLD HAS ELAPSED — the other half of the
 - `def resume_send` — Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
 - `def run_send` — Drive one authorized outbox item to per-person, PER-CHANNEL
 - `def signed_words` — `rendered_body` — THE ONE LAWFUL TEXT — out of an approval's stored
+- `def stop_email_by_link` — RULING 116's ACT: may the link for `delivery_id` stop email, and —
 
 ### `packages/spine/notify/sms.py`
 
@@ -1159,7 +1164,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**51 routes** — `api/app.py::app` 10 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
+**53 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1211,6 +1216,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |
 | GET | `/healthz` | `api/app.py::app` | `healthz` |
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |
+| GET | `/stop-email/{token}` | `api/app.py::app` | `email_stop_confirm` |
+| POST | `/stop-email/{token}` | `api/app.py::app` | `email_stop_record` |
 | POST | `/webhooks/email/events` | `api/app.py::app` | `email_events` |
 | POST | `/webhooks/sms/inbound` | `api/app.py::app` | `sms_inbound` |
 | GET | `/{spa_path:path}` | `api/app.py::target` (inside `mount_console`) | `console_spa` |
