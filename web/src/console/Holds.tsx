@@ -130,10 +130,11 @@ export type CardHolds = {
   unserved: AudienceHold[]
   in_flight: NoticeHold[]
   open_tasks: TaskHold[]
-  // The read's fifth and sixth lists (U11i; ruling 118), served empty by
-  // default. Not rendered here; each silences the calm when it holds.
-  correction_holds?: unknown[]
-  rest_holds?: RestHold[]
+  // The read's fifth and sixth lists (U11i; ruling 118), always served
+  // (`holds.py`'s defaults are `[]`). Not rendered here; each silences the
+  // calm when it holds.
+  correction_holds: unknown[]
+  rest_holds: RestHold[]
 }
 
 /** WHO IS AT THE SEAT — the server's own answer, passed down from the
@@ -588,7 +589,7 @@ export function Holds(
         // ⚑ the read-fail fallback — the server's own `detail` first.
         throw new Error(detail || `the read failed (${r.status})`)
       })
-      // A 200 must carry the WHOLE contract — all three arrays and the
+      // A 200 must carry the WHOLE contract — every list and the
       // overlay. A body that parses but is not that shape answered nothing
       // in the contract; admit it rather than crash or blank.
       .then((got) => {
@@ -597,7 +598,9 @@ export function Holds(
         if (h && typeof h.overlay === 'string'
             && Array.isArray(h.live_overlays)
             && Array.isArray(h.unserved) && Array.isArray(h.in_flight)
-            && Array.isArray(h.open_tasks)) {
+            && Array.isArray(h.open_tasks)
+            && Array.isArray(h.correction_holds)
+            && Array.isArray(h.rest_holds)) {
           setData(h)
         } else {
           // ⚑
@@ -624,8 +627,8 @@ export function Holds(
   const clear = data !== null && !overlayHolds
     && data.unserved.length === 0 && data.in_flight.length === 0
     && data.open_tasks.length === 0
-    && (data.rest_holds ?? []).length === 0
-    && (data.correction_holds ?? []).length === 0
+    && data.rest_holds.length === 0
+    && data.correction_holds.length === 0
 
   return (
     // ⚑ the section's name to a screen-reader user.
