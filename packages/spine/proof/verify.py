@@ -338,13 +338,26 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     #     head. A caller who pinned the true head out of band closes the
     #     clean-tail-drop gap here; `events` is seq-sorted, so the head is
     #     the last one.
+    #     It compares the last event's `seq` and `row_hash` with the pin and
+    #     says which missed, in the CLI's words (door 4549's A4); a seq that
+    #     is not an integer is refused as before, never ordered.
+    #     ponytail: past the pin only the last event is compared, as in the
+    #     CLI — look the pinned seq's row up when the difference matters.
     if expected_head is not None:
-        head = events[-1]
-        if (head["seq"] != expected_head["seq"]
-                or head["row_hash"] != expected_head["row_hash"]):
-            return _fail("truncation", f"the chain head is seq {head['seq']}, "
-                         f"not the pinned head seq {expected_head['seq']} — a "
-                         "trailing card may have been deleted after export")
+        seq, pin = events[-1]["seq"], expected_head["seq"]
+        if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
+            return _fail("truncation", f"the chain head is seq {pin}, the "
+                         "pinned seq, but its row_hash is not the pinned "
+                         f"row_hash — the chain at seq {pin} is not the "
+                         "pinned chain (a rewritten head)")
+        if seq != pin:
+            return _fail("truncation", f"the chain head is seq {seq!r}, " + (
+                f"not the pinned head seq {pin} (not an integer)"
+                if type(seq) is not int else
+                f"short of the pinned head seq {pin} — the events after seq "
+                f"{seq} are missing (a dropped tail)" if seq < pin else
+                f"past the pinned head seq {pin} — the bundle runs beyond the "
+                "pinned head"))
 
     # (c) MERKLE + (d) TIMESTAMP — per card; a card is VERIFIED only when
     #     its recomputed root matches a checkpoint whose token verifies
