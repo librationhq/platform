@@ -2770,6 +2770,29 @@ class DegradedLandingTest(unittest.TestCase):
             "interstitial silently never fires; add it to `walk_known` "
             "with its reason.")
 
+    def test_a_concurrent_move_is_NOT_dragged_back_out_of_triage(self):
+        """A door measured `enter_understanding` pulling a card from
+        `triage_review` BACK to `understanding` — out of `triage_order`,
+        which is the §5.1a floor queue. `SELECT … FOR UPDATE` then an
+        UNCONDITIONAL update: on an autocommit connection each statement
+        is its own transaction, so the lock was released before the
+        update ran.
+
+        The compare-and-swap needs no lock. Simulated here by moving the
+        card exactly as a concurrent writer would, between the read the
+        old code did and the write it then made."""
+        card = self._card()
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.cards SET base = 'triage_review' "
+                        "WHERE tenant_id = %s AND card_id = %s",
+                        (db_util.TENANT, card))
+        P.enter_understanding(self.conn, tenant_id=db_util.TENANT,
+                              card_id=card)
+        self.assertEqual(
+            self._base(card), "triage_review",
+            "a card already in the operator's triage queue was dragged "
+            "back to `understanding` — out of the §5.1a floor queue")
+
     def test_the_pipeline_REFUSES_a_card_past_the_start_states(self):
         """`_MAY_START` is the permitted start set, and a door found a
         mutant that WIDENED it (adding `active`, `resolved`, `merged`)
