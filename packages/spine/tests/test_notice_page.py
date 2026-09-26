@@ -41,11 +41,13 @@ honest, the fact lived on the row, and the founder ratified the word.
 """
 import json
 import pathlib
+import re
 import sys
 import time
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -55,7 +57,8 @@ import psycopg  # noqa: E402
 
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
-from packages.spine.notify.send import run_send  # noqa: E402
+from packages.spine.notify.send import (  # noqa: E402
+    release_deferred, run_send)
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
@@ -834,6 +837,284 @@ class NoticePage(unittest.TestCase):
                 cur.execute("UPDATE spine.delivery_projections SET "
                             "page_token = gen_random_uuid() WHERE "
                             "delivery_id = %s", (delivery_id,))
+
+
+class EmailStopLink(unittest.TestCase):
+    """RULING 116 (2026-09-25), G-J1-b2: *"STOP withholds only the channel it
+    arrived on; email opt-out arrives with the first email's own link."*
+
+    **THE WAYS IT CAN FAIL, WRITTEN BEFORE THE CODE (doctrine §4):**
+      * an email leaves without the link, or only the first one carries it;
+      * the link does not verify (the worker's signer and the API's reader
+        disagree), or spells the address in the URL;
+      * OPENING the link stops the email — a mail scanner's fetch would stop
+        it for the member and spend the link;
+      * using it withholds more than email (the same person's text, another
+        person's email) or silences an emergency (Q-38's band);
+      * using it does not withhold the next routine email;
+      * a forged link (a flipped byte, another key, another campus, a text
+        message's row, no row, a session token, garbage) or a used one acts,
+        or refuses in words that vary with the cause.
+
+    Driven over the fake wires, through `run_send`, `release_deferred` and
+    the app's own route, one Stop Hall per test so no test's stop is
+    another's precondition.
+    """
+
+    BASE = "https://notice.example.edu"
+
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T1
+        os.environ["SPINE_PAGE_BASE_URL"] = cls.BASE
+        from fastapi.testclient import TestClient
+        from packages.spine.api.app import app
+        cls.client = TestClient(app)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        # A campus clock, and a quiet window six hours from now: a ROUTINE
+        # notice here is decided by consent and the cascade, never held for
+        # the night and never refused for want of a clock (Q-31/Q-32 are not
+        # this suite's subject).
+        quiet = (datetime.now(timezone.utc) + timedelta(hours=6)).strftime(
+            "%H")
+        with cls.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute("UPDATE spine.tenants SET timezone = 'UTC' "
+                        "WHERE tenant_id = %s", (T1,))
+            cur.execute("UPDATE spine.send_policy SET value = %s WHERE "
+                        "policy_key = 'quiet_hours'",
+                        (json.dumps({"start": f"{quiet}:00",
+                                     "end": f"{quiet}:01"}),))
+            cur.execute("SELECT release_id FROM spine.ontology_types "
+                        "WHERE kind='edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES (%s,'graph','founder (116)',"
+                "'2026-09-25','the email-stop campus')", (RELEASE,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s)",
+                (T1, RELEASE, ontology,
+                 '{"source":"synthetic fixture","ingestion_run":"116"}'))
+            for sfx in ("first", "only", "forge"):
+                space = f"space-stop-{sfx}"
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+                    "ontology_release, node_id, node_type, label, "
+                    "epistemic_class, provenance) VALUES "
+                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',"
+                    "'{\"source_document\":\"plan.pdf\"}')",
+                    (T1, RELEASE, ontology, space, f"Stop Hall {sfx}"))
+                # two residents each, 555-01xx and example.edu only.
+                for who, phone in (("a", "+15550150"), ("b", "+15550151")):
+                    ref = f"stop-{sfx}-{who}"
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, "
+                        "member_ref, entity_ref, relation, valid_from, "
+                        "source, as_of, mirrored_at) VALUES (%s,%s,%s,"
+                        "'residence',%s,'sis.housing',%s,%s)",
+                        (T1, ref, space, NOW - timedelta(days=30),
+                         NOW - timedelta(hours=1), NOW))
+                    for channel, endpoint in (("sms", phone),
+                                              ("email",
+                                               f"{ref}@example.edu")):
+                        cur.execute(
+                            "INSERT INTO spine.member_contacts (tenant_id, "
+                            "member_ref, channel, endpoint, source, as_of, "
+                            "mirrored_at) VALUES (%s,%s,%s,%s,"
+                            "'sis.contacts',%s,%s)",
+                            (T1, ref, channel, endpoint,
+                             NOW - timedelta(hours=1), NOW))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+
+    def _send(self, sfx, urgency):
+        """One notice to Stop Hall `sfx`'s two residents at `urgency`, signed
+        and driven over the fake wires. Returns (notice_id, phones, mail)."""
+        with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+                        "(%s,'triaged') RETURNING card_id", (T1,))
+            card = str(cur.fetchone()[0])
+        drafted = assess_and_draft(
+            self.conn, tenant_id=T1, card_id=card,
+            entities=[f"space-stop-{sfx}"], owner_ref="ops-lead", now=NOW,
+            urgency=urgency)
+        record_approval(self.conn, tenant_id=T1,
+                        notice_id=drafted["notice_id"], approver_ref=APPROVER,
+                        reason="the outage affects Stop Hall")
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+                "RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+            outbox = str(cur.fetchone()[0])
+        phones, mail = Adapter(), EmailAdapter()
+        run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+                 claimant=f"w-stop-{uuid.uuid4().hex[:8]}", adapter=phones,
+                 email_adapter=mail)
+        return drafted["notice_id"], phones, mail
+
+    def _link(self, mail, address):
+        """The opt-out link's PATH, read off the one email `address` got."""
+        [body] = [b for e, _, b, _ in mail.sent if e == address]
+        found = re.search(re.escape(self.BASE) + r"(/stop-email/\S+)", body)
+        self.assertIsNotNone(found, "the email carries no opt-out link — "
+                                    "ruling 116: it arrives with the email")
+        return found.group(1)
+
+    def _stops(self):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, endpoint, suppressed, source FROM "
+                        "spine.channel_suppressions WHERE tenant_id = %s",
+                        (T1,))
+            return set(cur.fetchall())
+
+    def _rows(self, notice):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT recipient_ref, channel, state, detail FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND notice_id = %s", (T1, notice))
+            return {(m, c): (s, d) for m, c, s, d in cur.fetchall()}
+
+    def _email_row(self, notice, address):
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT delivery_id FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s AND "
+                        "channel = 'email' AND endpoint = %s",
+                        (T1, notice, address))
+            return str(cur.fetchone()[0])
+
+    def test_a_FIRST_EMAIL_carries_a_WORKING_link_and_so_does_the_NEXT(self):
+        a, b = "stop-first-a@example.edu", "stop-first-b@example.edu"
+        notice, _, mail = self._send("first", "urgent")
+        self.assertEqual(sorted(e for e, *_ in mail.sent), [a, b])
+        link = self._link(mail, a)
+        self.assertNotEqual(link, self._link(mail, b),
+                            "two people got the same opt-out link")
+        self.assertNotIn("@", link, "the link spells an address")
+        self.assertNotIn("stop-first", link, "the link names a person")
+        before = self._stops()
+        page = self.client.get(link)
+        self.assertEqual(page.status_code, 200, page.text)
+        self.assertIn("<form method=post>", page.text)
+        self.assertIn("Opening this page changed nothing", page.text)
+        self.assertNotIn(a, page.text, "the page prints the address")
+        self.assertEqual(self._stops(), before,
+                         "OPENING the link stopped the email — a mail "
+                         "scanner's fetch would stop it for the member and "
+                         "spend the link")
+        # the artifact the human signed records what the wire appends
+        # (D-086 (2); F-A45-7 fork (a)) — the opt-out line included.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT a.artifact FROM spine.notices n "
+                        "JOIN spine.approvals a "
+                        "  ON a.approval_id = n.approval_id "
+                        "WHERE n.notice_id = %s", (notice,))
+            self.assertIn("/stop-email/{token}",
+                          cur.fetchone()[0]["link_rule"])
+        _, _, later = self._send("first", "urgent")
+        self.assertNotEqual(self._link(later, a), link,
+                            "the next email re-used the first one's link")
+
+    def test_the_link_withholds_ROUTINE_EMAIL_to_that_address_and_NOTHING_ELSE(  # noqa: E501
+            self):
+        a, b = "stop-only-a@example.edu", "stop-only-b@example.edu"
+        first, _, mail = self._send("only", "urgent")
+        before = self._stops()
+        done = self.client.post(self._link(mail, a))
+        self.assertEqual(done.status_code, 200, done.text)
+        self.assertIn("Routine email to this address is stopped", done.text)
+        self.assertNotIn(a, done.text, "the page prints the address")
+        self.assertEqual(
+            self._stops() - before,
+            {("email", a, True, f"email_link:{self._email_row(first, a)}")},
+            "the link wrote something other than ONE email opt-out for "
+            "that address")
+        # THE NEXT ROUTINE NOTICE: her text still goes, her email is
+        # withheld at the mint, and the other resident's email is held only
+        # by the cascade window.
+        notice, phones, mail = self._send("only", "routine")
+        self.assertEqual(sorted(e for e, *_ in phones.sent),
+                         ["+15550150", "+15550151"],
+                         "the email opt-out stopped a text (116: per "
+                         "channel)")
+        self.assertEqual(mail.sent, [])
+        rows = self._rows(notice)
+        self.assertEqual(rows[("stop-only-a", "email")],
+                         ("endpoint_suppressed", "opted_out"),
+                         "her next routine email was not withheld")
+        self.assertEqual(rows[("stop-only-b", "email")][0], "queued")
+        # the cascade's clock passes (the lawful direction) and the held
+        # email goes — to the other resident alone, carrying its own link.
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.delivery_projections SET "
+                        "deferred_until = now() - interval '1 second' "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND channel = 'email' AND state = 'queued'",
+                        (T1, notice))
+        held = EmailAdapter()
+        release_deferred(self.conn, tenant_id=T1, adapter=Adapter(),
+                         email_adapter=held)
+        self.assertEqual([e for e, *_ in held.sent], [b],
+                         "the opt-out withheld another person's email, or "
+                         "let hers through at release")
+        self.assertIsNotNone(self._link(held, b))
+        # AN EMERGENCY STILL REACHES HER ADDRESS (Q-38's band, untouched).
+        _, _, urgent = self._send("only", "urgent")
+        self.assertEqual(sorted(e for e, *_ in urgent.sent), [a, b],
+                         "the email opt-out silenced an urgent notice")
+
+    def test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING(self):
+        a = "stop-forge-a@example.edu"
+        notice, _, mail = self._send("forge", "urgent")
+        link = self._link(mail, a)
+        token = link.rsplit("/", 1)[1]
+        from packages.spine.api.session import mint_token
+        from packages.spine.notify.send import email_stop_token
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT channel, delivery_id FROM "
+                        "spine.delivery_projections WHERE tenant_id = %s "
+                        "AND notice_id = %s AND recipient_ref = %s",
+                        (T1, notice, "stop-forge-a"))
+            row = dict(cur.fetchall())
+        with mock.patch.dict(os.environ,
+                             {"SPINE_SESSION_SECRET": "another-campus-key"}):
+            other_key = email_stop_token(T1, row["email"])
+        forged = {
+            "a flipped byte": (token[:60] + ("B" if token[60] == "A" else "A")
+                               + token[61:]),
+            "another key": other_key,
+            "another campus": email_stop_token(str(uuid.uuid4()),
+                                               row["email"]),
+            "a text message's row": email_stop_token(T1, row["sms"]),
+            "no row at all": email_stop_token(T1, uuid.uuid4()),
+            "a session token": mint_token(str(uuid.uuid4()), T1),
+            "garbage": "not-a-token",
+        }
+        before, refusals = self._stops(), set()
+        for why, bad in forged.items():
+            for verb in ("get", "post"):
+                with self.subTest(forged=why, verb=verb):
+                    r = getattr(self.client, verb)(f"/stop-email/{bad}")
+                    self.assertEqual(r.status_code, 404, f"{why}: {r.text}")
+                    refusals.add(r.text)
+        self.assertEqual(self._stops(), before, "a forged link wrote")
+        self.assertEqual(len(refusals), 1,
+                         "the refusal varies with its cause — an oracle")
+        self.assertEqual(self.client.post(link).status_code, 200)
+        for verb in ("get", "post"):
+            again = getattr(self.client, verb)(link)
+            self.assertEqual((again.status_code, again.text),
+                             (404, next(iter(refusals))),
+                             f"a USED link answered a {verb} as if unused")
+        self.assertEqual(len(self._stops() - before), 1,
+                         "the used link wrote a second time")
 
 
 if __name__ == "__main__":
