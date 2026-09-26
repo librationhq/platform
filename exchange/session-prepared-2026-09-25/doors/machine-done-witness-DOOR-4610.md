@@ -202,3 +202,106 @@ The base row today is `exchange/CAPABILITY_LEDGER.md:153`, `L-S4.machine-done �
 - **Cleaned up:** the worktree was removed, container 4610 was removed, and my scratch tree copies were deleted. The captures listed at the top are kept.
 
 SAFE
+
+## Confirmation at 35c02b9f (appended 2026-09-26, 01:11Z–01:16Z UTC; the verdict above stands as written for 360d67a9)
+
+The coordinator relayed maker 4598's second commit, which answers A3, and asked for a short confirmation. I made nothing, spawned no agents and wrote nothing in any worktree. The throwaway worktree was `/Users/deepankerseth/Work/.libration-platform-worktrees/door-4610b`, detached at the tip, and it has been removed (`git worktree remove` EXIT=0). My captures are in the same scratch directory: `drive2.py`, `drive2.out`, `runs2.out`, `check_landing2.out`, `archmap2.out`.
+
+### The tip and the diff
+- `git fetch` gave `origin/claude/machine-done-witness-4598` = `35c02b9f010b4a0ff8aec4c73e193034857ce976`, the same as `git ls-remote`. `git log --oneline df55890c..` lists `35c02b9f` over `360d67a9`: two commits on `df55890c`.
+  - `origin/main` has since moved to `ce2ecb52` (one records commit). `git diff --name-only df55890c ce2ecb52` over the unit's four paths is empty.
+- `git diff --numstat 360d67a9 HEAD` gives exactly three files, as relayed:
+  - `79 23 packages/spine/tests/test_workorder.py`
+  - `6 1 packages/spine/workorder/store.py`
+  - `52 5 verifier/EXPORT_FORMAT.md`
+- Against the base (`df55890c HEAD`) there are four files: `7/1` console_dispatch, `179/0` test_workorder, `22/5` store, `52/5` EXPORT_FORMAT.
+- **Neither verifier moved.** `git diff --name-only df55890c HEAD -- verifier/verify_libration_export.py packages/spine/proof/` printed 0 paths. No refusal condition or exit code of the published CLI or of `proof/verify.py` changed.
+- No `db/` path changed (0).
+- The store's hunk is docstring only (`store.py:740-745`), one sentence on the key's two absences. `who` and the sealing are byte-for-byte as I judged them at `360d67a9`.
+
+### The section's three readings, driven (the relayed close through `record_poll` myself)
+`SPINE_TEST_WORKER=4610 PYTHONDONTWRITEBYTECODE=1 python3 …/4610/drive2.py`, 01:13:22Z→01:13:38Z, EXIT=0. The drive is my drive of item 2 with a third card, and that card's work order is closed by `record_poll(…, result=PollResult(their_ref=<the own store's ref>, status="closed"))`. Verbatim; the `wo_id`/`their_ref` values are elided to `<uuid>` in the payload lines:
+```
+record_poll -> closed
+fold: {'sealed': 18, 'quarantined': 0}
+machine card tuple: ('active', 'work_done')
+machine SEALED payload (values of wo_id/their_ref elided): {'cause': 'done', 'wo_id': '<uuid>', 'reason': None, 'human_asserted': False}
+human card tuple: ('active', 'work_done')
+human SEALED payload (values of wo_id/their_ref elided): {'cause': 'done', 'wo_id': '<uuid>', 'reason': None}
+relayed card tuple: ('active', 'work_done')
+relayed SEALED payload (values of wo_id/their_ref elided): {'wo_id': '<uuid>', 'reason': "their record reports 'closed'; the projection follows their work-order fields (§5.3)", 'tracker': 'absent — the caller supplied this result', 'their_ref': '<uuid>', 'their_status': 'closed', 'their_assignee': None}
+relayed SEALED row: actor=(system_job, workorder.record_poll) payload keys=['reason', 'their_assignee', 'their_ref', 'their_status', 'tracker', 'wo_id'] human_asserted='<absent>'
+CLI exit status: 0
+GREEN: 3 anchored card(s); all 18 events covered and verified against your CA bundle(s) (head pinned and reached)
+machine BUNDLE close seq 6: actor_type=system_job actor_ref=workorder.close cause=done human_asserted=False …
+human BUNDLE close seq 12: actor_type=human actor_ref=seat-door-4610-day cause=done human_asserted='<absent>' …
+relayed BUNDLE close seq 18: actor_type=system_job actor_ref=workorder.record_poll cause=None human_asserted='<absent>' …
+relayed canonical_bytes: 'human_asserted' in canonical=False; '"human_asserted":false' in canonical=False; actor segment="actor":{"ref":"workorder.record_poll","type":"system_job"}
+```
+- **The three rows of the table** (`EXPORT_FORMAT.md` at the tip, the section at `:446`) are true of the bytes:
+  - `system_job` / `workorder.close` / `false`;
+  - `human` / the handle / absent;
+  - `system_job` / `workorder.record_poll` / absent.
+  - The published CLI is GREEN on the export, with the CA and the head pinned.
+- **The section's other claims, read against the code:**
+  - The close is "the only word that sends a card's resolve track to `work_done`", and "no event of its own records the move". The only callers of `resolve_work_done` are `workorder/store.py:297` (`_walk_to_work_done`, ridden by both closes) and `assign/store.py:503` (the acknowledgment reading the close's seal). `resolve_start` and `resolve_work_done` are in `INTERNAL_ACTIONS` (`statespec/model.py:778`), which stage nothing (`route/apply.py`, `commit_action`'s docstring: "INTERNAL actions stage NOTHING").
+  - A completion is `cause: "done"` or a relayed close: `assign/store.py:493-496`, and `record_poll` walks on `to == "closed"`.
+  - A close's completion can be moved inside a later `assign.acknowledged`: `assign/store.py:474-505`.
+  - `released`, `cancelled` and `abandoned: true` record no completion: the walk is under `if cause == "done":`, and the abandon seal is `workorder.abandon` with no cause, which fails the finished rule.
+
+### The struck and narrowed positional sentences
+All four are true as the maker states them.
+- **"The first section dated 2026-09-24 already marked the array order as 'the producer's promise, not a rule the verifier checks'".** It is true on main: `git show df55890c:verifier/EXPORT_FORMAT.md` has the sentence at `:301-302`, inside the section headed `:283` `## Added 2026-09-24 — the order of the arrays…`, the first of the two dated sections. The phrase wraps across the two lines and was matched joined. So "exactly one exception" was already false on main, and it is struck with its old words kept.
+- **"The penultimate section" was false on main.**
+  - Main's headings run `:206` Reading a supersession, `:272` What the producer refuses to mint, `:283` and `:364`, the two 2026-09-24 sections.
+  - At `439629ed^`, the parent of the commit that first added the 2026-09-24 section (`git log -S`), the last three headings were `:182` The head, `:193` Reading a supersession and `:259` What the producer refuses to mint. So the sentence was true until the two sections were appended, as the note says.
+- **"The last section, *Reading a completion*".** It is true at the tip: `:446` is the file's last `## `.
+- **The supersession section's "the spec's one unenforced part"** is narrowed to "an unenforced part", with its old words kept. The new section says the same of itself in its own first paragraph.
+
+### The runs, one process
+`SPINE_TEST_WORKER=4610 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<worktree> python3 -P -m unittest packages.spine.tests.test_workorder packages.spine.tests.test_console_dispatch packages.spine.tests.test_third_party_verifier packages.spine.tests.test_proof_verify`, started 01:13:54Z:
+```
+EXIT=0 WALL=84s
+Ran 134 tests in 82.736s
+
+OK
+```
+The loader counts 76 + 23 + 21 + 14 = 134. The container that was left standing was mine: `docker rm -f -v spine-intake-test-pg-4610` gave EXIT=0, and `docker ps -a --filter …` then listed 0.
+
+### check_landing and archmap
+- `python3 evals/check_landing.py --base df55890c --head HEAD` → **EXIT=0**, its status read on its own. Verbatim:
+  ```
+  check_landing: base df55890c  head HEAD  2 commit(s)  4 path(s)
+  • sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+  • append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+    · fix_plan.md untouched
+    · session/HANDOFF_LOG.md untouched
+  • trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+    · 35c02b9 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+    · 360d67a declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df5
+  • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+  • person-data: ✓ clean over 260 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+  check_landing: ✓ all five checks clean
+  ```
+  The 260 added lines are 7 + 179 + 22 + 52 from the numstat.
+- `python3 tools/archmap.py --check` → **EXIT=0**, `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`.
+- `git status --porcelain` printed 0 lines.
+
+### What this confirmation changes, and what it does not
+- **A3 is answered** for the two meanings of the key's absence: the spec a stranger reads now carries them, and the witness reads each row against a verified bundle.
+- **Not addressed, and not the commit's to address:** A1 and A2 (the ledger delta's grounds) and A4 and A5 (two wordings in the maker's report). A second maker report was not given to me and I did not read one.
+- **Could not verify at this tip:**
+  - I did not re-run the maker's three F5 plants (the section removed; the key on the relayed close; the key on the human's close). F5's red rests on the maker's runs. What I did read: the witness parses the table's three data rows by the `| \`` prefix after the header (`test_workorder.py:2344-2371`), and my drive shows the bytes each row must match.
+  - CI's OpenSSL 3.0.x, as before.
+
+### Advisory at 35c02b9f
+- **A6. The table's first row reads "Libration's own machine asserted the completion", but the key rides every machine close, not only a `done`.**
+  - `who` is computed with no condition on `cause` (`store.py:763-765`), so a machine close with `released` or `cancelled` also seals `human_asserted: false`.
+  - Such a close records no completion, and the section's third "cannot tell you" bullet says so. The table read alone over-reads that row, and the reader must pair it with `cause`.
+  - A few words in the row ("… when `cause` is `done`") would close it. This does not block: it is a records point about an unenforced section, and the bytes behave as the code says.
+
+## BLOCKING at 35c02b9f
+**None.**
+
+SAFE
