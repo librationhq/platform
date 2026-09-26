@@ -69,6 +69,21 @@ was ever dispatched goes back to `triaged`:
     and unheld, beside one that returns; and the card's own read says
     `returns_to_triage` for the one and `awaiting_confession` for the other.
 
+And THE ZERO-AUDIENCE REST (ruling 118, 2026-09-25) — a card whose
+protection reached nobody (no audience slot `served`) rests only when
+nothing it armed is still on §5.7's rail:
+
+  * a DRAFT still ARMED (an approved notice returned to the seat with its
+    rail item live) holds the card `active` at layer `rest`, and the card's
+    own read says `draft_armed`; beside it a card with nothing armed rests,
+    and a card whose protection DID reach someone rests with a recall still
+    in flight — the ruling is the zero-audience card's alone;
+  * a RECALL still IN FLIGHT (a dispatcher held the claim when the human
+    recalled the notice) holds it `recall_in_flight`; once the claimant's
+    fence lets the item go, the next beat's rail ends it and the card
+    rests — and the proof it seals carries the recall as a superseded
+    approval and no reach for that notice at all.
+
 Each leg has its own tenant, because a flipped byte is permanent: the store
 is INSERT-only, so the flip is made the one way it can be — the insert-only
 trigger disabled and re-enabled INSIDE ONE TRANSACTION, the schema back
@@ -93,10 +108,18 @@ import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
+from packages.spine.notify.dispatch import (  # noqa: E402
+    EpochStale, claim_for_send, proceed_to_wire)
+from packages.spine.notify.lifecycle import (  # noqa: E402
+    withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import (  # noqa: E402
     resolve_restore_reach_task)
 from packages.spine.escalation import resolve_stale_task  # noqa: E402
-from packages.spine.proof.verify import VerifyResult  # noqa: E402
+from packages.spine.proof.export import (  # noqa: E402
+    export_card, read_export, write_export)
+from packages.spine.proof.verify import (  # noqa: E402
+    VerifyResult, verify_export)
+from packages.spine.protect import discharge_audience  # noqa: E402
 from packages.spine.store.anchor import checkpoint_card  # noqa: E402
 # The producer's own canonical form and leaf, IMPORTED: a launder built on
 # re-typed copies would prove a test-local claim (the CA ceremony's rule).
@@ -106,6 +129,8 @@ from packages.spine.tests import db_util  # noqa: E402
 # The CA ceremony IMPORTED, never re-typed (`test_worker_seams.py`'s rule).
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
+# The SMS seam's fake the rehearsal already drives — no provider, no network.
+from packages.spine.tests.test_living_loop import FakeWire  # noqa: E402
 
 
 class TheTerminalHolds(unittest.TestCase):
@@ -1346,6 +1371,225 @@ class TheTerminalHolds(unittest.TestCase):
         [back] = self._returned(conn, tenant)
         self.assertEqual((back["verdict_error"], back["prior_terminal"]),
                          (True, "closed_not_campus"))
+
+    # ── ruling 118: THE ZERO-AUDIENCE REST ───────────────────────────────
+    # The failure modes, written before the code: (F1) a card whose
+    # protection reached nobody rests while a recall has not reached the
+    # rail; (F2) it rests while a draft is still armed there; (F3) it holds
+    # and no read says why; (F4) the hold reaches a card that DID protect
+    # someone, which the ruling leaves alone; (F5) it holds a card with
+    # nothing armed; (F6) a recall never completes, so the card never
+    # rests; (F7) the rail's completion ends a draft's live arm; (F8) it
+    # ends an item a dispatcher still holds; (F9) the proof claims the
+    # recalled notice reached someone.
+    @staticmethod
+    def _slot(conn, tenant, card, idx, status="unserved"):
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                        "audience_idx, status) VALUES (%s,%s,%s,%s)",
+                        (tenant, card, idx, status))
+
+    def _approved(self, conn, tenant, card, idx=0):
+        """One notice APPROVED on slot `idx` — the triad its CHECKs demand,
+        and `notice.approved` staged as `record_approval` stages it, so the
+        proof carries the approval a recall supersedes. Returns the notice
+        and its approval."""
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, "
+                "approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s,%s,'dean-rivera','the east wing must be told',"
+                "'\\x00'::bytea,'{}'::jsonb) RETURNING approval_id::text",
+                (tenant, card))
+            approval = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, "
+                "audience_idx, state, owner_ref, approval_id, expiry) "
+                "VALUES (%s,%s,%s,'approved','facilities-day',%s,"
+                "now() + interval '2 days') RETURNING notice_id::text",
+                (tenant, card, idx, approval))
+            notice = cur.fetchone()[0]
+        self._stage(conn, tenant, card, "notice.approved", {
+            "notice_id": notice, "approval_id": approval,
+            "_actor": {"type": "human", "ref": "dean-rivera"}})
+        return notice, approval
+
+    def _recall(self, conn, tenant, notice):
+        withdraw_from_approved_notice(
+            conn, tenant_id=tenant, notice_id=notice, actor_ref="dean-rivera",
+            reason=f"the east wing is lit again {self.MARK}")
+
+    def _discharge(self, conn, tenant, card, idx):
+        discharge_audience(
+            conn, tenant_id=tenant, card_id=card, audience_idx=idx,
+            actor_ref="dean-rivera",
+            reason=f"nobody is left in the east wing {self.MARK}")
+
+    @staticmethod
+    def _rail(conn, tenant, notice):
+        with conn.cursor() as cur:
+            cur.execute("SELECT outbox_id::text, state FROM spine.outbox "
+                        "WHERE tenant_id = %s "
+                        "AND payload_ref->>'notice_id' = %s", (tenant, notice))
+            return cur.fetchall()
+
+    @staticmethod
+    def _protect(conn, tenant, card):
+        with conn.cursor() as cur:
+            cur.execute("SELECT protect FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (tenant, card))
+            return cur.fetchone()[0]
+
+    @staticmethod
+    def _waits(conn, tenant, card):
+        """The card's own read — `GET /cards/{id}/holds`'s reader — of what
+        holds its rest, as `(notice, state, reason)`."""
+        return [(h.notice_id, h.state, h.reason) for h in
+                read_holds(conn, tenant_id=tenant, card_id=card).rest_holds]
+
+    def test_a_ZERO_AUDIENCE_card_RESTS_only_with_NOTHING_ARMED_and_SAYS_WHY(
+            self):
+        """Ruling 118, witnesses (a), (b) and the ruling's scope (F2–F5,
+        F7). Three cards, each protect-complete by a named human's discharge
+        after a recall — nobody protected on two of them:
+
+          * NOTHING ARMED — its notice was recalled before any beat armed
+            it: it RESTS (a);
+          * A DRAFT ARMED — approved, armed, then returned to the seat
+            (`reassess.py`'s retouch, which clears the approval and leaves
+            the rail item): it stays `active`, held at layer `rest` and
+            named `draft_armed` on its own read, and the rail keeps the
+            draft's arm, because a human may still re-sign it (b);
+          * PROTECTION THAT REACHED SOMEONE (one slot served) — its other
+            slot's recall still in flight: it RESTS, because the ruling is
+            the zero-audience card's alone."""
+        tenant = "00000000-0000-4000-8000-0000000000c1"
+        conn = self._campus(tenant, "terminal-zero-rest")
+        nothing = self._card(conn, tenant, protect="guiding")
+        self._slot(conn, tenant, nothing, 0)
+        n0, _ = self._approved(conn, tenant, nothing)
+        self._recall(conn, tenant, n0)
+        armed = self._card(conn, tenant, protect="guiding")
+        self._slot(conn, tenant, armed, 0)
+        n1, a1 = self._approved(conn, tenant, armed)
+        served = self._card(conn, tenant, protect="guiding")
+        self._slot(conn, tenant, served, 0, "served")
+        self._slot(conn, tenant, served, 1)
+        n2, _ = self._approved(conn, tenant, served, idx=1)
+        self.assertEqual(worker._arm_approved(conn, tenant_id=tenant), 2)
+        with conn.cursor() as cur:  # `reassess.py`'s retouch, its own CAS
+            cur.execute(
+                "UPDATE spine.notices SET state = 'pending_approval', "
+                "approval_id = NULL WHERE tenant_id = %s AND notice_id = %s "
+                "AND state = 'approved' AND approval_id = %s",
+                (tenant, n1, a1))
+        [(i2, _)] = self._rail(conn, tenant, n2)
+        claim_for_send(conn, tenant_id=tenant, outbox_id=i2,
+                       claimant="terminal-stalled", lease_seconds=600)
+        self._recall(conn, tenant, n2)
+        for card, idx in ((nothing, 0), (armed, 0), (served, 1)):
+            self._discharge(conn, tenant, card, idx)
+        self.assertEqual(
+            {c: self._protect(conn, tenant, c)
+             for c in (nothing, armed, served)},
+            dict.fromkeys((nothing, armed, served), "protect_complete"))
+
+        out = worker.beat(conn, tenant_id=tenant, adapter=FakeWire(),
+                          sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {
+            "resolved": 2, "returned": 0,
+            "held": [{"card_id": armed, "layer": "rest",
+                      "detail": f"draft_armed {n1}"}]})
+        self.assertEqual(
+            {c: self._base(conn, tenant, c) for c in (nothing, armed, served)},
+            {nothing: "resolved", armed: "active", served: "resolved"})
+        self.assertEqual(self._waits(conn, tenant, armed),
+                         [(n1, "pending_approval", "draft_armed")])
+        self.assertEqual(self._waits(conn, tenant, served), [])
+        self.assertEqual([s for _, s in self._rail(conn, tenant, n1)],
+                         ["pending"], "the rail ended a draft's live arm")
+
+    def test_a_ZERO_AUDIENCE_card_WAITS_on_a_RECALL_IN_FLIGHT_then_RESTS_and_its_PROOF_claims_NO_REACH(  # noqa: E501
+            self):
+        """Ruling 118, witnesses (c) and (d) (F1, F3, F6, F8, F9). A named
+        human recalls the card's one notice while a dispatcher holds its
+        rail item's claim, then discharges the slot: the track completes
+        with nobody protected. The beat holds the card `active`,
+        `recall_in_flight` on its own read, and the rail leaves the claimed
+        item alone. The claimant wakes; its fence refuses the recalled
+        approval and lets the item go; the next beat's rail ENDS it and the
+        card rests and seals. The proof a stranger verifies names the recall
+        as the approval it superseded, and carries no dispatch, no ending
+        that serves and no delivery for that notice — no reach at all."""
+        tenant = "00000000-0000-4000-8000-0000000000c2"
+        conn = self._campus(tenant, "terminal-zero-recall")
+        card = self._card(conn, tenant, protect="guiding")
+        self._slot(conn, tenant, card, 0)
+        notice, approval = self._approved(conn, tenant, card)
+        self.assertEqual(worker._arm_approved(conn, tenant_id=tenant), 1)
+        [(item, _)] = self._rail(conn, tenant, notice)
+        claim_for_send(conn, tenant_id=tenant, outbox_id=item,
+                       claimant="terminal-stalled", lease_seconds=600)
+        self._recall(conn, tenant, notice)
+        self._discharge(conn, tenant, card, 0)
+        self.assertEqual(self._protect(conn, tenant, card), "protect_complete")
+
+        wire = FakeWire()
+        out = worker.beat(conn, tenant_id=tenant, adapter=wire,
+                          sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"], {
+            "resolved": 0, "returned": 0,
+            "held": [{"card_id": card, "layer": "rest",
+                      "detail": f"recall_in_flight {notice}"}]})
+        self.assertEqual(self._base(conn, tenant, card), "active")
+        self.assertEqual(self._waits(conn, tenant, card),
+                         [(notice, "withdrawn", "recall_in_flight")])
+        self.assertEqual(self._rail(conn, tenant, notice), [(item, "claimed")],
+                         "the rail ended an item a dispatcher still holds")
+
+        with self.assertRaises(EpochStale):
+            proceed_to_wire(conn, tenant_id=tenant, outbox_id=item,
+                            claimant="terminal-stalled")
+        out = worker.beat(conn, tenant_id=tenant, adapter=wire,
+                          sign=self.sign, trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["dispatch"]["recalled"], 1)
+        self.assertEqual(out["terminal"],
+                         {"resolved": 1, "returned": 0, "held": []})
+        self.assertEqual(self._base(conn, tenant, card), "resolved")
+        self.assertEqual(self._rail(conn, tenant, notice),
+                         [(item, "dead_letter")])
+        self.assertEqual(self._waits(conn, tenant, card), [])
+        self.assertEqual(wire.sent, [])
+
+        # (d) THE PROOF'S CLAIM — the export a stranger verifies, read back
+        # through its own reader and verified against the pinned authority.
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "export.json"
+            write_export(path, export_card(conn, tenant_id=tenant,
+                                           card_id=card))
+            export = read_export(path)
+        self.assertTrue(verify_export(export, trusted_ca_pem=self.ca).ok)
+        mine = [e for e in export["events"] if e["card_id"] == card]
+        literals = [e["literal"] for e in mine]
+        self.assertEqual(
+            [e["literal"] for e in mine
+             if e["payload"].get("notice_id") == notice],
+            ["notice.approved", "notice.withdrawn"])
+        [recalled] = [e["payload"] for e in mine
+                      if e["literal"] == "notice.withdrawn"]
+        self.assertEqual(
+            (recalled["from_state"], recalled["superseded_approval_id"]),
+            ("approved", approval))
+        self.assertEqual(
+            [lit for lit in literals
+             if lit in ("notice.dispatched", "notice.resolved",
+                        "notice.expired") or lit.startswith("delivery.")],
+            [], "the proof claims a reach the recall undid")
+        self.assertLess(literals.index("protect.obligation_discharged"),
+                        literals.index("card.proof_finalized"))
 
 
 if __name__ == "__main__":

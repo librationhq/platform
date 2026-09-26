@@ -493,3 +493,88 @@ def expire_due_notices(conn, *, tenant_id: str, now) -> list[dict]:
                     "enforces it"),
             act="expire", actor_type="system_job"))
     return expired
+
+
+# ── RULING 118 (2026-09-25): THE ZERO-AUDIENCE REST ─────────────────────────
+#: *"A card whose audience count is zero after `protect_complete` rests as
+#: `resolved_pending_proof` only when no draft is armed and no recall is in
+#: flight; otherwise it stays active and says why"*. The two reasons, in the
+#: machine voice, keyed by the notice state whose rail item is still live.
+#: "Armed" is this tree's word for a `notice.dispatch` item on §5.7's rail
+#: (`worker.py::_arm_approved`); live is `pending` or `claimed` — not yet
+#: executed, not ended. A `pending_approval` notice was approved, armed, then
+#: returned to the seat (`reassess.py`'s retouch): a DRAFT ARMED, which flies
+#: on that item the moment a human signs it again. A `withdrawn` or
+#: `rejected` notice had its approval superseded — the recall's own edge
+#: (`withdraw_approved`), or a refusal after the retouch: a RECALL IN FLIGHT
+#: until the rail lets its item go (`complete_recalls`, below).
+_REST_REASON = {"pending_approval": "draft_armed",
+                "withdrawn": "recall_in_flight",
+                "rejected": "recall_in_flight"}
+REST_HOLDS = ("draft_armed", "recall_in_flight")
+
+
+def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
+    """What holds a card whose protection reached NOBODY — no audience slot
+    `served`, every obligation discharged or none seated — from resting:
+    each of its notices in one of `_REST_REASON`'s states (all outside the
+    model's flight set) whose rail item is still live, as
+    `{notice_id, state, reason}`. Empty for a card any slot
+    of which was served: the ruling is the zero-audience card's alone. The
+    terminal organ decides by this and `console/holds.py` shows it, so the
+    hold and its reason are one read.
+
+    The statespec has no rail axis, so this is a store-side clause beside
+    `resolve_pending_proof`'s guard (the `belt=` precedent): it refuses
+    more than the model, never less."""
+    assert_session_tenant(cur, tenant_id)
+    cur.execute(
+        "SELECT n.notice_id::text, n.state FROM spine.notices n "
+        "WHERE n.tenant_id = %s AND n.card_id = %s AND n.state = ANY(%s) "
+        "AND NOT EXISTS (SELECT 1 FROM spine.audiences a "
+        "  WHERE a.tenant_id = %s AND a.card_id = n.card_id "
+        "    AND a.status = 'served') "
+        "AND EXISTS (SELECT 1 FROM spine.outbox o "
+        "  WHERE o.tenant_id = %s AND o.side_effect_type = 'notice.dispatch' "
+        "    AND o.payload_ref->>'notice_id' = n.notice_id::text "
+        "    AND o.state IN ('pending', 'claimed')) "
+        "ORDER BY n.created_at, n.notice_id",
+        (tenant_id, card_id, sorted(_REST_REASON), tenant_id, tenant_id))
+    return [{"notice_id": n, "state": s, "reason": _REST_REASON[s]}
+            for n, s in cur.fetchall()]
+
+
+def complete_recalls(conn, *, tenant_id: str) -> int:
+    """A recall reaches the rail: every PENDING `notice.dispatch` item whose
+    notice's approval was superseded ends `dead_letter`, stamped. Returns how
+    many. Such an item can never fly — `current_epoch` refuses a notice that
+    is not `approved`, and nothing leaves `withdrawn` or `rejected` — so
+    until this every beat's drain tried it and the claim refused it,
+    forever, and a zero-audience card waiting on it never rested (ruling
+    118).
+
+    `pending` only. A `claimed` item is a dispatcher's lease, possibly at
+    the wire: its own fence refuses the superseded approval and releases it
+    (`dispatch.py::_release`), and the next pass ends it here. A draft's arm
+    (`pending_approval`) is never ended: a human may sign it again, and
+    0097's one-item-per-notice index would then leave it no rail.
+
+    ponytail: `dead_letter` is 0002's only never-delivered word, so a
+    recalled item shares it with a failing one until the §8.1 page surface
+    needs them apart (a `superseded` state is a migration); a claim whose
+    dispatcher died is never released (dispatch.py's named no-reaper gap),
+    so its recall stays in flight and says so."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "UPDATE spine.outbox o SET state = 'dead_letter', "
+            "dead_lettered_at = now() FROM spine.notices n "
+            "WHERE o.tenant_id = %s AND n.tenant_id = %s "
+            "AND o.side_effect_type = 'notice.dispatch' "
+            "AND o.state = 'pending' "
+            "AND n.notice_id::text = o.payload_ref->>'notice_id' "
+            "AND n.state = ANY(%s)",
+            (tenant_id, tenant_id,
+             sorted(s for s, r in _REST_REASON.items()
+                    if r == "recall_in_flight")))
+        return cur.rowcount
