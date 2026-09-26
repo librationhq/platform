@@ -237,3 +237,68 @@ Their one-process run is not the same population as mine. Theirs was 11 modules,
 - **Not delegated:** nothing. I spawned no agents.
 
 SAFE
+
+## Confirmation at 7c65b4ad (2026-09-26 02:01 UTC)
+
+The coordinator asked door 4612 to confirm the maker's second commit. This section is appended, and the report above stays unedited. I worked in a new throwaway detached worktree, `/Users/deepankerseth/Work/.libration-platform-worktrees/door-4612-c`, at `7c65b4ad134c20d4509b1ede21654669ad7a4fae`, with container `spine-intake-test-pg-4612` (`SPINE_TEST_WORKER=4612`). I removed both at the end: `docker rm -f -v` gave exit 0 and a later count of `0`; `git worktree remove` gave exit 0 and the path is gone. The branch tip, re-read after cleanup, is still `7c65b4ad`. My captures are in `<the session scratchpad>/4612/confirm-7c65b4ad/`. I spawned no agents.
+
+**The diff.** It is two commits on `df55890c`: `7c65b4ad` on top of `3d0166a0`. `git diff --numstat 3d0166a0 7c65b4ad` lists three files: `packages/spine/api/app.py` +26/−14, `packages/spine/notify/send.py` +16/−11 and `packages/spine/tests/test_notice_page.py` +98/−2. That is exactly the coordinator's list.
+- **`app.py`.** The refusal gains the key clause. `_email_stop` wraps its connection in `try … except psycopg.errors.UniqueViolation: raise HTTPException(404, EMAIL_STOP_REFUSED) from None`.
+- **`send.py`.** The change is comment and docstring only. Its AST with docstrings blanked is identical at the two commits (`True`). The domain-separation code is unchanged, and its witness is in the test file.
+- **`test_notice_page.py`.** It adds two tests: `test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat` (the interleaving forced by a third writer's uncommitted row) and `test_a_SESSION_signature_never_reads_as_a_STOP_link` (with a control). It also adds one assertion that the refusal carries "a different key".
+
+**The race, driven by my own interleaving (`drive.txt` C1).** My interleaving differs from the maker's third writer. POST 1's insert was held before its commit. POST 2 was then started, and it waited at the one-live index (`True`, one ungranted `transactionid` lock). POST 1 was then released. The results:
+- the status codes were `(200, 404)`;
+- the loser's body is the flat refusal (`True`);
+- the suppression rows for that address went from `(0, 1)`, and the one row is `('email', <her address>, True, 'email_link:<her row>')`;
+- the winner's stop stands. The next routine notice minted her email row `('endpoint_suppressed', 'opted_out')`, and both phones got their texts.
+
+My earlier E2 answered `500`. It now answers the flat `404`.
+
+**The refusal's clauses, key unset (my D9, now `drive.txt` C2).** A genuine link signed in another process with the key unset answers `(404, 404)` with the body:
+`{"detail":"This link stops nothing: it is not one this campus sent, it was already used, email to this address is already stopped, or this campus now checks links with a different key than the one that signed it."}`
+- The facts measured for that link: it is this campus's email row (`True`), it was not used (`False`), the address was not stopped (`False`), and the key differs (`True`). So the new last clause is the true one. Before this commit, none of the clauses was true.
+- A rotated key gives `404` with the same flat body (`True`).
+- An address already stopped by an ESP complaint answers `(404, 404)`, and the rows stayed `2 → 2` (C3).
+
+**The sabotages, each one hunk, restored and sha-checked** (`restored: True c75f048801fc910b`, equal to `git show HEAD:packages/spine/notify/send.py`; `git status --porcelain` counted `0` after):
+
+| σ | result at 7c65b4ad |
+|---|---|
+| sD (`_STOP_DOMAIN = b""`) | **now red**: `Ran 5 tests in 16.277s` / `FAILED (failures=1)`: `FAIL: test_a_SESSION_signature_never_reads_as_a_STOP_link`, with `AssertionError: '31313131-3131-3131-3131-313131313131' is not None : an operator-session signature reads as an email stop link` |
+| sE (`source = %s` leg dropped) | `Ran 5 tests in 16.284s` / `OK`: survives, **as the maker now states it**. The docstring reads "that leg is UNWITNESSED (door 4612's A5, its sE: dropping it leaves every witness green); its witness lands with the START." |
+| sF, my own (the "already stopped" leg dropped: `suppressed))` → `suppressed AND false))`) | `Ran 5 tests in 16.368s` / `OK`: **survives** (A11) |
+
+**The runs, one process** (the brief's item 5 modules, as in §6). The result was `Ran 129 tests in 213.492s` / `OK`, `unittest-exit=0`, from 01:56:54 to 02:00:28 UTC. `grep -c '^ERROR:\|^FAIL:'` = `0` and `skipped` = `0`. There was one logged traceback, the same deliberate `ReadOnlySqlTransaction: standby` witness. The count of 129 is 127 plus the two new EmailStopLink tests.
+
+**check_landing** (`--base df55890c --head HEAD`) exited `0`, with `2 commit(s)  7 path(s)`:
+- `sealed set: ✓`;
+- `append-only: ✓`;
+- `trailers: ✓ 2 commit(s)` (both declare `unattended · rulings 89 99 110`);
+- `digests: ✓`;
+- `person-data: ✓ clean over 668 added line(s) in 7 file(s)`;
+- `check_landing: ✓ all five checks clean`.
+
+**archmap.** `python3 tools/archmap.py --check` exited `0`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`.
+
+### Blocking at 7c65b4ad
+**None.** A1's race and key-clause halves and A5's sD are cured and witnessed. sE is now stated as unwitnessed, which is true.
+
+### Advisory at 7c65b4ad
+- **A11. The new docstring's "That branch is what refuses a used link today, and it is witnessed" is not true of the branch alone** (`send.py::stop_email_by_link`, the USED ONCE paragraph).
+  - Under my sF, dropping only the "already stopped" leg leaves all five EmailStopLink tests green. A used link is refused by either leg today, so what the witnesses bite is the removal of both legs (the maker's s3), not of this branch.
+  - The branch's own case, a link whose address was stopped by another source (an ESP complaint, or another email's link), is refused only by it. I drove that case in D7 and C3, and no test does.
+  - The sentence could read "a used link is refused by either leg today; the pair is witnessed, and neither leg alone is". Alternatively, a witness could POST a link whose address an ESP complaint already stopped.
+- **A12. My earlier A1's ledger point carries over in part.** The race is now cured. The key ceiling remains a ceiling: a member holding a genuine link after a rotation still has no working stop until the next email. The G-J1-b2 row's "Not built" still does not name it.
+
+### Could not verify at 7c65b4ad
+- S2 (E\* on sD or sF). Journey 3 and journey 1 were in the one-process run on the unsabotaged tree only.
+- The maker's own race witness under load or on CI. I ran it once, green, inside the one-process run. Its forcing waits on `pg_locks` counting exactly `2`, which I read and did not stress.
+- Everything in the report's first "Could not verify" still stands.
+
+### Cost of this confirmation
+- **Tokens:** about 17,000 on the counter (14,745,462 → about 14,727,861 at the last reading before this append).
+- **Tool uses:** about 15.
+- **Wall time:** 01:53:56 UTC to the label above.
+
+SAFE
