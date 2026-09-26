@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**88 modules · 393 public symbols**
+**88 modules · 395 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -33,6 +33,7 @@
 - `class Refusal` — A fixed refusal's whole body: one sentence, no piece of the input.
 - `class ReportIn` — The member web channel's body — the TRUST BOUNDARY.
 - `class ReportOut` — —
+- `class ReportReadOut` — —
 - `class SafetyPostureOut` — —
 - `class SmsInboundIn` — The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 - `class SmsInboundOut` — —
@@ -45,6 +46,7 @@
 - `def intake_safety_posture` — §5.1a(iii): for the intake surface to read ON LOAD; none reads it today
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
+- `def report_read` — THE REPORTER'S READ — and it tells ONE thing (J-1.outsider, ruling
 - `def sms_inbound` — D4 — the inbound half of the founder's channel pivot. A member
 - `async def validation_refused` — Every validation refusal, on every route, gives back nothing the caller
 
@@ -1157,7 +1159,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**50 routes** — `api/app.py::app` 9 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
+**51 routes** — `api/app.py::app` 10 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1205,6 +1207,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | POST | `/api/console/work-orders/{wo_id}/close` | `api/console_api.py::router` | `console_close_work_order` |
 | GET | `/api/intake/safety-posture` | `api/app.py::app` | `intake_safety_posture` |
 | POST | `/api/reports` | `api/app.py::app` | `create_report` |
+| GET | `/api/reports/{report_id}` | `api/app.py::app` | `report_read` |
 | POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |
 | GET | `/healthz` | `api/app.py::app` | `healthz` |
 | GET | `/n/{token}` | `api/app.py::app` | `notice_page` |

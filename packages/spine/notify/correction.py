@@ -277,7 +277,9 @@ def correction_holds(conn, *, tenant_id: str,
         (:1443). It is load-bearing where `named` is empty: the common order
         is reopen FIRST, then the correction, and without it the next beat
         would return the card before the correction is sealed. Its cost,
-        named: a reopen with nothing new to confess never returns;
+        named: a reopen with nothing new to confess never returns HERE (a
+        reopened `closed_not_campus` card that never dispatched goes back
+        to triage instead, `worker.py::_verdict_errors`, J-1.outsider);
       * `from_correction` — STRETCH-BOUND: the sealed word names what THIS
         return returns FROM, the corrections whose confession ended in this
         reopened stretch. An earlier confession whose reach now GUARDS the
