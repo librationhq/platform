@@ -96,6 +96,21 @@ AN EVENT'S `seq` IS PRINTED AS ITS REPR, AND A `card_id` BARE ONLY WHEN IT
 IS A UUID'S TEXT (8-4-4-4-12 hex, RFC 4122), ELSE AS ITS REPR (door 4607's
 A4 and door 4621's A5, 2026-09-26): a line break in either drew verdict
 lines of its own, and a space in a card_id ran its text into the line.
+And a `checkpoint_id` that the P-2c rule above lets through is printed by
+the card_id's rule (door 4624's A2, 2026-09-26): bare only as a UUID's
+text, else as its repr; a row named by its position is `#I` as before.
+
+A BUNDLE NESTED MORE THAN 100 ARRAYS AND OBJECTS DEEP IS UNUSABLE, ON ONE
+LINE, BEFORE ANY LAYER READS IT (door 4624's A1, 2026-09-26): the parser,
+and every layer that re-serializes, prints or sorts a value, recurses, so a
+value nested deep enough was a traceback, never a verdict. One nested past
+what the parser itself reads is refused in the same words. AND THE
+`events[]` TABLE'S STRING FIELDS ARE READ AS STRINGS (door 4624's A5): a
+`tenant_id`, `literal` or `actor_type` that is not a string, or an
+`actor_ref` neither a string nor null, is RED [canonical] however the
+canonical bytes were derived; `seq`'s type is not checked (EXPORT_FORMAT.md
+says why). An event whose `event_id` is missing or not a string is refused
+for its leaf, and the refusal now names the field (door 4624's A6).
 
 Usage:
     python3 verify_libration_export.py EXPORT.json --ca CA_BUNDLE.pem
@@ -141,6 +156,39 @@ def printable(k):
 #: verdict line prints bare, whole-string (`fullmatch`, so no trailing
 #: newline slips past an anchor) and ASCII only (door 4621's A5)
 UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
+def shown(k):
+    """A card_id or checkpoint_id as a verdict line prints it: bare when it
+    is a UUID's text, else its repr (door 4621's A5; door 4624's A2)."""
+    return k if isinstance(k, str) and UUID.fullmatch(k) else repr(k)
+
+
+#: the most arrays and objects a bundle may nest one inside another, its
+#: own object the first (door 4624's A1). The test fixture's export nests
+#: 5. The parser, and each layer that re-serializes, prints or sorts what
+#: it reads, RECURSES, so a value nested deep enough was a traceback (from
+#: about 10,000 deep under Python 3.12, 100,000 under 3.14, as measured on
+#: one machine). ponytail: one fixed cap, also under 3.10/3.11's default
+#: recursion limit of 1,000 (not measured); widen it only with the format.
+MAX_DEPTH = 100
+TOO_DEEP = (f"UNUSABLE: the bundle cannot be read (it nests more than "
+            f"{MAX_DEPTH} arrays and objects deep)")
+
+
+def too_deep(value):
+    """Whether `value` nests more than MAX_DEPTH arrays and objects — one
+    walk over a list of what is left to visit, never a recursion, which is
+    what such a value breaks."""
+    todo = [(value, 1)]
+    while todo:
+        v, depth = todo.pop()
+        if isinstance(v, (dict, list)):
+            if depth > MAX_DEPTH:
+                return True
+            todo.extend((c, depth + 1)
+                        for c in (v.values() if isinstance(v, dict) else v))
+    return False
 
 
 def row_defect(c):
@@ -333,6 +381,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     remainder still verified whole (D-141) — pinning the head closes that."""
     try:
         export = json.loads(Path(path).read_text(encoding="utf-8"))
+        if too_deep(export):  # before any layer reads it (door 4624's A1)
+            return None, TOO_DEEP
         events = sorted(export["events"], key=lambda e: e["seq"])
         for e in events:
             e["canonical_bytes"] = b64(e["canonical_bytes"])
@@ -347,17 +397,18 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         checkpoints, malformed = [], []  # (name, row, defect)
         for i, c in enumerate(export["checkpoints"]):
             defect = row_defect(c)
-            # its id only when printable one-line text (P-2c)
+            # its id only when printable one-line text (P-2c), and bare only
+            # as a UUID's text (door 4624's A2)
             k = (printable(c.get("checkpoint_id")) if isinstance(c, dict)
                  else None)
             if defect:
-                malformed.append(f"row #{i}" + (f" (checkpoint {k})" if k
-                                                else "") + f" {defect}")
+                malformed.append(f"row #{i}" + (f" (checkpoint {shown(k)})"
+                                                if k else "") + f" {defect}")
                 if defect.startswith(("[row]", "[root_hash]")):
                     continue
             c["root_hash"] = b64(c["root_hash"])
             c["_token"] = None if defect else b64(c["tsa1_ref"])
-            checkpoints.append((str(k or f"#{i}"), c, defect))
+            checkpoints.append((shown(k) if k else f"#{i}", c, defect))
         if malformed and len(malformed) == len(export["checkpoints"]):
             # not one row to verify: ONE verdict line, never a stack-trace
             # (the door's F-1) — the first three rows named, the rest counted
@@ -365,6 +416,8 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                              + "; ".join(malformed[:3])
                              + (f"; and {len(malformed) - 3} more"
                                 if len(malformed) > 3 else ""))
+    except RecursionError:  # the belt (A1): past the parser's own limit,
+        return None, TOO_DEEP  # which lies far past MAX_DEPTH
     except (KeyError, ValueError, TypeError, OverflowError,
             binascii.Error, OSError) as e:
         return None, f"UNUSABLE: the bundle cannot be read ({type(e).__name__}: {e})"
@@ -390,6 +443,14 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             # refusal, one line — it was a stack-trace (door 4621's A9)
             return False, (f"RED [canonical]: event seq {e['seq']!r} — "
                            f"[{k.args[0]}] missing")
+        # the events[] table's types, before the bytes, which a bundle can
+        # derive over any value (door 4624's A5); card_id is read at MERKLE,
+        # and seq's type is not checked (EXPORT_FORMAT.md says why)
+        for field in ("tenant_id", "literal", "actor_type", "actor_ref"):
+            if not isinstance(e[field], str) and (
+                    field != "actor_ref" or e[field] is not None):
+                return False, (f"RED [canonical]: event seq {e['seq']!r} — "
+                               f"[{field}] not a string")
         if canonical(envelope) != e["canonical_bytes"]:
             return False, (f"RED [canonical]: event seq {e['seq']!r} — the "
                            "canonical bytes do not reflect the event's own columns")
@@ -468,15 +529,20 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         # the card as a verdict line prints it: bare when it is a UUID's text,
         # else its repr — a line break in it drew lines of its own (door
         # 4607's A4), and a space ran its text into the line (door 4621's A5)
-        card = card_id if UUID.fullmatch(card_id) else repr(card_id)
+        card = shown(card_id)
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, lf in zip(card_events, recomputed):
             eid = e.get("event_id")  # a leaf is keyed by a string (above)
             if not isinstance(eid, str) or stored.get(eid) != lf:
+                # and the field is named when it is the cause (door 4624's A6)
+                why = "" if isinstance(eid, str) else (
+                    f" (event seq {e['seq']!r}: [event_id] "
+                    f"{'missing' if 'event_id' not in e else 'not a string'})")
                 return False, said(f"RED [merkle]: card {card} — a stored "
-                                   "leaf does not equal sha256(0x00 ‖ row_hash)")
+                                   "leaf does not equal sha256(0x00 ‖ "
+                                   f"row_hash){why}")
         root = merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position when
         # the bundle carries none, or none printable) — so no line depends

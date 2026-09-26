@@ -45,7 +45,8 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
-    BREAKS, PLANTED, _hostile_bundles, _restatus, _shape_bundles)
+    BREAKS, PLANTED, TOO_DEEP, _deep_file, _hostile_bundles, _restatus,
+    _shape_bundles, _typed_bundles)
 from packages.spine.tests.test_tsa_charter import (  # noqa: E402
     _authority, _shapes, _stamped)
 
@@ -556,6 +557,79 @@ class TheStandaloneVerifier(unittest.TestCase):
                 0 if layer is None else 1,
                 ("GREEN" if layer is None else f"RED [{layer}]", *after),
                 True, False)
+        self.maxDiff = None  # a RED shows the whole table, every case
+        self.assertEqual(said, want)
+
+    def test_a_DEEPLY_NESTED_file_is_ONE_UNUSABLE_line_never_a_traceback(self):
+        """Door 4624's A1: F-1 is ONE verdict line, never a stack-trace, and
+        the README says a defect in the file itself makes it unusable (exit
+        2) — but a file nested deep enough was a traceback: under Python
+        3.12 (CI's) any file nested past about 10,000 at the parse, and
+        under 3.14 a `literal` nested from about 104,589 in the CANONICAL
+        layer's `json.dumps`, a `checkpoint_id` or two `seq`s about 116,200
+        in `str()` and the sort, and past the parser's own limit at the
+        parse. Now a file nested more than 100 arrays and objects deep is
+        UNUSABLE, exit 2, on one line, before any layer reads it, in the
+        same words whether the parser read it or not — 101, 12,000 (past
+        3.12's parse) and 200,000 deep (past 3.14's) — and stderr is empty.
+        A file nested exactly 100 deep is read and judged (RED [canonical]:
+        its payload is not the one hashed). `test_proof_verify`'s twin holds
+        the in-tree verifier on the same `_deep_file`s. RED-first
+        (52cbd514): all but the 100."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        path = os.path.join(self.workdir, "a1.json")
+        for depth in (100, 101, 12_000, 200_000):
+            with open(path, "w") as f:
+                f.write(_deep_file(sign, depth))
+            r = self._run(path)
+            said[depth] = (r.returncode, r.stdout, r.stderr[-200:])
+            want[depth] = (2, f"UNUSABLE: {TOO_DEEP}\n", "")
+        want[100] = (1, "RED [canonical]: event seq 1 — the canonical bytes "
+                     "do not reflect the event's own columns\n", "")
+        self.maxDiff = None  # a RED shows the whole table, every depth
+        self.assertEqual(said, want)
+
+    def test_a_TYPE_the_table_forbids_is_one_line_and_every_id_is_bare_only_as_a_UUID(
+            self):
+        """Door 4624's A5, A2, A6 and A4. A5: a `tenant_id`, `literal` or
+        `actor_type` that is not a string, or an `actor_ref` neither a
+        string nor null, went GREEN when the canonical bytes were derived
+        over it, though the format's `events[]` table says string; now each
+        is RED [canonical], one line, exit 1. A2: a `checkpoint_id` holding
+        a space was printed bare, its text run into the line a stranger's
+        parser reads; now it is bare only as a UUID's text, in a GREEN and
+        a RED. A6: an event without `event_id` was refused for the leaf
+        alone; now the refusal names the field. A4: an event without `seq`,
+        or seqs the sort cannot order, is one UNUSABLE line here as it was,
+        and the in-tree verifier, which RAISED, says the same line (checked
+        here too). `test_proof_verify`'s twin holds the in-tree verifier on
+        the same `_typed_bundles`. RED-first (52cbd514): all but the three
+        the cures leave as they were (the null `actor_ref` and the UUID
+        checkpoint's two); the three A4 cases through the in-tree line
+        alone, the CLI's own being one UNUSABLE line there already."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        path = os.path.join(self.workdir, "a5.json")
+        for case, (bundle, layer, after, shows) in (
+                _typed_bundles(sign).items()):
+            with open(path, "w") as f:
+                json.dump(bundle, f)
+            r = self._run(path)
+            said[case] = (
+                r.returncode, tuple(ln.split(":")[0]
+                                    for ln in r.stdout.splitlines()),
+                all(s in r.stdout for s in shows), "Traceback" in r.stderr)
+            kind = ("GREEN" if layer is None else "UNUSABLE"
+                    if layer == "unusable" else f"RED [{layer}]")
+            want[case] = ({"GREEN": 0, "UNUSABLE": 2}.get(kind, 1),
+                          (kind, *after), True, False)
+            if layer == "unusable":  # and the in-tree line, word for word
+                cli, tree = self._verdicts(path)
+                said[case] += ((tree[0], f"UNUSABLE: {tree[1]}"),)
+                want[case] += ((kind, cli[1]),)
         self.maxDiff = None  # a RED shows the whole table, every case
         self.assertEqual(said, want)
 
