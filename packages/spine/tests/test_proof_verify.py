@@ -306,6 +306,25 @@ def _typed_bundles(sign):
     return out
 
 
+#: Door 4628's A8: the second card of `_percard_bundle` (fictional).
+A8_CARD = "00000000-0000-4000-8000-0000000000b8"
+
+
+def _percard_bundle():
+    """Door 4628's A8 (2026-09-26), the door's bundle: seqs `[1, "x"]`,
+    `[NaN]` and `[1, 5]` in chain order, the first and third on one card.
+    The first sort orders the three without comparing the first with the
+    third (NaN is neither less nor greater than 1); a card's own sort of its
+    two compared them and raised `TypeError`. NaN is not JSON, but Python's
+    `json` writes and reads it, so the FILE carries `[NaN]`. Every hash is
+    derived over what the rows carry; the bundle has no leaves and no
+    checkpoints, so a verifier that orders it says RED [merkle] for the
+    first card's leaf, on one line."""
+    ev, _, _ = _chained(([1, "x"], A4_CARD), ([float("nan")], A8_CARD),
+                        ([1, 5], A4_CARD))
+    return {"events": ev, "card_merkle": [], "checkpoints": []}
+
+
 def _restatus(reply_der: bytes, text: str) -> bytes:
     """Door 4483 B1's forgery shape: `reply_der`'s SIGNED TimeStampToken kept
     byte for byte, its UNSIGNED PKIStatusInfo replaced by `granted` plus a
@@ -1261,6 +1280,31 @@ class ProofVerify(unittest.TestCase):
                               all(s in v.detail for s in shows))
         self.maxDiff = None  # a RED shows the whole table, every case
         self.assertEqual(said, want)
+
+    def test_a_CARDS_seqs_the_first_sort_never_compared_are_one_line_never_a_raise(
+            self):
+        """Door 4628's A8, in-tree: `verify_export` RAISED `TypeError` on
+        `_percard_bundle` — a card's own seq sort compared two seqs the
+        first sort never compared. Each card's list is built by walking the
+        seq-sorted events, so it is in that order already; the second sort is
+        gone and the bundle is read to its first card's leaf: RED at MERKLE,
+        one line. `test_third_party_verifier`'s twin holds the CLI on the
+        same file. RED-first (5f149842): RAISES."""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "percard.json")
+            with open(path, "w") as f:
+                json.dump(_percard_bundle(), f)
+            with open(path) as f:
+                self.assertIn('"seq": [NaN]', f.read())
+            try:
+                v = verify_export(read_export(path),
+                                  trusted_ca_pem=self.trusted_ca)
+                said = (v.ok, v.failed_layer, v.detail)
+            except Exception as e:  # noqa: BLE001 — a raise is the RED
+                said = f"RAISES {type(e).__name__}: {e}"
+        self.assertEqual(said, (False, "merkle", (
+            f"card {A4_CARD}: a card_merkle leaf does not match "
+            "sha256(0x00 ‖ row_hash)")))
 
 
 if __name__ == "__main__":

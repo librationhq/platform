@@ -527,6 +527,25 @@ at the parse past 116,213; `evidence/doors/verdict-shapes-2026-09-26/`).
 Libration's producer nests far shallower: the test fixture's export nests
 5 deep.
 
+**2026-09-26, door 4628's A8 — a correction to the A5 paragraph above,
+which stands as written.** Its clause "an event without one, or values it
+cannot order, make the bundle UNUSABLE" was true of the verifier's first
+sort only. Each card's events were then sorted a second time, and that
+sort could compare two of a card's seqs the first never compared: seqs
+`[1, "x"]`, `[NaN]` and `[1, 5]` in chain order, the first and third on
+one card (NaN is not JSON, but Python's `json` reads it), were a traceback
+and no verdict line from `verify_libration_export.py`, and a raise from
+Libration's own `packages/spine/proof/verify.py`. The second sort is
+gone from both. What is true now: an event without `seq`, or
+seqs the one sort cannot order, make the bundle UNUSABLE, and a card's
+events are taken in the order that sort gave `events[]`. That is their
+`seq` order whenever the seqs have one, as Libration's integer seqs
+always do; seqs it orders without their having one (a NaN beside
+numbers) are read in the order it gave them, which is what MERKLE's
+"events taken in `seq` order" means for such a bundle. The three seqs
+above are now read to a verdict: with no leaves in the bundle, RED at
+MERKLE for the first card's leaf, exit 1.
+
 ## Added 2026-09-26 — Reading a completion: `workorder.closed`, whose `payload` the verifier does not check
 
 Appended, not rewritten (ruling 115 of 2026-09-25; door 4610's A3). **This

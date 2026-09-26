@@ -45,8 +45,8 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
-    BREAKS, PLANTED, TOO_DEEP, _deep_file, _hostile_bundles, _restatus,
-    _shape_bundles, _typed_bundles)
+    A4_CARD, BREAKS, PLANTED, TOO_DEEP, _deep_file, _hostile_bundles,
+    _percard_bundle, _restatus, _shape_bundles, _typed_bundles)
 from packages.spine.tests.test_tsa_charter import (  # noqa: E402
     _authority, _shapes, _stamped, cli)
 
@@ -632,6 +632,33 @@ class TheStandaloneVerifier(unittest.TestCase):
                 want[case] += ((kind, cli[1]),)
         self.maxDiff = None  # a RED shows the whole table, every case
         self.assertEqual(said, want)
+
+    def test_a_CARDS_seqs_the_first_sort_never_compared_are_one_line_never_a_traceback(
+            self):
+        """Door 4628's A8: F-1 is ONE verdict line, never a stack-trace, but
+        `_percard_bundle` (seqs `[1, "x"]`, `[NaN]`, `[1, 5]`, the first and
+        third on one card) was exit 1, an empty stdout and a traceback: a
+        card's own seq sort, outside the read block, compared two seqs the
+        first sort never compared. That sort is gone (each card's list is
+        built in the seq-sorted order already); the bundle is RED [merkle]
+        for its first card's leaf, one line, exit 1, stderr empty, and the
+        in-tree verifier says the same layer on one line (the leaf's words
+        differ between the two as they did before; door 4628's A11).
+        `test_proof_verify`'s twin holds the in-tree verifier on the same
+        file. RED-first (5f149842): the traceback, and in-tree a raise."""
+        path = os.path.join(self.workdir, "percard.json")
+        with open(path, "w") as f:
+            json.dump(_percard_bundle(), f)
+        r = self._run(path)
+        line = (f"RED [merkle]: card {A4_CARD} — a stored leaf does not "
+                "equal sha256(0x00 ‖ row_hash)")
+        self.maxDiff = None
+        self.assertEqual(
+            ((r.returncode, r.stdout, r.stderr), self._verdicts(path)),
+            ((1, f"{line}\n", ""), (
+                ("RED [merkle]", line, ()),
+                ("RED [merkle]", f"card {A4_CARD}: a card_merkle leaf does "
+                 "not match sha256(0x00 ‖ row_hash)", ()))))
 
     def test_a_MALFORMED_seq_range_is_UNUSABLE_not_a_crash(self):
         """The tool's F-1 contract: ONE verdict line, never a stack-trace.
