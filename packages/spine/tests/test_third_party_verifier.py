@@ -45,7 +45,7 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_proof_export import (  # noqa: E402
     _generate_local_tsa)
 from packages.spine.tests.test_proof_verify import (  # noqa: E402
-    PLANTED, _restatus)
+    BREAKS, PLANTED, _hostile_bundles, _restatus)
 from packages.spine.tests.test_tsa_charter import (  # noqa: E402
     _authority, _shapes, _stamped)
 
@@ -483,6 +483,43 @@ class TheStandaloneVerifier(unittest.TestCase):
         self.assertEqual((v.ok, v.failed_layer, v.detail), (
             False, "truncation", f"the chain head is seq {seq}, not the "
             f"pinned head seq '{seq}' (not an integer)"))
+
+    def test_a_seq_or_card_id_holding_a_LINE_BREAK_forges_no_verdict_line(
+            self):
+        """Door 4607's A4: the head check above prints a seq's repr, so a
+        hostile one stays one line there; the other layers printed an
+        event's `seq` and its `card_id` raw. A seq `"000002\\nGREEN: forged"`
+        — every seq a string, the chain derived over it, so each earlier
+        layer passes — made `RED [canonical]` two lines, the second
+        beginning `GREEN: forged`, a verdict to a reader who takes the last
+        line; the chain and coverage refusals the same, and a card_id the
+        same in every merkle and timestamp refusal and in the `anchored:`/
+        `unverified:` lines after them. Now each verdict line is one line
+        and shows the value's repr: the seq always (an integer's is its
+        digits), a card_id when it is not printable one-line text. Exit 1,
+        or 0 for the one GREEN case. `test_proof_verify`'s twin holds the
+        in-tree verifier on the same `_hostile_bundles`. RED-first
+        (53eee491): every case split, for each of the three breaks."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        path = os.path.join(self.workdir, "a4.json")
+        for brk in BREAKS:
+            for case, (bundle, layer, after, shows, value) in (
+                    _hostile_bundles(sign, brk).items()):
+                with open(path, "w") as f:
+                    json.dump(bundle, f)
+                r = self._run(path)
+                lines = r.stdout.splitlines()
+                said[brk, case] = (
+                    r.returncode, tuple(ln.split(":")[0] for ln in lines),
+                    tuple(repr(value) in ln for ln in lines))
+                want[brk, case] = (
+                    0 if layer is None else 1,
+                    ("GREEN" if layer is None else f"RED [{layer}]", *after),
+                    shows)
+        self.maxDiff = None  # a RED shows the whole table, every case
+        self.assertEqual(said, want)
 
     def test_a_MALFORMED_seq_range_is_UNUSABLE_not_a_crash(self):
         """The tool's F-1 contract: ONE verdict line, never a stack-trace.

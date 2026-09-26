@@ -306,6 +306,10 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         return _fail("chain", "the export carries no events")
 
     # (a) CANONICAL — the bytes reflect the event's own columns.
+    #     An event's seq is printed as its repr in every `detail`, as the
+    #     head check and the CLI print it: an integer's is its digits; a
+    #     string's is quoted and escaped, so a line break in it draws no
+    #     line of its own (door 4607's A4).
     for e in events:
         envelope = {
             "tenant_id": e["tenant_id"], "seq": e["seq"],
@@ -317,7 +321,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             "payload": e["payload"],
         }
         if _canonical(envelope) != e["canonical_bytes"]:
-            return _fail("canonical", f"event seq {e['seq']}: canonical "
+            return _fail("canonical", f"event seq {e['seq']!r}: canonical "
                          "bytes do not reflect the event's columns")
 
     # (b) CHAIN — row_hash = sha256(prev ‖ canonical), prev linkage,
@@ -326,11 +330,11 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     for e in events:
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
         if got_prev != prev:
-            return _fail("chain", f"event seq {e['seq']}: prev_hash is not "
+            return _fail("chain", f"event seq {e['seq']!r}: prev_hash is not "
                          "the prior row's row_hash (export must be "
                          "genesis-rooted)")
         if hashlib.sha256(prev + e["canonical_bytes"]).digest() != e["row_hash"]:
-            return _fail("chain", f"event seq {e['seq']}: row_hash is not "
+            return _fail("chain", f"event seq {e['seq']!r}: row_hash is not "
                          "sha256(prev ‖ canonical)")
         prev = e["row_hash"]
 
@@ -381,13 +385,17 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         return "\n".join([first, *lines])
 
     for card_id, card_events in cards.items():
+        # the card as `detail` prints it: its id when printable one-line
+        # text, else the id's repr — a line break in it drew lines of its own
+        # (door 4607's A4), as a checkpoint_id's did (P-2c)
+        card = _printable(card_id) or repr(card_id)
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [_leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, leaf in zip(card_events, recomputed):
             if stored.get(e["event_id"]) != leaf:
                 return _fail("merkle", said(
-                    f"card {card_id}: a card_merkle leaf does not match "
+                    f"card {card}: a card_merkle leaf does not match "
                     "sha256(0x00 ‖ row_hash)"))
         root = _merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position
@@ -397,7 +405,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                       key=lambda o: o[0])
         if not over:
             return _fail("merkle", said(
-                f"card {card_id}: no checkpoint whose root_hash is this "
+                f"card {card}: no checkpoint whose root_hash is this "
                 "card's Merkle root"))
         anchored, failed = [], []
         for name, cp, defect in over:
@@ -420,17 +428,17 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             at, name = min(anchored, key=lambda a: (a[0] is None, a))
             when = (at.isoformat().replace("+00:00", "Z") if at
                     else "an unreadable genTime")
-            lines.append(f"anchored: card {card_id} at {when} "
+            lines.append(f"anchored: card {card} at {when} "
                          f"(checkpoint {name})")
         lines.extend(f"unverified: checkpoint {name} [{layer}] over card "
-                     f"{card_id}'s root" for name, layer in failed)
+                     f"{card}'s root" for name, layer in failed)
         if not anchored:
             if any(layer == "timestamp" for _, layer in failed):
                 return _fail("timestamp", said(
-                    f"card {card_id}: the RFC-3161 token does not verify "
+                    f"card {card}: the RFC-3161 token does not verify "
                     "over the root+range digest against the pinned CA"))
             return _fail("merkle", said(
-                f"card {card_id}: the checkpoint carries no signed seq "
+                f"card {card}: the checkpoint carries no signed seq "
                 "range (D-141) — its head is unbound"))
         verified_cards.add(card_id)
 
@@ -441,8 +449,8 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     for e in events:
         if e["card_id"] not in verified_cards:
             return _fail("coverage", said(
-                f"event seq {e['seq']} (card {e['card_id']!r}) is covered by "
-                "no verified checkpoint — it cannot ride inside a green "
+                f"event seq {e['seq']!r} (card {e['card_id']!r}) is covered "
+                "by no verified checkpoint — it cannot ride inside a green "
                 "proof"))
 
     head_note = ("head pinned and reached" if expected_head is not None else
