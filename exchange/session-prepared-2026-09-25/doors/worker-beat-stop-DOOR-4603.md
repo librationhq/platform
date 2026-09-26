@@ -258,3 +258,60 @@ Its wording needs one repair (A3).
   ```
 
 SAFE
+
+## Confirmation at 49b1f91d — 2026-09-26 06:16 IST (the clock read 00:46:58 UTC before writing)
+
+Asked by the coordinator after the verdict above, which stood for `d6008485`. This section is appended, and the last line of the file is the verdict for `49b1f91d`. Captures are in the same scratch directory, prefixed `c2-`. I spawned no agents.
+
+- **The tip.**
+  - `ls-remote origin refs/heads/claude/worker-beat-stop-4592` answered `49b1f91d2f49c174d2e0cbf0fda825f992bfe099`, both before and after this confirmation.
+  - `git log --format='%H %P'` shows `49b1f91d`'s parent is `d6008485`, and `d6008485`'s parent is `c8a14e00`: two commits on the base.
+  - My throwaway worktree was `…/.libration-platform-worktrees/door-4603b`, detached at `49b1f91d`, with a porcelain of 0 lines. It is removed: `worktree remove` exited 0, and `worktree list | grep -c door-4603` printed 0.
+- **The diff `d6008485..49b1f91d` is those two points and nothing else.** `git diff --numstat` printed `29 3 packages/spine/tests/test_worker_seams.py` and `2 0 packages/spine/worker.py`, and `--name-only` listed only those two paths. By reading:
+  - **`worker.py` (A4):** `if args.interval < 0: ap.error(f"--interval must be 0 or more seconds, not {args.interval}")`, directly after `parse_args` and before `logging.basicConfig`, the signal handlers and any connection. `ap.error` exits 2. `--interval 0` is not refused, so it still beats without pause.
+  - **The test (A5):** once the SIGTERM has left, it reads `SELECT clock_timestamp()` and asserts that `(sent - first)` is less than `bound`. The wait becomes `standing.wait(timeout=max(0, asked + bound - time.monotonic()))`, so the 5 s is still measured from the SIGTERM.
+    - The premise is in the right direction. `sent` is read after the signal, so the real signal went earlier still. The blind sleep ends no sooner than `first` + 20 s, because the mark is the beat's last statement. So a blind sleep has at least 15 s (three bounds) left when the bound starts.
+    - A late signal now fails loudly ("the SIGTERM left too late for the bound to bite") instead of letting a blind sleep pass. The false-pass window of my A5 is closed.
+  - **The test (A4):** `test_a_NEGATIVE_interval_is_REFUSED_at_the_command_line` calls `worker.main(["--interval", "-1"])` in-process, under `mock.patch.dict(os.environ, clear=True)`, with stderr redirected. It asserts `SystemExit` code 2 and the error line. `io`, `contextlib` and `mock` are imported at the module head (lines 44, 46, 57).
+  - **Docstrings:** F9 is added to the class docstring, and the module header gains one sentence. Both are true of the bytes.
+  - Nothing else changed.
+- **Red on main's bytes.** `git show df55890c:packages/spine/worker.py` was written into my worktree; `hash-object` gave `d1353c6f`. Then it was restored: `git checkout`, `hash-object` gave `a07f803244ffb2a5e14117873deefdba0ddf0db1` (the tip's blob, as the diff's index line says), and the porcelain printed 0.
+
+| witness | on main's `worker.py` (verbatim) | capture |
+|---|---|---|
+| `test_a_NEGATIVE_interval_is_REFUSED_at_the_command_line` | `... ERROR` · `KeyError: 'SPINE_DATABASE_URL'` · `Ran 1 test in 15.461s` · `FAILED (errors=1)` · exit=1 | `c2-red-main.txt` |
+| `test_a_STOP_BETWEEN_BEATS_EXITS_0_and_the_MARK_STAYS` (with the premise) | `... FAIL` · `AssertionError: None != 0 : SIGTERM between beats: exit None (None: still alive) 5.0 s later` · `Ran 1 test in 22.406s` · `FAILED (failures=1)` · exit=1 (the premise held, and the bound refused) | `c2-red-main-between.txt` |
+
+- **Green on the tip, and the two modules in one process.**
+  - The command was `/usr/bin/time -p python3 -m unittest -v packages.spine.tests.test_worker_seams packages.spine.tests.test_journey_4_maintainer_recovers`, on `a07f8032`/`dfc40300`, with `SPINE_TEST_WORKER=4603`.
+  - It printed **`Ran 19 tests in 129.185s`** · **`OK`** · `real 129.64` · exit=0 (clock `00:44:14` → `00:46:24` UTC; `c2-run-modules.txt`).
+  - All five `StandingWorkerReconnects` tests print `... ok`, the negative-interval witness and the between-beats witness among them.
+  - This reproduces the commit message's "Ran 19 tests, OK".
+- **The gates.**
+  - `python3 evals/check_landing.py --base c8a14e00 --head HEAD` (HEAD `49b1f91d`) printed `check_landing: base c8a14e00  head HEAD  2 commit(s)  2 path(s)`. Its five checks were all ✓ (sealed set; append-only, with `fix_plan.md` and `session/HANDOFF_LOG.md` untouched; trailers, 2 commits parsed; digests, 0 claims; `person-data: ✓ clean over 114 added line(s) in 2 file(s)`), then `check_landing: ✓ all five checks clean`, exit=0 (`c2-check-landing.txt`).
+  - `python3 tools/archmap.py --check` printed `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit=0 (`c2-archmap.txt`).
+  - The porcelain was 0 lines, and his marks `grep -c '⌁\|⚑'` over `c8a14e00..HEAD` printed 0.
+  - Main's bytes still equal the base's for both files (`git diff --quiet c8a14e00 df55890c -- …` exited 0).
+- **Cleanup.** Journey 4's tear-down removed container `spine-intake-test-pg-4603`: `docker ps -a --filter name=spine-intake-test-pg-4603` listed 0 lines. No `packages.spine.worker` process was running.
+- **What A4 and A5 now say.**
+  - A4 is met: a negative interval is refused before the boot, and zero is unchanged.
+  - A5's first point is met: the false-pass window is now impossible rather than improbable.
+  - A5's second point is unchanged, and it was optional: the `beat: {` count is still read 1 s after the mark, a false-fail route only.
+- **Blocking: none. One new advisory, A10:**
+
+- **A10. On a red run, the negative-interval witness leaves the worker's signal handlers installed in the test process. On green runs it touches nothing.**
+  - Without the refusal (main's bytes, or a σ that removes it), `main` runs `logging.basicConfig` and `_install_signal_handlers()` before the `KeyError` (`worker.py`'s `main`, in that order). The test process then keeps the worker's SIGTERM/SIGINT handlers: Ctrl-C no longer interrupts it, and a stray signal sets the module's `_STOPPING` for later in-process `beat` calls.
+  - This touches only runs where the witness is already red, and I observed no effect.
+  - Patching `worker._install_signal_handlers` inside the witness's `with` block would keep a red run from changing its neighbours.
+- **Could not verify, for this confirmation.**
+  - CI, as above.
+  - The maker's "settle raised from 1 s to 6 s" drive of the premise assertion was not re-run by me.
+  - The "Red on d6008485's worker.py: KeyError" line of the commit message: I ran main's `worker.py`, not `d6008485`'s. The two `main` functions are identical up to the new lines, by reading the diff.
+  - The command-line refusal "run by hand" was not re-run outside the witness.
+- **Cost of this confirmation.**
+  - One agent, this door.
+  - The context counter read 14,830,488 left when the coordinator's message arrived and 14,816,077 left before writing this section: about 14,411 tokens.
+  - Wall clock: `00:42:41` → `00:46:58` UTC.
+  - Test wall clock: 15.461 + 22.406 + 129.185 = 167.052 s over three runs (summed by `python3 -c`).
+
+SAFE

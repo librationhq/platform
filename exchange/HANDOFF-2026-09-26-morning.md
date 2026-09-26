@@ -29,7 +29,7 @@ Nothing. Every agent of the window handed back (the last: maker 4585 at 04:37 IS
 - A merge check requires both required checks present, not merely no failure.
 - A sha is read from git, never typed.
 
-## 6. Cost of the window (the 2026-09-26 register)
+## 6. Cost by the 2026-09-26 register (every row of the register, the night's rows before this window and the rows dispatched after the stop included)
 Rows with a harness figure: 42; tokens summed 11,899,280; tool uses summed 3221. Of these, bare-id rows (one per agent, first run): 24, tokens 5,242,615; the rest are resumes, second commits and re-checks of the same agents (their harness figures are cumulative over a resume where the row says so). Rows without a harness figure: 10.
 - 4563 (re-check): door re-check of the RLS probe's cure (a40ed397) — 236,224 (harness; the door's own counter read ≈27k and moved lazily), 29 tool uses, 24 min 9 s
 - 4562 (round 4): records door round 4 on records part 8 v4 (#251, tip bbbb8531) — 389,915 (harness), 22 tool uses, 7 min 39 s
@@ -84,6 +84,6 @@ Rows with a harness figure: 42; tokens summed 11,899,280; tool uses summed 3221.
 - 4608: door: the siblings unit and the probe's two points (01a12ae0) — in flight
 - 4598: maker: ruling 115's two clauses witnessed — in flight
 
-(Harness figures are the harness's own counts at hand-back; a maker's own count, where it differs, is in the row. The sums are computed from the register's rows by a script at the note's writing.)
+(Harness figures are the harness's own counts at hand-back; a maker's own count, where it differs, is in the row. The sums are computed from the register's rows by a script at the 06:07 IST correction, not at the note's writing.)
 
 *Corrections before landing, 06:07 IST (records door 4604 on #265, B2, A4, A5, A6, A7): the sentence on the co-founder's name, the header's docket extent, §3 item 4's list, §1's door-4579 phrase and §6's scope were corrected in place above — this note had not landed.*

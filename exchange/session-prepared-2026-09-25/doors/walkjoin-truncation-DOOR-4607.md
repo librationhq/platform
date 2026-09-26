@@ -229,3 +229,66 @@ Not re-derived: the maker's timings (mine differ by run, e.g. 16.3–16.9 s per 
 - **Scratch:** `/private/tmp/claude-501/-Users-deepankerseth/383a960a-882e-476f-8d74-9d1f5fa3fb17/scratchpad/4607/`, holding the drivers, probes and captures: `walkjoin-main.txt`, `walkjoin-tip.txt`, `red.txt`, `green.txt`, `drive.txt`, `probe.txt`, `four.txt`, `check_landing.txt`, `archmap.txt`.
 
 SAFE
+
+## Confirmation at b66c96e7 — 2026-09-26 00:44–00:49Z (06:14–06:19 IST)
+
+*Appended at the coordinator's request after maker 4595's second commit. The verdict line above stands for `b9c6381a`; the verdict for `b66c96e7` is this file's last line.*
+
+- **The tip.** After `git fetch`, `origin/claude/walkjoin-truncation-4595` is `b66c96e7ddf11fd00faf23a9b84f0250f041642a`, and it still is at the end.
+  - `git log --oneline 23cf69b7..` → `b66c96e7`, `b9c6381a`: two commits on `23cf69b7`. `origin/main` is still `df55890c`.
+  - `git merge-tree --write-tree origin/main b66c96e7` → `mt-exit=0`.
+  - Throwaway worktrees: `door-4607` detached at `b66c96e7` and `door-4607-main` at `df55890c`. Both were removed (`rm-exit=0` ×2), and the container count for 4607 is `0` at the end.
+- **The diff is the three points and nothing else.**
+  - `git diff --name-only b9c6381a b66c96e7` lists exactly `packages/spine/proof/verify.py`, `packages/spine/tests/test_third_party_verifier.py` and `verifier/verify_libration_export.py`.
+  - `--numstat` gives +6/−5, +17/−6 and +3/−2, as the coordinator says.
+  - The three hunks carry these points:
+    - **A2:** the same-seq words in both verifiers, and the witness's expectation and docstring.
+    - **A3:** the in-tree guard. `if type(seq) is not int or type(pin) is not int`, and the non-integer words now print `{pin!r}`. The in-tree comment and the witness gain one in-tree assertion.
+    - **A5:** `db_util.stop_db()` in `TheStandaloneVerifier.tearDownClass`.
+  - Nothing else changed. The CLI hunk is words only.
+  - Cumulative `23cf69b7..b66c96e7`: verify.py +20/−6, the witness module +84/−1, `test_walk_join.py` +1/−0, the CLI +21/−6.
+  - At `b66c96e7`: 455 lines `8e9bcd765505be5e`, 888 lines `7b6dae9a8dbbaf8f`, 554 lines `3f2ad9eb5fdb7f31`.
+- **The grid (`probe_b66.py`, main's bytes against `b66c96e7`'s), verbatim:**
+  - `int pins (the 72-case grid): 72 cases, 72 same class/ok/raise (CLI fn and in-tree) main vs tip, 0 differ`
+  - `non-int pins, in-tree: 120 cases, 120 same, 0 differ` (pins `"3"`, `"1"`, `3.0`, `2.5`, `None` × the 12 seqs × row_hash equal/unequal). The A3 case: `str pin '3' vs int seq 2, in-tree tip: ok=False layer=truncation detail="the chain head is seq 2, not the pinned head seq '3' (not an integer)"`, where main gives `ok=False layer=truncation`.
+  - `non-int pins, CLI fn: 120 cases, 96 same, 24 differ`. Every one of the 24 is an int bundle seq (1–4) against a pin of `"3"`, `"1"` or `None`: `main=(False, 'RED [truncation]') tip=('RAISED', 'TypeError')`. See A9. The command line cannot produce such a pin, because `main()` builds it with `int(seq_s)` and prints `UNUSABLE` with exit 2 on a `ValueError`. So "a non-int pin seq is now a refusal in both" holds for the in-tree verifier and does **not** hold for the CLI's function called directly.
+- **The words.**
+  - **Rewritten-head drive** (`drive_refusals.py` on the fixture, exit 0; real tamper, true head pinned). Tip CLI: `exit=1 first-line=RED [truncation]: the chain head is seq 3, the pinned seq, but its row_hash is not the pinned row_hash — the head, or an earlier event with the chain re-derived after it, was rewritten`. The tip's in-tree `detail` carries the same words with `failed_layer=truncation`.
+  - **Dropped tail and untampered**, in the same run: unchanged from §3 (exit 1 with "short of the pinned head seq 3 … (a dropped tail)"; exit 0 GREEN).
+  - **Main's lines** are as in §3.
+  - **Earlier-event probe** (`probe_early_rewrite.py`, seq 1 rewritten, chain re-derived, pin `3:<true>`). CLI: `RED [truncation]: the chain head is seq 3, the pinned seq, but its row_hash is not the pinned row_hash — the head, or an earlier event with the chain re-derived after it, was rewritten`. The in-tree verifier gives the same words, `layer=truncation`.
+  - A2 is cured: the words now name both causes, and the same words appear in both verifiers.
+  - `git grep` for `is not the pinned chain` and `(a rewritten head)` over the tree, walled paths excluded, finds nothing. The old same-seq words survive nowhere.
+- **The container.** `SPINE_TEST_WORKER=4607 python3 -m unittest packages.spine.tests.test_third_party_verifier` alone gave `exit=0`, `Ran 22 tests in 27.806s`, `OK`, and the count after was **0**. The fixture drive, which calls the module's own `tearDownClass`, also left `count-after=0`. A5 is cured.
+- **The four modules in one process**, at `b66c96e7`: `Ran 38 tests in 88.019s` / `OK`, exit 0, 88 s wall (00:46:26Z–00:47:54Z), and the count after was 0.
+- **`check_landing --base 23cf69b7 --head HEAD`** → `check-exit=0`: `2 commit(s)  4 path(s)`. Sealed set ✓, append-only ✓, trailers ✓ (both commits declare `unattended · rulings 89 99 110`), digests ✓, `person-data: ✓ clean over 126 added line(s) in 4 file(s)`, and `check_landing: ✓ all five checks clean`.
+- **`archmap --check`** → `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, exit 0. `git status --porcelain` gives 0 lines.
+
+### Blocking at b66c96e7
+
+**None.**
+
+### Advisory at b66c96e7
+
+- **A9. The CLI's function still raises on a non-int pin where main refused, and so did `b9c6381a`. It is unreachable from the published command.**
+  - `verifier/verify_libration_export.py`'s `how` guards `type(seq)` only. Called directly with an int bundle seq and a pin seq of `"3"`, `"1"` or `None`, `seq < pin` raises `TypeError`. Main returned `RED [truncation]`. This is 24 of 120 cases in the grid.
+  - `main()` never hands it such a pin: `int(seq_s)`, or `UNUSABLE`/exit 2. The function's docstring contract is `{"seq": int, "row_hash": bytes}`.
+  - Adding the in-tree clause (`or type(pin) is not int`, with `{pin!r}`) to the CLI's `how` would make the two verifiers symmetric here too. That is one clause if wanted.
+  - **My own miss:** my A3 on `b9c6381a` probed only the in-tree function, so it missed that the same 24 cases already raised in the CLI function there.
+- **A10. The maker's proposed ledger sentence (§5) now lags the words.** It lists "a rewritten head (the pinned seq, another row_hash)". The verdict now says "the head, or an earlier event with the chain re-derived after it, was rewritten". If the sentence is taken, that item should follow the words, for example "a rewrite at or before the pinned seq (the pinned seq, another row_hash)".
+
+### Could not verify at b66c96e7
+
+- The maker's red for the second commit (the witness on `b9c6381a`'s verifiers failing the rewritten-head words and erroring on the in-tree pin) was not re-run. My grid and my probes show the new behaviour, not the witness's red.
+- CI's Python 3.12 and OpenSSL, and shard co-residence of the two added `stop_db()` calls. Same as above.
+
+### Cost of the confirmation
+
+- Tokens: about 20,000 by the harness's remaining-token counter (14,823,411 after the first hand-back; about 14,806,000 before this append).
+- Tool uses: about 12.
+- Wall time: 00:44:26Z to about 00:49Z.
+- Test compute, one run at a time on `spine-intake-test-pg-4607`: the fixture drive ×1, `test_third_party_verifier` alone ×1, the four modules ×1.
+- Probes: `probe_b66.py`, which reuses `probe_equivalence.py`'s helpers, plus the earlier-event probe in both verifiers.
+- Captures are in the same scratch dir: `probe_b66.txt`, `drive_b66.txt`, `tpv_b66.txt`, `four_b66.txt`, `check_landing_b66.txt`, `archmap_b66.txt`.
+
+SAFE

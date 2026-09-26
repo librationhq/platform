@@ -171,3 +171,59 @@ The first pass (`ca_drive.txt`) gave the same three verdicts. Its token-certific
 - **Deliberately not done:** any E\* run on the σ, any drive of a worker-produced export, and any cut onto current main.
 
 Branch pushed: `claude/sibling-sentences-4593` at `01a12ae03d67459f07435481aa7b107dbc168aad`.
+
+## Second commit after door 4608 (2026-09-26 06:18 IST, from `date`)
+
+The coordinator relayed door 4608's verdict: SAFE on `01a12ae0` with no blocking finding. It asked for a second commit for three wording advisories: A2, A3 and A4. I have not read door 4608's report. I worked from the coordinator's message and from the bytes it named.
+
+- **Tip:** `7a73fb93dd3c12668af3f79057182143ab3cf7c9`, whose parent is `01a12ae03d67459f07435481aa7b107dbc168aad`. `git ls-remote origin refs/heads/claude/sibling-sentences-4593` gives `7a73fb93dd3c12668af3f79057182143ab3cf7c9`.
+- **Main:** `origin/main` is still `df55890c781f5954432f26716b53dc9af962d1c4` (`ls-remote`). My two new paths are not among the paths main changed since `23cf69b7` (`grep -x -F`, exit 1). The landing is still a fresh cut from current main.
+
+| file | + | − | lines | sha256 (16) |
+|---|---|---|---|---|
+| `verifier/README.md` | 4 | 3 | 135 | `89937d9619b75575` |
+| `packages/spine/tests/test_walk_front.py` | 4 | 3 | 307 | `fc5c7e96988a47d5` |
+
+The counts come from `git diff --numstat 01a12ae0 7a73fb93`. `git diff | grep -c -e '⌁' -e '⚑'` printed `0`.
+
+| advisory · file:line (tip) | before | after | the bytes |
+|---|---|---|---|
+| A2 · `verifier/README.md:39-41` | "Today every export anchors to one local test authority, so one bundle suffices;" | "Today each anchored export's tokens come from the local test authority its worker pinned, so one bundle suffices while the worker keeps that one authority;" | `worker.py:2016-2020`: with no `SPINE_LOCAL_TSA_DIR`, `assemble_signer` returns `None` and nothing anchors. `worker.py:2028-2037`: the pin is read once, and the one signer is `local_tsa_signer(tsa_dir)`. `verify_libration_export.py:467-468`: with no verified checkpoint, the verdict is `RED [coverage]: no checkpoint verified — this proves nothing` |
+| A3 · `verifier/README.md:42` | "(the production TSA pair, F-7, is not built)" | "(the production TSA pair is not built; G-I-6g, above)" | the first mention (`:9-11`) names G-I-6g, the ledger row that carries F-7 (`exchange/CAPABILITY_LEDGER.md:213`) |
+| A4 · `test_walk_front.py:220-223` | "and the piece-2 endpoint a member's browser reads then says ELEVATE." | "and the piece-2 endpoint a member's browser would read then says ELEVATE (no browser reads it yet: nothing under `web/` names it; the capability ledger's G-A14-f)." | `git grep -n -i -e safety-posture -e safety_posture -e elevate_safety_line -e safety_line_elevated -- web` printed nothing (`web-grep exit=1`); G-A14-f at `:333` |
+
+**How the wording departs from the door's suggestion.**
+- **A2.** The door's wording was "the one local test authority its worker pinned, so one bundle suffices". I added "while the worker keeps that one authority". The worker reads its pin once at boot, so one restarted on another `SPINE_LOCAL_TSA_DIR` could leave one tenant's cards anchored under two local authorities. I did not drive that case, so the clause is a condition and claims no behaviour.
+- **A2's "RED [coverage] under any bundle".** That is the door's claim, relayed; I put it in no file. By `:467-468`, an export whose checkpoints exist and none verifies is `RED [coverage]`. The README (`:65-66`) says a bundle with no checkpoint rows at all is `RED [merkle]`. Which of the two an unanchored worker's export gets is not established by me.
+- **A4.** The borderline conditionals are left as they were: the section heading (`:211`), the test's name, and the quoted debt at `:215-216`.
+
+**The runs.**
+- **Modules, one process:** `SPINE_TEST_WORKER=4593 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<worktree> /usr/bin/time -p python3 -m unittest packages.spine.tests.test_third_party_verifier packages.spine.tests.test_walk_front packages.spine.tests.test_fictional_register packages.spine.tests.test_corpus`
+  - `Ran 92 tests in 83.116s` / `OK` / `real 83.58`, with `modules exit=0`. `grep -c -i skipped` gives `0`.
+  - `date -u` gave 00:46:38Z before and 00:48:02Z after.
+- **archmap:** `python3 <worktree>/tools/archmap.py --check` gave `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, `archmap-check exit=0`.
+- **check_landing:** `python3 <worktree>/evals/check_landing.py --base 23cf69b7aca77b11f783708acc23478ac482644e --head 7a73fb93dd3c12668af3f79057182143ab3cf7c9` gave `check_landing exit=0`. Verbatim:
+  - `check_landing: base 23cf69b7aca7  head 7a73fb93dd3c  2 commit(s)  9 path(s)`
+  - `• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched`
+  - `• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer`
+  - `• trailers: ✓ 2 commit(s), parsed by git interpret-trailers --parse` · `7a73fb9 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at 23c` · `01a12ae declares: …the same…`
+  - `• digests: ✓ 0 claim(s) added, 0 checkable against the tree`
+  - `• person-data: ✓ clean over 130 added line(s) in 9 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)`
+  - `check_landing: ✓ all five checks clean`
+- **`--head`.** I passed HEAD's full sha, not the word `HEAD`, so the command needed no `cd`. `git -C <worktree> log -1 --format=%H` is that sha.
+- **Push:** gated on both exit statuses, never through a pipe. It gave `push exit=0` and `01a12ae0..7a73fb93  claude/sibling-sentences-4593 -> claude/sibling-sentences-4593`.
+- **Tree:** `git status --porcelain | wc -l` gave `0`.
+- **Container:** `docker ps -a --format '{{.Names}}' | grep -c 4593` gave `0` before and after.
+
+**Could not verify (this commit).**
+- Whether a worker restarted on a second local authority does in fact put two authorities' tokens in one export.
+- Which RED an unanchored worker's export draws (see above).
+- Door 4608's own report, which I did not read.
+
+**Slips.** None that I found in this round. I used no `cd` and no pipe that decides anything.
+
+**Revert.** After landing: `git revert <the landed sha of 7a73fb93>` undoes this commit alone. Reverting both landed commits undoes the unit.
+
+**Cost (this round).** 0 agents spawned. About 11k tokens by the harness's remaining-token counter (14,704,018 at the coordinator's message, about 14,693,000 at this append; a context measure). About 9 tool uses. Wall time from 06:15 to 06:18 IST.
+
+Branch pushed: `claude/sibling-sentences-4593` at `7a73fb93dd3c12668af3f79057182143ab3cf7c9`.
