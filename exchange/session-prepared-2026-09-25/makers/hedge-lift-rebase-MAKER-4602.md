@@ -421,3 +421,88 @@ Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
 - Every command used absolute paths and `git -C`, with no `cd`.
 
 **Cost of this commit:** about 13 tool uses and about 22k tokens by the context counter (14,789,734 before, about 14,767,000 after). The wall time was from 06:03 to 06:07 IST.
+
+## Appended 2026-09-26 06:37 IST (01:07 UTC): re-carried onto main `ce2ecb52` as `claude/hedge-lift-4602-r2`
+
+**The base.** `git -C <wt> fetch origin` exited 0, and `origin/main` = **`ce2ecb52b3f73c8b036d821fa17c5795c1004e01`** (#267, "records: part 10 v3 of 2026-09-26 …").
+- **What main changed since `df55890c`.** `git diff --stat df55890c origin/main` names 7 files. The ledger is the only one this unit touches, at `2 +-`: one line, the G-A14-f row. **Main's counts block did not change** (the coordinator's message said it did; the diff shows one `-` and one `+` line, both on G-A14-f).
+- **What main left alone.** `git diff --quiet df55890c origin/main --` over `exchange/RULINGS_2026-09-25.md`, the instrument and the ids file exited 0, so all three are unchanged.
+
+**The branch.** `git -C <wt> switch --no-track -c claude/hedge-lift-4602-r2 ce2ecb52…` exited 0, in the same worktree (`~/Work/.libration-platform-worktrees/hedge-lift-4602`, clean before). The old branch `claude/hedge-lift-4602` is untouched: locally and on origin it is still `0f9182a5`.
+
+**The cherry-picks, in order, with `-x`:**
+
+| command | exit | verbatim | new sha |
+|---|---|---|---|
+| `git cherry-pick -x 62749fcc…` | 0 | `Auto-merging exchange/CAPABILITY_LEDGER.md` / `2 files changed, 50 insertions(+), 34 deletions(-)` | `be539caf7ba44b7b0689f9cdf15a716a927deabb` |
+| `git cherry-pick -x 97bd7622…` | 0 | `Auto-merging exchange/CAPABILITY_LEDGER.md` / `1 file changed, 4 insertions(+), 4 deletions(-)` | `d146bf0799840165ea928bd863c08862f419b4ca` |
+| `git cherry-pick -x 0f9182a5…` | 0 | `Auto-merging exchange/CAPABILITY_LEDGER.md` / `1 file changed, 1 insertion(+), 1 deletion(-)` | `410055cfed442876e08e877c7a953349bb8298d1` |
+
+- **No conflict arose in my cherry-picks.** Git's three-way merge applied each one cleanly. My G-J4-d hunk (line 329) and main's G-A14-f line (333) are four lines apart, outside each other's context.
+- **So I resolved nothing by hand, and the counts block was never in conflict.**
+- **Not established:** why the landing's cherry-pick conflicted where mine did not. I did not see that cut. It may have carried other commits beside these three.
+
+**The checks the coordinator asked for:**
+
+- **Main's G-A14-f row is kept.** Its sha256 (first 16 hex) is `05e1f0654474b964` at both `ce2ecb52` and HEAD. `git diff ce2ecb52 HEAD -- exchange/CAPABILITY_LEDGER.md | grep -c '^[-+]| G-A14-f'` prints `0`.
+- **The instrument is byte-identical to `0f9182a5`'s.** `git diff --quiet 0f9182a5 HEAD -- packages/spine/tests/test_capability_ledger.py` exited **0**.
+- **The ledger's diff equals the old one.** The two stat lines are identical:
+  - `git diff --stat ce2ecb52 HEAD -- exchange/CAPABILITY_LEDGER.md`: ` 1 file changed, 20 insertions(+), 18 deletions(-)`
+  - `git diff --stat df55890c 0f9182a5 -- exchange/CAPABILITY_LEDGER.md`: ` 1 file changed, 20 insertions(+), 18 deletions(-)`
+- **The one-line differences.** `diff` of the two full patches (`4602/21-diff-old.txt` against `4602/21-diff-new.txt`) exited 1 with exactly one difference, the `index` line, i.e. the blob ids:
+  ```
+  2c2
+  < index 13c2b164..d87ceb72 100644
+  ---
+  > index 6f3e88a3..19e6a5c0 100644
+  ```
+  Every hunk header, context line, `-` line and `+` line is identical, the counts block included. No hunk shifted.
+
+**The runs at HEAD `410055cf`:**
+
+| command | exit | verbatim result line |
+|---|---|---|
+| `SPINE_TEST_WORKER=4602 PYTHONPATH=<wt> python3 -m unittest packages.spine.tests.test_capability_ledger` | 0 | `Ran 3 tests in 0.624s` / `OK` |
+| `PYTHONPATH=<wt> python3 -m packages.spine.tests.test_capability_ledger` (the module regenerating the counts) | 0 | `state GREEN: 59`, `state AMBER: 55`, `state RED: 68`, and the other lines as before |
+| `diff` of the ledger's lines 104–118 against that output | 0 | the committed block is the module's block |
+| `diff` of that output against the output at `0f9182a5` (`4602/17-counts-c3.txt`) | 0 | identical |
+| `python3 <wt>/tools/archmap.py --check` | 0 | `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` |
+| `python3 <wt>/evals/check_landing.py --base ce2ecb52b3f73c8b036d821fa17c5795c1004e01 --head HEAD > 4602/25-check-landing-r2.log 2>&1` | **0** | `check_landing: base ce2ecb52b3f7  head HEAD  3 commit(s)  2 path(s)` … `trailers: ✓ 3 commit(s), parsed by git interpret-trailers --parse` … `person-data: ✓ clean over 50 added line(s) in 2 file(s)` … `check_landing: ✓ all five checks clean` |
+| `git -C <wt> push origin claude/hedge-lift-4602-r2:claude/hedge-lift-4602-r2` (its own command, run after the checker's exit was read) | 0 | ` * [new branch]        claude/hedge-lift-4602-r2 -> claude/hedge-lift-4602-r2` |
+| `git -C <wt> ls-remote origin refs/heads/claude/hedge-lift-4602-r2` | 0 | `410055cfed442876e08e877c7a953349bb8298d1	refs/heads/claude/hedge-lift-4602-r2` |
+| `git -C <wt> status --porcelain \| wc -l` | 0 | `0` |
+
+- **#267 did not move the counts.** Main's own block at `ce2ecb52` reads `state GREEN: 54`, `state AMBER: 60`, `state RED: 68`, the same as at `df55890c`. At HEAD they are 59, 55 and 68.
+- **Main at the push.** `origin/main` was still `ce2ecb52b3f73c8b036d821fa17c5795c1004e01`.
+
+**The trailers.** Each r2 commit keeps its original message; `-x` appended `(cherry picked from commit <sha>)` inside the trailer block. `git show -s --format='%(trailers)'` parses, for each commit:
+```
+Landing-Basis: unattended · rulings 64 89 99 · exchange/RULINGS_2026-09-25.md at df55890c
+Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PuS3uYbJxNCrCLeJoAQQBE
+(cherry picked from commit <62749fcc… | 97bd7622… | 0f9182a5…>)
+```
+- **The Landing-Basis still names `df55890c`, as before.** The rulings file it cites is unchanged between `df55890c` and `ce2ecb52` (the `diff --quiet` above), and `df55890c` is an ancestor of `ce2ecb52`.
+- **I did not rewrite it to `ce2ecb52`.** That would need an amend or a re-commit, and the coordinator asked for the trailers as before.
+
+**The files at the r2 tip** (`git diff --numstat ce2ecb52 HEAD`; the sha256 is of the committed blob, first 16 hex):
+
+| file | lines | numstat vs `ce2ecb52` | sha256 |
+|---|---|---|---|
+| `exchange/CAPABILITY_LEDGER.md` | 336 | +20 −18 | `4da10d975bd3513a` (differs from `0f9182a5`'s `11cbd9a5…` only by main's G-A14-f line) |
+| `packages/spine/tests/test_capability_ledger.py` | 1272 | +30 −16 | `ae3e9fed63a07074` (byte-identical to `0f9182a5`'s) |
+
+**The three new shas, oldest first:**
+- `be539caf7ba44b7b0689f9cdf15a716a927deabb` (from `62749fcc`)
+- `d146bf0799840165ea928bd863c08862f419b4ca` (from `97bd7622`)
+- `410055cfed442876e08e877c7a953349bb8298d1` (from `0f9182a5`)
+
+**The branch pushed:** `claude/hedge-lift-4602-r2` at **`410055cfed442876e08e877c7a953349bb8298d1`**.
+
+**The register entry text.** Its "Commits:" line should read `be539caf`, `d146bf07` and `410055cf` (maker 4602; branch `claude/hedge-lift-4602-r2`, on main `ce2ecb52`), carried by `-x` from `62749fcc`, `97bd7622` and `0f9182a5`. Its "Revert:" line should read `git revert 410055cf d146bf07 be539caf`, newest first; on a re-cut, the landed shas. Everything else in the corrected entry above stands.
+
+**Revert the r2 branch's three commits:** `git revert 410055cfed442876e08e877c7a953349bb8298d1 d146bf0799840165ea928bd863c08862f419b4ca be539caf7ba44b7b0689f9cdf15a716a927deabb`.
+
+**Slips:** none. Every command used absolute paths and `git -C`, with no `cd`. I spawned no agents and used no container.
+
+**Cost of this re-carry:** about 11 tool uses and about 10k tokens by the context counter (14,758,911 before, about 14,748,000 after). The wall time was from 06:36 to 06:38 IST.
