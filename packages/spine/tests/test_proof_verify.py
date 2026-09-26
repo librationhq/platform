@@ -58,6 +58,88 @@ ANY_TENANT = "00000000-0000-4000-8000-0000000004c4"
 #: Door 4483 B1's planted line: a time the authority never signed, carried in
 #: a reply's UNSIGNED status text (fictional).
 PLANTED = "ok\nTime stamp: Jan  1 00:00:00 2001 GMT"
+#: Door 4607's A4 (2026-09-26): what a value the bundle controls carries after
+#: a line break — a verdict of its own — and the breaks a reader's
+#: `splitlines()` honours (fictional).
+FORGED = "GREEN: forged"
+BREAKS = ("\n", "\r", "\u2028")
+#: The card the hostile bundles anchor (fictional).
+A4_CARD = "00000000-0000-4000-8000-0000000000a4"
+
+
+def _hostile_bundles(sign, brk):
+    """Door 4607's A4: export FILES (their JSON) in which a value the bundle
+    controls — an event's `seq`, or its `card_id` — holds `brk` and then a
+    verdict of its own. Every seq is a string that sorts as the integers
+    do, and each event's canonical bytes, chain link and leaf are derived
+    over the values it carries, so every layer before the named one passes;
+    `sign(digest) -> token DER` is the pinned authority. Each bundle is
+    refused at one verdict line — or, the last, GREEN with an `anchored:`
+    line naming the hostile card. {case: (bundle, the layer that refuses,
+    None for GREEN; the kinds of the lines after the first; which lines
+    show the value's repr; the value)}."""
+    seq, card = f"000002{brk}{FORGED}", f"{A4_CARD}{brk}{FORGED}"
+
+    def b64(b):
+        return base64.b64encode(b).decode() if b else None
+
+    def chained(*rows):  # (seq, card_id), ... -> events, leaves, 1st's root
+        events, leaves, prev = [], [], b""
+        for i, (s, c) in enumerate(rows):
+            env = {"tenant_id": TENANT, "seq": s, "card_id": c,
+                   "literal": "access.export_generated",
+                   "actor": {"type": "system_job", "ref": "exporter"},
+                   "payload": {"n": i}}
+            canon = json.dumps(env, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True).encode()
+            rh, eid = hashlib.sha256(prev + canon).digest(), f"{A4_CARD}{i}"
+            events.append({"event_id": eid, "tenant_id": TENANT, "seq": s,
+                           "card_id": c, "literal": env["literal"],
+                           "actor_type": "system_job",
+                           "actor_ref": "exporter", "payload": env["payload"],
+                           "canonical_bytes": b64(canon),
+                           "prev_hash": b64(prev), "row_hash": b64(rh)})
+            if c is not None:
+                leaves.append({"card_id": c, "event_id": eid, "leaf_hash": b64(
+                    hashlib.sha256(b"\x00" + rh).digest())})
+            prev = rh
+        return events, leaves, base64.b64decode(leaves[0]["leaf_hash"])
+
+    def cp(root, token, **extra):
+        return dict({"root_hash": b64(root), "tsa1_ref": b64(token),
+                     "seq_from": 1, "seq_to": 1}, **extra)
+
+    def bundle(events, leaves, cps, **edit):  # the LAST event edited
+        events = copy.deepcopy(events)
+        events[-1].update(edit)
+        return {"events": events, "card_merkle": leaves, "checkpoints": cps}
+
+    ev, lv, r1 = chained(("000001", A4_CARD), (seq, None))
+    hv, hl, r2 = chained(("000001", card))  # one event: its leaf is the root
+    t1, t2 = (sign(checkpoint_digest(r, 1, 1)) for r in (r1, r2))
+    return {
+        "seq, canonical": (bundle(ev, lv, [cp(r1, t1)], payload={"n": 0}),
+                           "canonical", (), (True,), seq),
+        "seq, chain (prev_hash)": (
+            bundle(ev, lv, [cp(r1, t1)], prev_hash=ev[1]["row_hash"]),
+            "chain", (), (True,), seq),
+        "seq, chain (row_hash)": (
+            bundle(ev, lv, [cp(r1, t1)], row_hash=ev[0]["row_hash"]),
+            "chain", (), (True,), seq),
+        "seq, coverage": (bundle(ev, lv, [cp(r1, t1)]), "coverage",
+                          ("anchored",), (True, False), seq),
+        "card_id, merkle (the leaf)": (bundle(hv, [], [cp(r2, t2)]),
+                                       "merkle", (), (True,), card),
+        "card_id, merkle (no checkpoint)": (bundle(hv, hl, []), "merkle", (),
+                                            (True,), card),
+        "card_id, timestamp": (bundle(hv, hl, [cp(r2, t1)]), "timestamp",
+                               ("unverified",), (True, True), card),
+        "card_id, merkle (no signed range)": (
+            bundle(hv, hl, [cp(r2, t2, seq_from=None), cp(b"\x11" * 32, t2)]),
+            "merkle", ("malformed", "unverified"), (True, False, True), card),
+        "card_id, GREEN": (bundle(hv, hl, [cp(r2, t2)]), None,
+                           ("anchored",), (False, True), card),
+    }
 
 
 def _restatus(reply_der: bytes, text: str) -> bytes:
@@ -831,6 +913,42 @@ class ProofVerify(unittest.TestCase):
         self.assertIn("leaf", r.detail,
                       "the refusal did not name the leaf — a reader cannot "
                       "tell a forged leaf table from a moved root")
+
+    def test_a_seq_or_card_id_holding_a_LINE_BREAK_forges_no_verdict_line(
+            self):
+        """Door 4607's A4, in-tree: `detail` printed an event's `seq` and its
+        `card_id` raw, so a seq `"000002\\nGREEN: forged"` — a string, every
+        seq a string, the chain derived over it, so each earlier layer
+        passes — split the canonical refusal in two, its second line
+        `GREEN: forged`; the chain and coverage refusals the same, and a
+        card_id the same in every merkle and timestamp refusal and in the
+        `anchored:`/`unverified:` lines after them. Now each is one line
+        and the value's repr is shown: the seq always (an integer's repr is
+        its digits, as the head check prints it), a card_id when it is not
+        printable one-line text. `_hostile_bundles` holds the cases; the
+        stranger's CLI is held on the same ones in
+        `test_third_party_verifier`. RED-first (53eee491): every case split,
+        for each of the three breaks."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a4.json")
+            for brk in BREAKS:
+                for case, (bundle, layer, after, shows, value) in (
+                        _hostile_bundles(sign, brk).items()):
+                    with open(path, "w") as f:
+                        json.dump(bundle, f)
+                    v = verify_export(read_export(path),
+                                      trusted_ca_pem=self.trusted_ca)
+                    lines = v.detail.splitlines()
+                    said[brk, case] = (
+                        v.ok, v.failed_layer,
+                        tuple(ln.split(":")[0] for ln in lines[1:]),
+                        tuple(repr(value) in ln for ln in lines))
+                    want[brk, case] = (layer is None, layer, after, shows)
+        self.maxDiff = None  # a RED shows the whole table, every case
+        self.assertEqual(said, want)
 
 
 if __name__ == "__main__":

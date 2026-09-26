@@ -67,6 +67,11 @@ unusable on their account; a bundle with no checkpoint rows at all is
 still makes it unusable, as before. A row's `checkpoint_id` is printed only
 when it is printable one-line text (an id carrying a newline drew lines of
 its own); such a row is `malformed` and named by its position.
+An event's `seq` in any line is printed as Python's `repr` of it (an
+integer as its digits, a string in quotes with a line break or any other
+unprintable character escaped), and so is a `card_id` that is not printable
+one-line text, so no value in the bundle draws a line of its own (door
+4607's A4, 2026-09-26).
 
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own
