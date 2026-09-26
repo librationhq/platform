@@ -50,3 +50,4 @@
 | 4605 | door (ordinary): the route census keeps HEAD-/OPTIONS-only routes (561332f2) — dispatched 05:47 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4606 | door (bypass): the route census change — does the guard accept a lie it refused before — dispatched 05:47 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
 | 4607 | door: test_walk_join's container and the verifiers' head words (b9c6381a) — dispatched 05:49 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
+| 4608 | door: the siblings unit and the probe's two points (01a12ae0) — dispatched 05:52 IST | Opus 5.5 xhigh | in flight | in flight | in flight | in flight |
