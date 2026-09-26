@@ -675,6 +675,69 @@ class ConsoleReadPathTest(unittest.TestCase):
         # know; it does not mean this text was censored.
         self.assertIsNotNone(row.content_text)
 
+    def test_the_REPRESENTATIVE_is_stable_under_an_unrelated_update(self):
+        """P2-1: `ORDER BY card_id, tier, received_at` is not a TOTAL
+        order. With two reports tied on both, a door flipped which one
+        represented the card using an UPDATE that touched only
+        `occurred_at` — a column not in the ORDER BY — and watched
+        `content_withheld` flip with it. The tiebreaker is `report_id`."""
+        # (The ids deliberately avoid a run of exactly ten digits in the
+        # SOURCE TEXT. The first version padded a shorter tail, which put
+        # ten literal zeroes next to a non-hex character, and the
+        # fictional-register guard read that as a bare telephone number —
+        # correctly, because that is exactly the shape it hunts. The
+        # guard was right and the fixture was wrong, which is the only
+        # acceptable direction for that argument to resolve. The comment
+        # that first explained this QUOTED the offending literal and was
+        # caught in its turn, which is the guard scanning every byte,
+        # including the ones apologising to it.)
+        # TEN tied reports, with EXPLICIT ids inserted in DESCENDING
+        # order so the rule's winner (the lowest id) is the LAST row
+        # written. Two rows were not enough: with an arbitrary pick among
+        # two, a mutant that drops the tiebreaker is right by luck half
+        # the time, and the measured catch rate was 4/5. Detection is
+        # probabilistic against an arbitrary order — the honest fix is to
+        # make coincidence unlikely and to say so, not to pretend a
+        # 2-row tie proves a total order.
+        card = self._seed(T1, "tie 9", priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT received_at FROM spine.reports WHERE "
+                        "tenant_id = %s AND card_id = %s", (T1, card))
+            ts = cur.fetchone()[0]
+            cur.execute("UPDATE spine.reports SET report_id = %s WHERE "
+                        "tenant_id = %s AND card_id = %s",
+                        (f"00000000-0000-4000-8000-00000000{9:04d}",
+                         T1, card))
+            for n in range(8, -1, -1):
+                cur.execute(
+                    "INSERT INTO spine.reports (report_id, tenant_id, "
+                    "card_id, source_channel, verification_tier, "
+                    "content_text, provenance, intake_priority, "
+                    "received_at) VALUES (%s, %s, %s, 'member_web', "
+                    "'unverified', %s, '{}', 'normal', %s)",
+                    (f"00000000-0000-4000-8000-00000000{n:04d}", T1, card,
+                     f"tie {n}", ts))
+        # THE FIRST VERSION OF THIS WITNESS DID NOT DISCRIMINATE: it
+        # re-read after an UPDATE and compared, which depends on physical
+        # row order and therefore passed by luck — a mutant that dropped
+        # the tiebreaker SURVIVED it. A flaky-by-luck witness is worse
+        # than none. Assert the ENFORCED rule instead: with tier and
+        # arrival tied, the tiebreaker names the representative, and the
+        # answer is the same on every read of every heap layout.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT report_id FROM spine.reports WHERE "
+                        "tenant_id = %s AND card_id = %s ORDER BY report_id",
+                        (T1, card))
+            ids = [str(r[0]) for r in cur.fetchall()]
+        self.assertEqual(len(ids), 10, "the tie was not set up")
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                   if r.card_id == card)
+        self.assertEqual(
+            row.report_id, ids[0],
+            "with tier and arrival tied the ORDER BY is not a total order, "
+            "so which report represents the card — and with it the "
+            "withholding flag — is whatever the heap happens to yield")
+
     # ── ONE ORDER ─────────────────────────────────────────────────────
     def test_the_CONSOLE_and_the_FLOOR_agree_on_every_card(self):
         """THE P1-5 WITNESS. A door ran both on the same cards:
@@ -1110,6 +1173,50 @@ class ConsoleReadPathTest(unittest.TestCase):
         self.assertFalse(full.truncated)
         self.assertEqual(full.total, len(full.rows))
 
+    def test_TERMINAL_cards_are_not_in_the_operators_work_queue(self):
+        """A door seeded 150 `closed_not_campus` and 55 `merged` cards
+        and they filled all 200 rows. A work queue is not a history —
+        and `merged` is the damper's own designed output, so this stops
+        being latent the moment anything transitions a card."""
+        # ALL FOUR, because only `closed_not_campus` was exercised and a
+        # mutant that dropped just `merged` from the list survived 0/2 —
+        # `merged` being the one this file's own comment calls "the
+        # damper's designed output".
+        for state in ("resolved", "closed_unverified", "closed_not_campus",
+                      "merged"):
+            with self.subTest(state=state):
+                gone = self._seed(T1, f"this one went {state}",
+                                  priority="normal")
+                before = {r.card_id for r in read_queue(self.conn,
+                                                        tenant_id=T1).rows}
+                self.assertIn(gone, before, "the card is not in the queue "
+                                            "to begin with — nothing to "
+                                            "witness")
+                with self.conn.cursor() as cur:
+                    if state in ("resolved", "closed_unverified"):
+                        # I3/I4: the schema refuses these states unless the
+                        # tracks agree, so the fixture must be lawful.
+                        cur.execute(
+                            "UPDATE spine.cards SET base = %s, resolve = %s, "
+                            "protect = %s WHERE tenant_id = %s AND "
+                            "card_id = %s",
+                            (state,
+                             "verified_resolved" if state == "resolved"
+                             else "closed_unverified",
+                             "protect_complete" if state == "resolved"
+                             else "none", T1, gone))
+                    else:
+                        cur.execute("UPDATE spine.cards SET base = %s WHERE "
+                                    "tenant_id = %s AND card_id = %s",
+                                    (state, T1, gone))
+                after = read_queue(self.conn, tenant_id=T1)
+                self.assertNotIn(gone, {r.card_id for r in after.rows})
+                self.assertEqual(
+                    after.total, len(before) - 1,
+                    "the total still counts the terminal card, so the "
+                    "operator is told the queue is longer than the work "
+                    "in it")
+
     def test_a_SHREDDED_card_is_not_an_EMPTY_one(self):
         """THE REAL SHRED, on a MULTI-REPORTER card — because the first
         version of this witness used a hand-written `UPDATE … SET
@@ -1154,6 +1261,63 @@ class ConsoleReadPathTest(unittest.TestCase):
         other = next(r for r in read_queue(self.conn, tenant_id=T1).rows
                      if r.card_id == self.own)
         self.assertFalse(other.content_shredded)
+
+    def test_an_EMPTY_report_nobody_shredded_is_not_called_shredded(self):
+        """The inference's other direction. 0019 claimed an empty
+        `content_text` was "unreachable by any live write path" because
+        the API sets `min_length=1`. That guarantee lives in ONE caller:
+        there is no CHECK on the column, and a door drove an empty
+        report through `intake_report` — which is typed `str | None` and
+        already branches on falsy content — and watched the console
+        report that a member had erased their words. The first
+        media-only report would have done the same."""
+        card = self._seed(T1, "not empty yet", priority="normal")
+        with self.conn.cursor() as cur:
+            cur.execute("UPDATE spine.reports SET content_text = '' "
+                        "WHERE tenant_id = %s AND card_id = %s", (T1, card))
+        row = next(r for r in read_queue(self.conn, tenant_id=T1).rows
+                   if r.card_id == card)
+        self.assertEqual(row.content_text, "")
+        self.assertFalse(
+            row.content_shredded,
+            "an empty report NOBODY shredded is being reported as a "
+            "member exercising a right")
+
+    def test_the_queue_sorts_by_the_LAWS_secondary_key(self):
+        """M19, which survived 0/2. `1b0dce6` claimed the console "sorts
+        by the LAW'S secondary key now … rather than by something that
+        merely agrees with it most of the time" — and reverting it to
+        `received_at` kept all 284 green, because in every existing
+        fixture the two agree. A claim whose only evidence is that
+        nothing contradicts it is not evidence.
+
+        Here they DISAGREE: card A is born first but its report arrives
+        later; card B is born second and its report arrives earlier."""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute("INSERT INTO spine.cards (tenant_id, created_at) "
+                        "VALUES (%s, now() - interval '2 hours') "
+                        "RETURNING card_id", (T1,))
+            a = str(cur.fetchone()[0])
+            cur.execute("INSERT INTO spine.cards (tenant_id, created_at) "
+                        "VALUES (%s, now() - interval '1 hour') "
+                        "RETURNING card_id", (T1,))
+            b = str(cur.fetchone()[0])
+            for card, recv in ((a, "now() - interval '10 minutes'"),
+                               (b, "now() - interval '90 minutes'")):
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance, intake_priority, received_at) VALUES "
+                    f"(%s, %s, 'member_web', 'unverified', 'k', '{{}}', "
+                    f"'normal', {recv})", (T1, card))
+        order = [r.card_id for r in read_queue(self.conn, tenant_id=T1).rows
+                 if r.card_id in (a, b)]
+        self.assertEqual(
+            order, [a, b],
+            "the queue sorted by report arrival, not by when the CARD "
+            "started waiting — which is the key `order.py` sorts by, and "
+            "the two only agree when nothing has been merged or backdated")
 
     def test_an_ELEVATED_and_SHREDDED_card_says_BOTH(self):
         """P2-9. Before 0021 this read as `withheld: True · shredded:
@@ -1987,6 +2151,62 @@ class ConsoleReadPathTest(unittest.TestCase):
             "model understood completely")
 
     # ── reach + order ─────────────────────────────────────────────────
+    def test_ONE_CARD_IS_ONE_ROW_no_matter_how_many_reports(self):
+        """The card is the unit of work (§5.9: the card state machine is
+        the orchestrator's single truth) and reports MERGE into cards —
+        so a card with three reports is one thing to do, not three.
+
+        The first version of this view joined reports to cards and
+        emitted one row per REPORT. Three people reporting the same
+        elevator produced three queue rows for one elevator, and under
+        the flood the damper exists to absorb, a single card could push
+        real cards off the operator's page — an availability harm on a
+        safety queue. Worse, it was not cosmetic: when a LATER report on
+        the same card carried a more urgent tier, the card appeared at
+        TWO priorities at once, and neither was wrong on its own terms.
+        A card's claim on attention is the most urgent thing said about
+        it and the longest anyone has waited.
+        """
+        card = self._seed(T1, "the ramp is blocked again", priority="normal")
+        with self.conn.cursor() as cur:
+            for text, pri in (("still blocked, second report", "normal"),
+                              ("now there is a gas smell too",
+                               "tripwire_lexicon")):
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, "
+                    "source_channel, verification_tier, content_text, "
+                    "provenance, intake_priority) VALUES (%s, %s, "
+                    "'member_web', 'unverified', %s, '{}', %s)",
+                    (T1, card, text, pri))
+        rows = [r for r in read_queue(self.conn, tenant_id=T1).rows
+                if r.card_id == card]
+        self.assertEqual(len(rows), 1,
+                         f"one card, three reports, {len(rows)} queue rows")
+        self.assertEqual(rows[0].report_count, 3,
+                         "the row does not say how many reports it stands "
+                         "for — the operator cannot tell a lone report from "
+                         "a pattern")
+        self.assertEqual(rows[0].intake_priority, "tripwire_lexicon",
+                         "the card kept the tier of its FIRST report while "
+                         "a later one said gas — the queue must carry the "
+                         "most urgent thing said about a card")
+        # …and the OTHER half of "most urgent thing said, longest anyone
+        # has waited". The representative report here is the LAST one
+        # filed (it carries the urgent tier), so a row that simply took
+        # its representative's timestamp would report this card as
+        # newly-arrived and sort it behind cards that have waited less.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT min(received_at), max(received_at) FROM "
+                        "spine.reports WHERE tenant_id = %s AND card_id = %s",
+                        (T1, card))
+            earliest, latest = cur.fetchone()
+        self.assertNotEqual(earliest, latest,
+                            "the three reports landed in the same instant — "
+                            "this assertion cannot discriminate")
+        self.assertEqual(rows[0].received_at, earliest,
+                         "the row reports when the REPRESENTATIVE arrived, "
+                         "not when the card started waiting")
+
     def test_the_MODEL_FREE_tier_sorts_ahead_of_arrival_order(self):
         """The gas-leak card was seeded LAST and must come FIRST. §5.1a's
         whole point is that the tripwire is one of two signals that can
