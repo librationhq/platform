@@ -37,7 +37,8 @@ And a SIGTERM while its server is STOPPED (door 4564 A1) is honoured in
 the backoff, not once the database answers: the process exits 0 within a
 third of `BACKOFF_SECONDS` and says why. A SIGTERM in the sleep BETWEEN
 beats (door 4588 A1) exits 0 within a quarter of the interval, with no
-further beat: its mark stays the last completed beat's.
+further beat: its mark stays the last completed beat's. A negative
+`--interval` is refused at the command line (door 4603 A4).
 """
 import base64
 import contextlib
@@ -534,7 +535,11 @@ class StandingWorkerReconnects(unittest.TestCase):
     F7  and then one more beat runs, every organ skipped, whose mark still
         stamps: the mark claims a beat completed after the stop was asked;
     F8  the cure over-reaches: the sliced sleep returns without a stop, and
-        the worker beats again inside its interval.
+        the worker beats again inside its interval;
+    F9  a NEGATIVE `--interval` (door 4603 A4): the bare sleep raised
+        `ValueError`, outside `WORLD`, and ended the process after one
+        beat; the sliced sleep never runs, so the worker beats back to back
+        as `--interval 0` does. The command line refuses it instead.
     """
 
     @classmethod
@@ -664,8 +669,17 @@ class StandingWorkerReconnects(unittest.TestCase):
         bound = interval / 4
         standing.send_signal(signal.SIGTERM)
         asked = time.monotonic()
+        # The database's clock, read once the SIGTERM has left, within the
+        # bound of the first mark (door 4603 A5): a sleep blind to the flag
+        # then has at least interval - bound (three bounds) still to run,
+        # so no late signal can let it pass the bound.
+        with psycopg.connect(db_util.DSN, autocommit=True) as c:
+            sent = c.execute("SELECT clock_timestamp()").fetchone()[0]
+        self.assertLess((sent - first).total_seconds(), bound,
+                        "the SIGTERM left too late for the bound to bite")
         try:
-            code = standing.wait(timeout=bound)
+            code = standing.wait(
+                timeout=max(0, asked + bound - time.monotonic()))
         except subprocess.TimeoutExpired:
             code = None
         self.assertEqual(
@@ -734,6 +748,18 @@ class StandingWorkerReconnects(unittest.TestCase):
             f"\n{said()[-2000:]}")
         self.assertIn("stop requested during the reconnect backoff — "
                       "exiting", said())
+
+    def test_a_NEGATIVE_interval_is_REFUSED_at_the_command_line(self):
+        said = io.StringIO()
+        # An empty environment: without the refusal, main reaches the boot's
+        # KeyError, never a live loop in this process.
+        with mock.patch.dict(os.environ, clear=True), \
+                contextlib.redirect_stderr(said), \
+                self.assertRaises(SystemExit) as refused:
+            worker.main(["--interval", "-1"])  # F9
+        self.assertEqual(refused.exception.code, 2, said.getvalue())
+        self.assertIn("--interval must be 0 or more seconds, not -1",
+                      said.getvalue())
 
     def test_an_ERROR_on_a_LIVE_connection_stays_ONE_ORGANS(self):
         conn = worker._connect(db_util.DSN, db_util.TENANT)  # the worker's
