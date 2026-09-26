@@ -31,9 +31,7 @@ replaced by this one; the two are siblings.
      drained through `notify.send.run_send`, and held rows whose clock has
      elapsed are released (`release_deferred`). Every one of those goes
      through the REAL fence: a freeze refuses, a revocation refuses, the
-     cap refuses, a suppression is recorded per person. A pending item
-     whose notice a human recalled is ended first (`complete_recalls`,
-     ruling 118): it can never fly, and the rail lets it go.
+     cap refuses, a suppression is recorded per person.
   4. **THE LAST INCH** — `open_restore_reach_tasks` opens the tasks a named
      human must work, and seals that it did.
   5. **THE CHAIN** — `fold_staging` folds this beat's staged events into
@@ -54,6 +52,8 @@ replaced by this one; the two are siblings.
      failed. A card whose protection reached nobody does not move while a
      draft is still armed or a recall still in flight on the rail: it
      stays `active`, held at layer `rest` with the reason (ruling 118).
+     First, per tenant, the rail lets go of every pending item whose
+     notice a human recalled (`complete_recalls`): it can never fly.
 
 Fold is LAST on purpose: everything the beat sealed lands in the chain
 before the process sleeps, and a correction a human staged through the
@@ -816,11 +816,8 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
               email_adapter=None) -> dict:
-    """Complete recalls, arm, drain, release. Every send rides the REAL
-    fence — on BOTH wires (ruling 71): the email seam goes wherever the SMS
-    seam goes. The recalls first (ruling 118): a pending item whose notice's
-    approval was superseded ends before the drain, so it is never claimed
-    and refused again, and a zero-audience card waiting on it may rest.
+    """Arm, drain, release. Every send rides the REAL fence — on BOTH
+    wires (ruling 71): the email seam goes wherever the SMS seam goes.
 
     The pending set is read ONCE per beat and each item is attempted at
     most once, so an item the fence permanently refuses cannot spin inside
@@ -828,7 +825,6 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     gap, which is `dispatch.py`'s and not this worker's to invent a cure
     for).
     """
-    recalled = complete_recalls(conn, tenant_id=tenant_id)
     armed = _arm_approved(conn, tenant_id=tenant_id)
     dispatched, refused = [], []
     for outbox_id in _pending_items(conn, tenant_id=tenant_id):
@@ -856,8 +852,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # once due.
     released = release_deferred(conn, tenant_id=tenant_id, adapter=adapter,
                                 email_adapter=email_adapter)
-    return {"recalled": recalled, "armed": armed, "dispatched": dispatched,
-            "refused": refused, "released": released}
+    return {"armed": armed, "dispatched": dispatched, "refused": refused,
+            "released": released}
 
 
 # ── organ 6: the ratified card ───────────────────────────────────────────
@@ -1457,6 +1453,12 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     # let ten guard-blocked cards starve every younger one — organ 9's
     # lesson); a per-tenant head checkpoint (export.py's named residual) and
     # a skip while the chain head has not moved are the upgrades.
+    # RULING 118 (door 4613 A3): the rail lets go of every recall first,
+    # here and not in the dispatch organ, which is gated on the SMS seam — a
+    # campus without one would otherwise hold its zero-audience cards on a
+    # recall nothing ever completes. The count rides out only when non-zero
+    # (`unverified`'s shape), so a beat that let nothing go reads as before.
+    recalled = complete_recalls(conn, tenant_id=tenant_id)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1498,7 +1500,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     returning = _corrected(conn, tenant_id=tenant_id)
     reentering = _verdict_errors(conn, tenant_id=tenant_id)
     if not pending and not returning and not reentering:
-        return {"resolved": 0, "returned": 0, "held": held}
+        return {"resolved": 0, "returned": 0, "held": held,
+                **({"recalled": recalled} if recalled else {})}
     try:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
@@ -1562,7 +1565,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     returned = done["reterminalize"] + done["reopen_verdict_error"]
     # `returned` beside `resolved`, at zero too (door 4525 A3): a beat line
     # that omitted it could not say whether the return leg ran at all.
-    out = {"resolved": resolved, "returned": returned, "held": held}
+    out = {"resolved": resolved, "returned": returned, "held": held,
+           **({"recalled": recalled} if recalled else {})}
     unverified = [ln for ln in lines if verdict.ok
                   and ln.startswith("unverified:")
                   and any(c in ln for c, *_ in moves)]
