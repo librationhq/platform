@@ -448,6 +448,32 @@ asks `openssl version` before it reads the bundle and answers anything else
 with one `UNUSABLE:` line naming what it found, exit 2, where it read as
 `RED [timestamp]` and blamed the bundle; `--openssl PATH` names a 3.x binary.
 
+**2026-09-26, door 4607's A4 and door 4621's A5 — an event's `seq` is
+printed as its repr, and a `card_id` bare only when it is a UUID's text.**
+The verifier printed both raw: a `seq` or `card_id` holding a line break
+drew verdict lines of its own (a forged `GREEN:` line among them), and a
+`card_id` holding a space ran its text into its line, where a reader
+splitting the line on spaces could take it for the verdict's own words
+(door 4621 measured the text inside the line, not such a reader). Both are
+now printed as Python's `repr()` — an integer's is its digits; a string's
+is quoted, with a line break or any other character `str.isprintable()`
+refuses escaped — except a `card_id` that is a UUID's text: exactly 8, 4,
+4, 4 and 12 ASCII hexadecimal digits (either case) joined by hyphens, RFC
+4122's form and the one Libration's producer writes, printed bare as
+before.
+
+**2026-09-26, door 4621's A9 — a field whose shape its layer cannot use is
+that layer's refusal, never a stack trace.** An event missing a field of
+the CANONICAL envelope other than `seq` (without which the events cannot be
+sorted, and the bundle is UNUSABLE as before) is RED at CANONICAL, `event
+seq <seq> — [<field>] missing`; an event whose `card_id` is neither a
+string nor null is RED at MERKLE, `event seq <seq> — [card_id] not a
+string`; a `card_merkle` row whose `card_id` or `event_id` is not a string
+is no card's leaf, and an event whose `event_id` is not a string has none,
+so its card is RED at MERKLE for the leaf. Each was a traceback and no
+verdict line — or, for a `card_id` that was a JSON number, a GREEN the
+`events[]` table above does not allow.
+
 ## Added 2026-09-26 — Reading a completion: `workorder.closed`, whose `payload` the verifier does not check
 
 Appended, not rewritten (ruling 115 of 2026-09-25; door 4610's A3). **This
