@@ -603,6 +603,18 @@ class PipelineTest(unittest.TestCase):
             "member's report stopped waiting")
 
     # ── the DAG ───────────────────────────────────────────────────────
+    def test_all_eight_steps_run_and_are_sealed(self):
+        def call(step, prompt, on_progress):
+            on_progress()
+            return _claim(step)
+        out = self._run(call)
+        self.assertEqual(len(out["claims"]), 8)
+        self.assertEqual(out["route"], "continue")
+        self.assertEqual(
+            self._q("SELECT count(*) FROM spine.ai_runs WHERE card_id = %s",
+                    self.card)[0][0], 8,
+            "every step must leave its own envelope (§5.1)")
+
     def test_u1_GATES_everything_when_it_abstains(self):
         def call(step, prompt, on_progress):
             on_progress()
@@ -1118,6 +1130,19 @@ class PipelineTest(unittest.TestCase):
                           "card_id = %s AND step = 'u2'", self.card)[0][0]
         self.assertLess(latency, 1000,
                         f"sealed {latency}ms for a connection refused at 0ms")
+
+    def test_a_NON_STREAMING_client_that_answers_in_time_is_HONOURED(self):
+        # A lawful claim returned in 10ms without ever calling
+        # `on_progress` was thrown away as `first_progress` and blamed
+        # on the provider. Any client that does not stream would have
+        # degraded every card, permanently, while writing rows saying
+        # the provider never answered.
+        def call(step, prompt, on_progress):
+            return _claim(step)                 # never reports progress
+        out = self._run(call)
+        self.assertEqual(len(out["claims"]), 8)
+        self.assertEqual(out["route"], "continue",
+                         "a completed call inside the budget IS progress")
 
     def test_the_CLIENTS_own_abort_cause_survives_into_the_row(self):
         """The client is the only layer that can actually END a call, so
@@ -2150,6 +2175,47 @@ class DegradedLandingTest(unittest.TestCase):
         from packages.spine.console.queue import read_queue
         page = read_queue(self.conn, tenant_id=db_util.TENANT)
         return next((r for r in page.rows if r.card_id == card), None), page
+
+    def test_a_CLEANLY_understood_card_reads_UNDERSTOOD_end_to_end(self):
+        """**EVERY `understood` ASSERTION IN THE SUITE WAS A HAND-WRITTEN
+        PAYLOAD THAT OMITTED THE KEY THAT DECIDES IT.** `test_console.py`
+        seeds `understand.pipeline_completed` carrying only `_actor`, so
+        `needs_operator` is absent and the `declined` branch cannot match
+        however it is written. A door hardcoded
+        `"needs_operator": True` in `_seal_pipeline` — making EVERY
+        cleanly-understood card report that the model handed it back to a
+        human — and the mutant **SURVIVED 0/2 against 316 green tests.**
+
+        Nothing ran the real pipeline cleanly and read the state back.
+        This does. The harm the mutant causes is the one
+        `_needs_an_operator`'s own docstring names: "an inbox that cries
+        wolf is how the real card gets missed."
+        """
+        card = self._card()
+
+        def clean(step, prompt, on_progress):
+            on_progress()
+            return _claim(step)
+
+        out = self._run_with(card, clean)
+        self.assertEqual(out["route"], "continue",
+                         "the fixture did not produce a clean pass, so "
+                         "this cannot discriminate `understood`")
+        self.assertFalse(out["degraded"])
+        row, page = self._row(card)
+        self.assertIsNotNone(row, "the card never reached the queue")
+        self.assertEqual(
+            row.assist_state, "understood",
+            "the model read this card, resolved it, and asked for no "
+            "human — and the console says otherwise")
+        # NO BANNER ASSERTION HERE, deliberately. The banner is a
+        # QUEUE-WIDE signal and this class shares one tenant across
+        # fourteen tests, several of which land degraded cards on
+        # purpose — so `assertIsNone(page.assist_banner)` cannot reach
+        # its own condition and would be asserting the run order, not
+        # the law. The clean-queue leg belongs where the tenant is
+        # controlled, and `test_console.py` already carries it on T2.
+        self.assertIsNotNone(page, "the queue read returned nothing")
 
     def test_a_DEGRADED_card_stays_DEGRADED_after_a_DECLINED_rerun(self):
         """**THE PRECEDENCE `0026` CREATES IS THE ONE IT DID NOT

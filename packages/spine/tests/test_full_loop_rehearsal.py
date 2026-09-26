@@ -611,11 +611,21 @@ class FullLoopRehearsal(unittest.TestCase):
         # (2026-09-26, door 4566 B1: two of the six carried a further
         # assertion no line here makes, and are RESTORED beside their
         # fold rather than replaced by it — each is marked below.)
+        # (2026-09-26, door 4586 B1: three more carried a returned value no
+        # line here reads, and are RESTORED beside their fold the same way;
+        # the routing-seal witness is the one of the six still deleted.)
         with self.conn.cursor() as cur:
             # packages/spine/tests/test_pipeline.py::PipelineTest::test_all_eight_steps_run_and_are_sealed
             # packages/spine/tests/test_pipeline.py::PipelineTest::test_a_NON_STREAMING_client_that_answers_in_time_is_HONOURED
             # (the stub above never calls `on_progress`): every step of the
             # DAG leaves its own envelope.
+            # NON_STREAMING's law (a completed call inside the budget IS
+            # progress) is also carried by step ②'s route line above,
+            # `walked["route"] == "continue"`, which reds first under it
+            # (door 4586 A5).
+            # RESTORED (door 4586 B1): both tests also pin the RETURNED
+            # claims count (8), which no line here reads; they stay its
+            # witness.
             cur.execute("SELECT count(*) FROM spine.ai_runs WHERE "
                         "tenant_id = %s AND card_id = %s", (T1, card))
             self.assertEqual(cur.fetchone()[0], 8,
@@ -657,6 +667,9 @@ class FullLoopRehearsal(unittest.TestCase):
              self._staged(card, "understand.pipeline_completed")], [[]],
             "the structurally skipped U5 was sealed as a degraded step")
         # packages/spine/tests/test_pipeline.py::DegradedLandingTest::test_a_CLEANLY_understood_card_reads_UNDERSTOOD_end_to_end
+        # RESTORED (door 4586 B1): the test also pins that a clean pass
+        # RETURNS no degraded step, which this queue read does not; it
+        # stays the witness of that.
         self.assertEqual(
             [r.assist_state for r in
              read_queue(self.conn, tenant_id=T1).rows if r.card_id == card],
