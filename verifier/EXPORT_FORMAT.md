@@ -4,14 +4,22 @@ This is the file format `verify_libration_export.py` reads. It is specified
 here from the reader's side: ~~everything below is a rule the verifier
 actually enforces, and nothing below is a promise the verifier does not
 check.~~ — NARROWED 2026-08-29, old words kept: every rule below **is** one
-the verifier enforces, with exactly one exception, and that exception is
-marked as one. The penultimate section, *Reading a supersession*, describes what a
+the verifier enforces, with ~~exactly one exception, and that exception is
+marked as one~~ — NARROWED 2026-09-26, old words kept: with more than one
+exception. The first section dated 2026-09-24 already marked the array order as
+"the producer's promise, not a rule the verifier checks", which the old
+words never counted. ~~The penultimate section,~~ The section *Reading a supersession*
+(no longer the penultimate section, which it has not been since the two
+sections dated 2026-09-24 were appended; corrected 2026-09-26) describes what a
 `payload` field means; the verifier treats `payload` as opaque and checks
 none of it. It is written down anyway because the alternative was worse — a
 rule a reader must apply to interpret the record, living only in the
 producer's source where no reader of a bundle would ever meet it. Nothing
 below is a promise the verifier does not check **except what that section
-says it does not check, in its own first paragraph.** A bundle that follows
+says it does not check, in its own first paragraph.** The exception
+added 2026-09-26 is the last section, *Reading a completion*, which does
+the same for one more `payload` field and says so in its own first
+paragraph. A bundle that follows
 this spec and whose record is intact verifies GREEN ~~on anyone's machine~~
 — NARROWED 2026-09-26, old words kept: on the machines where that has been
 shown (the verifier needs OpenSSL 3.x): macOS with OpenSSL 3.6.3
@@ -205,8 +213,10 @@ cannot prove.
 
 ## Reading a supersession — `payload`, which the verifier does not check
 
-**This section is the spec's one unenforced part, and says so before it says
-anything else.** The verifier never interprets `payload`: it appears in
+**This section is ~~the spec's one unenforced part~~ an unenforced part of
+the spec (NARROWED 2026-09-26: not the only one; *Reading a completion*, at
+the end, is another), and says so before it says anything else.** The
+verifier never interprets `payload`: it appears in
 `verify_libration_export.py` exactly once, inside the canonical envelope it
 re-serializes. The proof *binds* these bytes — change a `supersedes_seq` and
 CANONICAL fails — but no layer reads them. What follows is what the bytes
@@ -432,3 +442,40 @@ refuses genuine tokens and its `cms` has no `-no-CAstore`), so the verifier
 asks `openssl version` before it reads the bundle and answers anything else
 with one `UNUSABLE:` line naming what it found, exit 2, where it read as
 `RED [timestamp]` and blamed the bundle; `--openssl PATH` names a 3.x binary.
+
+## Added 2026-09-26 — Reading a completion: `workorder.closed`, whose `payload` the verifier does not check
+
+Appended, not rewritten (ruling 115 of 2026-09-25; door 4610's A3). **This
+section is an unenforced part of the spec, and says so before it says
+anything else.** Like *Reading a supersession*, it says what `payload`
+bytes MEAN, and the verifier reads none of them. The proof *binds* them
+(change `human_asserted` and CANONICAL fails), but no layer interprets
+them.
+
+**`workorder.closed`** records that a work order was closed. It is the
+record that the work was finished when its `payload` carries
+`"cause": "done"`, or when it relays a foreign system's close (`actor_ref`
+`workorder.record_poll`). That close is the only word that sends a card's
+resolve track to `work_done`, and no event of its own records the move.
+Who asserted the completion is read from three fields of that one event:
+
+| `actor_type` | `actor_ref` | `human_asserted` in `payload` | what it means |
+|---|---|---|---|
+| `system_job` | `workorder.close` | `false` | Libration's own machine asserted the completion, and no human did (ruling 115) |
+| `human` | the person's handle | absent | the named person asserted it |
+| `system_job` | `workorder.record_poll` | absent | a foreign system's close, relayed by Libration's poll; this proof states nothing about who asserted it at their end |
+
+So the key's absence means two different things, and `actor_type` and
+`actor_ref` tell them apart. The absence alone never does.
+
+**What this cannot tell you.**
+- A machine close sealed before 2026-09-26 carries `workorder.close` with
+  no `human_asserted` key, because the key did not exist yet. Its actor
+  still names the machine.
+- A card's track can reach `work_done` inside a LATER event's transaction.
+  When the close lands before the card's owner acknowledged it, the owner's
+  `assign.acknowledged` moves the card. That event is the owner's
+  acknowledgment, not an assertion of completion; the completion is the
+  close's.
+- A close whose `cause` is `released` or `cancelled`, or whose `payload`
+  says `"abandoned": true`, records no completion.

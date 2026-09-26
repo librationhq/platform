@@ -2212,8 +2212,8 @@ class WorkOrderTest(unittest.TestCase):
         `system_job` may assert `work_done` with itself named as the actor;
         the proof records that no human asserted it."* Its two clauses,
         witnessed as one unit, on a campus of its own: the export carries
-        the tenant's WHOLE chain, so one card's proof needs a campus that
-        holds only that card.
+        the tenant's WHOLE chain, so the campus holds only this witness's
+        three cards, each anchored.
 
         The ways it can fail, written before the code:
           F1. the machine's `done` seals a human, or no actor at all (the
@@ -2227,9 +2227,18 @@ class WorkOrderTest(unittest.TestCase):
           F3. the statement rides a HUMAN's close too, so the proof says
               "no human" over a named human's `done`. Witnessed on the
               console's own close (`test_console_dispatch`'s CLOSE route
-              test), whose seal still names the session's human;
+              test), whose seal still names the session's human, and here
+              as F5's second reading;
           F4. the machine's `done` moves nothing, so "asserts `work_done`"
-              is a word with no act behind it: the card's tuple.
+              is a word with no act behind it: the card's tuple;
+          F5. (door 4610's A3) the key's meaning is written nowhere a
+              stranger reads, and its ABSENCE has two meanings: a human's
+              close, and THEIR close relayed by `record_poll` (a
+              `system_job` that also walks the card to `work_done`). The
+              published spec (`verifier/EXPORT_FORMAT.md`, *Reading a
+              completion*) carries the three readings as a table, and
+              each close in the verified bundle (the machine's, a human's,
+              a relayed one) must read exactly as its row says.
 
         **THE ENTRY IS THE STORE, and that is the ceiling.** No production
         caller closes without an `actor_ref` today (the console always
@@ -2251,21 +2260,36 @@ class WorkOrderTest(unittest.TestCase):
                 "display_name, password_hash) VALUES (%s, %s, %s, "
                 "crypt('meridian-sandbox', gen_salt('bf')))",
                 (tenant, seat, seat))
-            cur.execute(
-                "INSERT INTO spine.cards (tenant_id, base, resolve, protect) "
-                "VALUES (%s, 'active', 'owner_assigned', 'impact_assessing') "
-                "RETURNING card_id", (tenant,))
-            card = str(cur.fetchone()[0])
-        wo, out = draft_work_order(conn, tenant_id=tenant, card_id=card,
-                                   port=OwnStore(conn, tenant))
-        self.assertIsInstance(out, Created)
-        assign_card(conn, tenant_id=tenant, card_id=card, assignee_ref=seat,
-                    assigned_by="dispatch.rivera",
-                    ack_deadline=NOW + timedelta(minutes=30), now=NOW)
-        acknowledge(conn, tenant_id=tenant, card_id=card,
-                    now=NOW + timedelta(minutes=4))
+
+        def acknowledged():
+            """A card its owner has acknowledged, with a `linked` work order
+            in our own store: the tuple every close below departs from."""
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base, resolve, "
+                    "protect) VALUES (%s, 'active', 'owner_assigned', "
+                    "'impact_assessing') RETURNING card_id", (tenant,))
+                card = str(cur.fetchone()[0])
+            wo, out = draft_work_order(conn, tenant_id=tenant, card_id=card,
+                                       port=OwnStore(conn, tenant))
+            self.assertIsInstance(out, Created)
+            assign_card(conn, tenant_id=tenant, card_id=card,
+                        assignee_ref=seat, assigned_by="dispatch.rivera",
+                        ack_deadline=NOW + timedelta(minutes=30), now=NOW)
+            acknowledge(conn, tenant_id=tenant, card_id=card,
+                        now=NOW + timedelta(minutes=4))
+            return card, wo, out.their_ref
+
         # ── the machine's done: the store's own close, no actor_ref ──
+        card, wo, _ = acknowledged()
         close_work_order(conn, tenant_id=tenant, wo_id=wo, cause="done")
+        # ── F5's two absences: a human's close, and THEIR close relayed ──
+        human_card, wo, _ = acknowledged()
+        close_work_order(conn, tenant_id=tenant, wo_id=wo, cause="done",
+                         actor_ref=seat)
+        relayed_card, wo, ref = acknowledged()
+        record_poll(conn, tenant_id=tenant, wo_id=wo,
+                    result=PollResult(their_ref=ref, status="closed"))
         fold_staging(conn, tenant_id=tenant)
         with conn.cursor() as cur:
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
@@ -2289,8 +2313,9 @@ class WorkOrderTest(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="libration-machine-done-")
         self.addCleanup(shutil.rmtree, d, True)
         _generate_local_tsa(d)
-        checkpoint_card(conn, tenant_id=tenant, card_id=card,
-                        sign=local_tsa_signer(d))
+        for anchored in (card, human_card, relayed_card):
+            checkpoint_card(conn, tenant_id=tenant, card_id=anchored,
+                            sign=local_tsa_signer(d))
         path = os.path.join(d, "proof.json")
         write_export(path, export_card(conn, tenant_id=tenant, card_id=card))
         stranger = subprocess.run(
@@ -2303,16 +2328,47 @@ class WorkOrderTest(unittest.TestCase):
         self.assertTrue(stranger.stdout.startswith("GREEN:"), stranger.stdout)
         self.assertIn("head pinned and reached", stranger.stdout)
         with open(path, encoding="utf-8") as f:
-            closes = [(e["actor_type"], e["actor_ref"],
+            events = json.load(f)["events"]
+        closes = {c: [(e["actor_type"], e["actor_ref"],
                        e["payload"].get("cause"),
                        e["payload"].get("human_asserted", "absent"))
-                      for e in json.load(f)["events"]
-                      if e["card_id"] == card
+                      for e in events
+                      if e["card_id"] == c
                       and e["literal"] == "workorder.closed"]
+                  for c in (card, human_card, relayed_card)}
         self.assertEqual(
-            closes, [("system_job", "workorder.close", "done", False)],
+            closes[card], [("system_job", "workorder.close", "done", False)],
             "F2: the verified proof does not record that no human asserted "
             "the completion (ruling 115, clause two)")
+        # ── F5: the spec a stranger reads, row by row, against the bundle ─
+        spec = (pathlib.Path(VERIFIER).parent / "EXPORT_FORMAT.md").read_text(
+            encoding="utf-8")
+        section = spec.partition(
+            "\n## Added 2026-09-26 — Reading a completion")[2].split(
+                "\n## ", 1)[0]
+        readings = [tuple(cell.strip()
+                          for cell in line.strip("| ").split("|")[:3])
+                    for line in section.splitlines()
+                    if line.startswith("| `")][1:]
+        self.assertEqual(len(readings), 3,
+                         "F5: the published spec does not carry ruling "
+                         "115's three readings of a close")
+
+        def read(c):
+            (actor_type, actor_ref, _cause, key), = closes[c]
+            return (f"`{actor_type}`",
+                    ("the person's handle" if actor_type == "human"
+                     else f"`{actor_ref}`"),
+                    "`false`" if key is False else key)
+        self.assertEqual(read(card), readings[0],
+                         "F5: the machine's close does not read as the spec "
+                         "says a machine's done reads")
+        self.assertEqual(read(human_card), readings[1],
+                         "F5: a human's close does not read as the spec "
+                         "says a named person's done reads")
+        self.assertEqual(read(relayed_card), readings[2],
+                         "F5: THEIR close, relayed, does not read as the "
+                         "spec says a relayed close reads")
 
     def test_an_ABANDONED_release_BEFORE_the_ack_walks_NOTHING(self):
         """The third twin: a release that never crossed (0042,
