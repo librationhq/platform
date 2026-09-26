@@ -474,8 +474,12 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     # head closes the clean-tail-drop gap. `events` is seq-sorted.
     # It compares the LAST event's `seq` and `row_hash` with the pin, and
     # says which of them missed (door 4549's A4: a rewrite once read as a
-    # deletion); a seq that is not an integer is refused as before, never
-    # ordered. ponytail: past the pin only the last event is compared, so
+    # deletion); a seq that is not an integer is never ordered against the
+    # pin: unequal to it, it is refused as not an integer; equal to it
+    # (`12.0 == 12`, `true == 1`), the row_hash compare decides, and a head
+    # whose canonical bytes say `12.0` or `true` never carries the row_hash
+    # of one whose bytes say `12` or `1` (door 4628's A12).
+    # ponytail: past the pin only the last event is compared, so
     # the words cannot say whether the pinned seq's row here is the pinned
     # one — look that row up by seq when a stranger needs the difference.
     if expected_head is not None:
@@ -530,7 +534,9 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         # else its repr — a line break in it drew lines of its own (door
         # 4607's A4), and a space ran its text into the line (door 4621's A5)
         card = shown(card_id)
-        card_events.sort(key=lambda e: e["seq"])
+        # already in the order `events` was sorted into, as `cards` was
+        # filled walking it; a second sort compared seqs the first never
+        # compared, and raised outside the read block (door 4628's A8)
         recomputed = [leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, lf in zip(card_events, recomputed):
