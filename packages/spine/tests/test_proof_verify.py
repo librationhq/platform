@@ -203,6 +203,109 @@ def _shape_bundles(sign):
     return out
 
 
+#: Door 4624's A1 (2026-09-26): the refusal of a bundle nested past the
+#: format's cap, in both verifiers' words (the CLI's after `UNUSABLE: `).
+TOO_DEEP = ("the bundle cannot be read (it nests more than 100 arrays and "
+            "objects deep)")
+#: Door 4624's A2: a checkpoint's name, a UUID's text and one holding a space
+#: and the text of a verdict of its own (fictional).
+CP_ID = "00000000-0000-4000-8000-0000000000c9"
+SPACED_CP = f"{CP_ID} {FORGED}"
+
+
+def _deep_file(sign, depth):
+    """Door 4624's A1: an export FILE's text nested `depth` deep — its one
+    event's `payload` (any JSON value) an array nested `depth - 3` deep
+    inside the file's object, `events` and the event (fictional). Written
+    as text, because `json.dumps` itself recurses and refuses such a depth
+    on some interpreters; the canonical bytes are the payload's before, so
+    a verifier that reads the file at all says RED [canonical]."""
+    ev, lv, root = _chained((1, A4_CARD))
+    text = json.dumps(_bundle(ev, lv, [_cp(root, sign(checkpoint_digest(
+        root, 1, 1)))], payload="DEEP"))
+    return text.replace('"DEEP"', "[" * (depth - 3) + "]" * (depth - 3))
+
+
+def _typed_bundles(sign):
+    """Door 4624's A5, A2, A6 and A4 (2026-09-26). A5: the `events[]`
+    table's types were enforced for `card_id` and `event_id` alone — a
+    `tenant_id`, `literal` or `actor_type` that is not a string, or an
+    `actor_ref` that is neither a string nor null, verified GREEN when the
+    canonical bytes were derived over it; now each is RED at CANONICAL, one
+    line (a null `actor_ref`, which the table allows, stays GREEN). A2: a
+    `checkpoint_id` was printed bare whenever it was printable, so one
+    holding a space ran its text into the line; now it is bare only as a
+    UUID's text, as a `card_id` is, in a GREEN and a RED. A6: an event
+    without `event_id`, or with one that is not a string, was refused for
+    the leaf without naming the field; now the refusal names it. A4: an
+    event without `seq`, or seqs the sort cannot order, RAISED in-tree where
+    the CLI said one UNUSABLE line; now both say that line. Every hash is
+    derived over what the rows carry, so each layer before the named one
+    passes. {case: (bundle, the layer that refuses — None for GREEN,
+    `unusable` for the CLI's exit 2; the kinds of the lines after the
+    first; the texts the verdict must show)}."""
+    def one(field=None, value=None, cp_id=None, signed=(1, 1)):
+        ev, lv, root = _chained((1, A4_CARD))
+        e = ev[0]
+        if field:
+            e[field] = value
+            canon = json.dumps({
+                "tenant_id": e["tenant_id"], "seq": 1, "card_id": A4_CARD,
+                "literal": e["literal"], "payload": e["payload"],
+                "actor": {"type": e["actor_type"], "ref": e["actor_ref"]}},
+                sort_keys=True, separators=(",", ":"),
+                ensure_ascii=True).encode()
+            rh = hashlib.sha256(canon).digest()
+            root = hashlib.sha256(b"\x00" + rh).digest()
+            e.update(canonical_bytes=_b64(canon), row_hash=_b64(rh))
+            lv[0]["leaf_hash"] = _b64(root)
+        cp = _cp(root, sign(checkpoint_digest(root, *signed)))
+        if cp_id:
+            cp["checkpoint_id"] = cp_id
+        return {"events": ev, "card_merkle": lv, "checkpoints": [cp]}
+    out = {}
+    for name, field, value in (
+            ("a tenant_id that is a JSON array", "tenant_id", [TENANT]),
+            ("a tenant_id that is null", "tenant_id", None),
+            ("a literal that is a JSON array", "literal", ["x.y"]),
+            ("an actor_type that is a JSON object", "actor_type", {"t": 1}),
+            ("an actor_ref that is a JSON number", "actor_ref", 7)):
+        out[name] = (one(field, value), "canonical", (),
+                     ("event seq 1", f"[{field}] not a string"))
+    out["an actor_ref that is null"] = (one("actor_ref", None), None,
+                                        ("anchored",),
+                                        (f"anchored: card {A4_CARD} at ",))
+    for name, cp_id, shown in (
+            ("a UUID checkpoint_id", CP_ID, CP_ID),
+            ("a checkpoint_id holding a space", SPACED_CP, repr(SPACED_CP))):
+        out[f"{name}, GREEN"] = (one(cp_id=cp_id), None, ("anchored",),
+                                 (f"(checkpoint {shown})",))
+        out[f"{name}, RED"] = (
+            one(cp_id=cp_id, signed=(1, 2)), "timestamp", ("unverified",),
+            (f"unverified: checkpoint {shown} [timestamp]",))
+    no_id, number_id, no_seq = one(), one(), one()
+    del no_id["events"][0]["event_id"], no_seq["events"][0]["seq"]
+    number_id["events"][0]["event_id"] = 7
+    number_id["card_merkle"][0]["event_id"] = 7
+    out["an event without event_id"] = (
+        no_id, "merkle", (),
+        (f"card {A4_CARD}", "leaf", "(event seq 1: [event_id] missing)"))
+    out["an event_id that is a JSON number"] = (
+        number_id, "merkle", (),
+        (f"card {A4_CARD}", "leaf", "(event seq 1: [event_id] not a string)"))
+    out["an event without seq"] = (no_seq, "unusable", (),
+                                   ("the bundle cannot be read (KeyError: "
+                                    "'seq')",))
+    for name, seqs in (("a seq beside one of another type", (1, "2")),
+                       ("two seqs that are JSON objects",
+                        ({"n": 1}, {"n": 2}))):
+        ev, lv, root = _chained(*((s, A4_CARD) for s in seqs))
+        out[name] = (_bundle(ev, lv, [_cp(root, sign(checkpoint_digest(
+            root, 1, 1)))]), "unusable", (),
+            ("the bundle cannot be read (TypeError: '<' not supported",))
+    return out
+
+
 def _restatus(reply_der: bytes, text: str) -> bytes:
     """Door 4483 B1's forgery shape: `reply_der`'s SIGNED TimeStampToken kept
     byte for byte, its UNSIGNED PKIStatusInfo replaced by `granted` plus a
@@ -1078,6 +1181,85 @@ class ProofVerify(unittest.TestCase):
                     "earlier event with the chain re-derived after it, was "
                     "rewritten"))
         self.maxDiff = None
+        self.assertEqual(said, want)
+
+    def test_a_DEEPLY_NESTED_bundle_is_ONE_UNUSABLE_line_never_a_raise(self):
+        """Door 4624's A1, in-tree: a value nested deep enough RAISED —
+        `RecursionError` at the parse (`read_export`'s `json.load`, past
+        about 10,000 under Python 3.12, CI's) or inside `verify_export`
+        (its CANONICAL `json.dumps`, a checkpoint name's `str()`, the seq
+        sort, from about 104,589 under 3.14). Now a bundle nested more than
+        100 arrays and objects deep is `unusable` — the CLI's exit 2 — on
+        one line, in the CLI's words, before any layer reads it, whether
+        the parser read it or not: files nested 101, 12,000 (past 3.12's
+        parse) and 200,000 deep (past 3.14's), and a dict nested 200,000
+        deep that no parser made. A file nested exactly 100 deep is read
+        and judged (RED [canonical]: its payload is not the one hashed).
+        `_deep_file` holds the files; `test_third_party_verifier`'s twin
+        holds the CLI on them. RED-first (52cbd514): all but the 100."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a1.json")
+            for depth in (100, 101, 12_000, 200_000, "200000, in memory"):
+                with open(path, "w") as f:
+                    f.write(_deep_file(sign, 100 if isinstance(depth, str)
+                                       else depth))
+                try:
+                    export = read_export(path)
+                    if isinstance(depth, str):
+                        deep = []
+                        for _ in range(200_000):
+                            deep = [deep]
+                        export["events"][0]["payload"] = deep
+                    v = verify_export(export, trusted_ca_pem=self.trusted_ca)
+                    said[depth] = (v.ok, v.failed_layer, v.detail)
+                except Exception as e:  # noqa: BLE001 — a raise is the RED
+                    said[depth] = f"RAISES {type(e).__name__}: {e}"[:80]
+                want[depth] = (False, "unusable", TOO_DEEP)
+        want[100] = (False, "canonical", "event seq 1: canonical bytes do "
+                     "not reflect the event's columns")
+        self.maxDiff = None  # a RED shows the whole table, every depth
+        self.assertEqual(said, want)
+
+    def test_a_TYPE_the_table_forbids_is_one_line_and_every_id_is_bare_only_as_a_UUID(
+            self):
+        """Door 4624's A5, A2, A6 and A4, in-tree. A5: a `tenant_id`,
+        `literal` or `actor_type` that is not a string, or an `actor_ref`
+        neither a string nor null, went GREEN when the canonical bytes were
+        derived over it; now each is RED at CANONICAL, one line. A2: a
+        `checkpoint_id` holding a space was printed bare, its text run into
+        the line; now it is bare only as a UUID's text, in a GREEN and a
+        RED. A6: an event without `event_id` was refused for the leaf
+        alone; now the refusal names the field. A4: an event without `seq`,
+        or seqs the sort cannot order, RAISED (`KeyError: 'seq'`,
+        `TypeError: '<' not supported`); now each is `unusable`, the CLI's
+        line. `_typed_bundles` holds the cases; `test_third_party_verifier`'s
+        twin holds the CLI on them. RED-first (52cbd514): all but the three
+        the cures leave as they were (the null `actor_ref` and the UUID
+        checkpoint's two), which guard the cures' own rules."""
+        def sign(digest):
+            return local_tsa_signer(self.tsa_dir)(make_query(digest))
+        said, want = {}, {}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "a5.json")
+            for case, (bundle, layer, after, shows) in (
+                    _typed_bundles(sign).items()):
+                with open(path, "w") as f:
+                    json.dump(bundle, f)
+                want[case] = (layer is None, layer, after, True)
+                try:
+                    v = verify_export(read_export(path),
+                                      trusted_ca_pem=self.trusted_ca)
+                except Exception as e:  # noqa: BLE001 — a raise is the RED
+                    said[case] = f"RAISES {type(e).__name__}: {e}"
+                    continue
+                lines = v.detail.splitlines()
+                said[case] = (v.ok, v.failed_layer,
+                              tuple(ln.split(":")[0] for ln in lines[1:]),
+                              all(s in v.detail for s in shows))
+        self.maxDiff = None  # a RED shows the whole table, every case
         self.assertEqual(said, want)
 
 

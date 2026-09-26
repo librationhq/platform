@@ -83,6 +83,19 @@ newline in it drew verdict lines of its own. Such a row is malformed,
 `[checkpoint_id] not printable`, named by position; the `unusable` detail
 names the first three malformed rows and counts the rest (one line).
 
+**WHAT THE CLI CALLS UNUSABLE, THIS SAYS `unusable` — NEVER A RAISE (door
+4624's A1 and A4, 2026-09-26).** An export nested more than MAX_DEPTH
+arrays and objects deep (the parse, `json.dumps`, `str()` and the seq sort
+all recurse, and each raised `RecursionError` on a value nested deep
+enough), and one whose events the seq sort cannot order (a missing `seq`,
+seqs of two types), is `unusable` on one line, in the CLI's words after
+its `UNUSABLE: `. The table's string fields are read as strings (A5: a
+`tenant_id`, `literal` or `actor_type` that is not one, or an `actor_ref`
+neither one nor None, fails `canonical`); `seq`'s type is not checked
+(`verifier/EXPORT_FORMAT.md` says why). A `checkpoint_id` is printed by
+the card_id's rule (A2), and a missing or non-string `event_id` is named in
+its card's leaf refusal (A6).
+
 **THE EXPORT** is a plain dict:
   {
     "events": [ {tenant_id:str, seq:int, card_id:str|None, literal:str,
@@ -117,7 +130,9 @@ class VerifyResult:
     verified anchor. On failure, `failed_layer` names the FIRST guarantee
     that broke — `canonical`, `chain`, `truncation` (the pinned head not
     reached), `merkle`, `timestamp` or `coverage` — or is `unusable` when
-    not one checkpoint row can be read (P-1b); `detail` says where. After
+    not one checkpoint row can be read (P-1b), or the export nests past
+    MAX_DEPTH or its seqs cannot be sorted (door 4624's A1, A4); `detail`
+    says where. After
     `detail`'s first line (P-1): one `malformed: checkpoint row #I …` line
     per checkpoint row that cannot be read (P-1b), one `anchored: card C at
     GENTIME (checkpoint K)` line per anchored card and one `unverified:
@@ -125,7 +140,8 @@ class VerifyResult:
     card's root that did not verify."""
     ok: bool
     # canonical/chain/truncation/merkle/timestamp/coverage, or `unusable`
-    # when not one checkpoint row can be read (P-1b)
+    # when not one checkpoint row can be read (P-1b), or the export nests
+    # too deep or cannot be sorted by seq (door 4624's A1, A4)
     failed_layer: str | None
     detail: str
 
@@ -214,6 +230,38 @@ def _printable(k):
 _UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
+def _shown(k):
+    """A card_id or checkpoint_id as `detail` prints it: bare when it is a
+    UUID's text, else its repr, as the CLI's `shown` (door 4621's A5; door
+    4624's A2)."""
+    return k if isinstance(k, str) and _UUID.fullmatch(k) else repr(k)
+
+
+#: the most arrays and objects an export may nest one inside another, its
+#: own object the first — the CLI's MAX_DEPTH (door 4624's A1): a layer
+#: re-serializes, prints or sorts what it reads, which RECURSES, so a value
+#: nested deep enough raised. ponytail: one fixed cap, as the CLI's; widen
+#: both only with the format (verifier/EXPORT_FORMAT.md).
+MAX_DEPTH = 100
+_TOO_DEEP = (f"the bundle cannot be read (it nests more than {MAX_DEPTH} "
+             "arrays and objects deep)")
+
+
+def _too_deep(value) -> bool:
+    """Whether `value` nests more than MAX_DEPTH arrays and objects — one
+    walk over a list of what is left to visit, never a recursion, which is
+    what such a value breaks; the CLI's `too_deep`."""
+    todo = [(value, 1)]
+    while todo:
+        v, depth = todo.pop()
+        if isinstance(v, (dict, list)):
+            if depth > MAX_DEPTH:
+                return True
+            todo.extend((c, depth + 1)
+                        for c in (v.values() if isinstance(v, dict) else v))
+    return False
+
+
 def _token_refusal(token_der: bytes, digest: bytes,
                    ca_pem: bytes) -> str | None:
     """Why the token does NOT verify over `digest` against the pinned CA —
@@ -287,21 +335,29 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     the reckoning's BLOCKER). Pinning the head closes that gap; WITHOUT a
     pin the verdict still passes but its `detail` says the head is
     unpinned, because a self-contained bundle cannot prove its own head."""
-    events = sorted(export["events"], key=lambda e: e["seq"])
+    if _too_deep(export):  # before any layer reads it (door 4624's A1)
+        return _fail("unusable", _TOO_DEEP)
+    try:  # a seq the sort cannot order is the CLI's UNUSABLE (door 4624's
+        # A4): it raised here
+        events = sorted(export["events"], key=lambda e: e["seq"])
+    except (KeyError, TypeError) as e:
+        return _fail("unusable", "the bundle cannot be read "
+                     f"({type(e).__name__}: {e})")
     # every checkpoint ROW read on its own (P-1b): (name, row, defect) for
     # each one whose root reads; the malformed ones named
     rows, malformed = [], []
     for i, cp in enumerate(export["checkpoints"]):
         defect = _defect(cp)
-        # its id only when printable one-line text (P-2c)
+        # its id only when printable one-line text (P-2c), and bare only as
+        # a UUID's text (door 4624's A2)
         k = (_printable(cp.get("checkpoint_id")) if isinstance(cp, dict)
              else None)
         if defect:
-            malformed.append(f"row #{i}" + (f" (checkpoint {k})" if k else "")
-                             + f" {defect}")
+            malformed.append(f"row #{i}" + (f" (checkpoint {_shown(k)})"
+                                            if k else "") + f" {defect}")
             if defect.startswith(("[row]", "[root_hash]")):
                 continue
-        rows.append((str(k or f"#{i}"), cp, defect))
+        rows.append((_shown(k) if k else f"#{i}", cp, defect))
     if malformed and len(malformed) == len(export["checkpoints"]):
         # one line, as the CLI's: the first three rows named, the rest counted
         return _fail("unusable", "no checkpoint row can be read — "
@@ -332,6 +388,14 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
             # refusal, one line, as the CLI's — it raised (door 4621's A9)
             return _fail("canonical", f"event seq {e['seq']!r}: "
                          f"[{k.args[0]}] missing")
+        # the export's types, before the bytes, which a bundle can derive
+        # over any value — the CLI's check (door 4624's A5); card_id is read
+        # at (c), and seq's type is not checked (EXPORT_FORMAT.md says why)
+        for field in ("tenant_id", "literal", "actor_type", "actor_ref"):
+            if not isinstance(e[field], str) and (
+                    field != "actor_ref" or e[field] is not None):
+                return _fail("canonical", f"event seq {e['seq']!r}: "
+                             f"[{field}] not a string")
         if _canonical(envelope) != e["canonical_bytes"]:
             return _fail("canonical", f"event seq {e['seq']!r}: canonical "
                          "bytes do not reflect the event's columns")
@@ -411,16 +475,21 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         # the card as `detail` prints it: bare when it is a UUID's text, else
         # its repr — a line break in it drew lines of its own (door 4607's
         # A4), and a space ran its text into the line (door 4621's A5)
-        card = card_id if _UUID.fullmatch(card_id) else repr(card_id)
+        card = _shown(card_id)
         card_events.sort(key=lambda e: e["seq"])
         recomputed = [_leaf(e["row_hash"]) for e in card_events]
         stored = leaves_by_card.get(card_id, {})
         for e, leaf in zip(card_events, recomputed):
             eid = e.get("event_id")  # a leaf is keyed by a string (above)
             if not isinstance(eid, str) or stored.get(eid) != leaf:
+                # and the field is named when it is the cause, in the CLI's
+                # words (door 4624's A6)
+                why = "" if isinstance(eid, str) else (
+                    f" (event seq {e['seq']!r}: [event_id] "
+                    f"{'missing' if 'event_id' not in e else 'not a string'})")
                 return _fail("merkle", said(
                     f"card {card}: a card_merkle leaf does not match "
-                    "sha256(0x00 ‖ row_hash)"))
+                    f"sha256(0x00 ‖ row_hash){why}"))
         root = _merkle_root(recomputed)
         # every checkpoint over this root, by NAME (its id; its position
         # when the bundle carries none, or none printable) — so no line

@@ -81,6 +81,20 @@ it is a UUID's text (RFC 4122's 8-4-4-4-12 hexadecimal digits, as the
 platform writes every card_id) and as its `repr` otherwise, so no value in
 the bundle draws a line of its own or runs its text into the words around
 it (door 4607's A4 and door 4621's A5, 2026-09-26).
+A row's `checkpoint_id` that is printed at all is printed by that same
+rule, bare only as a UUID's text; it was printed bare whenever it was
+printable, so one holding a space ran its text into its line, and the
+clause above was not yet true of it (door 4624's A2, 2026-09-26). A bundle
+nested more than 100 arrays and objects deep, its own object the first, is
+unusable too, on one line, before any layer reads it, and so is one nested
+past what Python's own JSON parser reads; a bundle nested deep enough was a
+traceback, never a verdict (door 4624's A1). The `events[]` fields the
+format calls strings are read as strings: a `tenant_id`, `literal` or
+`actor_type` that is not a string, or an `actor_ref` neither a string nor
+null, is `RED [canonical]`; `seq`'s type is not checked, and
+[EXPORT_FORMAT.md](EXPORT_FORMAT.md) says why (door 4624's A5). An event
+whose `event_id` is missing or not a string is refused for its card's
+leaf, and the line names the field (door 4624's A6).
 
 ## What it proves (and how)
 1. **canonical** — every event's stored bytes re-derive from its own

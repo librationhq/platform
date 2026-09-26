@@ -49,6 +49,7 @@ from __future__ import annotations
 import base64
 import json
 
+from packages.spine.proof.verify import MAX_DEPTH
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -151,9 +152,19 @@ def read_export(path) -> dict:
     this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
     (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
     — or that is no object at all — is left as it came, for `verify_export`
-    to NAME while it reads the rest; this used to refuse the whole file."""
+    to NAME while it reads the rest; this used to refuse the whole file.
+    And a file nested past what `json` itself can parse (Python 3.12: about
+    10,000 deep) is handed on as a value nested past `verify.MAX_DEPTH`,
+    which `verify_export` refuses `unusable`, the CLI's exit 2, in the CLI's
+    words: it raised `RecursionError` here (door 4624's A1)."""
     with open(path, "r", encoding="utf-8") as f:
-        export = json.load(f)
+        try:
+            export = json.load(f)
+        except RecursionError:
+            export = []
+            for _ in range(MAX_DEPTH):
+                export = [export]
+            return {"nested past the parser's own limit": export}
     for e in export["events"]:
         for k in _EVENT_B64:
             e[k] = _dec(e[k])

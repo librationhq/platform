@@ -19,7 +19,12 @@ below is a promise the verifier does not check **except what that section
 says it does not check, in its own first paragraph.** The exception
 added 2026-09-26 is the last section, *Reading a completion*, which does
 the same for one more `payload` field and says so in its own first
-paragraph. A bundle that follows
+paragraph. — ADDED 2026-09-26 (door 4624's A5): one more, a type the
+`events[]` table states and the verifier does not check, `seq`'s; the
+dated paragraph on that table's types, after P-2d, says so and why. (Nor
+is `checkpoint_id`'s "string" checked: P-2c's paragraph already reads a
+JSON number there, and door 4624's A2 paragraph says how any is printed.) A
+bundle that follows
 this spec and whose record is intact verifies GREEN ~~on anyone's machine~~
 — NARROWED 2026-09-26, old words kept: on the machines where that has been
 shown (the verifier needs OpenSSL 3.x): macOS with OpenSSL 3.6.3
@@ -473,6 +478,54 @@ is no card's leaf, and an event whose `event_id` is not a string has none,
 so its card is RED at MERKLE for the leaf. Each was a traceback and no
 verdict line — or, for a `card_id` that was a JSON number, a GREEN the
 `events[]` table above does not allow.
+
+**2026-09-26, door 4624's A6 — a correction to the paragraph above, which
+stands as written.** Its count of the GREENs is short: a `card_id` that was
+JSON `true`, and an `event_id` that was a JSON number on the event and on
+its leaf, verified GREEN before it too, and are RED at MERKLE since. And an
+event whose `event_id` is missing or not a string is now refused naming the
+field after the leaf's words: `RED [merkle]: card <card_id> — a stored leaf
+does not equal sha256(0x00 ‖ row_hash) (event seq <seq>: [event_id]
+missing)`, or `not a string`.
+
+**2026-09-26, door 4624's A5 — the `events[]` table's types are enforced,
+but `seq`'s.** An event whose `tenant_id`, `literal` or `actor_type` is not
+a string, or whose `actor_ref` is neither a string nor null, is RED at
+CANONICAL, `event seq <seq> — [<field>] not a string`, however its
+`canonical_bytes` were derived (derived over such a value, it verified
+GREEN before). `card_id` and `event_id` are read at MERKLE (the two
+paragraphs above), `payload` may be any JSON value, and the base64 fields
+are read at parse. `seq` is the exception: the verifier sorts the events by
+it, and an event without one, or values it cannot order, make the bundle
+UNUSABLE; it does not check that `seq` is an integer, so one event whose
+`seq` is `[1]` or null still verifies, and a string `seq` is printed as its
+repr and never reaches a pinned head (`--head` takes an integer).
+Libration's producer writes `seq` as an integer. Why not enforce it: every
+bundle in the checks that a hostile `seq` or `card_id` stays on one verdict
+line (door 4607's A4) carries string seqs, at every layer those checks
+reach, and an integer rule would refuse each of them at CANONICAL first.
+
+**2026-09-26, door 4624's A2 — a `checkpoint_id` is printed as a `card_id`
+is.** An id the P-2c rule above lets through (printable one-line text, or a
+JSON number or other value whose text is) is printed bare only when it is a
+UUID's text, the form Libration's producer writes, and as its Python
+`repr()` otherwise: one holding a space ran its text into its line, and is
+now quoted. A row named by its position (`#<position>`) is as before.
+
+**2026-09-26, door 4624's A1 — a bundle nested more than 100 deep is
+UNUSABLE.** Counting the arrays and objects nested one inside another, the
+file's own object the first, a bundle holding more than 100 is refused
+before any layer reads it: `UNUSABLE: the bundle cannot be read (it nests
+more than 100 arrays and objects deep)`, exit 2. One nested past what the
+reading Python's own JSON parser accepts, which depends on the interpreter
+and its stack, is refused in the same words. Before this, a value nested
+deep enough was a traceback and no verdict line, at the parse or in a layer
+that re-serializes, prints or sorts it (door 4624's measures, on one
+machine: at the parse past 9,997 deep under Python 3.12; under 3.14, in
+CANONICAL's serialization, a checkpoint name's printing and the sort, and
+at the parse past 116,213; `evidence/doors/verdict-shapes-2026-09-26/`).
+Libration's producer nests far shallower: the test fixture's export nests
+5 deep.
 
 ## Added 2026-09-26 — Reading a completion: `workorder.closed`, whose `payload` the verifier does not check
 
