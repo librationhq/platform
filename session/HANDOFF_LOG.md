@@ -1500,3 +1500,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 09:41 IST — landing: a stop during the worker's sleep between beats is honoured (door 4588 A1); maker 4592; door 4603 SAFE on d6008485; G-J4-d gains one sentence, one witness and a dated A2 correction, no state move; ruling 89's one line — cut from main 8190d3be
 
 ## 2026-09-26 10:34 IST — landing: ruling 116's clause — every email carries a working opt-out link and using it withholds routine email and nothing else (G-J1-b2 RED → AMBER); maker 4599; door 4612 SAFE; ruling 89's one line — cut from main 9a14322d
+
+## 2026-09-26 11:15 IST — records part 11 of 2026-09-26: the docket and register to the cut, the held ambiguous-hold unit's reports and records door 4604's report as evidence, the ledger's prose law (P4) with its first cures (AC-6, L-S2, G-J4-d) and G-A14-f's attribution wording (4604 A19); ruling 89's one line — cut from main 912ad9eb
