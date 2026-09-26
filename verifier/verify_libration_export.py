@@ -399,8 +399,9 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
             return False, (f"RED [truncation]: the chain head is seq {pin}, "
                            "the pinned seq, but its row_hash is not the "
-                           f"pinned row_hash — the chain at seq {pin} is not "
-                           "the pinned chain (a rewritten head)")
+                           "pinned row_hash — the head, or an earlier event "
+                           "with the chain re-derived after it, was "
+                           "rewritten")
         if seq != pin:
             how = (f"not the pinned head seq {pin} (not an integer)"
                    if type(seq) is not int else
