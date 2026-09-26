@@ -18,6 +18,10 @@ surface does not exist yet.
 routing-seal witness left this module — `test_full_loop_rehearsal` step ②
 walks the same seam on a confident card and now carries the seal's U2-run
 check. This module keeps the fork, the phantom and the outage.)
+
+(2026-09-26, door 4586 B1: the confident walk is RESTORED — no end-to-end
+test asserts the walk's returned `issue_class`, so it stays the witness of
+that. The routing-seal witness stays folded.)
 """
 import os
 import sys
@@ -30,6 +34,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.walk import understand_and_route  # noqa: E402
+from packages.spine.route.resolve import Assignment  # noqa: E402
 from packages.spine.understand.contracts import STEPS  # noqa: E402
 from packages.spine.understand.health_store import (  # noqa: E402
     DbProviderHealth, health_provider)
@@ -140,6 +145,39 @@ class FrontSeam(unittest.TestCase):
             model_for=lambda s: ("stub-model", "v0"),
             taxonomy_release=TAXONOMY, calendar_window="business_hours",
             now=NOW, health=self._health())
+
+    # ── the seam: a confident report card, understood and routed ──
+    def test_a_CONFIDENT_report_card_walks_UNDERSTAND_to_ROUTED(self):
+        card = self._received_card()
+        out = self._run(card)
+
+        self.assertEqual(out["route"], "continue")
+        self.assertIsInstance(
+            out["outcome"], Assignment,
+            "a confident, resolvable card must route to an owner")
+        self.assertEqual(out["outcome"].owner_ref, "seat-vertical-transport")
+        # the inputs 1a will assess rode through from the sealed claims
+        self.assertEqual(out["entities"], ["asset-elev-aspen-3"])
+        self.assertEqual(out["issue_class"], "access.vertical_transport")
+
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",
+                        (card,))
+            self.assertEqual(cur.fetchone()[0], "active",
+                             "routing_success moves triaged → active")
+            cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+                        "card_id = %s AND literal = 'route.resolved'", (card,))
+            self.assertEqual(cur.fetchone()[0], 1, "route.resolved not sealed")
+            # 1b's move RIDES the pipeline's one `pipeline_completed` seal —
+            # it must not re-seal (a second one for one card the console
+            # would read).
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging WHERE card_id = %s "
+                "AND literal = 'understand.pipeline_completed'", (card,))
+            self.assertEqual(
+                cur.fetchone()[0], 1,
+                "understand.pipeline_completed is sealed more than once — "
+                "the move re-sealed instead of riding the pipeline's event")
 
     # ── the fork: an un-confident card is the human's, not auto-routed ──
     def test_a_TRIAGE_REVIEW_card_is_LEFT_for_a_human(self):
