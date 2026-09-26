@@ -58,6 +58,17 @@ only over the same verified export:
     `closed_not_campus` land there, while a live overlay holds a return
     to a terminal and rides beneath a return to pending proof.
 
+And the OTHER return on §5.9's row (J-1.outsider, ruling 117; door 4611
+A1, A2, A10) — a card reopened from `closed_not_campus` on which no notice
+was ever dispatched goes back to `triaged`:
+
+  * a flipped byte holds it at `timestamp` too, still reopened, and no
+    `card.reterminalized` is staged;
+  * only `closed_not_campus` goes back to triage: a card reopened from
+    `resolved` with nothing dispatched waits for its confession, untouched
+    and unheld, beside one that returns; and the card's own read says
+    `returns_to_triage` for the one and `awaiting_confession` for the other.
+
 Each leg has its own tenant, because a flipped byte is permanent: the store
 is INSERT-only, so the flip is made the one way it can be — the insert-only
 trigger disabled and re-enabled INSIDE ONE TRANSACTION, the schema back
@@ -1252,6 +1263,89 @@ class TheTerminalHolds(unittest.TestCase):
                          "unreached harmed resident")
         self.assertEqual(self._holds(conn, tenant, card),
                          [(None, "last_inch_open", 1)])
+
+    def _turned_away(self, conn, tenant, prior="closed_not_campus",
+                     resolve="none", protect="none"):
+        """A card reopened from `prior` by a named human with NO notice on
+        it at all — for `closed_not_campus`, G-4's reporter-facing branch
+        (J-1.outsider): nobody was ever told anything, so nothing is owed
+        but the verdict. Returns the card."""
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, protect, "
+                "prior_terminal) VALUES (%s,'reopened_for_correction',%s,%s,"
+                "%s) RETURNING card_id::text", (tenant, resolve, protect,
+                                               prior))
+            card = cur.fetchone()[0]
+        self._stage(conn, tenant, card, "understand.pipeline_completed", {
+            "degraded": False,
+            "_actor": {"type": "ai_run", "ref": "understand.pipeline"}})
+        self._stage(conn, tenant, card, "card.reopened", {
+            "prior_terminal": prior, "reason": f"verdict {self.MARK}",
+            "_actor": {"type": "human", "ref": "dean-rivera"}})
+        return card
+
+    def test_a_FLIPPED_BYTE_holds_a_card_going_BACK_TO_TRIAGE_and_stages_NO_WORD(  # noqa: E501
+            self):
+        """F7a's sibling for the other return (door 4611 A1): the verdict
+        error's return rides the same gate as every `card.reterminalized`
+        (X-11). A flipped byte in a bystander's stored token holds the
+        turned-away card at `timestamp`, still reopened, and no word is
+        staged."""
+        tenant = "00000000-0000-4000-8000-0000000000fe"
+        conn = self._campus(tenant, "terminal-triage-tamper")
+        bystander = self._card(conn, tenant, "triaged", "none", "none")
+        card = self._turned_away(conn, tenant)
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        self._flip(conn, tenant, bystander)
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual([(h["card_id"], h["layer"])
+                          for h in out["terminal"]["held"]],
+                         [(card, "timestamp")],
+                         "the card went back to triage over an export that "
+                         "does not verify")
+        self.assertEqual(out["terminal"]["returned"], 0)
+        self.assertEqual(self._base(conn, tenant, card),
+                         "reopened_for_correction")
+        self.assertEqual(self._returned(conn, tenant), [])
+
+    def test_only_a_card_reopened_from_CLOSED_NOT_CAMPUS_goes_BACK_TO_TRIAGE(
+            self):
+        """Door 4611 A2 and A10: G-4's reporter-facing branch is
+        `closed_not_campus`'s alone. A card reopened from `resolved` with
+        nothing dispatched on it waits for its confession — untouched, and
+        not held at the statespec's guard beat after beat — while beside it
+        the turned-away card goes back to triage. Before that beat the
+        card's own read says what is true of each: `returns_to_triage` for
+        the one, `awaiting_confession` for the other."""
+        tenant = "00000000-0000-4000-8000-0000000000ff"
+        conn = self._campus(tenant, "terminal-triage-only-cnc")
+        card = self._turned_away(conn, tenant)
+        waiting = self._turned_away(conn, tenant, prior="resolved",
+                                    resolve="verified_resolved",
+                                    protect="protect_complete")
+        worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
+        self.assertEqual(self._holds(conn, tenant, card),
+                         [(None, "returns_to_triage", 0)],
+                         "the card's read says it waits for a confession "
+                         "nobody owes; it goes back to triage")
+        self.assertEqual(self._holds(conn, tenant, waiting),
+                         [(None, "awaiting_confession", 0)])
+        out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
+                          trusted_ca_pem=self.ca)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(out["terminal"],
+                         {"resolved": 0, "returned": 1, "held": []},
+                         "a card reopened from another terminal was taken "
+                         "for G-4's reporter-facing branch")
+        self.assertEqual((self._base(conn, tenant, card),
+                          self._base(conn, tenant, waiting)),
+                         ("triaged", "reopened_for_correction"))
+        [back] = self._returned(conn, tenant)
+        self.assertEqual((back["verdict_error"], back["prior_terminal"]),
+                         (True, "closed_not_campus"))
 
 
 if __name__ == "__main__":

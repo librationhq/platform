@@ -220,7 +220,12 @@ settled by a named human. The FIRST such act on a card seals
 replacing the earlier verdict, carrying their own name in `actor_ref` and
 their own typed `ratification_reason` in the payload. Both survive; the
 store is append-only and nothing is overwritten. **The claims in force on a
-card are those of the ratification event with the highest `seq`.**
+card are those of the ratification event with the highest `seq`.** —
+AMENDED 2026-09-26 (J-1.outsider, ruling 117), old words kept: *unless* a
+`card.reterminalized` whose `payload` carries `verdict_error` has a higher
+`seq` than that ratification, for the return a wrong not-campus verdict
+seals disowns every ratification before it, and no claims are in force on
+the card until a later ratification.
 
 **`supersedes_seq`.** Present only on `claim.reratified`. It is the `seq` —
 the chain position, which the canonical bytes bind — of the ratification
