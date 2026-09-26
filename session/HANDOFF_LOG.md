@@ -1506,3 +1506,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 11:54 IST — landing: ruling 118's zero-audience rest — a card that protected nobody rests only when nothing it armed is still on the rail (L-S7.zero-audience RED → AMBER); maker 4600; door 4613 SAFE; ruling 89's one line — cut from main 53eee491
 
 ## 2026-09-26 12:30 IST — landing: the console route guard refuses a shadowed duplicate route (bypass door 4606 A1) — a checker change under ruling 64: maker 4618; door 4619 SAFE; bypass door 4620 NO on 1111bdc1; the register entry; R-OP.census's witness and evidence, no state move; ruling 89's one line — cut from main 7d940962
+
+## 2026-09-26 12:45 IST — landing: a hostile seq or card_id stays on one verdict line in both verifiers (door 4607 A4) — maker 4617; door 4621 SAFE; R-S8.tamper's sentence, mechanism, witnesses and evidence, no state move; ruling 89's one line — cut from main 7724bf8f
