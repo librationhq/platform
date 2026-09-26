@@ -218,3 +218,114 @@ exit=0
 - **Test wall clock.** `sum 320.173 over 10 runs`, from `grep -H '^Ran ' <the ten run captures> | awk '{gsub("s$","",$5); t+=$5; n++} END {…}'` under `set -o pipefail`.
   - The ten runs are R1, G1, R2, the three witness sabotages, the three journey-4 sabotages, and M1.
   - The two driver runs are not in the sum; each capture carries its own timings.
+
+## 12 · Appended 2026-09-26 06:10 IST (00:40:18 UTC): the second commit, on door 4603's A4 and A5
+
+**The request.** The coordinator asked for this after door 4603 returned SAFE on `d6008485` with nothing blocking. I read the door's report: `…/546409d0-…/scratchpad/doors/worker-beat-stop-DOOR-4603.md`, its A4, A5 and §5. Nothing above this section is edited.
+
+### 12.1 · The tip and the bytes
+
+- **The tip before.** `d6008485`. `git fetch` then `rev-parse HEAD origin/claude/worker-beat-stop-4592` answered it for both, and the porcelain printed 0 lines.
+- **The commit.** `49b1f91d2f49c174d2e0cbf0fda825f992bfe099`, `fix: second commit on door 4603's A4 and A5: a negative --interval is refused; the bound's premise asserted`.
+- **The push.** `git push origin claude/worker-beat-stop-4592` exited 0 (`d6008485..49b1f91d`). `git -C <wt> ls-remote origin refs/heads/claude/worker-beat-stop-4592` answered `49b1f91d2f49c174d2e0cbf0fda825f992bfe099`.
+- **The files.** `git diff --numstat` for this commit, then the unit as a whole; line counts and hashes from `git show HEAD:<path>`:
+
+| path | this commit + / − | unit + / − (c8a14e00..HEAD) | lines at HEAD | sha256 (16 hex) | blob |
+|---|---|---|---|---|---|
+| `packages/spine/worker.py` | 2 / 0 | 22 / 7 | 2263 | `dfe1c3031c0e405a` | `a07f8032` |
+| `packages/spine/tests/test_worker_seams.py` | 29 / 3 | 92 / 1 | 781 | `2e8072f63983508f` | `dfc40300` |
+
+- **His marks.** `git diff | grep -c '⌁\|⚑'` printed `0`.
+- **The revert.** `git revert 49b1f91d` undoes this commit alone. `git revert 49b1f91d d6008485` undoes the unit.
+
+### 12.2 · A4: a negative `--interval` is refused
+
+**The cure.** Two lines in `main`, right after `parse_args` and before logging, the signal handlers or any connection:
+
+```python
+    if args.interval < 0:  # door 4603 A4: 0 beats without pause, as before
+        ap.error(f"--interval must be 0 or more seconds, not {args.interval}")
+```
+
+- **Zero.** `--interval 0` is unchanged on every version: it beats without pause.
+- **Non-integers.** The `type=int` refusal of a non-integer is untouched, because the check runs after the parse.
+- **By hand.** I ran `env -i PATH="$PATH" PYTHONPATH=<wt> python3 -m packages.spine.worker --interval -1`. It exited 2 with `usage: packages.spine.worker [-h] [--once] [--interval INTERVAL]` / `packages.spine.worker: error: --interval must be 0 or more seconds, not -1` (`c2-cli-negative.txt`).
+
+**The witness.** It fits without a process, so it is one test method.
+- **Where it is written.** The failure mode is added as F9 to the class docstring before the cure was written, and one sentence is added to the module header.
+- **Its name.** `packages.spine.tests.test_worker_seams.StandingWorkerReconnects.test_a_NEGATIVE_interval_is_REFUSED_at_the_command_line`.
+- **What it does.** It calls `worker.main(["--interval", "-1"])` under `mock.patch.dict(os.environ, clear=True)`, with stderr redirected. It asserts `SystemExit` with code 2, and the line `--interval must be 0 or more seconds, not -1`.
+- **Why the empty environment.** If the refusal regresses, `main` reaches the boot's `os.environ["SPINE_DATABASE_URL"]` and raises `KeyError`. It never opens a live loop inside the test process.
+- **A side effect on regression only.** In that case `main` has already run `logging.basicConfig` and installed its signal handlers in the test process before the `KeyError`. On the cured bytes it returns before both.
+
+| # | `worker.py` (blob) | result (verbatim) | capture |
+|---|---|---|---|
+| R3 | d6008485's `7d0df32a` | the F9 witness `... ERROR`, `KeyError: 'SPINE_DATABASE_URL'`; the hardened between-beats witness `... ok` · `Ran 2 tests in 18.304s` · `FAILED (errors=1)` · exit 1 | `c2-red-f9.txt` |
+| G2 | `a07f8032` | both `... ok` · `Ran 2 tests in 18.412s` · `OK` · exit 0 | `c2-green.txt` |
+
+### 12.3 · A5: the bound's premise, asserted
+
+**The change.** The between-beats witness now reads the database's clock **after** `send_signal(SIGTERM)`, with `SELECT clock_timestamp()` on a connection of its own. It asserts `(sent - first).total_seconds() < bound`.
+
+**Why it is read after the signal.** The read comes after the signal leaves, so the SIGTERM went no later than `sent`.
+- The first mark and `sent` are both the database's clock, so no clock skew between machines enters.
+- A sleep blind to the flag starts after the mark is stamped, so it ends no earlier than `first + interval`.
+- It therefore still has at least `interval - bound` = 15 s to run, three bounds, when the SIGTERM lands. The 5 s bound cannot pass it.
+
+**The bound is kept at 5 s, measured from the SIGTERM.** The wait is now `standing.wait(timeout=max(0, asked + bound - time.monotonic()))`, so the database read does not extend it.
+
+**The assertion bites.** I raised the test's settle from `time.sleep(1)` to `time.sleep(6)`, ran it, and restored the file.
+- Result: `AssertionError: 6.237402 not less than 5.0 : the SIGTERM left too late for the bound to bite` · `Ran 1 test in 22.768s` · `FAILED (failures=1)`.
+- `hash-object` answered `dfc40300` before and after (`c2-late-signal.txt`).
+- This was a sabotage of the test's timing, not of the product.
+
+**Not done.** Door 4603's second route in A5 is a false fail, never a false pass: the `beat: {` count read 1 s after the mark. The coordinator did not ask for it, and it is not changed.
+
+### 12.4 · The runs and the gates
+
+**M2.** `/usr/bin/time -p python3 -m unittest -v packages.spine.tests.test_worker_seams packages.spine.tests.test_journey_4_maintainer_recovers`, one process, on `a07f8032` / `dfc40300`:
+- exit 0 · `Ran 19 tests in 132.754s` · `OK` · `real 133.16` (clock `00:37:20` → `00:39:33` UTC) (`c2-run-modules.txt`).
+- 19 = 18 in `test_worker_seams` (M1's 17, plus the F9 witness) + journey 4.
+- The five `StandingWorkerReconnects` tests each print `... ok`.
+
+**archmap** (`c2-archmap.txt`), before the commit:
+```
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+exit=0
+```
+
+**check_landing** (`c2-check-landing.txt`), run as its own command and read before the push:
+```
+check_landing: base c8a14e00  head HEAD  2 commit(s)  2 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  · 49b1f91 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at c8a
+  · d600848 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at c8a
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 114 added line(s) in 2 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+exit=0
+```
+
+**After the push.**
+- `git status --porcelain` printed 0 lines.
+- `docker ps -a --filter name=spine-intake-test-pg-4592` listed 0 lines. Journey 4's tear-down removed the container again, and I ran no `docker rm` myself.
+- `pgrep -fl packages.spine.worker` exited 1.
+
+### 12.5 · Could not verify, and slips
+
+- **CI.** Every run was on this machine, under `python3` 3.14.3 and Docker 29.8.0, as before. Under Python 3.12 the new lines use nothing newer, by reading: `mock.patch.dict(clear=True)`, `contextlib.redirect_stderr`, `ap.error`. I did not run them there.
+- **The F9 witness's `SystemExit` code under another interpreter.** Argparse's `error` exits 2 on 3.14. That it does the same on 3.12 is by reading only.
+- **Slips.** None that I know of in this part. Every command used `git -C` and absolute paths, and I ran no `cd`.
+
+### 12.6 · Cost of this part
+
+- **Agents.** None spawned.
+- **Tokens.** Not measured as billing. The context counter read 14,811,371 left at my first reading after the coordinator's message, and 14,777,776 before this append: about **33,595** consumed.
+- **Tool uses.** About 22.
+- **Wall clock.** `00:34:08` → `00:40:18` UTC: about 6 minutes, plus this append.
+- **Test wall clock.** `sum 192.238 over 4 runs` (R3, G2, the late-signal run, and M2), by the same `grep -H '^Ran ' … | awk` under `set -o pipefail`.
