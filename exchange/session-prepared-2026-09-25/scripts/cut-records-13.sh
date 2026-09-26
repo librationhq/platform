@@ -48,7 +48,7 @@ for l in newlines:
     m=re.match(r"- \((\d\d:\d\d IST)\) \*\*(.+?)\*\*", l); assert m, l[:80]; labels.append(f"{m.group(1)} {m.group(2)}")
 landings=[f"#{m.group(1)} ({m.group(2).strip()})" for l in newlines for m in [re.search(r"\*\*#(\d+) merged — ([^*(]+)", l)] if m]
 verdicts=[f"#{m.group(2)} ({m.group(1)})" for l in newlines for m in [re.search(r"\*\*Records door 4629 (SAFE|REFUSED)[^#]*\(#(\d+)", l)] if m]
-p12=[l for l in main_docket if re.search(r"\*\*#297 merged", l)]; assert len(p12)==1; t297=re.match(r"- \((\d\d:\d\d IST)\)", p12[0]).group(1)
+p12=[l for l in tip_docket if re.search(r"\*\*#297 merged", l)]; assert len(p12)==1, ("#297 merged lines in the tip docket", len(p12)); t297=re.match(r"- \((\d\d:\d\d IST)\)", p12[0]).group(1)
 others=[p for p in modified if p not in extpaths]
 step=ledger.split("counts, whole:")[0].strip().replace("part 13 ledger step: ","").rstrip(";")
 counts=" · ".join(l.strip() for l in ledger.split("counts, whole:")[1].split("module:")[0].strip().splitlines())
