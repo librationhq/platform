@@ -81,7 +81,13 @@ check. A later release that seats the mark makes it checkable.
 lanes, verbatim-convergent: *a named human selects a supported plan
 before verification can begin*), so the lookup refuses. The leaf is read
 OFF THE CHAIN, by `worker.py::_ratified_claims`'s rule — the newest
-`claim.ratified`/`claim.reratified` wins — from `event_staging`, arc 3b's
+`claim.ratified`/`claim.reratified` wins (ITS NEWEST-WINS HALF ONLY,
+J-1.outsider, door 4611 A4: that read also answers nothing once a verdict
+error's return is sealed or staged after the newest ratification,
+`_LIVE_RATIFICATION`, and this one does not ask, because in this tree a
+returned card reaches `('active', 'work_done')` only through a fresh
+ratification, which is then the newest, so the two cannot differ here) —
+from `event_staging`, arc 3b's
 reasoning: the fold marks staged rows `folded` and never removes them,
 so staging is the one store the seal is guaranteed to be in NOW, before
 or after a fold. ~~**A card with no ratification on its chain is refused
@@ -249,8 +255,11 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
                     "not among them, and attestation is the floor, never a "
                     "convenience downgrade")
             # THE LEAF, off the chain: newest ratification wins
-            # (`worker.py::_ratified_claims`'s rule), read from staging
-            # (arc 3b's reasoning — the fold never removes a staged row).
+            # (`worker.py::_ratified_claims`'s newest-wins half, not its
+            # live clause: a card a verdict error returned gets here only
+            # through a fresh ratification, the newest — door 4611 A4),
+            # read from staging (arc 3b's reasoning — the fold never
+            # removes a staged row).
             cur.execute(
                 "SELECT payload->>'issue_class' FROM spine.event_staging "
                 "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
