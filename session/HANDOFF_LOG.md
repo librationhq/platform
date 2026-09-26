@@ -1492,3 +1492,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 08:37 IST — landing: test_walk_join stops its container (door 4549) and the verifiers' head words say which field missed (door 4549 A4); maker 4595; door 4607 SAFE on b9c6381a and confirmed on b66c96e7; R-S8.truncation gains one clause and one witness, no state move; ruling 89's one line — cut from main b88d604a
 
 ## 2026-09-26 08:51 IST — landing: the stale sentences' siblings say what the bytes do (door 4587 A6, A10) and the RLS probe reads on past a refused seed (door 4584 A5, A6); maker 4593; door 4608 SAFE on both commits; no ledger move; ruling 89's one line — cut from main 8e8edac1
+
+## 2026-09-26 09:05 IST — landing: ruling 115 witnessed — a machine's done names system_job and its proof says no human asserted it (row L-S4.machine-done RED → AMBER); maker 4598; door 4610 SAFE; ruling 89's one line — cut from main 13880ed5
