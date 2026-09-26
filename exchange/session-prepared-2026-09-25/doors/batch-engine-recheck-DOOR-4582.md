@@ -410,3 +410,174 @@ So rows 20, 21, 23, 24 and 25 stay KEEP under E\* = 200, minus journey 4, which 
 - **Agents spawned:** none. **Deliberately not delegated:** everything, because the brief forbids it.
 
 SAFE
+
+## Confirmation of c5d3222f (maker 4622's restore after bypass door 4571's A5)
+
+*Appended 2026-09-26 09:34Z (15:04 IST, from `date -u`, converted in Python) at the coordinator's message. Nothing above this heading is edited. The two `SAFE` lines above are my verdicts on `2e411352` and `b7bc2e7f`; my verdict on `c5d3222f` is this file's last line.*
+
+*The runs were made in a fresh detached throwaway worktree at `/Users/deepankerseth/Work/.libration-platform-worktrees/door-4582-batch-engine`, now removed, with `SPINE_TEST_WORKER=4582` and container `spine-intake-test-pg-4582`, removed. Scripts, outputs and 57 per-run logs are under `…/383a960a-…/scratchpad/4582/r3/`: `sigrun.py`, `sigrun_multi.py`, `byteeq.py`, `removed.py`, `suite.py`, `suite_run.py`, `walls.py` and `queue.sh`. Maker 4622's σ diffs were copied read-only into `r3/sigma/`, and their sha16s equal the maker's §4.*
+
+*I read maker 4622's report whole, and door 4571's A4, A5 and Could-not-verify. I spawned no agents.*
+
+### C0. The bytes
+
+- **Pinned at 09:03:21Z, after `git fetch`.**
+  - `origin/claude/batch-engine-4574` = `c5d3222f64fb6cd54d12f27377b144c956174f0f`, with parent `b7bc2e7f712cbf570b057e6a29ceea8caca9a788`.
+  - `origin/main` = `47c82414f79afe2a290f63de1f1d05cc80a4c60f`.
+- **`git diff --numstat b7bc2e7f c5d3222f`** → `64	0	packages/spine/tests/test_tranche_stop_law.py`. That is the one file, with 0 deleted lines.
+- **The branch over `96a6c051`** → `17 files changed, 124 insertions(+), 533 deletions(-)`.
+  - The 17 names filtered by `grep -vc '^packages/spine/tests/test_[a-z0-9_]*\.py$'` → `0`: test files only.
+  - It was 18 files at `b7bc2e7f`. `test_tranche_stop_law.py` now equals its base bytes, so it drops out of the diff.
+
+### C1. Byte-equal, by my own proof
+
+`r3/byteeq.py` uses `git show` and extracts each function by `ast`, from its first line through `end_lineno`:
+
+```
+TrancheStopLaw.test_the_BY_PATH_LOAD_of_the_harness_stays_TRIPWIRE_FREE base L125-160 tip L125-160 sha256/16 base=8b609a18e6abbc1c tip=8b609a18e6abbc1c EQUAL=True at-b7bc2e7f=False
+TestTheScopeDisclosureAgainstTheReference._reference_sites base L412-423 tip L412-423 sha256/16 base=d235d1e91295564f tip=d235d1e91295564f EQUAL=True at-b7bc2e7f=False
+TestTheScopeDisclosureAgainstTheReference.test_the_REFERENCES_class_set_has_not_drifted_under_the_pin base L425-437 tip L425-437 sha256/16 base=9937b5bb793f9e4a tip=9937b5bb793f9e4a EQUAL=True at-b7bc2e7f=False
+method order tip == base: True | methods base 49 tip 49 b7bc2e7f 46
+whole file byte-equal base == tip: True
+ALL THREE EQUAL
+```
+
+**The count.** `r3/removed.py` runs an AST count over all 129 modules on each side: `test methods base 2549 tip 2529 (diff 20); removed 20 in 13 modules; added 0`. I mapped each removed name to maker 4557's §2 act, parsed mechanically:
+- `DELETE 13 rows [1, 2, 3, 4, 5, 6, 9, 10, 12, 14, 15, 16, 17] modules 10`
+- `FOLD 7 rows [18, 19, 22, 26, 27, 28, 29] modules 6`
+- `removed 20 modules 13`
+
+This equals maker 4622's §6: "20 tests in 13 modules: 13 deleted and 7 folded". The share restores 9 byte-equal to `96a6c051`: rows 11, 13, 20, 21, 23, 24 and 25 (§2 and R1), plus 7 and 8 (above). 20 + 9 = 29.
+
+### C2. Red first on `c5d3222f`'s bytes, green without
+
+Each σ was applied at the tip with `git apply`. Each test ran alone in its own process, and the module and the other `corpus_harness` readers ran whole. Each σ was reverted by `git checkout --` and its full sha256 compared (`r3/E7.out`, `r3/E8.out`).
+
+**A5-E7** (`corpus_harness.py:120` gains `from packages.spine.tests import db_util  # noqa: F401`; diff sha16 `c95dbaee2f9765d2`; one hunk):
+- sha256 `36657fe8…` → `1b6b550c…` → `36657fe8…` `RESTORED-OK`.
+- Row 7 `…BY_PATH_LOAD…` alone: red at `test_tranche_stop_law.py:153` `self.assertEqual(`, with `Lists differ: ['120: from packages.spine.tests import db_util  # noqa: F401'] != []`.
+- Green after: `Ran 1 test … OK`.
+- `test_tranche_stop_law` whole: `Ran 42`, `failures=1` (T alone).
+- `test_corpus` `Ran 53` OK; `test_damper` `Ran 60` OK; `test_session_tool` `Ran 186` OK.
+
+**A5-E8** (`corpus_harness.py:2153-2156`: `disagreements()` loses its `degraded` class; `f6428c5e195bd64a`; one hunk):
+- sha256 `36657fe8…` → `5347011d…` → `36657fe8…` `RESTORED-OK`.
+- Row 8 `…REFERENCES_class_set…` alone: red at `:430` `self.assertEqual(`, with `12 != 13 : \`corpus_harness.disagreements\` gained or lost a disagreement class. …`.
+- Green after.
+- The module whole: `Ran 42`, `failures=1` (T alone).
+- `test_corpus`, `test_damper` and `test_session_tool`: all OK.
+
+Both with-σ sha16s equal the maker's §3 (`1b6b550c0ed227da`, `5347011dca97f9e2`).
+
+### C3. The four rows kept deleted (5, 6, 9, 12), re-driven by my own hand
+
+**The method.** Each deleted test ran alone on `96a6c051`'s bytes of its module: the module file was swapped in with `git checkout 96a6c051 -- <file>` for that one run and swapped back, and the diff asserted clean. Everything else was at the tip.
+- **Control, no σ** (`r3/CTRL.out`): all four OK.
+  - rows 5, 9 and 12 each `Ran 1 test … OK` (about 16 s);
+  - row 6 `Ran 1 test in 0.000s / OK`.
+
+| row | σ (diff sha16) | T alone at base under σ | at the tip under σ | refused before and by nothing after? |
+|---|---|---|---|---|
+| 5 `test_criteria_expand…A_REPEATED_SEED_IS_ONE_SEED` | A5-E5 `criteria/expand.py:339` frontier keeps duplicates (`de6f7f821d9377da`) | `Ran 1 test in 16.609s / OK` (green) | not needed | **No.** T is green before. By reading, `seen` is a dict keyed by node (`expand.py:335-339`) and `reached = tuple(sorted(seen.values(), …))` (`:470`), so a repeated seed cannot change `reached` in one hunk. I found no σ of this class that reddens T. |
+| 9 `test_graph_release…CONJECTURE_must_say_how_it_was_PRODUCED` | A5-E9a `0036:105` `OR TRUE` (`9bcd1c15246dc807`) | `Ran 1 test in 16.021s / OK` | — | **No** (see the two-hunk run below) |
+| 9 | A5-E9b `0037:41` `OR TRUE` (`8a26578d3e01adbe`) | `Ran 1 test in 15.439s / OK` | — | — |
+| 9, both hunks together (mine, `r3/E9ab.out`; two hunks, outside the one-hunk rule) | E9a + E9b | **red** at base `:426` `with self.assertRaises(psycopg.errors.CheckViolation):` → `CheckViolation not raised` | the kept `…CONJECTURE_must_carry_ALL_THREE_companions` is **red on all three subtests** (`:439`, `missing='method_model'`, `'confidence'`, `'expiry'`); `test_graph_release` whole `Ran 22`, `failures=3` | **No.** Even the two-layer failure is refused after the batch, by a kept sibling. |
+| 12 `test_freeze…ON_CONFLICT_DO_NOTHING_records_NOTHING` | A5-E12 `0083:239` `IF TG_WHEN = 'AFTER' OR TG_OP = 'INSERT'` (`27f2b32716905ea2`) | `Ran 1 test in 15.757s / OK` (green) | — | **No** by the one-hunk rule. The two-hunk failure (a BEFORE-INSERT seat plus this branch) was not constructed. It is door 4571's A4 doctrine question and is listed below under Could not verify. |
+| 6 `test_adapter_sources…test_the_adapter_directory_is_there` | tree σ: `session/harness` renamed aside and back; `git diff --quiet HEAD -- session/harness` → `RESTORED-OK` | **red** at base `:273` `self.assertTrue(`, `False is not true : session/harness/ is missing: …` | `test_adapter_sources` whole `Ran 16`, `failures=2`: the kept `test_every_claim_carries_a_source` (`:310`) and `test_the_population_is_the_whole_section` (`:293`, `aider.md missing`). `test_session_tool` `Ran 186` OK. **All 30 E\* modules present at this tree** (the 26 of §1 plus journeys 1, 2, 3 and 5) OK. After: `test_adapter_sources` `Ran 16` OK. | **No.** The failure is refused after the batch by two kept siblings. |
+
+- **Result.** None of the four is a failure the suite refused before and refuses by nothing after, by my runs (and by reading for row 5).
+- Every σ printed `RESTORED-OK`. Across the round, 8 σ applications, and 9 runner invocations with the control, all printed `porcelain-empty=True`.
+
+### C4. My readings (stated as readings, not measurements)
+
+**(a) A σ in `packages/spine/tests/corpus_harness.py` confers signal, and rows 7 and 8 are rightly restored, not merely "in the safe direction".**
+- Doctrine §1 speaks of "product bytes". But §8.1's ruling on G7 ("oracle + tooling") put that group's tooling and oracle code under the method: "sabotages of `evals/check_landing.py`, … `tools/session.py` are allowed only in the group's scratch worktree and never land". Rows 7 and 8 are G7 rows, so their C(T) is tooling.
+- `corpus_harness.py` is not incidental test support. Its header opens "AC-6's GOLDEN CORPUS — the cases, their contract, and the grading law", and `evals/tranche/run_tranche.py:140-141` loads it by path.
+- E8 removes a whole disagreement class (`degraded`) from that grading law. E7 makes the by-path load execute the tests package.
+- Under each σ, the restored test is the only red I found. The module's other 41, `test_corpus` (53), `test_damper` (60) and `test_session_tool` (186) all stay green.
+- Whether row 8 is also a §5 carve-out, as the only witness of the AC-6 grading law's shape, is the hand's to rule. I note it and do not decide it.
+
+**(b) Row 6's tree σ is not a σ by §1's letter.** A renamed directory of adapter markdown is neither one hunk nor product.
+- As a measurement, it shows that T's failure is still refused after the batch, but only by two kept siblings of its own module, which are not E\*.
+- The maker keeps row 6 deleted as "redundant with its kept siblings". That is the opposite of the hand's reading for rows 20, 21, 23, 11 and 25 (`DOCKET-2026-09-26.md:24`: "a kept test outside E\* does not make T redundant — S2 counts E\* only").
+- The two stances are consistent only if the tree σ is not a σ. Then row 6 is "nothing caught" by §1, which is G7's own line ("nothing caught by any one-hunk σ; the module's three kept tests red on the same absence").
+- Doctrine §8.9 on main adds only: "The hand did not read the doctrine to say that kept tests outside E\* confer no signal."
+- Not blocking: the failure is still refused after. Advisory A8.
+
+### C5. The suite and the walls
+
+**The one-process run.** 19 modules in shard order, `r3/suite_tip.log`, 09:23:00Z → 09:28:36Z.
+- Header: `tip-4582-c5d3 modules 129 | shards [22, 22, 22, 21, 21, 21] | check_complete [] | sha16 c1efd675d8ad4feb`.
+- All 19 OK, `TOTAL-BAD 0`, `suite rc 0`, `container-rm rc 0 | porcelain-empty True`.
+- `Ran` per module: `test_adapter_sources 16`, `test_campus_window 6`, `test_criteria_expand 27`, `test_graph_release 22`, `test_route 29`, `test_criteria_people 23`, `test_notify_compose 21`, `test_proof_merkle 1`, `test_criteria_seal 34`, `test_console_holds 27`, `test_console_posture 11`, `test_freeze 13`, `test_criteria_declared 24`, `test_full_loop_rehearsal 1`, `test_third_party_verifier 21`, `test_criteria_dedupe 14`, `test_proof_chain 1`, `test_q34_q35 2`, `test_tranche_stop_law 42`.
+- **Sum by `awk`: 335**, which is R4's 333 + 2 (`test_tranche_stop_law` 40 → 42). Nothing else moved.
+
+**The walls** (`r3/walls.out`; each command judged by its own exit status, no pipe):
+- `archmap --check` → `byte-equal to regeneration`, rc 0.
+- `check_landing --base 96a6c05129f70a03cc4f224ec58ea096cd113305 --head HEAD` → **rc 0**:
+  - `4 commit(s)  17 path(s)`; sealed ✓; append-only ✓.
+  - `trailers: ✓ 4 commit(s)`, `c5d3222` among them, declaring `unattended · rulings 89 99 110 · …`.
+  - digests ✓; `person-data: ✓ clean over 124 added line(s) in 9 file(s)`.
+  - `✓ all five checks clean`.
+- `check_landing --base origin/main --head HEAD` (`47c82414`) → **rc 1**, `✗ REFUSED — git did not confirm base origin/main as an ancestor of head HEAD`.
+
+**Main has moved 58 commits past `96a6c051`.**
+- `git diff --name-only 96a6c051 47c82414` → 133 paths, among them product files: `notify/{compose,send,lifecycle,dispatch,correction}.py`, `api/{app,console_api,session}.py`, `worker.py` and `verifier/verify_libration_export.py`.
+- **One path is shared with the branch's 17:** `packages/spine/tests/test_third_party_verifier.py`. Main touched it in `f7e7b424`, `6155c629`, `6775384f` and `854e3f75`, and it holds the G5 fold's RFC 6962 known answers.
+- `git merge-tree --write-tree 47c82414 c5d3222f` → rc 0.
+
+**The end state.**
+- `git status --porcelain` was empty before the removal.
+- `docker ps -a … | grep -c 4582` → 0, and no process of mine is left running.
+- `git worktree remove` → rc 0, and `git worktree list | grep -c door-4582` → 0.
+
+**A slip, disclosed.** My runner's `line:` field, for the two base-swapped red runs (row 6 and row 9's two-hunk run), read the line from the tip's file after the swap back, so the logs quote the wrong text. The two lines quoted above were re-read from `git show 96a6c051:<file>` (`:273` `self.assertTrue(`; `:426` `with self.assertRaises(psycopg.errors.CheckViolation):`). The file:line and the assertion messages in the logs are correct.
+
+### C6. The earlier advisories
+
+- **A1 and A2:** cured at `b7bc2e7f` (R1, R2). This commit does not touch them.
+- **A3 and A6 (re-cut on current main): they stand, and are now heavier.** Main is 58 commits ahead, with product changes, and shares one file with the branch (`test_third_party_verifier.py`) beside `verifier/verify_libration_export.py` changes. Advisory A9.
+- **A4 (records):** stands. The register should now also carry rows 7 and 8's restoration and C4(a)'s reading.
+- **A5 (`b7bc2e7f`'s message miscount):** unchanged by this commit.
+- **A7 (the comment block cites door ids whose σ live only in scratchpads):** unchanged. The σ this commit rests on are equally scratch-only (`…/4622/sigma/`), and the records landing should carry maker 4622's report and σ.
+- **§5's A7 reading (G6a R1, rows 9 and 28):** stands. Row 9's deletion now also rests on C3's measurement (two one-hunk σ green; the two-hunk σ refused by the kept `ALL_THREE`).
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A8. Row 6's disposition rests on a reading that the batch applies the other way elsewhere.**
+  - Under the tree σ, T is red at base, and at the tip only two kept non-E\* siblings are red: all 30 E\* modules present at this tree stay green (C3).
+  - The maker records it as "redundant with its kept siblings". For rows 20, 21, 23, 11 and 25, the hand read a kept non-E\* sibling as not conferring redundancy.
+  - Consistent only if a tree σ is not a σ. The register should say which: "nothing caught (no one-hunk σ; a tree σ is refused by two kept siblings)". It should not say "redundant with its kept siblings" as a measured §3 disposition.
+- **A9. The re-cut must re-run `test_third_party_verifier`, and the whole 19, on main's bytes.**
+  - The G5 fold's known answers (row 29) now sit in a file main changed four times.
+  - Main changed the CLI verifier those answers are asserted against.
+  - Main changed the notify product code that the row-15, -16 and -17 σ (C26, C27, C16) target.
+  - The folds' teeth (§3, and door 4569 §2–§3) were measured on `96a6c051`'s product bytes. Whether each fold's σ still applies and still bites on main's bytes is not established.
+- **A10. Maker 4622's register paragraph for the engine should drop "in the safe direction" as the ground for rows 7 and 8, or keep it and add the measurement it rests on.**
+  - Each restored test is the only red under its σ across the module, `test_corpus`, `test_damper` and `test_session_tool` (C2).
+  - The maker's 34-module reach set is green too (its §4).
+  - That is signal under §8.1's G7 ruling (C4(a)), not a precaution.
+
+## Could not verify
+
+- **E7 and E8 over the maker's 34-module reach set.** I ran only the module and the three other modules that name `corpus_harness`. The E\* modules under E7 and E8 are the maker's measurement (`Ran 865 … OK`), not mine.
+- **Row 12 under a two-hunk σ** (a BEFORE-INSERT seat plus E12). It was not constructed, so whether a kept test refuses it after the batch is not established. This is door 4571's A4.
+- **Row 5 beyond E5.** "No one-hunk σ of the class reddens T" rests on my reading of `expand.py:335-339,470`. It is not a search of every σ.
+- **Main's bytes** (`47c82414`) under any σ, the combined four-share batch, and CI's Python 3.12. Every run was local `Python 3.14.3`.
+- **The revert of `c5d3222f`.** Judged by construction (one test file, +64/−0), not executed.
+
+## Cost
+
+- **Tokens:** about 80,000 for this round, by the session's context counter (14,706,528 at the coordinator's message → about 14,625,000 at this writing). It is not a billing figure.
+- **Tool uses:** about 25, counted by hand.
+- **Wall time:** 09:03:21Z → about 09:35Z, about 32 minutes (`date -u`).
+- **Machine time** (serial, worker 4582):
+  - the queue, 09:06:48Z → 09:28:39Z: 8 σ/control invocations, with row 6's tree σ over 32 modules the longest, then the one-process suite at 09:23:00Z → 09:28:36Z, then the walls;
+  - the two-hunk row 9 run, 09:28:47Z → 09:29:35Z.
+- **Agents spawned:** none. **Deliberately not delegated:** everything, because the brief forbids it.
+
+SAFE
