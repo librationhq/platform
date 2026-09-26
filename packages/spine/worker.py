@@ -262,7 +262,8 @@ from packages.spine.notify.compose import OFF_SPAN
 from packages.spine.notify.dispatch import EpochStale
 from packages.spine.notify.draft import assess_and_draft
 from packages.spine.notify.lifecycle import expire_due_notices
-from packages.spine.notify.correction import correction_holds
+from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
+                                              correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import release_deferred, run_send
 from packages.spine.proof.export import export_card, read_export, write_export
@@ -272,7 +273,6 @@ from packages.spine.route.apply import (ActionRefused, _actor,
                                         _card_is_elevated, _literal,
                                         commit_action, route_card)
 from packages.spine.route.resolve import Assignment
-from packages.spine.statespec.model import Notice
 from packages.spine.store.anchor import (checkpoint_card, checkpoint_digest,
                                          local_tsa_signer, make_query,
                                          verify_reply, verify_token)
@@ -1332,16 +1332,6 @@ def _corrected(conn, *, tenant_id: str) -> dict[str, list[str]]:
     return out
 
 
-#: A notice DISPATCHED to its audience: every state the model reaches only
-#: through `notice_dispatch` (approved → dispatching → notice_active →
-#: notice_resolved | expired). G-4's decidable predicate, "a dispatched
-#: audience-of-record exists" (ARCHITECTURE.md, Guard note G-4), is a notice
-#: on the card in one of these.
-_DISPATCHED = sorted(n.value for n in (
-    Notice.DISPATCHING, Notice.NOTICE_ACTIVE, Notice.NOTICE_RESOLVED,
-    Notice.EXPIRED))
-
-
 def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
     """The reopened cards that go back to TRIAGE (J-1.outsider, ruling 117:
     *"a card with no dispatched audience re-enters triage with the reporter
@@ -1349,7 +1339,9 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
 
     **THE CONDITION, NAMED:** `base = reopened_for_correction`,
     `prior_terminal = closed_not_campus`, and no notice on the card was
-    ever dispatched (`_DISPATCHED`). Guard note G-4 decides it on exactly
+    ever dispatched (`notify/correction.py::BACK_TO_TRIAGE`, the one
+    spelling the card's own holds read also asks, where such a card says
+    `returns_to_triage`). Guard note G-4 decides it on exactly
     that predicate — *"No dispatched audience → reporter-facing (a wrong
     disposition corrected to them, re-entering triage …); a dispatched
     audience-of-record → a `harm_correction` reaches those
@@ -1367,12 +1359,8 @@ def _verdict_errors(conn, *, tenant_id: str) -> list[str]:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT c.card_id::text FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'reopened_for_correction' "
-            "AND c.prior_terminal = 'closed_not_campus' "
-            "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
-            "WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id "
-            "AND n.state = ANY(%s)) ORDER BY c.created_at, c.card_id",
-            (tenant_id, _DISPATCHED))
+            "AND c.base = 'reopened_for_correction' AND " + BACK_TO_TRIAGE
+            + " ORDER BY c.created_at, c.card_id", (tenant_id, DISPATCHED))
         return [c for (c,) in cur.fetchall()]
 
 

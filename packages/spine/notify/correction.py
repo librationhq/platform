@@ -30,7 +30,7 @@ from packages.spine.notify.restore_reach import (_ENDING_MARKS,
                                                  _OBLIGATION_ENDED)
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, commit_action
-from packages.spine.statespec.model import REOPENABLE
+from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -197,13 +197,38 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
 #:   `unreached`          harmed people unreached with a channel still live
 #:        and no task yet — the clock or the machine IS still running, and
 #:        the last-inch sweep opens their task when it runs out;
-#:   `reach_unreadable`   the confession's sealed harmed set cannot be read.
+#:   `reach_unreadable`   the confession's sealed harmed set cannot be read;
+#:   `returns_to_triage`  (J-1.outsider, ruling 117; door 4611 A10) the card
+#:        was reopened from `closed_not_campus` and no notice on it was ever
+#:        dispatched (`BACK_TO_TRIAGE`): no confession is owed through it and
+#:        it never returns to its terminal — the terminal organ's next beat
+#:        whose export verifies sends it back to `triaged`
+#:        (`worker.py::_verdict_errors`). The ONLY word such a card carries.
 #: The reach words (`last_inch_open` … `reach_unreadable`) are read over EVERY
 #: confession on the card whose honest end is sealed, in any stretch (B4).
 RETURN_HOLDS = ("reopen_not_sealed", "correction_not_sealed",
                 "correction_unreadable", "awaiting_confession",
                 "last_inch_open", "never_sent", "no_last_inch", "unreached",
-                "reach_unreadable")
+                "reach_unreadable", "returns_to_triage")
+
+#: A notice DISPATCHED to its audience: every state the model reaches only
+#: through `notice_dispatch` (approved → dispatching → notice_active →
+#: notice_resolved | expired).
+DISPATCHED = sorted(n.value for n in (
+    Notice.DISPATCHING, Notice.NOTICE_ACTIVE, Notice.NOTICE_RESOLVED,
+    Notice.EXPIRED))
+
+#: G-4'S REPORTER-FACING BRANCH (J-1.outsider, ruling 117), over card alias
+#: `c`, ONE spelling for the organ that performs it
+#: (`worker.py::_verdict_errors`) and the card's own read
+#: (`correction_holds`), so the screen and the store cannot describe one
+#: card two ways: reopened from `closed_not_campus`, and no notice on the
+#: card ever dispatched — Guard note G-4's decidable predicate, "a
+#: dispatched audience-of-record exists", negated. Parameter: `DISPATCHED`.
+BACK_TO_TRIAGE = (
+    "c.prior_terminal = 'closed_not_campus' AND NOT EXISTS "
+    "(SELECT 1 FROM spine.notices n WHERE n.tenant_id = c.tenant_id "
+    "AND n.card_id = c.card_id AND n.state = ANY(%s))")
 
 
 def correction_holds(conn, *, tenant_id: str,
@@ -294,6 +319,15 @@ def correction_holds(conn, *, tenant_id: str,
     per-notice reach column lands if a campus ever carries many."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # G-4's other branch first: such a card is not waiting on anything
+        # this read counts, and saying `awaiting_confession` of it would be
+        # untrue (door 4611 A10)
+        cur.execute("SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
+                    "AND c.card_id = %s "
+                    "AND c.base = 'reopened_for_correction' AND "
+                    + BACK_TO_TRIAGE, (tenant_id, card_id, DISPATCHED))
+        if cur.fetchone() is not None:
+            return [], [_hold(None, None, "returns_to_triage", 0)]
         cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s AND literal = 'card.reopened'",
                     (tenant_id, card_id))
