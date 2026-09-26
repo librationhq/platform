@@ -737,7 +737,12 @@ def close_work_order(conn, *, tenant_id: str, wo_id: str, cause: str,
     actor above, unchanged. The second is one payload key on the machine's
     seal alone, `human_asserted: false`: inside the canonical bytes, so the
     export a stranger verifies carries it under the proof, not beside it. A
-    human's close carries no such key; its actor names the human."""
+    human's close carries no such key; its actor names the human. So the
+    key's absence means two things, which only the actor tells apart:
+    under `human`, the named human asserted it; under `system_job`
+    `workorder.record_poll`, a foreign close was relayed and the proof says
+    nothing about who asserted it (the `ponytail:` ceiling at `who` below;
+    `verifier/EXPORT_FORMAT.md`, *Reading a completion*)."""
     if cause not in CLOSE_CAUSES:
         # The word itself is not echoed (this module's law for a word it
         # cannot read, `record_poll`); the set it must come from is.
