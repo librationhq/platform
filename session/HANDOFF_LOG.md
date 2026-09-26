@@ -1488,3 +1488,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 07:55 IST — landing: the OpenSSL hedge lifted on door 4579's record — HEDGED emptied, five rows AMBER → GREEN (L-S1, L-S3, L-S4, I-5, R-S8.egress), the ids pin advanced (a checker change under ruling 64: door 4589 SAFE, bypass door 4590 SAFE, the register entry); maker 4585; ruling 89's one line — cut from main ce2ecb52
 
 ## 2026-09-26 08:22 IST — landing: the route guard's census keeps HEAD- and OPTIONS-only routes (door 4550 A15) — a checker change under ruling 64: maker 4594; door 4605 SAFE; bypass door 4606 SAFE on 561332f2; the register entry; J-1.interrupted, J-all.privacy and R-OP.census deltas, no state move; ruling 89's one line — cut from main c990f6ce
+
+## 2026-09-26 08:37 IST — landing: test_walk_join stops its container (door 4549) and the verifiers' head words say which field missed (door 4549 A4); maker 4595; door 4607 SAFE on b9c6381a and confirmed on b66c96e7; R-S8.truncation gains one clause and one witness, no state move; ruling 89's one line — cut from main b88d604a
