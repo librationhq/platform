@@ -58,8 +58,12 @@ dead-letters VISIBLY on the §8.1 page list, never silently."*
     notification that silently never goes out**, and §5.6a is explicit
     that *"an indefinite visible hold is a drop with a dashboard entry,
     and this machine does not take that trade for anyone."*
-  * **NO DEAD-LETTER.** `attempt_count` increments and nothing ever
-    writes `dead_letter` or `dead_lettered_at`. A door drove six
+  * **NO DEAD-LETTER.** `attempt_count` increments and ~~nothing ever
+    writes `dead_letter` or `dead_lettered_at`~~ **nothing dead-letters a
+    FAILING item (2026-09-26, ruling 118: the one writer of `dead_letter`
+    is `lifecycle.py::complete_recalls`, and only for a pending item whose
+    notice's approval a human superseded — an item this fence would refuse
+    forever)**. A door drove six
     fail-closed cycles and watched the counter climb with no ceiling
     and no page.
 

@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**88 modules · 393 public symbols**
+**88 modules · 396 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -187,6 +187,7 @@ WHAT HOLDS THIS CARD OPEN — the four clauses of `terminals_unblocked`,
 - `class CardHolds` — One card's four clauses, as facts — and, for a card reopened for
 - `class CorrectionHold` — One thing holding a card REOPENED FOR CORRECTION from returning to
 - `class NoticeHold` — One notice with the dispatch machinery LIVE — §5.9: *"an in-flight
+- `class RestHold` — One notice holding a card whose protection reached NOBODY from resting
 - `class TaskHold` — One OPEN escalation on this card — floor 4's quiet veto, which
 - `def read_holds` — The four clauses for one card. Raises `LookupError` when no card row
 
@@ -383,10 +384,12 @@ Q-25 (ruled card 7): the ONE lawful way to throw the kill switch.
 D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
 
 - `def complete_protect` — `guiding → protect_complete` when THE PROTECT-DISCHARGE LAW holds over
+- `def complete_recalls` — A recall reaches the rail: every PENDING `notice.dispatch` item whose
 - `def expire_due_notices` — Q-35, ruled 2026-08-08: a SWEEPER MAY expire a notice on the clock
 - `def expire_notice` — notice_active → expired: the notice's window ended. Human-actored
 - `def reject_notice` — draft/pending_approval → rejected: the approver declines, with the
 - `def resolve_notice` — notice_active → notice_resolved: the incident is over and a named
+- `def rest_holds` — What holds a card whose protection reached NOBODY — no audience slot
 - `def withdraw_from_approved_notice` — approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
 - `def withdraw_notice` — draft/pending_approval → withdrawn: the drafter abandons
 

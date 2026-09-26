@@ -61,6 +61,14 @@ people") holds for all four clauses without a carve-out, because an audience
 is a SLOT and a notice is a DRAFT: the people behind them live in
 `delivery_projections`, which this read never touches.
 
+**AND WHAT HOLDS A REST (ruling 118, 2026-09-26).** A card whose protection
+reached nobody — no slot `served` — rests only when nothing it armed is still
+on §5.7's rail; `rest_holds` carries each notice that is (a draft armed, a
+recall in flight), read by `notify/lifecycle.py::rest_holds`, the same function
+the terminal organ decides with. Still facts: a notice id, its state, a word.
+It reads `spine.outbox` beside the four tables named above, the same way:
+the connected role, the tenant predicate written into the statement.
+
 **THE FLAT REFUSAL.** A card with no row readable in this tenant raises
 `LookupError`, which `console_api.py` turns into ONE flat 404 — a fabricated
 id, a cross-campus id and a real card are indistinguishable from outside, or
@@ -76,6 +84,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
+from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 
@@ -168,9 +177,29 @@ class CorrectionHold(BaseModel):
     people: int
 
 
+class RestHold(BaseModel):
+    """One notice holding a card whose protection reached NOBODY from resting
+    (ruling 118) — its rail item still live — read by
+    `notify/lifecycle.py::rest_holds`, the SAME function the terminal organ
+    decides with. Ids and machine words; never a person."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    notice_id: str
+    #: 0003's lifecycle word, raw: `pending_approval`, `withdrawn` or
+    #: `rejected`.
+    state: str
+    #: `notify/lifecycle.py::REST_HOLDS`, in the machine voice: a draft still
+    #: armed on the rail, or a recall the rail has not yet let go. His
+    #: sentence for each is his to seat; the raw word is the safe direction.
+    reason: Literal[REST_HOLDS]  # type: ignore[valid-type]
+
+
 class CardHolds(BaseModel):
     """One card's four clauses, as facts — and, for a card reopened for
-    correction, what holds its return (a fifth list, empty otherwise)."""
+    correction, what holds its return (a fifth list, empty otherwise); and,
+    for a card whose protection reached nobody, what holds its rest (a
+    sixth, ruling 118, empty otherwise)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -193,6 +222,9 @@ class CardHolds(BaseModel):
     open_tasks: list[TaskHold]
     #: U11i (door 4525): empty unless `base` is `reopened_for_correction`.
     correction_holds: list[CorrectionHold] = []
+    #: Ruling 118: empty unless no audience slot is `served` and a notice's
+    #: rail item is still live.
+    rest_holds: list[RestHold] = []
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
@@ -239,6 +271,8 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             "ORDER BY opened_at", (tenant_id, wanted))
         open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
                       for t, k, o in cur.fetchall()]
+        waits = [RestHold(**w) for w in rest_holds(
+            cur, tenant_id=tenant_id, card_id=wanted)]
     corrections = ([CorrectionHold(**h) for h in correction_holds(
         conn, tenant_id=tenant_id, card_id=wanted)[1]]
         if card[1] == "reopened_for_correction" else [])
@@ -246,4 +280,4 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     # own reason: the surface builds its act URLs from it.
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
                      in_flight=in_flight, open_tasks=open_tasks,
-                     correction_holds=corrections)
+                     correction_holds=corrections, rest_holds=waits)
