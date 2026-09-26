@@ -143,3 +143,117 @@
   - 3 runs of `test_walk_join` (before; after, at the one-line tree; final);
   - 4 runs of the single witness (red ×3, σ ×1) plus 1 green;
   - 1 run of the three modules together.
+
+---
+
+## Appended 2026-09-26 06:11 IST (00:41Z): a second commit for door 4607's A2, A3 and A5
+
+The coordinator asked for this commit. Door 4607 was SAFE on `b9c6381a` with no blocking finding. I read its A2, A3 and A5 in `doors/walkjoin-truncation-DOOR-4607.md` (lines 174–189).
+
+- **Tip before this commit:** `b9c6381a2bf04e3bf4c46e67990fe56b18e37d44`, still the remote branch head at the start (00:36Z).
+- **Pushed:** `b66c96e7ddf11fd00faf23a9b84f0250f041642a`, fast-forward (`b9c6381a..b66c96e7`). `ls-remote` returns that sha.
+- **Base unchanged:** `23cf69b7`. `origin/main` is still `df55890c`, and `git merge-tree --write-tree origin/main HEAD` exits 0.
+- **Revert of this commit alone:** `git revert --no-edit b66c96e7ddf11fd00faf23a9b84f0250f041642a`. For the whole unit, revert `b66c96e7` then `b9c6381a`.
+
+### Files, this commit (`git diff --numstat b9c6381a HEAD`) and the unit at HEAD (`git diff --numstat 23cf69b7 HEAD`)
+
+| path | this commit +/− | unit +/− | lines | sha256 (16 hex) at HEAD |
+|---|---|---|---|---|
+| `packages/spine/proof/verify.py` | +6 / −5 | +20 / −6 | 455 | `8e9bcd765505be5e` |
+| `packages/spine/tests/test_third_party_verifier.py` | +17 / −6 | +84 / −1 | 888 | `7b6dae9a8dbbaf8f` |
+| `packages/spine/tests/test_walk_join.py` | — | +1 / −0 | 364 | `6f29cebe57893a98` (unchanged) |
+| `verifier/verify_libration_export.py` | +3 / −2 | +21 / −6 | 554 | `3f2ad9eb5fdb7f31` |
+
+### A2: the same-seq words say what the row_hash measures, in both verifiers
+
+- **Before (`b9c6381a`), CLI:** `RED [truncation]: the chain head is seq 3, the pinned seq, but its row_hash is not the pinned row_hash — the chain at seq 3 is not the pinned chain (a rewritten head)`
+- **After, CLI:** `RED [truncation]: the chain head is seq 3, the pinned seq, but its row_hash is not the pinned row_hash — the head, or an earlier event with the chain re-derived after it, was rewritten`
+- **In-tree `detail`:** the same text without `RED [truncation]: `.
+- **Why this is what the check measures.** The row_hash at the pinned seq differs. That row_hash carries every row before it, so a rewrite of the head, or of any earlier event with the chain re-derived, gives the same result.
+- **"(a dropped tail)" and the other cases are unchanged.**
+- **The witness still pins this case by row_hash alone.** I did not add door 4607's earlier-event probe as a case. The words now cover it, and the check sees both the same way.
+- The witness's docstring now says "a rewrite at or before the head … (journey 5's ④b rewrites the head itself; door 4607's A2 an earlier event, the chain re-derived)".
+
+### A3: the in-tree pin guard
+
+- **The one guard.** In `packages/spine/proof/verify.py`, the words' fallback condition `type(seq) is not int` became `type(seq) is not int or type(pin) is not int`. The fallback now prints the pin as `{pin!r}`.
+- **The result.** A pin such as `{"seq": "3", …}` is refused again as `failed_layer == "truncation"`, the class main gave. It is said as `the chain head is seq 3, not the pinned head seq '3' (not an integer)`.
+- **CLI parity.** For an integer pin, `{pin!r}` prints exactly as `{pin}`. The CLI casts its pin with `int()`, so a non-integer pin never reaches it, and the CLI is unchanged here. The fourth subtest (a string seq in the bundle) still asserts that both verifiers say the same words.
+- **The one assertion,** after the subtest loop in the witness: `verify_export(read_export(self.bundle), trusted_ca_pem=ca, expected_head={"seq": str(seq), "row_hash": …})` must equal `(False, "truncation", "the chain head is seq 3, not the pinned head seq '3' (not an integer)")`.
+- **What is refused is unchanged.** The refusal is still `(seq == pin and row_hash != pin's)` or `seq != pin`; only the choice of words moved.
+
+### A5: test_third_party_verifier's container
+
+- **The diff.** `TheStandaloneVerifier.tearDownClass` calls `db_util.stop_db()` right after `cls.conn.close()`, the same form as `test_walk_join`'s.
+- **Nothing inherits that teardown.** `git grep` shows the journeys import only `VERIFIER` or the module as `tpv`. Journey 5 borrows `TheStandaloneVerifier._ess_openssl` as a plain function, and `test_capability_ledger` names the class in a string.
+
+**Measured:** the module run alone with `SPINE_TEST_WORKER=4595`, then `docker ps -a --format '{{.Names}}' | grep -c 4595`.
+
+| when | run | count | name left behind |
+|---|---|---|---|
+| before (at `b9c6381a`) | exit=0, `Ran 22 tests in 28.377s`, `OK` | **1** | `spine-intake-test-pg-4595` (`Up 28 seconds`) |
+| after | exit=0, `Ran 22 tests in 27.252s`, `OK` | **0** | — |
+
+- Between those two runs I removed my own container (`rm-exit=0`, count 0).
+- This settles my first "could not verify" above. Door 4607's A5 had measured the same thing.
+
+### Red first, then green
+
+| step | tree | result |
+|---|---|---|
+| red | the edited witness on `b9c6381a`'s verifiers | exit=1, `Ran 1 test in 18.140s`, `FAILED (failures=1, errors=1)`. The ERROR is the A3 assertion: `packages/spine/proof/verify.py`, line 358 raised `TypeError: '<' not supported between instances of 'int' and 'str'`. The FAIL is subtest `[a rewritten head]`: `- … the chain at seq 3 is not the pinned chain (a rewritten head)` against `+ … the head, or an earlier event with the chain re-derived after it, was rewritten`. |
+| green | this commit | exit=0, `Ran 1 test in 16.828s`, `OK` |
+
+### The runs
+
+- **The four modules in one process:** `SPINE_TEST_WORKER=4595 python3 -m unittest packages.spine.tests.test_walk_join packages.spine.tests.test_third_party_verifier packages.spine.tests.test_proof_verify packages.spine.tests.test_journey_5_verifier_establishes` gave exit=0, `Ran 38 tests in 83.170s`, `OK`. The container count afterwards was `0`.
+- **The added assertion is inside the existing witness,** so the test count is unchanged (1 + 22 + 14 + 1 = 38).
+- **Lines over 79 characters** (Python `len`, by line): the base and HEAD have the same number in both verifier files, 10 in the CLI and 2 in-tree.
+
+### archmap and check_landing
+
+- `python3 tools/archmap.py --check`: `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration`, `archmap-exit=0`.
+- `python3 evals/check_landing.py --base 23cf69b7aca77b11f783708acc23478ac482644e --head HEAD` returned `check-exit=0`. I read that exit status, and only then ran `git push` as its own command (`push-exit=0`). The output, verbatim:
+  ```
+  check_landing: base 23cf69b7aca7  head HEAD  2 commit(s)  4 path(s)
+  • sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+  • append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+    · fix_plan.md untouched
+    · session/HANDOFF_LOG.md untouched
+  • trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+    · b66c96e declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at 23c
+    · b9c6381 declares: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at 23c
+  • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+  • person-data: ✓ clean over 126 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+  check_landing: ✓ all five checks clean
+  ```
+- `git status --porcelain | wc -l` returned `0`.
+- The trailers are as before. The subject is `fix: door 4607's A2, A3, A5 — the same-seq words say what the row_hash measures; the in-tree pin guard; test_third_party_verifier stops its container`.
+
+### R-S8.truncation proposal, updated (still a delta)
+
+In §5's proposed sentence, "a rewritten head (the pinned seq, another row_hash)" becomes "a rewrite at or before the pinned seq (the pinned seq, another row_hash)". The proposed witness append is unchanged.
+
+### Not done in this commit, and why
+
+- **Door 4607's A4** (a newline in a hostile seq, in the `RED [canonical]`, `[chain]` and `[coverage]` lines), **A6** (the "not reached" sentences), **A7** (door 4551's A12, not cited) and **A8** (the public mirror's drift) were not asked for, and I left them alone.
+- On A4: the door measured that this unit's `{seq!r}` keeps the head verdict to one line. No test pins that.
+
+### Slips
+
+None new. I read every figure above from its own command's output in this session.
+
+### Container
+
+`docker ps -a --format '{{.Names}}' | grep -c 4595` returned `0` at 00:41:12Z. Nothing was left to remove.
+
+### Cost of this round
+
+- **Tokens:** about 18,000, by the harness's remaining-token counter (14,797,238 at the first command of this round; about 14,779,000 before this append). This is not a billing measurement.
+- **Tool uses:** 23 in this round, counted by hand, including this append and the hand-back.
+- **Wall time:** 00:36:22Z to about 00:42Z, about 6 minutes, by `date -u`.
+- **Test compute:** 5 test-process runs, one at a time, container `spine-intake-test-pg-4595`:
+  - `test_third_party_verifier` alone twice (before and after);
+  - the witness twice (red and green);
+  - the four modules once.

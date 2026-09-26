@@ -407,3 +407,53 @@ A scan of every non-GREEN row found **nine** rows whose GREEN flip, made with `_
 - **Slips.** One zsh `$r:e…` modifier slip in a read-only loop (`"$r:exchange/…"` read as a path modifier) printed `fatal: ambiguous argument`. I re-ran the reads differently, and nothing was written.
 
 SAFE
+
+---
+
+## Confirmation at 0f9182a5 (2026-09-26 06:11 IST, 00:41 UTC; the coordinator's message)
+
+*Door 4589 appended this section to its own report; everything above is unchanged. The verdict on the last line of this file is the verdict on `0f9182a5`. I worked in a detached throwaway worktree at `~/Work/.libration-platform-worktrees/door-4589c`, and it has been removed: `git worktree remove` exited 0, and `git worktree list | grep -c door-4589` printed `0`.*
+
+- **The tip.** `git fetch origin` exited 0. `origin/claude/hedge-lift-4602` = `0f9182a5b9a9e8d7282f667a0d9314c9c0f568be`. There are three commits on `origin/main` = `df55890c781f5954432f26716b53dc9af962d1c4` (`62749fcc`, `97bd7622`, `0f9182a5`), and main was unchanged at 00:41 UTC.
+- **The diff `97bd7622..0f9182a5`.** `git diff --stat` prints `exchange/CAPABILITY_LEDGER.md | 2 +-`, `1 file changed, 1 insertion(+), 1 deletion(-)`. `--numstat` prints `1 1 exchange/CAPABILITY_LEDGER.md`. The instrument is not touched, no row is touched, and the one line changed is 41, the header's correction. A Python line-by-line comparison of the two blobs (336 lines each) found line 41 alone different. It holds exactly two phrase changes, extracted by `grep -o` from each version:
+  - **A10.** "Python 3.12.14 (the door's own build; its byte-equality with CI's tool-cache copy is in door 4579's could-not-verify)" becomes "Python 3.12.14 (in door 4579's words "CI's own interpreter build": the `actions/python-versions` 3.12.14 tarball setup-python installs; its byte-equality with CI's tool-cache copy is in door 4579's could-not-verify)".
+    - This is true of DOOR-4579.md:34: "**CI's own interpreter build.** The image carries `python-3.12.14-linux-24.04-x64.tar.gz` from `actions/python-versions` release `3.12.14-31661455385`, which is the tarball setup-python installs".
+    - A10 is cured.
+  - **A8.** "as the hand recorded it at 2026-09-26 05:41 IST in `exchange/DOCKET-2026-09-26.md`" becomes "as the hand recorded it at 05:41 IST and corrected at 05:55 IST in `exchange/DOCKET-2026-09-26.md`".
+    - The correction's time matches `5e74bd0e` (05:55:14 +0530).
+    - The evidence branch's docket now records it at its `(05:55 IST)` line (line 93 at the fetched tip; I found it with `grep -n 'corrected in place'`).
+    - The citation is true. A8 is cured in this unit's bytes. The in-place docket edit itself is the hand's record, now disclosed there.
+    - The line is still not on main until a records landing (maker 4602's item 4 and its "Still standing").
+  - **A9** is not in the tree, because the ledger's header states no count of these rows. The corrected register entry text is in maker 4602's report, appended at 06:07 IST, line 404. It reads "Nine rows rule 14 alone guarded at `df55890c` — G-J4-d, I-1, I-3, I-6, I-11, L-S2, L-S6, L-S7, L-S8".
+    - That is the same nine ids my row scan printed at `97bd7622`. The rows are unchanged at `0f9182a5`, so the scan stands.
+    - Its "Commits:" and "Revert:" lines name the three shas, and the revert is newest first. A9 is cured in the text the hand will append.
+- **The module and the counts.**
+  - `PYTHONPATH=<wt> python3 -m unittest packages.spine.tests.test_capability_ledger` exited 0 (`Ran 3 tests in 0.609s`, `OK`).
+  - The counts output exited 0. Its `diff` against the ledger's `## Counts` block gave `counts_diff_exit=0`, and its `diff` against my `97bd7622` output gave `same_as_97bd_exit=0`. It reads `state GREEN: 59`, `state AMBER: 55` and `state RED: 68`.
+- **check_landing.** `python3 <wt>/evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD` exited **0**. It printed `check_landing: base df55890c781f  head HEAD  3 commit(s)  2 path(s)`, `trailers: ✓ 3 commit(s)`, `person-data: ✓ clean over 50 added line(s) in 2 file(s)` and `check_landing: ✓ all five checks clean`.
+- **Status.** `git status --porcelain | wc -l` printed `0`.
+- **A correction to my own A2, pointing back.** A2 (first pass) said "No row at the tip rests on either path." That was true only of GREEN rows. G-J4-d, which is AMBER, rested on `test_worker_seams`'s reconnect tests alone then, and does now. Maker 4602's corrected register text says "no GREEN row" (door 4590's re-check A8), which is the true form.
+
+## BLOCKING
+
+**None.**
+
+## Advisory
+
+- **A12. No new advisory.** A8, A9 and A10 are cured as above.
+  - A1, A2 (with its correction above) and A7's tree-list point stand as written.
+  - So does the fact that the docket line is not on main until a records landing carries it.
+
+## Could not verify
+
+- The same list as the re-check's. In addition: the corrected register entry lives only in maker 4602's report until the hand appends it at the landing, so its bytes in `exchange/CHECKER_CHANGES.md` are not yet there to verify.
+
+## Cost (confirmation)
+
+- **Agents.** One agent (this door, Opus 5.5). No sub-agents.
+- **Tokens.** About 15k by the context counter (about 14,697,000 at the message and about 14,682,000 at this append). That is a counter reading, not the cost ledger.
+- **Wall time.** From 00:40 to 00:41 UTC, plus the writing.
+- **Docker.** None.
+- **Slips.** One zsh `$r:e…` slip in a read-only loop printed `fatal: ambiguous argument`. I re-ran it with `${r}`, and nothing was written.
+
+SAFE

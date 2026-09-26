@@ -332,3 +332,31 @@ Every one of the 153 non-GREEN rows of the tip's ledger was flipped to GREEN, on
 - **Files written.** Only `<session scratchpad>/4590/r2/` and this appended section.
 
 SAFE
+
+## Confirmation at 0f9182a5 (2026-09-26 06:12 IST (00:42 UTC))
+
+*The coordinator asked for a short confirmation of maker 4602's third commit, `0f9182a5b9a9e8d7282f667a0d9314c9c0f568be` on `claude/hedge-lift-4602`. The branch is now three commits on main `df55890c`. The worktree was a throwaway at `~/Work/.libration-platform-worktrees/bypass-4590-r3`, detached at `0f9182a5`. Before I removed it with `git worktree remove` (exit 0), `git status --porcelain --ignored` printed 0 lines. The logs are under `<session scratchpad>/4590/r3/`. No agent was spawned.*
+
+- **The tips.** `git fetch origin` exited 0. `origin/main` was `df55890c781f5954432f26716b53dc9af962d1c4` and the branch was `0f9182a5…`. `git ls-remote` printed both unchanged at the end.
+- **The instrument file is byte-identical to `97bd7622`'s,** so the answer on the lies stands.
+  - `git diff --stat 97bd7622 0f9182a5` names only `exchange/CAPABILITY_LEDGER.md` (`1 file changed, 1 insertion(+), 1 deletion(-)`).
+  - `git diff --quiet 97bd7622 0f9182a5 -- packages/spine/tests/test_capability_ledger.py` exited 0.
+  - No table row changed (see the next point), so the re-check's lie verdicts and its nine-row class apply to these bytes unchanged.
+  - The module at the tip ran with exit 0: `Ran 3 tests in 0.605s`, `OK`.
+- **The ledger diff is those text points and nothing else.**
+  - Both revisions have 337 lines, and the one line that differs is line 41, the header's correction paragraph. It is not a table row.
+  - Its two changes, character by character:
+    - "Python 3.12.14 (the door's own build; its byte-equality …" becomes "Python 3.12.14 (in door 4579's words "CI's own interpreter build": the `actions/python-versions` 3.12.14 tarball setup-python installs; its byte-equality …". The quoted words are at `DOOR-4579.md:34` ("**CI's own interpreter build.**").
+    - "as the hand recorded it at 2026-09-26 05:41 IST in" becomes "as the hand recorded it at 05:41 IST and corrected at 05:55 IST in".
+  - The nine-row count lives in the register entry text in maker 4602's report, not in the tree. That text now names nine rows with G-J4-d and "no GREEN row", and says of G-J4-d's tests "read, not driven". This settles the re-check's A8 and A9.
+- **The pin equals the sidecar** (`r3/06-pin.log`).
+  - The id file is the same at `0f9182a5` and at `df55890c` (`git diff --quiet` exit 0), with 212 lines.
+  - `_pin(ids, 212)` equals the tip's `IDS_PINNED` `(212, "d32f7bb4d2efb0062f62e213ef049fc209bc3b00779599c5311bb213d2801ed4")`, which is also `_pin(ids)` over every line. `_pin(ids, 204)` equals main's pin.
+  - The ledger's 212 row ids equal the file's lines in order.
+- **check_landing and the walls.**
+  - `python3 evals/check_landing.py --base df55890c781f5954432f26716b53dc9af962d1c4 --head HEAD` exited **0** with "check_landing: ✓ all five checks clean", over 3 commits and 2 paths. All three commits' trailers parsed (`unattended · rulings 64 89 99`). There were 0 digest claims, and person-data was clean over 50 added lines.
+  - `git diff --name-only df55890c HEAD` names the two unit paths, neither walled, and 0 added lines name a walled path.
+- **What still stands.** The re-check's A10 stands: the cited docket line is on the evidence branch until a records landing carries it, and maker 4602 says so in its report.
+- **BLOCKING:** none.
+
+SAFE
