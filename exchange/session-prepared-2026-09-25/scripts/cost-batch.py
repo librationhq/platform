@@ -1,13 +1,13 @@
 # prints one cost bullet for the deletion batch from the two registers' rows (harness figures; a cumulative row supersedes an agent's earlier rows)
 import re, pathlib, sys
 S=pathlib.Path("/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad")
-ids=["4540","4554","4555","4556","4557","4565","4566","4569","4570","4571","4573","4574","4575","4576","4582","4586","4591"]
+ids=["4540","4554","4555","4556","4557","4565","4566","4569","4570","4571","4573","4574","4575","4576","4582","4586","4591","4615"]
 best={}
 for f in ("cost-ledger-2026-09-25.md","cost-ledger-2026-09-26.md"):
     for l in (S/f).read_text(encoding="utf-8").splitlines():
         m=re.match(r"\| (\d{4})( · [^|]*| \([^|]*\))? \|", l)
         if not m or m.group(1) not in ids: continue
-        c=[x.strip() for x in l.strip().strip("|").split("|")]; t=re.match(r"([\d,]+)", c[3])
+        c=[x.strip() for x in l.strip().strip("|").split("|")]; t=re.search(r"([\d,]+) \(harness", c[3]) or re.match(r"([\d,]+)", c[3])
         if not t: continue
         n=int(t.group(1).replace(",","")); k=m.group(1); cum="cumulative" in c[3]
         if cum: best[k]=("cum", max(n, best.get(k,("",0))[1]))
