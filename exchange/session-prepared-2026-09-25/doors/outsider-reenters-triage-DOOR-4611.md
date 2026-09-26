@@ -269,3 +269,141 @@ I did not re-derive the maker's own wall times or tokens, the green-first `Ran 3
 - **Agents:** none spawned.
 
 SAFE
+
+## Confirmation at 34883744 (2026-09-26 07:0x IST; `date` read 07:07:03 IST, 01:37:03 UTC)
+
+*The coordinator asked this of door 4611. The `SAFE` above is my verdict at `437b09c6`. The last line of this file is my verdict at `34883744`.*
+
+*How I worked: I spawned no agents, landed nothing, and touched neither main nor the branch. I used a throwaway worktree `/Users/deepankerseth/Work/.libration-platform-worktrees/door-4611-c`, detached at the tip. `git status --porcelain` counted 0 lines there, and `git worktree remove` then exited 0. I sabotaged and drove only a scratch copy of the tip under `…/scratchpad/4611/`, now deleted. `diff -r -q` of that copy against the worktree's `packages/`, after restoration and before the drive, printed nothing outside `__pycache__`. All runs used `SPINE_TEST_WORKER=4611`. The container `spine-intake-test-pg-4611` was removed (`docker rm -f -v`, exit 0), and a count afterwards gave 0. The runner and the drive are kept as `sabotage_4611_c.py` and `test_door4611_gate_c.py`.*
+
+### C1. The tip and the diff
+
+- **The refs.** `git ls-remote origin` gives `refs/heads/claude/outsider-reenters-triage-4596` = `348837443ba04b062422c046c6874efbd53406a2`. There are two commits on `df55890c`: `437b09c6`, then `34883744`.
+- **`git diff --numstat 437b09c6 HEAD`** gives `console/holds.py` 3/2 · `notify/correction.py` 37/3 · `tests/test_terminal_organ.py` 94/0 · `verification.py` 12/3 · `worker.py` 7/19 · `verifier/EXPORT_FORMAT.md` 6/1. That is the six files and the counts the coordinator named.
+- **What each file carries:**
+  - `notify/correction.py` adds `returns_to_triage` to `RETURN_HOLDS`, with its definition in the same comment block. It moves `DISPATCHED` there, adds the one spelling `BACK_TO_TRIAGE`, and gives `correction_holds` an early return for such a card.
+  - `worker.py::_verdict_errors` now asks `BACK_TO_TRIAGE`. `_DISPATCHED` and the `Notice` import are gone. `git grep _DISPATCHED` over `packages/*.py` finds no product reference.
+  - `verification.py` changes a docstring and a comment only.
+  - `EXPORT_FORMAT.md` gains one dated sentence, and the old words are kept.
+  - `test_terminal_organ.py` gains a docstring paragraph, one fixture and two tests.
+- **A precision on `console/holds.py`.** Its +3/−2 is only the `correction_event_id` comment. The Literal (`reason: Literal[RETURN_HOLDS]`, line 165) was already derived at `437b09c6` and at `df55890c`. So "derives the Literal" describes the file, not this commit.
+- **The trailers** are unchanged in shape: `Landing-Basis: unattended · rulings 89 99 110 · exchange/RULINGS_2026-09-25.md at df55890c`, contiguous with Co-Authored-By and Claude-Session.
+
+### C2. The two new witnesses: red under σ10 and σ11, green on the tip (driven)
+
+The runner ran 07:02:44–07:04:51 IST. Each sabotage was one hunk on the scratch copy, restored and sha-checked (`worker.py c159510c1b1aa76c`, `correction.py 0e9bb4dda6c46518`), and the runner ended at `EXIT=0`.
+
+| σ | hunk | the two new tests | whole `test_terminal_organ` |
+|---|---|---|---|
+| s10 | the verdict-error move exempted from `if not verdict.ok` | **exit 1**, FLIPPED_BYTE…BACK_TO_TRIAGE: `Lists differ: [] != [('a7e06c2d-…', 'timestamp')]` | **exit 1** (25 tests), the same test |
+| s11 | `BACK_TO_TRIAGE` drops `c.prior_terminal = 'closed_not_campus'` | **exit 1**, only_…CLOSED_NOT_CAMPUS…: `Lists differ: [(None, 'returns_to_triage', 0)] != [(None, 'awaiting_confession', 0)]` | **exit 1** (25 tests), the same test |
+| s11b | the organ's selection alone drops that clause | **exit 1**: `{'res[30 chars]d': [{'card_id': 'c13a871e-…'[59 chars]r'}]} != {'res[30 chars]d': []}` (held at guard) | not run |
+| s12 | the holds read ignores the branch | **exit 1**: `Lists differ: [(None, 'awaiting_confession', 0)] != [(None, 'returns_to_triage', 0)]` | not run |
+| s9 | `BACK_TO_TRIAGE` ignores dispatch | not run | `…CLOSED_BASES_and_the_OVERLAY_clause` **exit 1**: `{'res[18 chars]ed': 4, 'held': []} != {'res[18 chars]ed': 3, 'held': [{…}]}` |
+
+**Green on the tip** (the scratch copy, restored). The two new tests alone plus my two drives: `Ran 4 tests in 32.701s`, `OK`, `real 32.97`, `DRIVE_EXIT=0`. Both new tests are also green inside the eight-module run (C4).
+
+Advisories A1 and A2 (σ10, σ11) are cured. σ2, the window's starvation, is still unwitnessed. The maker disclosed it and did not claim it here.
+
+### C3. The holds read, and every consumer of the word
+
+**Driven** (scratch `test_door4611_gate_c.py`, a subclass of `TheTerminalHolds`). There were five reopened `closed_not_campus` cards, the read taken before and after one GREEN beat:
+```
+DOOR HOLDS before bare      [(None, 'returns_to_triage', 0)]
+DOOR HOLDS before flying    [(None, 'awaiting_confession', 0)]     # notice_active: dispatched
+DOOR HOLDS before ended     [(None, 'awaiting_confession', 0)]     # expired: dispatched
+DOOR HOLDS before approved  [(None, 'returns_to_triage', 0)]       # approved, not dispatched
+DOOR HOLDS before harmed    [(None, 'returns_to_triage', 0)]       # a harm correction naming one person, staged and folded, nothing dispatched
+DOOR GREEN terminal: {'resolved': 0, 'returned': 2, 'held': [{'card_id': '5efa5878-…', 'layer': 'guard', 'detail': 'reopen_verdict_error'}]}
+DOOR HOLDS after bare       []                                     # now triaged: the read carries correction holds only for a reopened card
+DOOR HOLDS after approved   [(None, 'returns_to_triage', 0)]       # still reopened, held at guard
+DOOR HOLDS after harmed     []                                     # DOOR GREEN harmed ('triaged', None)
+DOOR RED terminal: {'resolved': 0, 'returned': 0, 'held': [{'card_id': '2c19cb01-…', 'layer': 'timestamp'}]}
+```
+So the read says `returns_to_triage` for a reopened no-audience not-campus card until the return, and nothing afterwards. The committed witness asserts the same, for such a card beside one reopened from `resolved` (`awaiting_confession`).
+
+**Every reader of `RETURN_HOLDS` and of a hold's `reason`.** I found them with `git grep 'RETURN_HOLDS|returns_to_triage|awaiting_confession'` and `git grep 'correction_holds|CorrectionHold'` over the tree, excluding the walled paths. All of them accept the word:
+
+- **`console/holds.py::CorrectionHold`.** `reason: Literal[RETURN_HOLDS]` accepts it: `CorrectionHold(…, reason="returns_to_triage", people=0)` constructed without error, and `read_holds` builds every hold through it in the new test.
+- **`worker.py::_corrected`.** It returns a card only when `holds` is empty, so any word keeps the card off U11i's return. That is unchanged for dispatched cards: `test_terminal_organ`'s 23 older tests and `test_living_loop`'s 20 are green in C4.
+- **The web.** `web/src/console/Holds.tsx`'s `CardHolds` type has no `correction_holds` field, and `git grep correction_holds -- 'web/*'` finds nothing. No screen reads the word.
+- **Tests.** `test_living_loop`'s `holds()` reads the API JSON, for a card reopened from `resolved`, and is unchanged. `test_terminal_organ._holds` reads it too. Journey 5 names the read only in its docstring.
+- **Other `.reason` readers** in product code (escalation, quarantine, notice reads, send, route) are different tables' columns. None reads a hold.
+
+### C4. The eight modules, one process
+
+`SPINE_TEST_WORKER=4611 PYTHONPATH=<worktree> /usr/bin/time -p python3 -m unittest packages.spine.tests.test_journey_1_member_reports packages.spine.tests.test_journey_2_operator_accepts packages.spine.tests.test_verification packages.spine.tests.test_statespec packages.spine.tests.test_console_route_guard packages.spine.tests.test_terminal_organ packages.spine.tests.test_living_loop packages.spine.tests.test_worker_seams` (`date` gave 06:58:56 before the run and 07:02:34 after):
+```
+Ran 124 tests in 216.844s
+
+OK
+real 217.77
+MAIN_EXIT=0
+```
+The loader's counts sum to 124: journey 1 has 1, journey 2 1, test_verification 21, test_statespec 33, test_console_route_guard 7, test_terminal_organ 25 (23 + 2), test_living_loop 20 and test_worker_seams 16.
+
+### C5. The checker, the map and the tree
+
+- **`python3 evals/check_landing.py --base df55890c --head HEAD`**, run as its own command:
+  ```
+  check_landing: base df55890c  head HEAD  2 commit(s)  11 path(s)
+  • sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+  • append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  • trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+  • person-data: ✓ clean over 564 added line(s) in 11 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+  check_landing: ✓ all five checks clean
+  CHECK_LANDING_EXIT=0
+  ```
+- **`python3 tools/archmap.py --check`** printed `archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration` and `ARCHMAP_EXIT=0`. `34883744` does not touch the map; `BACK_TO_TRIAGE` and `DISPATCHED` are constants, not public `def` or `class` symbols.
+- **The tree.** `git status --porcelain` counted 0 lines. `git diff --name-only df55890c HEAD -- packages/spine/statespec/ db/` counts 0 files, so there is still no new state, no new act and no migration.
+- **Main has moved.** `origin/main` is now `ce2ecb52`, one records commit past `df55890c`, and `df55890c` is its ancestor. Its seven paths (`evidence/doors`, `exchange/CAPABILITY_LEDGER.md`, two digests, the 2026-09-26 docket, the morning handoff, `session/HANDOFF_LOG.md`) share no path with this branch's eleven. The branch was cut from `df55890c`, and the re-cut from current main is the hand's to make under the landing rule.
+
+### C6. The spec sentence and the docstring
+
+- **The spec sentence is true.** `verifier/EXPORT_FORMAT.md` ("Reading a supersession") now says: "*unless* a `card.reterminalized` whose `payload` carries `verdict_error` has a higher `seq` than that ratification … no claims are in force on the card until a later ratification". That is what routing does.
+  - The rule is `_LIVE_RATIFICATION`; σ6 of the first pass showed the disowned claim refused, and journey 1's ⑧ chain shows `card.reterminalized` then `claim.reratified`.
+  - The code disowns on *any* later `card.reterminalized`. Only a card in `triaged` is ever asked, and only the verdict error's return reaches `triaged`. So the narrower sentence is true of every card routing asks about.
+  - The sentence is marked "AMENDED 2026-09-26 … old words kept", and the old sentence stands above it.
+- **The docstring is true.** `verification.py`'s module docstring and the attestation comment now say the read takes "`_ratified_claims`'s newest-wins half, not its live clause", and that the two cannot differ in this tree. That matches my first pass's §3: every path from a returned card to `('active', 'work_done')` passes a fresh, newest ratification, and a card U11i returns goes back to its terminal and never to `active`.
+
+### C7. The earlier advisories, at 34883744
+
+- **Cured:** A1 (a witness now bites under σ10), A3 (the spec), A4 (the docstring), and A10's holds word.
+- **Cured in part:** A2. σ11 is witnessed; σ2 still is not.
+- **Untouched and still standing as written:** A5 (the two ledger sentences, for the ledger landing), A6, A7, A8, A9, and A10's note on the card-wait clock.
+
+### BLOCKING at 34883744
+
+**None.** The behaviour I drove at `437b09c6` is unchanged at this tip. The organ and the holds read now share one spelling, and the new read changes no move.
+
+### Advisory at 34883744
+
+- **A11. `returns_to_triage`'s definition says more than the bytes do in one corner: an approved notice not yet dispatched.**
+  - The definition in `notify/correction.py` reads: "the terminal organ's next beat whose export verifies sends it back to `triaged`".
+  - Driven: a reopened no-audience card carrying an `approved` notice reads `returns_to_triage` before and after a GREEN beat, while the organ holds it at `guard` (`reopen_verdict_error`, the statespec's `not live_notice`). It stays that way until the notice is dispatched (and then it leaves `BACK_TO_TRIAGE`) or withdrawn.
+  - Before this commit the read said `awaiting_confession`, which was no truer. The organ's `held` names the card each beat.
+  - A clause such as "unless an approved notice is in flight, which holds it at guard" would make the sentence true.
+- **A12. The read now hides a harm correction on such a card.**
+  - The definition says "no confession is owed through it … The ONLY word such a card carries".
+  - Driven: a reopened no-audience not-campus card carrying a harm correction that names one (fictional) person reads only `returns_to_triage` (people 0), where `437b09c6`'s read gave the correction's own hold. The GREEN beat then returns it to `triaged` with the correction unconfessed.
+  - The move is unchanged from `437b09c6`: the maker's `ponytail:` corner, "ask him if such a card ever appears", which my first pass listed as not driven.
+  - What `34883744` changes is that the one read naming the correction no longer does. No screen renders the read today (C3), and `issue_correction` accepts `harmed_recipients` on any card.
+  - Canon does not draw this case. G-4 routes a no-audience card reporter-facing, and says the frozen audience "bounds the notice machinery, never the confession's reach". So this is a fork for the founder's digest, as the maker's comment already asks. Until he rules, the read could carry the correction's own hold beside `returns_to_triage`, or the definition could name the corner instead of saying no confession is owed.
+- **A13. Main has moved to `ce2ecb52`, with no shared path** (C5). The landing re-cuts from current main; `check_landing` was run against `df55890c`, as asked.
+
+### Could not verify at 34883744
+
+- **The first commit's code.** I did not run the new holds witness on `437b09c6`'s code; the maker's "red first on the first commit's code" is its claim. σ12, the holds read made to ignore the branch, is the equivalent hunk on this tip and is red, as C2 shows.
+- **The SQL law's two modules** (`test_tenancy_guard`, `test_suite_integrity`) are not in this confirmation's list, and I did not run them. By reading, `BACK_TO_TRIAGE` carries `n.tenant_id = c.tenant_id`, and both statements that use it carry `c.tenant_id = %s`.
+- **Doors 4506 and 4510's could-not-verify on the verifier's OpenSSL path on CI's OpenSSL 3.0.x** stands, in their words. My runs are local only.
+
+### Cost of the confirmation
+
+- **Wall time:** 06:57:52 to 07:0x IST, about 12 minutes.
+- **Test wall time inside that:** 217.77 s for the eight modules, 06:58:56–07:02:34 IST; the sabotage runner 07:02:44–07:04:51 IST; the drive 32.97 s.
+- **Tool uses:** about 25.
+- **Tokens:** about 45,000 by the session counter, read from the counter and not measured per call.
+- **Agents:** none spawned.
+
+SAFE
