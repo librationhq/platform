@@ -2185,6 +2185,8 @@ def main(argv=None) -> int:  # pragma: no cover
     ap.add_argument("--interval", type=int, default=BEAT_SECONDS,
                     help=f"seconds between beats (default {BEAT_SECONDS})")
     args = ap.parse_args(argv)
+    if args.interval < 0:  # door 4603 A4: 0 beats without pause, as before
+        ap.error(f"--interval must be 0 or more seconds, not {args.interval}")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     _install_signal_handlers()
     dsn = os.environ["SPINE_DATABASE_URL"]
