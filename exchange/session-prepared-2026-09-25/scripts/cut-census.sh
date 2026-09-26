@@ -4,7 +4,7 @@ S=/private/tmp/claude-501/-Users-deepankerseth/546409d0-03c1-4a0a-b71d-91c0cc884
 [ "$(grep -c EDIT_ME_ "$0")" -gt 1 ] && { echo "REFUSED: a placeholder remains in $0"; exit 2; }
 export REPORTS="$S/doors/census-head-options-DOOR-4605.md:evidence/doors/census-head-options-2026-09-26/DOOR-4605.md $S/doors/census-head-options-BYPASS-4606.md:evidence/doors/census-head-options-2026-09-26/BYPASS-4606.md $S/makers/census-head-options-MAKER-4594.md:evidence/makers/census-head-options-2026-09-26/MAKER-4594.md"
 MAIN="/Users/deepankerseth/Work/Libration AI Platform"; git -C "$MAIN" fetch -q origin; N=$(( $(git -C "$MAIN" show origin/main:exchange/CHECKER_CHANGES.md | grep -c '^## ') + 1 ))
-sed -e "s/ENTRY_NUMBER_AT_CUT/$N/" -e "s/Landed as \`<landed sha>\`/Landed by the commit that carries this entry (the register is appended in the landing commit itself)/" "$S/register-entry-census.md" > "$S/register-entry-census-filled.md"
+sed -e "s/ENTRY_NUMBER_AT_CUT/$N/" -e "s/Landed as \`<landed sha>\`/Landed by this pull request's cherry-pick of \`561332f2\` (its sha on main is assigned by the rebase merge, so it is not written here; found in main's history by its \`cherry picked from commit\` line) and the landing commit that carries this entry/" "$S/register-entry-census.md" > "$S/register-entry-census-filled.md"
 export REGISTER_ENTRY="$S/register-entry-census-filled.md"; [ -s "$REGISTER_ENTRY" ] && ! grep -q 'EDIT_M[E]_\|<landed sha>' "$REGISTER_ENTRY" || { echo "REFUSED: the register entry file $REGISTER_ENTRY is missing or holds a placeholder"; grep -n 'EDIT_M[E]_\|<landed sha>' "$REGISTER_ENTRY"; exit 2; }
 cat > "$S/ledger-census-run.py" <<'PY'
 import sys, pathlib, re, subprocess, os
