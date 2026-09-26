@@ -154,12 +154,19 @@ def _conn():
 
 
 def _safety_line_elevated() -> bool:
-    """§5.1a(iii): under an OPEN provider breaker the intake surface elevates
-    the standing 911 line to a PROMINENT interstitial — a degraded
-    understanding pipeline cannot be trusted to triage, so every reporter
-    sees the crisis line prominently even if the tripwire missed their
-    phrasing. Read from the DURABLE breaker (piece 1) — a GLOBAL table this
-    owner connection may read directly, no tenant scope.
+    """§5.1a(iii): whether the standing 911 line is to be ELEVATED — true
+    under an OPEN provider breaker, because a degraded understanding
+    pipeline cannot be trusted to triage, so every reporter should see the
+    crisis line prominently even if the tripwire missed their phrasing.
+    The SMS webhook acts on it: when it is true, the reply text
+    `sms_inbound` returns leads with the emergency redirect (returned, not
+    sent: nothing in this repo can reach a phone yet, `notify/sms.py`).
+    The web intake surface does not: nothing under `web/` reads
+    `ReportOut.safety_line_elevated` or the posture route, and the
+    prominent interstitial is not built (the capability ledger's G-A14-f
+    owes it, through the posture route). Read from the DURABLE breaker
+    (piece 1) — a GLOBAL table this owner connection may read directly, no
+    tenant scope.
 
     **FAIL TOWARD OPEN (the piece-1 door's rule):** ANY error reading the
     breaker ELEVATES. A person in crisis must never miss the crisis line on
@@ -357,8 +364,11 @@ class ReportOut(BaseModel):
     # The surface renders the §5.8 deflection on true; the seal is staged
     # at that render, not here.
     emergency_redirect: bool
-    # §5.1a(iii): the provider breaker was open at submit → the surface keeps
-    # the 911 line ELEVATED even if the form loaded before the outage.
+    # §5.1a(iii): the provider breaker was open (or unreadable) at submit,
+    # re-stated so a surface could keep the 911 line ELEVATED even if the
+    # form loaded before the outage. The web surface does not read it:
+    # `web/src/ReportPage.tsx`'s `Result` type omits the field (G-A14-f
+    # owes the elevation, through the posture route).
     safety_line_elevated: bool = False
 
 
@@ -368,8 +378,9 @@ class DeflectionSealOut(BaseModel):
 
 
 class SafetyPostureOut(BaseModel):
-    # True → the surface elevates the standing 911 line to a prominent
-    # interstitial (§5.1a(iii)). Independent of a report's own emergency
+    # True → a surface reading this is to elevate the standing 911 line to
+    # a prominent interstitial (§5.1a(iii)); none reads it yet (the route's
+    # own docstring; G-A14-f). Independent of a report's own emergency
     # phrasing: this is the whole understanding pipeline degraded, not one
     # message.
     elevate_safety_line: bool
