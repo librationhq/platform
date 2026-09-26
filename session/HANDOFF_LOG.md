@@ -1484,3 +1484,5 @@ you are writing a plan, and a plan does not go in this file.
 ## 2026-09-26 05:19 IST — landing: a stop during the worker's reconnect backoff is honoured (door 4564 A1) and journey 4's not-walked heading says which legs are walked elsewhere (door 4577 A4); maker 4583; door 4588 SAFE on 8c4182e2; G-J4-d gains one sentence and its AMBER clause names both witnesses, no state move; ruling 89's one line — cut from main 23cf69b7
 
 ## 2026-09-26 06:20 IST — records part 10 v3 of 2026-09-26: the docket and register to the resume (the register's landed rows kept, a completion row appended), the morning handoff, records door 4578's report, the 09:00 digest's dated corrections (A22, A23, A26), G-A14-f's label and attribution (A21); ruling 89's one line — cut from main df55890c
+
+## 2026-09-26 06:36 IST — landing: a stop during the worker's sleep between beats is honoured (door 4588 A1); maker 4592; door 4603 SAFE on d6008485; G-J4-d gains one sentence, one witness and a dated A2 correction, no state move; ruling 89's one line — cut from main ce2ecb52
