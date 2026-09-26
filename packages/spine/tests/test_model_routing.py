@@ -450,8 +450,9 @@ class RatifiedFireworksCampus(unittest.TestCase):
     fireworks route, COMMITTED, in this class's own database, because the
     API's readers open their own connections (an abandoned transaction
     would be invisible to them). The worker's breaker records an outage
-    under the ROUTED key, and the member surface elevates the 911 line off
-    that same row."""
+    under the ROUTED key, and the posture route a member surface would read
+    answers ELEVATED off that same row (no web surface reads it yet: the
+    capability ledger's G-A14-f)."""
 
     @classmethod
     def setUpClass(cls):

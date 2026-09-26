@@ -1,19 +1,20 @@
 """G-22 arc step 1, piece 2 — the §5.1a(iii) INTERSTITIAL.
 
-Under an OPEN provider breaker, the intake surface elevates the standing 911
-line to a PROMINENT interstitial. This witnesses the API contract the surface
-reads: `GET /api/intake/safety-posture` and the `POST /api/reports` response
-both carry the elevation signal, TRUE when the durable breaker (piece 1) is
-open — and, per the piece-1 door's rule, TRUE whenever the breaker cannot be
-read at all. **Fail TOWARD open:** uncertainty must never hide the crisis line
-from a person who needs it. It is independent of `emergency_redirect` (that is
-THIS report's own phrasing tripping §5.8; this is the whole pipeline being
-degraded, so EVERY reporter sees the line elevated even if the tripwire missed
-their words).
+Under an OPEN provider breaker, the intake surface is to elevate the standing
+911 line to a PROMINENT interstitial. This witnesses the API contract a
+surface would read: `GET /api/intake/safety-posture` and the
+`POST /api/reports` response both carry the elevation signal, TRUE when the
+durable breaker (piece 1) is open — and, per the piece-1 door's rule, TRUE
+whenever the breaker cannot be read at all. **Fail TOWARD open:** uncertainty
+must never hide the crisis line from a person who needs it. It is independent
+of `emergency_redirect` (that is THIS report's own phrasing tripping §5.8;
+this is the whole pipeline being degraded, so EVERY reporter is to see the
+line elevated even if the tripwire missed their words).
 
-The elevated interstitial's RENDER lives in `web/` (outside the Python gate;
-its render proof is piece 4's harness — `test_member_surface_floor` guards the
-standing line meanwhile). This proves the SIGNAL that render reads.
+The elevated interstitial's RENDER is not built: nothing under `web/` reads
+either signal (the capability ledger's G-A14-f owes it, through the posture
+route), and `test_member_surface_floor` guards the standing line meanwhile.
+This proves the SIGNAL such a render would read.
 """
 import os
 import pathlib

@@ -93,8 +93,9 @@ Type a report into the member form and submit. Something like:
 
 **What you should see:** the form accepts it and tells you it was received.
 The safety line never moves. If the understanding provider's breaker were
-open you would also get the 911 line elevated to a prominent interstitial —
-it is not, so you will not.
+open, the server's answer would carry `safety_line_elevated: true`, but the
+form would show you nothing more: no web page renders the elevated 911 line
+yet (the capability ledger's G-A14-f).
 
 **What just happened, honestly:** the server recorded the channel and the
 tier *it could witness* — `member_web` and `unverified`. It did not take

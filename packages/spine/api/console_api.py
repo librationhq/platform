@@ -12,8 +12,9 @@ where they are — moving them would be a large diff in the shared file to buy
 tidiness, which is the trade this boundary exists to refuse.
 
 **AUTH: THE AGGREGATE READS ARE UNAUTHENTICATED BY DECLARED HOUSE POSTURE;
-THE TWO THAT SERVE A PERSON'S REF ARE NOT (R3, ruled 2026-08-12; C2-3,
-ruled 2026-08-13).** The house sentence is `app.py::_witnessed_tier`'s
+THOSE THAT SERVE A MEMBER'S OR A REPORTER'S REF ARE NOT (R3, ruled
+2026-08-12; C2-3, ruled 2026-08-13; the card ledger, by the reporter-shield
+ruling of 2026-08-27).** The house sentence is `app.py::_witnessed_tier`'s
 (cited by NAME — the line reference that stood here, `app.py:376-378`, had
 already rotted onto an unrelated docstring): §6 puts SSO in Phase 2, so
 there is no session layer to authenticate against and the tier reads
@@ -40,10 +41,11 @@ door is a different caller, a different scope and a redaction this route
 does not perform (the route says so at length).
 
 **`/escalations` WAS THE FIRST GATED READ, AND SINCE C2-3 IT IS NOT ALONE.**
-It NAMES the unreached person (`member_ref`) — the only console read whose
-RESPONSE MODEL names a person; the export reaches refs the other way, inside
-verbatim sealed payloads (above), and the two are now behind the same guard
-for the same reason. `/escalations` is the
+It NAMES the unreached person (`member_ref`) in its RESPONSE MODEL; the card
+ledger's entries carry their actor's ref (`LedgerEntry.actor_ref`), which on
+`report.received` is the reporter's own contact; the export reaches refs the
+other way, inside verbatim sealed payloads (above); and the three are now
+behind the same guard for the same reason. `/escalations` is the
 §11-A26 departure the founder ruled built during safety fork #2. This module
 previously flagged the unauthenticated-person-data question FOR HIM rather
 than deciding it; he decided it at the FRONTIER COUNCIL: *"gate that one read
@@ -57,8 +59,8 @@ deferrable on this one.
 
 **AND SINCE R4a THAT SURFACE HAS AN ACT ON IT** — `POST
 /api/console/escalations/{task_id}/resolve`, the same council's ruling (a),
-behind the same `require_operator` and fed the same `operator.handle`. So the
-one person-naming read and the one act taken on a person's task sit behind
+behind the same `require_operator` and fed the same `operator.handle`. So
+that person-naming read and the one act taken on a person's task sit behind
 one guard, which is the shape R3 was already reaching for: what a witnessed
 seat may SEE about an unreached person and what it may DO about them are the
 same seat's business and nobody else's.
@@ -445,10 +447,13 @@ class ConsoleHealth(BaseModel):
 
     #: The DURABLE provider breaker (`spine.provider_health`, founder ruling
     #: Q-14) — open means the understanding pipeline is degraded, and it is
-    #: also **why every member landing on the intake form is seeing the 911
-    #: line elevated right now** (§5.1a(iii)). That consequence is the reason
-    #: this is the breaker the seat is shown: it is the one whose state has
-    #: already changed what strangers see.
+    #: also what `app._safety_line_elevated` reads (§5.1a(iii)): while it is
+    #: open, the posture route and each web receipt answer ELEVATED and the
+    #: SMS webhook's reply text leads with the emergency redirect. No member
+    #: sees that yet: no web page renders the elevation (G-A14-f), and
+    #: nothing in this repo can reach a phone yet (`notify/sms.py`).
+    #: That consequence is the reason this is the breaker the seat is shown:
+    #: it is the one whose state is meant to change what strangers see.
     #:
     #: `None` when `db_reachable` is false — not read, never "closed".
     provider_breaker_open: bool | None = None

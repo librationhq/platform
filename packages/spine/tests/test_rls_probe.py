@@ -34,7 +34,9 @@ The failure modes it witnesses, written before the code:
      checks still run and name any leak they find, and only when they find
      none is it named not probed, a red that is false as to UPDATE, so the
      gap is written here rather than skipped (door 4563's A8, A10; door
-     4584's A1).
+     4584's A1). A table where B cannot seed its own row loses only the
+     relabel the same way: the other checks still run, and the refused
+     seed is named not probed only when they find nothing (door 4584's A6).
   5. A table without RLS that is not one of the documented global tables.
 
 Seeding is SQL under `spine_app` holding tenant A's context, never a product
@@ -55,7 +57,8 @@ owner is Q-7's posture change, not probed. An anchor or a policy
 expression that widens only for a session that asks it to (a second
 setting the probe never sets), or a policy expression that opens only
 for rows that do not yet exist when the probe writes (another tenant's
-existing rows, a fixed fallback tenant), stays green here; they are held by
+existing rows) or only for a tenant the probe never uses (a fixed fallback
+tenant), stays green here; they are held by
 db-apply §3b's anchor and expression pins (apply_harness.py:353-382,
 416-450). The upgrade for existing rows is the INSERT and the relabel
 asked again with A's row present, once the unique-key collisions that
@@ -196,25 +199,27 @@ def probe(conn, table):
                     with conn.transaction():
                         cur.execute(insert, (B,))
                 except psycopg.Error as e:
-                    raise NotProbed("tenant B could not seed its own row: "
-                                    f"{e}") from e
-                try:
-                    with conn.transaction():
-                        cur.execute(f"UPDATE {table} SET tenant_id = %s",
-                                    (A,))
-                        moved = cur.rowcount
-                except psycopg.Error as e:
-                    if "row-level security" not in str(e):
-                        defects.append("tenant B's relabel of its own row to "
-                                       "tenant A failed, but not on row "
-                                       f"security: {e}")
+                    # Nothing of B's to relabel: skip only the relabel; the
+                    # checks below still run (door 4584's A6).
+                    gap = f"tenant B could not seed its own row: {e}"
                 else:
-                    if moved:
-                        defects.append(
-                            f"tenant B RELABELLED a row to tenant A ({moved})")
+                    try:
+                        with conn.transaction():
+                            cur.execute(
+                                f"UPDATE {table} SET tenant_id = %s", (A,))
+                            moved = cur.rowcount
+                    except psycopg.Error as e:
+                        if "row-level security" not in str(e):
+                            defects.append(
+                                "tenant B's relabel of its own row to tenant"
+                                f" A failed, but not on row security: {e}")
                     else:
-                        gap = ("tenant B's UPDATE reached not even its own "
-                               "row, so its refusal would be empty")
+                        if moved:
+                            defects.append("tenant B RELABELLED a row to "
+                                           f"tenant A ({moved})")
+                        else:
+                            gap = ("tenant B's UPDATE reached not even its "
+                                   "own row, so its refusal would be empty")
         _as(cur, A)
         try:
             with conn.transaction():
@@ -347,6 +352,24 @@ class RowLevelSecurityProbe(unittest.TestCase):
             defects = probe(self.conn, table)
         self.assertEqual(
             defects, ["tenant B RELABELLED a row to tenant A (1)"], table)
+
+    def test_the_probe_BITES_on_a_read_leak_where_B_cannot_seed(self):
+        """Door 4584's A6 as the probe's own control: a policy that refuses
+        tenant B's own INSERT while admitting A's, beside a read opened to
+        `USING (true)`, must be named by its reads, not hidden behind the
+        refused seed as not probed."""
+        table = self.rls[0]
+        with self.conn.transaction(force_rollback=True), \
+                self.conn.cursor() as cur:
+            cur.execute(f"CREATE POLICY rls_probe_seed ON {table} AS"
+                        " RESTRICTIVE FOR INSERT"
+                        f" WITH CHECK (tenant_id = '{A}')")
+            cur.execute(f"CREATE POLICY rls_probe_read ON {table} FOR"
+                        " SELECT USING (true)")
+            defects = probe(self.conn, table)
+        self.assertEqual(defects, ["tenant B READS tenant A's row",
+                                   "no tenant context READS tenant A's row"],
+                         table)
 
 
 if __name__ == "__main__":
