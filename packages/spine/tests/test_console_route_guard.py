@@ -223,7 +223,17 @@ def _resolved() -> tuple[list[tuple[str, object, str]],
         # No `methods` at all is a websocket: FastAPI's `APIWebSocketRoute`
         # and Starlette's `WebSocketRoute` both carry a path and no verb.
         methods = set(getattr(route, "methods", None) or ()) or {"WS"}
-        return sorted(methods - {"HEAD", "OPTIONS"})
+        # HEAD and OPTIONS are dropped beside another verb (a Starlette
+        # `Route` adds HEAD beside GET — FastAPI's four schema pages, today;
+        # an `APIRoute` adds none) and KEPT where they are all a route has:
+        # dropped there, a HEAD- or OPTIONS-only route had no row at all
+        # (door 4550's A15).
+        # ponytail: beside another verb they fold into that verb's row,
+        # which carries the same dependant, so the gated verdict is whole;
+        # a method-and-path pin (journey 1's) does not see an OPTIONS added
+        # to a route that already has a verb. Drop only the HEAD beside GET
+        # and keep OPTIONS always if such a pin must see that.
+        return sorted(methods - {"HEAD", "OPTIONS"} or methods)
 
     def take(route, mount: str) -> None:
         if id(route) in seen:
@@ -416,6 +426,47 @@ class TheConsoleAuthorizationCensusIsDerived(unittest.TestCase):
             app.router.routes[:] = [r for r in app.router.routes
                                     if getattr(r, "original_router", None)
                                     is not probe]
+
+    def test_a_route_made_ONLY_of_HEAD_or_OPTIONS_is_IN_the_census(self):
+        """**THE VERB STARLETTE ADDS IS DROPPED; A ROUTE MADE OF NOTHING
+        ELSE IS NOT** (door 4550's A15, 2026-09-25).
+
+        `verbs()` drops HEAD and OPTIONS beside another verb because a
+        Starlette `Route` adds HEAD beside GET (FastAPI's schema pages are
+        such routes), and a row per added verb would pin nothing a reader
+        declared. It used to drop them from EVERY route, so a route whose
+        only method was one of them yielded no row at all: the door's D17,
+        `@app.api_route("/api/console/reports/{report_id}",
+        methods=["OPTIONS"])`, served a card's words to a caller with no
+        session — live-probed `-> 200 · words served: True` — while this
+        suite ran GREEN. Three such routes are built here, ungated under
+        the console prefix, and each must reach the census by every verb
+        it has, as ungated, which is what the totality tooth then refuses.
+        """
+        prefix = sorted(CONSOLE_PREFIXES)[0]
+        probes = {f"{prefix}/verb-probe-{'-'.join(v).lower()}": v
+                  for v in (["OPTIONS"], ["HEAD"], ["HEAD", "OPTIONS"])}
+
+        def _probe() -> dict:
+            return {}
+
+        for path, methods in probes.items():
+            app.add_api_route(path, _probe, methods=methods)
+        try:
+            served = console_routes()
+            for path, methods in probes.items():
+                for verb in methods:
+                    with self.subTest(route=f"{verb} {path}"):
+                        self.assertIs(
+                            served.get(f"{verb} {path}"), False,
+                            "a session-less route whose only methods are "
+                            "HEAD and/or OPTIONS is not in the census as "
+                            "ungated — it answers a caller with no session "
+                            "and the totality tooth cannot see it")
+        finally:
+            app.router.routes[:] = [r for r in app.router.routes
+                                    if getattr(r, "path", None)
+                                    not in probes]
 
     def test_the_DOCKET_is_not_a_ratification(self):
         """**IT FIRES IN BOTH DIRECTIONS, ON PURPOSE.**
