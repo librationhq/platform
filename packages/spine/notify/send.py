@@ -1312,8 +1312,10 @@ def _stop_key() -> bytes:
     # infra/secrets.tf hands to BOTH runtimes — the worker signs, the API
     # verifies. Unset, a per-process key (session.py's own law), so a link one
     # process signed is refused by another; and a rotation voids every link
-    # already sent. A dedicated link key with a keyring (current + previous)
-    # is the upgrade the day either bites.
+    # already sent — refused in `api/app.py::EMAIL_STOP_REFUSED`'s key clause,
+    # and the member has no working stop until the next email. A dedicated
+    # link key with a keyring (current + previous) is the upgrade the day
+    # either bites.
     env = os.environ.get("SPINE_SESSION_SECRET")
     return env.encode("utf-8") if env else _EPHEMERAL_STOP_KEY
 
@@ -1367,15 +1369,18 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
     band (safety_adjacent · urgent · critical) still reaches it — minus
     R1's harm_correction, which a stop withholds too.
 
-    **USED ONCE.** The row's `source` is `email_link:<delivery_id>`, and a
-    source row is undeletable and never rewritten (0081), so a link that
-    stopped email is refused for good — even after a later START, the day
-    email has one. A link whose address is ALREADY stopped (by another
-    email's link, or an ESP complaint) is refused too: it has nothing to
-    stop, and one refusal for every cause is the route's anti-oracle.
-    ponytail: two POSTs of one link racing — the loser meets the one-live
-    index and answers 500 while the winner's stop stands; catch
-    UniqueViolation into the flat refusal if double-submits show up."""
+    **USED ONCE.** A link whose address is ALREADY stopped (by this link,
+    another email's, or an ESP complaint) is refused: it has nothing to
+    stop, and one refusal for every cause is the route's anti-oracle. That
+    branch is what refuses a used link today, and it is witnessed. The row's
+    `source` is `email_link:<delivery_id>`, undeletable and never rewritten
+    (0081), and the `source = %s` leg below would also refuse the link once
+    the address is no longer stopped — a state only an email START could
+    make, and none exists. So that leg is UNWITNESSED (door 4612's A5, its
+    sE: dropping it leaves every witness green); its witness lands with the
+    START. Two POSTs of one link racing both pass this check; the one-live
+    index refuses the loser's insert, which the route answers with the same
+    flat refusal (`api/app.py::_email_stop`)."""
     cur.execute(
         "SELECT endpoint FROM spine.delivery_projections WHERE "
         "tenant_id = %s AND delivery_id = %s AND channel = 'email' "

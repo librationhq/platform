@@ -1295,12 +1295,17 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
 
 
 #: THE EMAIL OPT-OUT's ONE REFUSAL (ruling 116) — the same sentence for a
-#: forged link, a used one, another campus's, a text message's row, and an
-#: address already stopped. A refusal that varied would tell whoever holds a
-#: link which of those it is; the notice page's flat 404 is the precedent.
+#: forged link, a used one, another campus's, a text message's row, an
+#: address already stopped, and the loser of two racing POSTs. A refusal that
+#: varied would tell whoever holds a link which of those it is; the notice
+#: page's flat 404 is the precedent. Its last clause is the key ceiling
+#: (`send.py::_stop_key`; door 4612's A1): a GENUINE link is refused when the
+#: key checking it is not the one that signed it — a rotation, or the key
+#: unset in either runtime — and without that clause no clause would be true.
 EMAIL_STOP_REFUSED = ("This link stops nothing: it is not one this campus "
-                      "sent, it was already used, or email to this address "
-                      "is already stopped.")
+                      "sent, it was already used, email to this address is "
+                      "already stopped, or this campus now checks links with "
+                      "a different key than the one that signed it.")
 
 
 def _email_stop(token: str, *, record: bool) -> None:
@@ -1311,15 +1316,22 @@ def _email_stop(token: str, *, record: bool) -> None:
     delivery_id = read_email_stop_token(token, tenant_id)
     if delivery_id is None:
         raise HTTPException(404, EMAIL_STOP_REFUSED)
-    with _conn() as conn:
-        with conn.transaction(), conn.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)",
-                        (tenant_id,))
-            assert_session_tenant(cur, tenant_id)
-            if not stop_email_by_link(cur, tenant_id=tenant_id,
-                                      delivery_id=delivery_id,
-                                      record=record):
-                raise HTTPException(404, EMAIL_STOP_REFUSED)
+    try:
+        with _conn() as conn:
+            with conn.transaction(), conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                            (tenant_id,))
+                assert_session_tenant(cur, tenant_id)
+                if not stop_email_by_link(cur, tenant_id=tenant_id,
+                                          delivery_id=delivery_id,
+                                          record=record):
+                    raise HTTPException(404, EMAIL_STOP_REFUSED)
+    except psycopg.errors.UniqueViolation:
+        # Two POSTs of one link (a double-submit) both passed the check; the
+        # one-live index refused this one's insert, its transaction rolled
+        # back, and the other's stop stands — so this link WAS just used
+        # (door 4612's A1, its D8/E2).
+        raise HTTPException(404, EMAIL_STOP_REFUSED) from None
 
 
 def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
