@@ -122,6 +122,43 @@ class TrancheStopLaw(unittest.TestCase):
             "home is unreferenced, so either the seating moved somewhere "
             "this witness cannot see or the run seats nothing at all")
 
+    def test_the_BY_PATH_LOAD_of_the_harness_stays_TRIPWIRE_FREE(self):
+        """**WHY THE RUNNER LOADS THE HARNESS BY FILE, PINNED (the cargo-3
+        door's non-blocking N2, 2026-08-21).** `run_tranche.py` reaches
+        `seat_the_case` with `spec_from_file_location` rather than
+        `import packages.spine.tests.corpus_harness`, and its comment gives
+        the reason: importing the PACKAGE executes
+        `packages/spine/tests/__init__.py`, which ARMS THE EGRESS TRIPWIRE —
+        every non-loopback `socket.connect` refused — and this runner's whole
+        job is to talk to the provider.
+
+        That reasoning holds only while `corpus_harness.py` itself imports
+        nothing from the tests package: one `from packages.spine.tests import
+        db_util` added for convenience and the by-path load pulls the package
+        in anyway, arming the tripwire the detour exists to avoid — and the
+        failure would arrive as a refused socket in the middle of a paid run,
+        which is the worst place to learn it.
+
+        SABOTAGE (add any `from packages.spine.tests …` / `import
+        packages.spine.tests …` to `corpus_harness.py`): RED here, naming the
+        line, before a run is ever started."""
+        harness = (pathlib.Path(__file__).resolve().parent
+                   / "corpus_harness.py")
+        offenders = [f"{n}: {line.strip()}"
+                     for n, line in enumerate(
+                         harness.read_text(encoding="utf-8").splitlines(), 1)
+                     if line.lstrip().startswith(
+                         ("import packages.spine.tests",
+                          "from packages.spine.tests"))]
+        self.assertEqual(
+            offenders, [],
+            "`corpus_harness.py` imports from the TESTS PACKAGE, so loading "
+            "it by file path (which `evals/tranche/run_tranche.py` does "
+            "precisely to avoid the package) executes "
+            "`packages/spine/tests/__init__.py` and arms the egress "
+            "tripwire — the paid run would then refuse its own provider "
+            f"socket: {offenders}")
+
 
 
 
@@ -371,6 +408,33 @@ class TestTheScopeDisclosureAgainstTheReference(unittest.TestCase):
         # and a docstring at ANY level is a claim.
         cls.body = cls._strip_docstrings(cls.runner_src)
         cls.doc = cls.runner_src.split('"""', 2)[1]
+
+    def _reference_sites(self):
+        import ast
+        h = (pathlib.Path(__file__).resolve().parent
+             / "corpus_harness.py").read_text(encoding="utf-8")
+        fn = next(n for n in ast.walk(ast.parse(h))
+                  if isinstance(n, ast.FunctionDef)
+                  and n.name == "disagreements")
+        return sorted(n.lineno for n in ast.walk(fn)
+                      if isinstance(n, ast.Call)
+                      and isinstance(n.func, ast.Attribute)
+                      and n.func.attr == "append"
+                      and getattr(n.func.value, "id", None) == "bad")
+
+    def test_the_REFERENCES_class_set_has_not_drifted_under_the_pin(self):
+        """⟢ A DOOR'S N-3, TAKEN: this pinned LINE NUMBERS, so any edit above
+        line 833 of the reference would red this witness on a change that
+        touched no class. It now pins the COUNT — drift in either direction
+        still reds, unrelated line movement does not."""
+        self.assertEqual(
+            len(self._reference_sites()), len(self.MARKERS),
+            "`corpus_harness.disagreements` gained or lost a disagreement "
+            "class. The SCOPE disclosure in run_tranche.py was adjudicated "
+            "against the OLD set — re-adjudicate it and update MARKERS/"
+            "EXPECTED_MISSING together. This red is the point of this "
+            "witness: a disclosure that silently goes stale is the defect "
+            "that produced four refusals.")
 
     def test_the_DIFFERENCE_SET_is_what_the_pin_says(self):
         missing = {name for _, (name, mark) in sorted(self.MARKERS.items())
