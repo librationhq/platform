@@ -77,8 +77,6 @@ class ProcessExport(unittest.TestCase):
             index = args.index("-p") + 1
             self.assertEqual(args[index], f"{db_util.PORT}:5432")
             args[index] = f"127.0.0.1:{db_util.PORT}:5432"
-            # This witness is offline: a missing image is a setup failure.
-            args.insert(2, "--pull=never")
         result = subprocess.run(args, input=stdin, capture_output=True,
                                 timeout=timeout, env=self.docker_env)
         self.commands.append({"argv": args, "exit": result.returncode,
