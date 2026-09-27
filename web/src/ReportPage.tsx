@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SafetyLine } from './SafetyLine'
 
 // The member report surface — §6 step 1's daylight half. Laws carried
 // here: the standing safety line above everything (SafetyLine) · the
@@ -28,6 +29,35 @@ export function ReportPage() {
   )
   const [result, setResult] = useState<Result | null>(null)
   const statusRef = useRef<HTMLDivElement>(null)
+  // §5.1a(iv): uncertainty keeps help prominent. Only a successful,
+  // explicit false can reduce it to the permanent root safety strip.
+  const [elevateSafetyLine, setElevateSafetyLine] = useState(true)
+  const [guidanceFocused, setGuidanceFocused] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+    async function readPosture() {
+      try {
+        const response = await fetch('/api/intake/safety-posture', {
+          signal: controller.signal,
+        })
+        if (!response.ok) return
+        const posture: unknown = await response.json()
+        if (active && typeof posture === 'object' && posture !== null
+            && !Array.isArray(posture) && 'elevate_safety_line' in posture
+            && posture.elevate_safety_line === false) {
+          setElevateSafetyLine(false)
+        }
+      } catch {
+        // A failed read cannot lower the posture or block the form/help.
+      }
+    }
+    void readPosture()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -75,6 +105,22 @@ export function ReportPage() {
       <p className="dim">
         Reporting as {DEV_MEMBER} (local dev session — fictional).
       </p>
+      {(elevateSafetyLine || guidanceFocused) && (
+        <section
+          className="intake-emergency-guidance"
+          aria-labelledby="intake-emergency-heading"
+          onFocus={() => setGuidanceFocused(true)}
+          onBlur={(event) => {
+            // A safe reply must not remove the link someone is using.
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setGuidanceFocused(false)
+            }
+          }}
+        >
+          <h2 id="intake-emergency-heading">If someone may be in danger</h2>
+          <SafetyLine />
+        </section>
+      )}
       <form onSubmit={submit} aria-describedby="report-status">
         <label htmlFor="content">What is happening, and where?</label>
         <textarea
