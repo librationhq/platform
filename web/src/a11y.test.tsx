@@ -540,6 +540,22 @@ describe('§5.1a leg (iv) — intake guidance on load', () => {
     else expect(screen.queryByRole('region', { name: guidanceName })).toBeNull()
   })
 
+  it('keeps a focused emergency control until focus leaves after explicit false', async () => {
+    const pending = deferred()
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(pending.promise)
+    await at('/')
+    const control = hasImmediateHelp()
+    await act(async () => { control.focus() })
+    expect(document.activeElement).toBe(control)
+    await act(async () => { pending.resolve(body({ elevate_safety_line: false })) })
+    expect(document.activeElement).toBe(control)
+    hasImmediateHelp()
+    const field = screen.getByRole('textbox')
+    await act(async () => { field.focus() })
+    expect(document.activeElement).toBe(field)
+    expect(screen.queryByRole('region', { name: guidanceName })).toBeNull()
+  })
+
   it('opens emergency help during the pending read and ignores its late reply', async () => {
     const pending = deferred()
     const read = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending.promise)
