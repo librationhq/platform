@@ -194,6 +194,8 @@ from __future__ import annotations
 import json
 import logging
 
+from psycopg.pq import TransactionStatus
+
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -670,8 +672,26 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     **IDEMPOTENT BY SCHEMA, NOT BY MEMORY.** One OPEN task per person per
     notice is held by 0091's partial unique index, so a sweep that runs
     every five minutes adds nothing on the second pass and the worker has
-    no state to get wrong. A RESOLVED task stops blocking: the same person
-    unreached again on the same notice is a new fact.
+    no state to get wrong. ~~A RESOLVED task stops blocking: the same person
+    unreached again on the same notice is a new fact.~~
+
+    **CORRECTION 2026-09-28 (G-J3-e, PR-18/PR-19):** ANY named resolution
+    closes this person's last inch on this notice. The transport diagnostic
+    still reads the failed delivery honestly; it is not a receipt. This writer
+    omits resolved obligations from its return, so the worker does not count
+    them as standing. Other people and other notices remain owed. Historical
+    duplicate open tasks are not closed or rewritten by this sweep.
+
+    **THE NOTICE SERIALIZES ITS TASK MUTATIONS.** Both this writer and the
+    human resolve lock the notice BEFORE touching tasks. NO KEY UPDATE stays
+    compatible with foreign-key readers. This costs serialization across the
+    people on one notice, not across the campus, for one short transaction
+    per task. Locking only existing tasks leaves an empty-key race: another
+    sweep can insert and a human resolve before this sweep's INSERT. The
+    stable parent row covers that first opening too. After the lock a fresh
+    READ COMMITTED statement sees a resolution that committed while we waited.
+    Idle AUTOCOMMIT is required; each transaction explicitly selects READ
+    COMMITTED even if the connection's default isolation is stronger.
 
     **AND IT SEALS WHAT IT OPENS (R6, flag 3).** The task row and its
     `restore_reach.opened` event stage in ONE transaction, per task: a
@@ -690,7 +710,8 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     back carrying `refused` instead of quietly vanishing. A call that NAMES
     a notice still raises, because there is nothing else it was asked about.
 
-    Returns one dict per unreached person — `notice_id`, `member_ref`,
+    Returns one dict per unreached person whose last inch is not resolved
+    (or whose derivation was refused) — `notice_id`, `member_ref`,
     `reason`, `high_need`, `opened`, `task_id`. `opened=False` means a
     task was already standing, which is a normal sweep result and not a
     failure; reporting it is how a caller can tell a quiet sweep from a
@@ -698,6 +719,11 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     one:** no task was opened and none could be — `reason` and `high_need`
     are None because the sealed record cannot say — and a caller that treats
     it as a task is writing a value nobody ruled."""
+    if (not conn.autocommit
+            or conn.info.transaction_status != TransactionStatus.IDLE):
+        raise ValueError(
+            "open_restore_reach_tasks requires an idle AUTOCOMMIT connection: "
+            "each task needs its own transaction and fresh closure reads")
     unreached = derive_unreached(conn, tenant_id=tenant_id,
                                  notice_id=notice_id)
     if not unreached:
@@ -727,6 +753,21 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                 opened.append({**u, "opened": False, "task_id": None})
                 continue
             with conn.transaction():
+                cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                cur.execute(
+                    "SELECT notice_id FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "FOR NO KEY UPDATE", (tenant_id, u["notice_id"]))
+                cur.fetchone()
+                # Separate statement after the lock: a waiting statement's
+                # snapshot can predate the human's committed resolution.
+                cur.execute(
+                    "SELECT 1 FROM spine.restore_reach_tasks "
+                    "WHERE tenant_id = %s AND notice_id = %s "
+                    "AND member_ref = %s AND resolved_at IS NOT NULL LIMIT 1",
+                    (tenant_id, u["notice_id"], u["member_ref"]))
+                if cur.fetchone() is not None:
+                    continue
                 cur.execute(
                     "INSERT INTO spine.restore_reach_tasks (tenant_id, "
                     "notice_id, member_ref, reason, high_need) "
@@ -832,6 +873,10 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
             "transaction staged (ARC-β door P2-1). The row and the seal "
             "would still be atomic; the chain's order would not be this "
             "act's own")
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        raise ValueError(
+            "resolve_restore_reach_task requires an idle AUTOCOMMIT "
+            "connection: the notice lock must live in this act's transaction")
     if not has_visible_character(resolver_ref):
         raise ValueError(
             "a last-inch task is closed by a NAMED human — a person dropped "
@@ -844,7 +889,17 @@ def resolve_restore_reach_task(conn, *, tenant_id: str, task_id: str,
             "word alone")
     with conn.transaction():
         with conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             assert_session_tenant(cur, tenant_id)
+            # Same notice -> task lock order as the opener, including when
+            # the opener has not created its first task yet (G-J3-e).
+            cur.execute(
+                "SELECT n.notice_id FROM spine.notices n "
+                "JOIN spine.restore_reach_tasks r "
+                "ON r.tenant_id = n.tenant_id AND r.notice_id = n.notice_id "
+                "WHERE r.tenant_id = %s AND r.task_id = %s "
+                "FOR NO KEY UPDATE OF n", (tenant_id, task_id))
+            cur.fetchone()
             # THE CAS. The three columns move TOGETHER — 0095's
             # `restore_reach_resolved_together` refuses any other shape,
             # so this statement is the only spelling the schema admits.
