@@ -322,6 +322,28 @@ class WalkedReach(unittest.TestCase):
         self.assertEqual([e[0] for e in events],
                          ["restore_reach.opened", "restore_reach.resolved"])
 
+    def test_g_a_newly_owed_person_on_the_same_notice_still_gets_a_task(self):
+        """Fixture-level person grain: a notice-wide closure predicate would
+        suppress this later failure. The failure row is seated deliberately;
+        this is not a claim to a second public transport callback journey.
+        """
+        notice = self._fixture_notice()
+        restore_reach.open_restore_reach_tasks(
+            self.conn, tenant_id=T1, notice_id=notice)
+        self._sign_in()
+        [task] = [r["task_id"] for r in self._queue(notice)]
+        self._resolve(task)
+        before = self._history(notice)
+        self._row(notice, NADIA, "sms", "failed")
+        opened = restore_reach.open_restore_reach_tasks(
+            self.conn, tenant_id=T1, notice_id=notice)
+        self.assertEqual({r["member_ref"] for r in opened if r["opened"]},
+                         {NADIA}, "closure crossed the person boundary")
+        self.assertEqual({r["member_ref"] for r in self._queue(notice)},
+                         {NADIA})
+        self.assertEqual(self._history(notice), before)
+        self.assertEqual(len(self._history(notice, NADIA)[0]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
