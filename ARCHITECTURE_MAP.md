@@ -983,6 +983,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_verification.py`
 - `test_walk_front.py`
 - `test_walk_join.py`
+- `test_walked_reach.py`
 - `test_walking_skeleton.py`
 - `test_worker_seams.py`
 - `test_workorder.py`
