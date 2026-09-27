@@ -935,6 +935,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_pii.py`
 - `test_pipeline.py`
 - `test_policy_floors.py`
+- `test_process_export.py`
 - `test_prompts.py`
 - `test_proof_chain.py`
 - `test_proof_export.py`
