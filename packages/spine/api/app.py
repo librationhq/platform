@@ -742,8 +742,11 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     if keyword in ("START", "UNSTOP", "YES"):
         _sms_consent(tenant_id, body.from_number, opted_out=False)
         return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
-    if keyword in ("HELP", "INFO"):
+    if keyword == "INFO":
         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
+    # Ruling 19: HELP replies AND files a card for human intake. Its raw
+    # body remains visible in the normal queue; provenance marks the
+    # keyword explicitly, including while the damper holds it in overflow.
     # A reserved emergency word does NOT short-circuit — it falls through
     # to intake so the report is recorded (a bare "911" is a person, not
     # only a redirect; "no report is ever silently lost"), and the reply
@@ -784,11 +787,17 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
                         # channel where sender identity is unverified would
                         # be a false provenance.
                         "chain": "relay",
-                        "endpoint_matched": bool(matched)})
-    hit = tripwire_hit(body.body)
-    elevated = _safety_line_elevated()
+                        "endpoint_matched": bool(matched),
+                        **({"sms_keyword": "HELP"}
+                           if keyword == "HELP" else {})})
     disposition = ("admitted" if out["disposition"] == "admitted"
                    else "queued")
+    if keyword == "HELP":
+        # Only return after durable intake, and never call queued intent
+        # an admitted card. Storage failures propagate as for any report.
+        return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition)
+    hit = tripwire_hit(body.body)
+    elevated = _safety_line_elevated()
     received = ("Your report was received."
                 if disposition == "admitted" else
                 "Your report was received and is queued — not yet "
