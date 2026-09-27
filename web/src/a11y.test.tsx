@@ -35,7 +35,7 @@
 // commands. `npm test` is a command a human must remember. Wiring it is
 // anchor-branch and belongs to the founder (Q-15); saying so here is the
 // alternative to letting a green run be quoted as a floor.
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute,
          createRouter } from '@tanstack/react-router'
 import axe from 'axe-core'
@@ -174,9 +174,11 @@ describe("AC-7's two NAMED failures", () => {
   it('moves FOCUS to the status region when the async result lands',
      async () => {
     // "An axe-clean page that DROPS FOCUS on route change … is red."
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
-      JSON.stringify({ disposition: 'admitted', card_id: 'c', report_id: 'r',
-                       emergency_redirect: false }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      new Response(JSON.stringify(input === '/api/intake/safety-posture'
+        ? { elevate_safety_line: false }
+        : { disposition: 'admitted', card_id: 'c', report_id: 'r',
+            emergency_redirect: false }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }))
     const { container } = await at('/')
     const form = container.querySelector('form')!
@@ -192,9 +194,11 @@ describe("AC-7's two NAMED failures", () => {
     // are asserted: the region carries live semantics, AND its content
     // actually changes — a permanently-empty `aria-live` announces
     // nothing and would satisfy a semantics-only check.
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
-      JSON.stringify({ disposition: 'admitted', card_id: 'c', report_id: 'r',
-                       emergency_redirect: false }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      new Response(JSON.stringify(input === '/api/intake/safety-posture'
+        ? { elevate_safety_line: false }
+        : { disposition: 'admitted', card_id: 'c', report_id: 'r',
+            emergency_redirect: false }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }))
     const { container } = await at('/')
     const status = container.querySelector('#report-status')!
@@ -304,8 +308,8 @@ describe('axe — the necessary layer, never the sufficient one', () => {
     it(`finds no violation on ${path}, and REPORTS what it could not judge`,
        async () => {
       // THE OPERATOR SURFACE ONLY EXISTS IF ITS READS ANSWER. Mocked for
-      // every path, because the member pages make no read on mount and a
-      // uniform harness has one fewer branch to be wrong in.
+      // every path. The member posture read receives an unknown shape,
+      // exercising its conservative guidance in this axe scan too.
       mockConsoleReads()
       const { container } = await at(path)
       if (path.startsWith('/console')) await expectsARealSurface(container)
@@ -376,7 +380,8 @@ describe('§5.1a leg (ii) — the affirmative emergency control', () => {
     // focusable link" is one assertion, and this file bills itself as
     // the AUTOMATABLE layer.
     await at('/')
-    const control = screen.getByRole('link', { name: /emergency/i })
+    const control = within(screen.getByRole('banner'))
+      .getByRole('link', { name: /emergency/i })
     expect(control.tagName).toBe('A')
     expect(control.getAttribute('href')).toBeTruthy()
   })
@@ -421,5 +426,134 @@ describe('what this harness CANNOT do', () => {
     const operatorTasks = ['triage', 'route/assign', 'compose/approve',
                            'delivery inspection', 'correction']
     expect(operatorTasks.every((t) => owed.includes(t))).toBe(true)
+  })
+})
+
+
+// G-A14-f failure modes, named before implementation: no on-load read;
+// uncertainty hides guidance; true suppresses guidance; false cannot return
+// to the permanent strip; the read blocks reporting/help or steals focus;
+// a response arriving after departure changes the next page. DOM witnesses
+// use the production router; they do not claim real-browser/AT completion.
+describe('§5.1a leg (iv) — intake guidance on load', () => {
+  const posturePath = '/api/intake/safety-posture'
+  const guidanceName = 'If someone may be in danger'
+  const body = (value: unknown, status = 200) =>
+    new Response(JSON.stringify(value), { status })
+  const guidance = () => screen.getByRole('region', { name: guidanceName })
+  function hasImmediateHelp() {
+    const section = guidance()
+    expect(section.hidden).toBe(false)
+    expect(section.textContent).toContain('911')
+    expect(section.textContent).toContain(CAMPUS_SAFETY)
+    expect(section.textContent).toContain('never waits on AI')
+    const control = within(section).getByRole('link', { name: /emergency/i })
+    expect(control.getAttribute('href')).toBe('/emergency-help')
+    expect(control.tabIndex).toBe(0)
+    expect(section.textContent).not.toMatch(/outage|provider|breaker/i)
+    return control
+  }
+  function deferred() {
+    let resolve!: (response: Response) => void
+    const promise = new Promise<Response>((done) => { resolve = done })
+    return { promise, resolve }
+  }
+
+  it('reads posture before typing and keeps true guidance above a usable form', async () => {
+    const read = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValue(body({ elevate_safety_line: true }))
+    const { container } = await at('/')
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+    expect(read.mock.calls[0][0]).toBe(posturePath)
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(field.value).toBe('')
+    expect(field.disabled).toBe(false)
+    hasImmediateHelp()
+    expect(guidance().compareDocumentPosition(container.querySelector('form')!)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.change(field, { target: { value: 'The fictional north ramp is blocked.' } })
+    expect((screen.getByRole('button', { name: 'Send report' }) as HTMLButtonElement)
+      .disabled).toBe(false)
+    expect(screen.getByRole('banner').textContent).toContain(CAMPUS_SAFETY)
+  })
+
+  it('reduces only an explicit false to the original permanent strip', async () => {
+    const read = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValue(body({ elevate_safety_line: false }))
+    await at('/')
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByRole('region', { name: guidanceName }))
+      .toBeNull())
+    const strip = screen.getByRole('banner')
+    expect(strip.textContent).toContain('911')
+    expect(strip.textContent).toContain(CAMPUS_SAFETY)
+    expect(within(strip).getByRole('link', { name: /emergency/i })
+      .getAttribute('href')).toBe('/emergency-help')
+    expect(screen.getAllByRole('note', { name: 'Emergency guidance' })).toHaveLength(1)
+  })
+
+  it.each([
+    ['network rejection', () => Promise.reject(new Error('offline'))],
+    ['non-OK with false', () => Promise.resolve(body({ elevate_safety_line: false }, 503))],
+    ['invalid JSON', () => Promise.resolve(new Response('{'))],
+    ['null', () => Promise.resolve(body(null))],
+    ['missing field', () => Promise.resolve(body({}))],
+    ['string false', () => Promise.resolve(body({ elevate_safety_line: 'false' }))],
+    ['number zero', () => Promise.resolve(body({ elevate_safety_line: 0 }))],
+    ['array', () => Promise.resolve(body([false]))],
+  ])('keeps immediate guidance after %s', async (_name, response) => {
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(response)
+    await at('/')
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+    // Flush both fetch and body-read continuations, including rejection.
+    await act(async () => { await Promise.resolve() })
+    hasImmediateHelp()
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(false)
+  })
+
+  it('allows a report to finish while posture remains pending', async () => {
+    const pending = deferred()
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      input === posturePath ? pending.promise
+        : body({ disposition: 'admitted', card_id: 'c', report_id: 'r',
+                 emergency_redirect: false }))
+    await at('/')
+    hasImmediateHelp()
+    fireEvent.change(screen.getByRole('textbox'),
+      { target: { value: 'The fictional north ramp is blocked.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Received'))
+    expect(read.mock.calls.map(([input]) => input)).toEqual([posturePath, '/api/reports'])
+    hasImmediateHelp()
+  })
+
+  it.each([true, false])('keeps keyboard focus in the form when posture resolves %s', async (value) => {
+    const pending = deferred()
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(pending.promise)
+    await at('/')
+    const field = screen.getByRole('textbox')
+    field.focus()
+    hasImmediateHelp()
+    await act(async () => { pending.resolve(body({ elevate_safety_line: value })) })
+    expect(document.activeElement).toBe(field)
+    if (value) hasImmediateHelp()
+    else expect(screen.queryByRole('region', { name: guidanceName })).toBeNull()
+  })
+
+  it('opens emergency help during the pending read and ignores its late reply', async () => {
+    const pending = deferred()
+    const read = vi.spyOn(globalThis, 'fetch').mockReturnValue(pending.promise)
+    await at('/')
+    const control = hasImmediateHelp()
+    const signal = read.mock.calls[0]?.[1]?.signal
+    expect(signal).toBeInstanceOf(AbortSignal)
+    fireEvent.click(control)
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull())
+    expect(screen.getByRole('main').textContent).toContain('Call 911 now')
+    expect(signal?.aborted).toBe(true)
+    const before = screen.getByRole('main').innerHTML
+    await act(async () => { pending.resolve(body({ elevate_safety_line: false })) })
+    expect(screen.getByRole('main').innerHTML).toBe(before)
+    expect(screen.getByRole('banner').textContent).toContain(CAMPUS_SAFETY)
   })
 })
