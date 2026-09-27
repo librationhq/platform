@@ -251,12 +251,21 @@ class WalkedReach(unittest.TestCase):
         self.assertEqual(self._history(notice)[0], [])
 
     def test_e_a_first_insert_and_human_resolve_cannot_pass_a_waiting_sweep(self):
+        self._insert_resolve_race(previously_open=False)
+
+    def test_f_a_human_resolve_serializes_with_an_existing_tasks_sweep(self):
+        self._insert_resolve_race(previously_open=True)
+
+    def _insert_resolve_race(self, *, previously_open):
         """Pause immediately before INSERT: with no stable parent lock,
         another writer can open and a human close before this writer inserts.
         The observation is PostgreSQL's blocker list or the other operation's
         completion, never a sleep. This is a timing control, not a UI journey.
         """
         notice = self._fixture_notice()
+        if previously_open:
+            restore_reach.open_restore_reach_tasks(
+                self.conn, tenant_id=T1, notice_id=notice)
         inserting, resume = threading.Event(), threading.Event()
 
         class PauseInsert(psycopg.Cursor):
@@ -272,8 +281,9 @@ class WalkedReach(unittest.TestCase):
         second = self._connection()
 
         def open_and_resolve():
-            rows = restore_reach.open_restore_reach_tasks(
-                second, tenant_id=T1, notice_id=notice)
+            if not previously_open:
+                restore_reach.open_restore_reach_tasks(
+                    second, tenant_id=T1, notice_id=notice)
             with second.cursor() as cur:
                 cur.execute("SELECT task_id FROM spine.restore_reach_tasks "
                             "WHERE tenant_id=%s AND notice_id=%s AND "
@@ -283,7 +293,6 @@ class WalkedReach(unittest.TestCase):
             restore_reach.resolve_restore_reach_task(
                 second, tenant_id=T1, task_id=task, resolver_ref=loop.SEAT,
                 reason="walked to the resident during the sweep")
-            return rows
 
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             a = pool.submit(restore_reach.open_restore_reach_tasks,
