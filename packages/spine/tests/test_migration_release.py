@@ -370,6 +370,12 @@ class MigrationReleaseTests(unittest.TestCase):
                     self.sql(self.db, 'DROP SCHEMA spine CASCADE')
 
     def test_client_death_before_and_after_commit_preserves_recoverable_prefix(self):
+        # Client disconnect must not restart unrelated PostgreSQL backends.
+        # The postmaster survives an internal restart, so its start time and
+        # Docker's restart count cannot witness this continuity requirement.
+        restart_marker = 'all server processes terminated; reinitializing'
+        logs = self.command(self.docker, 'logs', self.container)
+        restarts_before = (logs.stdout + logs.stderr).count(restart_marker)
         for bootstrap in (True, False):
             for fault in ('before', 'after'):
                 with self.subTest(bootstrap=bootstrap, checkpoint=fault):
@@ -405,6 +411,10 @@ class MigrationReleaseTests(unittest.TestCase):
                     self.assertEqual(self.effects(), '1' if bootstrap else '1\n2')
                     if prefix:
                         self.assertEqual(before.splitlines()[0], prefix)
+        logs = self.command(self.docker, 'logs', self.container)
+        self.assertEqual((logs.stdout + logs.stderr).count(restart_marker), restarts_before,
+                         'Client death restarted PostgreSQL backends:\n' +
+                         logs.stdout + logs.stderr)
 
     def test_hash_binds_executed_capture_when_source_changes_after_capture(self):
         digest = hashlib.sha256(self.first.read_bytes()).hexdigest()
