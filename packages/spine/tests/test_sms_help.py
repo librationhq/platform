@@ -22,14 +22,18 @@ from packages.spine.tests import db_util
 class SmsHelp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
         db_util.start_db()
         cls.environment = mock.patch.dict(os.environ, {
             "SPINE_DATABASE_URL": db_util.DSN,
             "SPINE_TENANT_ID": db_util.TENANT,
         })
         cls.environment.start()
+        cls.addClassCleanup(cls.environment.stop)
         cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
         with cls.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (db_util.TENANT,))
@@ -38,13 +42,6 @@ class SmsHelp(unittest.TestCase):
                 "channel, endpoint, source, as_of, mirrored_at) "
                 "VALUES (%s, 'help-fictional-member', 'sms', '+15550160', "
                 "'sis.contacts', now(), now())", (db_util.TENANT,))
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.client.close()
-        cls.conn.close()
-        cls.environment.stop()
-        db_util.stop_db()
 
     def _post(self, sender, body):
         return self.client.post("/webhooks/sms/inbound", json={
