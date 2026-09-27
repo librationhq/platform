@@ -708,11 +708,15 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
     verdict" — and Q-36 asks the founder whether a ratified word should
     exist. A spoofable From header could not honestly claim more.
 
-    **STOP/HELP/START run FIRST (TCPA; canon: "opt-out honored ≤10
+    **STOP/START run FIRST (TCPA; canon: "opt-out honored ≤10
     business days by automation" — this automation honors it in
     seconds).** STOP supersedes the live contact row THEN inserts the
     opted-out row — the one-live index refuses the other order. The
     consent replies are anti-oracles: one text, matched or not.
+
+    INFO remains reply-only. HELP takes the damped intake path and
+    retains its keyword in provenance for human intake; the HELP reply
+    follows durable admission or queueing (ruling 19).
 
     Nothing here SENDS: the reply is returned text; the outbound seam
     carries it at the wire gate.
