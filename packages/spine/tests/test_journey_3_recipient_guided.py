@@ -54,6 +54,13 @@ next beat opens a new task for her (door 4525's A7, docketed as a follow-up
 unit on `restore_reach.py` — `exchange/DOCKET-2026-09-25.md` line 128). ⑥
 reads the queue for the apology only.
 
+**CORRECTION 2026-09-28 (G-J3-e):** the gap described immediately above is
+closed by the writer's named-human terminal (PR-18/PR-19). The focused
+`test_walked_reach` witness drives resolve through the console, repeated
+worker beats, the on-call page seam and a new notice's still-owed task. This
+journey's original assertions are unchanged; its ⑥ still reads only the
+apology's queue. Formal witness admission remains a separate record.
+
 **LEGS NOT WALKED — the tree cannot walk them, so they are absent, not
 stubbed** (rows of `exchange/CAPABILITY_LEDGER.md`):
   * **U11i's reach holds** `never_sent`, `no_last_inch` and
