@@ -267,6 +267,7 @@ class AssembleSigner(unittest.TestCase):
 class ProcessEntryAnchors(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
         db_util.start_db()
         cls.tsa_dir = _local_tsa(cls)
         cls.other_tsa = _local_tsa(cls)  # another authority, for the swaps
@@ -544,6 +545,7 @@ class StandingWorkerReconnects(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)  # even if database setup fails
         db_util.start_db()
 
     def _mark(self):
