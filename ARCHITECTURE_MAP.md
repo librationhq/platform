@@ -45,7 +45,7 @@
 - `def email_stop_confirm` — RULING 116's LINK, OPENED — AND OPENING IT STOPS NOTHING. The token
 - `def email_stop_record` — RULING 116's ACT: email to the link's address stops, and nothing
 - `def healthz` — **IS THIS PROCESS UP.** Public, unauthenticated, no session, no
-- `def intake_safety_posture` — §5.1a(iii): for the intake surface to read ON LOAD; none reads it today
+- `def intake_safety_posture` — §5.1a(iv): the intake surface reads this ON LOAD. True when the
 - `def mount_console` — Serve `web/dist` from this process: the hashed assets, then the SPA
 - `def notice_page` — THE NOTICE PAGE — the honest end of an SMS, and the ONLY place a
 - `def report_read` — THE REPORTER'S READ — and it tells ONE thing (J-1.outsider, ruling
