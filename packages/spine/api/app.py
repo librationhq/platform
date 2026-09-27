@@ -155,17 +155,18 @@ def _conn():
 
 
 def _safety_line_elevated() -> bool:
-    """§5.1a(iii): whether the standing 911 line is to be ELEVATED — true
+    """§5.1a(iv): whether the standing 911 line is to be ELEVATED — true
     under an OPEN provider breaker, because a degraded understanding
     pipeline cannot be trusted to triage, so every reporter should see the
     crisis line prominently even if the tripwire missed their phrasing.
     The SMS webhook acts on it: when it is true, the reply text
     `sms_inbound` returns leads with the emergency redirect (returned, not
     sent: nothing in this repo can reach a phone yet, `notify/sms.py`).
-    The web intake surface does not: nothing under `web/` reads
-    `ReportOut.safety_line_elevated` or the posture route, and the
-    prominent interstitial is not built (the capability ledger's G-A14-f
-    owes it, through the posture route). Read from the DURABLE breaker
+    Current-state correction, 2026-09-28 (G-A14-f): ReportPage now reads
+    the posture route on mount and keeps guidance prominent unless that
+    read explicitly returns false. The earlier "not built" description
+    applied before this change. It does not consume the report response's
+    `safety_line_elevated` field. Read from the DURABLE breaker
     (piece 1) — a GLOBAL table this owner connection may read directly, no
     tenant scope.
 
@@ -1411,14 +1412,15 @@ def email_stop_record(token: str) -> HTMLResponse:
 
 @app.get("/api/intake/safety-posture", response_model=SafetyPostureOut)
 def intake_safety_posture() -> SafetyPostureOut:
-    """§5.1a(iii): for the intake surface to read ON LOAD; none reads it today
-    (nothing under `web/` names this path or `elevate_safety_line`). The
-    design: the surface reads it to decide whether to ELEVATE the standing
-    911 line to a prominent interstitial. True when the provider breaker is
-    open — or when it cannot be read at all (fail toward open). The intent,
-    which a surface reading this route would make true: a person landing on
-    the form during an outage sees the line elevated immediately, before
-    they type a word."""
+    """§5.1a(iv): the intake surface reads this ON LOAD. True when the
+    provider breaker is open or unreadable (fail toward open).
+
+    Current-state correction, 2026-09-28 (G-A14-f): the earlier docstring
+    said no surface read this route. ReportPage now reads it on mount,
+    keeping emergency guidance prominent before typing and throughout an
+    unknown posture; only an explicit false reduces to the standing line.
+    This is a display posture, not a diagnosis of an individual report.
+    """
     return SafetyPostureOut(elevate_safety_line=_safety_line_elevated())
 
 
