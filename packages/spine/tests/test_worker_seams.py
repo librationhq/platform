@@ -777,5 +777,66 @@ class StandingWorkerReconnects(unittest.TestCase):
         self.assertFalse(conn.closed)
 
 
+class DatabaseFixtureCleanup(unittest.TestCase):
+    def test_each_database_fixture_releases_on_completion_and_setup_failure(self):
+        """F1-F4: a fixture must release its database even when setup raises,
+        and an acquired connection must close before its database goes away.
+        Run the actual setup through unittest's class-cleanup lifecycle.
+        """
+        for fixture in (ProcessEntryAnchors, StandingWorkerReconnects):
+            phases = ("complete", "start")
+            if fixture is ProcessEntryAnchors:
+                phases += ("campus",)
+            for phase in phases:
+                with self.subTest(fixture=fixture.__name__, phase=phase):
+                    events = []
+
+                    def start():
+                        events.append("start")
+                        if phase == "start":
+                            raise RuntimeError("fictional database setup failed")
+
+                    def campus(*args):
+                        events.append("campus")
+                        if phase == "campus":
+                            raise RuntimeError("fictional campus setup failed")
+
+                    def connect(*args, **kwargs):
+                        events.append("connect")
+                        return mock.Mock(close=lambda: events.append("close"))
+
+                    # A fresh class gets its own cleanup stack, without
+                    # running or changing the fixture's product tests.
+                    probe = type("FixtureProbe", (unittest.TestCase,), {
+                        "setUpClass": classmethod(fixture.setUpClass.__func__),
+                        "runTest": lambda self: events.append("test"),
+                    })
+                    result = unittest.TestResult()
+                    with mock.patch.object(db_util, "start_db", start), \
+                            mock.patch.object(db_util, "stop_db",
+                                              lambda: events.append("stop")), \
+                            mock.patch(__name__ + "._local_tsa",
+                                       return_value="fictional-local-tsa"), \
+                            mock.patch.object(psycopg, "connect", connect), \
+                            mock.patch(__name__ + "._campus", campus):
+                        unittest.TestSuite([probe()]).run(result)
+
+                    self.assertEqual(result.testsRun, int(phase == "complete"))
+                    self.assertEqual(len(result.errors), int(phase != "complete"))
+                    self.assertEqual(result.failures, [])
+                    if result.errors:
+                        self.assertIn("fictional", result.errors[0][1])
+                    expected = ["start"]
+                    connected = (fixture is ProcessEntryAnchors
+                                 and phase != "start")
+                    if connected:
+                        expected += ["connect", "campus"]
+                    if phase == "complete":
+                        expected.append("test")
+                    if connected:
+                        expected.append("close")
+                    self.assertEqual(events, expected + ["stop"])
+
+
 if __name__ == "__main__":
     unittest.main()
