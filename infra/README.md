@@ -157,3 +157,53 @@ per-crossing go (§IV-C).
   — the test lock is held by another door this arc; the Dockerfile and both
   app seams were MEASURED as already built and already witnessed by the
   existing suite (`packages/spine/tests/test_health_seam.py`).
+
+## 2026-09-28 — Existing migration-host prerequisites (G-J4-a / U2d)
+
+The current runner executes on an **independently provisioned, authorized
+release host**. The app image ships neither `infra/` nor `db/migrations/`
+(`Dockerfile`); it does not supply this release step. This note documents the
+existing host requirements identified by door 4447 A2. The separate
+image-packaging choice remains open. Gate A and Gate B above still govern;
+this note grants no deploy or real-data cutover permission.
+
+Before an authorized release act, the host needs:
+
+- **Matching release artifacts:** readable `infra/migrate.sh`, its sibling
+  `infra/migrate.py`, and the complete `db/migrations/*.sql` corpus from the
+  same reviewed release. Preserve that directory layout, or point
+  `MIGRATIONS_DIR` at that release's corpus. The helper captures the files
+  before connecting and refuses an empty corpus, invalid names, duplicate or
+  missing versions, and unsupported SQL envelopes.
+- **Tools and local access:** `bash`, `python3` and PostgreSQL `psql` on PATH.
+  Python must support the checked-in helper's future annotations, dataclasses,
+  type annotations and f-strings; the helper uses only the standard library.
+  Use a compatible Unix-like host with writable temporary-file storage for
+  its captured SQL stream. Merely finding a `python3` executable does not
+  establish compatibility.
+- **Authorized database access:** network reachability and required connection
+  settings for the intended database, plus the existing schema-owner DSN in
+  `SPINE_MIGRATE_DATABASE_URL`. This is deliberately separate from the app's
+  lesser-role `SPINE_DATABASE_URL`; do not substitute the app DSN. Arrange
+  authentication without a prompt through the authorized secret mechanism;
+  do not put secret values in this document or release logs. The runner uses
+  `psql -w` (never prompt for a password) and `-X` (ignore psqlrc), so required
+  connection/authentication settings cannot depend on a prompt or psqlrc.
+- **The explicit release gate:** only for the authorized act, the runner
+  requires `RUN_GATED_MIGRATE=I-AM-THE-GATED-RELEASE-STEP`. It is a separate
+  release step, never an app or worker boot step; the word does not replace
+  the Gate A/B approvals.
+
+**Read the result, not a historical count.** Success requires exit status 0
+and the final `migrate: verified N captured migrations; previously applied M`
+line: N is the captured corpus size, M the previously applied prefix. The
+initial `migrate: captured N migration files before connecting` line alone is
+not success. The runner reconciles versions and hashes in
+`spine.schema_migrations`, applies only the pending suffix, and uses
+`ON_ERROR_STOP=1`. The shell refuses a missing gate word or owner DSN with
+exit 2; missing tools and caught helper errors exit 1; once psql takes over,
+its status propagates. Treat any nonzero status as failure. Earlier migrations
+can already be committed when a later one fails. Derive counts from the
+release corpus and verified ledger, never from the historical runbook numbers
+quoted above. This documentation review does not verify a real release host,
+owner-role permissions, or RDS operation.
