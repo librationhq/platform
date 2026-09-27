@@ -134,3 +134,7 @@ Rows after the morning note's 52 (file lines 55 onward): 114; with a harness fig
 - row 162, 4628 (hand-back): door 4628 over maker 4626's verifiers unit (3dc3a528 on 47c82414) — SAFE, BLOCKING "**None.**" (returned as te… — 343,372 (harness); 124 tool uses; 29 min 19 s
 - row 166, 4629 (hand-back): records door 4629 over records part 13's first pushed cut (#300, 3319b582) — REFUSED on three grounds, in its … — 279,941 (harness); 117 tool uses; 21 min 37 s
 - row 167, 4630 (hand-back): maker: the verifiers' per-card seq sort (door 4628's A8, A9's docstring note, A12's comments) — one commit 4b2… — 269,878 (harness); 97 tool uses; 25 min 22 s
+
+## 2026-09-28 03:37:27 IST — correction to the opening state pointer
+
+The opening paragraph’s "on main to line 274 through records part 13’s cut, #300" is stale. Docket line 285, labelled "#301 merged — records part 13 (the re-cut)", records the successful part 13 landing: main carries the docket through line 281 and the register through row 166. Pull request #300 was closed without merging; #301 merged. The original paragraph remains as history. The current continuation begins at docket line 286, labelled "Resume: door 4631 dispatched over the per-card sort unit". This correction changes no capability status and gives no deployment authorization.
