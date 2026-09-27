@@ -71,3 +71,14 @@ button {
 .banner--ok { border-color: var(--lb-ok); }
 .deflection h1 { color: var(--lb-danger); }
 .dim { color: var(--lb-text-dim); font-size: 0.9rem; }
+
+/* Member intake only: the root strip and locked console keep their layout. */
+.intake-emergency-guidance {
+  background: var(--lb-danger-bg);
+  border: 2px solid var(--lb-danger);
+  border-radius: var(--lb-radius);
+  padding: 1.25rem;
+  margin: 1.5rem 0;
+}
+.intake-emergency-guidance h2 { margin: 0 0 0.75rem; }
+.intake-emergency-guidance .safety-line { border: 0; padding: 0; margin: 0; }

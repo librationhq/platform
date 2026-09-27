@@ -15,6 +15,13 @@ The elevated interstitial's RENDER is not built: nothing under `web/` reads
 either signal (the capability ledger's G-A14-f owes it, through the posture
 route), and `test_member_surface_floor` guards the standing line meanwhile.
 This proves the SIGNAL such a render would read.
+
+Current-state correction, 2026-09-28 (G-A14-f): the preceding "not built"
+statement describes the earlier tree. ReportPage now reads the posture route
+on mount and retains prominent guidance unless a successful read explicitly
+returns false. This module still witnesses only the Python/API signal;
+web/src/a11y.test.tsx witnesses the browser component's read and rendering in
+jsdom, not real-browser layout or screen-reader completion.
 """
 import os
 import pathlib
