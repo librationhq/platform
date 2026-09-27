@@ -205,3 +205,20 @@
 Root cumulative metadata at 2026-09-27T23:08:38.638Z: `{"cache_write_input_tokens": 0, "cached_input_tokens": 27028608, "input_tokens": 27898029, "output_tokens": 117184, "reasoning_output_tokens": 40964, "total_tokens": 28015213}`. Cached prompt accounting, not unique content; reasoning is a reported subfield, not additive. Child token/dollar figures remain unavailable.
 | root · cleanup cut | 2026-09-28 04:43:18 IST; 3d8eec6debb9a6fa1fbc31ad0e9bdbef548defe1; source blob 1/1 identical, full reports, all five checks clean; local full oracle in flight | GPT-6 Astra xhigh (requested) | cumulative metadata only | unavailable | cut unmeasured; oracle in flight | unpushed, no PR, no landing |
 | 4644 · dispatch | 2026-09-28 04:43:18 IST; G-LS-2 fresh accessible-entrance story; worker 4644; old records14 branch preserved | GPT-6 Astra high (requested) | unavailable at dispatch | in flight | in flight | plan first; local preparation only |
+
+Continuing the same seven-column register after the metadata note above (the two preceding cut/dispatch rows retain that schema):
+
+| worker | task | model | tokens | tool uses | wall | verdict / outcome |
+|---|---|---|---|---|---|---|
+| 4644 · source-read hand-back | 2026-09-28 04:49:01 IST; G-LS-2 blocked by actual absent G-LS-1 production ask/answer; source clean; complete report preserved | GPT-6 Astra high (requested) | unavailable | unavailable | unmeasured | no runtime/E*/floor claim |
+| 4644 · continued planning | 2026-09-28 04:49:01 IST; same maker, new read-only G-LS-1 engineering-plan brief; 13 children total, not a new dispatch | GPT-6 Astra high (requested) | unavailable | in flight | in flight | product edits not yet authorized |
+| 4643 · hand-back | 2026-09-28 04:54:28 IST; 25dc69f71d4402d7a98899a92683f7039a46b3bd; full maker report preserved; final 7 focused and 73 affected tests pass | GPT-6 Astra high (requested) | unavailable | unavailable | focused 18.728 s; affected 131.543 s; total unmeasured | independent review and admission/landing owed |
+| 4645 · dispatch | 2026-09-28 04:54:28 IST; independent G-J3-e review, worker 4645, exact final source; 14 children total | GPT-6 Astra high (requested) | unavailable at dispatch | in flight | in flight | in flight |
+| root · oracle result | 2026-09-28 05:05:04 IST; cleanup cut full oracle RED; full returned log retained | GPT-6 Astra xhigh (requested) | unavailable | unavailable | 556.6s shard wall; total unmeasured | investigation required; no retry/pass claimed |
+| 4644 · plan hand-back | 2026-09-28 05:05:04 IST; complete source-grounded G-LS-1 design, no edits | GPT-6 Astra high (requested) | unavailable | unavailable | unmeasured | independent review pending |
+| 4645 · hand-back | 2026-09-28 05:05:04 IST; scoped SAFE, baseline red7failures and final80tests | GPT-6 Astra high (requested) | unavailable | unavailable | red16.759s; final112.127s | source approval only; AMBER/admission/platform qualifications retained |
+| 4646 · dispatch | 2026-09-28 05:05:04 IST; existing migration fixture investigation, worker4646 | GPT-6 Astra high (requested) | unavailable | unavailable | in flight | source unchanged; no cure authorized |
+| 4647 · dispatch | 2026-09-28 05:05:04 IST; independent ride-back design and authority review; 16 children total | GPT-6 Astra high (requested) | unavailable | unavailable | in flight | read-only plan review |
+| 4648 · dispatch | 2026-09-28 05:08:13 IST; G-A2-b source/design plan; 17 children total | GPT-6 Astra high (requested) | unavailable | in flight | in flight | read-only, no runtime/source changes |
+
+Root cumulative metadata at 2026-09-27T23:38:30.340Z, recorded 2026-09-28 05:09:25 IST: `{"cache_write_input_tokens": 0, "cached_input_tokens": 38146688, "input_tokens": 39327867, "output_tokens": 154984, "reasoning_output_tokens": 54041, "total_tokens": 39482851}`. Cached prompt accounting, not unique content; reasoning is a reported subfield, not additive. Child token/dollar figures remain unavailable; 17 children dispatched in this continuation.
