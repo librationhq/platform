@@ -348,3 +348,187 @@ raw word until he seats a sentence.
 *(iii) The 72-hour figure in "How to undo it" stands as the hand's own commitment to act on his word within that window; it is not SR-7's clock.*
 
 *Second dated note under PR-10, 2026-09-24 (records door 4484, A2; the hand's reconciliation, append-only):* ruling 33 carries its own limit — a reversal that would cross the Set Two line is not a presumed ruling but his (STANDING_AUTHORITY.md :111-113) — and Set Two's ruling 20 says the hand never rules a fork or acts where a finding collides with a ruling. Door 4463 read the sealed word `impact.expanded` as stretching canon's "beyond the rules"; that is a collision with canon's meaning, so THE WORD is his fork whatever the edge's engineering merit, and neither ruling 33 nor SR-7 reached it. The hand therefore takes the conservative reading now: unit U11f-b lands the smaller alternative door 4463 named (the reopen edge rides the mint's own `impact.assessed`; no new sealed word; the edge and its laws unchanged), and the founder is asked, in the session and in the 2026-09-25 digest, to rule which word the reopen carries. If he chooses `impact.expanded`, the hand lands it back under his ruling. Nothing in this entry is deleted; the first note's account of what happened stands.
+
+*Entries PR-11 to PR-16 are recorded under rulings 100, 101 and 102 of 2026-09-25 (the promise line; the 24-hour clock; "Rule the four, I take the five"): the hand settles engineering inside the promises on its first recommendation the same day and records it here, reversible by his word. Their clock is ruling 101's — 24 hours from the 2026-09-25 09:00 IST digest, to 2026-09-26 09:00 IST — not PR-1's 72. None touches the sealed set, the covenant, the Card, §22, the floors' words, or anything reaching a real person. Written (the docket's time), 2026-09-25, from the docket of 2026-09-24 (line numbers cited) and the digest's §5 of the same morning.*
+
+## PR-11 · The store's CHECK names `resolved_pending_proof` among the terminal bases — 2026-09-25
+
+**The question.** Docket 2026-09-24 line 47 (U11f maker 4456): the span `resolved_pending_proof`, whose CHECK in migration 0003 forces `protect_complete`, still seats an unserved audience slot with protect left alone (invariant I1 broken), and at pending-proof `record_approval` approves a notice the model forbids — the model has no audience growth off ACTIVE. Should the store's CHECK name `resolved_pending_proof` among the terminal bases, so the database refuses what the model already refuses?
+
+**What the hand assumed.** Yes. The next migration (numbered by the landing hand, SR-3) extends 0003's CHECK to name `resolved_pending_proof` among the terminal bases; the store then refuses the seat and the approval the model forbids. One doored unit (a maker, a door); the migration is append-only and touches no sealed file.
+
+**Its reasoning.** Ruling 100 names migrations' CHECKs as the hand's. The model's word is not in doubt; only whether the store repeats it. A store narrower than the model refuses more and never less — the conservative side.
+
+**The reversal cost.** A later migration relaxing the CHECK (one doored unit). Nothing written under the presumption survives in a real deployment (fictional campus only).
+
+**How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (the clock runs to 2026-09-26 09:00 IST); a later word undoes it at the same cost.
+
+## PR-12 · The reopen word stays as landed — no new sealed word — 2026-09-25
+
+**The question.** PR-10's open word: does a reopen deserve a sealed word of its own (`impact.expanded` as a new literal, a migration and a model literal), or does it ride the mint's own `impact.assessed` as landed (U11f-b: `audience_added` riding `impact.assessed`, no new sealed word)?
+
+**What the hand assumed.** As landed stays. No new sealed word. The cost is named: a reopen has no human record of its own beyond the mint's event and the confession's own seal.
+
+**Its reasoning.** Keeping the landed shape is the conservative reading records door 4484 named under PR-10 (the word is his fork; the hand seals no new one). Ruling 102 gave this item to the hand to settle on its first recommendation, and the first recommendation is the shape already on `main` — so nothing new is sealed and nothing collides. If he wants a word of its own, that is one doored unit, by his word.
+
+**The reversal cost.** Nil on the tree; the alternative costs one unit (a migration, a model literal, a lexicon row).
+
+**How to undo it.** His word names the sealed word; the hand lands it as one doored unit. No clock is needed for a presumption that changes nothing.
+
+## PR-13 · The seating batch of ruling 90 lands as one unit — 2026-09-25
+
+**The question.** Ruling 90 held seatings to Monday's batch (docket 2026-09-24 line 81; doors 4480 and 4494): door 4480's two sentences (control characters in a reason; the seat-name shape) as client pre-checks after the Dispatch precedent; native `maxLength` on the reason inputs (512 for a freeze, 2000 for the others); the list's raw `msg` not rendered (its "Value error, " prefix and migration cites are not operator words); the lexicon rows for `workorder.closed` and `card.reopened` (mapped to null today, `web/src/console/lexicon.ts:163`); the validator sentence. Are these his to seat, or the hand's?
+
+**What the hand assumed.** The hand's, as one seating unit: every sentence drawn from the seated precedents' own register, telling the operator what was refused in operator words and never a caller's word; no promise to a member, reporter or recipient changes.
+
+**Its reasoning.** Ruling 100's text names "wording seatings that change no promise" as the hand's; ruling 102 gave the item to the hand. A sentence an operator reads is not a promise to a person in harm's way.
+
+**The reversal cost.** A re-seating by his word — one small unit; the sentences are data (`lexicon.ts` rows and client pre-checks).
+
+**How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST), or re-seat any sentence by a later word at the same cost.
+
+## PR-14 · A refusal names the count of unresolvable refs, never which — 2026-09-25
+
+**The question.** Docket 2026-09-24 line 73 (U2h maker 4477; door 4479): `notify/confession.py:171` quoted unresolvable harmed refs in a 409 — refs the operator typed, often email-shaped. U2i landed the cure: the refusal names how many refs did not resolve, never which. Should it instead name the first unresolvable ref, to help the operator?
+
+**What the hand assumed.** No. The count stays, as landed.
+
+**Its reasoning.** The privacy law of refusals — no refusal echoes a caller's word (U2h, door 4472) — is the same law here; a typed ref is the nearest thing to person-data a refusal could carry. The operator is served by the count and by the form's own field, not by the echo.
+
+**The reversal cost.** One unit changing the refusal's body; the privacy question would then be his, not the hand's.
+
+**How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST).
+
+## PR-15 · The Phase-1 pinned box is AC-12's 2 vCPU / 8 GiB, one container — 2026-09-25
+
+**The question.** Door 4492 A8 (the founder's enactment): the floors say the pins are "recorded in every run's record", but their values are not named; AC-12's "pinned 2 vCPU / 8 GiB Multi-AZ" cannot hold on one container, so a Phase-1 floor run could be graded on a generous box.
+
+**What the hand assumed.** The Phase-1 box is named: AC-12's 2 vCPU / 8 GiB, one container on the build machine; the pins (CPU, memory, the container image, the database's image) are recorded in every floor run's record under `evidence/floors/` (floors law 4 for Phase 1, ruling 96). The staging re-run before any real use stays as ruling 96 selected.
+
+**Its reasoning.** The floors' words already say "the pinned small box"; naming the number is engineering (ruling 100: box sizes). No floor measurement exists yet (the capability ledger carries every floor as UNMEASURED), so nothing is graded under the name until the first run.
+
+**The reversal cost.** Nil until the first floor run; after it, one re-run on the box he names.
+
+**How to undo it.** Name another box within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST), or at any later time before the first floor run.
+
+## PR-16 · Door 4522's two-process window is unreachable in Phase 1; its witness is owed before Phase 2 — 2026-09-25
+
+**The question.** Door 4522 A1 on R-1 (the engine unit): with the terminal's lock at `FOR NO KEY UPDATE`, a concurrent sweep holding only a foreign-key KEY SHARE no longer blocks the terminal — a window the door measured, reachable only with two worker processes on one campus; the tip's end state is a lawful linearization, and the same end state is reachable at the base through the sweep's own select-to-open gap.
+
+**What the hand assumed.** Phase 1 runs one container and one worker per campus (GROUNDWORK §7e's capacity model; the pilot shape), so the window is unreachable in Phase 1. The witness that closes it (two worker processes on one campus, the sweep and the terminal interleaved) is a follow-up unit owed before Phase 2, docketed. The 09:00 digest asks him to confirm the reading of the plan; the presumption does not wait for it.
+
+**Its reasoning.** Lock strengths are the hand's (ruling 100). The door's own words make the end state lawful either way; the question is only when the witness lands.
+
+**The reversal cost.** The witness unit lands earlier — one maker, one door.
+
+**How to undo it.** Say "before Phase 2 is too late" within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST), and the witness unit is cut next.
+
+## PR-17 · A guard's can-it-fail control lives or dies with the guard it certifies — 2026-09-25
+
+**The question.** G8's dispositions (investigator 4521, `exchange/investigations/dispositions-G8-INV-4521.md` §6): nine guard tests and W-1b's scanner control plant their probes in memory to prove a text guard can fail; no sabotage of the product reddens them, so ruling 110's letter reads DELETE with "nothing caught" named. Are they noise, or the guard's own teeth?
+
+**What the hand assumed.** The guard's own teeth: a can-it-fail control is KEEP as the named witness that its guard bites (doctrine §8.6), carved under §5. Five other G8 tests (test-side pins and one assertion the product satisfies on every path) are DELETE by the letter, in the one batch after the fan-out.
+
+**Its reasoning.** Ruling 100 gives "which tests live or die" to the hand. A guard with no proof it can fail is exactly the silent test the doctrine exists to remove; the measuring system's own instruments carry in-module self-checks on the same principle. Deleting the controls would buy 0.6 s and lose the only proof four guards have teeth (the investigator's own §6).
+
+**The reversal cost.** Nil on the tree now; if reversed, the ten controls go into the next deletion batch as a checker change.
+
+**How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST); a later word has the same cost.
+
+## PR-18 · The bar for canon's "accepts" the last-inch task is "resolved by a named human" — 2026-09-25
+
+**The question.** ARCHITECTURE.md:1127 holds a reopened card's return until each unreached harmed person's last-inch task is *accepted*; the tree records no acceptance, only migration 0095's resolve, whose CHECK makes `resolved_at` imply a non-blank `resolved_by` (U11i's cure, maker 4523 §9.3 (i); door 4525's B1).
+
+**What the hand assumed.** The bar is "resolved by a named human" — stronger than the word "accepts". A person's reach closes only when a named human has resolved a last-inch task for them on that notice.
+
+**Its reasoning.** Engineering inside the promise (ruling 100: refusal classes and data shapes); a stronger bar refuses more and never less; the weaker reading (an acceptance the tree cannot record) would be a promise the record could not show.
+
+**The reversal cost.** One unit adding an acceptance record and reading it; nothing written under the presumption survives in a real deployment.
+
+**How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST).
+
+## PR-19 · ANY resolved last-inch task for a person on a notice closes their reach, not EVERY — 2026-09-25
+
+**The question.** The last-inch sweep (`restore_reach.py::open_restore_reach_tasks`) re-opens a task for an unreached person on every beat, guarding only OPEN tasks; a rule that waited for EVERY task to be resolved held the card forever after a named human's resolve (maker 4523 §9.3 (ii), measured while driving the journey).
+
+**What the hand assumed.** A person's reach is closed by ANY resolved last-inch task for them on that notice — a named human took responsibility for reaching that person, and canon's own words carry it: "the human accepting IS the terminal".
+
+**Its reasoning.** The alternative is a deadlock the maker measured (the card stays reopened whatever the human does), which is no promise to anyone; the promise's substance — a named human answers for the unreached person — is kept and witnessed (the journey's B2 leg; sabotage S13 red).
+
+**The reversal cost.** One unit changing the sweep so it never re-opens a task after a human's resolve, and the rule to EVERY; low.
+
+**How to undo it.** Say so within 24 hours of the 2026-09-25 09:00 IST digest (to 2026-09-26 09:00 IST).
+
+*Dated note under PR-17, 08:24 IST (records door 4537, B3(d),(e)): the counts in the question were the hand's — G8's table flags eight §7c-2 controls, not nine plus one; with G7's fourteen (its §4 list) the rule keeps twenty-two can-it-fail controls and, separately, one fixture guard (T-1's template test); the rule is unchanged.*
+
+## PR-20 · HELP uses durable damped intake before its reply — 2026-09-28
+
+**The question.** How does ruling 19's reply-and-file requirement fit the existing admission and overflow path without falsely claiming an immediate card when capacity is exhausted?
+
+**What the hand assumed.** HELP takes the normal damped path with its original words, unverified relay provenance and a server-side HELP keyword marker. Its carrier reply text stays unchanged; the existing response disposition tells whether admission completed or the payload was queued. INFO remains reply-only. A storage failure propagates instead of claiming success. The normal queue's raw HELP text identifies the request to the human; no new badge, priority or response deadline is promised. Queued intent survives the existing drain. The separate restricted-writer overflow defect remains open.
+
+**Its reasoning.** Ruling 100 assigns data shapes and engineering within the existing promise to the hand. Reusing the same intake path preserves damping and honest receipt semantics while implementing ruling 19. This does not redefine successful delivery as human reading. Full source and independent accounts are in `exchange/session-prepared-2026-09-25/makers/sms-help-MAKER-4637.md` and `exchange/session-prepared-2026-09-25/doors/sms-help-DOOR-4638.md`; their limits stand in full. Local preparation is not a landing or a capability-state promotion.
+
+**The reversal cost.** A small intake/API unit and its regression witnesses. Changing this engineering choice must still satisfy both the reply and durable HELP-card promise; returning to silent omission is not an authorized alternative.
+
+**How to undo it.** The founder may name another implementation within the promise; prepare and independently review that replacement through the ordinary landing process. No elapsed-time presumption can change the promise itself.
+
+## PR-21 · G-J4-b witnesses the process seam with one received report — 2026-09-28
+
+**The question.** Must filling the missing real-API-process witness duplicate every existing recovery journey, or may it demonstrate the exact process boundary the row names?
+
+**What the hand assumed.** One fictional report goes through real loopback uvicorn, normal operator HTTP readers, the actual worker module process and the published verifier in a separate process. The exported response bytes remain unchanged; the CA and an independently read producer head are supplied explicitly. Mind and wires remain unconfigured. The missing-authority 404 is an expected configuration control, not a product regression failure, SIGNAL or S2 proof. Formal E* admission remains a dated doctrine act after independent review.
+
+**Its reasoning.** G-J4-b names the real API/worker/CLI seam. A narrow repeatable artifact can establish it without pretending to establish full recovery, resolution, restricted-writer safety or external integration. Failure modes preceded code. The fixture narrows only its own database bind to loopback and preserves the shared helper's normal cold-image behavior; no product bytes or existing tests change. The ordered maker account is `exchange/session-prepared-2026-09-25/makers/process-export-MAKER-4639.md`; independent review and landing remain owed at this entry.
+
+**The reversal cost.** Extend or replace the process witness through another test-evidence unit; no product state, policy, grant or external system must be undone.
+
+**How to undo it.** The founder may require a broader story before admitting this witness. Preserve the current evidence as bounded evidence and leave the row at the state its actual witnesses justify.
+
+## PR-22 · Unknown browser safety posture keeps the prominent guidance — 2026-09-28
+
+**The question.** What does the intake form show before its on-load posture read completes, or when that read is unavailable or malformed?
+
+**What the hand assumed.** A member-only prominent guidance section is present immediately and remains on pending, unreadable, non-OK or malformed responses. Only a successful well-formed explicit false reduces to the permanent standing safety strip. Existing conditional emergency words and fictional contacts avoid asserting a proven outage from an unknown state. The report form and emergency path stay usable; no acknowledgement gate, focus theft or model wait is introduced. The operator console layout and default root strip stay unchanged.
+
+**Its reasoning.** This implements §5.1a(iv) and extends the existing route's conservative read-failure behavior to its missing browser caller. It changes no lexicon, triage floor, provider route, emergency contact promise or sender permission. The AC floor remains unmeasured; DOM evidence does not become a screen-reader, real-browser or Python API claim by wording. The maker's commissioned scope is `exchange/session-prepared-2026-09-25/briefs/intake-outage-MAKER-4640.md`; implementation and review are still in preparation at this entry.
+
+**The reversal cost.** A member-surface presentation/state update with frontend regression and independent visual review; no schema migration or external act.
+
+**How to undo it.** Replace the presentation within the existing emergency-floor promise through ordinary review. A proposal to hide standing guidance or weaken the promised outage response is a promise change and waits for the founder.
+
+## PR-23 · A documented host prerequisite does not invent a ledger witness — 2026-09-28
+
+**The question.** G-J4-a expressly permits documenting the migration host prerequisite, while the generic ledger grammar requires a mechanism and named test for AMBER or GREEN. What state can the documentation-only alternative honestly earn now?
+
+**What the hand assumed.** Prepare the accurate host-prerequisite append and its source-to-document review, retaining the row's RED state and disclosing the representation gap until a separate lawful resolution exists. Do not fabricate an executable mechanism or ornamental wording test, silently exempt the row, or change a checker in a documentation unit.
+
+**Its reasoning.** The permitted documentation alternative and the ledger grammar both remain as written. The hand may implement the alternative but cannot call an absent test an existing one. This is an engineering representation debt, not a new promise or authority to edit sealed files. The complete account is `exchange/session-prepared-2026-09-25/doors/migration-host-docs-DOOR-4636.md`, including its review-process deviations and every qualification; this entry does not certify its read-boundary compliance.
+
+**The reversal cost.** A separately scoped representation/instrument unit, if warranted, with the ordinary and bypass reviews and register/revert requirements, or a substantive runtime witness that actually meets the row's criterion. No automatic state change follows this entry.
+
+**How to undo it.** Record the chosen lawful resolution through its own ceremony and update the row using actual evidence, retaining the historical documentation and review record.
+
+## PR-24 · New test fixtures register cleanup as resources are acquired — 2026-09-28
+
+**The question.** How should the commissioned worker-test container leak and new fixtures avoid leaving resources behind when setup itself fails?
+
+**What the hand assumed.** Register database removal before startup and register connection/client/environment or owned-child cleanup immediately around acquisition. Keep cleanup bounded to the fixture's own container, temporary keys and child processes. Use the real unittest cleanup lifecycle for the worker-seams regression; preserve all existing test methods and product behavior. The HELP fixture received the same setup-failure discipline before its independent review.
+
+**Its reasoning.** `tearDownClass` is not the cleanup mechanism for a failed `setUpClass`; registered class cleanups serve that lifecycle. This is reversible internal tooling within ruling 100, with no test deletion, gate relaxation or production resource operation. Complete evidence is in the saved maker and door reports for worker-seams cleanup and SMS HELP; simulated setup failures are not represented as real daemon-failure tests.
+
+**The reversal cost.** A fixture-only replacement with an equally explicit resource-lifetime witness; no product data or external service changes.
+
+**How to undo it.** Replace the cleanup implementation under independent review while retaining the failure-mode witness and the promise to remove only owned resources.
+
+## PR-25 · A walked task stays walked under concurrent sweeps and resolves — 2026-09-28
+
+**The question.** G-J3-e records that the partial index guards only an open task. PR-18 and PR-19 already treat any named resolution as the terminal for the person on that notice, but a later sweep still sees the failed delivery and opens another task. A closure read before insertion alone can become stale during a concurrent resolve, and locking only existing task rows leaves the first-insert key empty.
+
+**What the hand assumed.** Keep the delivery derivation as a transport diagnostic, without inventing a delivery receipt. The opener and human resolver acquire the same existing notice row lock, in notice-then-task order, within short per-task transactions; the opener reads the person's existing named closure after the lock. Use FOR NO KEY UPDATE so unrelated foreign-key readers remain compatible, and a fresh READ COMMITTED transaction so an inherited stronger default does not preserve a stale snapshot. Support an idle autocommit connection; inspect and test current callers before enforcing that contract. No old tasks are automatically closed, no migration or privilege is changed, and no real page is sent.
+
+**Its reasoning.** Ruling 100 grants ordinary engineering inside the promises; PR-18/19 already settle the meaning. A stable existing parent row covers both existing-task and empty-key timing without a new lock table or rollback/retry machinery. The cost is serialization of task mutations for recipients on the same notice, limited to their short transactions. Other people and later notices retain their own obligations. Independent review and actual concurrency witnesses remain required; this decision is not their verdict.
+
+**The reversal cost.** One source revert or a reviewed replacement of the transaction strategy. Fictional preparation only; no historical task or event is rewritten and no production state is changed by this presumption.
+
+**How to undo it.** The founder may reverse this engineering choice under ruling 100; restore the prior source or commission a narrower equivalent strategy, retaining the regression evidence and the already-recorded PR-18/19 semantics unless he rules otherwise.
