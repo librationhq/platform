@@ -127,7 +127,9 @@ class MigrationReleaseTests(unittest.TestCase):
                          ', run_name="__main__")\n')
         proxy.chmod(0o755)
         cls.addClassCleanup(cls.stop_container)
-        cls.command(cls.docker, 'run', '-d', '--pull=never', '--name', cls.container,
+        # Reap orphaned psql command descendants outside the postmaster: as
+        # PID 1, PostgreSQL treats their nonzero exits as server crashes.
+        cls.command(cls.docker, 'run', '-d', '--init', '--pull=never', '--name', cls.container,
                     '--label', 'libration.release-test-owner=' + cls.owner,
                     '--network', 'none', '--memory', '1g', '--cpus', '2',
                     '--pids-limit', '128', '--read-only',
