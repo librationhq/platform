@@ -1,0 +1,36 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-public-investigation-4651.md",
+      "bytes": 9602,
+      "sha256": "546dd2a3cbd5d8b9a6abbe8de6379e4f519ebee0ed71cdd47990163e2caf347c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-public-investigation-4651-artifacts/source-excerpts.txt",
+      "bytes": 12280,
+      "sha256": "b7ad043a783649c0ea144c9ad7d736826a20d1ca1827076ab57c69d749abbae6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-public-investigation-4651-artifacts/source-identities.json",
+      "bytes": 5058,
+      "sha256": "5de5a135525fbf748c0962a5a45abf87e302b3f2c8d41e872e4e9eb1bcac40a2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-public-investigation-4651-artifacts/state.json",
+      "bytes": 257,
+      "sha256": "f4e2a538686ac6a7497195534d383bcc7e78885dcc52dea778387a1bf0741cfe"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-public-investigation-4651-artifacts/unit-evidence-provenance.json",
+      "bytes": 6156,
+      "sha256": "e1bf69552d9a17a6ff714e5533f997bee4c5505d0b34db9916386e27338b73b7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-public-investigation-4651-artifacts/unit-to-R10-nearby-delta.patch",
+      "bytes": 5841,
+      "sha256": "87a2f18a75879186d9ba292d569e220b7757887312a99e21894789791337021d"
+    }
+  ]
+}

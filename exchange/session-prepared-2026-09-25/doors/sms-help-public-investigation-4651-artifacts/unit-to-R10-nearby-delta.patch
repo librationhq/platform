@@ -1,0 +1,102 @@
+diff --git a/packages/spine/intake/damper.py b/packages/spine/intake/damper.py
+index a59d751d..e0f931d0 100644
+--- a/packages/spine/intake/damper.py
++++ b/packages/spine/intake/damper.py
+@@ -355,6 +355,9 @@ _TYPOGRAPHIC = str.maketrans({
+ #     that SHIPS — and 0 of 384 at 15.0.0**, all 330 landing in
+ #     `lep_low_confidence`. Whole plane, 5,026. Both disclosed at
+ #     `tripwire.py`, above `_fold` and above `_PATTERN` respectively.
++#     2026-09-28 scope correction: these are prior-matcher measurements.
++#     v1.6 implements September 2 ruling 14 for EXACT's leading boundary
++#     only; see the dated correction above `_PATTERN`. No counts remeasured.
+ #   · `combining()` itself moved for 12 code points, all at U+0897 or
+ #     above, every one masked by the `ord(c) > 0x24F` test beside it —
+ #     so that masking is contingent, not structural.
+diff --git a/packages/spine/intake/tripwire.py b/packages/spine/intake/tripwire.py
+index 4225e735..f748e807 100644
+--- a/packages/spine/intake/tripwire.py
++++ b/packages/spine/intake/tripwire.py
+@@ -32,7 +32,11 @@ import unicodedata
+ # on). Gating leaks BY CONSTRUCTION: it covers the inflections listed
+ # and no others, so this list is never "done" — it widens at every
+ # touch, and a cheap recall gain always beats carrying a known miss.
+-TRIPWIRE_VERSION = "v1.5"
++# v1.6 — 2026-09-28, September 2 ruling 14 / PR-29: EXACT loses only
++# its leading boundary. Its trailing boundary, STEMS and fold are unchanged.
++# The seed description below records the pre-ruling two-boundary behavior;
++# now xgas reaches the floor, while gasket still does not.
++TRIPWIRE_VERSION = "v1.6"
+ 
+ # English + Spanish seed, from §5.1a's own examples. Three term classes:
+ # EXACT words (both boundaries — "gas" never fires on "gasket"), open
+@@ -288,8 +292,13 @@ def _fold(text: str) -> str:
+ # structurally blind to every one of them. The predicate-shaped sweep
+ # is in the header above `_script_evidence` in `damper.py`, with its
+ # results, including the two legs it found that a `\b`-grep does not.
++# 2026-09-28 correction to the historical measurements and untaken fork
++# above: September 2 ruling 14 now removes EXACT's leading boundary only.
++# The measured prefix misses/counts describe the prior matcher; they have
++# not been remeasured here. STEMS still have a leading boundary and EXACT
++# retains its trailing boundary, so Unicode-table dependencies remain.
+ _PATTERN = re.compile(
+-    "|".join([r"\b" + re.escape(_fold(t)) + r"\b" for t in _EXACT]
++    "|".join([re.escape(_fold(t)) + r"\b" for t in _EXACT]
+              + [r"\b" + re.escape(_fold(t)) for t in _STEMS]))
+ 
+ 
+diff --git a/packages/spine/tests/test_intake.py b/packages/spine/tests/test_intake.py
+index 7d707498..183d59ae 100644
+--- a/packages/spine/tests/test_intake.py
++++ b/packages/spine/tests/test_intake.py
+@@ -164,6 +164,21 @@ class IntakeSliceTest(unittest.TestCase):
+         self.assertTrue(tripwire_hit("tiene armas"))
+         self.assertTrue(tripwire_hit("hay fuegos en el techo"))
+ 
++    def test_ruled_exact_leading_anchor_preserves_other_boundaries(self):
++        # September 2 ruling 14: only EXACT loses its leading boundary.
++        # No other trigger in these texts can mask the formerly missed gas.
++        from packages.spine.intake.tripwire import tripwire_hit
++        for fragment in ("gas", "-gas", "xgas", "9gas", "_gas", "agas"):
++            with self.subTest(fragment=fragment):
++                self.assertTrue(tripwire_hit(
++                    f"I smell {fragment} in the basement"))
++        for fragment in ("gasket", "gasoline", "xfire"):
++            with self.subTest(fragment=fragment):
++                self.assertFalse(tripwire_hit(fragment))
++        for fragment in ("fire", "weapons", "fires"):
++            with self.subTest(fragment=fragment):
++                self.assertTrue(tripwire_hit(fragment))
++
+     def test_fold_actor_mapping_door_f7(self):
+         # The pass-1 door's F7 (P3): the suite owns what the checker's
+         # probes proved — _actor never leaks into the sealed payload and
+@@ -369,6 +384,11 @@ class IntakeSliceTest(unittest.TestCase):
+         unicode-pin round, sibling of `test_damper`'s
+         `test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE`).
+ 
++        2026-09-28 scope correction: the boundary measurements quoted below
++        describe the prior matcher. v1.6 removes only EXACT's leading
++        boundary under September 2 ruling 14; the fold witness is unchanged.
++        See tripwire.py's dated correction; no historical counts remeasured.
++
+         `tripwire._fold` drops every character with a non-zero combining
+         class so a decorated keyword cannot slip past the lexicon.
+         **Combining class IS the Unicode table**, so a mark the Consortium
+diff --git a/packages/spine/tests/test_intake_interstitial.py b/packages/spine/tests/test_intake_interstitial.py
+index de023b94..9a7071ce 100644
+--- a/packages/spine/tests/test_intake_interstitial.py
++++ b/packages/spine/tests/test_intake_interstitial.py
+@@ -15,6 +15,13 @@ The elevated interstitial's RENDER is not built: nothing under `web/` reads
+ either signal (the capability ledger's G-A14-f owes it, through the posture
+ route), and `test_member_surface_floor` guards the standing line meanwhile.
+ This proves the SIGNAL such a render would read.
++
++Current-state correction, 2026-09-28 (G-A14-f): the preceding "not built"
++statement describes the earlier tree. ReportPage now reads the posture route
++on mount and retains prominent guidance unless a successful read explicitly
++returns false. This module still witnesses only the Python/API signal;
++web/src/a11y.test.tsx witnesses the browser component's read and rendering in
++jsdom, not real-browser layout or screen-reader completion.
+ """
+ import os
+ import pathlib

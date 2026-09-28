@@ -1,0 +1,177 @@
+exchange/CAPABILITY_LEDGER.md
+258: | R-S1.sms-stop | refusal | SMS STOP is honoured: it supersedes, the index refuses reversal, the reply is an anti-oracle, and a NUL is refused while a well-formed STOP still opts out | route:POST /webhooks/sms/inbound | tests/test_sms_inbound.py::SmsInbound::test_STOP_supersedes_THEN_inserts_and_the_index_refuses_reversal; tests/test_sms_inbound.py::SmsInbound::test_the_STOP_reply_is_an_ANTI_ORACLE; tests/test_sms_inbound.py::SmsInbound::test_a_NUL_is_REFUSED_400_and_a_well_formed_STOP_still_opts_out | n/a | evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md | GREEN |
+
+exchange/CAPABILITY_LEDGER.md
+333: | R-S1.sms-help | refusal | Ruling 19 (RULINGS_2026-09-02.md line 34): an inbound HELP files a card. Measured by the co-founder account (INV-JP-1): packages/spine/api/app.py:668-669 returns the HELP reply before intake and files nothing (a refusal gap beside R-S1.sms-stop) | — |  | n/a | evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md | RED |
+
+exchange/CAPABILITY_LEDGER.md
+212: | G-I-1g | integration | [absent] The Twilio adapter behind `SmsAdapter`, witnessed against a local fake that stalls, refuses and dies. It waits on his Twilio account and toll-free verification (ruling 85) | — |  | n/a | evidence/maps/sweep-2-founder-dependencies-2026-09-24.md | WAITS-FOUNDER |
+213: | G-I-2g | integration | [absent] The inbound webhook accepts Twilio's form-encoded body and validates the signature (WIRE_GATE 2b). It comes after G-I-1g | — |  | n/a | WIRE_GATE_CHECKLIST.md | RED |
+
+exchange/CAPABILITY_LEDGER.md
+239: | I-1 | integration | [seam] SMS outbound (Twilio). In the code's words, "NOTHING in this repo can reach a phone"; fakes exist only under tests | packages.spine.notify.sms::SmsAdapter | tests/test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT | n/a | evidence/doors/n2-fake-wires-2026-09-24/DOOR-4448.md | AMBER |
+240: | I-2 | integration | [fake] SMS inbound webhook: "fake-Twilio shape", "UNAUTHENTICATED IN THE SANDBOX". It takes JSON, not Twilio's form-encoded body | route:POST /webhooks/sms/inbound; packages.spine.api.app::SmsInboundIn | tests/test_sms_inbound.py::SmsInbound::test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too | n/a | evidence/doors/u2e-sms-webhook-2026-09-24/DOOR-4455.md | AMBER |
+
+exchange/RULINGS_2026-09-02.md
+34: 19. **HELP-records-a-card — RULED: REPLY AND FILE A CARD.** Return the carrier's HELP reply as required AND file a card marked as a HELP keyword so a human reads it.
+
+exchange/RULINGS_2026-09-24.md
+399: **Selected:** "A — SMS + email, as pivoted and built (Recommended)" — "Phase 1 demonstrates
+400: both on the ruled fake wires (an SMS row reaching gateway_accepted, an email row dispatched:
+401: honest states of a fake, present in the export). Real reach waits on your items: a Twilio
+402: account with toll-free verification and the SES test-mail domain. The in-app inbox joins
+403: when a pilot demands it. Cost: one sentence; nothing is re-built."
+
+exchange/RULINGS_2026-09-24.md
+412: **Amends or narrows:** AC-1's floor phrase "both Phase-1 channels" is read as SMS and email.
+413: `GROUNDWORK.md` §6's channel sentence (the in-app inbox plus SES email; "no SMS/push" as a
+414: non-goal) is superseded on that point by his channel pivot of 2026-08-07 for Phase 1; §6 is
+415: append-only and is not edited — this ruling is its reading. Phase 1 demonstrates on the
+416: ruled fake wires with their states disclosed as a fake's states in the export; the Twilio
+417: account with toll-free verification and the SES test-mail domain remain his items, and no
+418: real wire is connected without his word (ruling 20; the never-line). The in-app inbox is
+419: demand-driven, as the pivot says. Closes F-2 of
+
+WIRE_GATE_CHECKLIST.md
+109: - [ ] **2a · Twilio account + a toll-free number + 10DLC/TF verification.**
+110:   *Why:* the FCC's Higher-Education/Account-Notifications use classes and
+111:   the branded short domain (canon §5.6a, ARCHITECTURE.md:833). The SMS
+112:   adapter is a witnessed **seam** (`notify/sms.py`); the real Twilio
+113:   client lands behind it.
+114:   **YOUR MOVE:** provision the account + TF number, complete verification,
+115:   and drop the credentials in the deploy secrets (I will name the exact
+116:   secret keys when the adapter lands). **MY MOVE:** the real adapter,
+117:   witnessed the understand-client way against a local fake that stalls,
+118:   refuses, and dies mid-call — never against the live carrier.
+119: - [ ] **2b · Twilio request-signature validation.** The inbound webhook
+120:   (`POST /webhooks/sms/inbound`) is **unauthenticated in the sandbox and
+121:   says so** — today anything reaching the port can claim any `From`. The
+122:   real endpoint validates Twilio's signature.
+123:   **YOUR MOVE:** none beyond 2a (the signing secret rides the Twilio
+124:   creds). **MY MOVE:** the validation middleware — this is what closes the
+125:   spoofed-STOP / spoofed-START surface the D4 door named, and it gates
+126:   **Q-36** (a `phone_matched` tier only becomes honest once a match is
+127:   signature-verified).
+
+packages/spine/api/app.py
+272: class SmsInboundIn(BaseModel):
+273:     """The inbound webhook's body — fake-Twilio shape (From/Body), typed.
+274: 
+275:     **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY:** the real
+276:     endpoint validates Twilio's request signature at the wire gate (the
+277:     founder's creds); until then anything that can reach this port can
+278:     claim any From number. That is why the STOP reply is an anti-oracle,
+279:     why a match never raises the TIER, and why nothing here sends — the
+280:     reply is RETURNED text the outbound seam carries later.
+281:     """
+
+packages/spine/api/app.py
+741:     tenant_id = os.environ["SPINE_TENANT_ID"]
+742:     keyword = body.body.strip().upper()
+743:     if keyword in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END",
+744:                    "QUIT"):
+745:         _sms_consent(tenant_id, body.from_number, opted_out=True)
+746:         return SmsInboundOut(reply=SMS_STOP_REPLY, disposition="consent")
+747:     if keyword in ("START", "UNSTOP", "YES"):
+748:         _sms_consent(tenant_id, body.from_number, opted_out=False)
+749:         return SmsInboundOut(reply=SMS_START_REPLY, disposition="consent")
+750:     if keyword == "INFO":
+751:         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition="help")
+752:     # Ruling 19: HELP replies AND files a card for human intake. Its raw
+753:     # body remains visible in the normal queue; provenance marks the
+
+packages/spine/api/app.py
+793:                         # be a false provenance.
+794:                         "chain": "relay",
+795:                         "endpoint_matched": bool(matched),
+796:                         **({"sms_keyword": "HELP"}
+797:                            if keyword == "HELP" else {})})
+798:     disposition = ("admitted" if out["disposition"] == "admitted"
+799:                    else "queued")
+800:     if keyword == "HELP":
+801:         # Only return after durable intake, and never call queued intent
+802:         # an admitted card. Storage failures propagate as for any report.
+803:         return SmsInboundOut(reply=SMS_HELP_REPLY, disposition=disposition)
+
+packages/spine/tests/test_sms_help.py
+1: """R-S1.sms-help: ruling 19's reply AND human-readable card.
+2: 
+3: Written failure modes: an early HELP return drops intake; a queued HELP
+4: loses its keyword or falsely claims admission; INFO accidentally files;
+5: a storage failure is masked by a success reply. Drive the public webhook
+6: through real PostgreSQL, then read its card through the human queue.
+7: These witnesses are candidates for E*, not a self-admission to that set.
+
+packages/spine/tests/test_sms_help.py
+89:     def test_HELP_files_a_marked_card_visible_to_human_intake(self):
+90:         for sender, body, matched in (("+15550160", " \tHeLp\n", True),
+91:                                       ("+15550161", "HELP", False)):
+92:             with self.subTest(matched=matched):
+93:                 response = self._post(sender, body)
+94:                 self.assertEqual(response.status_code, 200, response.text)
+95:                 self._assert_card(sender, body, matched)
+96:                 self.assertEqual(response.json(), {
+97:                     "reply": SMS_HELP_REPLY, "disposition": "admitted",
+98:                     "emergency_redirect": False})
+
+packages/spine/tests/test_sms_help.py
+101:         with self.conn.cursor() as cur:
+102:             cur.execute("SELECT count(*) FROM spine.intake_overflow")
+103:             before = cur.fetchone()[0]
+104:         response = self._post("+15550162", " \tInFo\n")
+105:         self.assertEqual(response.status_code, 200, response.text)
+106:         self.assertEqual(response.json(), {
+107:             "reply": SMS_HELP_REPLY, "disposition": "help",
+108:             "emergency_redirect": False})
+109:         self.assertEqual(self._reports("+15550162"), [])
+110:         with self.conn.cursor() as cur:
+111:             cur.execute("SELECT count(*) FROM spine.intake_overflow")
+112:             self.assertEqual(cur.fetchone()[0], before)
+113: 
+114:     def test_a_database_failure_is_not_a_successful_HELP_reply(self):
+115:         with mock.patch("packages.spine.api.app._conn",
+116:                         side_effect=psycopg.OperationalError("fixture outage")):
+117:             with TestClient(app, raise_server_exceptions=False) as client:
+118:                 response = client.post("/webhooks/sms/inbound", json={
+119:                     "from_number": "+15550163", "body": "HELP"})
+120:         self.assertEqual(response.status_code, 500)
+
+packages/spine/tests/test_sms_help.py
+125:         # distinct content-burst limiter; its structural cap still binds.
+126:         while damper.headroom(self.conn, tenant_id=db_util.TENANT,
+127:                               source_channel="member_sms") > 0:
+128:             response = self._post("+15550164", "fire in Fictional Hall")
+129:             self.assertEqual(response.status_code, 200, response.text)
+130:             self.assertEqual(response.json()["disposition"], "admitted")
+131:         response = self._post("+15550165", " help ")
+132:         self.assertEqual(response.status_code, 200, response.text)
+133:         self.assertEqual(response.json(), {
+134:             "reply": SMS_HELP_REPLY, "disposition": "queued",
+135:             "emergency_redirect": False})
+136:         self.assertEqual(self._reports("+15550165"), [],
+137:                          "queued HELP falsely acquired an immediate card")
+138:         with self.conn.cursor() as cur:
+139:             cur.execute(
+140:                 "SELECT payload FROM spine.intake_overflow "
+141:                 "WHERE tenant_id = %s AND payload->>'reporter_ref' = %s",
+142:                 (db_util.TENANT, "+15550165"))
+143:             payloads = [row[0] for row in cur.fetchall()]
+144:         self.assertEqual(len(payloads), 1)
+145:         self.assertEqual(payloads[0]["content_text"], " help ")
+
+packages/spine/tests/test_sms_help.py
+152:         self.assertEqual(queue.json()["backlog"]["waiting"], 1)
+153:         # Advance the fixture's window without changing stored timestamps
+154:         # or mocking a successful drain. All storage/reader paths stay real.
+155:         with mock.patch.dict(damper.ADMISSION, {"window_seconds": 0}):
+156:             result = drain_tick(self.conn, tenant_id=db_util.TENANT)
+157:         self.assertEqual(result["drained"], 1)
+158:         self._assert_card("+15550165", " help ", False)
+159:         self.assertEqual(self.client.get("/api/console/queue").json()
+160:                          ["backlog"]["waiting"], 0)
+
+evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md
+180: - **F-2.** HELP files no card. Ruling 19 of 2026-09-02: "**HELP-records-a-card — RULED: REPLY AND FILE A CARD.**" (`RULINGS_2026-09-02.md:34`); `app.py:668-669` returns the help reply before intake. No ledger row. *Owner:* the hand (a row), then a maker.
+
+evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md
+211: - **The HELP path (F-2) and the SMS dead end:** read, not driven by me.

@@ -1,0 +1,29 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/remaining-public-code-frontier-4651.md",
+    "bytes": 10422,
+    "sha256": "31553aae9b437316f4934dbbcaf241c30dc384df776343f80f3d36c13b827555"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/remaining-public-code-frontier-4651-artifacts/bounded-caller-search.json",
+    "bytes": 27773,
+    "sha256": "32acda1b983fdbc2f357ad5b23d0c2d07dc6ec55c98ae17c10d3a08dfefe25cb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/remaining-public-code-frontier-4651-artifacts/hold-and-state.txt",
+    "bytes": 1890,
+    "sha256": "0e15eb3f115341eb1324e003bb23ab2d4d7cb06660cac2a8504abd1562341ea6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/remaining-public-code-frontier-4651-artifacts/inventory-receipt.json",
+    "bytes": 8390,
+    "sha256": "6242e8f78ebaf502e422939b13e077665c3210c24e1d93bbec38ca7b01beba20"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/remaining-public-code-frontier-4651-artifacts/source-receipts.txt",
+    "bytes": 53434,
+    "sha256": "b58c400c67249802c53cabd0e84932781c8cd26e1d84efc40c48521d385eccc7"
+  }
+]

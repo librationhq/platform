@@ -1,0 +1,144 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "inventory": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-inventory-r10.json",
+    "bytes": 7681,
+    "sha256": "6e3cc7d0849a9e036116f2664cf4f18df9a3c88958c9737ac44dadb5bfdb8996"
+  },
+  "unit": {
+    "unit": "sms_help",
+    "source_tip": "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+    "picks": [
+      "135bb251bb4976bee029180a64b95d7dd4baca6a",
+      "df88ac684f6e6de9f862e7069f24577d1b846d5d",
+      "4aca85397f849981dc145c7d04ffad0ab2aa355d",
+      "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c"
+    ]
+  },
+  "maker_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/sms-help-MAKER-4637.md",
+    "bytes": 28934,
+    "sha256": "4c57413dbae2fd37613999fff1fb995d647beb405c49881cc44335b402e41e4a"
+  },
+  "whole_door_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/sms-help-DOOR-4638.md",
+    "bytes": 22152,
+    "sha256": "fe22e127723379cec95fa5293907e8fd6ee9d1e9597c85a6f4ac323b49c6f293"
+  },
+  "R10": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "app_whole_byte_equal": false,
+  "unchanged_segments": [
+    {
+      "name": "sms_inbound",
+      "source_segment_equal": true,
+      "unit_sha256": "c09138906720843370851a79c0d79ee9d0e1838c56091d374f1aad88623c7abb",
+      "R10_sha256": "c09138906720843370851a79c0d79ee9d0e1838c56091d374f1aad88623c7abb"
+    },
+    {
+      "name": "_sms_consent",
+      "source_segment_equal": true,
+      "unit_sha256": "49393046b26338c11b4a84645b2988fe7b5eae9e878f5c7baf8a47e293aa720a",
+      "R10_sha256": "49393046b26338c11b4a84645b2988fe7b5eae9e878f5c7baf8a47e293aa720a"
+    },
+    {
+      "name": "_witnessed_tier",
+      "source_segment_equal": true,
+      "unit_sha256": "2a2f9cc2ca819b5431aba81ce832be29bc36cf98cf45d5e100159f8324abff99",
+      "R10_sha256": "2a2f9cc2ca819b5431aba81ce832be29bc36cf98cf45d5e100159f8324abff99"
+    },
+    {
+      "name": "_conn",
+      "source_segment_equal": true,
+      "unit_sha256": "fb315244d60ff2e0bff21acbe2affcc3df2a2056f9a627af30dc31aee39d94c2",
+      "R10_sha256": "fb315244d60ff2e0bff21acbe2affcc3df2a2056f9a627af30dc31aee39d94c2"
+    },
+    {
+      "name": "SmsInboundIn",
+      "source_segment_equal": true,
+      "unit_sha256": "64421e8284fb2b0ce85e3004685e97a43486b6e908a83935e3e31b6e7a537cfb",
+      "R10_sha256": "64421e8284fb2b0ce85e3004685e97a43486b6e908a83935e3e31b6e7a537cfb"
+    },
+    {
+      "name": "SmsInboundOut",
+      "source_segment_equal": true,
+      "unit_sha256": "c83d39c2481bff4efa625b81ddf9e4b3ae57e5a7232825d26f12b4d4e2c06253",
+      "R10_sha256": "c83d39c2481bff4efa625b81ddf9e4b3ae57e5a7232825d26f12b4d4e2c06253"
+    }
+  ],
+  "file_comparisons": [
+    {
+      "path": "packages/spine/api/app.py",
+      "unit_sha256": "0f40f8474bb661846cc80bd293c12cb01723ca1a2b3944598e9e2d333978e62c",
+      "R10_sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "byte_equal": false
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "unit_sha256": "f67931f8ea76d139d9ba697cfb8f68f862a1ce807bd308ce4d35421c51d2ec46",
+      "R10_sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a",
+      "byte_equal": false
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "unit_sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "R10_sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/intake/worker.py",
+      "unit_sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c",
+      "R10_sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/intake/tripwire.py",
+      "unit_sha256": "fc680aedcb127350538fd7c789821c663144680c3e75b88f48d2f06ca460de02",
+      "R10_sha256": "6343f1e52ebc8e9929973ddd06a50111f3615b2be0357fa5c11640433e38eac8",
+      "byte_equal": false
+    },
+    {
+      "path": "packages/spine/console/queue.py",
+      "unit_sha256": "47af37566cc272cb8ad73c548b16827a121008d9fe134fb4e218837f4a3a95b4",
+      "R10_sha256": "47af37566cc272cb8ad73c548b16827a121008d9fe134fb4e218837f4a3a95b4",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/notify/sms.py",
+      "unit_sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659",
+      "R10_sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_sms_help.py",
+      "unit_sha256": "d7c0ab71e446b41e69d4786b38acab8fcfa8325da28239cd07f5035d94d2f078",
+      "R10_sha256": "d7c0ab71e446b41e69d4786b38acab8fcfa8325da28239cd07f5035d94d2f078",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_sms_inbound.py",
+      "unit_sha256": "893aa306e6e3775bea3a8c27de8aee6a87fb6d52ac86d9cd0fb985e1960ffc42",
+      "R10_sha256": "893aa306e6e3775bea3a8c27de8aee6a87fb6d52ac86d9cd0fb985e1960ffc42",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_channel_suppressions.py",
+      "unit_sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29",
+      "R10_sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29",
+      "byte_equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_intake.py",
+      "unit_sha256": "5a246e658b1fe3e6ffa1a5a76d08a6e2ff89802ba6ccb4003c0af9e694605161",
+      "R10_sha256": "93afabe5e22d5dc9687c9d70e8e694e507515e836f2dd1bded8b995eaa4c8a84",
+      "byte_equal": false
+    },
+    {
+      "path": "packages/spine/tests/test_intake_interstitial.py",
+      "unit_sha256": "5d85477ec636ae8f630081951541af4b52ac90d62a75c3d734d52bcf72994a71",
+      "R10_sha256": "49ea0cf52eb2ed67310bc7521e7244e42a51288df0105e0a4a386f5309ed1f26",
+      "byte_equal": false
+    }
+  ],
+  "qualification": "Source correspondence only. Historical door runs were at4aca; follow-up8ea was docstring-only. No R10 runtime inferred."
+}

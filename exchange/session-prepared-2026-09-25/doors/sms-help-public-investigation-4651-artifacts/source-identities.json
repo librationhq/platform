@@ -1,0 +1,134 @@
+{
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+  "explicit_public_allowlist": [
+    "exchange/CAPABILITY_LEDGER.md",
+    "exchange/RULINGS_2026-09-02.md",
+    "exchange/RULINGS_2026-09-24.md",
+    "exchange/MERGED_FLOORS_PROPOSAL.md",
+    "WIRE_GATE_CHECKLIST.md",
+    "evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md",
+    "packages/spine/api/app.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/intake/intake.py",
+    "packages/spine/intake/worker.py",
+    "packages/spine/intake/tripwire.py",
+    "packages/spine/console/queue.py",
+    "packages/spine/notify/sms.py",
+    "packages/spine/tests/test_sms_help.py",
+    "packages/spine/tests/test_sms_inbound.py",
+    "packages/spine/tests/test_channel_suppressions.py",
+    "packages/spine/tests/test_intake.py",
+    "packages/spine/tests/test_intake_interstitial.py"
+  ],
+  "sources": [
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-02.md",
+      "blob": "320041f6bb38c0ffe0abcc72014ed8c25f0b2688",
+      "bytes": 7758,
+      "sha256": "415fc5f903f9340ac9b5c0bca904fad464cd48718c9eb943b49ba08b85f27ca7"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24"
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+    },
+    {
+      "path": "WIRE_GATE_CHECKLIST.md",
+      "blob": "079686919022a625b3689ac70a955935994b6f79",
+      "bytes": 12779,
+      "sha256": "6d6613bb0715af173da1d71542c30b136f736aa8f861b3f7fae27f1d481d3419"
+    },
+    {
+      "path": "evidence/investigations/for-the-co-founder-2026-09-25/INV-JP-1.md",
+      "blob": "fa1014bb594506266937356f71172b0b82fe3349",
+      "bytes": 57861,
+      "sha256": "d13725d426dd58049a51623cf252104de08fca1ce38178bf690f3a285f4f54d4"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "blob": "802f3c4463628128dbf6c28f358343dfbf0dd107",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6"
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+      "bytes": 78102,
+      "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a"
+    },
+    {
+      "path": "packages/spine/intake/intake.py",
+      "blob": "4d3b223a92b7107c2289d67cb97b1ed76f2fbad1",
+      "bytes": 9666,
+      "sha256": "a824b638ede717a63996de2ae8636d4e2e7bf4467bdc7edb4ad92898928b2844"
+    },
+    {
+      "path": "packages/spine/intake/worker.py",
+      "blob": "f4b48470f5ddda2f858d735eef146825ebdc1b5c",
+      "bytes": 13178,
+      "sha256": "d9e504c85decadd2af58825673c0deea66c1a9a0bb5f03bd3fda9571cab9be4c"
+    },
+    {
+      "path": "packages/spine/intake/tripwire.py",
+      "blob": "f748e8076dbb21ee532e5c257ce7ba17f7541e2d",
+      "bytes": 17517,
+      "sha256": "6343f1e52ebc8e9929973ddd06a50111f3615b2be0357fa5c11640433e38eac8"
+    },
+    {
+      "path": "packages/spine/console/queue.py",
+      "blob": "ce27962b4dfdedae5816e8521d8fd0c1179aaa5e",
+      "bytes": 23810,
+      "sha256": "47af37566cc272cb8ad73c548b16827a121008d9fe134fb4e218837f4a3a95b4"
+    },
+    {
+      "path": "packages/spine/notify/sms.py",
+      "blob": "36ab494c4f61c3b8eb99d5ee56644548369f3615",
+      "bytes": 2506,
+      "sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659"
+    },
+    {
+      "path": "packages/spine/tests/test_sms_help.py",
+      "blob": "861a35cfb28ada394ef5576b315a436810c46a52",
+      "bytes": 8175,
+      "sha256": "d7c0ab71e446b41e69d4786b38acab8fcfa8325da28239cd07f5035d94d2f078"
+    },
+    {
+      "path": "packages/spine/tests/test_sms_inbound.py",
+      "blob": "3585c3321f2ab1ea41bc2c1d784ac50be33ad579",
+      "bytes": 21633,
+      "sha256": "893aa306e6e3775bea3a8c27de8aee6a87fb6d52ac86d9cd0fb985e1960ffc42"
+    },
+    {
+      "path": "packages/spine/tests/test_channel_suppressions.py",
+      "blob": "e2e7fa282771fbed5014981815ffc66f10206ba7",
+      "bytes": 16092,
+      "sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29"
+    },
+    {
+      "path": "packages/spine/tests/test_intake.py",
+      "blob": "183d59ae027d2db99e17033a0fc3fcca1f12a16b",
+      "bytes": 34986,
+      "sha256": "93afabe5e22d5dc9687c9d70e8e694e507515e836f2dd1bded8b995eaa4c8a84"
+    },
+    {
+      "path": "packages/spine/tests/test_intake_interstitial.py",
+      "blob": "9a7071cea13dc43883367e5d9e6921d16b64f40e",
+      "bytes": 9149,
+      "sha256": "49ea0cf52eb2ed67310bc7521e7244e42a51288df0105e0a4a386f5309ed1f26"
+    }
+  ]
+}

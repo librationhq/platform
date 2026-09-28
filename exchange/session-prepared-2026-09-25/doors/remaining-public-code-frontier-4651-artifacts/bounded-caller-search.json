@@ -1,0 +1,730 @@
+{
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "method": "git ls-tree metadata filtered before git show; Python lexical search, not callgraph proof",
+  "allowed_paths": [
+    "evals/check_landing.py",
+    "evals/check_pins.py",
+    "evals/check_record.py",
+    "evals/run_evals.py",
+    "evals/statespec_shards.py",
+    "evals/tranche/canary62.py",
+    "evals/tranche/probe_dag.py",
+    "evals/tranche/run_tranche.py",
+    "packages/spine/__init__.py",
+    "packages/spine/api/__init__.py",
+    "packages/spine/api/app.py",
+    "packages/spine/api/console_api.py",
+    "packages/spine/api/oidc.py",
+    "packages/spine/api/session.py",
+    "packages/spine/assign/__init__.py",
+    "packages/spine/assign/store.py",
+    "packages/spine/console/__init__.py",
+    "packages/spine/console/dispatch_read.py",
+    "packages/spine/console/disposition_read.py",
+    "packages/spine/console/escalation_read.py",
+    "packages/spine/console/holds.py",
+    "packages/spine/console/ledger.py",
+    "packages/spine/console/notice_read.py",
+    "packages/spine/console/posture.py",
+    "packages/spine/console/quarantine_read.py",
+    "packages/spine/console/queue.py",
+    "packages/spine/criteria/__init__.py",
+    "packages/spine/criteria/expand.py",
+    "packages/spine/criteria/people.py",
+    "packages/spine/escalation.py",
+    "packages/spine/intake/__init__.py",
+    "packages/spine/intake/damper.py",
+    "packages/spine/intake/intake.py",
+    "packages/spine/intake/tripwire.py",
+    "packages/spine/intake/worker.py",
+    "packages/spine/notify/__init__.py",
+    "packages/spine/notify/cascade.py",
+    "packages/spine/notify/compose.py",
+    "packages/spine/notify/confession.py",
+    "packages/spine/notify/correction.py",
+    "packages/spine/notify/dispatch.py",
+    "packages/spine/notify/draft.py",
+    "packages/spine/notify/email.py",
+    "packages/spine/notify/freeze.py",
+    "packages/spine/notify/lifecycle.py",
+    "packages/spine/notify/locking.py",
+    "packages/spine/notify/provider.py",
+    "packages/spine/notify/reassess.py",
+    "packages/spine/notify/restore_reach.py",
+    "packages/spine/notify/send.py",
+    "packages/spine/notify/sms.py",
+    "packages/spine/notify/templates.py",
+    "packages/spine/notify/token.py",
+    "packages/spine/operations/__init__.py",
+    "packages/spine/operations/alert_port.py",
+    "packages/spine/operations/beat_watch.py",
+    "packages/spine/paging.py",
+    "packages/spine/pii.py",
+    "packages/spine/proof/__init__.py",
+    "packages/spine/proof/export.py",
+    "packages/spine/proof/tsa.py",
+    "packages/spine/proof/verify.py",
+    "packages/spine/protect.py",
+    "packages/spine/reasons.py",
+    "packages/spine/route/__init__.py",
+    "packages/spine/route/apply.py",
+    "packages/spine/route/resolve.py",
+    "packages/spine/statespec/__init__.py",
+    "packages/spine/statespec/explore.py",
+    "packages/spine/statespec/model.py",
+    "packages/spine/statespec/table.py",
+    "packages/spine/store/__init__.py",
+    "packages/spine/store/anchor.py",
+    "packages/spine/store/envelope.py",
+    "packages/spine/store/fold.py",
+    "packages/spine/store/merkle.py",
+    "packages/spine/tenancy.py",
+    "packages/spine/tests/__init__.py",
+    "packages/spine/tests/beat_watch_receiver.py",
+    "packages/spine/tests/corpus_harness.py",
+    "packages/spine/tests/db_util.py",
+    "packages/spine/tests/delivery_receipt_model.py",
+    "packages/spine/tests/local_tsa.py",
+    "packages/spine/tests/oidc_expiry_rsa.py",
+    "packages/spine/tests/sqltext.py",
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_access_matrix.py",
+    "packages/spine/tests/test_adapter_sources.py",
+    "packages/spine/tests/test_api.py",
+    "packages/spine/tests/test_appeal_permanence.py",
+    "packages/spine/tests/test_archmap.py",
+    "packages/spine/tests/test_assignment.py",
+    "packages/spine/tests/test_assignment_words.py",
+    "packages/spine/tests/test_beat_watch.py",
+    "packages/spine/tests/test_campus_window.py",
+    "packages/spine/tests/test_capability_ledger.py",
+    "packages/spine/tests/test_cascade.py",
+    "packages/spine/tests/test_cascade_cancel.py",
+    "packages/spine/tests/test_cascade_wire.py",
+    "packages/spine/tests/test_channel_suppressions.py",
+    "packages/spine/tests/test_check_landing.py",
+    "packages/spine/tests/test_check_record.py",
+    "packages/spine/tests/test_client.py",
+    "packages/spine/tests/test_confession.py",
+    "packages/spine/tests/test_consent_carveout.py",
+    "packages/spine/tests/test_console.py",
+    "packages/spine/tests/test_console_approve.py",
+    "packages/spine/tests/test_console_design.py",
+    "packages/spine/tests/test_console_dispatch.py",
+    "packages/spine/tests/test_console_escalations.py",
+    "packages/spine/tests/test_console_freeze.py",
+    "packages/spine/tests/test_console_holds.py",
+    "packages/spine/tests/test_console_instruction.py",
+    "packages/spine/tests/test_console_ledger.py",
+    "packages/spine/tests/test_console_lexicon.py",
+    "packages/spine/tests/test_console_notices.py",
+    "packages/spine/tests/test_console_panel_sentences.py",
+    "packages/spine/tests/test_console_posture.py",
+    "packages/spine/tests/test_console_quarantine.py",
+    "packages/spine/tests/test_console_reject.py",
+    "packages/spine/tests/test_console_route_guard.py",
+    "packages/spine/tests/test_console_text_boundary.py",
+    "packages/spine/tests/test_corpus.py",
+    "packages/spine/tests/test_correction.py",
+    "packages/spine/tests/test_criteria_declared.py",
+    "packages/spine/tests/test_criteria_dedupe.py",
+    "packages/spine/tests/test_criteria_expand.py",
+    "packages/spine/tests/test_criteria_people.py",
+    "packages/spine/tests/test_criteria_seal.py",
+    "packages/spine/tests/test_crucible_boot.py",
+    "packages/spine/tests/test_damper.py",
+    "packages/spine/tests/test_delivery_receipt_matrix.py",
+    "packages/spine/tests/test_disposition_preflight.py",
+    "packages/spine/tests/test_door_files.py",
+    "packages/spine/tests/test_door_verdict.py",
+    "packages/spine/tests/test_drain_worker.py",
+    "packages/spine/tests/test_epoch_hold.py",
+    "packages/spine/tests/test_fictional_register.py",
+    "packages/spine/tests/test_freeze.py",
+    "packages/spine/tests/test_full_loop_rehearsal.py",
+    "packages/spine/tests/test_gate_shards.py",
+    "packages/spine/tests/test_graph_release.py",
+    "packages/spine/tests/test_health_seam.py",
+    "packages/spine/tests/test_human_act_actor.py",
+    "packages/spine/tests/test_intake.py",
+    "packages/spine/tests/test_intake_interstitial.py",
+    "packages/spine/tests/test_journey_1_member_reports.py",
+    "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "packages/spine/tests/test_landing_control.py",
+    "packages/spine/tests/test_ledger_as_recorded.py",
+    "packages/spine/tests/test_lifecycle.py",
+    "packages/spine/tests/test_living_loop.py",
+    "packages/spine/tests/test_member_surface_floor.py",
+    "packages/spine/tests/test_memberships.py",
+    "packages/spine/tests/test_migration_release.py",
+    "packages/spine/tests/test_migrations.py",
+    "packages/spine/tests/test_model_routing.py",
+    "packages/spine/tests/test_notice_page.py",
+    "packages/spine/tests/test_notice_templates.py",
+    "packages/spine/tests/test_notify_compose.py",
+    "packages/spine/tests/test_notify_dispatch.py",
+    "packages/spine/tests/test_notify_token.py",
+    "packages/spine/tests/test_oidc_expiry.py",
+    "packages/spine/tests/test_openai_adapter.py",
+    "packages/spine/tests/test_overlay_release.py",
+    "packages/spine/tests/test_paging.py",
+    "packages/spine/tests/test_pii.py",
+    "packages/spine/tests/test_pipeline.py",
+    "packages/spine/tests/test_policy_floors.py",
+    "packages/spine/tests/test_process_export.py",
+    "packages/spine/tests/test_prompts.py",
+    "packages/spine/tests/test_proof_chain.py",
+    "packages/spine/tests/test_proof_export.py",
+    "packages/spine/tests/test_proof_merkle.py",
+    "packages/spine/tests/test_proof_verify.py",
+    "packages/spine/tests/test_provider.py",
+    "packages/spine/tests/test_provider_health.py",
+    "packages/spine/tests/test_q34_q35.py",
+    "packages/spine/tests/test_readability_floor.py",
+    "packages/spine/tests/test_reason_visible.py",
+    "packages/spine/tests/test_reassess.py",
+    "packages/spine/tests/test_replay.py",
+    "packages/spine/tests/test_restore_reach.py",
+    "packages/spine/tests/test_revoked_during_hold.py",
+    "packages/spine/tests/test_rls_probe.py",
+    "packages/spine/tests/test_route.py",
+    "packages/spine/tests/test_route_properties.py",
+    "packages/spine/tests/test_runs_domain_separation.py",
+    "packages/spine/tests/test_schema_immutability.py",
+    "packages/spine/tests/test_section22_seal.py",
+    "packages/spine/tests/test_send_classes.py",
+    "packages/spine/tests/test_send_deferral.py",
+    "packages/spine/tests/test_send_policy.py",
+    "packages/spine/tests/test_send_worker.py",
+    "packages/spine/tests/test_session.py",
+    "packages/spine/tests/test_session_oidc.py",
+    "packages/spine/tests/test_session_tool.py",
+    "packages/spine/tests/test_sms_help.py",
+    "packages/spine/tests/test_sms_inbound.py",
+    "packages/spine/tests/test_spend.py",
+    "packages/spine/tests/test_stale_clock.py",
+    "packages/spine/tests/test_statespec.py",
+    "packages/spine/tests/test_stop_during_hold.py",
+    "packages/spine/tests/test_store_hold_api.py",
+    "packages/spine/tests/test_store_hold_upgrade.py",
+    "packages/spine/tests/test_store_terminal_holds.py",
+    "packages/spine/tests/test_stranger.py",
+    "packages/spine/tests/test_stranger_ceremony.py",
+    "packages/spine/tests/test_stranger_namespace.py",
+    "packages/spine/tests/test_suite_integrity.py",
+    "packages/spine/tests/test_taxonomy.py",
+    "packages/spine/tests/test_tenancy_guard.py",
+    "packages/spine/tests/test_tenant_coherence.py",
+    "packages/spine/tests/test_terminal_organ.py",
+    "packages/spine/tests/test_third_party_verifier.py",
+    "packages/spine/tests/test_tranche_stop_law.py",
+    "packages/spine/tests/test_triage.py",
+    "packages/spine/tests/test_triage_exits.py",
+    "packages/spine/tests/test_tsa_charter.py",
+    "packages/spine/tests/test_understand.py",
+    "packages/spine/tests/test_verification.py",
+    "packages/spine/tests/test_walk_front.py",
+    "packages/spine/tests/test_walk_join.py",
+    "packages/spine/tests/test_walked_reach.py",
+    "packages/spine/tests/test_walking_skeleton.py",
+    "packages/spine/tests/test_worker_seams.py",
+    "packages/spine/tests/test_workorder.py",
+    "packages/spine/tests/test_writer_order.py",
+    "packages/spine/triage/__init__.py",
+    "packages/spine/triage/order.py",
+    "packages/spine/triage/ratify.py",
+    "packages/spine/triage/release.py",
+    "packages/spine/understand/__init__.py",
+    "packages/spine/understand/client.py",
+    "packages/spine/understand/contracts.py",
+    "packages/spine/understand/health_store.py",
+    "packages/spine/understand/pipeline.py",
+    "packages/spine/understand/prompts.py",
+    "packages/spine/understand/provider.py",
+    "packages/spine/understand/replay.py",
+    "packages/spine/understand/router.py",
+    "packages/spine/understand/runs.py",
+    "packages/spine/understand/spend.py",
+    "packages/spine/understand/taxonomy.py",
+    "packages/spine/verification.py",
+    "packages/spine/walk.py",
+    "packages/spine/window.py",
+    "packages/spine/worker.py",
+    "packages/spine/workorder/__init__.py",
+    "packages/spine/workorder/contract.py",
+    "packages/spine/workorder/store.py",
+    "packages/spine/workorder/stub.py",
+    "tools/archmap.py",
+    "tools/door.py",
+    "tools/mirror_check.py",
+    "tools/session.py",
+    "tools/stranger.py",
+    "tools/stranger_ceremony.py",
+    "tools/stranger_namespace.py"
+  ],
+  "terms": [
+    "reassess_notice",
+    "load_token",
+    "issue_token"
+  ],
+  "hits": [
+    {
+      "path": "packages/spine/escalation.py",
+      "line": 39,
+      "text": "lane: its writer `reassess_notice` has no production caller today, but"
+    },
+    {
+      "path": "packages/spine/notify/confession.py",
+      "line": 411,
+      "text": "        `reassess_notice` now REFUSES a harm_correction notice by name,"
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 988,
+      "text": "            # One thing does: the CAS in `reassess.py::reassess_notice`"
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "line": 1000,
+      "text": "            # path is now refused at the top of `reassess_notice`: a"
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "line": 216,
+      "text": "    (the first look) and `reassess.py::reassess_notice` (Q-19's second"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "line": 3,
+      "text": "`reassess_notice` is the lawful second look at a card whose notice a named"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "line": 76,
+      "text": "def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,"
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "line": 50,
+      "text": "#: only by `load_token`. Its identity is the whole mechanism."
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "line": 117,
+      "text": "                \"an ApprovalToken is issued by `load_token`, from a \""
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "line": 243,
+      "text": "def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,"
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "line": 333,
+      "text": "def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:"
+    },
+    {
+      "path": "packages/spine/protect.py",
+      "line": 218,
+      "text": "                # `notify/reassess.py::reassess_notice`'s"
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "line": 51,
+      "text": "from packages.spine.notify.reassess import reassess_notice  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "line": 55,
+      "text": "from packages.spine.notify.token import issue_token  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "line": 434,
+      "text": "        issue_token(self.conn, tenant_id=T, approval_id=approval, kind=\"case\")"
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "line": 1006,
+      "text": "        A door drove it end to end. `reassess_notice` re-runs the \u00a75.5"
+    },
+    {
+      "path": "packages/spine/tests/test_confession.py",
+      "line": 1037,
+      "text": "            reassess_notice(self.conn, tenant_id=T, card_id=card,"
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "line": 46,
+      "text": "from packages.spine.notify.token import issue_token, load_token  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "line": 360,
+      "text": "             persisted approval row (`issue_token`/`load_token`), and the"
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "line": 375,
+      "text": "        token_id = issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "line": 377,
+      "text": "        token = load_token(self.conn, tenant_id=T1, token_id=token_id)"
+    },
+    {
+      "path": "packages/spine/tests/test_console_approve.py",
+      "line": 380,
+      "text": "            issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_console_reject.py",
+      "line": 153,
+      "text": "        re-touch/invalidate branch \u2014 and `reassess_notice` has no caller"
+    },
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "line": 59,
+      "text": "from packages.spine.notify.reassess import reassess_notice  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "line": 1109,
+      "text": "        out = reassess_notice(self.conn, tenant_id=T1, card_id=card,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_dispatch.py",
+      "line": 31,
+      "text": "from packages.spine.notify.token import issue_token  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_dispatch.py",
+      "line": 91,
+      "text": "        token = issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 20,
+      "text": "    issue_token, load_token, snapshot_commitment)"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 118,
+      "text": "            self.assertIn(\"issued by `load_token`\", str(caught.exception))"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 122,
+      "text": "        token_id = issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 124,
+      "text": "        got = load_token(self.conn, tenant_id=T1, token_id=token_id)"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 132,
+      "text": "        token_id = issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 138,
+      "text": "            load_token(self.conn, tenant_id=T1, token_id=token_id)"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 148,
+      "text": "            issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 151,
+      "text": "            issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 169,
+      "text": "        tok = load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 170,
+      "text": "                         token_id=issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 196,
+      "text": "        \"\"\"**TWO SABOTAGES SURVIVED HERE.** `load_token` returning a"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 199,
+      "text": "        is the ENTIRE SEC-3 binding. And `issue_token` took an"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 206,
+      "text": "        tok = load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 207,
+      "text": "                         token_id=issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 214,
+      "text": "        self.assertNotIn(\"digest\", inspect.signature(issue_token).parameters,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 225,
+      "text": "            issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 245,
+      "text": "        token_id = issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 248,
+      "text": "        self.assertEqual(load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 253,
+      "text": "                issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 258,
+      "text": "                issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 268,
+      "text": "                issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 274,
+      "text": "        issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 279,
+      "text": "        sibling test calls `issue_token` twice \u2014 which has its own check"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 283,
+      "text": "        tok = load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 284,
+      "text": "                         token_id=issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 305,
+      "text": "        token_id = issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 318,
+      "text": "                    lambda: issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 320,
+      "text": "                    lambda: load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 332,
+      "text": "                # sabotage removing `issue_token`'s guard SURVIVED it \u2014"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 338,
+      "text": "                # measured-bypassing connection, and `issue_token`'s"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 362,
+      "text": "            issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 379,
+      "text": "        first = issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 387,
+      "text": "            issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 399,
+      "text": "        issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 405,
+      "text": "        issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 420,
+      "text": "        case = load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 421,
+      "text": "                          token_id=issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 424,
+      "text": "        add = load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 425,
+      "text": "                         token_id=issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 451,
+      "text": "        tok = load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 452,
+      "text": "                         token_id=issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 471,
+      "text": "        token_id = issue_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 477,
+      "text": "            load_token(self.conn, tenant_id=T1, token_id=token_id)"
+    },
+    {
+      "path": "packages/spine/tests/test_notify_token.py",
+      "line": 492,
+      "text": "            issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 3,
+      "text": "`reassess_notice` runs \u00a75.5 again on a card whose notice a named human"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 20,
+      "text": "delivery (G-21) makes `notice_active` reachable; `reassess_notice`"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 37,
+      "text": "from packages.spine.notify.reassess import reassess_notice  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 111,
+      "text": "        out = reassess_notice("
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 156,
+      "text": "        out = reassess_notice("
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 187,
+      "text": "        out = reassess_notice("
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 211,
+      "text": "            reassess_notice(self.conn, tenant_id=T1, card_id=card,"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "line": 221,
+      "text": "            reassess_notice(self.conn, tenant_id=T1, card_id=card,"
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "line": 10,
+      "text": "`record_approval` \u2192 `issue_token` \u2192 outbox \u2192 `claim_for_send` \u2192"
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "line": 71,
+      "text": "from packages.spine.notify.token import issue_token, load_token  # noqa: E402"
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "line": 290,
+      "text": "        token = issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_walk_join.py",
+      "line": 294,
+      "text": "        self.assertEqual(load_token(self.conn, tenant_id=T1,"
+    },
+    {
+      "path": "packages/spine/tests/test_walking_skeleton.py",
+      "line": 38,
+      "text": "    issue_token, snapshot_commitment)"
+    },
+    {
+      "path": "packages/spine/tests/test_walking_skeleton.py",
+      "line": 192,
+      "text": "        token = issue_token(self.conn, tenant_id=T1, approval_id=approval,"
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "line": 21,
+      "text": "from packages.spine.notify.reassess import reassess_notice"
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "line": 275,
+      "text": "                 \"reassess\": lambda: reassess_notice("
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "line": 368,
+      "text": "                    return reassess_notice(writer, tenant_id=T1, card_id=card,"
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "line": 416,
+      "text": "                        return reassess_notice(writer, tenant_id=T1, card_id=old_card,"
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "line": 490,
+      "text": "        a, oa = self._start(lambda: reassess_notice("
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "line": 494,
+      "text": "        reassess_notice(self.conn, tenant_id=T1, card_id=card, notice_id=notice,"
+    }
+  ]
+}
