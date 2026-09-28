@@ -1,0 +1,6 @@
+test_real_stopped_worker_receipt_recovery_restart_second_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 40.276s
+
+OK

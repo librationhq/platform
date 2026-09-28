@@ -1,0 +1,24 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_real_stopped_worker_receipt_recovery_restart_second_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode) ... FAIL
+
+======================================================================
+FAIL: test_real_stopped_worker_receipt_recovery_restart_second_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_beat_watch.py", line 128, in test_real_stopped_worker_receipt_recovery_restart_second_episode
+    self.observer('init')
+    ~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_beat_watch.py", line 83, in observer
+    return self.run_child(ENTRY, command, '--config', self.config_path, *args, expected=expected)
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_beat_watch.py", line 65, in run_child
+    self.assertEqual(p.returncode, expected, p.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : /opt/homebrew/opt/python@3.14/bin/python3.14: Error while finding module specification for 'packages.spine.operations.beat_watch' (ModuleNotFoundError: No module named 'packages.spine.operations')
+
+
+----------------------------------------------------------------------
+Ran 1 test in 17.277s
+
+FAILED (failures=1)

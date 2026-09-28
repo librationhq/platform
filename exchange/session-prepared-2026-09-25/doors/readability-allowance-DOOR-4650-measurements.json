@@ -1,0 +1,211 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+  "base": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+  "pre_outage": "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+  "old_corpus": {
+    "ref": "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+    "files_scanned": 14,
+    "files_with_units": 13,
+    "surfaces": {
+      "member": {
+        "units": 39,
+        "over20": 2,
+        "within20_percent": 94.87179487179488,
+        "long": [
+          {
+            "path": "ReportPage.tsx",
+            "words": 32,
+            "text": "Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up."
+          },
+          {
+            "path": "ReportPage.tsx",
+            "words": 22,
+            "text": "campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number."
+          }
+        ]
+      },
+      "console": {
+        "units": 82,
+        "over20": 1,
+        "within20_percent": 98.78048780487805,
+        "long": [
+          {
+            "path": "console/Quarantine.tsx",
+            "words": 25,
+            "text": "Not a queued report \u2014 this is a staged event the record could not fold, so there is nothing here to put back through intake."
+          }
+        ]
+      }
+    }
+  },
+  "current_corpus": {
+    "ref": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+    "files_scanned": 14,
+    "files_with_units": 13,
+    "surfaces": {
+      "member": {
+        "units": 40,
+        "over20": 2,
+        "within20_percent": 95.0,
+        "long": [
+          {
+            "path": "ReportPage.tsx",
+            "words": 32,
+            "text": "Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up."
+          },
+          {
+            "path": "ReportPage.tsx",
+            "words": 22,
+            "text": "campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number."
+          }
+        ]
+      },
+      "console": {
+        "units": 82,
+        "over20": 1,
+        "within20_percent": 98.78048780487805,
+        "long": [
+          {
+            "path": "console/Quarantine.tsx",
+            "words": 25,
+            "text": "Not a queued report \u2014 this is a staged event the record could not fold, so there is nothing here to put back through intake."
+          }
+        ]
+      }
+    }
+  },
+  "final_corpus": {
+    "ref": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+    "files_scanned": 14,
+    "files_with_units": 13,
+    "surfaces": {
+      "member": {
+        "units": 40,
+        "over20": 2,
+        "within20_percent": 95.0,
+        "long": [
+          {
+            "path": "ReportPage.tsx",
+            "words": 32,
+            "text": "Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up."
+          },
+          {
+            "path": "ReportPage.tsx",
+            "words": 22,
+            "text": "campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number."
+          }
+        ]
+      },
+      "console": {
+        "units": 82,
+        "over20": 1,
+        "within20_percent": 98.78048780487805,
+        "long": [
+          {
+            "path": "console/Quarantine.tsx",
+            "words": 25,
+            "text": "Not a queued report \u2014 this is a staged event the record could not fold, so there is nothing here to put back through intake."
+          }
+        ]
+      }
+    }
+  },
+  "added": [
+    [
+      "ReportPage.tsx",
+      "If someone may be in danger"
+    ]
+  ],
+  "removed": [],
+  "full_ast_equal_except_allowance": true,
+  "functions": [
+    "_visible_texts",
+    "_sentences",
+    "_syllables",
+    "_surface_sentences",
+    "test_this_guard_can_actually_SEE_the_copy_on_BOTH_surfaces",
+    "test_BOTH_surfaces_meet_AC7s_SENTENCE_LENGTH_floor",
+    "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor",
+    "test_BOTH_surfaces_meet_AC7s_READING_GRADE_floor"
+  ],
+  "assertion_calls": [
+    "assertGreaterEqual",
+    "assertGreaterEqual",
+    "assertTrue",
+    "assertTrue",
+    "assertGreaterEqual",
+    "assertLessEqual",
+    "assertEqual",
+    "assertEqual"
+  ],
+  "thresholds": {
+    "FK_FLOOR": 8.0,
+    "SHORT_SENTENCE_WORDS": 20,
+    "SHORT_SENTENCE_PCT": 95.0
+  },
+  "red": {
+    "tests": 1,
+    "failures": 1,
+    "errors": 0,
+    "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_prior4650.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... \n  test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_prior4650.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... FAIL\n\n======================================================================\nFAIL: test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_prior4650.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/readability-door4650-prior.py\", line 626, in test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        allowed, 0,\n        ^^^^^^^^^^^\n    ...<5 lines>...\n        \"that outlives its fact is a comment that outlives \"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        \"its fact, which is the class this file exists for\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 2 != 0 : the member surface now CLEARS AC-7's sentence floor on its own (95.0000% of 40 sentences), and `DOCKETED_UNDER_FLOOR` still allows it 2. The debt is paid; delete the entry in the same commit that paid it. A docket that outlives its fact is a comment that outlives its fact, which is the class this file exists for\n\n----------------------------------------------------------------------\nRan 1 test in 0.009s\n\nFAILED (failures=1)\n"
+  },
+  "checks": [
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "unittest",
+        "packages.spine.tests.test_readability_floor",
+        "-v"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "test_BOTH_surfaces_meet_AC7s_READING_GRADE_floor (packages.spine.tests.test_readability_floor.ReadabilityFloorTest.test_BOTH_surfaces_meet_AC7s_READING_GRADE_floor)\nFlesch-Kincaid \u2264 8. This one PASSED on first measurement ... ok\ntest_BOTH_surfaces_meet_AC7s_SENTENCE_LENGTH_floor (packages.spine.tests.test_readability_floor.ReadabilityFloorTest.test_BOTH_surfaces_meet_AC7s_SENTENCE_LENGTH_floor)\n\u2265 95% of sentences \u2264 20 words. **This failed when first ... ok\ntest_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (packages.spine.tests.test_readability_floor.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... ok\ntest_this_guard_can_actually_SEE_the_copy_on_BOTH_surfaces (packages.spine.tests.test_readability_floor.ReadabilityFloorTest.test_this_guard_can_actually_SEE_the_copy_on_BOTH_surfaces)\n**THE VACUITY HALF, and it comes first on purpose.** ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.015s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0,
+      "stdout": "archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "evals/check_landing.py",
+        "--base",
+        "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+        "--head",
+        "HEAD"
+      ],
+      "exit": 0,
+      "stdout": "check_landing: base 6fffab7bac34  head HEAD  1 commit(s)  1 path(s)\n\u2022 sealed set: \u2713 none of the 12 sealed paths touched, no never-open lane touched\n\u2022 append-only: \u2713 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer\n  \u00b7 fix_plan.md untouched\n  \u00b7 session/HANDOFF_LOG.md untouched\n\u2022 trailers: \u2713 1 commit(s), parsed by `git interpret-trailers --parse`\n  \u00b7 5a89646 declares: unattended \u00b7 rulings 64 89 99 100 \u00b7 PR-33 local instrument maintenance\n\u2022 digests: \u2713 0 claim(s) added, 0 checkable against the tree\n\u2022 person-data: \u2713 clean over 5 added line(s) in 1 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)\n\ncheck_landing: \u2713 all five checks clean\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+        "diff",
+        "--check",
+        "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+        "HEAD"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "scope": "5\t1\tpackages/spine/tests/test_readability_floor.py\n",
+  "diff": "diff --git a/packages/spine/tests/test_readability_floor.py b/packages/spine/tests/test_readability_floor.py\nindex d7b67f5a..47ed2370 100644\n--- a/packages/spine/tests/test_readability_floor.py\n+++ b/packages/spine/tests/test_readability_floor.py\n@@ -190,7 +190,11 @@ SHORT_SENTENCE_PCT = 95.0\n #: this module measures BOTH readings, asserts the pooled one as a floor,\n #: and holds the per-surface one open as a named debt \u2014 because the\n #: distributive reading is the one every qualified source actually writes.\n-DOCKETED_UNDER_FLOOR = {\"member\": 2}\n+# 2026-09-28 correction to the historical allowance above: the independently\n+# added outage heading is one extracted member sentence, taking39 to40 and\n+# 94.8718% to95%. The same two long sentences remain. Retire the allowance;\n+# no extractor, floor, assertion or product copy changes in this correction.\n+DOCKETED_UNDER_FLOOR = {}\n \n _JSX_COMMENT = re.compile(r\"\\{\\s*/\\*.*?\\*/\\s*\\}\", re.S)\n _BLOCK_COMMENT = re.compile(r\"/\\*.*?\\*/\", re.S)\n",
+  "old_blob": "d7b67f5ad8128a48ac4aa5a8618ba4359bf33d43",
+  "new_blob": "47ed237022a865e8089041ff25cb3373422b6c54",
+  "final_status": "",
+  "final_head": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0"
+}

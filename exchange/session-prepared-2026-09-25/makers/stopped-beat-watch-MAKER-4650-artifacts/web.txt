@@ -1,0 +1,80 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+ RUN  v4.1.10 ~/.codex/worktrees/percard-sort-door/Libration AI Platform/web
+
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before 36ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console 62ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant 11ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent 25ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it 51ms
+ ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name 11ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight 6ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register 11ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders a FROZEN switch with the named human and the reason 12ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them 9ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank 7ms
+stdout | src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+axe /console: 1 rule(s) INCOMPLETE (not passes): color-contrast
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 68ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > keeps the ACT BEHIND A COVER — nothing to hold until it is lifted 8ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > states the CONSEQUENCE in his own words, and keeps it on screen 7ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason 7ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release 3253ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower 3057ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only 3230ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion 11ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself 9ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > offers NO ACT AT ALL when nobody is at the seat 8ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register 3068ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own 3030ms
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there 10ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer 3023ms
+Not implemented: Window's scrollTo() method
+Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+ ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS 3026ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face 104ms
+Not implemented: Window's scrollTo() method
+ ✓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a LIST detail earns the existing fallback 3017ms
+ ✓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a STRING detail is still the server's own words 3018ms
+
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+   Start at  07:03:32
+   Duration  29.92s (transform 322ms, setup 0ms, import 690ms, tests 28.23s, environment 792ms)
+

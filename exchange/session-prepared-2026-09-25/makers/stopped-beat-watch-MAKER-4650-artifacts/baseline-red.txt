@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline) ... FAIL
+
+======================================================================
+FAIL: test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_beat_watch.py", line 488, in test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline
+    self.assertEqual(view['episodes'][0]['opening_mark'], mark)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != '2026-01-01T00:00:00+00:00'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.397s
+
+FAILED (failures=1)

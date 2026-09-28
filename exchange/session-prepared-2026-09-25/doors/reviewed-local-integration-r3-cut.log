@@ -1,0 +1,51 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+HEAD is now at ac26388c records: part 13 of 2026-09-26 — the docket and register to the cut, records door 4625's report as evidence
+base ac26388c
+cherry-picked 28 commit(s): the count matches and every original is named once by its -x trailer; the sequence completed
+  blob ids identical for 26 of 27 compared files between the picked commits and the landing head; 0 file(s) differ only by main's own movement since the maker's base and 1 file(s) only because several picked commits from separate branches touch them, the picked hunk lines byte-identical to each maker's; 1 generated file(s) regenerated and checked instead
+  architecture map regenerated (the unit changed what it maps)
+check_landing: base origin/main  head HEAD  29 commit(s)  29 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 29 commit(s), parsed by `git interpret-trailers --parse`
+  · c56d148 declares: unattended · rulings 89 99 100 · local integration after independent s
+  · 8afb82f declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · bf62b54 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · c715825 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 271e0fb declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 823f594 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · df1491d declares: unattended · rulings 64 89 99 100 · PR-33 local instrument maintenance
+  · 8e1b0ff declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · e929cfb declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 12caea1 declares: unattended · rulings 89 99 100 · PR-31 · maker preparation; independen
+  · 309c152 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 2a4067a declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 27e09ec declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 1b05bf9 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · a260c4b declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · bf68a3a declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · f88c56f declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 91497c7 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 530ff2c declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 241bea9 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 150459e declares: unattended · rulings 19 89 99 100 · source preparation; independent fo
+  · 6b7509d declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · cf03e35 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 308d345 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · f14039a declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · d468c6e declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · e53becb declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 5cef290 declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+  · 429e2cc declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 2118 added line(s) in 29 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+NOPUSH: the landing is cut and checked at c56d148b on codex/land-reviewed-local-integration-r3-2026-09-28 (worktree ~/.codex/worktrees/tripwire-anchor/Libration AI Platform); nothing pushed — push with: git -C "~/.codex/worktrees/tripwire-anchor/Libration AI Platform" push -q -u origin codex/land-reviewed-local-integration-r3-2026-09-28
+Integration HEAD c56d148b758566e0b74798f7722cb38a9351adc3
+Integration status ''
+Generated picks 28 units 10
+Ledger, admissions and checker register unchanged; original branches preserved.

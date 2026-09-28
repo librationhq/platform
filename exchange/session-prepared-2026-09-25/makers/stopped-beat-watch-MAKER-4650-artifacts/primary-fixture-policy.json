@@ -1,0 +1,25 @@
+{
+  "observer_id": "fictional-worker4650-watch",
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "configured_generation": "fictional-generation-1",
+  "enabled": true,
+  "expected_since": "2026-01-01T00:00:00+00:00",
+  "mode": "fictional_local",
+  "state_dir": "/private/tmp/bw4650-arem_yjx",
+  "receiver_id": "fictional-receiver4650",
+  "socket_path": "/private/tmp/bw4650-arem_yjx/r.sock",
+  "policy": {
+    "policy_id": "fictional-4650-v1",
+    "poll_seconds": 0.15,
+    "stale_seconds": 3.5,
+    "corroboration_seconds": 0.4,
+    "startup_grace_seconds": 3.0,
+    "clock_tolerance_seconds": 0.3,
+    "connect_timeout_seconds": 1,
+    "statement_timeout_seconds": 1,
+    "io_timeout_seconds": 0.4,
+    "retry_seconds": 0.2,
+    "max_attempts": 4,
+    "alert_unavailable": true
+  }
+}

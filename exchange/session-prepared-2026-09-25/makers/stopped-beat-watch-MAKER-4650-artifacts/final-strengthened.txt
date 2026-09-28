@@ -1,0 +1,56 @@
+test_expectation_in_future_does_not_spend_startup_grace (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_expectation_in_future_does_not_spend_startup_grace) ... ok
+test_old_equal_future_regressed_and_epoch_change_never_recover (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_old_equal_future_regressed_and_epoch_change_never_recover) ... ok
+test_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump) ... ok
+test_returned_null_after_completion_is_not_a_first_completion_alarm (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_returned_null_after_completion_is_not_a_first_completion_alarm) ... ok
+test_stale_routes_require_corroboration_and_equality_is_stale (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_stale_routes_require_corroboration_and_equality_is_stale) ... ok
+test_startup_observed_grace_survives_restart_without_renewal (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_observed_grace_survives_restart_without_renewal) ... ok
+test_unreadable_intervals_and_new_run_do_not_count_as_unchanged (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_unreadable_intervals_and_new_run_do_not_count_as_unchanged) ... ok
+test_receipt_identity_validation_and_invalid_success_remain_unknown (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_receipt_identity_validation_and_invalid_success_remain_unknown) ... ok
+test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance) ... ok
+test_configuration_and_required_state_refuse_without_reinitializing (packages.spine.tests.test_beat_watch.BeatWatchLocalProcesses.test_configuration_and_required_state_refuse_without_reinitializing) ... ok
+test_unreadable_source_receiver_and_singleton_are_independent (packages.spine.tests.test_beat_watch.BeatWatchLocalProcesses.test_unreadable_source_receiver_and_singleton_are_independent) ... ok
+test_continued_real_beats_do_not_open_stale_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_continued_real_beats_do_not_open_stale_episode) ... ok
+test_null_disabled_expected_startup_and_missing_tenant_are_distinct (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_null_disabled_expected_startup_and_missing_tenant_are_distinct) ... ok
+test_real_stopped_worker_receipt_recovery_restart_second_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode) ... ok
+test_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)
+**THE AXIS THE SET CONVERSION DROPPED — and it needs its own ... ok
+test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)
+**v1.20 makes skipping an existing check a campaign P0, and ... ok
+test_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)
+**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+test_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)
+The reachability half. A glob that matched nothing, or a scan ... ok
+test_a_refusal_is_this_modules_own_failure (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_refusal_is_this_modules_own_failure)
+F7: a planted refused shape — a module that is a symlink out of ... ok
+test_a_router_the_reader_cannot_resolve_is_listed (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_router_the_reader_cannot_resolve_is_listed)
+F8b: a route whose receiver is not a name bound once, at module ... ok
+test_an_openssl_run_through_a_name_is_seen (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_openssl_run_through_a_name_is_seen)
+F9: an argument list headed by a name the module binds to an ... ok
+test_an_unread_shape_is_listed_never_dropped (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_unread_shape_is_listed_never_dropped)
+F8: every shape the header names as listed — route, router prefix, ... ok
+test_every_read_goes_through_read (packages.spine.tests.test_archmap.ArchitectureMapTest.test_every_read_goes_through_read)
+F3: `_read` is the only door. No `open(`, `.open(`, ... ok
+test_no_read_or_process_escapes_at_run_time (packages.spine.tests.test_archmap.ArchitectureMapTest.test_no_read_or_process_escapes_at_run_time)
+F3 at run time (door 4532 A10; door 4531 A2's residual): a fresh ... ok
+test_only_the_explorer_is_imported (packages.spine.tests.test_archmap.ArchitectureMapTest.test_only_the_explorer_is_imported)
+F5: a generation in a fresh interpreter imports no project module ... ok
+test_read_resolves_before_it_opens (packages.spine.tests.test_archmap.ArchitectureMapTest.test_read_resolves_before_it_opens)
+F3: `_read` resolves a path BEFORE it opens it. A `..` spelling ... ok
+test_the_committed_map_is_the_tree (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_committed_map_is_the_tree)
+F1: the committed bytes ARE a fresh regeneration, or RED. ... ok
+test_the_generator_calls_no_clock (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_calls_no_clock)
+F4b: no clock in `tools/archmap.py` — no import of `datetime`, ... ok
+test_the_generator_reads_only_its_walk (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_reads_only_its_walk)
+F3: every file read during a generation is inside the walk, and ... ok
+test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp)
+F4, by the map's own bytes. ... ok
+test_the_teeth_run_the_generator_unpatched (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_teeth_run_the_generator_unpatched)
+F3c: every function of the generator the teeth run is the tool's ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 89.727s
+
+OK

@@ -1,0 +1,250 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+  "base": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+  "pre_outage": "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+  "initial_status": "clean",
+  "allowances": [
+    {
+      "member": 2
+    },
+    {}
+  ],
+  "entire_ast_equal_except_allowance": true,
+  "thresholds": [
+    8.0,
+    20,
+    95.0
+  ],
+  "cases": [
+    {
+      "label": "current corpus, current empty allowance, all four actual tests",
+      "tests_run": 4,
+      "failures": 0,
+      "errors": 0,
+      "expected_failures": 0,
+      "output": "test_BOTH_surfaces_meet_AC7s_READING_GRADE_floor (readability_current4644.ReadabilityFloorTest.test_BOTH_surfaces_meet_AC7s_READING_GRADE_floor)\nFlesch-Kincaid \u2264 8. This one PASSED on first measurement ... ok\ntest_BOTH_surfaces_meet_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_BOTH_surfaces_meet_AC7s_SENTENCE_LENGTH_floor)\n\u2265 95% of sentences \u2264 20 words. **This failed when first ... ok\ntest_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... ok\ntest_this_guard_can_actually_SEE_the_copy_on_BOTH_surfaces (readability_current4644.ReadabilityFloorTest.test_this_guard_can_actually_SEE_the_copy_on_BOTH_surfaces)\n**THE VACUITY HALF, and it comes first on purpose.** ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.014s\n\nOK\n"
+    },
+    {
+      "label": "current corpus, former module and former allowance",
+      "tests_run": 1,
+      "failures": 1,
+      "errors": 0,
+      "expected_failures": 1,
+      "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_prior4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... \n  test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_prior4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... FAIL\n\n======================================================================\nFAIL: test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_prior4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_readability_floor.py\", line 626, in test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor\n    pct = 100.0 * (len(rows) - len(long)) / len(rows)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<7 lines>...\n                f\"sentences), and `DOCKETED_UNDER_FLOOR` still \"\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 2 != 0 : the member surface now CLEARS AC-7's sentence floor on its own (95.0000% of 40 sentences), and `DOCKETED_UNDER_FLOOR` still allows it 2. The debt is paid; delete the entry in the same commit that paid it. A docket that outlives its fact is a comment that outlives its fact, which is the class this file exists for\n\n----------------------------------------------------------------------\nRan 1 test in 0.004s\n\nFAILED (failures=1)\n"
+    },
+    {
+      "label": "prior 39-unit member corpus, current empty allowance",
+      "tests_run": 1,
+      "failures": 1,
+      "errors": 0,
+      "expected_failures": 1,
+      "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... \n  test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... FAIL\n\n======================================================================\nFAIL: test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_readability_floor.py\", line 640, in test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        len(long), allowed,\n        ^^^^^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        \"is genuinely larger than was disclosed, which is a \"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        \"finding for the founder and not for this number\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 2 != 0 : the member surface reads 94.8718% of 39 sentences \u2264 20 words against AC-7's ratified \u2265 95.0%, with 2 over-long where 0 is docketed. Over-long: [ReportPage.tsx] (32w) Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up. | [ReportPage.tsx] (22w) campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number.. Either the copy grew a new long sentence \u2014 fix it, do not raise the allowance \u2014 or the shortfall is genuinely larger than was disclosed, which is a finding for the founder and not for this number\n\n----------------------------------------------------------------------\nRan 1 test in 0.004s\n\nFAILED (failures=1)\n"
+    },
+    {
+      "label": "exact95percent_20units_one21word",
+      "tests_run": 1,
+      "failures": 0,
+      "errors": 0,
+      "expected_failures": 0,
+      "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n"
+    },
+    {
+      "label": "below95percent_19units_one21word",
+      "tests_run": 1,
+      "failures": 1,
+      "errors": 0,
+      "expected_failures": 1,
+      "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... \n  test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... FAIL\n\n======================================================================\nFAIL: test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_readability_floor.py\", line 640, in test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        len(long), allowed,\n        ^^^^^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        \"is genuinely larger than was disclosed, which is a \"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        \"finding for the founder and not for this number\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : the member surface reads 94.7368% of 19 sentences \u2264 20 words against AC-7's ratified \u2265 95.0%, with 1 over-long where 0 is docketed. Over-long: [ReportPage.tsx] (21w) path path path path path path path path path path path path path path path path path path path path path.. Either the copy grew a new long sentence \u2014 fix it, do not raise the allowance \u2014 or the shortfall is genuinely larger than was disclosed, which is a finding for the founder and not for this number\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n"
+    },
+    {
+      "label": "twenty_words_is_short",
+      "tests_run": 1,
+      "failures": 0,
+      "errors": 0,
+      "expected_failures": 0,
+      "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n"
+    },
+    {
+      "label": "twenty_one_words_is_long",
+      "tests_run": 1,
+      "failures": 1,
+      "errors": 0,
+      "expected_failures": 1,
+      "output": "test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor)\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... \n  test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick ... FAIL\n\n======================================================================\nFAIL: test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor (readability_current4644.ReadabilityFloorTest.test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor) (surface='member')\n**THE DISTRIBUTIVE READING, MEASURED \u2014 the leg the pooled tick\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_readability_floor.py\", line 640, in test_EACH_SURFACE_SEPARATELY_meets_AC7s_SENTENCE_LENGTH_floor\n    self.assertEqual(\n    ~~~~~~~~~~~~~~~~^\n        len(long), allowed,\n        ^^^^^^^^^^^^^^^^^^^\n    ...<9 lines>...\n        \"is genuinely larger than was disclosed, which is a \"\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        \"finding for the founder and not for this number\")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 1 != 0 : the member surface reads 0.0000% of 1 sentences \u2264 20 words against AC-7's ratified \u2265 95.0%, with 1 over-long where 0 is docketed. Over-long: [ReportPage.tsx] (21w) path path path path path path path path path path path path path path path path path path path path path.. Either the copy grew a new long sentence \u2014 fix it, do not raise the allowance \u2014 or the shortfall is genuinely larger than was disclosed, which is a finding for the founder and not for this number\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (failures=1)\n"
+    }
+  ],
+  "corpora": {
+    "83e253b9639458a3969fd82fbaa14ed4f802ccf3": {
+      "member": {
+        "units": 39,
+        "long": [
+          [
+            "ReportPage.tsx",
+            "Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up.",
+            32
+          ],
+          [
+            "ReportPage.tsx",
+            "campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number.",
+            22
+          ]
+        ],
+        "short_percent": 94.87179487179488
+      },
+      "console": {
+        "units": 82,
+        "long": [
+          [
+            "console/Quarantine.tsx",
+            "Not a queued report \u2014 this is a staged event the record could not fold, so there is nothing here to put back through intake.",
+            25
+          ]
+        ],
+        "short_percent": 98.78048780487805
+      },
+      "source_files": 14
+    },
+    "6fffab7bac34c1d6e6ca00048e830e6dafb66699": {
+      "member": {
+        "units": 40,
+        "long": [
+          [
+            "ReportPage.tsx",
+            "Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up.",
+            32
+          ],
+          [
+            "ReportPage.tsx",
+            "campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number.",
+            22
+          ]
+        ],
+        "short_percent": 95.0
+      },
+      "console": {
+        "units": 82,
+        "long": [
+          [
+            "console/Quarantine.tsx",
+            "Not a queued report \u2014 this is a staged event the record could not fold, so there is nothing here to put back through intake.",
+            25
+          ]
+        ],
+        "short_percent": 98.78048780487805
+      },
+      "source_files": 14
+    },
+    "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0": {
+      "member": {
+        "units": 40,
+        "long": [
+          [
+            "ReportPage.tsx",
+            "Campus is getting an unusual number of reports right now, so yours is queued rather than opened yet \u2014 it is saved, it is not lost, and it will be picked up.",
+            32
+          ],
+          [
+            "ReportPage.tsx",
+            "campus is receiving an unusual number of reports right now, so it has not been opened yet and has no reference number.",
+            22
+          ]
+        ],
+        "short_percent": 95.0
+      },
+      "console": {
+        "units": 82,
+        "long": [
+          [
+            "console/Quarantine.tsx",
+            "Not a queued report \u2014 this is a staged event the record could not fold, so there is nothing here to put back through intake.",
+            25
+          ]
+        ],
+        "short_percent": 98.78048780487805
+      },
+      "source_files": 14
+    }
+  },
+  "added_units": [
+    [
+      "ReportPage.tsx",
+      "If someone may be in danger"
+    ]
+  ],
+  "removed_units": [],
+  "specimens": {
+    "exact95percent_20units_one21word": {
+      "member": {
+        "units": 20,
+        "long": [
+          [
+            "ReportPage.tsx",
+            "path path path path path path path path path path path path path path path path path path path path path.",
+            21
+          ]
+        ],
+        "short_percent": 95.0
+      },
+      "console": {
+        "units": 1,
+        "long": [],
+        "short_percent": 100.0
+      }
+    },
+    "below95percent_19units_one21word": {
+      "member": {
+        "units": 19,
+        "long": [
+          [
+            "ReportPage.tsx",
+            "path path path path path path path path path path path path path path path path path path path path path.",
+            21
+          ]
+        ],
+        "short_percent": 94.73684210526316
+      },
+      "console": {
+        "units": 1,
+        "long": [],
+        "short_percent": 100.0
+      }
+    },
+    "twenty_words_is_short": {
+      "member": {
+        "units": 1,
+        "long": [],
+        "short_percent": 100.0
+      },
+      "console": {
+        "units": 1,
+        "long": [],
+        "short_percent": 100.0
+      }
+    },
+    "twenty_one_words_is_long": {
+      "member": {
+        "units": 1,
+        "long": [
+          [
+            "ReportPage.tsx",
+            "path path path path path path path path path path path path path path path path path path path path path.",
+            21
+          ]
+        ],
+        "short_percent": 0.0
+      },
+      "console": {
+        "units": 1,
+        "long": [],
+        "short_percent": 100.0
+      }
+    }
+  },
+  "temporary_input_root": "/private/tmp/readability-inputs-4644-h0fs56bn",
+  "temporary_input_removed": true,
+  "final_status": "",
+  "final_head": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+  "diff_numstat": "5\t1\tpackages/spine/tests/test_readability_floor.py\n"
+}

@@ -1,0 +1,122 @@
+{
+  "boundary": "fictional_local_unix_v1",
+  "messages": [
+    {
+      "message_id": "3914f220-07e1-49ab-8f35-c2ef6717ff8d",
+      "payload": {
+        "boundary": "fictional_local_unix_v1",
+        "configured_generation": "fictional-generation-1",
+        "configured_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "episode_id": "fe5dc475-cd45-4e48-848f-d4b53174a8e7",
+        "kind": "opening",
+        "mark": "2026-09-28T01:42:41.011396+00:00",
+        "message_id": "3914f220-07e1-49ab-8f35-c2ef6717ff8d",
+        "observed_at": "2026-09-28T01:42:44.612150+00:00",
+        "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "observer_id": "fictional-worker4650-watch",
+        "opening_message_id": null,
+        "policy": {
+          "alert_unavailable": true,
+          "clock_tolerance_seconds": 0.3,
+          "connect_timeout_seconds": 1,
+          "corroboration_seconds": 0.4,
+          "io_timeout_seconds": 0.4,
+          "max_attempts": 4,
+          "policy_id": "fictional-4650-v1",
+          "poll_seconds": 0.15,
+          "retry_seconds": 0.2,
+          "stale_seconds": 3.5,
+          "startup_grace_seconds": 3.0,
+          "statement_timeout_seconds": 1
+        },
+        "reason": "no_completed_beat_recorded"
+      },
+      "receipt": {
+        "boundary": "fictional_local_unix_v1",
+        "episode_id": "fe5dc475-cd45-4e48-848f-d4b53174a8e7",
+        "message_id": "3914f220-07e1-49ab-8f35-c2ef6717ff8d",
+        "payload_sha256": "c305aa91b9ed6c4d0c405390098d0c31c3c6062fb4a053aa5e467b07bfcf3397",
+        "receipt_id": "ae072b07-cb12-4d4a-9093-122d00a49ace",
+        "receiver_id": "fictional-receiver4650"
+      }
+    },
+    {
+      "message_id": "1d987df1-67ef-4ffa-a4b0-da8c175d42de",
+      "payload": {
+        "boundary": "fictional_local_unix_v1",
+        "configured_generation": "fictional-generation-1",
+        "configured_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "episode_id": "fe5dc475-cd45-4e48-848f-d4b53174a8e7",
+        "kind": "recovery",
+        "mark": "2026-09-28T01:42:45.266963+00:00",
+        "message_id": "1d987df1-67ef-4ffa-a4b0-da8c175d42de",
+        "observed_at": "2026-09-28T01:42:45.298512+00:00",
+        "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "observer_id": "fictional-worker4650-watch",
+        "opening_message_id": "3914f220-07e1-49ab-8f35-c2ef6717ff8d",
+        "policy": {
+          "alert_unavailable": true,
+          "clock_tolerance_seconds": 0.3,
+          "connect_timeout_seconds": 1,
+          "corroboration_seconds": 0.4,
+          "io_timeout_seconds": 0.4,
+          "max_attempts": 4,
+          "policy_id": "fictional-4650-v1",
+          "poll_seconds": 0.15,
+          "retry_seconds": 0.2,
+          "stale_seconds": 3.5,
+          "startup_grace_seconds": 3.0,
+          "statement_timeout_seconds": 1
+        },
+        "reason": "fresh_completion_resumed"
+      },
+      "receipt": {
+        "boundary": "fictional_local_unix_v1",
+        "episode_id": "fe5dc475-cd45-4e48-848f-d4b53174a8e7",
+        "message_id": "1d987df1-67ef-4ffa-a4b0-da8c175d42de",
+        "payload_sha256": "7f52ca1fd83da56288a1e18871d67888e0685d4786aea685d55a7d722a966882",
+        "receipt_id": "74fec58c-0ddb-45ff-9cc4-02f1ccbc98a8",
+        "receiver_id": "fictional-receiver4650"
+      }
+    },
+    {
+      "message_id": "fc203013-12ae-4000-9359-3e8bfb670aa4",
+      "payload": {
+        "boundary": "fictional_local_unix_v1",
+        "configured_generation": "fictional-generation-1",
+        "configured_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "episode_id": "46b44ef5-b571-4073-b615-9bc10bcf24ba",
+        "kind": "opening",
+        "mark": "2026-09-28T01:42:45.266963+00:00",
+        "message_id": "fc203013-12ae-4000-9359-3e8bfb670aa4",
+        "observed_at": "2026-09-28T01:42:48.877702+00:00",
+        "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "observer_id": "fictional-worker4650-watch",
+        "opening_message_id": null,
+        "policy": {
+          "alert_unavailable": true,
+          "clock_tolerance_seconds": 0.3,
+          "connect_timeout_seconds": 1,
+          "corroboration_seconds": 0.4,
+          "io_timeout_seconds": 0.4,
+          "max_attempts": 4,
+          "policy_id": "fictional-4650-v1",
+          "poll_seconds": 0.15,
+          "retry_seconds": 0.2,
+          "stale_seconds": 3.5,
+          "startup_grace_seconds": 3.0,
+          "statement_timeout_seconds": 1
+        },
+        "reason": "no_completed_beat_recorded"
+      },
+      "receipt": {
+        "boundary": "fictional_local_unix_v1",
+        "episode_id": "46b44ef5-b571-4073-b615-9bc10bcf24ba",
+        "message_id": "fc203013-12ae-4000-9359-3e8bfb670aa4",
+        "payload_sha256": "df547bb85bd04e8530fe0096829d1c9d36eb88b09aff560050266d234fe040c4",
+        "receipt_id": "444f3364-6519-43f8-936c-6b04cf467523",
+        "receiver_id": "fictional-receiver4650"
+      }
+    }
+  ]
+}

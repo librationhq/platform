@@ -1,0 +1,2813 @@
+{
+  "policy": {
+    "observer_id": "fictional-worker4650-watch",
+    "tenant_id": "00000000-0000-4000-8000-000000000001",
+    "configured_generation": "fictional-generation-1",
+    "enabled": true,
+    "expected_since": "2026-01-01T00:00:00+00:00",
+    "mode": "fictional_local",
+    "state_dir": "/private/tmp/bw4650-9l7d_1d5",
+    "receiver_id": "fictional-receiver4650",
+    "socket_path": "/private/tmp/bw4650-9l7d_1d5/r.sock",
+    "policy": {
+      "policy_id": "fictional-4650-v1",
+      "poll_seconds": 0.15,
+      "stale_seconds": 2.5,
+      "corroboration_seconds": 0.4,
+      "startup_grace_seconds": 3.0,
+      "clock_tolerance_seconds": 0.3,
+      "connect_timeout_seconds": 1,
+      "statement_timeout_seconds": 1,
+      "io_timeout_seconds": 0.4,
+      "retry_seconds": 0.2,
+      "max_attempts": 4,
+      "alert_unavailable": true
+    }
+  },
+  "children": [
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "init",
+        "--config",
+        "/private/tmp/bw4650-9l7d_1d5/config.json"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.worker",
+        "--once"
+      ],
+      "exit": 0,
+      "stdout": "worker: anchoring unconfigured \u2014 no SPINE_LOCAL_TSA_DIR (a local test authority for the fictional campus; the production authority is the founder's configuration \u2014 proof/TSA_CHARTER.md)\nworker: calendar unconfigured \u2014 the tenant carries no timezone (0075's column awaits Gate A's hands-list) \u2014 a window without a timezone is a guessed clock\nworker: wires unconfigured \u2014 sms (no provider), email (no provider)\n",
+      "stderr": "understanding: unconfigured \u2014 missing FIREWORKS_API_KEY, calendar_window\nbeat: {\"lifecycle\": {\"expired\": 0}, \"last_inch\": {\"opened\": 0, \"standing\": 0, \"refused\": 0}, \"chain\": {\"sealed\": 0, \"quarantined\": 0, \"anchored\": 0, \"anchoring\": \"unconfigured\"}, \"workorder\": {\"drafted\": 0, \"in_flight\": 0, \"push_failed\": 0, \"elevated_withheld\": 0, \"stranded\": 0, \"failures\": []}, \"stale\": {\"notice_tasks\": 0, \"card_tasks\": 0, \"ack_tasks\": 0, \"routed_tasks\": 0}}\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "export",
+        "--config",
+        "/private/tmp/bw4650-9l7d_1d5/config.json"
+      ],
+      "exit": 0,
+      "stdout": "{\"alerting_state\":\"fictional_boundary_only\",\"artifact_kind\":\"operational_observer_history\",\"attempts\":[],\"episodes\":[],\"events\":[{\"data\":{\"config\":{\"configured_generation\":\"fictional-generation-1\",\"enabled\":true,\"expected_since\":\"2026-01-01T00:00:00+00:00\",\"mode\":\"fictional_local\",\"observer_id\":\"fictional-worker4650-watch\",\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"receiver_id\":\"fictional-receiver4650\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"coverage\":\"first_run\",\"previous_run_id\":null,\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"started_at\":\"2026-09-28T01:42:29.352800+00:00\"},\"kind\":\"run_start\",\"sequence\":1},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"reacquiring\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.24414300918579102,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.370049+00:00\",\"mark\":\"2026-09-28T01:42:29.125906+00:00\",\"mono_end\":170506.387485083,\"mono_start\":170506.368903583,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.353570+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.370049+00:00\",\"mark\":\"2026-09-28T01:42:29.125906+00:00\",\"mono_end\":170506.387485083,\"mono_start\":170506.368903583,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.353570+00:00\"},\"unchanged_since\":170506.387485083}},\"kind\":\"observation\",\"sequence\":2},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.07520222663879395,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.530985+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.548246041,\"mono_start\":170506.540100416,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.524771+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.530985+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.548246041,\"mono_start\":170506.540100416,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.524771+00:00\"},\"unchanged_since\":170506.548246041}},\"kind\":\"observation\",\"sequence\":3},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.2466130256652832,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1610053339973092},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.702396+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.719607291,\"mono_start\":170506.709251375,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.693923+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.702396+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.719607291,\"mono_start\":170506.709251375,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.693923+00:00\"},\"unchanged_since\":170506.548246041}},\"kind\":\"observation\",\"sequence\":4},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.41392016410827637,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.32524050000938587},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.869703+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.886989291,\"mono_start\":170506.873486541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.858160+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.869703+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.886989291,\"mono_start\":170506.873486541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.858160+00:00\"},\"unchanged_since\":170506.548246041}},\"kind\":\"observation\",\"sequence\":5},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5873270034790039,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.4994302919949405},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.043110+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170507.060351375,\"mono_start\":170507.047676333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.032354+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.043110+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170507.060351375,\"mono_start\":170507.047676333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.032354+00:00\"},\"unchanged_since\":170506.548246041}},\"kind\":\"observation\",\"sequence\":6},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.12416315078735352,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.213406+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.230668291,\"mono_start\":170507.215480083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.200158+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.213406+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.230668291,\"mono_start\":170507.215480083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.200158+00:00\"},\"unchanged_since\":170507.230668291}},\"kind\":\"observation\",\"sequence\":7},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3066740036010742,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1616977089724969},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.395917+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.41329825,\"mono_start\":170507.392366,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.377049+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.395917+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.41329825,\"mono_start\":170507.392366,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.377049+00:00\"},\"unchanged_since\":170507.230668291}},\"kind\":\"observation\",\"sequence\":8},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.47156596183776855,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33563354198122397},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.560809+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.577996416,\"mono_start\":170507.566301833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.550978+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.560809+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.577996416,\"mono_start\":170507.566301833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.550978+00:00\"},\"unchanged_since\":170507.230668291}},\"kind\":\"observation\",\"sequence\":9},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.630316972732544,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.49875104197417386},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.719560+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.736806875,\"mono_start\":170507.729419333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.714098+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.719560+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.736806875,\"mono_start\":170507.729419333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.714098+00:00\"},\"unchanged_since\":170507.230668291}},\"kind\":\"observation\",\"sequence\":10},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.15430188179016113,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.886015+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170507.903308416,\"mono_start\":170507.89013075,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.874812+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.886015+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170507.903308416,\"mono_start\":170507.89013075,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.874812+00:00\"},\"unchanged_since\":170507.903308416}},\"kind\":\"observation\",\"sequence\":11},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3293130397796631,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.15352545899804682},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.061026+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.0784805,\"mono_start\":170508.056833875,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.041522+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.061026+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.0784805,\"mono_start\":170508.056833875,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.041522+00:00\"},\"unchanged_since\":170507.903308416}},\"kind\":\"observation\",\"sequence\":12},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.4983358383178711,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33034787501674145},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.230049+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.24731,\"mono_start\":170508.233656291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.218340+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.230049+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.24731,\"mono_start\":170508.233656291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.218340+00:00\"},\"unchanged_since\":170507.903308416}},\"kind\":\"observation\",\"sequence\":13},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.014909029006958008,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.397945+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.415129583,\"mono_start\":170508.407138125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.391823+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.397945+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.415129583,\"mono_start\":170508.407138125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.391823+00:00\"},\"unchanged_since\":170508.415129583}},\"kind\":\"observation\",\"sequence\":14},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.19184112548828125,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1572599170031026},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.574877+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.592236791,\"mono_start\":170508.5723895,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.557098+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.574877+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.592236791,\"mono_start\":170508.5723895,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.557098+00:00\"},\"unchanged_since\":170508.415129583}},\"kind\":\"observation\",\"sequence\":15},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3686361312866211,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33734395800274797},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.751672+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.76914325,\"mono_start\":170508.752473541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.737172+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.751672+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.76914325,\"mono_start\":170508.752473541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.737172+00:00\"},\"unchanged_since\":170508.415129583}},\"kind\":\"observation\",\"sequence\":16},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5347630977630615,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5078377079917118},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.917799+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.935042125,\"mono_start\":170508.922967291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.907656+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.917799+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.935042125,\"mono_start\":170508.922967291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.907656+00:00\"},\"unchanged_since\":170508.415129583}},\"kind\":\"observation\",\"sequence\":17},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.042099952697753906,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.076976+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.094213083,\"mono_start\":170509.08672925,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.071418+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.076976+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.094213083,\"mono_start\":170509.08672925,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.071418+00:00\"},\"unchanged_since\":170509.094213083}},\"kind\":\"observation\",\"sequence\":18},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.21638798713684082,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1579176249797456},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.251264+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.268526958,\"mono_start\":170509.252130708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.236827+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.251264+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.268526958,\"mono_start\":170509.252130708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.236827+00:00\"},\"unchanged_since\":170509.094213083}},\"kind\":\"observation\",\"sequence\":19},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3953738212585449,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33239624998532236},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.430250+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.447648375,\"mono_start\":170509.426609333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.411306+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.430250+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.447648375,\"mono_start\":170509.426609333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.411306+00:00\"},\"unchanged_since\":170509.094213083}},\"kind\":\"observation\",\"sequence\":20},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5665779113769531,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5127782500057947},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.601454+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.61864625,\"mono_start\":170509.606991333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.591685+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.601454+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.61864625,\"mono_start\":170509.606991333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.591685+00:00\"},\"unchanged_since\":170509.094213083}},\"kind\":\"observation\",\"sequence\":21},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.07923007011413574,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.764941+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.782220041,\"mono_start\":170509.7734815,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.758177+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.764941+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.782220041,\"mono_start\":170509.7734815,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.758177+00:00\"},\"unchanged_since\":170509.782220041}},\"kind\":\"observation\",\"sequence\":22},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.2549130916595459,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.16078504201141186},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.940624+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.95795575,\"mono_start\":170509.943005083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.927705+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.940624+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.95795575,\"mono_start\":170509.943005083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.927705+00:00\"},\"unchanged_since\":170509.782220041}},\"kind\":\"observation\",\"sequence\":23},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.42499303817749023,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.3333176670130342},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.110704+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.127935916,\"mono_start\":170510.115537708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.100236+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.110704+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.127935916,\"mono_start\":170510.115537708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.100236+00:00\"},\"unchanged_since\":170509.782220041}},\"kind\":\"observation\",\"sequence\":24},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5935671329498291,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5072760840121191},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.279278+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.296479875,\"mono_start\":170510.289496125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.274194+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.279278+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.296479875,\"mono_start\":170510.289496125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.274194+00:00\"},\"unchanged_since\":170509.782220041}},\"kind\":\"observation\",\"sequence\":25},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.13751912117004395,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.445394+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.462730583,\"mono_start\":170510.4484705,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.433172+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.445394+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.462730583,\"mono_start\":170510.4484705,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.433172+00:00\"},\"unchanged_since\":170510.462730583}},\"kind\":\"observation\",\"sequence\":26},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.319256067276001,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.16183241698308848},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.627131+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.64450875,\"mono_start\":170510.624563,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.609267+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.627131+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.64450875,\"mono_start\":170510.624563,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.609267+00:00\"},\"unchanged_since\":170510.462730583}},\"kind\":\"observation\",\"sequence\":27},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.49751710891723633,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.3440740419900976},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.805392+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.822675333,\"mono_start\":170510.806804625,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.791508+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.805392+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.822675333,\"mono_start\":170510.806804625,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.791508+00:00\"},\"unchanged_since\":170510.462730583}},\"kind\":\"observation\",\"sequence\":28},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.6757559776306152,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5191239169798791},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.983631+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.000993958,\"mono_start\":170510.9818545,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.966564+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.983631+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.000993958,\"mono_start\":170510.9818545,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.966564+00:00\"},\"unchanged_since\":170510.462730583}},\"kind\":\"observation\",\"sequence\":29},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.8534159660339355,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.6926216249994468},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:34.161291+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.178742791,\"mono_start\":170511.155352208,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.140065+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:34.161291+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.178742791,\"mono_start\":170511.155352208,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.140065+00:00\"},\"unchanged_since\":170510.462730583}},\"kind\":\"observation\",\"sequence\":30},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":1.0398590564727783,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.8774232499999925},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:34.347734+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.365247083,\"mono_start\":170511.340153833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.324866+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:34.347734+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.365247083,\"mono_start\":170511.340153833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.324866+00:00\"},\"unchanged_since\":170510.462730583}},\"kind\":\"observation\",\"sequence\":31},{\"data\":{\"ended_at\":\"2026-09-28T01:42:34.353702+00:00\",\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\"},\"kind\":\"run_end\",\"sequence\":32}],\"identity\":{\"initialized_at\":\"2026-09-28T01:42:28.731827+00:00\",\"journal_id\":\"b04ffd55-d623-4db5-b9ab-e4792be5f6e1\",\"observer_id\":\"fictional-worker4650-watch\",\"schema_version\":1,\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"last_good_sample\":{\"db_time\":\"2026-09-28T01:42:34.347734+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.365247083,\"mono_start\":170511.340153833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.324866+00:00\"},\"last_recorded_sample\":{\"db_time\":\"2026-09-28T01:42:34.347734+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.365247083,\"mono_start\":170511.340153833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.324866+00:00\"},\"limits\":[\"historical_records_do_not_prove_observer_present\",\"configured_generation_not_measured_worker_identity\",\"no_real_adapter_or_human_reach\",\"no_health_verdict_or_spine_proof\",\"host_storage_and_supervision_unverified\",\"no_exactly_once_external_claim\"],\"messages\":[],\"observations\":[{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"reacquiring\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.24414300918579102,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.370049+00:00\",\"mark\":\"2026-09-28T01:42:29.125906+00:00\",\"mono_end\":170506.387485083,\"mono_start\":170506.368903583,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.353570+00:00\"},\"sequence\":2,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.370049+00:00\",\"mark\":\"2026-09-28T01:42:29.125906+00:00\",\"mono_end\":170506.387485083,\"mono_start\":170506.368903583,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.353570+00:00\"},\"unchanged_since\":170506.387485083}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.07520222663879395,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.530985+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.548246041,\"mono_start\":170506.540100416,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.524771+00:00\"},\"sequence\":3,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.530985+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.548246041,\"mono_start\":170506.540100416,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.524771+00:00\"},\"unchanged_since\":170506.548246041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.2466130256652832,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1610053339973092},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.702396+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.719607291,\"mono_start\":170506.709251375,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.693923+00:00\"},\"sequence\":4,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.702396+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.719607291,\"mono_start\":170506.709251375,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.693923+00:00\"},\"unchanged_since\":170506.548246041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.41392016410827637,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.32524050000938587},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:29.869703+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.886989291,\"mono_start\":170506.873486541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.858160+00:00\"},\"sequence\":5,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:29.869703+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170506.886989291,\"mono_start\":170506.873486541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:29.858160+00:00\"},\"unchanged_since\":170506.548246041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5873270034790039,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.4994302919949405},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.043110+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170507.060351375,\"mono_start\":170507.047676333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.032354+00:00\"},\"sequence\":6,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.043110+00:00\",\"mark\":\"2026-09-28T01:42:29.455783+00:00\",\"mono_end\":170507.060351375,\"mono_start\":170507.047676333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.032354+00:00\"},\"unchanged_since\":170506.548246041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.12416315078735352,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.213406+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.230668291,\"mono_start\":170507.215480083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.200158+00:00\"},\"sequence\":7,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.213406+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.230668291,\"mono_start\":170507.215480083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.200158+00:00\"},\"unchanged_since\":170507.230668291}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3066740036010742,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1616977089724969},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.395917+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.41329825,\"mono_start\":170507.392366,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.377049+00:00\"},\"sequence\":8,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.395917+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.41329825,\"mono_start\":170507.392366,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.377049+00:00\"},\"unchanged_since\":170507.230668291}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.47156596183776855,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33563354198122397},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.560809+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.577996416,\"mono_start\":170507.566301833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.550978+00:00\"},\"sequence\":9,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.560809+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.577996416,\"mono_start\":170507.566301833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.550978+00:00\"},\"unchanged_since\":170507.230668291}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.630316972732544,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.49875104197417386},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.719560+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.736806875,\"mono_start\":170507.729419333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.714098+00:00\"},\"sequence\":10,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.719560+00:00\",\"mark\":\"2026-09-28T01:42:30.089243+00:00\",\"mono_end\":170507.736806875,\"mono_start\":170507.729419333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.714098+00:00\"},\"unchanged_since\":170507.230668291}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.15430188179016113,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:30.886015+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170507.903308416,\"mono_start\":170507.89013075,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.874812+00:00\"},\"sequence\":11,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:30.886015+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170507.903308416,\"mono_start\":170507.89013075,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:30.874812+00:00\"},\"unchanged_since\":170507.903308416}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3293130397796631,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.15352545899804682},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.061026+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.0784805,\"mono_start\":170508.056833875,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.041522+00:00\"},\"sequence\":12,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.061026+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.0784805,\"mono_start\":170508.056833875,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.041522+00:00\"},\"unchanged_since\":170507.903308416}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.4983358383178711,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33034787501674145},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.230049+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.24731,\"mono_start\":170508.233656291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.218340+00:00\"},\"sequence\":13,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.230049+00:00\",\"mark\":\"2026-09-28T01:42:30.731713+00:00\",\"mono_end\":170508.24731,\"mono_start\":170508.233656291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.218340+00:00\"},\"unchanged_since\":170507.903308416}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.014909029006958008,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.397945+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.415129583,\"mono_start\":170508.407138125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.391823+00:00\"},\"sequence\":14,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.397945+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.415129583,\"mono_start\":170508.407138125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.391823+00:00\"},\"unchanged_since\":170508.415129583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.19184112548828125,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1572599170031026},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.574877+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.592236791,\"mono_start\":170508.5723895,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.557098+00:00\"},\"sequence\":15,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.574877+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.592236791,\"mono_start\":170508.5723895,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.557098+00:00\"},\"unchanged_since\":170508.415129583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3686361312866211,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33734395800274797},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.751672+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.76914325,\"mono_start\":170508.752473541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.737172+00:00\"},\"sequence\":16,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.751672+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.76914325,\"mono_start\":170508.752473541,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.737172+00:00\"},\"unchanged_since\":170508.415129583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5347630977630615,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5078377079917118},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:31.917799+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.935042125,\"mono_start\":170508.922967291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.907656+00:00\"},\"sequence\":17,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:31.917799+00:00\",\"mark\":\"2026-09-28T01:42:31.383036+00:00\",\"mono_end\":170508.935042125,\"mono_start\":170508.922967291,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:31.907656+00:00\"},\"unchanged_since\":170508.415129583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.042099952697753906,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.076976+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.094213083,\"mono_start\":170509.08672925,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.071418+00:00\"},\"sequence\":18,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.076976+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.094213083,\"mono_start\":170509.08672925,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.071418+00:00\"},\"unchanged_since\":170509.094213083}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.21638798713684082,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.1579176249797456},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.251264+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.268526958,\"mono_start\":170509.252130708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.236827+00:00\"},\"sequence\":19,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.251264+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.268526958,\"mono_start\":170509.252130708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.236827+00:00\"},\"unchanged_since\":170509.094213083}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.3953738212585449,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.33239624998532236},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.430250+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.447648375,\"mono_start\":170509.426609333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.411306+00:00\"},\"sequence\":20,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.430250+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.447648375,\"mono_start\":170509.426609333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.411306+00:00\"},\"unchanged_since\":170509.094213083}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5665779113769531,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5127782500057947},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.601454+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.61864625,\"mono_start\":170509.606991333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.591685+00:00\"},\"sequence\":21,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.601454+00:00\",\"mark\":\"2026-09-28T01:42:32.034876+00:00\",\"mono_end\":170509.61864625,\"mono_start\":170509.606991333,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.591685+00:00\"},\"unchanged_since\":170509.094213083}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.07923007011413574,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.764941+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.782220041,\"mono_start\":170509.7734815,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.758177+00:00\"},\"sequence\":22,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.764941+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.782220041,\"mono_start\":170509.7734815,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.758177+00:00\"},\"unchanged_since\":170509.782220041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.2549130916595459,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.16078504201141186},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:32.940624+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.95795575,\"mono_start\":170509.943005083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.927705+00:00\"},\"sequence\":23,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:32.940624+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170509.95795575,\"mono_start\":170509.943005083,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:32.927705+00:00\"},\"unchanged_since\":170509.782220041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.42499303817749023,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.3333176670130342},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.110704+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.127935916,\"mono_start\":170510.115537708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.100236+00:00\"},\"sequence\":24,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.110704+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.127935916,\"mono_start\":170510.115537708,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.100236+00:00\"},\"unchanged_since\":170509.782220041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.5935671329498291,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5072760840121191},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.279278+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.296479875,\"mono_start\":170510.289496125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.274194+00:00\"},\"sequence\":25,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.279278+00:00\",\"mark\":\"2026-09-28T01:42:32.685711+00:00\",\"mono_end\":170510.296479875,\"mono_start\":170510.289496125,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.274194+00:00\"},\"unchanged_since\":170509.782220041}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"progress_observed\",\"progress\":true,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.13751912117004395,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.445394+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.462730583,\"mono_start\":170510.4484705,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.433172+00:00\"},\"sequence\":26,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.445394+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.462730583,\"mono_start\":170510.4484705,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.433172+00:00\"},\"unchanged_since\":170510.462730583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.319256067276001,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.16183241698308848},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.627131+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.64450875,\"mono_start\":170510.624563,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.609267+00:00\"},\"sequence\":27,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.627131+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.64450875,\"mono_start\":170510.624563,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.609267+00:00\"},\"unchanged_since\":170510.462730583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.49751710891723633,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.3440740419900976},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.805392+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.822675333,\"mono_start\":170510.806804625,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.791508+00:00\"},\"sequence\":28,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.805392+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170510.822675333,\"mono_start\":170510.806804625,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.791508+00:00\"},\"unchanged_since\":170510.462730583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.6757559776306152,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.5191239169798791},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:33.983631+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.000993958,\"mono_start\":170510.9818545,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.966564+00:00\"},\"sequence\":29,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:33.983631+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.000993958,\"mono_start\":170510.9818545,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:33.966564+00:00\"},\"unchanged_since\":170510.462730583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":0.8534159660339355,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.6926216249994468},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:34.161291+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.178742791,\"mono_start\":170511.155352208,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.140065+00:00\"},\"sequence\":30,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:34.161291+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.178742791,\"mono_start\":170511.155352208,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.140065+00:00\"},\"unchanged_since\":170510.462730583}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":true,\"condition\":\"no_progress_observed\",\"progress\":false,\"reason\":null,\"rebaseline\":false,\"recover\":false,\"source_age_seconds\":1.0398590564727783,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.8774232499999925},\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"sample\":{\"db_time\":\"2026-09-28T01:42:34.347734+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.365247083,\"mono_start\":170511.340153833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.324866+00:00\"},\"sequence\":31,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":true,\"null_observed_seconds\":0.0,\"previous\":{\"db_time\":\"2026-09-28T01:42:34.347734+00:00\",\"mark\":\"2026-09-28T01:42:33.307875+00:00\",\"mono_end\":170511.365247083,\"mono_start\":170511.340153833,\"observed_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"outcome\":\"read\",\"wall_started_at\":\"2026-09-28T01:42:34.324866+00:00\"},\"unchanged_since\":170510.462730583}}],\"runs\":[{\"config\":{\"configured_generation\":\"fictional-generation-1\",\"enabled\":true,\"expected_since\":\"2026-01-01T00:00:00+00:00\",\"mode\":\"fictional_local\",\"observer_id\":\"fictional-worker4650-watch\",\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"receiver_id\":\"fictional-receiver4650\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"coverage\":\"first_run\",\"ended_at\":\"2026-09-28T01:42:34.353702+00:00\",\"previous_run_id\":null,\"run_id\":\"283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"started_at\":\"2026-09-28T01:42:29.352800+00:00\"}],\"schema_version\":1,\"source_condition\":\"no_progress_observed\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "run",
+        "--config",
+        "/private/tmp/bw4650-9l7d_1d5/config.json",
+        "--run-budget",
+        "5"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "samples": [
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:29.125906+00:00",
+      "db_time": "2026-09-28T01:42:29.191708+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:29.455783+00:00",
+      "db_time": "2026-09-28T01:42:29.503481+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:30.089243+00:00",
+      "db_time": "2026-09-28T01:42:30.129172+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:30.731713+00:00",
+      "db_time": "2026-09-28T01:42:30.771027+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:31.383036+00:00",
+      "db_time": "2026-09-28T01:42:31.423364+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:32.034876+00:00",
+      "db_time": "2026-09-28T01:42:32.075743+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:32.685711+00:00",
+      "db_time": "2026-09-28T01:42:32.723371+00:00"
+    },
+    {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T01:42:33.307875+00:00",
+      "db_time": "2026-09-28T01:42:33.349579+00:00"
+    }
+  ],
+  "observer": {
+    "alerting_state": "fictional_boundary_only",
+    "artifact_kind": "operational_observer_history",
+    "attempts": [],
+    "episodes": [],
+    "events": [
+      {
+        "data": {
+          "config": {
+            "configured_generation": "fictional-generation-1",
+            "enabled": true,
+            "expected_since": "2026-01-01T00:00:00+00:00",
+            "mode": "fictional_local",
+            "observer_id": "fictional-worker4650-watch",
+            "policy": {
+              "alert_unavailable": true,
+              "clock_tolerance_seconds": 0.3,
+              "connect_timeout_seconds": 1,
+              "corroboration_seconds": 0.4,
+              "io_timeout_seconds": 0.4,
+              "max_attempts": 4,
+              "policy_id": "fictional-4650-v1",
+              "poll_seconds": 0.15,
+              "retry_seconds": 0.2,
+              "stale_seconds": 2.5,
+              "startup_grace_seconds": 3.0,
+              "statement_timeout_seconds": 1
+            },
+            "receiver_id": "fictional-receiver4650",
+            "tenant_id": "00000000-0000-4000-8000-000000000001"
+          },
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "coverage": "first_run",
+          "previous_run_id": null,
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "started_at": "2026-09-28T01:42:29.352800+00:00"
+        },
+        "kind": "run_start",
+        "sequence": 1
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "reacquiring",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.24414300918579102,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:29.370049+00:00",
+            "mark": "2026-09-28T01:42:29.125906+00:00",
+            "mono_end": 170506.387485083,
+            "mono_start": 170506.368903583,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.353570+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:29.370049+00:00",
+              "mark": "2026-09-28T01:42:29.125906+00:00",
+              "mono_end": 170506.387485083,
+              "mono_start": 170506.368903583,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:29.353570+00:00"
+            },
+            "unchanged_since": 170506.387485083
+          }
+        },
+        "kind": "observation",
+        "sequence": 2
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.07520222663879395,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:29.530985+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170506.548246041,
+            "mono_start": 170506.540100416,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.524771+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:29.530985+00:00",
+              "mark": "2026-09-28T01:42:29.455783+00:00",
+              "mono_end": 170506.548246041,
+              "mono_start": 170506.540100416,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:29.524771+00:00"
+            },
+            "unchanged_since": 170506.548246041
+          }
+        },
+        "kind": "observation",
+        "sequence": 3
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.2466130256652832,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.1610053339973092
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:29.702396+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170506.719607291,
+            "mono_start": 170506.709251375,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.693923+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:29.702396+00:00",
+              "mark": "2026-09-28T01:42:29.455783+00:00",
+              "mono_end": 170506.719607291,
+              "mono_start": 170506.709251375,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:29.693923+00:00"
+            },
+            "unchanged_since": 170506.548246041
+          }
+        },
+        "kind": "observation",
+        "sequence": 4
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.41392016410827637,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.32524050000938587
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:29.869703+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170506.886989291,
+            "mono_start": 170506.873486541,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.858160+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:29.869703+00:00",
+              "mark": "2026-09-28T01:42:29.455783+00:00",
+              "mono_end": 170506.886989291,
+              "mono_start": 170506.873486541,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:29.858160+00:00"
+            },
+            "unchanged_since": 170506.548246041
+          }
+        },
+        "kind": "observation",
+        "sequence": 5
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.5873270034790039,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.4994302919949405
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:30.043110+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170507.060351375,
+            "mono_start": 170507.047676333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.032354+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:30.043110+00:00",
+              "mark": "2026-09-28T01:42:29.455783+00:00",
+              "mono_end": 170507.060351375,
+              "mono_start": 170507.047676333,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:30.032354+00:00"
+            },
+            "unchanged_since": 170506.548246041
+          }
+        },
+        "kind": "observation",
+        "sequence": 6
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.12416315078735352,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:30.213406+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.230668291,
+            "mono_start": 170507.215480083,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.200158+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:30.213406+00:00",
+              "mark": "2026-09-28T01:42:30.089243+00:00",
+              "mono_end": 170507.230668291,
+              "mono_start": 170507.215480083,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:30.200158+00:00"
+            },
+            "unchanged_since": 170507.230668291
+          }
+        },
+        "kind": "observation",
+        "sequence": 7
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.3066740036010742,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.1616977089724969
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:30.395917+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.41329825,
+            "mono_start": 170507.392366,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.377049+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:30.395917+00:00",
+              "mark": "2026-09-28T01:42:30.089243+00:00",
+              "mono_end": 170507.41329825,
+              "mono_start": 170507.392366,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:30.377049+00:00"
+            },
+            "unchanged_since": 170507.230668291
+          }
+        },
+        "kind": "observation",
+        "sequence": 8
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.47156596183776855,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.33563354198122397
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:30.560809+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.577996416,
+            "mono_start": 170507.566301833,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.550978+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:30.560809+00:00",
+              "mark": "2026-09-28T01:42:30.089243+00:00",
+              "mono_end": 170507.577996416,
+              "mono_start": 170507.566301833,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:30.550978+00:00"
+            },
+            "unchanged_since": 170507.230668291
+          }
+        },
+        "kind": "observation",
+        "sequence": 9
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.630316972732544,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.49875104197417386
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:30.719560+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.736806875,
+            "mono_start": 170507.729419333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.714098+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:30.719560+00:00",
+              "mark": "2026-09-28T01:42:30.089243+00:00",
+              "mono_end": 170507.736806875,
+              "mono_start": 170507.729419333,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:30.714098+00:00"
+            },
+            "unchanged_since": 170507.230668291
+          }
+        },
+        "kind": "observation",
+        "sequence": 10
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.15430188179016113,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:30.886015+00:00",
+            "mark": "2026-09-28T01:42:30.731713+00:00",
+            "mono_end": 170507.903308416,
+            "mono_start": 170507.89013075,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.874812+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:30.886015+00:00",
+              "mark": "2026-09-28T01:42:30.731713+00:00",
+              "mono_end": 170507.903308416,
+              "mono_start": 170507.89013075,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:30.874812+00:00"
+            },
+            "unchanged_since": 170507.903308416
+          }
+        },
+        "kind": "observation",
+        "sequence": 11
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.3293130397796631,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.15352545899804682
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:31.061026+00:00",
+            "mark": "2026-09-28T01:42:30.731713+00:00",
+            "mono_end": 170508.0784805,
+            "mono_start": 170508.056833875,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.041522+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:31.061026+00:00",
+              "mark": "2026-09-28T01:42:30.731713+00:00",
+              "mono_end": 170508.0784805,
+              "mono_start": 170508.056833875,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:31.041522+00:00"
+            },
+            "unchanged_since": 170507.903308416
+          }
+        },
+        "kind": "observation",
+        "sequence": 12
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.4983358383178711,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.33034787501674145
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:31.230049+00:00",
+            "mark": "2026-09-28T01:42:30.731713+00:00",
+            "mono_end": 170508.24731,
+            "mono_start": 170508.233656291,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.218340+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:31.230049+00:00",
+              "mark": "2026-09-28T01:42:30.731713+00:00",
+              "mono_end": 170508.24731,
+              "mono_start": 170508.233656291,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:31.218340+00:00"
+            },
+            "unchanged_since": 170507.903308416
+          }
+        },
+        "kind": "observation",
+        "sequence": 13
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.014909029006958008,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:31.397945+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.415129583,
+            "mono_start": 170508.407138125,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.391823+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:31.397945+00:00",
+              "mark": "2026-09-28T01:42:31.383036+00:00",
+              "mono_end": 170508.415129583,
+              "mono_start": 170508.407138125,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:31.391823+00:00"
+            },
+            "unchanged_since": 170508.415129583
+          }
+        },
+        "kind": "observation",
+        "sequence": 14
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.19184112548828125,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.1572599170031026
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:31.574877+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.592236791,
+            "mono_start": 170508.5723895,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.557098+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:31.574877+00:00",
+              "mark": "2026-09-28T01:42:31.383036+00:00",
+              "mono_end": 170508.592236791,
+              "mono_start": 170508.5723895,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:31.557098+00:00"
+            },
+            "unchanged_since": 170508.415129583
+          }
+        },
+        "kind": "observation",
+        "sequence": 15
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.3686361312866211,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.33734395800274797
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:31.751672+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.76914325,
+            "mono_start": 170508.752473541,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.737172+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:31.751672+00:00",
+              "mark": "2026-09-28T01:42:31.383036+00:00",
+              "mono_end": 170508.76914325,
+              "mono_start": 170508.752473541,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:31.737172+00:00"
+            },
+            "unchanged_since": 170508.415129583
+          }
+        },
+        "kind": "observation",
+        "sequence": 16
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.5347630977630615,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.5078377079917118
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:31.917799+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.935042125,
+            "mono_start": 170508.922967291,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.907656+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:31.917799+00:00",
+              "mark": "2026-09-28T01:42:31.383036+00:00",
+              "mono_end": 170508.935042125,
+              "mono_start": 170508.922967291,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:31.907656+00:00"
+            },
+            "unchanged_since": 170508.415129583
+          }
+        },
+        "kind": "observation",
+        "sequence": 17
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.042099952697753906,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:32.076976+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.094213083,
+            "mono_start": 170509.08672925,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.071418+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:32.076976+00:00",
+              "mark": "2026-09-28T01:42:32.034876+00:00",
+              "mono_end": 170509.094213083,
+              "mono_start": 170509.08672925,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:32.071418+00:00"
+            },
+            "unchanged_since": 170509.094213083
+          }
+        },
+        "kind": "observation",
+        "sequence": 18
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.21638798713684082,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.1579176249797456
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:32.251264+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.268526958,
+            "mono_start": 170509.252130708,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.236827+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:32.251264+00:00",
+              "mark": "2026-09-28T01:42:32.034876+00:00",
+              "mono_end": 170509.268526958,
+              "mono_start": 170509.252130708,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:32.236827+00:00"
+            },
+            "unchanged_since": 170509.094213083
+          }
+        },
+        "kind": "observation",
+        "sequence": 19
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.3953738212585449,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.33239624998532236
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:32.430250+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.447648375,
+            "mono_start": 170509.426609333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.411306+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:32.430250+00:00",
+              "mark": "2026-09-28T01:42:32.034876+00:00",
+              "mono_end": 170509.447648375,
+              "mono_start": 170509.426609333,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:32.411306+00:00"
+            },
+            "unchanged_since": 170509.094213083
+          }
+        },
+        "kind": "observation",
+        "sequence": 20
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.5665779113769531,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.5127782500057947
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:32.601454+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.61864625,
+            "mono_start": 170509.606991333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.591685+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:32.601454+00:00",
+              "mark": "2026-09-28T01:42:32.034876+00:00",
+              "mono_end": 170509.61864625,
+              "mono_start": 170509.606991333,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:32.591685+00:00"
+            },
+            "unchanged_since": 170509.094213083
+          }
+        },
+        "kind": "observation",
+        "sequence": 21
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.07923007011413574,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:32.764941+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170509.782220041,
+            "mono_start": 170509.7734815,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.758177+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:32.764941+00:00",
+              "mark": "2026-09-28T01:42:32.685711+00:00",
+              "mono_end": 170509.782220041,
+              "mono_start": 170509.7734815,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:32.758177+00:00"
+            },
+            "unchanged_since": 170509.782220041
+          }
+        },
+        "kind": "observation",
+        "sequence": 22
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.2549130916595459,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.16078504201141186
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:32.940624+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170509.95795575,
+            "mono_start": 170509.943005083,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.927705+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:32.940624+00:00",
+              "mark": "2026-09-28T01:42:32.685711+00:00",
+              "mono_end": 170509.95795575,
+              "mono_start": 170509.943005083,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:32.927705+00:00"
+            },
+            "unchanged_since": 170509.782220041
+          }
+        },
+        "kind": "observation",
+        "sequence": 23
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.42499303817749023,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.3333176670130342
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:33.110704+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170510.127935916,
+            "mono_start": 170510.115537708,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.100236+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:33.110704+00:00",
+              "mark": "2026-09-28T01:42:32.685711+00:00",
+              "mono_end": 170510.127935916,
+              "mono_start": 170510.115537708,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:33.100236+00:00"
+            },
+            "unchanged_since": 170509.782220041
+          }
+        },
+        "kind": "observation",
+        "sequence": 24
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.5935671329498291,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.5072760840121191
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:33.279278+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170510.296479875,
+            "mono_start": 170510.289496125,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.274194+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:33.279278+00:00",
+              "mark": "2026-09-28T01:42:32.685711+00:00",
+              "mono_end": 170510.296479875,
+              "mono_start": 170510.289496125,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:33.274194+00:00"
+            },
+            "unchanged_since": 170509.782220041
+          }
+        },
+        "kind": "observation",
+        "sequence": 25
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "progress_observed",
+            "progress": true,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.13751912117004395,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:33.445394+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170510.462730583,
+            "mono_start": 170510.4484705,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.433172+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:33.445394+00:00",
+              "mark": "2026-09-28T01:42:33.307875+00:00",
+              "mono_end": 170510.462730583,
+              "mono_start": 170510.4484705,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:33.433172+00:00"
+            },
+            "unchanged_since": 170510.462730583
+          }
+        },
+        "kind": "observation",
+        "sequence": 26
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.319256067276001,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.16183241698308848
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:33.627131+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170510.64450875,
+            "mono_start": 170510.624563,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.609267+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:33.627131+00:00",
+              "mark": "2026-09-28T01:42:33.307875+00:00",
+              "mono_end": 170510.64450875,
+              "mono_start": 170510.624563,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:33.609267+00:00"
+            },
+            "unchanged_since": 170510.462730583
+          }
+        },
+        "kind": "observation",
+        "sequence": 27
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.49751710891723633,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.3440740419900976
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:33.805392+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170510.822675333,
+            "mono_start": 170510.806804625,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.791508+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:33.805392+00:00",
+              "mark": "2026-09-28T01:42:33.307875+00:00",
+              "mono_end": 170510.822675333,
+              "mono_start": 170510.806804625,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:33.791508+00:00"
+            },
+            "unchanged_since": 170510.462730583
+          }
+        },
+        "kind": "observation",
+        "sequence": 28
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.6757559776306152,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.5191239169798791
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:33.983631+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170511.000993958,
+            "mono_start": 170510.9818545,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.966564+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:33.983631+00:00",
+              "mark": "2026-09-28T01:42:33.307875+00:00",
+              "mono_end": 170511.000993958,
+              "mono_start": 170510.9818545,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:33.966564+00:00"
+            },
+            "unchanged_since": 170510.462730583
+          }
+        },
+        "kind": "observation",
+        "sequence": 29
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 0.8534159660339355,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.6926216249994468
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:34.161291+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170511.178742791,
+            "mono_start": 170511.155352208,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:34.140065+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:34.161291+00:00",
+              "mark": "2026-09-28T01:42:33.307875+00:00",
+              "mono_end": 170511.178742791,
+              "mono_start": 170511.155352208,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:34.140065+00:00"
+            },
+            "unchanged_since": 170510.462730583
+          }
+        },
+        "kind": "observation",
+        "sequence": 30
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": true,
+            "condition": "no_progress_observed",
+            "progress": false,
+            "reason": null,
+            "rebaseline": false,
+            "recover": false,
+            "source_age_seconds": 1.0398590564727783,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.8774232499999925
+          },
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+          "sample": {
+            "db_time": "2026-09-28T01:42:34.347734+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170511.365247083,
+            "mono_start": 170511.340153833,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:34.324866+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": true,
+            "null_observed_seconds": 0.0,
+            "previous": {
+              "db_time": "2026-09-28T01:42:34.347734+00:00",
+              "mark": "2026-09-28T01:42:33.307875+00:00",
+              "mono_end": 170511.365247083,
+              "mono_start": 170511.340153833,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+              "outcome": "read",
+              "wall_started_at": "2026-09-28T01:42:34.324866+00:00"
+            },
+            "unchanged_since": 170510.462730583
+          }
+        },
+        "kind": "observation",
+        "sequence": 31
+      },
+      {
+        "data": {
+          "ended_at": "2026-09-28T01:42:34.353702+00:00",
+          "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65"
+        },
+        "kind": "run_end",
+        "sequence": 32
+      }
+    ],
+    "identity": {
+      "initialized_at": "2026-09-28T01:42:28.731827+00:00",
+      "journal_id": "b04ffd55-d623-4db5-b9ab-e4792be5f6e1",
+      "observer_id": "fictional-worker4650-watch",
+      "schema_version": 1,
+      "tenant_id": "00000000-0000-4000-8000-000000000001"
+    },
+    "last_good_sample": {
+      "db_time": "2026-09-28T01:42:34.347734+00:00",
+      "mark": "2026-09-28T01:42:33.307875+00:00",
+      "mono_end": 170511.365247083,
+      "mono_start": 170511.340153833,
+      "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+      "outcome": "read",
+      "wall_started_at": "2026-09-28T01:42:34.324866+00:00"
+    },
+    "last_recorded_sample": {
+      "db_time": "2026-09-28T01:42:34.347734+00:00",
+      "mark": "2026-09-28T01:42:33.307875+00:00",
+      "mono_end": 170511.365247083,
+      "mono_start": 170511.340153833,
+      "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+      "outcome": "read",
+      "wall_started_at": "2026-09-28T01:42:34.324866+00:00"
+    },
+    "limits": [
+      "historical_records_do_not_prove_observer_present",
+      "configured_generation_not_measured_worker_identity",
+      "no_real_adapter_or_human_reach",
+      "no_health_verdict_or_spine_proof",
+      "host_storage_and_supervision_unverified",
+      "no_exactly_once_external_claim"
+    ],
+    "messages": [],
+    "observations": [
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "reacquiring",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.24414300918579102,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:29.370049+00:00",
+          "mark": "2026-09-28T01:42:29.125906+00:00",
+          "mono_end": 170506.387485083,
+          "mono_start": 170506.368903583,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:29.353570+00:00"
+        },
+        "sequence": 2,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:29.370049+00:00",
+            "mark": "2026-09-28T01:42:29.125906+00:00",
+            "mono_end": 170506.387485083,
+            "mono_start": 170506.368903583,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.353570+00:00"
+          },
+          "unchanged_since": 170506.387485083
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.07520222663879395,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:29.530985+00:00",
+          "mark": "2026-09-28T01:42:29.455783+00:00",
+          "mono_end": 170506.548246041,
+          "mono_start": 170506.540100416,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:29.524771+00:00"
+        },
+        "sequence": 3,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:29.530985+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170506.548246041,
+            "mono_start": 170506.540100416,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.524771+00:00"
+          },
+          "unchanged_since": 170506.548246041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.2466130256652832,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.1610053339973092
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:29.702396+00:00",
+          "mark": "2026-09-28T01:42:29.455783+00:00",
+          "mono_end": 170506.719607291,
+          "mono_start": 170506.709251375,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:29.693923+00:00"
+        },
+        "sequence": 4,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:29.702396+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170506.719607291,
+            "mono_start": 170506.709251375,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.693923+00:00"
+          },
+          "unchanged_since": 170506.548246041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.41392016410827637,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.32524050000938587
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:29.869703+00:00",
+          "mark": "2026-09-28T01:42:29.455783+00:00",
+          "mono_end": 170506.886989291,
+          "mono_start": 170506.873486541,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:29.858160+00:00"
+        },
+        "sequence": 5,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:29.869703+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170506.886989291,
+            "mono_start": 170506.873486541,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:29.858160+00:00"
+          },
+          "unchanged_since": 170506.548246041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.5873270034790039,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.4994302919949405
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:30.043110+00:00",
+          "mark": "2026-09-28T01:42:29.455783+00:00",
+          "mono_end": 170507.060351375,
+          "mono_start": 170507.047676333,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:30.032354+00:00"
+        },
+        "sequence": 6,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:30.043110+00:00",
+            "mark": "2026-09-28T01:42:29.455783+00:00",
+            "mono_end": 170507.060351375,
+            "mono_start": 170507.047676333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.032354+00:00"
+          },
+          "unchanged_since": 170506.548246041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.12416315078735352,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:30.213406+00:00",
+          "mark": "2026-09-28T01:42:30.089243+00:00",
+          "mono_end": 170507.230668291,
+          "mono_start": 170507.215480083,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:30.200158+00:00"
+        },
+        "sequence": 7,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:30.213406+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.230668291,
+            "mono_start": 170507.215480083,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.200158+00:00"
+          },
+          "unchanged_since": 170507.230668291
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.3066740036010742,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.1616977089724969
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:30.395917+00:00",
+          "mark": "2026-09-28T01:42:30.089243+00:00",
+          "mono_end": 170507.41329825,
+          "mono_start": 170507.392366,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:30.377049+00:00"
+        },
+        "sequence": 8,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:30.395917+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.41329825,
+            "mono_start": 170507.392366,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.377049+00:00"
+          },
+          "unchanged_since": 170507.230668291
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.47156596183776855,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.33563354198122397
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:30.560809+00:00",
+          "mark": "2026-09-28T01:42:30.089243+00:00",
+          "mono_end": 170507.577996416,
+          "mono_start": 170507.566301833,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:30.550978+00:00"
+        },
+        "sequence": 9,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:30.560809+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.577996416,
+            "mono_start": 170507.566301833,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.550978+00:00"
+          },
+          "unchanged_since": 170507.230668291
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.630316972732544,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.49875104197417386
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:30.719560+00:00",
+          "mark": "2026-09-28T01:42:30.089243+00:00",
+          "mono_end": 170507.736806875,
+          "mono_start": 170507.729419333,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:30.714098+00:00"
+        },
+        "sequence": 10,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:30.719560+00:00",
+            "mark": "2026-09-28T01:42:30.089243+00:00",
+            "mono_end": 170507.736806875,
+            "mono_start": 170507.729419333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.714098+00:00"
+          },
+          "unchanged_since": 170507.230668291
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.15430188179016113,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:30.886015+00:00",
+          "mark": "2026-09-28T01:42:30.731713+00:00",
+          "mono_end": 170507.903308416,
+          "mono_start": 170507.89013075,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:30.874812+00:00"
+        },
+        "sequence": 11,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:30.886015+00:00",
+            "mark": "2026-09-28T01:42:30.731713+00:00",
+            "mono_end": 170507.903308416,
+            "mono_start": 170507.89013075,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:30.874812+00:00"
+          },
+          "unchanged_since": 170507.903308416
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.3293130397796631,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.15352545899804682
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:31.061026+00:00",
+          "mark": "2026-09-28T01:42:30.731713+00:00",
+          "mono_end": 170508.0784805,
+          "mono_start": 170508.056833875,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:31.041522+00:00"
+        },
+        "sequence": 12,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:31.061026+00:00",
+            "mark": "2026-09-28T01:42:30.731713+00:00",
+            "mono_end": 170508.0784805,
+            "mono_start": 170508.056833875,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.041522+00:00"
+          },
+          "unchanged_since": 170507.903308416
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.4983358383178711,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.33034787501674145
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:31.230049+00:00",
+          "mark": "2026-09-28T01:42:30.731713+00:00",
+          "mono_end": 170508.24731,
+          "mono_start": 170508.233656291,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:31.218340+00:00"
+        },
+        "sequence": 13,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:31.230049+00:00",
+            "mark": "2026-09-28T01:42:30.731713+00:00",
+            "mono_end": 170508.24731,
+            "mono_start": 170508.233656291,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.218340+00:00"
+          },
+          "unchanged_since": 170507.903308416
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.014909029006958008,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:31.397945+00:00",
+          "mark": "2026-09-28T01:42:31.383036+00:00",
+          "mono_end": 170508.415129583,
+          "mono_start": 170508.407138125,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:31.391823+00:00"
+        },
+        "sequence": 14,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:31.397945+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.415129583,
+            "mono_start": 170508.407138125,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.391823+00:00"
+          },
+          "unchanged_since": 170508.415129583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.19184112548828125,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.1572599170031026
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:31.574877+00:00",
+          "mark": "2026-09-28T01:42:31.383036+00:00",
+          "mono_end": 170508.592236791,
+          "mono_start": 170508.5723895,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:31.557098+00:00"
+        },
+        "sequence": 15,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:31.574877+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.592236791,
+            "mono_start": 170508.5723895,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.557098+00:00"
+          },
+          "unchanged_since": 170508.415129583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.3686361312866211,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.33734395800274797
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:31.751672+00:00",
+          "mark": "2026-09-28T01:42:31.383036+00:00",
+          "mono_end": 170508.76914325,
+          "mono_start": 170508.752473541,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:31.737172+00:00"
+        },
+        "sequence": 16,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:31.751672+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.76914325,
+            "mono_start": 170508.752473541,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.737172+00:00"
+          },
+          "unchanged_since": 170508.415129583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.5347630977630615,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.5078377079917118
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:31.917799+00:00",
+          "mark": "2026-09-28T01:42:31.383036+00:00",
+          "mono_end": 170508.935042125,
+          "mono_start": 170508.922967291,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:31.907656+00:00"
+        },
+        "sequence": 17,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:31.917799+00:00",
+            "mark": "2026-09-28T01:42:31.383036+00:00",
+            "mono_end": 170508.935042125,
+            "mono_start": 170508.922967291,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:31.907656+00:00"
+          },
+          "unchanged_since": 170508.415129583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.042099952697753906,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:32.076976+00:00",
+          "mark": "2026-09-28T01:42:32.034876+00:00",
+          "mono_end": 170509.094213083,
+          "mono_start": 170509.08672925,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:32.071418+00:00"
+        },
+        "sequence": 18,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:32.076976+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.094213083,
+            "mono_start": 170509.08672925,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.071418+00:00"
+          },
+          "unchanged_since": 170509.094213083
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.21638798713684082,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.1579176249797456
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:32.251264+00:00",
+          "mark": "2026-09-28T01:42:32.034876+00:00",
+          "mono_end": 170509.268526958,
+          "mono_start": 170509.252130708,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:32.236827+00:00"
+        },
+        "sequence": 19,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:32.251264+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.268526958,
+            "mono_start": 170509.252130708,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.236827+00:00"
+          },
+          "unchanged_since": 170509.094213083
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.3953738212585449,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.33239624998532236
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:32.430250+00:00",
+          "mark": "2026-09-28T01:42:32.034876+00:00",
+          "mono_end": 170509.447648375,
+          "mono_start": 170509.426609333,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:32.411306+00:00"
+        },
+        "sequence": 20,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:32.430250+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.447648375,
+            "mono_start": 170509.426609333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.411306+00:00"
+          },
+          "unchanged_since": 170509.094213083
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.5665779113769531,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.5127782500057947
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:32.601454+00:00",
+          "mark": "2026-09-28T01:42:32.034876+00:00",
+          "mono_end": 170509.61864625,
+          "mono_start": 170509.606991333,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:32.591685+00:00"
+        },
+        "sequence": 21,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:32.601454+00:00",
+            "mark": "2026-09-28T01:42:32.034876+00:00",
+            "mono_end": 170509.61864625,
+            "mono_start": 170509.606991333,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.591685+00:00"
+          },
+          "unchanged_since": 170509.094213083
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.07923007011413574,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:32.764941+00:00",
+          "mark": "2026-09-28T01:42:32.685711+00:00",
+          "mono_end": 170509.782220041,
+          "mono_start": 170509.7734815,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:32.758177+00:00"
+        },
+        "sequence": 22,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:32.764941+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170509.782220041,
+            "mono_start": 170509.7734815,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.758177+00:00"
+          },
+          "unchanged_since": 170509.782220041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.2549130916595459,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.16078504201141186
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:32.940624+00:00",
+          "mark": "2026-09-28T01:42:32.685711+00:00",
+          "mono_end": 170509.95795575,
+          "mono_start": 170509.943005083,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:32.927705+00:00"
+        },
+        "sequence": 23,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:32.940624+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170509.95795575,
+            "mono_start": 170509.943005083,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:32.927705+00:00"
+          },
+          "unchanged_since": 170509.782220041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.42499303817749023,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.3333176670130342
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:33.110704+00:00",
+          "mark": "2026-09-28T01:42:32.685711+00:00",
+          "mono_end": 170510.127935916,
+          "mono_start": 170510.115537708,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:33.100236+00:00"
+        },
+        "sequence": 24,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:33.110704+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170510.127935916,
+            "mono_start": 170510.115537708,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.100236+00:00"
+          },
+          "unchanged_since": 170509.782220041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.5935671329498291,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.5072760840121191
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:33.279278+00:00",
+          "mark": "2026-09-28T01:42:32.685711+00:00",
+          "mono_end": 170510.296479875,
+          "mono_start": 170510.289496125,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:33.274194+00:00"
+        },
+        "sequence": 25,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:33.279278+00:00",
+            "mark": "2026-09-28T01:42:32.685711+00:00",
+            "mono_end": 170510.296479875,
+            "mono_start": 170510.289496125,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.274194+00:00"
+          },
+          "unchanged_since": 170509.782220041
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "progress_observed",
+          "progress": true,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.13751912117004395,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:33.445394+00:00",
+          "mark": "2026-09-28T01:42:33.307875+00:00",
+          "mono_end": 170510.462730583,
+          "mono_start": 170510.4484705,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:33.433172+00:00"
+        },
+        "sequence": 26,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:33.445394+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170510.462730583,
+            "mono_start": 170510.4484705,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.433172+00:00"
+          },
+          "unchanged_since": 170510.462730583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.319256067276001,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.16183241698308848
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:33.627131+00:00",
+          "mark": "2026-09-28T01:42:33.307875+00:00",
+          "mono_end": 170510.64450875,
+          "mono_start": 170510.624563,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:33.609267+00:00"
+        },
+        "sequence": 27,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:33.627131+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170510.64450875,
+            "mono_start": 170510.624563,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.609267+00:00"
+          },
+          "unchanged_since": 170510.462730583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.49751710891723633,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.3440740419900976
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:33.805392+00:00",
+          "mark": "2026-09-28T01:42:33.307875+00:00",
+          "mono_end": 170510.822675333,
+          "mono_start": 170510.806804625,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:33.791508+00:00"
+        },
+        "sequence": 28,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:33.805392+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170510.822675333,
+            "mono_start": 170510.806804625,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.791508+00:00"
+          },
+          "unchanged_since": 170510.462730583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.6757559776306152,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.5191239169798791
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:33.983631+00:00",
+          "mark": "2026-09-28T01:42:33.307875+00:00",
+          "mono_end": 170511.000993958,
+          "mono_start": 170510.9818545,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:33.966564+00:00"
+        },
+        "sequence": 29,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:33.983631+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170511.000993958,
+            "mono_start": 170510.9818545,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:33.966564+00:00"
+          },
+          "unchanged_since": 170510.462730583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 0.8534159660339355,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.6926216249994468
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:34.161291+00:00",
+          "mark": "2026-09-28T01:42:33.307875+00:00",
+          "mono_end": 170511.178742791,
+          "mono_start": 170511.155352208,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:34.140065+00:00"
+        },
+        "sequence": 30,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:34.161291+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170511.178742791,
+            "mono_start": 170511.155352208,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:34.140065+00:00"
+          },
+          "unchanged_since": 170510.462730583
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": true,
+          "condition": "no_progress_observed",
+          "progress": false,
+          "reason": null,
+          "rebaseline": false,
+          "recover": false,
+          "source_age_seconds": 1.0398590564727783,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.8774232499999925
+        },
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "sample": {
+          "db_time": "2026-09-28T01:42:34.347734+00:00",
+          "mark": "2026-09-28T01:42:33.307875+00:00",
+          "mono_end": 170511.365247083,
+          "mono_start": 170511.340153833,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "outcome": "read",
+          "wall_started_at": "2026-09-28T01:42:34.324866+00:00"
+        },
+        "sequence": 31,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": true,
+          "null_observed_seconds": 0.0,
+          "previous": {
+            "db_time": "2026-09-28T01:42:34.347734+00:00",
+            "mark": "2026-09-28T01:42:33.307875+00:00",
+            "mono_end": 170511.365247083,
+            "mono_start": 170511.340153833,
+            "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "outcome": "read",
+            "wall_started_at": "2026-09-28T01:42:34.324866+00:00"
+          },
+          "unchanged_since": 170510.462730583
+        }
+      }
+    ],
+    "runs": [
+      {
+        "config": {
+          "configured_generation": "fictional-generation-1",
+          "enabled": true,
+          "expected_since": "2026-01-01T00:00:00+00:00",
+          "mode": "fictional_local",
+          "observer_id": "fictional-worker4650-watch",
+          "policy": {
+            "alert_unavailable": true,
+            "clock_tolerance_seconds": 0.3,
+            "connect_timeout_seconds": 1,
+            "corroboration_seconds": 0.4,
+            "io_timeout_seconds": 0.4,
+            "max_attempts": 4,
+            "policy_id": "fictional-4650-v1",
+            "poll_seconds": 0.15,
+            "retry_seconds": 0.2,
+            "stale_seconds": 2.5,
+            "startup_grace_seconds": 3.0,
+            "statement_timeout_seconds": 1
+          },
+          "receiver_id": "fictional-receiver4650",
+          "tenant_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "coverage": "first_run",
+        "ended_at": "2026-09-28T01:42:34.353702+00:00",
+        "previous_run_id": null,
+        "run_id": "283ab1a0-a9be-4c8b-a5b7-e7e51da3fc65",
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "started_at": "2026-09-28T01:42:29.352800+00:00"
+      }
+    ],
+    "schema_version": 1,
+    "source_condition": "no_progress_observed"
+  }
+}
