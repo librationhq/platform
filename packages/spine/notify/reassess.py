@@ -94,6 +94,7 @@ from packages.spine.criteria.people import assert_active_card
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.notify.locking import lock_notice_parent
+from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -138,7 +139,7 @@ def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
         (tenant_id, refs, tenant_id, refs))
     resolved = {ref: [] for ref in refs}
     for ref, member in cur.fetchall():
-        if ref not in resolved or type(member) is not str or not member.strip():
+        if ref not in resolved or type(member) is not str or not has_visible_character(member):
             raise ValueError(refusal)
         resolved[ref].append(member)
     if any(len(members) != 1 for members in resolved.values()):
@@ -163,7 +164,7 @@ def _candidate_people(assessed) -> set[str]:
             or len(people) != count):
         raise ValueError(refusal)
     members = [getattr(person, "member_ref", None) for person in people]
-    if any(type(member) is not str or not member.strip() for member in members):
+    if any(type(member) is not str or not has_visible_character(member) for member in members):
         raise ValueError(refusal)
     identities = set(members)
     if len(identities) != count:
