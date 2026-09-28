@@ -1,0 +1,82 @@
+diff --git a/infra/BEAT_WATCH.md b/infra/BEAT_WATCH.md
+index 5013554f..712e012a 100644
+--- a/infra/BEAT_WATCH.md
++++ b/infra/BEAT_WATCH.md
+@@ -122,7 +122,11 @@ restarts may defer detection; this is a limit for independent supervision.
+ Startup grace preserves configured `expected_since` and cumulative continuously
+ observed NULL seconds across runs. A consistent source-clock pair can anchor
+ elapsed grace against `expected_since`; otherwise only saved observed coverage
+-counts. A future expectation does not spend startup grace. A return to NULL
++counts. A future expectation does not spend startup grace. A readable NULL
++interval that crosses `expected_since` contributes no observed grace: its earlier
++sample was not yet inside the expectation. This conservatively excludes the
++unproven partial interval; a consistent source-clock pair can still establish
++that the actual configured grace elapsed. A return to NULL
+ after a known completion is a rebaseline/absent-mark condition, never a claim
+ that no completion was ever recorded. That prior-completion fact survives
+ restart within the configured epoch. Gaps do not create coverage. Configuration changes are recorded and
+diff --git a/packages/spine/operations/beat_watch.py b/packages/spine/operations/beat_watch.py
+index ea9727f4..0ac2d8cb 100644
+--- a/packages/spine/operations/beat_watch.py
++++ b/packages/spine/operations/beat_watch.py
+@@ -421,7 +421,11 @@ def evaluate(config, sample, timing, episode=None):
+     if mark is None and state['ever_recorded'] and not regressed:
+         decision['condition'] = 'completion_mark_absent_after_rebaseline'
+     if mark is None and not regressed and not state['ever_recorded']:
+-        if active and same:
++        # Count only intervals whose earlier read was already at/after the
++        # expectation. A straddling interval has unproven post-start coverage;
++        # discard it rather than spending pre-expectation time as grace.
++        if (active and same and
++                timestamp(previous['db_time']) >= timestamp(config.expected_since)):
+             state['null_observed_seconds'] += max(0.0, sample['mono_start'] - previous['mono_end'])
+         anchored = consistent and now >= timestamp(config.expected_since)
+         grace_elapsed = ((anchored and now - timestamp(config.expected_since) >= p.startup_grace_seconds)
+diff --git a/packages/spine/tests/test_beat_watch.py b/packages/spine/tests/test_beat_watch.py
+index f91ba1c2..0db18392 100644
+--- a/packages/spine/tests/test_beat_watch.py
++++ b/packages/spine/tests/test_beat_watch.py
+@@ -394,6 +394,43 @@ class BeatWatchDecisions(unittest.TestCase):
+         decision, _ = evaluate(self.config, self.sample(21, 121, None), carried)
+         self.assertNotEqual(decision['reason'], 'no_first_completion_observed')
+ 
++    def test_startup_straddle_excludes_pre_expectation_coverage_then_expires(self):
++        from dataclasses import replace
++        from packages.spine.operations.beat_watch import evaluate
++        config = replace(self.config, expected_since=self.stamp(500))
++        _, timing = evaluate(config, self.sample(0, 100, None), {})
++        decision, timing = evaluate(config, self.sample(401, 501, None), timing)
++        self.assertTrue(decision['clock_consistent'])
++        self.assertEqual(decision['startup_timing'], 'source_clock_anchor')
++        self.assertIsNone(decision['reason'])  # only one source second of grace
++        self.assertEqual(timing['null_observed_seconds'], 0)
++        # A credible source-clock pair reaches the actual ten-second bound.
++        expired, observed = evaluate(config, self.sample(410, 510, None), timing)
++        self.assertEqual(expired['reason'], 'no_first_completion_observed')
++        self.assertLess(observed['null_observed_seconds'], 10)
++        # The separate observed-coverage route still works after expectation.
++        elapsed, observed = evaluate(config, self.sample(412, 502, None), timing)
++        self.assertFalse(elapsed['clock_consistent'])
++        self.assertGreater(observed['null_observed_seconds'], 10)
++        self.assertEqual(elapsed['reason'], 'no_first_completion_observed')
++
++    def test_startup_crossing_cannot_count_unreadable_gap_or_new_run(self):
++        from dataclasses import replace
++        from packages.spine.operations.beat_watch import evaluate
++        config = replace(self.config, expected_since=self.stamp(500))
++        _, timing = evaluate(config, self.sample(0, 100, None), {})
++        _, timing = evaluate(config, self.sample(400, 500, None, 'source_unreadable'), timing)
++        decision, timing = evaluate(config, self.sample(401, 501, None), timing)
++        self.assertIsNone(decision['reason'])
++        self.assertEqual(timing['null_observed_seconds'], 0)
++        # A run epoch carries observed coverage, never another run's origins.
++        carry = {'null_observed_seconds': timing['null_observed_seconds']}
++        first, carry = evaluate(config, self.sample(900, 502, None), carry)
++        self.assertIsNone(first['reason'])
++        next_read, carry = evaluate(config, self.sample(901, 503, None), carry)
++        self.assertIsNone(next_read['reason'])
++        self.assertLess(carry['null_observed_seconds'], 1)
++
+     def test_expectation_in_future_does_not_spend_startup_grace(self):
+         from dataclasses import replace
+         from packages.spine.operations.beat_watch import evaluate

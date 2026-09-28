@@ -1,0 +1,18 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_startup_straddle_excludes_pre_expectation_coverage_then_expires (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires) ... FAIL
+test_startup_crossing_cannot_count_unreadable_gap_or_new_run (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_crossing_cannot_count_unreadable_gap_or_new_run) ... ok
+
+======================================================================
+FAIL: test_startup_straddle_excludes_pre_expectation_coverage_then_expires (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_beat_watch.py", line 405, in test_startup_straddle_excludes_pre_expectation_coverage_then_expires
+    self.assertIsNone(decision['reason'])  # only one source second of grace
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'no_first_completion_observed' is not None
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.017s
+
+FAILED (failures=1)

@@ -1,0 +1,54 @@
+[
+  {
+    "file": "unknown-order-exhaustion.json",
+    "observations": 2,
+    "accepted_exact_payload_receipts": 2,
+    "statuses": [
+      "accepted",
+      "accepted",
+      "exhausted",
+      "blocked_on_unaccepted_opening"
+    ],
+    "attempt_counts": [
+      3,
+      1,
+      4,
+      0
+    ],
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "state_absent": true,
+    "socket_absent": true,
+    "state_dir": "/tmp/bw4650-z9b8ufhj"
+  },
+  {
+    "file": "unreadable-singleton.json",
+    "observations": 13,
+    "accepted_exact_payload_receipts": 1,
+    "statuses": [
+      "accepted"
+    ],
+    "attempt_counts": [
+      1
+    ],
+    "child_exits": [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0
+    ],
+    "state_absent": true,
+    "socket_absent": true,
+    "state_dir": "/tmp/bw4650-3__6pp_2"
+  }
+]

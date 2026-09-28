@@ -1,0 +1,18 @@
+check_landing: base ac26388c7d81  head HEAD  8 commit(s)  7 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 8 commit(s), parsed by `git interpret-trailers --parse`
+  · 1296b7a declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · 995096f declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · 1da5cfb declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · 12341b0 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 2b8cd32 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 53157fc declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 965030d declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · ff86d8e declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 1586 added line(s) in 7 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

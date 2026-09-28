@@ -1,0 +1,2 @@
+Previous HEAD position was d4b43a09 test(console): reproduce stale session reads on standalone main
+Switched to branch 'codex/console-session-reads-door-4650'

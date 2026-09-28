@@ -1,0 +1,347 @@
+diff --git a/web/src/console/ConsoleShell.test.tsx b/web/src/console/ConsoleShell.test.tsx
+index 1c12f128..451adabb 100644
+--- a/web/src/console/ConsoleShell.test.tsx
++++ b/web/src/console/ConsoleShell.test.tsx
+@@ -21,12 +21,18 @@
+ // zero files; that guard now has something to hold. (The last two only
+ // reached this directory when the door asked them to: they had been reading
+ // the token sheet alone — the one file a builder never writes in.)
+-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
++import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+ import axe from 'axe-core'
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+ 
+-import { FREEZE_HOLD_MS } from './ConsoleShell'
++import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
++import type { ComponentProps } from 'react'
++import { Dispatch } from './Dispatch'
++import { Escalations } from './Escalations'
++import { Holds } from './Holds'
++import { Ledger } from './Ledger'
++import { Quarantine } from './Quarantine'
+ import { router } from '../router'
+ 
+ // The masthead no longer renders a constant — it renders whatever
+@@ -925,3 +931,228 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () =>
+       expect(said).not.toContain('[object Object]')
+     }, 20000)
+ })
++
++
++// PR-34 · 2026-09-28. Actual router and ordinary sign-in, no action controls.
++const READ_CARD = '11111111-2222-4333-8444-555555555555'
++const siblingReads = [
++  ['escalations', 'the last inch could not be read from this seat', 'No one is unreached'],
++  ['quarantine', 'what the machine destroyed could not be read from this seat', 'The machine has destroyed nothing'],
++  ['dispatch', 'the dispatch lane could not be read', 'Nothing waits on this lane'],
++  ['holds', 'what holds this card open could not be read', 'Nothing holds this card open'],
++  ['ledger', '✕ no ledger', 'Nothing is sealed under this card yet.'],
++] as const
++
++function siblingBody(name: string) {
++  if (name === 'escalations') return { escalations: [] }
++  if (name === 'quarantine') return { quarantined: [] }
++  if (name === 'dispatch') return { pages: [], assignments: [] }
++  if (name === 'holds') return { card_id: READ_CARD, overlay: 'none',
++    live_overlays: [], unserved: [], in_flight: [], open_tasks: [],
++    correction_holds: [], rest_holds: [] }
++  return { card_id: READ_CARD, entries: [], chain: { entries: 0, breaks: 0,
++    first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
++    unchecked: ['merkle', 'timestamp', 'coverage'] } }
++}
++
++function openReadBody(url: string) {
++  if (url.endsWith('/queue')) return { rows: [], total: 0, assist_banner: null,
++    backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }
++  if (url.endsWith('/notices')) return { card_id: READ_CARD, notices: [] }
++  return OPEN_POSTURE
++}
++
++describe('PR-34 existing gated reads follow ordinary sign-in', () => {
++  afterEach(() => window.history.replaceState({}, '', '/'))
++  it.each(siblingReads)('%s refreshes after the actual form resolves a seat', async (name, refused, current) => {
++    let signedIn = false
++    const calls: string[] = []
++    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
++      const url = String(input)
++      calls.push(url)
++      if (url.endsWith('/session/login')) {
++        signedIn = true
++        return Promise.resolve(jsonResponse({}))
++      }
++      if (url.endsWith('/session/whoami')) return Promise.resolve(signedIn
++        ? jsonResponse(OPERATOR) : jsonResponse({}, 401))
++      const sibling = siblingReads.find(([leaf]) => url.endsWith('/' + leaf))
++      if (sibling) return Promise.resolve(signedIn
++        ? jsonResponse(siblingBody(sibling[0])) : jsonResponse({}, 401))
++      if (url.endsWith('/late-disposition')) return Promise.resolve(jsonResponse({}, 404))
++      return Promise.resolve(jsonResponse(openReadBody(url)))
++    })
++    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
++    const view = await at('/console')
++    await waitFor(() => expect(screen.getByText(refused)).toBeTruthy())
++    const before = calls.filter(url => url.endsWith('/' + name)).length
++    const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
++    const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
++    expect(openNodes.every(Boolean)).toBe(true)
++    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
++    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
++    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
++    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
++    await waitFor(() => expect(calls.filter(url => url.endsWith('/' + name)).length).toBeGreaterThan(before))
++    await waitFor(() => expect(view.container.textContent).toContain(current))
++    expect(screen.queryByText(refused)).toBeNull()
++    expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
++    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
++    expect(calls.filter(url => url.includes('/freeze') || url.includes('/stamp'))).toEqual([])
++  })
++})
++
++
++type ReadSeat = ComponentProps<typeof SessionRead>['session']
++const READ_SEAT: ReadSeat = { at: 'in', who: OPERATOR }
++function siblingView(name: string, session: ReadSeat, cardId = READ_CARD) {
++  const seat = session.at === 'in' ? session.who : null
++  const child = name === 'escalations' ? <Escalations seat={seat} />
++    : name === 'quarantine' ? <Quarantine seat={seat} />
++    : name === 'dispatch' ? <Dispatch seat={seat} />
++    : name === 'holds' ? <Holds cardId={cardId} seat={seat} />
++    : <Ledger cardId={cardId} seat={seat} />
++  return <SessionRead session={session} cardId={name === 'holds' || name === 'ledger' ? cardId : undefined}>
++    {child}
++  </SessionRead>
++}
++function deferredRead() {
++  let resolve!: (r: Response) => void
++  let reject!: (e: Error) => void
++  const promise = new Promise<Response>((yes, no) => { resolve = yes; reject = no })
++  return { promise, resolve, reject }
++}
++
++describe('PR-34 gated read context lifetime', () => {
++  it.each(siblingReads)('%s clears resolved facts across loading, out and error; return refreshes', async (name, _refused, current) => {
++    const fetcher = vi.spyOn(globalThis, 'fetch')
++    let expectedReads = 0
++    const view = render(siblingView(name, { at: 'loading' }))
++    expect(fetcher).not.toHaveBeenCalled()
++    for (const state of ['loading', 'out', 'error'] as const) {
++      fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
++      view.rerender(siblingView(name, READ_SEAT))
++      await waitFor(() => expect(view.container.textContent).toContain(current))
++      expect(fetcher).toHaveBeenCalledTimes(++expectedReads)
++      fetcher.mockResolvedValue(jsonResponse({}, 401))
++      view.rerender(siblingView(name, { at: state }))
++      expect(view.container.textContent).not.toContain(current)
++      if (state === 'out') {
++        expectedReads++
++        await waitFor(() => expect(view.container.textContent).toContain(name === 'ledger' ? '✕ no ledger' : 'no operator is signed in'))
++      }
++      expect(fetcher).toHaveBeenCalledTimes(expectedReads)
++    }
++    fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
++    view.rerender(siblingView(name, READ_SEAT))
++    await waitFor(() => expect(view.container.textContent).toContain(current))
++    expect(fetcher).toHaveBeenCalledTimes(++expectedReads)
++  })
++
++  it.each(siblingReads)('%s ignores an old success after the next seat is refused', async (name, _refused, current) => {
++    const old = deferredRead()
++    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
++      .mockResolvedValueOnce(jsonResponse({ detail: 'current seat read refused' }, 403))
++    const view = render(siblingView(name, READ_SEAT))
++    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, operator_id: 'fictional-next' } }))
++    await waitFor(() => expect(view.container.textContent).toContain('current seat read refused'))
++    await act(async () => old.resolve(jsonResponse(siblingBody(name))))
++    expect(view.container.textContent).toContain('current seat read refused')
++    expect(view.container.textContent).not.toContain(current)
++    expect(fetcher).toHaveBeenCalledTimes(2)
++  })
++
++  it.each(siblingReads)('%s ignores an old rejection after the next seat succeeds', async (name, _refused, current) => {
++    const old = deferredRead()
++    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
++      .mockResolvedValueOnce(jsonResponse(siblingBody(name)))
++    const view = render(siblingView(name, READ_SEAT))
++    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, tenant_id: 'fictional-next-campus' } }))
++    await waitFor(() => expect(view.container.textContent).toContain(current))
++    await act(async () => old.reject(new Error('old seat read failed')))
++    expect(view.container.textContent).toContain(current)
++    expect(view.container.textContent).not.toContain('old seat read failed')
++  })
++
++  it.each(siblingReads)('%s clears settled facts before a different identity read resolves', async (name, _refused, current) => {
++    const next = deferredRead()
++    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(siblingBody(name)))
++      .mockReturnValueOnce(next.promise)
++    const view = render(siblingView(name, READ_SEAT))
++    await waitFor(() => expect(view.container.textContent).toContain(current))
++    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, handle: 'fictional-next-handle' } }))
++    expect(view.container.textContent).not.toContain(current)
++    await act(async () => next.resolve(jsonResponse({ detail: 'new read unavailable' }, 503)))
++    expect(view.container.textContent).toContain('new read unavailable')
++    expect(view.container.textContent).not.toContain(current)
++  })
++
++  it.each(['loading', 'out', 'error'] as const)('ignores a pending prior read in %s, then rereads the same identity', async (state) => {
++    const old = deferredRead()
++    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
++      .mockResolvedValue(jsonResponse({}, 401))
++    const view = render(siblingView('dispatch', READ_SEAT))
++    view.rerender(siblingView('dispatch', { at: state }))
++    await act(async () => old.resolve(jsonResponse(siblingBody('dispatch'))))
++    expect(view.container.textContent).not.toContain('Nothing waits on this lane')
++    fetcher.mockResolvedValue(jsonResponse(siblingBody('dispatch')))
++    view.rerender(siblingView('dispatch', READ_SEAT))
++    await waitFor(() => expect(view.container.textContent).toContain('Nothing waits on this lane'))
++    expect(fetcher).toHaveBeenCalledTimes(state === 'out' ? 3 : 2)
++  })
++
++  it.each(['holds', 'ledger'])('%s clears the previous card and discards its delayed reply', async (name) => {
++    const first = deferredRead()
++    const second = deferredRead()
++    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(first.promise)
++      .mockReturnValueOnce(second.promise)
++    const view = render(siblingView(name, READ_SEAT))
++    const nextCard = '22222222-2222-4333-8444-555555555555'
++    view.rerender(siblingView(name, READ_SEAT, nextCard))
++    expect(String(fetcher.mock.calls[1][0])).toContain(nextCard)
++    await act(async () => second.resolve(jsonResponse({ detail: 'selected card unavailable' }, 404)))
++    await act(async () => first.resolve(jsonResponse(siblingBody(name))))
++    expect(view.container.textContent).toContain('selected card unavailable')
++    expect(view.container.textContent).not.toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.')
++    fetcher.mockResolvedValueOnce(jsonResponse(siblingBody(name)))
++    view.rerender(siblingView(name, READ_SEAT))
++    await waitFor(() => expect(view.container.textContent).toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.'))
++    fetcher.mockReturnValueOnce(new Promise(() => {}))
++    view.rerender(siblingView(name, READ_SEAT, nextCard))
++    expect(view.container.textContent).toBe('')
++  })
++
++  it('preserves a dispatch draft and its DOM node across equivalent identity objects', async () => {
++    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(siblingBody('dispatch')))
++    const view = render(siblingView('dispatch', READ_SEAT))
++    const input = await screen.findByLabelText('The seat that takes it') as HTMLInputElement
++    fireEvent.change(input, { target: { value: 'fictional-facilities-seat' } })
++    view.rerender(siblingView('dispatch', { at: 'in', who: { ...OPERATOR, display_name: 'Dean Rivera (desk)' } }))
++    expect(screen.getByLabelText('The seat that takes it')).toBe(input)
++    expect(input.value).toBe('fictional-facilities-seat')
++    expect(fetcher).toHaveBeenCalledTimes(1)
++  })
++
++  it('keeps open reads available while the shell seat is unresolved', async () => {
++    const seat = deferredRead()
++    const calls: string[] = []
++    vi.spyOn(globalThis, 'fetch').mockImplementation(input => {
++      const url = String(input)
++      calls.push(url)
++      if (url.endsWith('/session/whoami')) return seat.promise
++      return Promise.resolve(jsonResponse(openReadBody(url)))
++    })
++    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
++    const view = await at('/console')
++    await waitFor(() => expect(view.container.querySelector('.caseroom')).toBeTruthy())
++    for (const leaf of ['queue', 'notices', 'send-posture']) {
++      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
++    }
++    expect(calls.some(url => siblingReads.some(([leaf]) => url.endsWith('/' + leaf)))).toBe(false)
++    expect(view.container.querySelector('.storm')).toBeTruthy()
++    expect(view.container.querySelector('.rail')).toBeTruthy()
++    view.unmount()
++    await act(async () => seat.resolve(jsonResponse({}, 401)))
++    window.history.replaceState({}, '', '/')
++  })
++})
+diff --git a/web/src/console/ConsoleShell.tsx b/web/src/console/ConsoleShell.tsx
+index 516abca9..69dd616f 100644
+--- a/web/src/console/ConsoleShell.tsx
++++ b/web/src/console/ConsoleShell.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+ 
+ import './console-tokens.css'
+ import './console-shell.css'
+@@ -62,6 +62,23 @@ type SeatState =
+   | { at: 'out' }
+   | { at: 'error' }
+ 
++// 2026-09-28 · PR-34: the five gated sibling reads must follow the seat
++// already observed by this shell. Retire only their own read/action context,
++// never the whole room or its open reads. Existing effect cleanup ignores
++// replies from the retired context. Equal identity fields preserve drafts;
++// loading/error unmount old facts, so a later return starts a fresh read.
++// Signed out still gets each route's existing refusal. This key conveys no
++// authority: the server resolves the cookie on every request.
++export function SessionRead({ session, cardId, children }: {
++  session: SeatState; cardId?: string; children: ReactNode
++}) {
++  if (session.at === 'loading' || session.at === 'error') return null
++  const identity = session.at === 'in'
++    ? [session.who.tenant_id, session.who.operator_id, session.who.handle]
++    : null
++  return <Fragment key={JSON.stringify([identity, cardId])}>{children}</Fragment>
++}
++
+ // The masthead label for each state. LOADING renders nothing (§7.2 / §11-A5b:
+ // materialize when it lands, never a spinner). SIGNED OUT says so plainly — a
+ // seat with no one at it is a true state, not a blank. ERROR admits the read
+@@ -799,7 +816,9 @@ export function ConsoleShell() {
+               from this prop. (This read is itself gated (R3), so a signed-out
+               browser meets the amber admission rather than a row; the prop
+               still travels because the seat can go while the page is open.) */}
+-          <Escalations seat={seat.at === 'in' ? seat.who : null} />
++          <SessionRead session={seat}>
++            <Escalations seat={seat.at === 'in' ? seat.who : null} />
++          </SessionRead>
+           {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
+               decision rather than a layout accident. Founder ruling C5-8 (the
+               fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
+@@ -821,7 +840,9 @@ export function ConsoleShell() {
+               overrules the machine, and a row offers no ceremony at all when
+               nobody is signed in (DON'T 11). It is only a LABEL — the
+               operator the server records comes from the signed cookie. */}
+-          <Quarantine seat={seat.at === 'in' ? seat.who : null} />
++          <SessionRead session={seat}>
++            <Quarantine seat={seat.at === 'in' ? seat.who : null} />
++          </SessionRead>
+           {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
+               the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
+               GET /api/console/queue, §10's read, BUILT server-side since
+@@ -866,7 +887,9 @@ export function ConsoleShell() {
+               offers no ceremony at all when nobody is signed in (DON'T 11).
+               It is only a LABEL — the name the server records comes from
+               the signed cookie, never from this prop. */}
+-          <Dispatch seat={seat.at === 'in' ? seat.who : null} />
++          <SessionRead session={seat}>
++            <Dispatch seat={seat.at === 'in' ? seat.who : null} />
++          </SessionRead>
+           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
+           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
+               a human: the panel shows WHO will sign, and shows no signature
+@@ -887,6 +910,10 @@ export function ConsoleShell() {
+               the refusal under the proof's own filename — so the ledger
+               withholds the link and says why. The READ above it stands
+               regardless: the entries and the chain header are open. */}
++          {/* 2026-09-28 · PR-34 clarification: the preceding Ledger read
++              comment is historical. The current ledger GET requires an
++              operator (2026-08-27); its read now follows SessionRead too.
++              Queue, notice and send-posture GETs remain open. */}
+           {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
+               placement is a decision rather than a layout accident (THE
+               LAST MILE · arc 1, his "close the loop before deploying it",
+@@ -907,8 +934,12 @@ export function ConsoleShell() {
+               prop. (This read is itself gated, born beside its two new
+               acts, so a signed-out browser meets the amber admission
+               rather than a row.) */}
+-          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+-          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
++          {card && <SessionRead session={seat} cardId={card}>
++            <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />
++          </SessionRead>}
++          {card && <SessionRead session={seat} cardId={card}>
++            <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />
++          </SessionRead>}
+           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
+               reason: the `Sends` row now carries the FREEZE SWITCH, the act
+               names the human who throws it, and a rail offers no ceremony at

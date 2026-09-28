@@ -1,0 +1,38 @@
+stopped-beat-watch-CURE-4650-artifacts {"manifest_files_verified": 14, "runs": 2, "observations": 58, "episodes": 2, "accepted_exact_receipts": 3, "children_all_exit0": 24}
+continued.json verified on stopped-beat-watch-CURE-4650-artifacts
+unreadable-singleton.json verified on stopped-beat-watch-CURE-4650-artifacts
+unknown-order-exhaustion.json verified on stopped-beat-watch-CURE-4650-artifacts
+stopped-beat-watch-CURE-4650-portability-artifacts {"manifest_files_verified": 10, "runs": 2, "observations": 59, "episodes": 2, "accepted_exact_receipts": 3, "children_all_exit0": 25}
+continued.json verified on stopped-beat-watch-CURE-4650-portability-artifacts
+unreadable-singleton.json verified on stopped-beat-watch-CURE-4650-portability-artifacts
+unknown-order-exhaustion.json verified on stopped-beat-watch-CURE-4650-portability-artifacts
+Tree and original author identical: 6bc50cd282e4558260aa28574d15f608037e7573 -> ff86d8ef326417b6d90afeda99033c83011e233d
+Tree and original author identical: 7571a5a2bd42a3a2558b3bc267d9f03cdb63e878 -> 965030d439d66f352778b9fb145b1ae902554072
+Tree and original author identical: 627f6cfbef1fa46d67812d8a3cb728274f5008cd -> 53157fc204496045f2b63f63b1cb1102272c2570
+Tree and original author identical: 69480edcc1f368170ff90054c24531b4f5bf4870 -> 2b8cd32db970cbf1fa49abe2d0580697835fc906
+Tree and original author identical: e956e6bea110c7aca1cac93701923a1b8abb0d2f -> 12341b0ab510bd7a4d3646eb7b6b96480de56772
+exit=1
+Ran 2 tests in 0.029s
+FAILED (failures=1)
+exit=0
+exit=0
+Ran 36 tests in 93.253s
+exit=0
+Ran 42 tests in 42.973s
+exit=0
+exit=0
+exit=0
+exit=0
+exit=0
+check_landing: base ac26388c7d81  head HEAD  7 commit(s)  7 path(s)
+check_landing: ✓ all five checks clean
+exit=0
+exit=0
+Ran 36 tests in 96.745s
+exit=0
+exit=0
+exit=0
+exit=0
+exit=0
+check_landing: base ac26388c7d81  head HEAD  8 commit(s)  7 path(s)
+check_landing: ✓ all five checks clean

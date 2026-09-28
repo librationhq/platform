@@ -1,0 +1,164 @@
+{
+  "base": "ae19132e9342c684167a677b56b9b5387204d11e",
+  "head": "4345687966cc149979484ee284f62b080d3c0cf8",
+  "delta": "115\t0\tpackages/spine/tests/test_console_panel_sentences.py\n",
+  "old_function_count": 31,
+  "old_test_names": [
+    "test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW",
+    "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE",
+    "test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ",
+    "test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED",
+    "test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ",
+    "test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing",
+    "test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER",
+    "test_every_marker_SITS_AT_the_sentence_it_cites",
+    "test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES",
+    "test_every_ratified_sentence_carries_ITS_MARKER_in_that_file",
+    "test_every_ratified_sentence_is_IN_ITS_FILE",
+    "test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF",
+    "test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT",
+    "test_the_SCAN_would_SEE_a_sentence_nobody_ratified",
+    "test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE"
+  ],
+  "new_function_names": [
+    "test_pending_LateDisposition_words_match_the_exact_docket"
+  ],
+  "normalized_ast_equal": true,
+  "all_old_functions_ast_equal": true,
+  "old_ruled_surfaces": [
+    "CaseRoom.tsx",
+    "ConsoleShell.tsx",
+    "Escalations.tsx",
+    "LateDisposition.tsx",
+    "Quarantine.tsx"
+  ],
+  "new_ruled_surfaces": [
+    "CaseRoom.tsx",
+    "ConsoleShell.tsx",
+    "Escalations.tsx",
+    "Quarantine.tsx"
+  ],
+  "ruled_scan_count": 110,
+  "shell_docket_size": 26,
+  "pending_units": 93,
+  "unique_pending_units": 37,
+  "packet_lines": 122,
+  "source_lines": 120,
+  "packet_source_byte_equal": true,
+  "product_web_tree": "7f0f348bc004776ec7cef05f5badc5af849a3d3f",
+  "replay_tree": "80d3f7133db369d0b2e136707f737e401ec3e9cf",
+  "red_test_count": 15,
+  "red_failures": [
+    "test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW)",
+    "test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE)"
+  ],
+  "red_synthetic_result_exit": 1,
+  "final_exit": 0,
+  "controls": [
+    {
+      "name": "exact_current_source",
+      "expected": "pass",
+      "actual": "pass",
+      "diagnostic": "passed"
+    },
+    {
+      "name": "add_scanned_unit",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Tuples differ: ('Lat[1065 chars]y', 'No audience rows recorded. This does not [5380 chars]cts') != ('Lat[1065 chars]y', 'Fictional pending wording added.', 'No au[5452 chars]cts')\n\nFirst differing element 10:\n'No audience rows recorded. This does not establish readiness.'\n'Fictional pending wording added.'\n\nSecond tuple contains 2 additional elements.\nFirst extra element 93:\n'Late disposition facts'\n\nDiff is 7104 characters long. Set self.maxDiff to None to see it. : LateDisposition pending wording changed. Review and update its explicit docket; pending words are never founder-ratified words"
+    },
+    {
+      "name": "remove_scanned_unit",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Tuples differ: ('Lat[1045 chars].\", 'Audience history', 'No audience rows reco[5400 chars]cts') != ('Lat[1045 chars].\", 'No audience rows recorded. This does not [5360 chars]cts')\n\nFirst differing element 9:\n'Audience history'\n'No audience rows recorded. This does not establish readiness.'\n\nFirst tuple contains 2 additional elements.\nFirst extra element 91:\n'Late disposition facts'\n\nDiff is 7026 characters long. Set self.maxDiff to None to see it. : LateDisposition pending wording changed. Review and update its explicit docket; pending words are never founder-ratified words"
+    },
+    {
+      "name": "reword_scanned_unit",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Tuples differ: ('Lat[1045 chars].\", 'Audience history', 'No audience rows reco[5400 chars]cts') != ('Lat[1045 chars].\", 'Fictional revised history', 'No audience [5418 chars]cts')\n\nFirst differing element 9:\n'Audience history'\n'Fictional revised history'\n\nDiff is 7090 characters long. Set self.maxDiff to None to see it. : LateDisposition pending wording changed. Review and update its explicit docket; pending words are never founder-ratified words"
+    },
+    {
+      "name": "duplicate_scanned_unit",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Tuples differ: ('Lat[1065 chars]y', 'No audience rows recorded. This does not [5380 chars]cts') != ('Lat[1065 chars]y', 'Audience history', 'No audience rows reco[5420 chars]cts')\n\nFirst differing element 10:\n'No audience rows recorded. This does not establish readiness.'\n'Audience history'\n\nSecond tuple contains 2 additional elements.\nFirst extra element 93:\n'Late disposition facts'\n\nDiff is 7072 characters long. Set self.maxDiff to None to see it. : LateDisposition pending wording changed. Review and update its explicit docket; pending words are never founder-ratified words"
+    },
+    {
+      "name": "reorder_scanned_units",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Tuples differ: ('Lat[1045 chars].\", 'Audience history', 'No audience rows reco[5400 chars]cts') != ('Lat[1045 chars].\", 'Work-order history', 'No audience rows re[5400 chars]cts')\n\nFirst differing element 9:\n'Audience history'\n'Work-order history'\n\nDiff is 7122 characters long. Set self.maxDiff to None to see it. : LateDisposition pending wording changed. Review and update its explicit docket; pending words are never founder-ratified words"
+    },
+    {
+      "name": "stale_literal_docket",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Tuples differ: ('Lat[6461 chars]n facts', 'Late disposition facts', 'Fictional obsolete unit.') != ('Lat[6461 chars]n facts', 'Late disposition facts')\n\nFirst tuple contains 1 additional elements.\nFirst extra element 93:\n'Fictional obsolete unit.'\n\nDiff is 7146 characters long. Set self.maxDiff to None to see it. : LateDisposition pending wording changed. Review and update its explicit docket; pending words are never founder-ratified words"
+    },
+    {
+      "name": "stale_surface_entry_existing_census",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Lists differ: [] != ['LateDisposition.tsx']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'LateDisposition.tsx'\n\n- []\n+ ['LateDisposition.tsx'] : UNRULED_SURFACES names a console surface the tree no longer has; delete the entry rather than leaving it to be inherited"
+    },
+    {
+      "name": "new_undocketed_surface_existing_census",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Lists differ: [] != ['FictionalFuture.tsx']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'FictionalFuture.tsx'\n\n- []\n+ ['FictionalFuture.tsx'] : an operator surface exists that no ratified sheet governs and no docket names. It is not enough that its sentences look reasonable \u2014 nobody has read them at a sitting. Put it on the next sheet, or write it into UNRULED_SURFACES with the reason it is waiting and the date it landed"
+    },
+    {
+      "name": "pending_entry_removed_existing_census",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Lists differ: [] != ['LateDisposition.tsx']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'LateDisposition.tsx'\n\n- []\n+ ['LateDisposition.tsx'] : an operator surface exists that no ratified sheet governs and no docket names. It is not enough that its sentences look reasonable \u2014 nobody has read them at a sitting. Put it on the next sheet, or write it into UNRULED_SURFACES with the reason it is waiting and the date it landed"
+    },
+    {
+      "name": "old_ruled_surface_prose_still_refused",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Quarantine.tsx renders a human-readable string that is in no ratified row FOR THAT SURFACE: 'Fictional new wording.'. This is the failure this house has already had \u2014 the fate row's orphan tail survived R8's whole sweep on a live surface, unmarked and uncitable. Put it on the next sheet, or cite the row it belongs to"
+    },
+    {
+      "name": "old_shell_docket_stale_still_refused",
+      "expected": "refusal",
+      "actual": "refusal",
+      "diagnostic": "Lists differ: [] != ['Fictional obsolete shell wording.']\n\nSecond list contains 1 additional elements.\nFirst extra element 0:\n'Fictional obsolete shell wording.'\n\n- []\n+ ['Fictional obsolete shell wording.'] : the shell docket names strings the shell no longer renders: ['Fictional obsolete shell wording.']. A standing exemption for a sentence that is gone is a hole waiting for the next one"
+    },
+    {
+      "name": "residual_unscanned_branch_error",
+      "expected": "pass",
+      "actual": "pass",
+      "diagnostic": "passed"
+    },
+    {
+      "name": "residual_unsupported_title_attribute",
+      "expected": "pass",
+      "actual": "pass",
+      "diagnostic": "passed"
+    },
+    {
+      "name": "residual_whitespace_normalization",
+      "expected": "pass",
+      "actual": "pass",
+      "diagnostic": "passed"
+    }
+  ],
+  "residuals": [
+    {
+      "name": "unscanned_branch_error",
+      "unchanged_scan": true
+    },
+    {
+      "name": "unsupported_title_attribute",
+      "unchanged_scan": true
+    },
+    {
+      "name": "whitespace_normalization",
+      "unchanged_scan": true
+    }
+  ],
+  "status": ""
+}

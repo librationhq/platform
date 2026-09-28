@@ -1,0 +1,57 @@
+{
+  "head": "4345687966cc149979484ee284f62b080d3c0cf8",
+  "branch": "codex/preflight-word-docket-bypass-4645",
+  "status": "",
+  "preserved_standalone": "b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+  "original_source": "e9f0c061452e8f1518cb71adc3a9173848b4a3d6",
+  "replay_equal": true,
+  "explicit_author_committer": "Codex / Codex",
+  "boundaries": [
+    {
+      "path": "web",
+      "before": "7f0f348bc004776ec7cef05f5badc5af849a3d3f",
+      "after": "7f0f348bc004776ec7cef05f5badc5af849a3d3f"
+    },
+    {
+      "path": "packages/spine/api",
+      "before": "894854705e051e9d620a0c5fe6a350bc30d44cc5",
+      "after": "894854705e051e9d620a0c5fe6a350bc30d44cc5"
+    },
+    {
+      "path": "evals",
+      "before": "6f317333fad3948b676efe7184864dc9618f75f3",
+      "after": "6f317333fad3948b676efe7184864dc9618f75f3"
+    },
+    {
+      "path": "scripts/land.sh",
+      "before": "e0b3f24be1c0833a592e8f4dc00fa5d58e82c802",
+      "after": "e0b3f24be1c0833a592e8f4dc00fa5d58e82c802"
+    },
+    {
+      "path": "tools/archmap.py",
+      "before": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f",
+      "after": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f"
+    },
+    {
+      "path": "design/console",
+      "before": "deeeac7d3c4a4111c9e82fb6e45a0fae44e855ae",
+      "after": "deeeac7d3c4a4111c9e82fb6e45a0fae44e855ae"
+    },
+    {
+      "path": "exchange/TESTING_DOCTRINE.md",
+      "before": "2a391383fd40304b99aab24d4c6018a2f187efc5",
+      "after": "2a391383fd40304b99aab24d4c6018a2f187efc5"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "before": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "after": "d834912582443cf35868d2893fb0624b22a31ad4"
+    },
+    {
+      "path": "exchange/CHECKER_CHANGES.md",
+      "before": "9aa06734a8bb807c45bc76f370ff21d456a5488a",
+      "after": "9aa06734a8bb807c45bc76f370ff21d456a5488a"
+    }
+  ],
+  "diffcheck": ""
+}

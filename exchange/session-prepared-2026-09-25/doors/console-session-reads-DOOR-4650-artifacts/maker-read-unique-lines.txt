@@ -1,0 +1,1311 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+1 (copies 1): # PR-34 console session reads — maker 4644
+2 (copies 228): 
+3 (copies 1): ## Pre-edit witness and scope — 2026-09-28
+5 (copies 1): T2, near session/display truth boundaries. Local source preparation only; no source SAFE, capability, admission, backend/auth or deployment claim. Sole checkout W3 records-part14; preserve ae19132e9342c684167a677b56b9b5387204d11e and its preflight branch. New codex/console-session-reads branch only. Parent PR-34 read in full; both complete parent browser reports read. Applicable Card and pins checked; standing walls retained. No agents.
+7 (copies 1): Before product code: append actual production router/form witness to ConsoleShell.test.tsx. Begin anonymous; mock factual fictional API contracts with 401 on each gated sibling. Submit ordinary sign-in form; login and whoami succeed and actual masthead shows Dean Rivera. Require subsequent successful reads and disappearance of each old refusal for Escalations, Quarantine, Dispatch, Holds and Ledger. Preserve lawfully open queue/notices/send-posture requests and their mounted content through sign-in. No freeze/stamp action in new witnesses. Record current-source failures before product edits.
+9 (copies 1): Source hypothesis: shell passes seat labels, but five gated child effects depend only on mount/action counters or card. Current API declarations require_operator for these five; queue/notices/send-posture remain open. Existing child cleanup uses live=false on unmount. Minimal proposed cure is a resolved-session read boundary around each gated sibling, keyed to tenant/operator/handle and, where relevant, selected card. Loading/error contexts hide/unmount prior facts; out runs the existing refused read. Equivalent identity objects preserve mounts; return after a non-readable context starts fresh reads. No whole-console remount; open panels and their drafts stay mounted. Existing action implementation, wording and guards remain intact.
+11 (copies 1): Additional witnesses will use actual gated components within the production boundary: identity/card changes clear displayed facts, stale successes/refusals cannot replace the current context, loading/out/error clear old facts, returning to same identity refreshes, equivalent objects do not fetch again and preserve related drafts. The shell's public reads must remain open before whoami resolves. No fictional logout/expiry/cross-tab claim: the boundary only follows observed SeatState. useSeat overlap will be assessed, not redesigned absent a required ordinary witness.
+13 (copies 1): Investigation skill reproduce-first method is used. Its global helper/telemetry/artifact-sync and filesystem-freeze side effects are outside this explicit bounded task; no install, global state or external sync will be run. Existing whole-module source comments are preserved; only an additive dated clarification may reconcile the Ledger comment with current API behavior. No broader report search or forbidden source reads.
+15 (copies 1): Validation owed: meaningful red, focused controls, complete unchanged web suite and build, Python console lexicon/design/readability without checker edits, architecture map and all-five against ac26388c7d8173a6d0942dbbfb351a58ace913b3. Exact diff/numstat, commits with truthful contiguous trailers, final clean head and temporary dependency-link cleanup. Parent owns independent review and real-browser fixtures.
+18 (copies 1): ## Completed bounded implementation — 2026-09-28
+20 (copies 1): Status: local implementation complete with independent review/browser limitations; no maker SAFE declaration. Original pre-code account above is preserved exactly as a 3292-byte prefix (SHA256 `486360558b613fdc2c59f427940b4ec16fca4626024eab349c426b1c7855ca51`). The historical PR-30 reports and branch remain unchanged.
+22 (copies 1): ### Source and failure account
+24 (copies 1): Exact final head `10c831b2fe4dadd0937f688d24eb10c58ea532d5`, branch `codex/console-session-reads`, clean status. The original `codex/late-disposition-preflight` still points at `ae19132e9342c684167a677b56b9b5387204d11e`. Two additive commits, no rewrite:
+26 (copies 1): - `4305a4e6`: tests only. Five actual-production-router/form witnesses all fail on unchanged ae production bytes. Ordinary mocked login and whoami succeed; actual masthead resolves to the fictional operator; each test then fails because its own gated sibling makes no new read. Exit 1, five failed/33 skipped. The complete original red output is retained below, not relabeled.
+27 (copies 1): - `10c831b2fe4dadd0937f688d24eb10c58ea532d5`: bounded source cure and 27 additional context controls. Production source changes in one file only; no backend, auth/API/grant, action handler, hold duration, recipient, copy, CSS, ratification, guard, capability or ledger change.
+29 (copies 1): The full unit since ae is two files, +270/-8: test +233/-2 (imports extended; every old test body preserved) and production +37/-6. A mechanical original-prefix comparison verified every preexisting test byte remains except the two import declarations; all new cases append after the old file. Source mapping follows and exact diff is embedded below.
+31 (copies 1): | Existing panel | Read route | Old effect lifetime | Current context boundary |
+32 (copies 1): | --- | --- | --- | --- |
+33 (copies 1): | Escalations | GET /api/console/escalations | mount / resolved-action counter | observed seat identity |
+34 (copies 1): | Quarantine | GET /api/console/quarantine | mount / readmission counter | observed seat identity |
+35 (copies 1): | Dispatch | GET /api/console/dispatch | mount / action counter | observed seat identity |
+36 (copies 1): | Holds | GET /api/console/cards/{card}/holds | selected card / action counter | observed seat identity + selected card |
+37 (copies 1): | Ledger | GET /api/console/cards/{card}/ledger | selected card | observed seat identity + selected card |
+39 (copies 1): The API's existing `require_operator` declarations establish that these five reads are gated. Shell comments alone were insufficient: the old Ledger open-read sentence is preserved and followed by a dated factual clarification. Queue, notices and send-posture are currently open GETs; CaseRoom, Storm and ThisSeat are not wrapped or remounted by this cure. PR-30 LateDisposition keeps its existing reviewed session behavior.
+41 (copies 1): `SessionRead` returns no child for observed loading/error; for in/out it keys a React Fragment by identity plus optional card. Identity is tenant_id/operator_id/handle, never object reference or display_name. Signed-out children still read their guarded route and render its existing refusal. An identity/card change retires that affected child's read and action context synchronously; its unchanged effect cleanup ignores retired request successes and failures. Equivalent identity values preserve the existing child and draft. A return through loading/out/error to the same identity starts a new read. No provider state, credential, authority or cookie is manufactured by this key.
+43 (copies 1): This is a narrow remount of each verified gated subtree, not a room remount. Related drafts are discarded when their actual identity/card context changes; stable-context drafts and unrelated open panels stay mounted. Client-side display behavior does not grant access: every request still meets unchanged server authorization. Neither access permissions nor action wire behavior changes.
+45 (copies 1): `useSeat` is unchanged. The ordinary UI login path cannot start until initial whoami has resolved out; the tested login then triggers its existing refresh. No demonstrated dependent overlap required a new refresh ordering mechanism. This does not certify arbitrary direct concurrent refresh invocation, logout, expiry polling, cross-tab identity detection or session changes useSeat does not observe.
+47 (copies 1): ### Witness and validation results
+49 (copies 1): New focused controls total **32 unittest-style Vitest cases**, split exactly:
+51 (copies 1): - Five actual shell/router/form sign-in regressions, one per gated sibling; signed-in masthead plus reread, current content and removal of prior refusal. Each also checks all three open panel DOM nodes are real, remain identical, and have unchanged open-read request lists through sign-in; no freeze/stamp request.
+52 (copies 1): - Five per-sibling settled-facts cases, each traversing observed loading, out and error and returning to the same identity with new reads.
+53 (copies 1): - Five per-sibling cases where an old successful response arrives after a different operator's refusal.
+54 (copies 1): - Five per-sibling cases where an old rejected request arrives after a different tenant's successful response.
+55 (copies 1): - Five per-sibling cases clearing already displayed facts immediately on a changed handle while the next read remains pending.
+56 (copies 1): - Three pending-dispatch cases, one each for loading/out/error, discarding an old success and refreshing when the same identity returns.
+57 (copies 1): - Two card-context cases for Holds/Ledger, old reply discarded after selected-card refusal, return/read and immediate clearing of settled old-card facts.
+58 (copies 1): - One equivalent-identity case preserving actual dispatch input-node identity and draft value while display_name changes, with no repeated fetch.
+59 (copies 1): - One actual-shell case proving queue/notices/send-posture remain available before whoami resolves, with no gated sibling fetch during that unresolved context.
+61 (copies 1): The first five were meaningful existing-source reds. After the source cure they passed (five passed/33 skipped); after added controls all32 passed/33 skipped. The complete final existing web suite runs all333 tests across11 files, with none removed or skipped: **333 passed**. This includes the existing ordinary mock action tests; new runtime/browser actions were not exercised. Existing jsdom scrollTo warnings remain in raw output and are not a browser-clean claim.
+63 (copies 1): Other final-byte checks:
+65 (copies 1): - `npm --prefix <W3>/web run build`: exit0; TypeScript + Vite8.2.0,117 modules,108ms Vite build. Assets index-rEseP39a.css15.28kB (gzip3.86kB), index-ZtrmBrha.js345.62kB (gzip102.42kB).
+66 (copies 1): - `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_console_lexicon packages.spine.tests.test_console_design packages.spine.tests.test_readability_floor`: exit0,41 tests (37 console design/lexicon +4 readability). Checker bytes unchanged; no new UI prose requiring a floor adjustment.
+67 (copies 1): - `PYTHONDONTWRITEBYTECODE=1 python3 tools/archmap.py --check`: exit0, map byte-equal. No regeneration/write.
+68 (copies 1): - `git diff --check ae19132 HEAD`: exit0, empty output.
+69 (copies 1): - `PYTHONDONTWRITEBYTECODE=1 python3 evals/check_landing.py --base ac26388c7d8173a6d0942dbbfb351a58ace913b3 --head HEAD`: exit0, all five clean. Seven commits/nine paths is the cumulative PR-30 plus PR-34 source range, not nine paths authored in this correction. No sealed/never-open path touched; append-only standing files untouched; all seven commit trailers parsed; zero new digest claims; fictional-data check clean over965 added lines.
+71 (copies 1): Pins observed before edits:
+73 (copies 18): ```text
+74 (copies 1): CARD_SHA256 = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
+75 (copies 1): 512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21  1_Vision.md
+76 (copies 21): ```
+78 (copies 1): ### Dependencies, cleanup, limits and handback
+80 (copies 1): Dependency reuse checked source bytes, dependency checkout working bytes and that checkout's tracked HEAD bytes for both manifests before linking. SHA256 package.json `76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca`; package-lock.json `b30a76703eeea7bfed2cfbe86d07b469f69c5982fbf2c4df32f0d558372310ad`. Only the explicitly temporary W3 web/node_modules symlink was created, pointing to percard-sort-door's existing web/node_modules. Its exact ownership and target were asserted before unlinking after tests/build. Output: `OWNED_SYMLINK_REMOVED True TARGET_RETAINED True`. No install or manifest/lock edit.
+82 (copies 1): No DB, server, browser or external resource was acquired by this task. No nested agent, global skill helper/sync/logger, forbidden source, retry of a rejected action or automatic approval rejection. Ordinary escalated local edits/test/cache/commit operations were approved. Exact branch and source status were checked after cleanup; clean. Generated ignored build output may remain for parent inspection. Preflight branch and all prior reports remain preserved.
+84 (copies 1): Minor investigation command errors are not product failures: initial guessed Session.tsx, console.py and tools/architecture_map.py paths did not exist; exact file inventory then found useSeat inside ConsoleShell.tsx, api/console_api.py and tools/archmap.py. No affected validation was claimed from those unsuccessful reads.
+86 (copies 1): Parent inspection recipe: same existing fixture and `/console?card=<fictional fixture card>` route, ordinary seeded sign-in form. Each of these five gated panels should reread after the masthead resolves. An unsealed fixture may truthfully return ledger404 rather than a fabricated record. Parent owns real browser/fixture runtime, independent source review and integration. No browser behavior, deployment, full backend oracle, CI, assistive-technology certification, capability/E* admission, logout/expiry/cross-tab behavior or founder scope decision is asserted here.
+88 (copies 1): Durable local lesson: identity labels passed to a child do not invalidate that child's independent read effect. Scope read lifetimes to the actual observed context, preserving open panels and stable-context drafts. This is recorded here within the authorized evidence boundary, not synced externally.
+90 (copies 1): Next step is armed by handback to root: inspect exact frozen tip and obtain independent nonmaker review. Explicit stop for this maker after report preservation; no further source edits without a new assignment.
+92 (copies 1): ### Exact final source diff and range counts
+94 (copies 2): ```diff
+95 (copies 2): diff --git a/web/src/console/ConsoleShell.test.tsx b/web/src/console/ConsoleShell.test.tsx
+96 (copies 2): index 1c12f128..451adabb 100644
+97 (copies 2): --- a/web/src/console/ConsoleShell.test.tsx
+98 (copies 2): +++ b/web/src/console/ConsoleShell.test.tsx
+99 (copies 2): @@ -21,12 +21,18 @@
+100 (copies 2):  // zero files; that guard now has something to hold. (The last two only
+101 (copies 2):  // reached this directory when the door asked them to: they had been reading
+102 (copies 2):  // the token sheet alone — the one file a builder never writes in.)
+103 (copies 2): -import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+104 (copies 2): +import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+105 (copies 2):  import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+106 (copies 2):  import axe from 'axe-core'
+107 (copies 2):  import { afterEach, describe, expect, it, vi } from 'vitest'
+108 (copies 8):  
+109 (copies 2): -import { FREEZE_HOLD_MS } from './ConsoleShell'
+110 (copies 2): +import { FREEZE_HOLD_MS, SessionRead } from './ConsoleShell'
+111 (copies 2): +import type { ComponentProps } from 'react'
+112 (copies 2): +import { Dispatch } from './Dispatch'
+113 (copies 2): +import { Escalations } from './Escalations'
+114 (copies 2): +import { Holds } from './Holds'
+115 (copies 2): +import { Ledger } from './Ledger'
+116 (copies 2): +import { Quarantine } from './Quarantine'
+117 (copies 2):  import { router } from '../router'
+119 (copies 2):  // The masthead no longer renders a constant — it renders whatever
+120 (copies 2): @@ -925,3 +931,228 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () =>
+121 (copies 2):        expect(said).not.toContain('[object Object]')
+122 (copies 2):      }, 20000)
+123 (copies 2):  })
+124 (copies 32): +
+126 (copies 2): +// PR-34 · 2026-09-28. Actual router and ordinary sign-in, no action controls.
+127 (copies 2): +const READ_CARD = '11111111-2222-4333-8444-555555555555'
+128 (copies 2): +const siblingReads = [
+129 (copies 2): +  ['escalations', 'the last inch could not be read from this seat', 'No one is unreached'],
+130 (copies 2): +  ['quarantine', 'what the machine destroyed could not be read from this seat', 'The machine has destroyed nothing'],
+131 (copies 2): +  ['dispatch', 'the dispatch lane could not be read', 'Nothing waits on this lane'],
+132 (copies 2): +  ['holds', 'what holds this card open could not be read', 'Nothing holds this card open'],
+133 (copies 2): +  ['ledger', '✕ no ledger', 'Nothing is sealed under this card yet.'],
+134 (copies 2): +] as const
+136 (copies 2): +function siblingBody(name: string) {
+137 (copies 2): +  if (name === 'escalations') return { escalations: [] }
+138 (copies 2): +  if (name === 'quarantine') return { quarantined: [] }
+139 (copies 2): +  if (name === 'dispatch') return { pages: [], assignments: [] }
+140 (copies 2): +  if (name === 'holds') return { card_id: READ_CARD, overlay: 'none',
+141 (copies 2): +    live_overlays: [], unserved: [], in_flight: [], open_tasks: [],
+142 (copies 2): +    correction_holds: [], rest_holds: [] }
+143 (copies 2): +  return { card_id: READ_CARD, entries: [], chain: { entries: 0, breaks: 0,
+144 (copies 2): +    first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
+145 (copies 2): +    unchecked: ['merkle', 'timestamp', 'coverage'] } }
+146 (copies 10): +}
+148 (copies 2): +function openReadBody(url: string) {
+149 (copies 2): +  if (url.endsWith('/queue')) return { rows: [], total: 0, assist_banner: null,
+150 (copies 2): +    backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }
+151 (copies 2): +  if (url.endsWith('/notices')) return { card_id: READ_CARD, notices: [] }
+152 (copies 2): +  return OPEN_POSTURE
+155 (copies 2): +describe('PR-34 existing gated reads follow ordinary sign-in', () => {
+156 (copies 2): +  afterEach(() => window.history.replaceState({}, '', '/'))
+157 (copies 2): +  it.each(siblingReads)('%s refreshes after the actual form resolves a seat', async (name, refused, current) => {
+158 (copies 2): +    let signedIn = false
+159 (copies 4): +    const calls: string[] = []
+160 (copies 2): +    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+161 (copies 4): +      const url = String(input)
+162 (copies 4): +      calls.push(url)
+163 (copies 2): +      if (url.endsWith('/session/login')) {
+164 (copies 2): +        signedIn = true
+165 (copies 2): +        return Promise.resolve(jsonResponse({}))
+166 (copies 4): +      }
+167 (copies 2): +      if (url.endsWith('/session/whoami')) return Promise.resolve(signedIn
+168 (copies 2): +        ? jsonResponse(OPERATOR) : jsonResponse({}, 401))
+169 (copies 2): +      const sibling = siblingReads.find(([leaf]) => url.endsWith('/' + leaf))
+170 (copies 2): +      if (sibling) return Promise.resolve(signedIn
+171 (copies 2): +        ? jsonResponse(siblingBody(sibling[0])) : jsonResponse({}, 401))
+172 (copies 2): +      if (url.endsWith('/late-disposition')) return Promise.resolve(jsonResponse({}, 404))
+173 (copies 4): +      return Promise.resolve(jsonResponse(openReadBody(url)))
+174 (copies 4): +    })
+175 (copies 4): +    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+176 (copies 4): +    const view = await at('/console')
+177 (copies 2): +    await waitFor(() => expect(screen.getByText(refused)).toBeTruthy())
+178 (copies 2): +    const before = calls.filter(url => url.endsWith('/' + name)).length
+179 (copies 2): +    const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
+180 (copies 2): +    const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
+181 (copies 2): +    expect(openNodes.every(Boolean)).toBe(true)
+182 (copies 2): +    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
+183 (copies 2): +    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+184 (copies 2): +    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+185 (copies 2): +    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
+186 (copies 2): +    await waitFor(() => expect(calls.filter(url => url.endsWith('/' + name)).length).toBeGreaterThan(before))
+187 (copies 8): +    await waitFor(() => expect(view.container.textContent).toContain(current))
+188 (copies 2): +    expect(screen.queryByText(refused)).toBeNull()
+189 (copies 2): +    expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
+190 (copies 2): +    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
+191 (copies 2): +    expect(calls.filter(url => url.includes('/freeze') || url.includes('/stamp'))).toEqual([])
+192 (copies 18): +  })
+193 (copies 4): +})
+196 (copies 2): +type ReadSeat = ComponentProps<typeof SessionRead>['session']
+197 (copies 2): +const READ_SEAT: ReadSeat = { at: 'in', who: OPERATOR }
+198 (copies 2): +function siblingView(name: string, session: ReadSeat, cardId = READ_CARD) {
+199 (copies 2): +  const seat = session.at === 'in' ? session.who : null
+200 (copies 2): +  const child = name === 'escalations' ? <Escalations seat={seat} />
+201 (copies 2): +    : name === 'quarantine' ? <Quarantine seat={seat} />
+202 (copies 2): +    : name === 'dispatch' ? <Dispatch seat={seat} />
+203 (copies 2): +    : name === 'holds' ? <Holds cardId={cardId} seat={seat} />
+204 (copies 2): +    : <Ledger cardId={cardId} seat={seat} />
+205 (copies 2): +  return <SessionRead session={session} cardId={name === 'holds' || name === 'ledger' ? cardId : undefined}>
+206 (copies 2): +    {child}
+207 (copies 2): +  </SessionRead>
+209 (copies 2): +function deferredRead() {
+210 (copies 2): +  let resolve!: (r: Response) => void
+211 (copies 2): +  let reject!: (e: Error) => void
+212 (copies 2): +  const promise = new Promise<Response>((yes, no) => { resolve = yes; reject = no })
+213 (copies 2): +  return { promise, resolve, reject }
+216 (copies 2): +describe('PR-34 gated read context lifetime', () => {
+217 (copies 2): +  it.each(siblingReads)('%s clears resolved facts across loading, out and error; return refreshes', async (name, _refused, current) => {
+218 (copies 2): +    const fetcher = vi.spyOn(globalThis, 'fetch')
+219 (copies 2): +    let expectedReads = 0
+220 (copies 2): +    const view = render(siblingView(name, { at: 'loading' }))
+221 (copies 2): +    expect(fetcher).not.toHaveBeenCalled()
+222 (copies 2): +    for (const state of ['loading', 'out', 'error'] as const) {
+223 (copies 2): +      fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
+224 (copies 2): +      view.rerender(siblingView(name, READ_SEAT))
+225 (copies 2): +      await waitFor(() => expect(view.container.textContent).toContain(current))
+226 (copies 2): +      expect(fetcher).toHaveBeenCalledTimes(++expectedReads)
+227 (copies 2): +      fetcher.mockResolvedValue(jsonResponse({}, 401))
+228 (copies 2): +      view.rerender(siblingView(name, { at: state }))
+229 (copies 2): +      expect(view.container.textContent).not.toContain(current)
+230 (copies 2): +      if (state === 'out') {
+231 (copies 2): +        expectedReads++
+232 (copies 2): +        await waitFor(() => expect(view.container.textContent).toContain(name === 'ledger' ? '✕ no ledger' : 'no operator is signed in'))
+234 (copies 2): +      expect(fetcher).toHaveBeenCalledTimes(expectedReads)
+235 (copies 4): +    }
+236 (copies 2): +    fetcher.mockResolvedValue(jsonResponse(siblingBody(name)))
+237 (copies 4): +    view.rerender(siblingView(name, READ_SEAT))
+239 (copies 2): +    expect(fetcher).toHaveBeenCalledTimes(++expectedReads)
+242 (copies 2): +  it.each(siblingReads)('%s ignores an old success after the next seat is refused', async (name, _refused, current) => {
+243 (copies 6): +    const old = deferredRead()
+244 (copies 4): +    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
+245 (copies 2): +      .mockResolvedValueOnce(jsonResponse({ detail: 'current seat read refused' }, 403))
+246 (copies 8): +    const view = render(siblingView(name, READ_SEAT))
+247 (copies 2): +    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, operator_id: 'fictional-next' } }))
+248 (copies 2): +    await waitFor(() => expect(view.container.textContent).toContain('current seat read refused'))
+249 (copies 2): +    await act(async () => old.resolve(jsonResponse(siblingBody(name))))
+250 (copies 2): +    expect(view.container.textContent).toContain('current seat read refused')
+251 (copies 6): +    expect(view.container.textContent).not.toContain(current)
+252 (copies 2): +    expect(fetcher).toHaveBeenCalledTimes(2)
+255 (copies 2): +  it.each(siblingReads)('%s ignores an old rejection after the next seat succeeds', async (name, _refused, current) => {
+257 (copies 2): +    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(old.promise)
+258 (copies 2): +      .mockResolvedValueOnce(jsonResponse(siblingBody(name)))
+260 (copies 2): +    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, tenant_id: 'fictional-next-campus' } }))
+262 (copies 2): +    await act(async () => old.reject(new Error('old seat read failed')))
+263 (copies 2): +    expect(view.container.textContent).toContain(current)
+264 (copies 2): +    expect(view.container.textContent).not.toContain('old seat read failed')
+267 (copies 2): +  it.each(siblingReads)('%s clears settled facts before a different identity read resolves', async (name, _refused, current) => {
+268 (copies 2): +    const next = deferredRead()
+269 (copies 2): +    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse(siblingBody(name)))
+270 (copies 2): +      .mockReturnValueOnce(next.promise)
+273 (copies 2): +    view.rerender(siblingView(name, { at: 'in', who: { ...OPERATOR, handle: 'fictional-next-handle' } }))
+275 (copies 2): +    await act(async () => next.resolve(jsonResponse({ detail: 'new read unavailable' }, 503)))
+276 (copies 2): +    expect(view.container.textContent).toContain('new read unavailable')
+280 (copies 2): +  it.each(['loading', 'out', 'error'] as const)('ignores a pending prior read in %s, then rereads the same identity', async (state) => {
+283 (copies 2): +      .mockResolvedValue(jsonResponse({}, 401))
+284 (copies 4): +    const view = render(siblingView('dispatch', READ_SEAT))
+285 (copies 2): +    view.rerender(siblingView('dispatch', { at: state }))
+286 (copies 2): +    await act(async () => old.resolve(jsonResponse(siblingBody('dispatch'))))
+287 (copies 2): +    expect(view.container.textContent).not.toContain('Nothing waits on this lane')
+288 (copies 2): +    fetcher.mockResolvedValue(jsonResponse(siblingBody('dispatch')))
+289 (copies 2): +    view.rerender(siblingView('dispatch', READ_SEAT))
+290 (copies 2): +    await waitFor(() => expect(view.container.textContent).toContain('Nothing waits on this lane'))
+291 (copies 2): +    expect(fetcher).toHaveBeenCalledTimes(state === 'out' ? 3 : 2)
+294 (copies 2): +  it.each(['holds', 'ledger'])('%s clears the previous card and discards its delayed reply', async (name) => {
+295 (copies 2): +    const first = deferredRead()
+296 (copies 2): +    const second = deferredRead()
+297 (copies 2): +    const fetcher = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(first.promise)
+298 (copies 2): +      .mockReturnValueOnce(second.promise)
+300 (copies 2): +    const nextCard = '22222222-2222-4333-8444-555555555555'
+301 (copies 4): +    view.rerender(siblingView(name, READ_SEAT, nextCard))
+302 (copies 2): +    expect(String(fetcher.mock.calls[1][0])).toContain(nextCard)
+303 (copies 2): +    await act(async () => second.resolve(jsonResponse({ detail: 'selected card unavailable' }, 404)))
+304 (copies 2): +    await act(async () => first.resolve(jsonResponse(siblingBody(name))))
+305 (copies 2): +    expect(view.container.textContent).toContain('selected card unavailable')
+306 (copies 2): +    expect(view.container.textContent).not.toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.')
+307 (copies 2): +    fetcher.mockResolvedValueOnce(jsonResponse(siblingBody(name)))
+309 (copies 2): +    await waitFor(() => expect(view.container.textContent).toContain(name === 'holds' ? 'Nothing holds this card open' : 'Nothing is sealed under this card yet.'))
+310 (copies 2): +    fetcher.mockReturnValueOnce(new Promise(() => {}))
+312 (copies 2): +    expect(view.container.textContent).toBe('')
+315 (copies 2): +  it('preserves a dispatch draft and its DOM node across equivalent identity objects', async () => {
+316 (copies 2): +    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(siblingBody('dispatch')))
+318 (copies 2): +    const input = await screen.findByLabelText('The seat that takes it') as HTMLInputElement
+319 (copies 2): +    fireEvent.change(input, { target: { value: 'fictional-facilities-seat' } })
+320 (copies 2): +    view.rerender(siblingView('dispatch', { at: 'in', who: { ...OPERATOR, display_name: 'Dean Rivera (desk)' } }))
+321 (copies 2): +    expect(screen.getByLabelText('The seat that takes it')).toBe(input)
+322 (copies 2): +    expect(input.value).toBe('fictional-facilities-seat')
+323 (copies 2): +    expect(fetcher).toHaveBeenCalledTimes(1)
+326 (copies 2): +  it('keeps open reads available while the shell seat is unresolved', async () => {
+327 (copies 2): +    const seat = deferredRead()
+329 (copies 2): +    vi.spyOn(globalThis, 'fetch').mockImplementation(input => {
+332 (copies 2): +      if (url.endsWith('/session/whoami')) return seat.promise
+337 (copies 2): +    await waitFor(() => expect(view.container.querySelector('.caseroom')).toBeTruthy())
+338 (copies 2): +    for (const leaf of ['queue', 'notices', 'send-posture']) {
+339 (copies 2): +      expect(calls.some(url => url.endsWith('/' + leaf))).toBe(true)
+341 (copies 2): +    expect(calls.some(url => siblingReads.some(([leaf]) => url.endsWith('/' + leaf)))).toBe(false)
+342 (copies 2): +    expect(view.container.querySelector('.storm')).toBeTruthy()
+343 (copies 2): +    expect(view.container.querySelector('.rail')).toBeTruthy()
+344 (copies 2): +    view.unmount()
+345 (copies 2): +    await act(async () => seat.resolve(jsonResponse({}, 401)))
+346 (copies 2): +    window.history.replaceState({}, '', '/')
+349 (copies 2): diff --git a/web/src/console/ConsoleShell.tsx b/web/src/console/ConsoleShell.tsx
+350 (copies 1): index 756d823c..f251a70e 100644
+351 (copies 2): --- a/web/src/console/ConsoleShell.tsx
+352 (copies 2): +++ b/web/src/console/ConsoleShell.tsx
+353 (copies 2): @@ -1,4 +1,4 @@
+354 (copies 2): -import { useCallback, useEffect, useRef, useState } from 'react'
+355 (copies 2): +import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+357 (copies 2):  import './console-tokens.css'
+358 (copies 2):  import './console-shell.css'
+359 (copies 1): @@ -63,6 +63,23 @@ type SeatState =
+360 (copies 2):    | { at: 'out' }
+361 (copies 2):    | { at: 'error' }
+363 (copies 2): +// 2026-09-28 · PR-34: the five gated sibling reads must follow the seat
+364 (copies 2): +// already observed by this shell. Retire only their own read/action context,
+365 (copies 2): +// never the whole room or its open reads. Existing effect cleanup ignores
+366 (copies 2): +// replies from the retired context. Equal identity fields preserve drafts;
+367 (copies 2): +// loading/error unmount old facts, so a later return starts a fresh read.
+368 (copies 2): +// Signed out still gets each route's existing refusal. This key conveys no
+369 (copies 2): +// authority: the server resolves the cookie on every request.
+370 (copies 2): +export function SessionRead({ session, cardId, children }: {
+371 (copies 2): +  session: SeatState; cardId?: string; children: ReactNode
+372 (copies 2): +}) {
+373 (copies 2): +  if (session.at === 'loading' || session.at === 'error') return null
+374 (copies 2): +  const identity = session.at === 'in'
+375 (copies 2): +    ? [session.who.tenant_id, session.who.operator_id, session.who.handle]
+376 (copies 2): +    : null
+377 (copies 2): +  return <Fragment key={JSON.stringify([identity, cardId])}>{children}</Fragment>
+380 (copies 2):  // The masthead label for each state. LOADING renders nothing (§7.2 / §11-A5b:
+381 (copies 2):  // materialize when it lands, never a spinner). SIGNED OUT says so plainly — a
+382 (copies 2):  // seat with no one at it is a true state, not a blank. ERROR admits the read
+383 (copies 1): @@ -800,7 +817,9 @@ export function ConsoleShell() {
+384 (copies 2):                from this prop. (This read is itself gated (R3), so a signed-out
+385 (copies 2):                browser meets the amber admission rather than a row; the prop
+386 (copies 2):                still travels because the seat can go while the page is open.) */}
+387 (copies 2): -          <Escalations seat={seat.at === 'in' ? seat.who : null} />
+388 (copies 6): +          <SessionRead session={seat}>
+389 (copies 2): +            <Escalations seat={seat.at === 'in' ? seat.who : null} />
+390 (copies 6): +          </SessionRead>
+391 (copies 2):            {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
+392 (copies 2):                decision rather than a layout accident. Founder ruling C5-8 (the
+393 (copies 2):                fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
+394 (copies 1): @@ -822,7 +841,9 @@ export function ConsoleShell() {
+395 (copies 2):                overrules the machine, and a row offers no ceremony at all when
+396 (copies 2):                nobody is signed in (DON'T 11). It is only a LABEL — the
+397 (copies 2):                operator the server records comes from the signed cookie. */}
+398 (copies 2): -          <Quarantine seat={seat.at === 'in' ? seat.who : null} />
+400 (copies 2): +            <Quarantine seat={seat.at === 'in' ? seat.who : null} />
+402 (copies 2):            {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
+403 (copies 2):                the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
+404 (copies 2):                GET /api/console/queue, §10's read, BUILT server-side since
+405 (copies 1): @@ -867,7 +888,9 @@ export function ConsoleShell() {
+406 (copies 2):                offers no ceremony at all when nobody is signed in (DON'T 11).
+407 (copies 2):                It is only a LABEL — the name the server records comes from
+408 (copies 2):                the signed cookie, never from this prop. */}
+409 (copies 2): -          <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+411 (copies 2): +            <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+413 (copies 2):            {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
+414 (copies 2):            {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
+415 (copies 2):                a human: the panel shows WHO will sign, and shows no signature
+416 (copies 1): @@ -888,6 +911,10 @@ export function ConsoleShell() {
+417 (copies 2):                the refusal under the proof's own filename — so the ledger
+418 (copies 2):                withholds the link and says why. The READ above it stands
+419 (copies 2):                regardless: the entries and the chain header are open. */}
+420 (copies 2): +          {/* 2026-09-28 · PR-34 clarification: the preceding Ledger read
+421 (copies 2): +              comment is historical. The current ledger GET requires an
+422 (copies 2): +              operator (2026-08-27); its read now follows SessionRead too.
+423 (copies 2): +              Queue, notice and send-posture GETs remain open. */}
+424 (copies 2):            {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
+425 (copies 2):                placement is a decision rather than a layout accident (THE
+426 (copies 2):                LAST MILE · arc 1, his "close the loop before deploying it",
+427 (copies 1): @@ -908,9 +935,13 @@ export function ConsoleShell() {
+428 (copies 2):                prop. (This read is itself gated, born beside its two new
+429 (copies 2):                acts, so a signed-out browser meets the amber admission
+430 (copies 2):                rather than a row.) */}
+431 (copies 2): -          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+432 (copies 4): +          {card && <SessionRead session={seat} cardId={card}>
+433 (copies 2): +            <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+434 (copies 4): +          </SessionRead>}
+435 (copies 1):            {card && <LateDisposition cardId={card} session={seat} />}
+436 (copies 2): -          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+438 (copies 2): +            <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+440 (copies 2):            {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
+441 (copies 2):                reason: the `Sends` row now carries the FREEZE SWITCH, the act
+442 (copies 2):                names the human who throws it, and a rail offers no ceremony at
+446 (copies 3): 233	2	web/src/console/ConsoleShell.test.tsx
+447 (copies 2): 37	6	web/src/console/ConsoleShell.tsx
+449 (copies 1): Cumulative range ac26388..HEAD:
+450 (copies 1): 20	3	ARCHITECTURE_MAP.md
+451 (copies 1): 16	0	packages/spine/api/console_api.py
+452 (copies 1): 177	0	packages/spine/console/disposition_read.py
+453 (copies 1): 194	0	packages/spine/tests/test_disposition_preflight.py
+454 (copies 1): 1	1	web/src/console/CaseRoom.tsx
+456 (copies 1): 39	6	web/src/console/ConsoleShell.tsx
+457 (copies 1): 165	0	web/src/console/LateDisposition.test.tsx
+458 (copies 1): 120	0	web/src/console/LateDisposition.tsx
+461 (copies 1): ### Full output: Initial existing-source RED
+463 (copies 1): Command output preserved from `/private/tmp/console-session-red-4644.log`.
+467 (copies 6): > libration-member-web@0.1.0 test
+468 (copies 4): > vitest run --reporter=verbose src/console/ConsoleShell.test.tsx -t PR-34
+471 (copies 6):  RUN  v4.1.10 ~/.codex/worktrees/records-part14/Libration AI Platform/web
+473 (copies 130): Not implemented: Window's scrollTo() method
+474 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before
+475 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console
+476 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant
+477 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent
+478 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it
+479 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name
+480 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight
+481 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register
+482 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders a FROZEN switch with the named human and the reason
+483 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody
+484 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state
+485 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY
+486 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them
+487 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock
+488 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank
+489 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+490 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > keeps the ACT BEHIND A COVER — nothing to hold until it is lifted
+491 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > states the CONSEQUENCE in his own words, and keeps it on screen
+492 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason
+493 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release
+494 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower
+495 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only
+496 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion
+497 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself
+498 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > offers NO ACT AT ALL when nobody is at the seat
+499 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register
+500 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own
+501 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there
+502 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer
+503 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS
+504 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face
+505 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a LIST detail earns the existing fallback
+506 (copies 4):  ↓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a STRING detail is still the server's own words
+508 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 1121ms
+509 (copies 10):    → expected 1 to be greater than 1
+511 (copies 12): Ignored nodes: comments, script, style
+512 (copies 12): [36m<html>[39m
+513 (copies 12):   [36m<head />[39m
+514 (copies 12):   [36m<body>[39m
+515 (copies 12):     [36m<div>[39m
+516 (copies 12):       [36m<header>[39m
+517 (copies 36):         [36m<div[39m
+518 (copies 12):           [33maria-label[39m=[32m"Emergency guidance"[39m
+519 (copies 12):           [33mclass[39m=[32m"safety-line"[39m
+520 (copies 12):           [33mrole[39m=[32m"note"[39m
+521 (copies 36):         [36m>[39m
+522 (copies 36):           [36m<strong>[39m
+523 (copies 12):             [0mEmergency?[0m
+524 (copies 36):           [36m</strong>[39m
+525 (copies 12):           [0m Call [0m
+527 (copies 12):             [0m911[0m
+529 (copies 12):           [0m now, or Campus Safety at [0m
+531 (copies 12):             [0m555-0199 (demo)[0m
+533 (copies 12):           [0m. This page never waits on AI for an emergency.[0m
+534 (copies 12):           [0m [0m
+535 (copies 12):           [36m<a[39m
+536 (copies 12):             [33mhref[39m=[32m"/emergency-help"[39m
+537 (copies 36):           [36m>[39m
+538 (copies 12):             [0mIs this an emergency?[0m
+539 (copies 12):           [36m</a>[39m
+540 (copies 24):         [36m</div>[39m
+541 (copies 12):       [36m</header>[39m
+542 (copies 12):       [36m<main[39m
+543 (copies 12):         [33mclass[39m=[32m"console"[39m
+544 (copies 12):       [36m>[39m
+546 (copies 12):           [33mclass[39m=[32m"sandbox"[39m
+548 (copies 12):           [36m<b>[39m
+549 (copies 12):             [0mSANDBOX[0m
+550 (copies 12):           [36m</b>[39m
+551 (copies 12):           [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+554 (copies 12):           [33mclass[39m=[32m"surface"[39m
+556 (copies 12):           [36m<header[39m
+557 (copies 12):             [33mclass[39m=[32m"mast"[39m
+559 (copies 24):             [36m<span[39m
+560 (copies 12):               [33mclass[39m=[32m"wordmark"[39m
+561 (copies 126):             [36m>[39m
+562 (copies 12):               [0mLIBRATION[0m
+563 (copies 24):             [36m</span>[39m
+565 (copies 12):               [33mclass[39m=[32m"meta"[39m
+567 (copies 12):               [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+569 (copies 12):           [36m</header>[39m
+570 (copies 12):           [36m<div[39m
+571 (copies 12):             [33mclass[39m=[32m"room"[39m
+573 (copies 90):             [36m<section[39m
+574 (copies 12):               [33maria-label[39m=[32m"Unreached — the last inch"[39m
+575 (copies 12):               [33mclass[39m=[32m"escalations"[39m
+577 (copies 66):               [36m<p[39m
+578 (copies 54):                 [33mclass[39m=[32m"escrefused"[39m
+579 (copies 54):                 [33mrole[39m=[32m"status"[39m
+580 (copies 90):               [36m>[39m
+581 (copies 66):                 [36m<b>[39m
+582 (copies 12):                   [0mthe last inch could not be read from this seat[0m
+583 (copies 66):                 [36m</b>[39m
+584 (copies 12):                 [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+585 (copies 78):               [36m</p>[39m
+586 (copies 90):             [36m</section>[39m
+588 (copies 12):               [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+589 (copies 12):               [33mclass[39m=[32m"quarantine"[39m
+596 (copies 12):                   [0mwhat the machine destroyed could not be read from this seat[0m
+598 (copies 12):                 [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+602 (copies 12):               [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+603 (copies 12):               [33mclass[39m=[32m"storm"[39m
+606 (copies 12):                 [33mclass[39m=[32m"esccalm"[39m
+608 (copies 12):                 [0mno cards waiting[0m
+612 (copies 12):               [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+613 (copies 12):               [33mclass[39m=[32m"dispatch"[39m
+620 (copies 12):                   [0mthe dispatch lane could not be read[0m
+622 (copies 12):                 [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+626 (copies 12):               [33mclass[39m=[32m"caseroom"[39m
+628 (copies 12):               [36m<p>[39m
+629 (copies 12):                 [0mNo notice has been drafted on this card yet.[0m
+633 (copies 12):               [33maria-label[39m=[32m"What holds this card open"[39m
+634 (copies 18):               [33mclass[39m=[32m"holds"[39m
+641 (copies 12):                   [0mwhat holds this card open could not be read[0m
+643 (copies 12):                 [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+647 (copies 6):               [33maria-label[39m=[32m"Late disposition facts"[39m
+655 (copies 6):                   [0mLate disposition facts could not be read[0m
+657 (copies 6):                 [0m — [0m
+658 (copies 6):                 [0mRead unavailable (404).[0m
+662 (copies 12):               [33mclass[39m=[32m"ledgrid"[39m
+664 (copies 24):               [36m<div[39m
+665 (copies 12):                 [33mclass[39m=[32m"who"[39m
+668 (copies 12):                   [0m✕ no ledger[0m
+670 (copies 12):                 [0m — the read failed (401)[0m
+671 (copies 12):               [36m</div>[39m
+673 (copies 12):             [36m<aside[39m
+674 (copies 12):               [33mclass[39m=[32m"rail"[39m
+677 (copies 12):                 [33mclass[39m=[32m"card railcard"[39m
+679 (copies 12):                 [36m<h4>[39m
+680 (copies 12):                   [0mThis seat[0m
+681 (copies 12):                 [36m</h4>[39m
+682 (copies 18):                 [36m<div[39m
+683 (copies 18):                   [33mclass[39m=[32m"kv"[39m
+684 (copies 18):                 [36m>[39m
+685 (copies 36):                   [36m<span[39m
+686 (copies 18):                     [33mclass[39m=[32m"k"[39m
+687 (copies 30):                   [36m>[39m
+688 (copies 12):                     [0mSends[0m
+689 (copies 24):                   [36m</span>[39m
+691 (copies 12):                     [33mclass[39m=[32m"v seal"[39m
+692 (copies 6):                   ...
+694 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat 1030ms
+880 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat 1030ms
+1066 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 1028ms
+1251 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat 1026ms
+1437 (copies 2): ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+1439 (copies 2):  FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat
+1440 (copies 2):  FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat
+1441 (copies 2):  FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat
+1442 (copies 2):  FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat
+1443 (copies 2):  FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat
+1444 (copies 2): AssertionError: expected 1 to be greater than 1
+1628 (copies 2):  ❯ src/console/ConsoleShell.test.tsx:989:86
+1629 (copies 2):     987|     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+1630 (copies 2):     988|     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTr…
+1631 (copies 2):     989|     await waitFor(() => expect(calls.filter(url => url.endsWith('/' + …
+1632 (copies 2):        |                                                                                      ^
+1633 (copies 2):     990|     await waitFor(() => expect(view.container.textContent).toContain(c…
+1634 (copies 2):     991|     expect(screen.queryByText(refused)).toBeNull()
+1635 (copies 2):  ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/config.js:47:12
+1636 (copies 2):  ❯ checkCallback ../../../../../Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+1637 (copies 2):  ❯ Timeout.checkRealTimersCallback ../../../../../Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+1639 (copies 2): ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+1642 (copies 2):  Test Files  1 failed (1)
+1643 (copies 2):       Tests  5 failed | 33 skipped (38)
+1644 (copies 1):    Start at  07:48:37
+1645 (copies 1):    Duration  6.59s (transform 202ms, setup 0ms, import 475ms, tests 5.24s, environment 708ms)
+1650 (copies 1): ### Full output: First focused green
+1652 (copies 1): Command output preserved from `/private/tmp/console-session-first-green-4644.log`.
+1699 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 123ms
+1700 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat 32ms
+1701 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat 33ms
+1703 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 29ms
+1704 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat 29ms
+1706 (copies 2):  Test Files  1 passed (1)
+1707 (copies 1):       Tests  5 passed | 33 skipped (38)
+1708 (copies 1):    Start at  07:49:36
+1709 (copies 1):    Duration  1.38s (transform 167ms, setup 0ms, import 410ms, tests 248ms, environment 572ms)
+1714 (copies 1): ### Full output: All focused controls
+1716 (copies 1): Command output preserved from `/private/tmp/console-session-controls-4644.log`.
+1763 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 121ms
+1765 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat 34ms
+1767 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 32ms
+1768 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat 28ms
+1769 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > escalations clears resolved facts across loading, out and error; return refreshes 11ms
+1770 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine clears resolved facts across loading, out and error; return refreshes 10ms
+1771 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > dispatch clears resolved facts across loading, out and error; return refreshes 13ms
+1772 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds clears resolved facts across loading, out and error; return refreshes 10ms
+1773 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears resolved facts across loading, out and error; return refreshes 9ms
+1774 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > escalations ignores an old success after the next seat is refused 3ms
+1775 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine ignores an old success after the next seat is refused 2ms
+1776 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > dispatch ignores an old success after the next seat is refused 2ms
+1777 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds ignores an old success after the next seat is refused 2ms
+1778 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger ignores an old success after the next seat is refused 2ms
+1779 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > escalations ignores an old rejection after the next seat succeeds 2ms
+1780 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine ignores an old rejection after the next seat succeeds 3ms
+1782 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > dispatch ignores an old rejection after the next seat succeeds 3ms
+1783 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds ignores an old rejection after the next seat succeeds 2ms
+1784 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger ignores an old rejection after the next seat succeeds 3ms
+1785 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > escalations clears settled facts before a different identity read resolves 3ms
+1786 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine clears settled facts before a different identity read resolves 3ms
+1787 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > dispatch clears settled facts before a different identity read resolves 3ms
+1788 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds clears settled facts before a different identity read resolves 3ms
+1789 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears settled facts before a different identity read resolves 3ms
+1790 (copies 3):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ignores a pending prior read in loading, then rereads the same identity 3ms
+1791 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ignores a pending prior read in out, then rereads the same identity 4ms
+1792 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ignores a pending prior read in error, then rereads the same identity 3ms
+1793 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds clears the previous card and discards its delayed reply 3ms
+1794 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears the previous card and discards its delayed reply 3ms
+1795 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > preserves a dispatch draft and its DOM node across equivalent identity objects 5ms
+1796 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > keeps open reads available while the shell seat is unresolved 6ms
+1799 (copies 1):       Tests  32 passed | 33 skipped (65)
+1800 (copies 1):    Start at  07:51:32
+1801 (copies 1):    Duration  1.57s (transform 179ms, setup 0ms, import 439ms, tests 367ms, environment 610ms)
+1806 (copies 1): ### Full output: Full web suite
+1808 (copies 1): Command output preserved from `/private/tmp/console-session-web-4644.log`.
+1813 (copies 2): > vitest run --reporter=verbose
+1818 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 21ms
+1819 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure with the bold LEAD and the server sentence 9ms
+1820 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a FALSY 200 body rather than sitting blank 4ms
+1821 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 missing half the contract (pages without assignments) 7ms
+1822 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > 401 admits the SEAT is needed, never the calm and never blank 6ms
+1823 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.1 — the calm speaks only on a wholly empty success > renders the calm sentence when BOTH lists are empty 9ms
+1824 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.1 — the calm speaks only on a wholly empty success > one open assignment forbids the calm even with zero pages 5ms
+1825 (copies 1):  ✓ src/console/Dispatch.test.tsx > the lane, drawn whole in the ceremony's grammar > renders both organs from the full contract — the page's subject in the mono voice, its card, its contact; the assignment's card and seat 15ms
+1826 (copies 1):  ✓ src/console/Dispatch.test.tsx > the lane, drawn whole in the ceremony's grammar > marks a STALE page loud — and ordinary rows stay quiet 6ms
+1827 (copies 1):  ✓ src/console/Dispatch.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat — on all three 7ms
+1828 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 21ms
+1829 (copies 1):  ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders the reason VERBATIM in the mono slot — never re-worded 14ms
+1830 (copies 2):  ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders an UNKNOWN reason exactly as well — the domain is unbounded 5ms
+1831 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > flags the tripwire-lane row with the amber classification 6ms
+1832 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > does NOT flag an ordinary destroyed row — loud is EARNED 10ms
+1833 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > NEVER takes the alarm register — §2.3 reserves it for breakage 10ms
+1834 (copies 2):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > shows the payload's CLAIMS as claims, and SAYS a missing one 8ms
+1835 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > renders the destruction as an ELAPSED AGE, never a wall clock 7ms
+1836 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.1 — an empty dead-letter is the calm best-state > renders a calm sentence, no card, no alarm 5ms
+1837 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say the machine destroyed nothing 6ms
+1838 (copies 1):  ✓ src/console/Holds.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 20ms
+1839 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > speaks the calm only when all four clauses are clear 14ms
+1840 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a card held at REST or at its RETURN is never read as calm (door 4613 A1) — the panel stays silent 15ms
+1841 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a FAILED read is an amber admission and never the calm 7ms
+1842 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > the gated read's ORDINARY 401 rides the amber branch, and the sentence says what to do 7ms
+1843 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a 200 that is NOT the contract is admitted, never read as calm 5ms
+1844 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > renders every hold from the full contract 25ms
+1845 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > THE OVERLAY IS A HOLD ONLY WHEN THE READ SAYS SO — this surface keeps no copy of OVERLAY_LIVE 7ms
+1846 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 23ms
+1847 (copies 2):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > flags the high-need row with the amber attention register 12ms
+1848 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED 7ms
+1849 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice 9ms
+1850 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage 7ms
+1851 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context 6ms
+1852 (copies 2):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > speaks the THIRD reason in HIS words — the bare token is gone (A35) 5ms
+1853 (copies 2):  ✓ src/console/Escalations.test.tsx > §7.1 — no one unreached is the calm best-state > renders a calm sentence, no card, no alarm 6ms
+1854 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached" 3ms
+1855 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 5ms
+1856 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank 6ms
+1857 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 28ms
+1858 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 15ms
+1859 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 8ms
+1860 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > never renders "valid until None" for a notice with no expiry 6ms
+1861 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 14ms
+1862 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 12ms
+1863 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 9ms
+1864 (copies 1):  ✓ src/console/Dispatch.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on each button itself 11ms
+1865 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says why there is no act, and offers none 8ms
+1866 (copies 2):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an APPROVED notice says which act owns it, and offers none 6ms
+1867 (copies 2):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the live notice row says its DISPATCH is live — never that a person is reading it 11ms
+1868 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an audience whose slot carries a LIVE NOTICE offers NO discharge and points at the resolve 8ms
+1869 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the audience row is PER-SLOT — a live notice on one slot says nothing about another 12ms
+1870 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the clock act PROMISES NOTHING about the card closing 7ms
+1871 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears 38ms
+1872 (copies 1):  ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > offers no ceremony at all when nobody is at the seat 6ms
+1873 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 10ms
+1874 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank 6ms
+1875 (copies 1):  ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will be recorded, on the button itself 8ms
+1876 (copies 1):  ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 9ms
+1877 (copies 1):  ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > shows a row the act REFUSES, and offers no button on it 3ms
+1878 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > refuses to arm without a typed reason 6ms
+1879 (copies 1):  ✓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time 15ms
+1880 (copies 2):  ✓ src/console/Escalations.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will close it, on the button itself 9ms
+1881 (copies 2):  ✓ src/console/Escalations.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 4ms
+1882 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > refuses to arm without a typed reason 12ms
+1883 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > shows a suppression (◦, held) and a failure (✕, gone), each with why 8ms
+1884 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > renders a fate with NO sentence as the wire's own word, never prose 4ms
+1885 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > reads "awaiting signature", not the column's word 8ms
+1886 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 44ms
+1887 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 11ms
+1888 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 3ms
+1889 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 4ms
+1890 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 7ms
+1891 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 15ms
+1893 (copies 2):  ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > names the human who will sign, on each button itself 8ms
+1894 (copies 1):  ✓ src/console/Ledger.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 16ms
+1895 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > shows entries AND breaks, in the seal register, when clean 14ms
+1896 (copies 2):  ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > names WHAT IT DID NOT CHECK, so "verified" is not a soft claim 7ms
+1897 (copies 1):  ✓ src/console/Ledger.test.tsx > §2.3 — alarm-red is truth-of-breakage, and here it is true > renders a BREAK as breakage, and REFUSES the sealed mark 7ms
+1898 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > reads a human's act as `act of` and a machine's as `by` 13ms
+1899 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > carries the seal chip with the event id and its sealed time 18ms
+1900 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono 14ms
+1901 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for expired 5ms
+1902 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 10ms
+1903 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 12ms
+1904 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 10ms
+1905 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 9ms
+1906 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 11ms
+1907 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 9ms
+1908 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 4ms
+1909 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 1ms
+1910 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > says how many phones will ring, from the WIRE's count 10ms
+1911 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > follows the count the read carries — never a number of its own 9ms
+1912 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > is a TO-BE-REACHED count and never claims a delivery (DON'T 4) 12ms
+1913 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > empty observed holds never offer closure 29ms
+1914 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > a 401 refuses without empty facts 3ms
+1915 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > a 404 refuses without empty facts 13ms
+1916 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > a 503 refuses without empty facts 7ms
+1917 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > partial successful data remains unknown 10ms
+1918 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > history and human claims do not turn into final-update receipts 10ms
+1919 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > switching cards removes stale facts even when the next read fails 8ms
+1920 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > nonactive scope is stated without a close control 3ms
+1925 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before 54ms
+1929 (copies 2): stderr | src/a11y.test.tsx > AC-7's two NAMED failures > moves FOCUS to the status region when the async result lands
+1930 (copies 4): An update to ReportPage inside a test was not wrapped in act(...).
+1932 (copies 4): When testing, code that causes React state updates should be wrapped into act(...):
+1934 (copies 4): act(() => {
+1935 (copies 4):   /* fire events that update state */
+1936 (copies 4): });
+1937 (copies 4): /* assert on the output */
+1939 (copies 4): This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+1943 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > offers NO signature when the lineage has no assessed count 7ms
+1944 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — only a DRAFT is offered a signature > shows NO signature on a notice already in flight or ended 54ms
+1945 (copies 1):  ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on the button itself 14ms
+1946 (copies 1):  ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 11ms
+1948 (copies 2): stderr | src/a11y.test.tsx > AC-7's two NAMED failures > ANNOUNCES the async result in a live region whose text CHANGES
+1960 (copies 1):  ✓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > renders inside the BANNER landmark on a matched route 134ms
+1961 (copies 1):  ✓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > reaches a MATCHED route, not only the failure paths 29ms
+1962 (copies 1):  ✓ src/a11y.test.tsx > AC-7's two NAMED failures > moves FOCUS to the status region when the async result lands 66ms
+1963 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition facts > the real console mounts the panel for its selected card 45ms
+1965 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console 94ms
+1966 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant 23ms
+1967 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent 36ms
+1969 (copies 36): Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package
+1973 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a RATIFIED headline in his words, and drops the machine voice 22ms
+1974 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders HIS SENTENCE where he drew one, and drops the machine voice 7ms
+1975 (copies 1):  ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API’s FLAT refusal without narrowing it 4ms
+1976 (copies 1):  ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 6ms
+1977 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > points at the export route and downloads a file 6ms
+1978 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > WITHHOLDS the link with a reason when nobody is signed in 6ms
+1979 (copies 1):  ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders no ledger on a bare /console 20ms
+1980 (copies 1):  ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders it when `?card=` names one 16ms
+1981 (copies 4): stdout | src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken
+1982 (copies 4): axe ledger: 1 rule(s) INCOMPLETE (not passes): color-contrast
+1986 (copies 2): stdout | src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /, and REPORTS what it could not judge
+1987 (copies 2): axe /: 1 rule(s) INCOMPLETE (not passes): color-contrast
+1992 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > refuses to arm without a typed reason 27ms
+1994 (copies 1):  ✓ src/console/LateDisposition.test.tsx > late disposition across ordinary console sign-in > reads the selected card after sign-in without reloading the page 150ms
+1995 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > clears displayed facts while the seat is loading 7ms
+1996 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > clears displayed facts while the seat is out 7ms
+1997 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > clears displayed facts while the seat is error 11ms
+1998 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > an old in-flight result cannot fill a loading seat 1ms
+1999 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > an old in-flight result cannot fill a out seat 1ms
+2000 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > an old in-flight result cannot fill a error seat 4ms
+2001 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > changed operator_id clears old facts and ignores the old read 8ms
+2002 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > changed tenant_id clears old facts and ignores the old read 5ms
+2003 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > changed handle clears old facts and ignores the old read 9ms
+2005 (copies 1):  ✓ src/console/LateDisposition.test.tsx > preflight follows the resolved session > clears already displayed facts on an identity change before the new read resolves 13ms
+2009 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it 56ms
+2010 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name 12ms
+2011 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight 8ms
+2012 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register 9ms
+2013 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders a FROZEN switch with the named human and the reason 10ms
+2014 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody 12ms
+2015 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state 10ms
+2019 (copies 1):  ✓ src/a11y.test.tsx > AC-7's two NAMED failures > ANNOUNCES the async result in a live region whose text CHANGES 14ms
+2020 (copies 2):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans EVERY route the router declares — the census, not a list 0ms
+2021 (copies 2):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > reaches a GRANDCHILD route, which the retired census could not 1ms
+2022 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /, and REPORTS what it could not judge 74ms
+2023 (copies 2): stdout | src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+2024 (copies 3): axe /console: 2 rule(s) INCOMPLETE (not passes): color-contrast, heading-order
+2029 (copies 1):  ✓ src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken 177ms
+2030 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > an UNMAPPED headline really renders mono, not merely asks to 8ms
+2031 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > a MAPPED headline really renders Switzer — the law's other half 15ms
+2032 (copies 2):  ✓ src/console/Ledger.test.tsx > the lexicon answers only what it holds > does not walk Object.prototype for a key the map never had 0ms
+2033 (copies 1):  ✓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a LIST detail earns the existing fallback 4ms
+2034 (copies 2):  ✓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a STRING detail is still the server's own words 5ms
+2037 (copies 2): stdout | src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /emergency-help, and REPORTS what it could not judge
+2038 (copies 2): axe /emergency-help: 1 rule(s) INCOMPLETE (not passes): color-contrast
+2045 (copies 2): stdout | src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+2046 (copies 1): axe /console: 1 rule(s) INCOMPLETE (not passes): color-contrast
+2051 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 62ms
+2052 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /emergency-help, and REPORTS what it could not judge 23ms
+2053 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans the console DEGRADED state too, which is what it used to scan 36ms
+2054 (copies 2):  ✓ src/a11y.test.tsx > the FAILURE paths — never rendered by any test until now > the stranded page carries the line IN ITS OWN SUBTREE 7ms
+2055 (copies 1):  ✓ src/a11y.test.tsx > §5.1a leg (ii) — the affirmative emergency control > is a real LINK, reachable by keyboard 10ms
+2056 (copies 1):  ✓ src/a11y.test.tsx > what this harness CANNOT do > proves jsdom cannot measure layout, so REFLOW is owed 0ms
+2057 (copies 2):  ✓ src/a11y.test.tsx > what this harness CANNOT do > records the SCREEN-READER half as a HUMAN duty 0ms
+2059 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY 31ms
+2060 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them 11ms
+2061 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock 7ms
+2062 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank 10ms
+2063 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 58ms
+2064 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > keeps the ACT BEHIND A COVER — nothing to hold until it is lifted 8ms
+2067 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > states the CONSEQUENCE in his own words, and keeps it on screen 7ms
+2068 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason 8ms
+2069 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a full hold on the page row POSTS to the page's own path with an EMPTY body naming nobody 921ms
+2070 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "confirm the handoff" POSTS to its own path with the reason and NOBODY'S NAME 919ms
+2071 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > commits NOTHING on an early release 1029ms
+2072 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses zero-width space U+200B 1ms
+2073 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses zero-width joiner U+200D 0ms
+2074 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses byte-order mark U+FEFF 0ms
+2075 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses ideographic space U+3000 0ms
+2076 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses two ASCII spaces 0ms
+2077 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses mixed invisibles 0ms
+2078 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > refuses empty 0ms
+2079 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > passes a real reason 0ms
+2080 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > passes a real reason carrying an invisible, and never edits it 0ms
+2081 (copies 2):  ✓ src/console/reason.test.tsx > hasVisibleCharacter — the shared gate > pins what the old spelling would have done 0ms
+2082 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for zero-width space U+200B 31ms
+2083 (copies 2):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for zero-width joiner U+200D 5ms
+2084 (copies 2):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for byte-order mark U+FEFF 5ms
+2085 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for ideographic space U+3000 5ms
+2086 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for two ASCII spaces 5ms
+2087 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for mixed invisibles 6ms
+2088 (copies 2):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for empty 4ms
+2089 (copies 2):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > arms for a real reason — the cure shut no lawful door 4ms
+2090 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > arms for a real reason carrying an invisible 5ms
+2091 (copies 1):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say "no cards waiting" 64ms
+2092 (copies 1):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a FALSY 200 body rather than a blank storm 6ms
+2093 (copies 1):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 missing the contract (rows without total/backlog) 5ms
+2094 (copies 2):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > LOADING IS NOTHING (§7.2, DON'T 10) — never a spinner sentence 1ms
+2095 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > keeps the SERVED order (the ascending-rank re-sort would flip it) 8ms
+2096 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > renders the three content states as DIFFERENT FACTS — and the member's own act outranks the shield 4ms
+2097 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > says WHY the floor lifted a card (the warn kicker), the holds, and the pattern count 4ms
+2098 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > the BANNER rides verbatim and the BRIEF tells the whole arithmetic — shown, total, and the backlog behind the page 4ms
+2099 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > a non-empty BACKLOG forbids the calm even with zero rows 3ms
+2101 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > the TRUE calm: only a successful, WHOLLY empty read says it 3ms
+2102 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > has no serious axe violations 32ms
+2103 (copies 1):  ✓ src/console/Storm.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the queue read: a LIST detail earns the existing fallback 5ms
+2104 (copies 1):  ✓ src/console/Storm.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the queue read: a STRING detail is still the server's own words 4ms
+2105 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > commits NOTHING on an early release 1030ms
+2106 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a full hold on the assignment row POSTS to the assignment's own path — offered only to the assignee's OWN seat 911ms
+2107 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a seat that is NOT the assignee gets the ON-BEHALF ceremony, never the plain ack — the lead clause still names whose act an ack is 6ms
+2108 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > commits NOTHING on an early release 1028ms
+2109 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "discharge the obligation" POSTS to its own path with the reason and NOBODY'S NAME 909ms
+2110 (copies 2):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > a full hold POSTS a reason and NOTHING that names a resolver 909ms
+2111 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > a full hold POSTS a reason and NOTHING that names an approver 912ms
+2112 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the on-behalf hold arms only on a visible reason, POSTS it to its own path, and names nobody in the body 913ms
+2113 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "resolve the notice" POSTS to its own path with the reason and NOBODY'S NAME 911ms
+2114 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > a full hold POSTS a reason and NOTHING that names an operator 910ms
+2115 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > never closes on Enter — pointer-hold or Space-hold only 1026ms
+2116 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > keeps its SAFETY DURATION and marks itself for reduced motion 5ms
+2117 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > never commits on Enter — pointer-hold or Space-hold only 1028ms
+2118 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > keeps its SAFETY DURATION and marks itself for reduced motion 6ms
+2119 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > never signs on Enter — pointer-hold or Space-hold only 1031ms
+2120 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > keeps its SAFETY DURATION and marks itself for reduced motion 5ms
+2121 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the REASSIGN act renders on the row, arms on all three facts, and POSTS exactly them to its own path 913ms
+2123 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "answer the clock" POSTS to its own path with the reason and NOBODY'S NAME 911ms
+2124 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release 3219ms
+2125 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > re-READS after a close — the queue is the record's answer 911ms
+2126 (copies 2):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > re-READS after the act — the list is the record's answer 915ms
+2128 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > shows the server's refusal, quietly, and stays unsigned 910ms
+2130 (copies 2): stdout | src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room
+2131 (copies 2): axe case-room: 1 rule(s) INCOMPLETE (not passes): color-contrast
+2133 (copies 1):  ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act panel 120ms
+2134 (copies 1):  ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 24ms
+2135 (copies 2):  ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on pending_approval 5ms
+2136 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on a DRAFT — D-081, the state a beat really makes 5ms
+2137 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers NO refusal on any state the schema refuses — approved and after 14ms
+2138 (copies 2):  ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal even when the consequence CANNOT be counted 3ms
+2139 (copies 2):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > refuses to arm without a typed reason 4ms
+2140 (copies 2):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > keeps its own reason — the signature's words never become the NO's 4ms
+2141 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the assign form refuses to arm until all three facts are typed, then POSTS exactly them 913ms
+2142 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the ack clock MOUNTS at the ratified default and RETURNS to it after a successful assign 5ms
+2143 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the reason travels AS TYPED — never a cleaned copy 912ms
+2146 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > shows the server's refusal quietly and leaves the person STANDING 910ms
+2147 (copies 1):  ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row 88ms
+2148 (copies 2): stdout | src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface
+2149 (copies 2): axe escalations: 1 rule(s) INCOMPLETE (not passes): color-contrast
+2151 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > shows the server's refusal quietly and leaves the row STANDING 910ms
+2152 (copies 1):  ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface 18ms
+2153 (copies 2):  ✓ src/console/Escalations.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the last-inch read: a LIST detail earns the existing fallback 3ms
+2154 (copies 2):  ✓ src/console/Escalations.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the last-inch read: a STRING detail is still the server's own words 2ms
+2155 (copies 2):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > commits NOTHING on an early release 1029ms
+2156 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > commits NOTHING on an early release 1028ms
+2157 (copies 2):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a button with NO VISIBLE reason never arms — a ZWSP is not a reason 1033ms
+2158 (copies 1):  ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says the report went back into the QUEUE, not onto the desk 909ms
+2159 (copies 1):  ✓ src/console/Escalations.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the close: a LIST detail earns the existing fallback 908ms
+2160 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > a full hold POSTS a reason and NOTHING that names a refuser 915ms
+2162 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > never commits on Enter — pointer-hold or Space-hold only 1035ms
+2163 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > keeps its SAFETY DURATION and marks itself for reduced motion 8ms
+2164 (copies 1):  ✓ src/console/Escalations.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the close: a STRING detail is still the server's own words 909ms
+2166 (copies 1):  ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says NOTHING of the kind when the report ADMITTED 910ms
+2167 (copies 1):  ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a destroyed row 92ms
+2168 (copies 2): stdout | src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface
+2169 (copies 2): axe quarantine: 1 rule(s) INCOMPLETE (not passes): color-contrast
+2172 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > an EARLY RELEASE commits nothing 1041ms
+2173 (copies 2):  ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the dead-letter surface 18ms
+2174 (copies 2):  ✓ src/console/Quarantine.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the dead-letter read: a LIST detail earns the existing fallback 3ms
+2175 (copies 2):  ✓ src/console/Quarantine.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the dead-letter read: a STRING detail is still the server's own words 2ms
+2176 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower 3017ms
+2177 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > never refuses on Enter — pointer-hold or Space-hold only 1028ms
+2178 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > carries the SAME safety ring and the SAME 900ms clock 4ms
+2179 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > names the human who will refuse, on the button itself 4ms
+2180 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > offers NO refusal at all when no one is at the seat 3ms
+2181 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > CLAIMS NO DELIVERY — the record carries the reason, not the drafter 4ms
+2182 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > re-READS after an act — the lane is the record's answer 922ms
+2184 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > shows the server's refusal, quietly, and the notice stays 909ms
+2185 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > gives the second act its OWN ids — one label, one input 5ms
+2186 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > finds no axe violation with BOTH exits on the panel 33ms
+2187 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > renders the notice's own body in `.well.draftwell`, in typographic quotes 4ms
+2188 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > shows whatever the WIRE says — nothing in this file is the body 4ms
+2189 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > sits in §5.3's fixed order — kicker → title → draft well → terms 4ms
+2190 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > carries the operator's typed line inside the words it shows 4ms
+2191 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > shows the SERVER's reason, never a blank well, when there are no lawful words 4ms
+2192 (copies 2):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > FLAGGED, NOT RULED — a SIGNED notice is shown no well at all 3ms
+2193 (copies 2):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the case read: a LIST detail earns the existing fallback 2ms
+2194 (copies 2):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the case read: a STRING detail is still the server's own words 2ms
+2196 (copies 1):  ✓ src/console/Quarantine.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the re-admission: a LIST detail earns the existing fallback 907ms
+2197 (copies 1):  ✓ src/console/Quarantine.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the re-admission: a STRING detail is still the server's own words 906ms
+2198 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > shows the server's refusal quietly and leaves the row STANDING 910ms
+2199 (copies 1):  ✓ src/console/Dispatch.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 103ms
+2200 (copies 2):  ✓ src/console/Dispatch.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the lane read: a LIST detail earns the existing fallback 3ms
+2201 (copies 2):  ✓ src/console/Dispatch.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the lane read: a STRING detail is still the server's own words 2ms
+2202 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > ENTER never commits — only a pointer-hold or a Space-hold does 1932ms
+2203 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the ring is EXEMPT from reduced motion — deliberation is not decoration 4ms
+2204 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the signature: a LIST detail earns the existing fallback 909ms
+2206 (copies 1):  ✓ src/console/Holds.test.tsx > §7.3 — a refused act shows the SERVER's sentence and the hold STAYS > renders the refusal whole and leaves the row standing 909ms
+2207 (copies 1):  ✓ src/console/Holds.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 105ms
+2208 (copies 2):  ✓ src/console/Holds.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the holds read: a LIST detail earns the existing fallback 3ms
+2209 (copies 1):  ✓ src/console/Holds.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the holds read: a STRING detail is still the server's own words 3ms
+2214 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only 3211ms
+2215 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion 7ms
+2216 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself 8ms
+2217 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > offers NO ACT AT ALL when nobody is at the seat 7ms
+2218 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the signature: a STRING detail is still the server's own words 908ms
+2219 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the refusal: a LIST detail earns the existing fallback 908ms
+2220 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the refusal: a STRING detail is still the server's own words 908ms
+2222 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register 3012ms
+2225 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own 3023ms
+2226 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there 13ms
+2228 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer 3018ms
+2232 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS 3015ms
+2233 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face 46ms
+2235 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a LIST detail earns the existing fallback 3010ms
+2240 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a STRING detail is still the server's own words 3010ms
+2241 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 33ms
+2242 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat 29ms
+2243 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat 26ms
+2245 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 26ms
+2246 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat 26ms
+2247 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > escalations clears resolved facts across loading, out and error; return refreshes 10ms
+2250 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds clears resolved facts across loading, out and error; return refreshes 9ms
+2251 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears resolved facts across loading, out and error; return refreshes 11ms
+2255 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds ignores an old success after the next seat is refused 1ms
+2259 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine ignores an old rejection after the next seat succeeds 2ms
+2262 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger ignores an old rejection after the next seat succeeds 2ms
+2264 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine clears settled facts before a different identity read resolves 2ms
+2266 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds clears settled facts before a different identity read resolves 2ms
+2269 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ignores a pending prior read in out, then rereads the same identity 3ms
+2273 (copies 2):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > preserves a dispatch draft and its DOM node across equivalent identity objects 4ms
+2274 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > keeps open reads available while the shell seat is unresolved 10ms
+2276 (copies 1):  Test Files  11 passed (11)
+2277 (copies 1):       Tests  333 passed (333)
+2278 (copies 1):    Start at  07:52:12
+2279 (copies 1):    Duration  30.19s (transform 1.86s, setup 0ms, import 4.63s, tests 75.86s, environment 9.50s)
+2284 (copies 1): ### Full output: Build
+2286 (copies 1): Command output preserved from `/private/tmp/console-session-build-4644.log`.
+2290 (copies 2): > libration-member-web@0.1.0 build
+2291 (copies 2): > tsc -b && vite build
+2293 (copies 2): vite v8.2.0 building client environment for production...
+2294 (copies 2): [2K
+2295 (copies 1): transforming...✓ 117 modules transformed.
+2296 (copies 2): rendering chunks...
+2297 (copies 2): computing gzip size...
+2298 (copies 1): dist/index.html                   0.42 kB │ gzip:   0.28 kB
+2299 (copies 2): dist/assets/index-rEseP39a.css   15.28 kB │ gzip:   3.86 kB
+2300 (copies 1): dist/assets/index-ZtrmBrha.js   345.62 kB │ gzip: 102.42 kB
+2302 (copies 1): ✓ built in 108ms
+2306 (copies 1): ### Full output: Static console and readability checks
+2308 (copies 1): Command output preserved from `/private/tmp/console-session-static-4644.log`.
+2311 (copies 1): .........................................
+2312 (copies 2): ----------------------------------------------------------------------
+2313 (copies 1): Ran 41 tests in 0.516s
+2315 (copies 2): OK
+2319 (copies 1): ### Full output: Map
+2321 (copies 1): Command output preserved from `/private/tmp/console-session-map-4644.log`.
+2324 (copies 2): archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration
+2328 (copies 1): ### Full output: All-five
+2330 (copies 1): Command output preserved from `/private/tmp/console-session-allfive-4644.log`.
+2333 (copies 1): check_landing: base ac26388c7d81  head HEAD  7 commit(s)  9 path(s)
+2334 (copies 2): • sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+2335 (copies 2): • append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+2336 (copies 2):   · fix_plan.md untouched
+2337 (copies 2):   · session/HANDOFF_LOG.md untouched
+2338 (copies 1): • trailers: ✓ 7 commit(s), parsed by `git interpret-trailers --parse`
+2339 (copies 1):   · 10c831b declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2340 (copies 1):   · 4305a4e declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2341 (copies 1):   · ae19132 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2342 (copies 1):   · 0fcf159 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2343 (copies 1):   · 24c0c59 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2344 (copies 1):   · cb37bcd declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2345 (copies 1):   · 761497f declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+2346 (copies 2): • digests: ✓ 0 claim(s) added, 0 checkable against the tree
+2347 (copies 1): • person-data: ✓ clean over 965 added line(s) in 9 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+2349 (copies 2): check_landing: ✓ all five checks clean
+2354 (copies 1): ## Standalone preparation requested — 2026-09-28
+2356 (copies 1): Root reports PR-34 real browser success at10c: five gated sibling rereads after login, four200 and truthful unsealed-ledger404, public reads unchanged. That is parent evidence, not my browser execution. Root also reports combined oracle c56 RED from inherited PR-30 `test_console_panel_sentences` failures: new LateDisposition copy lacks surface ratification. Do not erase that failure or claim PR-30 can land; no sheets, guard edit, hidden strings or self-ratification. Parent closed server/worker7002/task tab and released W3.
+2358 (copies 1): T2 near session/display truth boundaries, unchanged scope. Prepare a new standalone codex/console-session-reads-standalone branch at verified current origin/main ac26388c7d8173a6d0942dbbfb351a58ace913b3, preserving10c and ae branches/reports. Measured main-to-ae difference in the two PR-34 paths is exactly the LateDisposition import and JSX line in ConsoleShell; ConsoleShell.test is identical. Apply the already reviewed PR-34 semantic added/removed lines only. Final tests should be byte-identical to10c; final source should be byte-identical to10c after omitting exactly those two parent-only PR-30 lines, which are absent from main. Compare signed hunk lines before and after. This is new maker source, no amend/rebase or landing conflict resolution.
+2360 (copies 1): Repeat original five actual-router/form tests with unchanged main production source first, preserving original red as historical and recording this fresh red separately. Then apply reviewed source plus full32 controls, run full web/build, lexicon/design/readability and additionally test_console_panel_sentences, map/all-five and diff checks. Independent SAFE is still owed for new source. No external action, capability or admission.
+2363 (copies 1): ## Standalone result and additive handback — 2026-09-28
+2365 (copies 1): **New local maker source ready for independent review; no maker SAFE or admission.** Final clean head `b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca`, branch `codex/console-session-reads-standalone`, base/current origin/main `ac26388c7d8173a6d0942dbbfb351a58ace913b3`. Source frozen after this handback. The report's previous 166829 bytes are preserved exactly (SHA256 `9544a9553c3e3bec9b1ed31636c1265d4d3f3641b602716450f2bd431bf42fc7`), including the pre-code standalone account. The original165052-byte completed PR-34 report still verifies against its originally reported hash f6fa7826879fc05154a15b8ff369f12f879dca96b5ff64402c4a1f1fcdef1036.
+2367 (copies 1): Preserved branch tips measured after cleanup:
+2370 (copies 1): codex/console-session-reads-standalone  b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca
+2371 (copies 1): origin/main                           ac26388c7d8173a6d0942dbbfb351a58ace913b3
+2372 (copies 1): codex/console-session-reads            10c831b2fe4dadd0937f688d24eb10c58ea532d5
+2373 (copies 1): codex/late-disposition-preflight       ae19132e9342c684167a677b56b9b5387204d11e
+2376 (copies 1): ### Exact transfer, fresh red and scope
+2378 (copies 1): The main-to-ae comparison for the two owned files proved the sole parent-only context was the LateDisposition import plus its JSX line. Main's ConsoleShell.test was identical to ae's. On the new branch I first copied **exactly** the old test-only4305a4e6 bytes, without changing main production. The fresh actual router/form run again produced **five expected regressions**, one for each gated sibling, at the missing reread assertion after the masthead successfully resolved. Exit1: five failed/33 skipped. New local red commit `d4b43a09` preserves this result; original4305 and its red output remain unchanged.
+2380 (copies 1): Then I applied the already reviewed test bytes from10c and source bytes from10c with exactly those two absent parent-only lines omitted. This is new maker preparation, not a landing-time merge conflict resolution, amend, rebase or reset. No main content was dropped. I did not edit copy, access rules, public read behavior, useSeat, CSS or any action. Only ConsoleShell.tsx and ConsoleShell.test.tsx differ from main.
+2382 (copies 1): The first equivalence script used an overly strict interleaved plus/minus sequence comparison and exited1 at `AssertionError: web/src/console/ConsoleShell.tsx`. That measurement is retained here rather than hidden: removing the parent-only JSX separates no longer the Holds/Ledger changes, so Git groups their two removals before their six additions in one hunk. There was no semantic line difference. I inspected both exact diffs, then checked **ordered added lines independently and ordered removed lines independently**, preserving multiplicity, plus full resulting source/test byte identities. Both files pass these checks after the final commit:
+2384 (copies 1): - Production: exactly37 added lines and6 removed lines, ordered by sign identical to reviewed ae..10c; current source byte-identical to10c after omitting precisely the two known parent-only lines.
+2385 (copies 1): - Tests: exactly233 added lines and2 removed lines, ordered by sign identical; current entire test file byte-identical to10c.
+2386 (copies 1): - Main-relative total: two paths, +270/-8, matching the reviewed PR-34 delta. All old main content remains except the exact previously reviewed replacement lines.
+2388 (copies 1): The verification scripts are `/private/tmp/console-session-standalone-cure-4644.py` (original overstrict comparison retained) and `/private/tmp/console-session-standalone-verify-4644.py` (read-only byte/ordered-line verification). Structured proof is preserved below from `/private/tmp/console-session-standalone-equivalence-4644.json`.
+2390 (copies 1): ### Final standalone checks
+2392 (copies 1): - Full web suite: **313 passed across10 files**, zero failed/skipped. That count is main's281 plus the identical32 PR-34 controls. The earlier333 count included20 PR-30 preflight cases in one additional file; none of main's tests were removed or weakened here. All32 controls ran as part of the full final suite, so no duplicate focused rerun was needed.
+2393 (copies 1): - Build: exit0, TypeScript/Vite8.2.0;116 modules,100ms Vite build. Assets index-rEseP39a.css15.28kB (gzip3.86kB), index-Cv0aJdMy.js338.33kB (gzip100.38kB). Different module count reflects absent PR-30 source.
+2394 (copies 1): - Static suite: **56 passed**, comprising unchanged37 console lexicon/design,4 readability, and **15 test_console_panel_sentences** cases. Complete command and output below. No guard, sentence table, sheet, ratification or hidden-string change.
+2395 (copies 1): - Architecture map check: exit0, byte-equal without regeneration.
+2396 (copies 1): - Diff whitespace check main..HEAD: exit0, no output.
+2397 (copies 1): - All-five main..HEAD: exit0, **two commits/two paths**; no sealed/never-open paths; standing append-only files untouched; both commit trailers parsed; zero new digest claims; fictional-data scan clean over270 added lines.
+2398 (copies 1): - Final git status empty. Reviewed branches preserved, verified current origin/main remainsac26388c. No fetch/push/remote action.
+2400 (copies 1): Cure commit `b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca` contains truthful contiguous Landing-Basis, session and attribution trailers. The source behaviors and test coverage remain as described in the original report; the reviewed minimum change was carried over, not expanded.
+2402 (copies 1): ### Copy-ratification boundary and remaining work
+2404 (copies 1): Root's full combined-oracle c56 RED remains material: inherited PR-30 LateDisposition words lack surface ratification under test_console_panel_sentences. **This standalone source does not cure or ratify those words.** It starts from existing main without PR-30 and adds only independently bounded PR-34. The successful standalone sentence guard is evidence for this standalone tree only, never a retroactive green for10c/ae or c56. No sheets were opened or edited and no checker was changed. Original reports and branches preserve the failed combined context.
+2406 (copies 1): Parent's actual browser passed at10c with five post-login gated rereads (four200 and truthful ledger404), and public requests unchanged. That is parent-owned evidence on10c, not a browser execution on this new standalone head. Root owns whether the exact-delta continuity plus a new nonmaker review and combined oracle is sufficient for progression. This maker makes no standalone source SAFE, CI/full-oracle, deployment, AT, capability/E* or founder-scope admission claim.
+2408 (copies 1): The unchanged scope limits still apply: only observed useSeat states are handled, with no new logout/expiry/cross-tab mechanism. Public reads remain open and mounted; no authorization grant or action behavior change. New UI runtime work here was mock-based only; no DB/server/browser, provider or external resource was acquired.
+2410 (copies 1): ### Cleanup and explicit stop
+2412 (copies 1): Before test execution, both manifests again matched dependency checkout working and tracked HEAD bytes, with the same hashes in the original account. Reused only an owned temporary W3 web/node_modules symlink to the existing percard-sort-door target; no install or lock/manifest change. After build/tests, exact link and target were asserted before unlink. `OWNED_SYMLINK_REMOVED True TARGET_RETAINED True`. Final source status is clean. No automatic approval rejection, rejected-action retry or nested agent. Ignored generated build outputs may remain for parent use.
+2414 (copies 1): Next step is armed with parent handback of exact standalone head and full evidence. **Explicit maker stop: no more source changes pending independent review or a new bounded assignment.**
+2416 (copies 1): ### Standalone equivalence proof
+2418 (copies 1): ```json
+2419 (copies 1): {
+2420 (copies 1):   "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+2421 (copies 1):   "reviewed": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+2422 (copies 1):   "omitted_parent_only_context": [
+2423 (copies 1):     "import { LateDisposition } from './LateDisposition'\n",
+2424 (copies 1):     "          {card && <LateDisposition cardId={card} session={seat} />}\n"
+2425 (copies 1):   ],
+2426 (copies 1):   "files": {
+2427 (copies 1):     "web/src/console/ConsoleShell.tsx": {
+2428 (copies 2):       "added_ordered_lines_identical": true,
+2429 (copies 1):       "added_line_count": 37,
+2430 (copies 2):       "removed_ordered_lines_identical": true,
+2431 (copies 1):       "removed_line_count": 6,
+2432 (copies 1):       "sha256": "e54e3d89ede031ef8c3aa387df6edfcdb98cb2c4b83a6c3d2faddaeb73c4ae91"
+2433 (copies 1):     },
+2434 (copies 1):     "web/src/console/ConsoleShell.test.tsx": {
+2436 (copies 1):       "added_line_count": 233,
+2438 (copies 1):       "removed_line_count": 2,
+2439 (copies 1):       "sha256": "8d8a8de45f0ab0e6618a8f731e1b1a3349f4bd27a83d43c4e18cef9520a52fc3"
+2440 (copies 1):     }
+2441 (copies 1):   },
+2442 (copies 1):   "tests_byte_identical_to_reviewed": true,
+2443 (copies 1):   "source_byte_identical_except_two_parent_only_lines": true,
+2444 (copies 1):   "hunk_grouping_note": "Without the parent-only LateDisposition JSX between Holds and Ledger, git combines those adjacent changes into one hunk; the ordered added lines and ordered removed lines each remain identical."
+2445 (copies 1): }
+2448 (copies 1): ### Exact main-relative diff
+2706 (copies 1): index 516abca9..69dd616f 100644
+2715 (copies 1): @@ -62,6 +62,23 @@ type SeatState =
+2739 (copies 1): @@ -799,7 +816,9 @@ export function ConsoleShell() {
+2750 (copies 1): @@ -821,7 +840,9 @@ export function ConsoleShell() {
+2761 (copies 1): @@ -866,7 +887,9 @@ export function ConsoleShell() {
+2772 (copies 1): @@ -887,6 +910,10 @@ export function ConsoleShell() {
+2783 (copies 1): @@ -907,8 +934,12 @@ export function ConsoleShell() {
+2805 (copies 1): ### Complete standalone output: Fresh unchanged-main RED
+2807 (copies 1): Preserved raw output from `/private/tmp/console-session-standalone-red-4644.log`.
+2852 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 1112ms
+3022 (copies 6):                     [0mopen[0m
+3024 (copies 6):                 [36m</div>[39m
+3031 (copies 6):                     [0mLast beat[0m
+3034 (copies 6):                     [33mclass[39m=[32m"v"[39m
+3036 (copies 6):                     [0mno heartbeat recorded[0m
+3037 (copies 6):                   [36m...
+3039 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat 1041ms
+3226 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat 1048ms
+3413 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 1048ms
+3599 (copies 1):  × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat 1047ms
+3994 (copies 1):    Start at  08:01:16
+3995 (copies 1):    Duration  6.38s (transform 151ms, setup 0ms, import 380ms, tests 5.30s, environment 556ms)
+4000 (copies 1): ### Complete standalone output: Final full web suite
+4002 (copies 1): Preserved raw output from `/private/tmp/console-session-standalone-web-4644.log`.
+4012 (copies 1):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say "no cards waiting" 93ms
+4013 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 17ms
+4014 (copies 1):  ✓ src/console/Quarantine.test.tsx > THE MACHINE-COMPOSED REASON stays in the MACHINE VOICE (§3.1) > renders the reason VERBATIM in the mono slot — never re-worded 15ms
+4016 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > flags the tripwire-lane row with the amber classification 15ms
+4017 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > does NOT flag an ordinary destroyed row — loud is EARNED 17ms
+4018 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > NEVER takes the alarm register — §2.3 reserves it for breakage 6ms
+4020 (copies 1):  ✓ src/console/Quarantine.test.tsx > a DESTROYED EMERGENCY lands LOUDLY (the amber attention register) > renders the destruction as an ELAPSED AGE, never a wall clock 11ms
+4021 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 15ms
+4022 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure with the bold LEAD and the server sentence 16ms
+4023 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a FALSY 200 body rather than sitting blank 11ms
+4024 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 missing half the contract (pages without assignments) 6ms
+4025 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > 401 admits the SEAT is needed, never the calm and never blank 14ms
+4026 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.1 — the calm speaks only on a wholly empty success > renders the calm sentence when BOTH lists are empty 5ms
+4027 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.1 — the calm speaks only on a wholly empty success > one open assignment forbids the calm even with zero pages 8ms
+4028 (copies 1):  ✓ src/console/Dispatch.test.tsx > the lane, drawn whole in the ceremony's grammar > renders both organs from the full contract — the page's subject in the mono voice, its card, its contact; the assignment's card and seat 14ms
+4029 (copies 1):  ✓ src/console/Dispatch.test.tsx > the lane, drawn whole in the ceremony's grammar > marks a STALE page loud — and ordinary rows stay quiet 8ms
+4030 (copies 1):  ✓ src/console/Holds.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 15ms
+4031 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > speaks the calm only when all four clauses are clear 12ms
+4032 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a card held at REST or at its RETURN is never read as calm (door 4613 A1) — the panel stays silent 22ms
+4033 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a FAILED read is an amber admission and never the calm 17ms
+4034 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > the gated read's ORDINARY 401 rides the amber branch, and the sentence says what to do 4ms
+4035 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 23ms
+4036 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > shows owner · the NAMED approver + reason + time · expiry 13ms
+4037 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — the triad, and the named human (DON'T 11) > a DRAFT says no human has signed — never an anonymous gravity 15ms
+4039 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders a gateway_accepted rung with ALL THREE presumption signals 8ms
+4040 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > a gateway_accepted rung NEVER claims a read; confirmed_read does 4ms
+4041 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — presumed ≠ confirmed, on the surface (DON'T 4) > renders the withheld variant — the audience's people, not shown 7ms
+4042 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > shows a suppression (◦, held) and a failure (✕, gone), each with why 7ms
+4043 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — the fates that did not go carry their reason > renders a fate with NO sentence as the wire's own word, never prose 6ms
+4044 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 19ms
+4046 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > does NOT flag an ordinary unreached row — loud is EARNED 11ms
+4047 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NAMES the person — the §11-A26 departure, the machine voice 6ms
+4048 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > NEVER takes the alarm register — a person unreached is not breakage 5ms
+4049 (copies 1):  ✓ src/console/Escalations.test.tsx > the unreached HIGH-NEED person lands LOUDLY (safety fork #2) > carries the reason in words (DON'T 5) and the notice context 8ms
+4052 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits the failure and does NOT show "no one unreached" 8ms
+4053 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+4054 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.3 — a FAILED read is an amber admission, never the calm > R3 — a 401 admits the SEAT is needed, never the calm and never blank 5ms
+4055 (copies 1):  ✓ src/console/Escalations.test.tsx > F4 — opened_at renders the ELAPSED AGE, never a wall clock > renders a days-old task as its age ("3d"), not a HH:MM time 6ms
+4057 (copies 1):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a FALSY 200 body rather than a blank storm 10ms
+4058 (copies 1):  ✓ src/console/Storm.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 missing the contract (rows without total/backlog) 6ms
+4060 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > keeps the SERVED order (the ascending-rank re-sort would flip it) 12ms
+4061 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > renders the three content states as DIFFERENT FACTS — and the member's own act outranks the shield 9ms
+4062 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > says WHY the floor lifted a card (the warn kicker), the holds, and the pattern count 8ms
+4063 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > the BANNER rides verbatim and the BRIEF tells the whole arithmetic — shown, total, and the backlog behind the page 7ms
+4064 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > a non-empty BACKLOG forbids the calm even with zero rows 14ms
+4065 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > the TRUE calm: only a successful, WHOLLY empty read says it 5ms
+4066 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.1 — an empty dead-letter is the calm best-state > renders a calm sentence, no card, no alarm 6ms
+4067 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits the failure and does NOT say the machine destroyed nothing 5ms
+4068 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 3ms
+4069 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.3 — a FAILED read is an amber admission, NEVER the calm > a 401 admits the SEAT is needed, never the calm and never blank 4ms
+4070 (copies 1):  ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will be recorded, on the button itself 11ms
+4071 (copies 1):  ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 6ms
+4072 (copies 1):  ✓ src/console/Quarantine.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > shows a row the act REFUSES, and offers no button on it 7ms
+4073 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > refuses to arm without a typed reason 8ms
+4075 (copies 1):  ✓ src/console/Holds.test.tsx > §7.1 / §7.3 — the calm is EARNED, the admission is AMBER > a 200 that is NOT the contract is admitted, never read as calm 37ms
+4076 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > renders every hold from the full contract 11ms
+4077 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > THE OVERLAY IS A HOLD ONLY WHEN THE READ SAYS SO — this surface keeps no copy of OVERLAY_LIVE 8ms
+4078 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says why there is no act, and offers none 10ms
+4081 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an audience whose slot carries a LIVE NOTICE offers NO discharge and points at the resolve 7ms
+4082 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the audience row is PER-SLOT — a live notice on one slot says nothing about another 6ms
+4083 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > the clock act PROMISES NOTHING about the card closing 6ms
+4084 (copies 1):  ✓ src/console/Holds.test.tsx > the four clauses, each named as its own standing card > an ENGAGED overlay says the row will OFFER ITS ACT — never that it clears 5ms
+4085 (copies 1):  ✓ src/console/Holds.test.tsx > DON'T 11 — asking is free; acting signs your name > offers no ceremony at all when nobody is at the seat 12ms
+4087 (copies 1):  ✓ src/console/Dispatch.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat — on all three 6ms
+4088 (copies 1):  ✓ src/console/Dispatch.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on each button itself 12ms
+4089 (copies 1):  ✓ src/console/Storm.test.tsx > the queue, drawn whole in the ceremony's grammar > has no serious axe violations 39ms
+4090 (copies 1):  ✓ src/console/Storm.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the queue read: a LIST detail earns the existing fallback 7ms
+4091 (copies 1):  ✓ src/console/Storm.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the queue read: a STRING detail is still the server's own words 14ms
+4093 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > the ACT card asks the SAME home — one state, one sentence 9ms
+4094 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for draft 7ms
+4095 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for approved 5ms
+4096 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for dispatching 8ms
+4097 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_active 4ms
+4098 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for notice_resolved 4ms
+4100 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for withdrawn 5ms
+4101 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > speaks his ratified sentence for rejected 3ms
+4102 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the kicker speaks his sentence for the state (R8) > keeps the URGENCY raw — the axis he ruled, not a gap 6ms
+4103 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > names the corrected event and its same-audience reach 4ms
+4104 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > keeps a literal he never drew RAW, rather than inventing one 6ms
+4105 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6/§5.7 — the confession linkage points back > says so honestly when the corrected event is not readable 5ms
+4106 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API's FLAT refusal without narrowing it 3ms
+4107 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 2ms
+4108 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > says how many phones will ring, from the WIRE's count 6ms
+4109 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > follows the count the read carries — never a number of its own 4ms
+4110 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > is a TO-BE-REACHED count and never claims a delivery (DON'T 4) 5ms
+4111 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.2 — the consequence is stated IN PEOPLE, beside the button > offers NO signature when the lineage has no assessed count 6ms
+4114 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > refuses to arm without a typed reason 9ms
+4118 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before 34ms
+4119 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console 45ms
+4120 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant 16ms
+4137 (copies 1):  ✓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > renders inside the BANNER landmark on a matched route 78ms
+4138 (copies 1):  ✓ src/a11y.test.tsx > §5.1a leg (i) — the standing safety line > reaches a MATCHED route, not only the failure paths 12ms
+4139 (copies 1):  ✓ src/console/Ledger.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight 11ms
+4140 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > shows entries AND breaks, in the seal register, when clean 15ms
+4142 (copies 1):  ✓ src/console/Ledger.test.tsx > §2.3 — alarm-red is truth-of-breakage, and here it is true > renders a BREAK as breakage, and REFUSES the sealed mark 5ms
+4143 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > reads a human's act as `act of` and a machine's as `by` 5ms
+4144 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > carries the seal chip with the event id and its sealed time 5ms
+4145 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono 7ms
+4146 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a RATIFIED headline in his words, and drops the machine voice 7ms
+4147 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders HIS SENTENCE where he drew one, and drops the machine voice 6ms
+4148 (copies 1):  ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API’s FLAT refusal without narrowing it 3ms
+4149 (copies 1):  ✓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank 4ms
+4150 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > points at the export route and downloads a file 9ms
+4151 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > WITHHOLDS the link with a reason when nobody is signed in 7ms
+4171 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.6 — only a DRAFT is offered a signature > shows NO signature on a notice already in flight or ended 19ms
+4172 (copies 1):  ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > names the human who will sign, on the button itself 7ms
+4173 (copies 1):  ✓ src/console/CaseRoom.test.tsx > DON'T 11 / §5.9 — asking is free; acting signs your name > offers NO act at all when no one is at the seat 5ms
+4174 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > refuses to arm without a typed reason 9ms
+4176 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent 24ms
+4177 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it 41ms
+4178 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name 10ms
+4179 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight 6ms
+4180 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register 8ms
+4194 (copies 1):  ✓ src/a11y.test.tsx > AC-7's two NAMED failures > moves FOCUS to the status region when the async result lands 64ms
+4195 (copies 1):  ✓ src/a11y.test.tsx > AC-7's two NAMED failures > ANNOUNCES the async result in a live region whose text CHANGES 12ms
+4202 (copies 1):  ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders no ledger on a bare /console 19ms
+4203 (copies 1):  ✓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders it when `?card=` names one 15ms
+4215 (copies 1):  ✓ src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken 119ms
+4216 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > an UNMAPPED headline really renders mono, not merely asks to 6ms
+4217 (copies 1):  ✓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > a MAPPED headline really renders Switzer — the law's other half 13ms
+4219 (copies 1):  ✓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a LIST detail earns the existing fallback 3ms
+4229 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody 13ms
+4230 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state 6ms
+4231 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY 6ms
+4232 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them 9ms
+4233 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock 9ms
+4234 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank 9ms
+4242 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /, and REPORTS what it could not judge 49ms
+4243 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 46ms
+4244 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /emergency-help, and REPORTS what it could not judge 26ms
+4245 (copies 1):  ✓ src/a11y.test.tsx > axe — the necessary layer, never the sufficient one > scans the console DEGRADED state too, which is what it used to scan 24ms
+4249 (copies 1):  ✓ src/a11y.test.tsx > §5.1a leg (ii) — the affirmative emergency control > is a real LINK, reachable by keyboard 8ms
+4250 (copies 1):  ✓ src/a11y.test.tsx > what this harness CANNOT do > proves jsdom cannot measure layout, so REFLOW is owed 1ms
+4252 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge 66ms
+4255 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason 7ms
+4266 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for zero-width space U+200B 27ms
+4269 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for ideographic space U+3000 4ms
+4270 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for two ASCII spaces 4ms
+4271 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > stays disabled for mixed invisibles 4ms
+4274 (copies 1):  ✓ src/console/reason.test.tsx > the button cannot arm on a reason nobody can see > arms for a real reason carrying an invisible 4ms
+4275 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a full hold on the page row POSTS to the page's own path with an EMPTY body naming nobody 920ms
+4276 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "confirm the handoff" POSTS to its own path with the reason and NOBODY'S NAME 914ms
+4277 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > commits NOTHING on an early release 1028ms
+4278 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > commits NOTHING on an early release 1034ms
+4279 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > commits NOTHING on an early release 1029ms
+4280 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a full hold on the assignment row POSTS to the assignment's own path — offered only to the assignee's OWN seat 918ms
+4281 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > a seat that is NOT the assignee gets the ON-BEHALF ceremony, never the plain ack — the lead clause still names whose act an ack is 13ms
+4282 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "discharge the obligation" POSTS to its own path with the reason and NOBODY'S NAME 911ms
+4284 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > a full hold POSTS a reason and NOTHING that names an operator 909ms
+4286 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the on-behalf hold arms only on a visible reason, POSTS it to its own path, and names nobody in the body 923ms
+4287 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "resolve the notice" POSTS to its own path with the reason and NOBODY'S NAME 919ms
+4288 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > never closes on Enter — pointer-hold or Space-hold only 1034ms
+4289 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > keeps its SAFETY DURATION and marks itself for reduced motion 9ms
+4290 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > never commits on Enter — pointer-hold or Space-hold only 1031ms
+4291 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > keeps its SAFETY DURATION and marks itself for reduced motion 7ms
+4292 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > never signs on Enter — pointer-hold or Space-hold only 1030ms
+4293 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > keeps its SAFETY DURATION and marks itself for reduced motion 10ms
+4295 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release 3211ms
+4296 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the REASSIGN act renders on the row, arms on all three facts, and POSTS exactly them to its own path 924ms
+4297 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > a full hold on "answer the clock" POSTS to its own path with the reason and NOBODY'S NAME 917ms
+4298 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > re-READS after a close — the queue is the record's answer 917ms
+4301 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §7.5 — the hold IS the ceremony > shows the server's refusal, quietly, and stays unsigned 917ms
+4306 (copies 1):  ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act panel 107ms
+4307 (copies 1):  ✓ src/console/CaseRoom.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the case-room 22ms
+4309 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers the refusal on a DRAFT — D-081, the state a beat really makes 4ms
+4310 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — the refusal is offered only where the schema accepts it > offers NO refusal on any state the schema refuses — approved and after 15ms
+4314 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the assign form refuses to arm until all three facts are typed, then POSTS exactly them 922ms
+4315 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > the ack clock MOUNTS at the ratified default and RETURNS to it after a successful assign 6ms
+4316 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the reason travels AS TYPED — never a cleaned copy 915ms
+4319 (copies 1):  ✓ src/console/Quarantine.test.tsx > §7.5 — the hold IS the ceremony, on this queue row too > shows the server's refusal quietly and leaves the row STANDING 914ms
+4320 (copies 1):  ✓ src/console/Escalations.test.tsx > §7.5 — the hold IS the ceremony, on the last inch too > shows the server's refusal quietly and leaves the person STANDING 914ms
+4321 (copies 1):  ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a queue row 96ms
+4325 (copies 1):  ✓ src/console/Escalations.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the last-inch surface 19ms
+4329 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > commits NOTHING on an early release 1035ms
+4331 (copies 1):  ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says the report went back into the QUEUE, not onto the desk 912ms
+4332 (copies 1):  ✓ src/console/Escalations.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the close: a LIST detail earns the existing fallback 907ms
+4333 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > a full hold POSTS a reason and NOTHING that names a refuser 917ms
+4335 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower 3021ms
+4338 (copies 1):  ✓ src/console/Escalations.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the close: a STRING detail is still the server's own words 911ms
+4339 (copies 1):  ✓ src/console/Quarantine.test.tsx > OVERFLOWED is not smoothed into success (§5.6a, one law over) > says NOTHING of the kind when the report ADMITTED 914ms
+4340 (copies 1):  ✓ src/console/Quarantine.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the act on a destroyed row 94ms
+4344 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > never commits on Enter — pointer-hold or Space-hold only 1034ms
+4345 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > keeps its SAFETY DURATION and marks itself for reduced motion 5ms
+4349 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > never refuses on Enter — pointer-hold or Space-hold only 1033ms
+4350 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > carries the SAME safety ring and the SAME 900ms clock 7ms
+4351 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > names the human who will refuse, on the button itself 6ms
+4352 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > offers NO refusal at all when no one is at the seat 6ms
+4353 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > CLAIMS NO DELIVERY — the record carries the reason, not the drafter 6ms
+4354 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > re-READS after an act — the lane is the record's answer 938ms
+4355 (copies 1):  ✓ src/console/Quarantine.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the re-admission: a LIST detail earns the existing fallback 908ms
+4357 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > shows the server's refusal, quietly, and the notice stays 914ms
+4358 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > gives the second act its OWN ids — one label, one input 10ms
+4359 (copies 1):  ✓ src/console/CaseRoom.test.tsx > D-078 — refusal is signing's EQUAL (§7.5's ceremony, twice) > finds no axe violation with BOTH exits on the panel 42ms
+4360 (copies 1):  ✓ src/console/CaseRoom.test.tsx > §5.3 — the draft well shows the words, and composes none of them > renders the notice's own body in `.well.draftwell`, in typographic quotes 5ms
+4368 (copies 1):  ✓ src/console/Quarantine.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the re-admission: a STRING detail is still the server's own words 909ms
+4370 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > an EARLY RELEASE commits nothing 1037ms
+4371 (copies 1):  ✓ src/console/Dispatch.test.tsx > §7.5 — the hold IS the ceremony, on every act of this lane > shows the server's refusal quietly and leaves the row STANDING 918ms
+4372 (copies 1):  ✓ src/console/Dispatch.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 124ms
+4375 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > ENTER never commits — only a pointer-hold or a Space-hold does 1936ms
+4376 (copies 1):  ✓ src/console/Holds.test.tsx > §7.5 — the hold IS the ceremony, on all four acts > the ring is EXEMPT from reduced motion — deliberation is not decoration 5ms
+4377 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the signature: a LIST detail earns the existing fallback 914ms
+4379 (copies 1):  ✓ src/console/Holds.test.tsx > §7.3 — a refused act shows the SERVER's sentence and the hold STAYS > renders the refusal whole and leaves the row standing 917ms
+4380 (copies 1):  ✓ src/console/Holds.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the lane with every act armed 120ms
+4382 (copies 1):  ✓ src/console/Holds.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the holds read: a STRING detail is still the server's own words 2ms
+4387 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only 3218ms
+4388 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion 9ms
+4389 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself 6ms
+4391 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the signature: a STRING detail is still the server's own words 918ms
+4392 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the refusal: a LIST detail earns the existing fallback 919ms
+4393 (copies 1):  ✓ src/console/CaseRoom.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the refusal: a STRING detail is still the server's own words 919ms
+4395 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register 3014ms
+4398 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own 3030ms
+4399 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there 15ms
+4401 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer 3020ms
+4405 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS 3022ms
+4406 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face 56ms
+4408 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a LIST detail earns the existing fallback 3020ms
+4412 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a STRING detail is still the server's own words 3019ms
+4413 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 49ms
+4418 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 23ms
+4421 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > quarantine clears resolved facts across loading, out and error; return refreshes 7ms
+4422 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > dispatch clears resolved facts across loading, out and error; return refreshes 11ms
+4424 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears resolved facts across loading, out and error; return refreshes 10ms
+4436 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > escalations clears settled facts before a different identity read resolves 2ms
+4440 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears settled facts before a different identity read resolves 1ms
+4443 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ignores a pending prior read in error, then rereads the same identity 1ms
+4444 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > holds clears the previous card and discards its delayed reply 4ms
+4445 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > ledger clears the previous card and discards its delayed reply 2ms
+4447 (copies 1):  ✓ src/console/ConsoleShell.test.tsx > PR-34 gated read context lifetime > keeps open reads available while the shell seat is unresolved 9ms
+4449 (copies 1):  Test Files  10 passed (10)
+4450 (copies 1):       Tests  313 passed (313)
+4451 (copies 1):    Start at  08:03:07
+4452 (copies 1):    Duration  30.04s (transform 1.46s, setup 0ms, import 4.20s, tests 75.35s, environment 9.21s)
+4457 (copies 1): ### Complete standalone output: Final build
+4459 (copies 1): Preserved raw output from `/private/tmp/console-session-standalone-build-4644.log`.
+4468 (copies 1): transforming...✓ 116 modules transformed.
+4471 (copies 1): dist/index.html                   0.42 kB │ gzip:   0.29 kB
+4473 (copies 1): dist/assets/index-Cv0aJdMy.js   338.33 kB │ gzip: 100.38 kB
+4475 (copies 1): ✓ built in 100ms
+4479 (copies 1): ### Complete standalone output: Final static guards including panel sentences
+4481 (copies 1): Preserved raw output from `/private/tmp/console-session-standalone-static-4644.log`.
+4484 (copies 1): ........................................................
+4486 (copies 1): Ran 56 tests in 0.565s
+4492 (copies 1): ### Complete standalone output: Final map
+4494 (copies 1): Preserved raw output from `/private/tmp/console-session-standalone-map-4644.log`.
+4501 (copies 1): ### Complete standalone output: Final all-five
+4503 (copies 1): Preserved raw output from `/private/tmp/console-session-standalone-allfive-4644.log`.
+4506 (copies 1): check_landing: base ac26388c7d81  head HEAD  2 commit(s)  2 path(s)
+4511 (copies 1): • trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+4512 (copies 1):   · b2abf8b declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+4513 (copies 1):   · d4b43a0 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+4515 (copies 1): • person-data: ✓ clean over 270 added line(s) in 2 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+4522 (copies 1): ### Standalone command disclosure
+4524 (copies 1): The static raw log above does not itself echo its invocation. The exact command was `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_console_lexicon packages.spine.tests.test_console_design packages.spine.tests.test_readability_floor packages.spine.tests.test_console_panel_sentences`, executed with W3 as the tool's working directory. Map was `PYTHONDONTWRITEBYTECODE=1 python3 tools/archmap.py --check`; all-five was `PYTHONDONTWRITEBYTECODE=1 python3 evals/check_landing.py --base ac26388c7d8173a6d0942dbbfb351a58ace913b3 --head HEAD`, both with the same working directory. No shell `cd` was used. Full web/build used absolute `npm --prefix '~/.codex/worktrees/records-part14/Libration AI Platform/web' test` and `run build`. Fresh red added `-- src/console/ConsoleShell.test.tsx -t 'PR-34'` to that test invocation. Their complete redirected output files are embedded above.

@@ -1,0 +1,788 @@
+[
+  {
+    "path": "packages/spine/tests/test_access_matrix.py",
+    "before": "a6205f6b429b74b45af7cae2a47843cc538b3129",
+    "after": "a6205f6b429b74b45af7cae2a47843cc538b3129",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_adapter_sources.py",
+    "before": "74c6fe23608f2bb731da4ed95460aac305f62ec2",
+    "after": "74c6fe23608f2bb731da4ed95460aac305f62ec2",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_api.py",
+    "before": "a86752daf321b6d0d6576d383715cc13e02fe48b",
+    "after": "a86752daf321b6d0d6576d383715cc13e02fe48b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_appeal_permanence.py",
+    "before": "3387953565136413ff3ef30dada099b96d347383",
+    "after": "3387953565136413ff3ef30dada099b96d347383",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_archmap.py",
+    "before": "feadc8585a134f6093303a83012b270b6b8c914a",
+    "after": "feadc8585a134f6093303a83012b270b6b8c914a",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_assignment.py",
+    "before": "400b029ea78d8de291d53d8bac095912c1fc3c64",
+    "after": "400b029ea78d8de291d53d8bac095912c1fc3c64",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_assignment_words.py",
+    "before": "a705d599872820674c7377cade5ef30207ccb381",
+    "after": "a705d599872820674c7377cade5ef30207ccb381",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_campus_window.py",
+    "before": "a7777ba501819693145459d41391912308576a28",
+    "after": "a7777ba501819693145459d41391912308576a28",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_capability_ledger.py",
+    "before": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+    "after": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_cascade.py",
+    "before": "3b355055275cb459cfeec513b197663520106e7e",
+    "after": "3b355055275cb459cfeec513b197663520106e7e",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_cascade_cancel.py",
+    "before": "81e4c5423840d22b52dded9f1db3e2fe85bd58f0",
+    "after": "81e4c5423840d22b52dded9f1db3e2fe85bd58f0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_cascade_wire.py",
+    "before": "eea6f1e81d66df563364df07d267f55d97abd1e0",
+    "after": "eea6f1e81d66df563364df07d267f55d97abd1e0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_channel_suppressions.py",
+    "before": "e2e7fa282771fbed5014981815ffc66f10206ba7",
+    "after": "e2e7fa282771fbed5014981815ffc66f10206ba7",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_check_landing.py",
+    "before": "0b935d59dafef0269ffc033e1beb660798fe222f",
+    "after": "0b935d59dafef0269ffc033e1beb660798fe222f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_check_record.py",
+    "before": "cf8dffa34777a5de277afa7ef6d988c807317e65",
+    "after": "cf8dffa34777a5de277afa7ef6d988c807317e65",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_client.py",
+    "before": "9f4bb4becce5bd8b26590f241fa68c3f57e92880",
+    "after": "9f4bb4becce5bd8b26590f241fa68c3f57e92880",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_confession.py",
+    "before": "6a117db92d7a2441d213f4fe288173de549e8cd6",
+    "after": "6a117db92d7a2441d213f4fe288173de549e8cd6",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_consent_carveout.py",
+    "before": "14a587da020f06729209ab94a1f7769558ff70a1",
+    "after": "14a587da020f06729209ab94a1f7769558ff70a1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console.py",
+    "before": "1099b289b404fd3ee9847980b0a7cbf102405685",
+    "after": "1099b289b404fd3ee9847980b0a7cbf102405685",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_approve.py",
+    "before": "a2cc553f080ccbd5d7f6dd01bfb6e34c149a875a",
+    "after": "a2cc553f080ccbd5d7f6dd01bfb6e34c149a875a",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_design.py",
+    "before": "11496a4e8dd30e998cfe62810db0c5bd06bac405",
+    "after": "11496a4e8dd30e998cfe62810db0c5bd06bac405",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_dispatch.py",
+    "before": "d07ff7925665d9c4c2d95258cfbd3efae26d16f6",
+    "after": "d07ff7925665d9c4c2d95258cfbd3efae26d16f6",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_escalations.py",
+    "before": "a2d7870e32bd96b1d1afd2f85c36220f89c7cf1e",
+    "after": "a2d7870e32bd96b1d1afd2f85c36220f89c7cf1e",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_freeze.py",
+    "before": "2d516e6aa92a3aa3a31803fd3e26a1713c4a1cc5",
+    "after": "2d516e6aa92a3aa3a31803fd3e26a1713c4a1cc5",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_holds.py",
+    "before": "29da51b83f00453f0d3a00720d7ee5372de9361f",
+    "after": "29da51b83f00453f0d3a00720d7ee5372de9361f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_instruction.py",
+    "before": "516646896d14580ca3f39b903a8f37ed2e3d2680",
+    "after": "516646896d14580ca3f39b903a8f37ed2e3d2680",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_ledger.py",
+    "before": "21d476e36e33222fe448425736c5ae85dd787672",
+    "after": "21d476e36e33222fe448425736c5ae85dd787672",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_lexicon.py",
+    "before": "5ce6fd6b4a8a235e5b7128376599af5c7fcf7d0e",
+    "after": "5ce6fd6b4a8a235e5b7128376599af5c7fcf7d0e",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_notices.py",
+    "before": "fadece9952f8eb67e6f89d01a274e3a0700ee03b",
+    "after": "fadece9952f8eb67e6f89d01a274e3a0700ee03b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_panel_sentences.py",
+    "before": "39d85fa802c9469836d0bba3bdcf2241cea7dfe0",
+    "after": "39d85fa802c9469836d0bba3bdcf2241cea7dfe0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_posture.py",
+    "before": "2ff27d21604d46b33272dfc25d720726fd7a2438",
+    "after": "2ff27d21604d46b33272dfc25d720726fd7a2438",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_quarantine.py",
+    "before": "8840e692609ea4a7a07f1335c964a7bb9ce4e3b7",
+    "after": "8840e692609ea4a7a07f1335c964a7bb9ce4e3b7",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_reject.py",
+    "before": "0b1edd568d655cb86315c279a96dc12118735cdf",
+    "after": "0b1edd568d655cb86315c279a96dc12118735cdf",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_route_guard.py",
+    "before": "d1d747f0b004efcca1f78a8766b2d4803830caa4",
+    "after": "d1d747f0b004efcca1f78a8766b2d4803830caa4",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_console_text_boundary.py",
+    "before": "312bca959660097a4df13655a7840d994d93d586",
+    "after": "312bca959660097a4df13655a7840d994d93d586",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_corpus.py",
+    "before": "76115a1c0b0f29dbb285857574c3319c7f474d8e",
+    "after": "76115a1c0b0f29dbb285857574c3319c7f474d8e",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_correction.py",
+    "before": "b6fbaebf9712d172ffc1c400ef5b3ced3728697b",
+    "after": "b6fbaebf9712d172ffc1c400ef5b3ced3728697b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_criteria_declared.py",
+    "before": "d3889bd2a5eea351b579ccbcc53fbe0637960c47",
+    "after": "d3889bd2a5eea351b579ccbcc53fbe0637960c47",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_criteria_dedupe.py",
+    "before": "575e614e94b992839e5f8d611405e8dd3b28bd87",
+    "after": "575e614e94b992839e5f8d611405e8dd3b28bd87",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_criteria_expand.py",
+    "before": "e0395e549d83eed2cf35c944a6381a4c5c2ccfa2",
+    "after": "e0395e549d83eed2cf35c944a6381a4c5c2ccfa2",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_criteria_people.py",
+    "before": "d931f6d2a9351cd152a85e90a66d1e444a4a8fd8",
+    "after": "d931f6d2a9351cd152a85e90a66d1e444a4a8fd8",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_criteria_seal.py",
+    "before": "4128e0e199f693806a670f5966d5bb219fb55826",
+    "after": "4128e0e199f693806a670f5966d5bb219fb55826",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_crucible_boot.py",
+    "before": "8712c50753f4c87e61786e60279a7ab7c2398c70",
+    "after": "8712c50753f4c87e61786e60279a7ab7c2398c70",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_damper.py",
+    "before": "88175cce411fbdb74695b9b1780e2786d231d7b6",
+    "after": "88175cce411fbdb74695b9b1780e2786d231d7b6",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_door_files.py",
+    "before": "816071aea91baa310b4b5980d9758872192dc105",
+    "after": "816071aea91baa310b4b5980d9758872192dc105",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_door_verdict.py",
+    "before": "23d9aa49f40c5d7e815588eef30758bebbf9d423",
+    "after": "23d9aa49f40c5d7e815588eef30758bebbf9d423",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_drain_worker.py",
+    "before": "cdfd9dfdade1cb688e40811bb4f5bce6a05eecc1",
+    "after": "cdfd9dfdade1cb688e40811bb4f5bce6a05eecc1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_epoch_hold.py",
+    "before": "21234496ab272dcbd54811e66817a6b3426f2e69",
+    "after": "21234496ab272dcbd54811e66817a6b3426f2e69",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_fictional_register.py",
+    "before": "5c0660a53528b83afec245c6ad3b964d6108dcb4",
+    "after": "5c0660a53528b83afec245c6ad3b964d6108dcb4",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_freeze.py",
+    "before": "c24b768c6f191c29c6911d296346ac21ba676ef5",
+    "after": "c24b768c6f191c29c6911d296346ac21ba676ef5",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_full_loop_rehearsal.py",
+    "before": "67377ac3319ad068811c3713dbcb12964cdf55d1",
+    "after": "67377ac3319ad068811c3713dbcb12964cdf55d1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_gate_shards.py",
+    "before": "5480e57d79047f8c1d230a8dbaad4bf1ffbad9b1",
+    "after": "5480e57d79047f8c1d230a8dbaad4bf1ffbad9b1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_graph_release.py",
+    "before": "65d22baf79722d0f942bcadbff4c9c31ba4a0129",
+    "after": "65d22baf79722d0f942bcadbff4c9c31ba4a0129",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_health_seam.py",
+    "before": "36aa63f95bf2f1adfea9c3328a988de249eef544",
+    "after": "36aa63f95bf2f1adfea9c3328a988de249eef544",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_human_act_actor.py",
+    "before": "64173c788c958773e34bdc600f3fdffbb433c695",
+    "after": "64173c788c958773e34bdc600f3fdffbb433c695",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_intake.py",
+    "before": "7d7074984101216ec4f19af6a739d5b6935b6ca1",
+    "after": "7d7074984101216ec4f19af6a739d5b6935b6ca1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_intake_interstitial.py",
+    "before": "de023b94394cdc90e7721ca1104b2fb7e4dc4b26",
+    "after": "de023b94394cdc90e7721ca1104b2fb7e4dc4b26",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_1_member_reports.py",
+    "before": "7e1071f65318f3072f128605385155a325e502e2",
+    "after": "7e1071f65318f3072f128605385155a325e502e2",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "before": "7322d1b23873a469fd7ce6800b2e05aa29dd1d84",
+    "after": "7322d1b23873a469fd7ce6800b2e05aa29dd1d84",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "before": "ffcd4fe0cb456132c5bd05cc8a67f89d07b979f3",
+    "after": "ffcd4fe0cb456132c5bd05cc8a67f89d07b979f3",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "before": "02b2c2c375abcef0a66a12819ebd56f9ec1c82a4",
+    "after": "02b2c2c375abcef0a66a12819ebd56f9ec1c82a4",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "before": "a72521d04aa69295104ca60d5394f3d88456fc0d",
+    "after": "a72521d04aa69295104ca60d5394f3d88456fc0d",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_landing_control.py",
+    "before": "d8c1aac2ea46c2c7be0b6fe06036d74b4cf8dc9f",
+    "after": "d8c1aac2ea46c2c7be0b6fe06036d74b4cf8dc9f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_lifecycle.py",
+    "before": "63e734240c943aa9da532179fd6c11111386ccbc",
+    "after": "63e734240c943aa9da532179fd6c11111386ccbc",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_living_loop.py",
+    "before": "c21bbd0e26c66203fcfd3c6fc50dd8c70df03b89",
+    "after": "c21bbd0e26c66203fcfd3c6fc50dd8c70df03b89",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_member_surface_floor.py",
+    "before": "3ac52d9abf2af008949fc02aa866228740d9b0a2",
+    "after": "3ac52d9abf2af008949fc02aa866228740d9b0a2",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_memberships.py",
+    "before": "87f3923d3cc41658f3d3990bb0a516d26b49a44c",
+    "after": "87f3923d3cc41658f3d3990bb0a516d26b49a44c",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_migration_release.py",
+    "before": "7b8520433dc85952d2cf34d3190304c331c04f69",
+    "after": "7b8520433dc85952d2cf34d3190304c331c04f69",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_migrations.py",
+    "before": "dfff3664c9fba0663017625ef9e640f7a8f74585",
+    "after": "dfff3664c9fba0663017625ef9e640f7a8f74585",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_model_routing.py",
+    "before": "d1d51ba5d6ffbb5d5567edd374d813ae44f50b5b",
+    "after": "d1d51ba5d6ffbb5d5567edd374d813ae44f50b5b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_notice_page.py",
+    "before": "a1ab93d4930a628b6aa6ef1f67f51ca381c97c69",
+    "after": "a1ab93d4930a628b6aa6ef1f67f51ca381c97c69",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_notice_templates.py",
+    "before": "abb5cf20ad31e081c35d5ea44349b566d55f0eff",
+    "after": "abb5cf20ad31e081c35d5ea44349b566d55f0eff",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_notify_compose.py",
+    "before": "6509222e2ca696415dcf5f88b0bbe911fd5ada1b",
+    "after": "6509222e2ca696415dcf5f88b0bbe911fd5ada1b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_notify_dispatch.py",
+    "before": "1671bb7d079eabfe68d22e24598fe42f673d4a98",
+    "after": "1671bb7d079eabfe68d22e24598fe42f673d4a98",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_notify_token.py",
+    "before": "a8ea183e7a0c466ccfe4490525377f4a1bd2a537",
+    "after": "a8ea183e7a0c466ccfe4490525377f4a1bd2a537",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_oidc_expiry.py",
+    "before": "a26d9c0633addeae83170d6b374ab59dab357f9c",
+    "after": "a26d9c0633addeae83170d6b374ab59dab357f9c",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_openai_adapter.py",
+    "before": "56804ac67d8ab579c5c7734dc42d5daf3b36d1f3",
+    "after": "56804ac67d8ab579c5c7734dc42d5daf3b36d1f3",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_overlay_release.py",
+    "before": "fafa341a065781f7c31d237133eb6474d624cd8c",
+    "after": "fafa341a065781f7c31d237133eb6474d624cd8c",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_paging.py",
+    "before": "a8b3a6cb5b00617e0228e88f7ff54217981e24f7",
+    "after": "a8b3a6cb5b00617e0228e88f7ff54217981e24f7",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_pii.py",
+    "before": "ff6dc6b368bff158c8bc79585043da27cc9f6e1d",
+    "after": "ff6dc6b368bff158c8bc79585043da27cc9f6e1d",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_pipeline.py",
+    "before": "cc1bdd67fa4d3ea8b229468b79950e3ed72b086f",
+    "after": "cc1bdd67fa4d3ea8b229468b79950e3ed72b086f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_policy_floors.py",
+    "before": "d489b46172ec47666f9dea52edda0df3be202e0f",
+    "after": "d489b46172ec47666f9dea52edda0df3be202e0f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_prompts.py",
+    "before": "23bda6f2f4e01e6b15a92c7f51c0a729c8744de7",
+    "after": "23bda6f2f4e01e6b15a92c7f51c0a729c8744de7",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_proof_chain.py",
+    "before": "a8c8541ad1ec402bb2904b9c143dbb42ca56dbc0",
+    "after": "a8c8541ad1ec402bb2904b9c143dbb42ca56dbc0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_proof_export.py",
+    "before": "c8fb78e0c1a11ecc5db6342883c11e9ea67c2e94",
+    "after": "c8fb78e0c1a11ecc5db6342883c11e9ea67c2e94",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_proof_merkle.py",
+    "before": "3b2f8a848e55888c40f9513872efa947301c984b",
+    "after": "3b2f8a848e55888c40f9513872efa947301c984b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_proof_verify.py",
+    "before": "590a7e21acdbb433272bf7a3463dd85760f58240",
+    "after": "590a7e21acdbb433272bf7a3463dd85760f58240",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_provider.py",
+    "before": "a6027560b635d076f509f2a41e38dff807e94736",
+    "after": "a6027560b635d076f509f2a41e38dff807e94736",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_provider_health.py",
+    "before": "5e5fb5e10b5b1bb3724aa1962e6be742a5dd44a3",
+    "after": "5e5fb5e10b5b1bb3724aa1962e6be742a5dd44a3",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_q34_q35.py",
+    "before": "c9c6d2ad5ee72fe3205943d7d054e2ce6dba08cb",
+    "after": "c9c6d2ad5ee72fe3205943d7d054e2ce6dba08cb",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_readability_floor.py",
+    "before": "d7b67f5ad8128a48ac4aa5a8618ba4359bf33d43",
+    "after": "d7b67f5ad8128a48ac4aa5a8618ba4359bf33d43",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_reason_visible.py",
+    "before": "e6789fbad39f63fd2196d35d567ac224adb760a7",
+    "after": "e6789fbad39f63fd2196d35d567ac224adb760a7",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_reassess.py",
+    "before": "24ca10b8017c6b5494b7b40c403d6f3419c7ee3f",
+    "after": "24ca10b8017c6b5494b7b40c403d6f3419c7ee3f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_replay.py",
+    "before": "62c11b71e3bfb4a4144ea48ab1f0d4970a3a766f",
+    "after": "62c11b71e3bfb4a4144ea48ab1f0d4970a3a766f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_restore_reach.py",
+    "before": "c549c9fb9f85de4f61a321901bbfceb5e69cf258",
+    "after": "c549c9fb9f85de4f61a321901bbfceb5e69cf258",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_revoked_during_hold.py",
+    "before": "a0094e0cf530abe41fbf8600cc1b780393caa568",
+    "after": "a0094e0cf530abe41fbf8600cc1b780393caa568",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_rls_probe.py",
+    "before": "c16264196afea57e651768a126cf005fa85d177f",
+    "after": "c16264196afea57e651768a126cf005fa85d177f",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_route.py",
+    "before": "d1ee0e1cf3eb74b79e314d541f2769b036342a5b",
+    "after": "d1ee0e1cf3eb74b79e314d541f2769b036342a5b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_route_properties.py",
+    "before": "1db292142ad4b8e5fd7f9974e76b794562f2f0b1",
+    "after": "1db292142ad4b8e5fd7f9974e76b794562f2f0b1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_runs_domain_separation.py",
+    "before": "97b24707628ff11fca910b51a6ca3e890d5fd212",
+    "after": "97b24707628ff11fca910b51a6ca3e890d5fd212",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_schema_immutability.py",
+    "before": "67f315b8b394bed1f1ff612f76c8cc03b411eebc",
+    "after": "67f315b8b394bed1f1ff612f76c8cc03b411eebc",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_section22_seal.py",
+    "before": "388223e1f13676825d4bb2783e955a9d3a10f2a0",
+    "after": "388223e1f13676825d4bb2783e955a9d3a10f2a0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_send_classes.py",
+    "before": "4e2fd163ee244f814cd3bf6eeca2f54aaf9884f1",
+    "after": "4e2fd163ee244f814cd3bf6eeca2f54aaf9884f1",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_send_deferral.py",
+    "before": "d7ecdc40daf4070dc1f3d16c76f1533787c7d6a0",
+    "after": "d7ecdc40daf4070dc1f3d16c76f1533787c7d6a0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_send_policy.py",
+    "before": "1d3f3e98fc48be3fd3262e26035dfb1c909038e3",
+    "after": "1d3f3e98fc48be3fd3262e26035dfb1c909038e3",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_send_worker.py",
+    "before": "770bde4f639422a084cbd2f4f386f6cb83f76f76",
+    "after": "770bde4f639422a084cbd2f4f386f6cb83f76f76",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_session.py",
+    "before": "7e526777cae43430fb1f781116f57f4de029f129",
+    "after": "7e526777cae43430fb1f781116f57f4de029f129",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_session_oidc.py",
+    "before": "fa783103401a830571da88757878cf8c5035f2dd",
+    "after": "fa783103401a830571da88757878cf8c5035f2dd",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_session_tool.py",
+    "before": "c2069447a1f6d25d3490c1540d0fdacb0d1cdcaf",
+    "after": "c2069447a1f6d25d3490c1540d0fdacb0d1cdcaf",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_sms_inbound.py",
+    "before": "3585c3321f2ab1ea41bc2c1d784ac50be33ad579",
+    "after": "3585c3321f2ab1ea41bc2c1d784ac50be33ad579",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_spend.py",
+    "before": "0083aa1dd7434509ea6c9da69aa01b7b50fdf625",
+    "after": "0083aa1dd7434509ea6c9da69aa01b7b50fdf625",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_stale_clock.py",
+    "before": "ab4da42ff0c34819d8abf33b29ced89e3e7a4989",
+    "after": "ab4da42ff0c34819d8abf33b29ced89e3e7a4989",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_statespec.py",
+    "before": "c64d44c931927f604fd2555bbb2924c13c903816",
+    "after": "c64d44c931927f604fd2555bbb2924c13c903816",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_stop_during_hold.py",
+    "before": "10608c2b1e65cd6a6220e16cb46d9b8eafcdf586",
+    "after": "10608c2b1e65cd6a6220e16cb46d9b8eafcdf586",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_suite_integrity.py",
+    "before": "43dc5e83fc83b4756b791d2f17e8e008557c3aab",
+    "after": "43dc5e83fc83b4756b791d2f17e8e008557c3aab",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_taxonomy.py",
+    "before": "4f23a0562064df1982a0823836e15ca66a5320f8",
+    "after": "4f23a0562064df1982a0823836e15ca66a5320f8",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_tenancy_guard.py",
+    "before": "5b264a098aafc40ded4438bfff8c1454787c427c",
+    "after": "5b264a098aafc40ded4438bfff8c1454787c427c",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_tenant_coherence.py",
+    "before": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+    "after": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_terminal_organ.py",
+    "before": "a9ebddd31baa1af389a1ff43910d25b8d2a91fdb",
+    "after": "a9ebddd31baa1af389a1ff43910d25b8d2a91fdb",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_third_party_verifier.py",
+    "before": "70e4bd5b470d762fc28e6dfdeb22f35c376587f0",
+    "after": "70e4bd5b470d762fc28e6dfdeb22f35c376587f0",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_tranche_stop_law.py",
+    "before": "be21948719bce2c9eede2b6b4c5acb829d47ba77",
+    "after": "be21948719bce2c9eede2b6b4c5acb829d47ba77",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_triage.py",
+    "before": "78397562c0993a621f4b78c7f339c5810e26b591",
+    "after": "78397562c0993a621f4b78c7f339c5810e26b591",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_triage_exits.py",
+    "before": "238b174f9e78371930cb27bc3ba6d2aa5b28943e",
+    "after": "238b174f9e78371930cb27bc3ba6d2aa5b28943e",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_tsa_charter.py",
+    "before": "cd245e38757a0df05b7120df1fe68301c84dc984",
+    "after": "cd245e38757a0df05b7120df1fe68301c84dc984",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_understand.py",
+    "before": "d365050cd275c7e072e5113578790cda209fcd02",
+    "after": "d365050cd275c7e072e5113578790cda209fcd02",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_verification.py",
+    "before": "b098f4fa704faa2dd93273c55d69b9fca5a6c46b",
+    "after": "b098f4fa704faa2dd93273c55d69b9fca5a6c46b",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_walk_front.py",
+    "before": "7b960973049b6b7c1b8e0094bf6dc1239c2deb10",
+    "after": "7b960973049b6b7c1b8e0094bf6dc1239c2deb10",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_walk_join.py",
+    "before": "d78de4a58f4607f5b13ffa1984ee77abfb41dd3d",
+    "after": "d78de4a58f4607f5b13ffa1984ee77abfb41dd3d",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_walking_skeleton.py",
+    "before": "349c70f5dcb656aa021949e47f319f8bd48ed45c",
+    "after": "349c70f5dcb656aa021949e47f319f8bd48ed45c",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_worker_seams.py",
+    "before": "679cefc02f975dd8efaef5a2e7dacc7d0f505aa6",
+    "after": "679cefc02f975dd8efaef5a2e7dacc7d0f505aa6",
+    "disposition": "byte_identical_no_assertion_change"
+  },
+  {
+    "path": "packages/spine/tests/test_workorder.py",
+    "before": "f99ef0105047fbc3dbc1049038318d9394f01f50",
+    "after": "f99ef0105047fbc3dbc1049038318d9394f01f50",
+    "disposition": "byte_identical_no_assertion_change"
+  }
+]

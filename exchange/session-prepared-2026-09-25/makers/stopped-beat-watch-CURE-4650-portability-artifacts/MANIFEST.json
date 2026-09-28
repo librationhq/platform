@@ -1,0 +1,42 @@
+{
+  "all-five.json": {
+    "bytes": 1792,
+    "sha256": "bd6db8e307b1e2fb5539f6cbe68ffc9c93f2a0c50b361bbe74a32f6677bbd69b"
+  },
+  "checks.json": {
+    "bytes": 9095,
+    "sha256": "9f90ce7d8f1d536cdb5042f1f44457321b353d4940fca1c6491fca42ececedb2"
+  },
+  "continued.json": {
+    "bytes": 202957,
+    "sha256": "34142c1a10f4f166503f4ccd7409d3679bdcfba268ca08c1a00cde5920481ece"
+  },
+  "final-source.json": {
+    "bytes": 1171,
+    "sha256": "fa2c612ecada589bde4c47a4af38e98f9db1389dca380407e356329953c29453"
+  },
+  "portability.diff": {
+    "bytes": 1476,
+    "sha256": "d9db33df26d5cbe9555063e3557f2f7ae3a6da7e2b24c336fff028ee83ea5d14"
+  },
+  "primary.json": {
+    "bytes": 1332828,
+    "sha256": "53e2e2738ebbd6668313ba14b5a69806a39ce4a3aa0bc3c8de84788a822b5da7"
+  },
+  "runtime-summary.json": {
+    "bytes": 2849,
+    "sha256": "732243c86ded62a9c45c96299eded4dee0eadedf8ff12348ac97c89ebe65530a"
+  },
+  "unknown-order-exhaustion.json": {
+    "bytes": 91303,
+    "sha256": "7b926d933be2ab393779b79323dc27a95d44e632d8ee124a362b013b1008ac70"
+  },
+  "unreadable-singleton.json": {
+    "bytes": 95664,
+    "sha256": "9681a91a1903e216f662353228b9e4a4c73b8b1f8e04bac64a59e57510c6e805"
+  },
+  "verify-runner.py": {
+    "bytes": 1655,
+    "sha256": "aca131fd5a1f0d9e79a87faf6397ee2f352cbbc1dd83eb29d3b009207c880236"
+  }
+}

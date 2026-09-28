@@ -1,0 +1,9 @@
+split artifact equal primary-child-command-exits.json
+split artifact equal primary-fixture-policy.json
+split artifact equal primary-observer-export.json
+split artifact equal primary-receiver-readback.json
+primary {"first_mark": "2026-09-28T01:42:41.011396+00:00", "fresh_mark": "2026-09-28T01:42:45.266963+00:00", "children": 26, "all_child_exits": 0, "runs": 2, "episodes": 2, "observations": 57, "accepted_exact_payload_receipts": 3}
+continued {"advancing_marks": 8, "observations": 30, "episodes": 0, "children": 11}
+unreadable/singleton accepted unavailable opening; one exit4, remaining child exits0
+unknown/order fixture statuses ['accepted', 'accepted', 'exhausted', 'blocked_on_unaccepted_opening']
+Historical original source evidence only; no Linux, external acceptance or final cure run inferred.

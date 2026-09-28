@@ -1,0 +1,23 @@
+diff --git a/packages/spine/tests/test_beat_watch.py b/packages/spine/tests/test_beat_watch.py
+index 0db18392..f81c6854 100644
+--- a/packages/spine/tests/test_beat_watch.py
++++ b/packages/spine/tests/test_beat_watch.py
+@@ -44,7 +44,8 @@ class ProcessFixture:
+         self.temp = None
+         self.addCleanup(lambda: self.temp.cleanup() if self.temp else None)
+         self.addCleanup(self.close_children)
+-        self.temp = tempfile.TemporaryDirectory(prefix='bw4650-', dir='/private/tmp')
++        # A short POSIX root fits AF_UNIX paths on Darwin and Linux.
++        self.temp = tempfile.TemporaryDirectory(prefix='bw4650-', dir='/tmp')
+         self.directory = Path(self.temp.name)
+         self.config = fixture_config(self.directory, self.directory / 'r.sock')
+         self.config_path = self.directory / 'config.json'
+@@ -290,7 +291,7 @@ class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
+ class BeatWatchDecisions(unittest.TestCase):
+     def setUp(self):
+         from packages.spine.operations.beat_watch import Config, Policy
+-        raw = fixture_config(Path('/private/tmp/fake4650'), Path('/private/tmp/fake4650/r.sock'))
++        raw = fixture_config(Path('/tmp/fake4650'), Path('/tmp/fake4650/r.sock'))
+         raw['policy'].update(stale_seconds=10, corroboration_seconds=2, startup_grace_seconds=10)
+         raw['expected_since'] = '2026-01-01T00:00:00+00:00'
+         self.config = Config(**{**raw, 'policy': Policy(**raw['policy'])})

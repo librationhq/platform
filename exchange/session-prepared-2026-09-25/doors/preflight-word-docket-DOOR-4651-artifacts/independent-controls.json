@@ -1,0 +1,65 @@
+{
+  "head": "4345687966cc149979484ee284f62b080d3c0cf8",
+  "branch": "codex/preflight-word-docket-door-4651",
+  "status": "",
+  "source_equal_original_tree": "80d3f7133db369d0b2e136707f737e401ec3e9cf",
+  "original_author_correction_ref": "e9f0c061452e8f1518cb71adc3a9173848b4a3d6",
+  "entire_old_AST_preserved_after_removing_three_additions": true,
+  "old_function_definitions": 31,
+  "old_test_methods": 15,
+  "new_test_methods": 16,
+  "scan_units": 93,
+  "unique_scan_units": 37,
+  "full_product_source_lines": 120,
+  "full_product_source_bytes": 9775,
+  "packet_lines": 122,
+  "packet_bytes": 10029,
+  "packet_matches_source_after_header": true,
+  "numstat": "115\t0\tpackages/spine/tests/test_console_panel_sentences.py",
+  "ruled_surfaces": [
+    "CaseRoom.tsx",
+    "ConsoleShell.tsx",
+    "Escalations.tsx",
+    "Quarantine.tsx"
+  ],
+  "ruled_scan_count": 110,
+  "controls": [
+    {
+      "control": "added",
+      "result": "refused",
+      "scan_units": 94
+    },
+    {
+      "control": "removed",
+      "result": "refused",
+      "scan_units": 91
+    },
+    {
+      "control": "reworded",
+      "result": "refused",
+      "scan_units": 93
+    },
+    {
+      "control": "duplicated",
+      "result": "refused",
+      "scan_units": 95
+    },
+    {
+      "control": "reordered",
+      "result": "refused",
+      "scan_units": 93
+    },
+    {
+      "control": "stale_word_docket",
+      "result": "refused"
+    },
+    {
+      "control": "stale_surface_docket",
+      "result": "refused"
+    },
+    {
+      "control": "undocketed_surface_census",
+      "result": "refused"
+    }
+  ]
+}

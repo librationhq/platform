@@ -1,0 +1,42 @@
+{
+  "map.txt": {
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  "audit.json": {
+    "bytes": 9871,
+    "sha256": "a9d8d1191bf2c07d187707e066a1fe56c22fd24d1aefbb9e761d1c984c6f641c"
+  },
+  "check.py": {
+    "bytes": 8100,
+    "sha256": "bafa2abe9358b7fd7593e95de76c8d14d83b1310ac6fe3a2a392363cd54fcd0d"
+  },
+  "final.txt": {
+    "bytes": 4159,
+    "sha256": "bc54956db673511d6cc70eb241fc8662ca8721a9fe77f1f4c258b7a45b898bc6"
+  },
+  "all-five.txt": {
+    "bytes": 772,
+    "sha256": "be7055b3ad6d605ee5c9af25f3b7127febb66943f725bd309ef53274af87ced1"
+  },
+  "commands.json": {
+    "bytes": 746,
+    "sha256": "562186207091c208a33845a0402a457ce79c9472198d7a5478d20318124e0f51"
+  },
+  "red_process.py": {
+    "bytes": 559,
+    "sha256": "ccf2bda6b2fdd390c05af98e090db5d7d6d96a00993fd3fc855f389925a927ed"
+  },
+  "red-process.txt": {
+    "bytes": 5431,
+    "sha256": "0cd7755a16da73814a4abdc9d4be17e87d2c1c0cff5bb30b0320d90530360adb"
+  },
+  "red.txt": {
+    "bytes": 5512,
+    "sha256": "84eb418f6342983f2b3482dbd49d2cccd14f4dff3c218f65637d4686e149251d"
+  },
+  "closure.json": {
+    "bytes": 1871,
+    "sha256": "ea6a0c504a92c6d1e424f80b70b2fc0928bcd64c4bc120d2743ea6cc293a6f99"
+  }
+}

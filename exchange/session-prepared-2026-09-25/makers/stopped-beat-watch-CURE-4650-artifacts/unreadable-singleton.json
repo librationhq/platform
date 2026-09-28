@@ -1,0 +1,1339 @@
+{
+  "policy": {
+    "observer_id": "fictional-worker4650-watch",
+    "tenant_id": "00000000-0000-4000-8000-000000000001",
+    "configured_generation": "fictional-generation-1",
+    "enabled": true,
+    "expected_since": "2026-01-01T00:00:00+00:00",
+    "mode": "fictional_local",
+    "state_dir": "/private/tmp/bw4650-a00y0rwf",
+    "receiver_id": "fictional-receiver4650",
+    "socket_path": "/private/tmp/bw4650-a00y0rwf/r.sock",
+    "policy": {
+      "policy_id": "fictional-4650-v1",
+      "poll_seconds": 0.15,
+      "stale_seconds": 2.5,
+      "corroboration_seconds": 0.4,
+      "startup_grace_seconds": 3.0,
+      "clock_tolerance_seconds": 0.3,
+      "connect_timeout_seconds": 1,
+      "statement_timeout_seconds": 1,
+      "io_timeout_seconds": 0.4,
+      "retry_seconds": 0.2,
+      "max_attempts": 4,
+      "alert_unavailable": true
+    }
+  },
+  "children": [
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "init",
+        "--config",
+        "/private/tmp/bw4650-a00y0rwf/config.json"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "export",
+        "--config",
+        "/private/tmp/bw4650-a00y0rwf/config.json"
+      ],
+      "exit": 0,
+      "stdout": "{\"alerting_state\":\"unconfigured\",\"artifact_kind\":\"operational_observer_history\",\"attempts\":[],\"episodes\":[],\"events\":[],\"identity\":{\"initialized_at\":\"2026-09-28T02:09:36.195828+00:00\",\"journal_id\":\"8eb8a787-90f0-4715-bb83-23bef3536961\",\"observer_id\":\"fictional-worker4650-watch\",\"schema_version\":1,\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"last_good_sample\":null,\"last_recorded_sample\":null,\"limits\":[\"historical_records_do_not_prove_observer_present\",\"configured_generation_not_measured_worker_identity\",\"no_real_adapter_or_human_reach\",\"no_health_verdict_or_spine_proof\",\"host_storage_and_supervision_unverified\",\"no_exactly_once_external_claim\"],\"messages\":[],\"observations\":[],\"runs\":[],\"schema_version\":1,\"source_condition\":\"not_observed\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "export",
+        "--config",
+        "/private/tmp/bw4650-a00y0rwf/config.json"
+      ],
+      "exit": 0,
+      "stdout": "{\"alerting_state\":\"fictional_boundary_only\",\"artifact_kind\":\"operational_observer_history\",\"attempts\":[{\"attempt_id\":\"28c906a0-bcc2-4f5e-a07f-72d8f6f4b238\",\"finished_at\":\"2026-09-28T02:09:36.364462+00:00\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"outcome\":\"accepted\",\"reason\":\"accepted_at_fictional_boundary\",\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"started_at\":\"2026-09-28T02:09:36.363235+00:00\"}],\"episodes\":[{\"configured_generation\":\"fictional-generation-1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"opened_at\":\"2026-09-28T02:09:36.362619+00:00\",\"opening_mark\":null,\"opening_message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"reason\":\"source_observation_unavailable\",\"reason_history\":[\"source_observation_unavailable\",\"source_unreadable\"],\"recovery_status\":\"awaiting_credible_fresh_progress\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"state\":\"open\"}],\"events\":[{\"data\":{\"config\":{\"configured_generation\":\"fictional-generation-1\",\"enabled\":true,\"expected_since\":\"2026-01-01T00:00:00+00:00\",\"mode\":\"fictional_local\",\"observer_id\":\"fictional-worker4650-watch\",\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"receiver_id\":\"fictional-receiver4650\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"coverage\":\"first_run\",\"previous_run_id\":null,\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"started_at\":\"2026-09-28T02:09:36.357823+00:00\"},\"kind\":\"run_start\",\"sequence\":1},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.395388916,\"mono_start\":172133.392052125,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.359056+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":2},{\"data\":{\"configured_generation\":\"fictional-generation-1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"opened_at\":\"2026-09-28T02:09:36.362619+00:00\",\"opening_mark\":null,\"opening_message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"reason\":\"source_observation_unavailable\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\"},\"kind\":\"episode_open\",\"sequence\":3},{\"data\":{\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"max_attempts\":4,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload\":{\"boundary\":\"fictional_local_unix_v1\",\"configured_generation\":\"fictional-generation-1\",\"configured_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"mark\":null,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"observed_at\":null,\"observed_tenant_id\":null,\"observer_id\":\"fictional-worker4650-watch\",\"opening_message_id\":null,\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"reason\":\"source_observation_unavailable\"},\"receiver_id\":\"fictional-receiver4650\",\"retry_seconds\":0.2},\"kind\":\"message\",\"sequence\":4},{\"data\":{\"attempt_id\":\"28c906a0-bcc2-4f5e-a07f-72d8f6f4b238\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"started_at\":\"2026-09-28T02:09:36.363235+00:00\"},\"kind\":\"attempt_start\",\"sequence\":5},{\"data\":{\"attempt_id\":\"28c906a0-bcc2-4f5e-a07f-72d8f6f4b238\",\"finished_at\":\"2026-09-28T02:09:36.364462+00:00\",\"outcome\":\"accepted\",\"reason\":\"accepted_at_fictional_boundary\",\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"}},\"kind\":\"attempt_result\",\"sequence\":6},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.552771916,\"mono_start\":172133.552086083,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.519102+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":7},{\"data\":{\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"reason\":\"source_unreadable\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\"},\"kind\":\"reason_change\",\"sequence\":8}],\"identity\":{\"initialized_at\":\"2026-09-28T02:09:36.195828+00:00\",\"journal_id\":\"8eb8a787-90f0-4715-bb83-23bef3536961\",\"observer_id\":\"fictional-worker4650-watch\",\"schema_version\":1,\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"last_good_sample\":null,\"last_recorded_sample\":null,\"limits\":[\"historical_records_do_not_prove_observer_present\",\"configured_generation_not_measured_worker_identity\",\"no_real_adapter_or_human_reach\",\"no_health_verdict_or_spine_proof\",\"host_storage_and_supervision_unverified\",\"no_exactly_once_external_claim\"],\"messages\":[{\"attempt_count\":1,\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"max_attempts\":4,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload\":{\"boundary\":\"fictional_local_unix_v1\",\"configured_generation\":\"fictional-generation-1\",\"configured_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"mark\":null,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"observed_at\":null,\"observed_tenant_id\":null,\"observer_id\":\"fictional-worker4650-watch\",\"opening_message_id\":null,\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"reason\":\"source_observation_unavailable\"},\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"},\"receiver_id\":\"fictional-receiver4650\",\"retry_seconds\":0.2,\"status\":\"accepted\"}],\"observations\":[{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.395388916,\"mono_start\":172133.392052125,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.359056+00:00\"},\"sequence\":2,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.552771916,\"mono_start\":172133.552086083,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.519102+00:00\"},\"sequence\":7,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}}],\"runs\":[{\"config\":{\"configured_generation\":\"fictional-generation-1\",\"enabled\":true,\"expected_since\":\"2026-01-01T00:00:00+00:00\",\"mode\":\"fictional_local\",\"observer_id\":\"fictional-worker4650-watch\",\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"receiver_id\":\"fictional-receiver4650\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"coverage\":\"first_run\",\"previous_run_id\":null,\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"started_at\":\"2026-09-28T02:09:36.357823+00:00\"}],\"schema_version\":1,\"source_condition\":\"source_unreadable\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "run",
+        "--config",
+        "/private/tmp/bw4650-a00y0rwf/config.json",
+        "--once"
+      ],
+      "exit": 4,
+      "stdout": "",
+      "stderr": "beat_watch: observer_already_running\n"
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "export",
+        "--config",
+        "/private/tmp/bw4650-a00y0rwf/config.json"
+      ],
+      "exit": 0,
+      "stdout": "{\"alerting_state\":\"fictional_boundary_only\",\"artifact_kind\":\"operational_observer_history\",\"attempts\":[{\"attempt_id\":\"28c906a0-bcc2-4f5e-a07f-72d8f6f4b238\",\"finished_at\":\"2026-09-28T02:09:36.364462+00:00\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"outcome\":\"accepted\",\"reason\":\"accepted_at_fictional_boundary\",\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"started_at\":\"2026-09-28T02:09:36.363235+00:00\"}],\"episodes\":[{\"configured_generation\":\"fictional-generation-1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"opened_at\":\"2026-09-28T02:09:36.362619+00:00\",\"opening_mark\":null,\"opening_message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"reason\":\"source_observation_unavailable\",\"reason_history\":[\"source_observation_unavailable\",\"source_unreadable\"],\"recovery_status\":\"awaiting_credible_fresh_progress\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"state\":\"open\"}],\"events\":[{\"data\":{\"config\":{\"configured_generation\":\"fictional-generation-1\",\"enabled\":true,\"expected_since\":\"2026-01-01T00:00:00+00:00\",\"mode\":\"fictional_local\",\"observer_id\":\"fictional-worker4650-watch\",\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"receiver_id\":\"fictional-receiver4650\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"coverage\":\"first_run\",\"previous_run_id\":null,\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"started_at\":\"2026-09-28T02:09:36.357823+00:00\"},\"kind\":\"run_start\",\"sequence\":1},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.395388916,\"mono_start\":172133.392052125,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.359056+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":2},{\"data\":{\"configured_generation\":\"fictional-generation-1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"opened_at\":\"2026-09-28T02:09:36.362619+00:00\",\"opening_mark\":null,\"opening_message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"reason\":\"source_observation_unavailable\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\"},\"kind\":\"episode_open\",\"sequence\":3},{\"data\":{\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"max_attempts\":4,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload\":{\"boundary\":\"fictional_local_unix_v1\",\"configured_generation\":\"fictional-generation-1\",\"configured_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"mark\":null,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"observed_at\":null,\"observed_tenant_id\":null,\"observer_id\":\"fictional-worker4650-watch\",\"opening_message_id\":null,\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"reason\":\"source_observation_unavailable\"},\"receiver_id\":\"fictional-receiver4650\",\"retry_seconds\":0.2},\"kind\":\"message\",\"sequence\":4},{\"data\":{\"attempt_id\":\"28c906a0-bcc2-4f5e-a07f-72d8f6f4b238\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"started_at\":\"2026-09-28T02:09:36.363235+00:00\"},\"kind\":\"attempt_start\",\"sequence\":5},{\"data\":{\"attempt_id\":\"28c906a0-bcc2-4f5e-a07f-72d8f6f4b238\",\"finished_at\":\"2026-09-28T02:09:36.364462+00:00\",\"outcome\":\"accepted\",\"reason\":\"accepted_at_fictional_boundary\",\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"}},\"kind\":\"attempt_result\",\"sequence\":6},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.552771916,\"mono_start\":172133.552086083,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.519102+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":7},{\"data\":{\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"reason\":\"source_unreadable\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\"},\"kind\":\"reason_change\",\"sequence\":8},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.71433975,\"mono_start\":172133.713740125,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.680751+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":9},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.869353,\"mono_start\":172133.868724333,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.835731+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":10},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.02705725,\"mono_start\":172134.0254755,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.992487+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":11},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.194387125,\"mono_start\":172134.190125666,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.157154+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":12},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.357276291,\"mono_start\":172134.355668375,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.322682+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":13},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.523877458,\"mono_start\":172134.521356041,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.488373+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":14},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.690330916,\"mono_start\":172134.687687291,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.654713+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":15},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.852184333,\"mono_start\":172134.85051475,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.817529+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":16},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172135.017137583,\"mono_start\":172135.015705916,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.982720+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":17},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172135.18081875,\"mono_start\":172135.177648041,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:38.144697+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":18},{\"data\":{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172135.345389541,\"mono_start\":172135.343769208,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:38.310788+00:00\"},\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},\"kind\":\"observation\",\"sequence\":19},{\"data\":{\"ended_at\":\"2026-09-28T02:09:38.363058+00:00\",\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\"},\"kind\":\"run_end\",\"sequence\":20}],\"identity\":{\"initialized_at\":\"2026-09-28T02:09:36.195828+00:00\",\"journal_id\":\"8eb8a787-90f0-4715-bb83-23bef3536961\",\"observer_id\":\"fictional-worker4650-watch\",\"schema_version\":1,\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"last_good_sample\":null,\"last_recorded_sample\":null,\"limits\":[\"historical_records_do_not_prove_observer_present\",\"configured_generation_not_measured_worker_identity\",\"no_real_adapter_or_human_reach\",\"no_health_verdict_or_spine_proof\",\"host_storage_and_supervision_unverified\",\"no_exactly_once_external_claim\"],\"messages\":[{\"attempt_count\":1,\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"max_attempts\":4,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload\":{\"boundary\":\"fictional_local_unix_v1\",\"configured_generation\":\"fictional-generation-1\",\"configured_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"mark\":null,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"observed_at\":null,\"observed_tenant_id\":null,\"observer_id\":\"fictional-worker4650-watch\",\"opening_message_id\":null,\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"reason\":\"source_observation_unavailable\"},\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"},\"receiver_id\":\"fictional-receiver4650\",\"retry_seconds\":0.2,\"status\":\"accepted\"}],\"observations\":[{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.395388916,\"mono_start\":172133.392052125,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.359056+00:00\"},\"sequence\":2,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.552771916,\"mono_start\":172133.552086083,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.519102+00:00\"},\"sequence\":7,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.71433975,\"mono_start\":172133.713740125,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.680751+00:00\"},\"sequence\":9,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172133.869353,\"mono_start\":172133.868724333,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.835731+00:00\"},\"sequence\":10,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.02705725,\"mono_start\":172134.0254755,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:36.992487+00:00\"},\"sequence\":11,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.194387125,\"mono_start\":172134.190125666,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.157154+00:00\"},\"sequence\":12,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.357276291,\"mono_start\":172134.355668375,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.322682+00:00\"},\"sequence\":13,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.523877458,\"mono_start\":172134.521356041,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.488373+00:00\"},\"sequence\":14,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.690330916,\"mono_start\":172134.687687291,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.654713+00:00\"},\"sequence\":15,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172134.852184333,\"mono_start\":172134.85051475,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.817529+00:00\"},\"sequence\":16,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172135.017137583,\"mono_start\":172135.015705916,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:37.982720+00:00\"},\"sequence\":17,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172135.18081875,\"mono_start\":172135.177648041,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:38.144697+00:00\"},\"sequence\":18,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}},{\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"decision\":{\"clock_consistent\":false,\"condition\":\"source_unreadable\",\"progress\":false,\"reason\":\"source_observation_unavailable\",\"recover\":false,\"source_age_seconds\":null,\"startup_timing\":\"not_applicable\",\"unchanged_seconds\":0.0},\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"sample\":{\"db_time\":null,\"error_category\":\"database_read_unavailable\",\"mark\":null,\"mono_end\":172135.345389541,\"mono_start\":172135.343769208,\"observed_tenant_id\":null,\"outcome\":\"source_unreadable\",\"wall_started_at\":\"2026-09-28T02:09:38.310788+00:00\"},\"sequence\":19,\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"timing\":{\"ever_recorded\":false,\"null_observed_seconds\":0.0,\"previous\":null,\"unchanged_since\":null}}],\"runs\":[{\"config\":{\"configured_generation\":\"fictional-generation-1\",\"enabled\":true,\"expected_since\":\"2026-01-01T00:00:00+00:00\",\"mode\":\"fictional_local\",\"observer_id\":\"fictional-worker4650-watch\",\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"receiver_id\":\"fictional-receiver4650\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\"},\"config_fingerprint\":\"d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c\",\"coverage\":\"first_run\",\"ended_at\":\"2026-09-28T02:09:38.363058+00:00\",\"previous_run_id\":null,\"run_id\":\"d622845c-3469-40a3-81fe-1fdf587dbb9e\",\"source_epoch\":\"32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50\",\"started_at\":\"2026-09-28T02:09:36.357823+00:00\"}],\"schema_version\":1,\"source_condition\":\"source_unreadable\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.tests.beat_watch_receiver",
+        "export",
+        "--state",
+        "/private/tmp/bw4650-a00y0rwf/receiver.sqlite"
+      ],
+      "exit": 0,
+      "stdout": "{\"boundary\":\"fictional_local_unix_v1\",\"messages\":[{\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload\":{\"boundary\":\"fictional_local_unix_v1\",\"configured_generation\":\"fictional-generation-1\",\"configured_tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"kind\":\"opening\",\"mark\":null,\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"observed_at\":null,\"observed_tenant_id\":null,\"observer_id\":\"fictional-worker4650-watch\",\"opening_message_id\":null,\"policy\":{\"alert_unavailable\":true,\"clock_tolerance_seconds\":0.3,\"connect_timeout_seconds\":1,\"corroboration_seconds\":0.4,\"io_timeout_seconds\":0.4,\"max_attempts\":4,\"policy_id\":\"fictional-4650-v1\",\"poll_seconds\":0.15,\"retry_seconds\":0.2,\"stale_seconds\":2.5,\"startup_grace_seconds\":3.0,\"statement_timeout_seconds\":1},\"reason\":\"source_observation_unavailable\"},\"receipt\":{\"boundary\":\"fictional_local_unix_v1\",\"episode_id\":\"ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c\",\"message_id\":\"a4af18c8-1f8f-493e-a6ce-285f16d6bd86\",\"payload_sha256\":\"d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f\",\"receipt_id\":\"9e54fb8b-5bce-4057-abbe-d46ba2b2700e\",\"receiver_id\":\"fictional-receiver4650\"}}]}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.tests.beat_watch_receiver",
+        "serve",
+        "--state",
+        "/private/tmp/bw4650-a00y0rwf/receiver.sqlite",
+        "--socket",
+        "/private/tmp/bw4650-a00y0rwf/r.sock",
+        "--receiver-id",
+        "fictional-receiver4650",
+        "--budget",
+        "4",
+        "--refuse-first",
+        "0"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-m",
+        "packages.spine.operations.beat_watch",
+        "run",
+        "--config",
+        "/private/tmp/bw4650-a00y0rwf/config.json",
+        "--run-budget",
+        "2"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "observer": {
+    "alerting_state": "fictional_boundary_only",
+    "artifact_kind": "operational_observer_history",
+    "attempts": [
+      {
+        "attempt_id": "28c906a0-bcc2-4f5e-a07f-72d8f6f4b238",
+        "finished_at": "2026-09-28T02:09:36.364462+00:00",
+        "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+        "outcome": "accepted",
+        "reason": "accepted_at_fictional_boundary",
+        "receipt": {
+          "boundary": "fictional_local_unix_v1",
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "payload_sha256": "d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f",
+          "receipt_id": "9e54fb8b-5bce-4057-abbe-d46ba2b2700e",
+          "receiver_id": "fictional-receiver4650"
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "started_at": "2026-09-28T02:09:36.363235+00:00"
+      }
+    ],
+    "episodes": [
+      {
+        "configured_generation": "fictional-generation-1",
+        "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+        "opened_at": "2026-09-28T02:09:36.362619+00:00",
+        "opening_mark": null,
+        "opening_message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+        "reason": "source_observation_unavailable",
+        "reason_history": [
+          "source_observation_unavailable",
+          "source_unreadable"
+        ],
+        "recovery_status": "awaiting_credible_fresh_progress",
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "state": "open"
+      }
+    ],
+    "events": [
+      {
+        "data": {
+          "config": {
+            "configured_generation": "fictional-generation-1",
+            "enabled": true,
+            "expected_since": "2026-01-01T00:00:00+00:00",
+            "mode": "fictional_local",
+            "observer_id": "fictional-worker4650-watch",
+            "policy": {
+              "alert_unavailable": true,
+              "clock_tolerance_seconds": 0.3,
+              "connect_timeout_seconds": 1,
+              "corroboration_seconds": 0.4,
+              "io_timeout_seconds": 0.4,
+              "max_attempts": 4,
+              "policy_id": "fictional-4650-v1",
+              "poll_seconds": 0.15,
+              "retry_seconds": 0.2,
+              "stale_seconds": 2.5,
+              "startup_grace_seconds": 3.0,
+              "statement_timeout_seconds": 1
+            },
+            "receiver_id": "fictional-receiver4650",
+            "tenant_id": "00000000-0000-4000-8000-000000000001"
+          },
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "coverage": "first_run",
+          "previous_run_id": null,
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "started_at": "2026-09-28T02:09:36.357823+00:00"
+        },
+        "kind": "run_start",
+        "sequence": 1
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172133.395388916,
+            "mono_start": 172133.392052125,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:36.359056+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 2
+      },
+      {
+        "data": {
+          "configured_generation": "fictional-generation-1",
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "opened_at": "2026-09-28T02:09:36.362619+00:00",
+          "opening_mark": null,
+          "opening_message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "reason": "source_observation_unavailable",
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50"
+        },
+        "kind": "episode_open",
+        "sequence": 3
+      },
+      {
+        "data": {
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "kind": "opening",
+          "max_attempts": 4,
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "payload": {
+            "boundary": "fictional_local_unix_v1",
+            "configured_generation": "fictional-generation-1",
+            "configured_tenant_id": "00000000-0000-4000-8000-000000000001",
+            "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+            "kind": "opening",
+            "mark": null,
+            "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+            "observed_at": null,
+            "observed_tenant_id": null,
+            "observer_id": "fictional-worker4650-watch",
+            "opening_message_id": null,
+            "policy": {
+              "alert_unavailable": true,
+              "clock_tolerance_seconds": 0.3,
+              "connect_timeout_seconds": 1,
+              "corroboration_seconds": 0.4,
+              "io_timeout_seconds": 0.4,
+              "max_attempts": 4,
+              "policy_id": "fictional-4650-v1",
+              "poll_seconds": 0.15,
+              "retry_seconds": 0.2,
+              "stale_seconds": 2.5,
+              "startup_grace_seconds": 3.0,
+              "statement_timeout_seconds": 1
+            },
+            "reason": "source_observation_unavailable"
+          },
+          "receiver_id": "fictional-receiver4650",
+          "retry_seconds": 0.2
+        },
+        "kind": "message",
+        "sequence": 4
+      },
+      {
+        "data": {
+          "attempt_id": "28c906a0-bcc2-4f5e-a07f-72d8f6f4b238",
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "started_at": "2026-09-28T02:09:36.363235+00:00"
+        },
+        "kind": "attempt_start",
+        "sequence": 5
+      },
+      {
+        "data": {
+          "attempt_id": "28c906a0-bcc2-4f5e-a07f-72d8f6f4b238",
+          "finished_at": "2026-09-28T02:09:36.364462+00:00",
+          "outcome": "accepted",
+          "reason": "accepted_at_fictional_boundary",
+          "receipt": {
+            "boundary": "fictional_local_unix_v1",
+            "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+            "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+            "payload_sha256": "d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f",
+            "receipt_id": "9e54fb8b-5bce-4057-abbe-d46ba2b2700e",
+            "receiver_id": "fictional-receiver4650"
+          }
+        },
+        "kind": "attempt_result",
+        "sequence": 6
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172133.552771916,
+            "mono_start": 172133.552086083,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:36.519102+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 7
+      },
+      {
+        "data": {
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "reason": "source_unreadable",
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e"
+        },
+        "kind": "reason_change",
+        "sequence": 8
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172133.71433975,
+            "mono_start": 172133.713740125,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:36.680751+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 9
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172133.869353,
+            "mono_start": 172133.868724333,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:36.835731+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 10
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172134.02705725,
+            "mono_start": 172134.0254755,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:36.992487+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 11
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172134.194387125,
+            "mono_start": 172134.190125666,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:37.157154+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 12
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172134.357276291,
+            "mono_start": 172134.355668375,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:37.322682+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 13
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172134.523877458,
+            "mono_start": 172134.521356041,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:37.488373+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 14
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172134.690330916,
+            "mono_start": 172134.687687291,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:37.654713+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 15
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172134.852184333,
+            "mono_start": 172134.85051475,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:37.817529+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 16
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172135.017137583,
+            "mono_start": 172135.015705916,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:37.982720+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 17
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172135.18081875,
+            "mono_start": 172135.177648041,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:38.144697+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 18
+      },
+      {
+        "data": {
+          "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+          "decision": {
+            "clock_consistent": false,
+            "condition": "source_unreadable",
+            "progress": false,
+            "reason": "source_observation_unavailable",
+            "recover": false,
+            "source_age_seconds": null,
+            "startup_timing": "not_applicable",
+            "unchanged_seconds": 0.0
+          },
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+          "sample": {
+            "db_time": null,
+            "error_category": "database_read_unavailable",
+            "mark": null,
+            "mono_end": 172135.345389541,
+            "mono_start": 172135.343769208,
+            "observed_tenant_id": null,
+            "outcome": "source_unreadable",
+            "wall_started_at": "2026-09-28T02:09:38.310788+00:00"
+          },
+          "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+          "timing": {
+            "ever_recorded": false,
+            "null_observed_seconds": 0.0,
+            "previous": null,
+            "unchanged_since": null
+          }
+        },
+        "kind": "observation",
+        "sequence": 19
+      },
+      {
+        "data": {
+          "ended_at": "2026-09-28T02:09:38.363058+00:00",
+          "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e"
+        },
+        "kind": "run_end",
+        "sequence": 20
+      }
+    ],
+    "identity": {
+      "initialized_at": "2026-09-28T02:09:36.195828+00:00",
+      "journal_id": "8eb8a787-90f0-4715-bb83-23bef3536961",
+      "observer_id": "fictional-worker4650-watch",
+      "schema_version": 1,
+      "tenant_id": "00000000-0000-4000-8000-000000000001"
+    },
+    "last_good_sample": null,
+    "last_recorded_sample": null,
+    "limits": [
+      "historical_records_do_not_prove_observer_present",
+      "configured_generation_not_measured_worker_identity",
+      "no_real_adapter_or_human_reach",
+      "no_health_verdict_or_spine_proof",
+      "host_storage_and_supervision_unverified",
+      "no_exactly_once_external_claim"
+    ],
+    "messages": [
+      {
+        "attempt_count": 1,
+        "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+        "kind": "opening",
+        "max_attempts": 4,
+        "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+        "payload": {
+          "boundary": "fictional_local_unix_v1",
+          "configured_generation": "fictional-generation-1",
+          "configured_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "kind": "opening",
+          "mark": null,
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "observed_at": null,
+          "observed_tenant_id": null,
+          "observer_id": "fictional-worker4650-watch",
+          "opening_message_id": null,
+          "policy": {
+            "alert_unavailable": true,
+            "clock_tolerance_seconds": 0.3,
+            "connect_timeout_seconds": 1,
+            "corroboration_seconds": 0.4,
+            "io_timeout_seconds": 0.4,
+            "max_attempts": 4,
+            "policy_id": "fictional-4650-v1",
+            "poll_seconds": 0.15,
+            "retry_seconds": 0.2,
+            "stale_seconds": 2.5,
+            "startup_grace_seconds": 3.0,
+            "statement_timeout_seconds": 1
+          },
+          "reason": "source_observation_unavailable"
+        },
+        "receipt": {
+          "boundary": "fictional_local_unix_v1",
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "payload_sha256": "d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f",
+          "receipt_id": "9e54fb8b-5bce-4057-abbe-d46ba2b2700e",
+          "receiver_id": "fictional-receiver4650"
+        },
+        "receiver_id": "fictional-receiver4650",
+        "retry_seconds": 0.2,
+        "status": "accepted"
+      }
+    ],
+    "observations": [
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172133.395388916,
+          "mono_start": 172133.392052125,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:36.359056+00:00"
+        },
+        "sequence": 2,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172133.552771916,
+          "mono_start": 172133.552086083,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:36.519102+00:00"
+        },
+        "sequence": 7,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172133.71433975,
+          "mono_start": 172133.713740125,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:36.680751+00:00"
+        },
+        "sequence": 9,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172133.869353,
+          "mono_start": 172133.868724333,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:36.835731+00:00"
+        },
+        "sequence": 10,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172134.02705725,
+          "mono_start": 172134.0254755,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:36.992487+00:00"
+        },
+        "sequence": 11,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172134.194387125,
+          "mono_start": 172134.190125666,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:37.157154+00:00"
+        },
+        "sequence": 12,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172134.357276291,
+          "mono_start": 172134.355668375,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:37.322682+00:00"
+        },
+        "sequence": 13,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172134.523877458,
+          "mono_start": 172134.521356041,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:37.488373+00:00"
+        },
+        "sequence": 14,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172134.690330916,
+          "mono_start": 172134.687687291,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:37.654713+00:00"
+        },
+        "sequence": 15,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172134.852184333,
+          "mono_start": 172134.85051475,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:37.817529+00:00"
+        },
+        "sequence": 16,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172135.017137583,
+          "mono_start": 172135.015705916,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:37.982720+00:00"
+        },
+        "sequence": 17,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172135.18081875,
+          "mono_start": 172135.177648041,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:38.144697+00:00"
+        },
+        "sequence": 18,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      },
+      {
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "decision": {
+          "clock_consistent": false,
+          "condition": "source_unreadable",
+          "progress": false,
+          "reason": "source_observation_unavailable",
+          "recover": false,
+          "source_age_seconds": null,
+          "startup_timing": "not_applicable",
+          "unchanged_seconds": 0.0
+        },
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "sample": {
+          "db_time": null,
+          "error_category": "database_read_unavailable",
+          "mark": null,
+          "mono_end": 172135.345389541,
+          "mono_start": 172135.343769208,
+          "observed_tenant_id": null,
+          "outcome": "source_unreadable",
+          "wall_started_at": "2026-09-28T02:09:38.310788+00:00"
+        },
+        "sequence": 19,
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "timing": {
+          "ever_recorded": false,
+          "null_observed_seconds": 0.0,
+          "previous": null,
+          "unchanged_since": null
+        }
+      }
+    ],
+    "runs": [
+      {
+        "config": {
+          "configured_generation": "fictional-generation-1",
+          "enabled": true,
+          "expected_since": "2026-01-01T00:00:00+00:00",
+          "mode": "fictional_local",
+          "observer_id": "fictional-worker4650-watch",
+          "policy": {
+            "alert_unavailable": true,
+            "clock_tolerance_seconds": 0.3,
+            "connect_timeout_seconds": 1,
+            "corroboration_seconds": 0.4,
+            "io_timeout_seconds": 0.4,
+            "max_attempts": 4,
+            "policy_id": "fictional-4650-v1",
+            "poll_seconds": 0.15,
+            "retry_seconds": 0.2,
+            "stale_seconds": 2.5,
+            "startup_grace_seconds": 3.0,
+            "statement_timeout_seconds": 1
+          },
+          "receiver_id": "fictional-receiver4650",
+          "tenant_id": "00000000-0000-4000-8000-000000000001"
+        },
+        "config_fingerprint": "d6dcbc196a61492c77961e2d885a314d7e2f685baeb9297c2e1698dabcb7368c",
+        "coverage": "first_run",
+        "ended_at": "2026-09-28T02:09:38.363058+00:00",
+        "previous_run_id": null,
+        "run_id": "d622845c-3469-40a3-81fe-1fdf587dbb9e",
+        "source_epoch": "32fb854f438b80c4f209631eb37eec7810e4c9999d97a4b920a5702095287c50",
+        "started_at": "2026-09-28T02:09:36.357823+00:00"
+      }
+    ],
+    "schema_version": 1,
+    "source_condition": "source_unreadable"
+  },
+  "receiver": {
+    "boundary": "fictional_local_unix_v1",
+    "messages": [
+      {
+        "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+        "payload": {
+          "boundary": "fictional_local_unix_v1",
+          "configured_generation": "fictional-generation-1",
+          "configured_tenant_id": "00000000-0000-4000-8000-000000000001",
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "kind": "opening",
+          "mark": null,
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "observed_at": null,
+          "observed_tenant_id": null,
+          "observer_id": "fictional-worker4650-watch",
+          "opening_message_id": null,
+          "policy": {
+            "alert_unavailable": true,
+            "clock_tolerance_seconds": 0.3,
+            "connect_timeout_seconds": 1,
+            "corroboration_seconds": 0.4,
+            "io_timeout_seconds": 0.4,
+            "max_attempts": 4,
+            "policy_id": "fictional-4650-v1",
+            "poll_seconds": 0.15,
+            "retry_seconds": 0.2,
+            "stale_seconds": 2.5,
+            "startup_grace_seconds": 3.0,
+            "statement_timeout_seconds": 1
+          },
+          "reason": "source_observation_unavailable"
+        },
+        "receipt": {
+          "boundary": "fictional_local_unix_v1",
+          "episode_id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+          "message_id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+          "payload_sha256": "d24786b12c95bbd003ec1a336cd7f31a0ac7367f589487d346e59d4106f9ca9f",
+          "receipt_id": "9e54fb8b-5bce-4057-abbe-d46ba2b2700e",
+          "receiver_id": "fictional-receiver4650"
+        }
+      }
+    ]
+  }
+}

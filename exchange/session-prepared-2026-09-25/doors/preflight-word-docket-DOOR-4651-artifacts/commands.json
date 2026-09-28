@@ -1,0 +1,71 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "red",
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_console_panel_sentences",
+      "-v"
+    ],
+    "exit": 1
+  },
+  {
+    "name": "final",
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_console_panel_sentences",
+      "-v"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "map",
+    "command": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "all-five",
+    "command": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "ae19132e9342c684167a677b56b9b5387204d11e",
+      "--head",
+      "4345687966cc149979484ee284f62b080d3c0cf8"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "diffcheck",
+    "command": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--check",
+      "ae19132e9342c684167a677b56b9b5387204d11e",
+      "4345687966cc149979484ee284f62b080d3c0cf8"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "closure",
+    "command": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "status",
+      "--short"
+    ],
+    "exit": 0
+  }
+]

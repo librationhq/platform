@@ -1,0 +1,159 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "head": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+  "changed_existing": [
+    "ARCHITECTURE_MAP.md"
+  ],
+  "added": [
+    "infra/BEAT_WATCH.md",
+    "packages/spine/operations/__init__.py",
+    "packages/spine/operations/alert_port.py",
+    "packages/spine/operations/beat_watch.py",
+    "packages/spine/tests/beat_watch_receiver.py",
+    "packages/spine/tests/test_beat_watch.py"
+  ],
+  "base_tracked_entries": 1441,
+  "byte_identical_existing": 1440,
+  "existing_test_modules_unchanged": 131,
+  "new_checks": [
+    "BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode",
+    "BeatWatchProcesses.test_continued_real_beats_do_not_open_stale_episode",
+    "BeatWatchProcesses.test_null_disabled_expected_startup_and_missing_tenant_are_distinct",
+    "BeatWatchLocalProcesses.test_unreadable_source_receiver_and_singleton_are_independent",
+    "BeatWatchLocalProcesses.test_configuration_and_required_state_refuse_without_reinitializing",
+    "BeatWatchDecisions.test_stale_routes_require_corroboration_and_equality_is_stale",
+    "BeatWatchDecisions.test_old_equal_future_regressed_and_epoch_change_never_recover",
+    "BeatWatchDecisions.test_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump",
+    "BeatWatchDecisions.test_unreadable_intervals_and_new_run_do_not_count_as_unchanged",
+    "BeatWatchDecisions.test_startup_observed_grace_survives_restart_without_renewal",
+    "BeatWatchDecisions.test_returned_null_after_completion_is_not_a_first_completion_alarm",
+    "BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires",
+    "BeatWatchDecisions.test_startup_crossing_cannot_count_unreadable_gap_or_new_run",
+    "BeatWatchDecisions.test_expectation_in_future_does_not_spend_startup_grace",
+    "BeatWatchJournal.test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance",
+    "BeatWatchJournal.test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline",
+    "BeatWatchJournal.test_receipt_identity_validation_and_invalid_success_remain_unknown"
+  ],
+  "replay_tree_equality": [
+    {
+      "original": "6bc50cd",
+      "replay": "ff86d8e",
+      "tree": "8a2e661842a6b853f9d6da16534534447870e28f"
+    },
+    {
+      "original": "7571a5a",
+      "replay": "965030d",
+      "tree": "cf1bbd6890f06f7f8b9123bfdf85668b76eaaceb"
+    },
+    {
+      "original": "627f6cf",
+      "replay": "53157fc",
+      "tree": "b1ce9b148bebdae7e79db61fb9a6170e148363ac"
+    },
+    {
+      "original": "69480ed",
+      "replay": "2b8cd32",
+      "tree": "f870d4a672000bd0a7212b7884f69e210602ee3e"
+    },
+    {
+      "original": "e956e6b",
+      "replay": "12341b0",
+      "tree": "ab869a2cd958c18bb3d3cd22bc715625a6ea86c2"
+    }
+  ],
+  "boundary_equality": [
+    {
+      "path": "packages/spine/worker.py",
+      "base_blob_or_tree": "a77f25b050fe57cbd9e15982dfb0ac3801868557",
+      "final_blob_or_tree": "a77f25b050fe57cbd9e15982dfb0ac3801868557"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "base_blob_or_tree": "fc409c5423403f667f23aa7830e2e2ec5c1231a7",
+      "final_blob_or_tree": "fc409c5423403f667f23aa7830e2e2ec5c1231a7"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "base_blob_or_tree": "87460f6d076505afe949f63a87f5f1e536572ca6",
+      "final_blob_or_tree": "87460f6d076505afe949f63a87f5f1e536572ca6"
+    },
+    {
+      "path": "packages/spine/console/posture.py",
+      "base_blob_or_tree": "b9608417875e61fd47d551c90151716881be4738",
+      "final_blob_or_tree": "b9608417875e61fd47d551c90151716881be4738"
+    },
+    {
+      "path": "packages/spine/tenancy.py",
+      "base_blob_or_tree": "1b97189cef7980d7d1cb00163adf6ed4d9b91767",
+      "final_blob_or_tree": "1b97189cef7980d7d1cb00163adf6ed4d9b91767"
+    },
+    {
+      "path": "packages/spine/paging.py",
+      "base_blob_or_tree": "42017308d0981257ee1e152aaf76bcc12a349248",
+      "final_blob_or_tree": "42017308d0981257ee1e152aaf76bcc12a349248"
+    },
+    {
+      "path": "db",
+      "base_blob_or_tree": "e65353fc919ebe2f05454aa6e4fb98454d4305e7",
+      "final_blob_or_tree": "e65353fc919ebe2f05454aa6e4fb98454d4305e7"
+    },
+    {
+      "path": "web",
+      "base_blob_or_tree": "68302b8934e297f9bbe2477cc58a0dc7ccf8b58b",
+      "final_blob_or_tree": "68302b8934e297f9bbe2477cc58a0dc7ccf8b58b"
+    },
+    {
+      "path": "Dockerfile",
+      "base_blob_or_tree": "8f8cfb808404359d1d2b571585ed372c9401829b",
+      "final_blob_or_tree": "8f8cfb808404359d1d2b571585ed372c9401829b"
+    },
+    {
+      "path": "packages/spine/pyproject.toml",
+      "base_blob_or_tree": "117e0d96640d2639b6ebd578fa1f5697045acc1d",
+      "final_blob_or_tree": "117e0d96640d2639b6ebd578fa1f5697045acc1d"
+    },
+    {
+      "path": "evals",
+      "base_blob_or_tree": "6f317333fad3948b676efe7184864dc9618f75f3",
+      "final_blob_or_tree": "6f317333fad3948b676efe7184864dc9618f75f3"
+    },
+    {
+      "path": "scripts/land.sh",
+      "base_blob_or_tree": "e0b3f24be1c0833a592e8f4dc00fa5d58e82c802",
+      "final_blob_or_tree": "e0b3f24be1c0833a592e8f4dc00fa5d58e82c802"
+    },
+    {
+      "path": "tools/archmap.py",
+      "base_blob_or_tree": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f",
+      "final_blob_or_tree": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f"
+    },
+    {
+      "path": ".github/workflows/ai-code-gates.yml",
+      "base_blob_or_tree": "828ac163ad5c336b2a44591654511c0c33b1e5b8",
+      "final_blob_or_tree": "828ac163ad5c336b2a44591654511c0c33b1e5b8"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "base_blob_or_tree": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "final_blob_or_tree": "d834912582443cf35868d2893fb0624b22a31ad4"
+    },
+    {
+      "path": "exchange/TESTING_DOCTRINE.md",
+      "base_blob_or_tree": "2a391383fd40304b99aab24d4c6018a2f187efc5",
+      "final_blob_or_tree": "2a391383fd40304b99aab24d4c6018a2f187efc5"
+    },
+    {
+      "path": "exchange/CHECKER_CHANGES.md",
+      "base_blob_or_tree": "9aa06734a8bb807c45bc76f370ff21d456a5488a",
+      "final_blob_or_tree": "9aa06734a8bb807c45bc76f370ff21d456a5488a"
+    }
+  ],
+  "python": "3.14.3",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "refs": {
+    "codex/late-session-recheck-4645": "ae19132e9342c684167a677b56b9b5387204d11e",
+    "codex/walked-reach-fixture-owner": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+    "codex/stopped-beat-bypass-4645": "1296b7a713ce12330c27061ddc690c1bc7cdef22"
+  },
+  "status": ""
+}

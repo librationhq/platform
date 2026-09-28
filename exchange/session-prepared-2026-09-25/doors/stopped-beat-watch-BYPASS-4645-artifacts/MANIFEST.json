@@ -1,0 +1,54 @@
+{
+  "map.txt": {
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  "independent_controls.py": {
+    "bytes": 5005,
+    "sha256": "16b83c0c3ed8243d16c7cfea99b0166aa157ea8768dc4ee815bc592236c75b2b"
+  },
+  "original-final-pure.json": {
+    "bytes": 1556,
+    "sha256": "888c3dadca243387eb4b78275b048b421a88e00733e4818b4a29b288d513aef3"
+  },
+  "source-audit.json": {
+    "bytes": 6477,
+    "sha256": "a2cc1405e33bffb1b4b747cf8d4f8f7069a276cf6ba9b4865f3834662b7c25d3"
+  },
+  "existing-checks-before-after.json": {
+    "bytes": 31205,
+    "sha256": "7e055797ca26879507ed114f5f004f8a0c6e64c6a28ff96d32c803133e4bcd29"
+  },
+  "local-receiver-permitted.txt": {
+    "bytes": 501,
+    "sha256": "fd01d02d7f3db4896489b26bb857734a6d539443b071a5e73c4b1e1233cc8480"
+  },
+  "artifact-audit.json": {
+    "bytes": 868,
+    "sha256": "9b080b30fb356460ba05112502d41c76ba6ce2263e5b9fe4350e84e5b6c237c8"
+  },
+  "all-five.txt": {
+    "bytes": 1437,
+    "sha256": "46ba59727b7e20cdcc80ebb47d8e77034ef3d2ddd0cb256922dd199bd51f6430"
+  },
+  "controls.txt": {
+    "bytes": 8598,
+    "sha256": "fb45670adce227d6c3a1c95d1c792a0d70b79475ee6db9f746264e222cfa372a"
+  },
+  "independent-controls.json": {
+    "bytes": 47177,
+    "sha256": "e3173cb0b94170d3fe65bdfd0424e2f8767d4fa1aa8517a1241c2a7b48123acb"
+  },
+  "closure.json": {
+    "bytes": 351,
+    "sha256": "572caff7312dfb551e93a98fd87c4549b8961a9eeccef3ddb55f7153392566d1"
+  },
+  "runtime/unreadable-singleton.json": {
+    "bytes": 93646,
+    "sha256": "a50ec0681393f6dbca80b8a84f7a0523e558f29315f7bae5231521ad7f02940a"
+  },
+  "runtime/unknown-order-exhaustion.json": {
+    "bytes": 91303,
+    "sha256": "04cbf94a2da91544e86d27ca097a41df9efac8d425c350339c085ba60fac0c80"
+  }
+}

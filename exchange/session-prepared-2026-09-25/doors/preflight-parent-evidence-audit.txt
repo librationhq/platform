@@ -1,0 +1,75 @@
+late-disposition-preflight-DOOR-4645.md sha256=2e3eead6cdeed55a4ac06ba632ca51529a9d12ed6cb66f3340642c9ceb3705b5
+raw-log byte-text inclusion preflight-4645-build.log: True; bytes=416
+raw-log byte-text inclusion preflight-4645-landing-corrected.log: True; bytes=862
+raw-log byte-text inclusion preflight-4645-runtime-full.log: True; bytes=26746
+raw-log byte-text inclusion preflight-4645-session.log: True; bytes=17903
+raw-log byte-text inclusion preflight-4645-source-audit.log: True; bytes=3008
+raw-log byte-text inclusion preflight-4645-ui-red-full.log: True; bytes=352
+raw-log byte-text inclusion preflight-4645-ui-red-restored.log: True; bytes=2650
+raw-log byte-text inclusion preflight-4645-web-final-escalated.log: True; bytes=52828
+raw-log byte-text inclusion preflight-4645-web-final.log: True; bytes=2023
+COMMAND backend-red ["/opt/homebrew/opt/python@3.14/bin/python3.14", "-m", "unittest", "-v", "packages.spine.tests.test_disposition_preflight"] EXIT 1
+Ran 5 tests in 15.983s
+FAILED (failures=5)
+CLOSURE worker4645 absent; volumes not enumerated
+COMMAND backend-final ["/opt/homebrew/opt/python@3.14/bin/python3.14", "-m", "unittest", "-v", "packages.spine.tests.test_disposition_preflight", "packages.spine.tests.test_console_holds", "packages.spine.tests.test_paging", "packages.spine.tests.test_journey_1_member_reports"] EXIT 0
+Ran 44 tests in 70.217s
+CLOSURE worker4645 absent; volumes not enumerated
+COMMAND design ["/opt/homebrew/opt/python@3.14/bin/python3.14", "-m", "unittest", "-v", "packages.spine.tests.test_console_lexicon", "packages.spine.tests.test_console_design"] EXIT 0
+Ran 37 tests in 0.456s
+COMMAND archmap ["/opt/homebrew/opt/python@3.14/bin/python3.14", "tools/archmap.py", "--check"] EXIT 0
+COMMAND landing ["/opt/homebrew/opt/python@3.14/bin/python3.14", "tools/check_landing.py", "--base", "ac26388c7d8173a6d0942dbbfb351a58ace913b3", "--head", "HEAD"] EXIT 2
+CLOSURE worker4645 absent; volumes not enumerated
+ Test Files  11 passed (11)
+      Tests  290 passed (290)
+   Duration  29.85s (transform 1.23s, setup 0ms, import 4.05s, tests 74.57s, environment 10.89s)
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Duration  1.89s (transform 114ms, setup 0ms, import 213ms, tests 1.13s, environment 420ms)
+check_landing: base ac26388c7d81  head HEAD  2 commit(s)  8 path(s)
+check_landing: ✓ all five checks clean
+ Test Files  1 failed (1)
+      Tests  no tests
+   Duration  520ms (transform 0ms, setup 0ms, import 0ms, tests 0ms, environment 365ms)
+late-disposition-session-RECHECK-4645.md sha256=b2d2f95e68fd73a7319f7c3db4509030defb8a1053e9c026c02ae69df5c56bb5
+raw-log byte-text inclusion session-recheck-4645-audit.log: True; bytes=1792
+raw-log byte-text inclusion session-recheck-4645-full.log: True; bytes=110611
+UNCHANGED_TREE packages
+UNCHANGED_TREE db
+UNCHANGED_TREE evals
+UNCHANGED_TREE tools
+MANIFEST_BYTE_EQUAL package.json
+MANIFEST_BYTE_EQUAL package-lock.json
+COMMAND controls-red ["npm", "test", "--", "--run", "src/console/LateDisposition.test.tsx"] EXIT 1
+ Test Files  1 failed (1)
+      Tests  11 failed | 9 passed (20)
+   Duration  2.23s (transform 137ms, setup 0ms, import 315ms, tests 1.20s, environment 559ms)
+COMMAND focused ["npm", "test", "--", "--run", "src/console/LateDisposition.test.tsx"] EXIT 0
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Duration  916ms (transform 130ms, setup 0ms, import 261ms, tests 193ms, environment 338ms)
+COMMAND own-controls ["./node_modules/.bin/vitest", "run", "--config", "/private/tmp/preflight-session-recheck-4645.config.mjs", "--reporter", "verbose"] EXIT 0
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Duration  800ms (transform 114ms, setup 0ms, import 210ms, tests 120ms, environment 340ms)
+COMMAND full-web ["npm", "test"] EXIT 0
+ Test Files  11 passed (11)
+      Tests  301 passed (301)
+   Duration  30.07s (transform 1.78s, setup 0ms, import 4.40s, tests 75.79s, environment 11.35s)
+COMMAND guards ["/opt/homebrew/opt/python@3.14/bin/python3.14", "-m", "unittest", "-v", "packages.spine.tests.test_console_lexicon", "packages.spine.tests.test_console_design", "packages.spine.tests.test_readability_floor"] EXIT 0
+Ran 41 tests in 0.467s
+COMMAND build ["npm", "run", "build"] EXIT 0
+COMMAND map ["/opt/homebrew/opt/python@3.14/bin/python3.14", "tools/archmap.py", "--check"] EXIT 0
+COMMAND landing ["/opt/homebrew/opt/python@3.14/bin/python3.14", "evals/check_landing.py", "--base", "ac26388c7d8173a6d0942dbbfb351a58ace913b3", "--head", "HEAD"] EXIT 0
+check_landing: base ac26388c7d81  head HEAD  5 commit(s)  8 path(s)
+check_landing: ✓ all five checks clean
+UNCHANGED_TREE packages e65671e590c0ebf1620e0d13a729862cf25e2ed9
+UNCHANGED_TREE db e65353fc919ebe2f05454aa6e4fb98454d4305e7
+UNCHANGED_TREE evals 6f317333fad3948b676efe7184864dc9618f75f3
+UNCHANGED_TREE tools 625b4475512f71513fc951e9fb037bbf98a6ba77
+MAKER_FULL 300451 LINES 4164 SHA256 b6f661907561048b5bb8977909baac9ce8f4b98335a456152e12c3c4ceefe9d7 ORIGINAL_PREFIX_MATCH
+independent exact tree equality packages
+independent exact tree equality db
+independent exact tree equality evals
+independent exact tree equality tools
+Original assertion-bearing lines retained in order: 19

@@ -1,0 +1,15 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "command": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-m",
+    "unittest",
+    "packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires",
+    "packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_crossing_cannot_count_unreadable_gap_or_new_run",
+    "-v"
+  ],
+  "exit": 1,
+  "stdout": "",
+  "stderr": "test_startup_straddle_excludes_pre_expectation_coverage_then_expires (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires) ... FAIL\ntest_startup_crossing_cannot_count_unreadable_gap_or_new_run (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_crossing_cannot_count_unreadable_gap_or_new_run) ... ok\n\n======================================================================\nFAIL: test_startup_straddle_excludes_pre_expectation_coverage_then_expires (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_beat_watch.py\", line 405, in test_startup_straddle_excludes_pre_expectation_coverage_then_expires\n    self.assertIsNone(decision['reason'])  # only one source second of grace\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'no_first_completion_observed' is not None\n\n----------------------------------------------------------------------\nRan 2 tests in 0.029s\n\nFAILED (failures=1)\n"
+}

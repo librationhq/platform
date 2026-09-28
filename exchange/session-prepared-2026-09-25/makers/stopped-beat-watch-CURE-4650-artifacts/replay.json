@@ -1,0 +1,63 @@
+*Landed copy: 5 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "original_head": "e956e6bea110c7aca1cac93701923a1b8abb0d2f",
+  "branch": "codex/stopped-beat-watch-cure-4650",
+  "mapping": [
+    {
+      "original": "6bc50cd282e4558260aa28574d15f608037e7573",
+      "replayed": "ff86d8ef326417b6d90afeda99033c83011e233d",
+      "original_tree": "8a2e661842a6b853f9d6da16534534447870e28f",
+      "replayed_tree": "8a2e661842a6b853f9d6da16534534447870e28f",
+      "tree_equal": true,
+      "author_preserved": true,
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n",
+      "commit_output": "[codex/stopped-beat-watch-cure-4650 ff86d8ef] test: require independent stopped-beat receipt through process entry\n Date: Mon Sep 28 06:51:52 2026 +0530\n 1 file changed, 165 insertions(+)\n create mode 100644 packages/spine/tests/test_beat_watch.py"
+    },
+    {
+      "original": "7571a5a2bd42a3a2558b3bc267d9f03cdb63e878",
+      "replayed": "965030d439d66f352778b9fb145b1ae902554072",
+      "original_tree": "cf1bbd6890f06f7f8b9123bfdf85668b76eaaceb",
+      "replayed_tree": "cf1bbd6890f06f7f8b9123bfdf85668b76eaaceb",
+      "tree_equal": true,
+      "author_preserved": true,
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n",
+      "commit_output": "[codex/stopped-beat-watch-cure-4650 965030d4] feat: observe completed beats with durable fictional local acceptance\n Date: Mon Sep 28 07:06:06 2026 +0530\n 5 files changed, 965 insertions(+)\n create mode 100644 infra/BEAT_WATCH.md\n create mode 100644 packages/spine/operations/__init__.py\n create mode 100644 packages/spine/operations/alert_port.py\n create mode 100644 packages/spine/operations/beat_watch.py\n create mode 100644 packages/spine/tests/beat_watch_receiver.py"
+    },
+    {
+      "original": "627f6cfbef1fa46d67812d8a3cb728274f5008cd",
+      "replayed": "53157fc204496045f2b63f63b1cb1102272c2570",
+      "original_tree": "b1ce9b148bebdae7e79db61fb9a6170e148363ac",
+      "replayed_tree": "b1ce9b148bebdae7e79db61fb9a6170e148363ac",
+      "tree_equal": true,
+      "author_preserved": true,
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n",
+      "commit_output": "[codex/stopped-beat-watch-cure-4650 53157fc2] test: retain beat-watch restart and observation edge controls\n Date: Mon Sep 28 07:06:06 2026 +0530\n 1 file changed, 307 insertions(+), 10 deletions(-)"
+    },
+    {
+      "original": "69480edcc1f368170ff90054c24531b4f5bf4870",
+      "replayed": "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+      "original_tree": "f870d4a672000bd0a7212b7884f69e210602ee3e",
+      "replayed_tree": "f870d4a672000bd0a7212b7884f69e210602ee3e",
+      "tree_equal": true,
+      "author_preserved": true,
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n",
+      "commit_output": "[codex/stopped-beat-watch-cure-4650 2b8cd32d] test: keep restart episode ordering and prior completion baseline visible\n Date: Mon Sep 28 07:12:01 2026 +0530\n 1 file changed, 41 insertions(+), 2 deletions(-)"
+    },
+    {
+      "original": "e956e6bea110c7aca1cac93701923a1b8abb0d2f",
+      "replayed": "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+      "original_tree": "ab869a2cd958c18bb3d3cd22bc715625a6ea86c2",
+      "replayed_tree": "ab869a2cd958c18bb3d3cd22bc715625a6ea86c2",
+      "tree_equal": true,
+      "author_preserved": true,
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n",
+      "commit_output": "[codex/stopped-beat-watch-cure-4650 12341b0a] fix: preserve observer completion facts and explicit startup timing\n Date: Mon Sep 28 07:14:01 2026 +0530\n 3 files changed, 88 insertions(+), 16 deletions(-)"
+    }
+  ],
+  "preserved_report_hashes": {
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stopped-beat-watch-MAKER-4650.md": "cdf105ed95f4d53cc7d1cfbbc37b71a94c4986d1fda5377a1a760cb93b2c0e59",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stopped-beat-watch-DOOR-4651.md": "f642b45dd84c09e7b486f268e6d2dea44c5afbd03ee028fc422953eb817bafd6"
+  }
+}

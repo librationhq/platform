@@ -1,0 +1,32 @@
+{
+  "web/src/console/ConsoleShell.test.tsx": {
+    "sha256": "8d8a8de45f0ab0e6618a8f731e1b1a3349f4bd27a83d43c4e18cef9520a52fc3",
+    "exact_result_equivalence": true,
+    "+ordered_lines_equal": true,
+    "+count": 233,
+    "-ordered_lines_equal": true,
+    "-count": 2,
+    "every_preexisting_test_byte_preserved_except_imports": true
+  },
+  "web/src/console/ConsoleShell.tsx": {
+    "sha256": "e54e3d89ede031ef8c3aa387df6edfcdb98cb2c4b83a6c3d2faddaeb73c4ae91",
+    "exact_result_equivalence": true,
+    "+ordered_lines_equal": true,
+    "+count": 37,
+    "-ordered_lines_equal": true,
+    "-count": 6
+  },
+  "metadata": {
+    "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "head": "b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+    "red": "d4b43a09df2dc26e1c1011539dffc22a43339061",
+    "branch": "codex/console-session-reads-door-4650",
+    "numstat": "233\t2\tweb/src/console/ConsoleShell.test.tsx\n37\t6\tweb/src/console/ConsoleShell.tsx\n",
+    "diffcheck": "",
+    "status": "",
+    "blobs": {
+      "web/src/console/ConsoleShell.test.tsx": "451adabbb0d1db3f5883cf116dda0c40efe1b964",
+      "web/src/console/ConsoleShell.tsx": "69dd616fcb36d8fac2fc39331351156676d9645f"
+    }
+  }
+}

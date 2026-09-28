@@ -1,0 +1,18 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "head": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+  "branch": "codex/stopped-beat-watch-cure-4650",
+  "tree": "65ad04a33b773602aeb0dd526db76a2e3353265c",
+  "status": "",
+  "diff_check": "",
+  "new_commit_message": "test: use short POSIX temporary paths for beat-watch fixtures\n\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source cure pending independent recheck\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n\n",
+  "new_commit_numstat": "3\t2\tpackages/spine/tests/test_beat_watch.py\n",
+  "final_numstat": "45\t2\tARCHITECTURE_MAP.md\n197\t0\tinfra/BEAT_WATCH.md\n1\t0\tpackages/spine/operations/__init__.py\n82\t0\tpackages/spine/operations/alert_port.py\n609\t0\tpackages/spine/operations/beat_watch.py\n113\t0\tpackages/spine/tests/beat_watch_receiver.py\n539\t0\tpackages/spine/tests/test_beat_watch.py\n",
+  "final_test_blob": "f81c6854cc4e19eab9cbaa83e0865477e31a39f3",
+  "report_preserved_prefix": {
+    "bytes": 36719,
+    "sha256": "08b7e488d1ec1d4368c8a45b9b3b4db207ecb110e9db4bfed827c972c7c581a2"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "expected_since": "2026-01-01T00:08:20+00:00",
+  "grace": 10,
+  "crossing": {
+    "decision": {
+      "condition": "never_recorded",
+      "progress": false,
+      "recover": false,
+      "reason": null,
+      "clock_consistent": true,
+      "unchanged_seconds": 400.99,
+      "source_age_seconds": null,
+      "startup_timing": "source_clock_anchor",
+      "rebaseline": false
+    },
+    "timing": {
+      "previous": {
+        "outcome": "read",
+        "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": null,
+        "db_time": "2026-01-01T00:08:21+00:00",
+        "mono_start": 401,
+        "mono_end": 401.01,
+        "wall_started_at": "2026-01-01T00:08:21+00:00"
+      },
+      "null_observed_seconds": 0.0,
+      "ever_recorded": false,
+      "unchanged_since": 0.01
+    },
+    "source_seconds_after_expectation": 1
+  },
+  "at_grace_bound": {
+    "decision": {
+      "condition": "no_first_completion_observed",
+      "progress": false,
+      "recover": false,
+      "reason": "no_first_completion_observed",
+      "clock_consistent": true,
+      "unchanged_seconds": 409.99,
+      "source_age_seconds": null,
+      "startup_timing": "source_clock_anchor",
+      "rebaseline": false
+    },
+    "timing": {
+      "previous": {
+        "outcome": "read",
+        "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": null,
+        "db_time": "2026-01-01T00:08:30+00:00",
+        "mono_start": 410,
+        "mono_end": 410.01,
+        "wall_started_at": "2026-01-01T00:08:30+00:00"
+      },
+      "null_observed_seconds": 8.990000000000009,
+      "ever_recorded": false,
+      "unchanged_since": 0.01
+    },
+    "source_seconds_after_expectation": 10
+  },
+  "observed_only_after_expectation": {
+    "decision": {
+      "condition": "no_first_completion_observed",
+      "progress": false,
+      "recover": false,
+      "reason": "no_first_completion_observed",
+      "clock_consistent": false,
+      "unchanged_seconds": 411.99,
+      "source_age_seconds": null,
+      "startup_timing": "observed_coverage_only",
+      "rebaseline": false
+    },
+    "timing": {
+      "previous": {
+        "outcome": "read",
+        "observed_tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": null,
+        "db_time": "2026-01-01T00:08:22+00:00",
+        "mono_start": 412,
+        "mono_end": 412.01,
+        "wall_started_at": "2026-01-01T00:08:22+00:00"
+      },
+      "null_observed_seconds": 10.990000000000009,
+      "ever_recorded": false,
+      "unchanged_since": 0.01
+    }
+  }
+}

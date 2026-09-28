@@ -1,0 +1,14 @@
+{
+  "web/src/console/ConsoleShell.tsx": {
+    "expected_complete_bytes_equal": true,
+    "ordered_added_removed_equal": true,
+    "sha256": "e54e3d89ede031ef8c3aa387df6edfcdb98cb2c4b83a6c3d2faddaeb73c4ae91"
+  },
+  "web/src/console/ConsoleShell.test.tsx": {
+    "expected_complete_bytes_equal": true,
+    "ordered_added_removed_equal": true,
+    "sha256": "8d8a8de45f0ab0e6618a8f731e1b1a3349f4bd27a83d43c4e18cef9520a52fc3"
+  },
+  "original_test_bytes_preserved_except_extended_imports": true,
+  "original_report_prefix_preserved": true
+}

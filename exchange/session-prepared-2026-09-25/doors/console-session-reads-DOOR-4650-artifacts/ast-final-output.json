@@ -1,0 +1,5 @@
+{
+  "exit": 0,
+  "stdout": "{\n  \"all_original_nonimport_ast_identical_after_only_five_SessionRead_wrappers_removed\": true,\n  \"wrapper_children\": [\n    \"Escalations\",\n    \"Quarantine\",\n    \"Dispatch\",\n    \"Holds\",\n    \"Ledger\"\n  ],\n  \"note\": \"Whitespace-only JSX text normalized; comments excluded by TypeScript AST. All literal leaf text, actions, handlers, durations, useSeat and SignIn remain equal.\"\n}\n",
+  "stderr": ""
+}

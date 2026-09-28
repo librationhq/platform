@@ -1,0 +1,1189 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+> libration-member-web@0.1.0 test
+> vitest run --reporter=verbose src/console/ConsoleShell.test.tsx -t PR-34
+
+
+ RUN  v4.1.10 ~/.codex/worktrees/percard-sort-door/Libration AI Platform/web
+
+ ↓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > renders THE SANDBOX STRIP, which nothing rendered before
+ ↓ src/console/ConsoleShell.test.tsx > §6 — the two permanent strips > keeps the STANDING SAFETY LINE above the console
+ ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > renders the wordmark and the SESSION seat — never a constant
+ ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > says NO OPERATOR SIGNED IN and offers sign-in when the session is absent
+ ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > shows the RETIRED password door and the crossing that replaced it
+ ↓ src/console/ConsoleShell.test.tsx > §6 — the masthead keeps the SESSION operator on screen (A14 closed) > admits it could not read the seat rather than showing a name
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > paints the card and materializes NOTHING while the read is in flight
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the OPEN state in the seal register
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders a FROZEN switch with the named human and the reason
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO EPISODE RECORDED rather than naming nobody
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read rather than claiming a state
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > admits it could not read when a 200 PARSES TO A FALSY BODY
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > REFUSES the four rows that have no read behind them
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > renders the LAST BEAT as an elapsed AGE, never a wall clock
+ ↓ src/console/ConsoleShell.test.tsx > §5.5 — the rail's `This seat` reads the send posture live > says NO HEARTBEAT RECORDED when there is none — never amber, never blank
+ ↓ src/console/ConsoleShell.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on /console, and REPORTS what it could not judge
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > keeps the ACT BEHIND A COVER — nothing to hold until it is lifted
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > states the CONSEQUENCE in his own words, and keeps it on screen
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > refuses to arm without a typed reason
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > commits NOTHING on an early release
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > a full hold POSTS a reason and NOTHING that names a thrower
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > never throws on Enter — pointer-hold or Space-hold only
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > spends the DRAWN 3000ms and marks itself for reduced motion
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > names the human the SERVER will record, on the button itself
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the freeze switch, built from the drawing > offers NO ACT AT ALL when nobody is at the seat
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers only the LIFT on a frozen campus, and NOT in the alarm register
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > offers the THROW under a PLATFORM freeze this seat does not own
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > wears the ALARM REGISTER on the throw and only there
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > flips the STANDING STRIP from the act's own answer
+ ↓ src/console/ConsoleShell.test.tsx > §5.8 — the direction is the SWITCH's, never a toggle > shows the server's refusal quietly and leaves the switch WHERE IT WAS
+ ↓ src/console/ConsoleShell.test.tsx > axe — the freeze switch > finds no violation on the throw face
+ ↓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a LIST detail earns the existing fallback
+ ↓ src/console/ConsoleShell.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the freeze switch: a STRING detail is still the server's own words
+ × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat 1116ms
+   → expected 1 to be greater than 1
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe last inch could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat the machine destroyed could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"caseroom"[39m
+            [36m>[39m
+              [36m<p>[39m
+                [0mNo notice has been drafted on this card yet.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"What holds this card open"[39m
+              [33mclass[39m=[32m"holds"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat holds this card open could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"ledgrid"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"who"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m✕ no ledger[0m
+                [36m</b>[39m
+                [0m — the read failed (401)[0m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m...
+ × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat 1044ms
+   → expected 1 to be greater than 1
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe last inch could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat the machine destroyed could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"caseroom"[39m
+            [36m>[39m
+              [36m<p>[39m
+                [0mNo notice has been drafted on this card yet.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"What holds this card open"[39m
+              [33mclass[39m=[32m"holds"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat holds this card open could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"ledgrid"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"who"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m✕ no ledger[0m
+                [36m</b>[39m
+                [0m — the read failed (401)[0m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m...
+ × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat 1050ms
+   → expected 1 to be greater than 1
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe last inch could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat the machine destroyed could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"caseroom"[39m
+            [36m>[39m
+              [36m<p>[39m
+                [0mNo notice has been drafted on this card yet.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"What holds this card open"[39m
+              [33mclass[39m=[32m"holds"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat holds this card open could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"ledgrid"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"who"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m✕ no ledger[0m
+                [36m</b>[39m
+                [0m — the read failed (401)[0m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m...
+ × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat 1051ms
+   → expected 1 to be greater than 1
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe last inch could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat the machine destroyed could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"caseroom"[39m
+            [36m>[39m
+              [36m<p>[39m
+                [0mNo notice has been drafted on this card yet.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"What holds this card open"[39m
+              [33mclass[39m=[32m"holds"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat holds this card open could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"ledgrid"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"who"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m✕ no ledger[0m
+                [36m</b>[39m
+                [0m — the read failed (401)[0m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m...
+ × src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat 1036ms
+   → expected 1 to be greater than 1
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe last inch could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat the machine destroyed could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"caseroom"[39m
+            [36m>[39m
+              [36m<p>[39m
+                [0mNo notice has been drafted on this card yet.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"What holds this card open"[39m
+              [33mclass[39m=[32m"holds"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat holds this card open could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"ledgrid"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"who"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m✕ no ledger[0m
+                [36m</b>[39m
+                [0m — the read failed (401)[0m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m...
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 33 skipped (38)
+   Start at  08:10:09
+   Duration  6.37s (transform 140ms, setup 0ms, import 353ms, tests 5.30s, environment 564ms)
+
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > escalations refreshes after the actual form resolves a seat
+ FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > quarantine refreshes after the actual form resolves a seat
+ FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > dispatch refreshes after the actual form resolves a seat
+ FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > holds refreshes after the actual form resolves a seat
+ FAIL  src/console/ConsoleShell.test.tsx > PR-34 existing gated reads follow ordinary sign-in > ledger refreshes after the actual form resolves a seat
+AssertionError: expected 1 to be greater than 1
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<header>[39m
+        [36m<div[39m
+          [33maria-label[39m=[32m"Emergency guidance"[39m
+          [33mclass[39m=[32m"safety-line"[39m
+          [33mrole[39m=[32m"note"[39m
+        [36m>[39m
+          [36m<strong>[39m
+            [0mEmergency?[0m
+          [36m</strong>[39m
+          [0m Call [0m
+          [36m<strong>[39m
+            [0m911[0m
+          [36m</strong>[39m
+          [0m now, or Campus Safety at [0m
+          [36m<strong>[39m
+            [0m555-0199 (demo)[0m
+          [36m</strong>[39m
+          [0m. This page never waits on AI for an emergency.[0m
+          [0m [0m
+          [36m<a[39m
+            [33mhref[39m=[32m"/emergency-help"[39m
+          [36m>[39m
+            [0mIs this an emergency?[0m
+          [36m</a>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"console"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"sandbox"[39m
+        [36m>[39m
+          [36m<b>[39m
+            [0mSANDBOX[0m
+          [36m</b>[39m
+          [0m — non-production · every person and place is fictional · nothing here can reach a phone[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"surface"[39m
+        [36m>[39m
+          [36m<header[39m
+            [33mclass[39m=[32m"mast"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"wordmark"[39m
+            [36m>[39m
+              [0mLIBRATION[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"meta"[39m
+            [36m>[39m
+              [0mMeridian Ridge University (synthetic) · Dean Rivera[0m
+            [36m</span>[39m
+          [36m</header>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"room"[39m
+          [36m>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Unreached — the last inch"[39m
+              [33mclass[39m=[32m"escalations"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe last inch could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — the last inch names an unreached person, so it answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Destroyed — what the machine could not process"[39m
+              [33mclass[39m=[32m"quarantine"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat the machine destroyed could not be read from this seat[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what a campus destroyed answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"The queue — Screen 2, storm"[39m
+              [33mclass[39m=[32m"storm"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"esccalm"[39m
+              [36m>[39m
+                [0mno cards waiting[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+              [33mclass[39m=[32m"dispatch"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mthe dispatch lane could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — pages and assignments answer only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"caseroom"[39m
+            [36m>[39m
+              [36m<p>[39m
+                [0mNo notice has been drafted on this card yet.[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33maria-label[39m=[32m"What holds this card open"[39m
+              [33mclass[39m=[32m"holds"[39m
+            [36m>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"escrefused"[39m
+                [33mrole[39m=[32m"status"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0mwhat holds this card open could not be read[0m
+                [36m</b>[39m
+                [0m — no operator is signed in — what holds a card open answers only to a witnessed seat[0m
+              [36m</p>[39m
+            [36m</section>[39m
+            [36m<section[39m
+              [33mclass[39m=[32m"ledgrid"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"who"[39m
+              [36m>[39m
+                [36m<b>[39m
+                  [0m✕ no ledger[0m
+                [36m</b>[39m
+                [0m — the read failed (401)[0m
+              [36m</div>[39m
+            [36m</section>[39m
+            [36m<aside[39m
+              [33mclass[39m=[32m"rail"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"card railcard"[39m
+              [36m>[39m
+                [36m<h4>[39m
+                  [0mThis seat[0m
+                [36m</h4>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mSends[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v seal"[39m
+                  [36m>[39m
+                    [0mopen[0m
+                  [36m</span>[39m
+                [36m</div>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"kv"[39m
+                [36m>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"k"[39m
+                  [36m>[39m
+                    [0mLast beat[0m
+                  [36m</span>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"v"[39m
+                  [36m>[39m
+                    [0mno heartbeat recorded[0m
+                  [36m...
+ ❯ src/console/ConsoleShell.test.tsx:989:86
+    987|     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    988|     await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTr…
+    989|     await waitFor(() => expect(calls.filter(url => url.endsWith('/' + …
+       |                                                                                      ^
+    990|     await waitFor(() => expect(view.container.textContent).toContain(c…
+    991|     expect(screen.queryByText(refused)).toBeNull()
+ ❯ runWithExpensiveErrorDiagnosticsDisabled ../../../../../Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback ../../../../../Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback ../../../../../Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/wait-for.js:118:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+

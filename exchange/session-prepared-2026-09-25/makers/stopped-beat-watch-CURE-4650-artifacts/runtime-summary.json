@@ -1,0 +1,229 @@
+{
+  "primary.json": {
+    "children": 24,
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 2,
+    "observations": 58,
+    "episodes": [
+      {
+        "id": "92f8ed0f-f6a5-4705-a9ef-e63c7c0e62dc",
+        "state": "completion_resumed",
+        "reason": "no_completed_beat_recorded",
+        "recovery_status": "observed"
+      },
+      {
+        "id": "c53d499d-1027-4b6b-b348-39490954497f",
+        "state": "open",
+        "reason": "no_completed_beat_recorded",
+        "recovery_status": "awaiting_credible_fresh_progress"
+      }
+    ],
+    "messages": [
+      {
+        "id": "d0341694-0d3c-419e-b9d0-50cbd9917caa",
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 2
+      },
+      {
+        "id": "4749ebdd-0ea1-4c1f-8deb-04ac571c293d",
+        "kind": "recovery",
+        "status": "accepted",
+        "attempt_count": 2
+      },
+      {
+        "id": "927f247c-8eb2-4398-874c-a517beab69b1",
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 2
+      }
+    ],
+    "accepted_payloads_and_receipts_equal_independent_receiver": true,
+    "state_directory_absent": true,
+    "socket_absent": true,
+    "first": {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T02:10:08.677309+00:00",
+      "db_time": "2026-09-28T02:10:08.739237+00:00"
+    },
+    "fresh": {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T02:10:13.144438+00:00",
+      "db_time": "2026-09-28T02:10:13.205625+00:00"
+    }
+  },
+  "unreadable-singleton.json": {
+    "children": 8,
+    "child_exits": [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 1,
+    "observations": 13,
+    "episodes": [
+      {
+        "id": "ad44fa0e-7ac4-485c-8b05-1b9cd8caa99c",
+        "state": "open",
+        "reason": "source_observation_unavailable",
+        "recovery_status": "awaiting_credible_fresh_progress"
+      }
+    ],
+    "messages": [
+      {
+        "id": "a4af18c8-1f8f-493e-a6ce-285f16d6bd86",
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 1
+      }
+    ],
+    "accepted_payloads_and_receipts_equal_independent_receiver": true,
+    "state_directory_absent": true,
+    "socket_absent": true
+  },
+  "unknown-order-exhaustion.json": {
+    "children": 6,
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 0,
+    "observations": 2,
+    "episodes": [
+      {
+        "id": "1cc6c8fa-2d6b-4cc1-9bc8-c68c35334173",
+        "state": "completion_resumed",
+        "reason": "no_completed_beat_recorded",
+        "recovery_status": "observed"
+      }
+    ],
+    "messages": [
+      {
+        "id": "6bcdbda4-171a-4143-8d00-8e70d0019c6d",
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 3
+      },
+      {
+        "id": "9b1cc0b6-086f-435c-8ea0-a37094d7ed98",
+        "kind": "recovery",
+        "status": "accepted",
+        "attempt_count": 1
+      },
+      {
+        "id": "0089991b-2ba1-48bd-b3af-53400e894f5e",
+        "kind": "opening",
+        "status": "exhausted",
+        "attempt_count": 4
+      },
+      {
+        "id": "8e110d18-98fa-4b2a-b730-76e15e7b3829",
+        "kind": "recovery",
+        "status": "blocked_on_unaccepted_opening",
+        "attempt_count": 0
+      }
+    ],
+    "accepted_payloads_and_receipts_equal_independent_receiver": true,
+    "state_directory_absent": true,
+    "socket_absent": true
+  },
+  "continued.json": {
+    "children": 11,
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 1,
+    "observations": 30,
+    "episodes": [],
+    "messages": [],
+    "accepted_payloads_and_receipts_equal_independent_receiver": true,
+    "state_directory_absent": true,
+    "socket_absent": true,
+    "continued_samples": [
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:09:56.300627+00:00",
+        "db_time": "2026-09-28T02:09:56.351717+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:09:56.620589+00:00",
+        "db_time": "2026-09-28T02:09:56.678748+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:09:57.287712+00:00",
+        "db_time": "2026-09-28T02:09:57.326586+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:09:57.938222+00:00",
+        "db_time": "2026-09-28T02:09:57.977333+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:09:58.576785+00:00",
+        "db_time": "2026-09-28T02:09:58.622787+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:09:59.293621+00:00",
+        "db_time": "2026-09-28T02:09:59.355256+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:10:00.044135+00:00",
+        "db_time": "2026-09-28T02:10:00.111144+00:00"
+      },
+      {
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "mark": "2026-09-28T02:10:00.978588+00:00",
+        "db_time": "2026-09-28T02:10:01.045072+00:00"
+      }
+    ]
+  }
+}

@@ -1,0 +1,116 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+ RUN  v4.1.10 /private/tmp/console-door4650-kg3ndvi0/independent
+
+ ✓ door.test.tsx > escalations: a retired JSON body cannot overwrite current refusal 80ms
+ ✓ door.test.tsx > quarantine: a retired JSON body cannot overwrite current refusal 59ms
+ ✓ door.test.tsx > dispatch: a retired JSON body cannot overwrite current refusal 59ms
+ ✓ door.test.tsx > holds: a retired JSON body cannot overwrite current refusal 58ms
+ ✓ door.test.tsx > ledger: a retired JSON body cannot overwrite current refusal 59ms
+ ✓ door.test.tsx > escalations: A to B to A does not revive either retired response 3ms
+ ✓ door.test.tsx > quarantine: A to B to A does not revive either retired response 3ms
+ ✓ door.test.tsx > dispatch: A to B to A does not revive either retired response 4ms
+ ✓ door.test.tsx > holds: A to B to A does not revive either retired response 4ms
+ ✓ door.test.tsx > ledger: A to B to A does not revive either retired response 4ms
+ × door.test.tsx > all dispatch draft fields survive equal identity and clear on actual identity change 1026ms
+   → Unable to find a label with the text of: The card to assign, by its id
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+      [33mclass[39m=[32m"dispatch"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe dispatch lane could not be read[0m
+        [36m</b>[39m
+        [0m — Body is unusable: Body has already been read[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+      [33mclass[39m=[32m"dispatch"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe dispatch lane could not be read[0m
+        [36m</b>[39m
+        [0m — Body is unusable: Body has already been read[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ✓ door.test.tsx > actual shell selected-card rerender preserves the seat-wide draft and open posture/queue nodes 36ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Start at  08:12:50
+   Duration  2.15s (transform 100ms, setup 0ms, import 167ms, tests 1.40s, environment 338ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  door.test.tsx > all dispatch draft fields survive equal identity and clear on actual identity change
+TestingLibraryElementError: Unable to find a label with the text of: The card to assign, by its id
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+      [33mclass[39m=[32m"dispatch"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe dispatch lane could not be read[0m
+        [36m</b>[39m
+        [0m — Body is unusable: Body has already been read[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-label[39m=[32m"Dispatch — pages and assignments"[39m
+      [33mclass[39m=[32m"dispatch"[39m
+    [36m>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"escrefused"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<b>[39m
+          [0mthe dispatch lane could not be read[0m
+        [36m</b>[39m
+        [0m — Body is unusable: Body has already been read[0m
+      [36m</p>[39m
+    [36m</section>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ❯ waitForWrapper ../../../..~/Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ ../../../..~/Work/Libration AI Platform/web/node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ door.test.tsx:37:146
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

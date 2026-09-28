@@ -1,0 +1,186 @@
+{
+  "primary.json": {
+    "runs": 2,
+    "observations": 57,
+    "episodes": 2,
+    "messages": [
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 2,
+        "message_id": "4479b655-8199-422e-b92a-5da1d3201e19",
+        "episode_id": "b8152526-a4f0-4504-b1fc-8fb66b0e9d52"
+      },
+      {
+        "kind": "recovery",
+        "status": "accepted",
+        "attempt_count": 2,
+        "message_id": "c3ad46e0-18a3-4b3f-9308-0c64ad21eb05",
+        "episode_id": "b8152526-a4f0-4504-b1fc-8fb66b0e9d52"
+      },
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 2,
+        "message_id": "ed7d60f0-acb3-44be-bf39-46d6e9bb711e",
+        "episode_id": "d95e9b1e-8a6f-4b28-9245-43748509ba95"
+      }
+    ],
+    "child_count": 27,
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "state": "/tmp/bw4650-gpjq_x1w",
+    "state_exists": false,
+    "socket_bytes": 27,
+    "socket_exists": false,
+    "accepted_payload_receipt_equality": true,
+    "opening_acceptance_before_recovery_attempt": true,
+    "first": {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T02:23:13.445086+00:00",
+      "db_time": "2026-09-28T02:23:13.485569+00:00"
+    },
+    "fresh": {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T02:23:18.033112+00:00",
+      "db_time": "2026-09-28T02:23:18.071906+00:00"
+    },
+    "before_restart_episodes": 1,
+    "before_restart_state": "completion_resumed"
+  },
+  "unreadable-singleton.json": {
+    "runs": 1,
+    "observations": 13,
+    "episodes": 1,
+    "messages": [
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 1,
+        "message_id": "6f7c68e9-5428-4303-ba2a-d2fd802dca11",
+        "episode_id": "d782121e-9ac6-4921-982a-fc1506f520e0"
+      }
+    ],
+    "child_count": 8,
+    "child_exits": [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0
+    ],
+    "state": "/tmp/bw4650-_ay0hmd4",
+    "state_exists": false,
+    "socket_bytes": 27,
+    "socket_exists": false,
+    "accepted_payload_receipt_equality": true,
+    "opening_acceptance_before_recovery_attempt": true
+  },
+  "unknown-order-exhaustion.json": {
+    "runs": 0,
+    "observations": 2,
+    "episodes": 1,
+    "messages": [
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 3,
+        "message_id": "7343dcfb-c8b5-4049-a107-6ba7e37d0cc2",
+        "episode_id": "c74fe664-0c6e-4783-83a2-500f7bc8ff35"
+      },
+      {
+        "kind": "recovery",
+        "status": "accepted",
+        "attempt_count": 1,
+        "message_id": "21264345-c058-4f95-9e12-3c531c47b258",
+        "episode_id": "c74fe664-0c6e-4783-83a2-500f7bc8ff35"
+      },
+      {
+        "kind": "opening",
+        "status": "exhausted",
+        "attempt_count": 4,
+        "message_id": "65306986-66a5-4fce-a7fb-5fcad31757b3",
+        "episode_id": "episode-two"
+      },
+      {
+        "kind": "recovery",
+        "status": "blocked_on_unaccepted_opening",
+        "attempt_count": 0,
+        "message_id": "d6a0da96-ee04-4aea-acfc-1c6c03bed975",
+        "episode_id": "episode-two"
+      }
+    ],
+    "child_count": 6,
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "state": "/tmp/bw4650-dfsp3glk",
+    "state_exists": false,
+    "socket_bytes": 27,
+    "socket_exists": false,
+    "accepted_payload_receipt_equality": true,
+    "opening_acceptance_before_recovery_attempt": true
+  },
+  "continued.json": {
+    "runs": 1,
+    "observations": 31,
+    "episodes": 0,
+    "messages": [],
+    "child_count": 11,
+    "child_exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "state": "/tmp/bw4650-xbjinzn2",
+    "state_exists": false,
+    "socket_bytes": 27,
+    "socket_exists": false,
+    "accepted_payload_receipt_equality": true,
+    "opening_acceptance_before_recovery_attempt": true,
+    "advancing_marks": 8
+  }
+}

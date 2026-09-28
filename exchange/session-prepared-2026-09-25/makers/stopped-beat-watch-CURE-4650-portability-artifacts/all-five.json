@@ -1,0 +1,13 @@
+{
+  "command": [
+    "python3",
+    "evals/check_landing.py",
+    "--base",
+    "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "--head",
+    "HEAD"
+  ],
+  "exit": 0,
+  "stdout": "check_landing: base ac26388c7d81  head HEAD  8 commit(s)  7 path(s)\n\u2022 sealed set: \u2713 none of the 12 sealed paths touched, no never-open lane touched\n\u2022 append-only: \u2713 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer\n  \u00b7 fix_plan.md untouched\n  \u00b7 session/HANDOFF_LOG.md untouched\n\u2022 trailers: \u2713 8 commit(s), parsed by `git interpret-trailers --parse`\n  \u00b7 1296b7a declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source cure pending indep\n  \u00b7 995096f declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source cure pending indep\n  \u00b7 1da5cfb declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source cure pending indep\n  \u00b7 12341b0 declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pendin\n  \u00b7 2b8cd32 declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pendin\n  \u00b7 53157fc declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pendin\n  \u00b7 965030d declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pendin\n  \u00b7 ff86d8e declares: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pendin\n\u2022 digests: \u2713 0 claim(s) added, 0 checkable against the tree\n\u2022 person-data: \u2713 clean over 1586 added line(s) in 7 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)\n\ncheck_landing: \u2713 all five checks clean\n",
+  "stderr": ""
+}

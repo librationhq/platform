@@ -1,0 +1,106 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "resources-before",
+    "command": [
+      "docker",
+      "ps",
+      "-a",
+      "--filter",
+      "name=^spine-intake-test-pg-4651$",
+      "--format",
+      "{{.Names}} {{.Status}}"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "red",
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires",
+      "packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_crossing_cannot_count_unreadable_gap_or_new_run",
+      "-v"
+    ],
+    "exit": 1
+  },
+  {
+    "name": "final",
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_beat_watch",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_archmap",
+      "-v"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "map",
+    "command": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "all-five",
+    "command": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "--head",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "owned-cleanup",
+    "command": [
+      "python3",
+      "-c",
+      "from packages.spine.tests import db_util; assert db_util.WORKER == 4651; db_util.stop_db()"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "resources-after",
+    "command": [
+      "docker",
+      "ps",
+      "-a",
+      "--filter",
+      "name=^spine-intake-test-pg-4651$",
+      "--format",
+      "{{.Names}} {{.Status}}"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "volume-after-0",
+    "command": [
+      "docker",
+      "volume",
+      "inspect",
+      "4026697a74e7bd635a3c581fcbefe44df0eb584b9932224a9c5f12b56554a2c3"
+    ],
+    "exit": 1
+  },
+  {
+    "name": "closure",
+    "command": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "status",
+      "--short"
+    ],
+    "exit": 0
+  }
+]

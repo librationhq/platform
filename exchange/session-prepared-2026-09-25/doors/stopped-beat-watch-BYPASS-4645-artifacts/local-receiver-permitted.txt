@@ -1,0 +1,7 @@
+test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance) ... ok
+test_unreadable_source_receiver_and_singleton_are_independent (packages.spine.tests.test_beat_watch.BeatWatchLocalProcesses.test_unreadable_source_receiver_and_singleton_are_independent) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 7.655s
+
+OK

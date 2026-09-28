@@ -1,0 +1,100 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "resources-before",
+    "command": [
+      "docker",
+      "ps",
+      "-a",
+      "--filter",
+      "name=^spine-intake-test-pg-4650$",
+      "--format",
+      "{{.Names}} {{.Status}}"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "final",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_beat_watch",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_archmap",
+      "-v"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "test_expectation_in_future_does_not_spend_startup_grace (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_expectation_in_future_does_not_spend_startup_grace) ... ok\ntest_old_equal_future_regressed_and_epoch_change_never_recover (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_old_equal_future_regressed_and_epoch_change_never_recover) ... ok\ntest_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump) ... ok\ntest_returned_null_after_completion_is_not_a_first_completion_alarm (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_returned_null_after_completion_is_not_a_first_completion_alarm) ... ok\ntest_stale_routes_require_corroboration_and_equality_is_stale (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_stale_routes_require_corroboration_and_equality_is_stale) ... ok\ntest_startup_crossing_cannot_count_unreadable_gap_or_new_run (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_crossing_cannot_count_unreadable_gap_or_new_run) ... ok\ntest_startup_observed_grace_survives_restart_without_renewal (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_observed_grace_survives_restart_without_renewal) ... ok\ntest_startup_straddle_excludes_pre_expectation_coverage_then_expires (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_startup_straddle_excludes_pre_expectation_coverage_then_expires) ... ok\ntest_unreadable_intervals_and_new_run_do_not_count_as_unchanged (packages.spine.tests.test_beat_watch.BeatWatchDecisions.test_unreadable_intervals_and_new_run_do_not_count_as_unchanged) ... ok\ntest_receipt_identity_validation_and_invalid_success_remain_unknown (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_receipt_identity_validation_and_invalid_success_remain_unknown) ... ok\ntest_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline) ... ok\ntest_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance (packages.spine.tests.test_beat_watch.BeatWatchJournal.test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance) ... ok\ntest_configuration_and_required_state_refuse_without_reinitializing (packages.spine.tests.test_beat_watch.BeatWatchLocalProcesses.test_configuration_and_required_state_refuse_without_reinitializing) ... ok\ntest_unreadable_source_receiver_and_singleton_are_independent (packages.spine.tests.test_beat_watch.BeatWatchLocalProcesses.test_unreadable_source_receiver_and_singleton_are_independent) ... ok\ntest_continued_real_beats_do_not_open_stale_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_continued_real_beats_do_not_open_stale_episode) ... ok\ntest_null_disabled_expected_startup_and_missing_tenant_are_distinct (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_null_disabled_expected_startup_and_missing_tenant_are_distinct) ... ok\ntest_real_stopped_worker_receipt_recovery_restart_second_episode (packages.spine.tests.test_beat_watch.BeatWatchProcesses.test_real_stopped_worker_receipt_recovery_restart_second_episode) ... ok\ntest_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)\n**THE AXIS THE SET CONVERSION DROPPED \u2014 and it needs its own ... ok\ntest_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)\n**v1.20 makes skipping an existing check a campaign P0, and ... ok\ntest_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)\n**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok\ntest_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)\n**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE \u2014 ... ok\ntest_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok\ntest_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)\nThe reachability half. A glob that matched nothing, or a scan ... ok\ntest_a_refusal_is_this_modules_own_failure (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_refusal_is_this_modules_own_failure)\nF7: a planted refused shape \u2014 a module that is a symlink out of ... ok\ntest_a_router_the_reader_cannot_resolve_is_listed (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_router_the_reader_cannot_resolve_is_listed)\nF8b: a route whose receiver is not a name bound once, at module ... ok\ntest_an_openssl_run_through_a_name_is_seen (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_openssl_run_through_a_name_is_seen)\nF9: an argument list headed by a name the module binds to an ... ok\ntest_an_unread_shape_is_listed_never_dropped (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_unread_shape_is_listed_never_dropped)\nF8: every shape the header names as listed \u2014 route, router prefix, ... ok\ntest_every_read_goes_through_read (packages.spine.tests.test_archmap.ArchitectureMapTest.test_every_read_goes_through_read)\nF3: `_read` is the only door. No `open(`, `.open(`, ... ok\ntest_no_read_or_process_escapes_at_run_time (packages.spine.tests.test_archmap.ArchitectureMapTest.test_no_read_or_process_escapes_at_run_time)\nF3 at run time (door 4532 A10; door 4531 A2's residual): a fresh ... ok\ntest_only_the_explorer_is_imported (packages.spine.tests.test_archmap.ArchitectureMapTest.test_only_the_explorer_is_imported)\nF5: a generation in a fresh interpreter imports no project module ... ok\ntest_read_resolves_before_it_opens (packages.spine.tests.test_archmap.ArchitectureMapTest.test_read_resolves_before_it_opens)\nF3: `_read` resolves a path BEFORE it opens it. A `..` spelling ... ok\ntest_the_committed_map_is_the_tree (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_committed_map_is_the_tree)\nF1: the committed bytes ARE a fresh regeneration, or RED. ... ok\ntest_the_generator_calls_no_clock (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_calls_no_clock)\nF4b: no clock in `tools/archmap.py` \u2014 no import of `datetime`, ... ok\ntest_the_generator_reads_only_its_walk (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_reads_only_its_walk)\nF3: every file read during a generation is inside the walk, and ... ok\ntest_the_map_leaks_no_private_symbol_person_shape_path_or_stamp (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp)\nF4, by the map's own bytes. ... ok\ntest_the_teeth_run_the_generator_unpatched (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_teeth_run_the_generator_unpatched)\nF3c: every function of the generator the teeth run is the tool's ... ok\n\n----------------------------------------------------------------------\nRan 36 tests in 93.253s\n\nOK\n"
+  },
+  {
+    "name": "boundaries",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_health_seam",
+      "packages.spine.tests.test_console_posture",
+      "-v"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "test_the_Dockerfiles_pins_MATCH_the_declared_dependencies (packages.spine.tests.test_health_seam.DockerfileDeclaration.test_the_Dockerfiles_pins_MATCH_the_declared_dependencies) ... ok\ntest_the_THREE_commands_ride_ONE_image (packages.spine.tests.test_health_seam.DockerfileDeclaration.test_the_THREE_commands_ride_ONE_image)\nThe runbook's whole reason for one image: *\"what the API runs is ... ok\ntest_the_image_runs_as_NON_ROOT (packages.spine.tests.test_health_seam.DockerfileDeclaration.test_the_image_runs_as_NON_ROOT)\n\u00a7III.1, verbatim: *\"runs as non-root\"*. Asserted on the file ... ok\ntest_the_test_only_dep_is_NOT_INSTALLED_in_the_image (packages.spine.tests.test_health_seam.DockerfileDeclaration.test_the_test_only_dep_is_NOT_INSTALLED_in_the_image)\nAsserted on the INSTALLED PINS, not on the file's text: the ... ok\n~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa\ntest_INVERTING_the_route_order_really_does_break_the_api (packages.spine.tests.test_health_seam.HealthSeam.test_INVERTING_the_route_order_really_does_break_the_api)\nTHE ORDERING ASSERTION, DRIVEN ON THIS APP. ... ok\ntest_NOTHING_registers_a_route_below_the_mount_call (packages.spine.tests.test_health_seam.HealthSeam.test_NOTHING_registers_a_route_below_the_mount_call)\n`app.py`'s ordering, read out of `app.py` \u2014 and the second draft of ... ok\ntest_a_BLANK_key_is_unconfigured_not_configured (packages.spine.tests.test_health_seam.HealthSeam.test_a_BLANK_key_is_unconfigured_not_configured)\n`_ingredients` strips before testing, and so must this: an env var ... ok\ntest_a_MALFORMED_notice_link_gets_the_shell_and_its_911_line (packages.spine.tests.test_health_seam.HealthSeam.test_a_MALFORMED_notice_link_gets_the_shell_and_its_911_line)\n`/n/` is deliberately NOT a refused prefix. Nothing but a mangled ... ok\ntest_a_console_DEEP_LINK_serves_the_shell_and_not_a_404 (packages.spine.tests.test_health_seam.HealthSeam.test_a_console_DEEP_LINK_serves_the_shell_and_not_a_404)\n`/console/cards/{id}` is resolved by TanStack Router in the ... ok\ntest_a_dead_database_is_a_LOUD_500_and_not_a_quiet_false (packages.spine.tests.test_health_seam.HealthSeam.test_a_dead_database_is_a_LOUD_500_and_not_a_quiet_false)\nTHE CEILING, DRIVEN. With the database gone, the operator gate ... ok\ntest_a_missing_TENANT_env_is_LOUD_and_not_a_database_outage (packages.spine.tests.test_health_seam.HealthSeam.test_a_missing_TENANT_env_is_LOUD_and_not_a_database_outage)\nThe narrow catch, driven. A deploy that forgot `SPINE_TENANT_ID` ... ok\ntest_a_missing_build_serves_the_api_and_NOT_a_fake_console (packages.spine.tests.test_health_seam.HealthSeam.test_a_missing_build_serves_the_api_and_NOT_a_fake_console)\nCI's real state (`web/dist` is git-ignored) and any image whose ... ok\ntest_a_non_GET_miss_becomes_405_and_stays_JSON (packages.spine.tests.test_health_seam.HealthSeam.test_a_non_GET_miss_becomes_405_and_stays_JSON)\nTHE ONE EXTERNALLY-VISIBLE BEHAVIOUR CHANGE THIS MOUNT MAKES, ... ok\ntest_an_UNREACHABLE_database_reports_itself_and_does_not_guess (packages.spine.tests.test_health_seam.HealthSeam.test_an_UNREACHABLE_database_reports_itself_and_does_not_guess)\n`db_reachable: false`, with every DB-derived fact `None` rather ... ok\ntest_healthz_LEAKS_NOTHING (packages.spine.tests.test_health_seam.HealthSeam.test_healthz_LEAKS_NOTHING)\nTHE WHOLE BODY, AS ONE VALUE. ... ok\ntest_healthz_answers_WITHOUT_a_session (packages.spine.tests.test_health_seam.HealthSeam.test_healthz_answers_WITHOUT_a_session) ... ok\ntest_healthz_answers_the_SAME_when_the_world_is_broken (packages.spine.tests.test_health_seam.HealthSeam.test_healthz_answers_the_SAME_when_the_world_is_broken)\nIt is a LIVENESS check, and this pins the claim its docstring ... ok\ntest_no_beat_ever_recorded_reads_as_ABSENT_and_not_as_zero (packages.spine.tests.test_health_seam.HealthSeam.test_no_beat_ever_recorded_reads_as_ABSENT_and_not_as_zero)\n0098 seeds no default, deliberately, and a campus whose worker is ... ok\ntest_the_MACHINE_PREFIX_gate_cannot_be_bypassed_by_slashes_or_case (packages.spine.tests.test_health_seam.HealthSeam.test_the_MACHINE_PREFIX_gate_cannot_be_bypassed_by_slashes_or_case)\n**A1 (the 5f073fb1 retro-door's live finding), DRIVEN \u2014 then ... ok\ntest_the_REAL_api_routes_are_untouched_by_the_mount (packages.spine.tests.test_health_seam.HealthSeam.test_the_REAL_api_routes_are_untouched_by_the_mount)\nThe other half of the same guarantee: the guard above must not have ... ok\ntest_the_beat_AGE_is_the_servers_own_subtraction (packages.spine.tests.test_health_seam.HealthSeam.test_the_beat_AGE_is_the_servers_own_subtraction) ... ok\ntest_the_beat_is_the_RAILS_OWN_READ_and_cannot_disagree (packages.spine.tests.test_health_seam.HealthSeam.test_the_beat_is_the_RAILS_OWN_READ_and_cannot_disagree)\nThe seat has two readouts of `spine.tenants.last_beat_at` \u2014 this ... ok\ntest_the_fallback_REFUSES_the_machine_prefixes (packages.spine.tests.test_health_seam.HealthSeam.test_the_fallback_REFUSES_the_machine_prefixes)\nMEASURED BEFORE THIS WAS WRITTEN: with no guard, `GET /api/nope` ... ok\ntest_the_honest_picture_CARRIES_the_four_facts_with_a_session (packages.spine.tests.test_health_seam.HealthSeam.test_the_honest_picture_CARRIES_the_four_facts_with_a_session)\n**\"THE FOUR FACTS\" IS THE RULING'S FOUR, AND THE ROUTE NOW CARRIES ... ok\ntest_the_honest_picture_REFUSES_without_a_session (packages.spine.tests.test_health_seam.HealthSeam.test_the_honest_picture_REFUSES_without_a_session)\nTHE LOAD-BEARING TEST IN THIS FILE. ... ok\ntest_the_members_notice_page_is_not_shadowed (packages.spine.tests.test_health_seam.HealthSeam.test_the_members_notice_page_is_not_shadowed)\n`GET /n/{token}` is server-rendered onto a dying phone (E15.3). It ... ok\ntest_the_mind_does_NOT_read_the_legacy_constants_key_on_a_routed_campus (packages.spine.tests.test_health_seam.HealthSeam.test_the_mind_does_NOT_read_the_legacy_constants_key_on_a_routed_campus)\nThe drift this arc closes, driven from the other side: on a ... ok\ntest_the_mind_with_a_key_reads_CONFIGURED (packages.spine.tests.test_health_seam.HealthSeam.test_the_mind_with_a_key_reads_CONFIGURED)\nThe other half, and the drift guard: this sets ... ok\ntest_the_mind_with_no_key_reads_UNCONFIGURED_and_does_not_raise (packages.spine.tests.test_health_seam.HealthSeam.test_the_mind_with_no_key_reads_UNCONFIGURED_and_does_not_raise)\nC3-1a's *\"unconfigured honesty preserved until his funded key ... ok\ntest_the_mount_is_registered_exactly_once (packages.spine.tests.test_health_seam.HealthSeam.test_the_mount_is_registered_exactly_once)\n**RE-GRADED (the A-pass, 2026-08-21). THE OLD EXPECTATION WAS THE ... ok\ntest_the_spend_breaker_reads_BOTH_ways_against_the_ratified_ceiling (packages.spine.tests.test_health_seam.HealthSeam.test_the_spend_breaker_reads_BOTH_ways_against_the_ratified_ceiling)\n**THE REASON THIS FIELD SHIPPED AT ALL.** `spend_ceiling_reached` ... ok\ntest_a_FOREIGN_campus_freeze_does_not_close_THIS_campus (packages.spine.tests.test_console_posture.SendPostureTest.test_a_FOREIGN_campus_freeze_does_not_close_THIS_campus) ... ok\ntest_a_FOREIGN_campus_heartbeat_is_not_THIS_campuss (packages.spine.tests.test_console_posture.SendPostureTest.test_a_FOREIGN_campus_heartbeat_is_not_THIS_campuss)\nThe tenant predicate on the new statement, held the way ... ok\ntest_a_GLOBAL_freeze_is_reported_as_the_wider_truth (packages.spine.tests.test_console_posture.SendPostureTest.test_a_GLOBAL_freeze_is_reported_as_the_wider_truth) ... ok\ntest_a_MISSING_platform_row_reads_as_FROZEN (packages.spine.tests.test_console_posture.SendPostureTest.test_a_MISSING_platform_row_reads_as_FROZEN) ... ok\ntest_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON (packages.spine.tests.test_console_posture.SendPostureTest.test_a_campus_freeze_carries_its_NAMED_HUMAN_and_REASON) ... ok\ntest_a_campus_that_never_threw_its_switch_is_OPEN (packages.spine.tests.test_console_posture.SendPostureTest.test_a_campus_that_never_threw_its_switch_is_OPEN) ... ok\ntest_an_OPEN_switch_shows_NO_episode (packages.spine.tests.test_console_posture.SendPostureTest.test_an_OPEN_switch_shows_NO_episode) ... ok\ntest_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all (packages.spine.tests.test_console_posture.SendPostureTest.test_an_UNATTRIBUTED_freeze_cannot_BE_MADE_at_all) ... ok\ntest_the_ATTRIBUTION_holds_when_episodes_SHARE_A_TIMESTAMP (packages.spine.tests.test_console_posture.SendPostureTest.test_the_ATTRIBUTION_holds_when_episodes_SHARE_A_TIMESTAMP) ... ok\ntest_the_LAST_BEAT_is_served_and_ABSENCE_is_a_VALUE (packages.spine.tests.test_console_posture.SendPostureTest.test_the_LAST_BEAT_is_served_and_ABSENCE_is_a_VALUE)\n**A38's honest middle, ruled C3-4 (THE THIRD COUNCIL ... ok\ntest_the_display_AGREES_with_the_fences_own_sql (packages.spine.tests.test_console_posture.SendPostureTest.test_the_display_AGREES_with_the_fences_own_sql) ... ok\n\n----------------------------------------------------------------------\nRan 42 tests in 42.973s\n\nOK\n"
+  },
+  {
+    "name": "resources-before-final-cleanup",
+    "command": [
+      "docker",
+      "ps",
+      "-a",
+      "--filter",
+      "name=^spine-intake-test-pg-4650$",
+      "--format",
+      "{{.Names}} {{.Status}}"
+    ],
+    "exit": 0,
+    "stdout": "spine-intake-test-pg-4650 Up 21 seconds\n",
+    "stderr": ""
+  },
+  {
+    "name": "owned-cleanup",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-c",
+      "from packages.spine.tests import db_util; db_util.stop_db()"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "resources-after",
+    "command": [
+      "docker",
+      "ps",
+      "-a",
+      "--filter",
+      "name=^spine-intake-test-pg-4650$",
+      "--format",
+      "{{.Names}} {{.Status}}"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "map",
+    "command": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "stdout": "archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration\n",
+    "stderr": ""
+  }
+]

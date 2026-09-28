@@ -1,0 +1,15 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "command": [
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/web/node_modules/.bin/vitest",
+    "run",
+    "--config",
+    "/private/tmp/console-door4650-kg3ndvi0/independent/vitest.config.ts",
+    "--reporter=verbose"
+  ],
+  "cwd": "/private/tmp/console-door4650-kg3ndvi0/independent",
+  "exit": 0,
+  "stdout": "\n RUN  v4.1.10 /private/tmp/console-door4650-kg3ndvi0/independent\n\n \u2713 door.test.tsx > escalations: a retired JSON body cannot overwrite current refusal 81ms\n \u2713 door.test.tsx > quarantine: a retired JSON body cannot overwrite current refusal 58ms\n \u2713 door.test.tsx > dispatch: a retired JSON body cannot overwrite current refusal 59ms\n \u2713 door.test.tsx > holds: a retired JSON body cannot overwrite current refusal 59ms\n \u2713 door.test.tsx > ledger: a retired JSON body cannot overwrite current refusal 60ms\n \u2713 door.test.tsx > escalations: A to B to A does not revive either retired response 5ms\n \u2713 door.test.tsx > quarantine: A to B to A does not revive either retired response 5ms\n \u2713 door.test.tsx > dispatch: A to B to A does not revive either retired response 4ms\n \u2713 door.test.tsx > holds: A to B to A does not revive either retired response 4ms\n \u2713 door.test.tsx > ledger: A to B to A does not revive either retired response 4ms\n \u2713 door.test.tsx > all dispatch draft fields survive equal identity and clear on actual identity change 28ms\n \u2713 door.test.tsx > actual shell selected-card rerender preserves the seat-wide draft and open posture/queue nodes 23ms\n\n Test Files  1 passed (1)\n      Tests  12 passed (12)\n   Start at  08:14:17\n   Duration  1.20s (transform 108ms, setup 0ms, import 212ms, tests 393ms, environment 470ms)\n\n",
+  "stderr": ""
+}

@@ -1,0 +1,1266 @@
+{
+  "cases": [
+    {
+      "case": "source_age_9.999",
+      "decision": {
+        "condition": "no_progress_observed",
+        "progress": false,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 2.0100000000000002,
+        "source_age_seconds": 9.999000072479248,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "db_time": "2026-01-01T00:00:09.999000+00:00",
+          "mono_start": 2.02,
+          "mono_end": 2.03
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "source_age_10",
+      "decision": {
+        "condition": "no_completed_beat_recorded",
+        "progress": false,
+        "recover": false,
+        "reason": "no_completed_beat_recorded",
+        "clock_consistent": true,
+        "unchanged_seconds": 2.0100000000000002,
+        "source_age_seconds": 10.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "db_time": "2026-01-01T00:00:10+00:00",
+          "mono_start": 2.02,
+          "mono_end": 2.03
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "old_source_requires_corroboration",
+      "decision": {
+        "condition": "no_progress_observed",
+        "progress": false,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 0.99,
+        "source_age_seconds": 1001.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "db_time": "2026-01-01T00:16:41+00:00",
+          "mono_start": 1,
+          "mono_end": 1.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "observed_not_source_age",
+      "decision": {
+        "condition": "unchanged_completion_with_clock_uncertainty",
+        "progress": false,
+        "recover": false,
+        "reason": "unchanged_completion_with_clock_uncertainty",
+        "clock_consistent": false,
+        "unchanged_seconds": 10.01,
+        "source_age_seconds": -999.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:33:20+00:00",
+          "db_time": "2026-01-01T00:16:41+00:00",
+          "mono_start": 10.02,
+          "mono_end": 10.03
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "straddle_one_second",
+      "decision": {
+        "condition": "never_recorded",
+        "progress": false,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 400.99,
+        "source_age_seconds": null,
+        "startup_timing": "source_clock_anchor",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": null,
+          "db_time": "2026-01-01T00:08:21+00:00",
+          "mono_start": 401,
+          "mono_end": 401.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": false,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "startup_exact_boundary",
+      "decision": {
+        "condition": "no_first_completion_observed",
+        "progress": false,
+        "recover": false,
+        "reason": "no_first_completion_observed",
+        "clock_consistent": true,
+        "unchanged_seconds": 409.99,
+        "source_age_seconds": null,
+        "startup_timing": "source_clock_anchor",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": null,
+          "db_time": "2026-01-01T00:08:30+00:00",
+          "mono_start": 410,
+          "mono_end": 410.01
+        },
+        "null_observed_seconds": 8.990000000000009,
+        "ever_recorded": false,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "gap_is_not_coverage",
+      "decision": {
+        "condition": "reacquiring",
+        "progress": false,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": false,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": 130.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "db_time": "2026-01-01T00:02:10+00:00",
+          "mono_start": 30,
+          "mono_end": 30.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 30.01
+      }
+    },
+    {
+      "case": "new_run_not_coverage",
+      "decision": {
+        "condition": "reacquiring",
+        "progress": false,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": false,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": 1000.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "null_observed_seconds": 3,
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "db_time": "2026-01-01T00:16:40+00:00",
+          "mono_start": 900,
+          "mono_end": 900.01
+        },
+        "ever_recorded": true,
+        "unchanged_since": 900.01
+      }
+    },
+    {
+      "case": "recovery_old_progress",
+      "decision": {
+        "condition": "progress_observed",
+        "progress": true,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": 101.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:01+00:00",
+          "db_time": "2026-01-01T00:01:42+00:00",
+          "mono_start": 2,
+          "mono_end": 2.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 2.01
+      }
+    },
+    {
+      "case": "recovery_equal_baseline",
+      "decision": {
+        "condition": "no_progress_observed",
+        "progress": false,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 1.99,
+        "source_age_seconds": 102.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "db_time": "2026-01-01T00:01:42+00:00",
+          "mono_start": 2,
+          "mono_end": 2.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 0.01
+      }
+    },
+    {
+      "case": "recovery_future",
+      "decision": {
+        "condition": "clock_evidence_inconsistent",
+        "progress": true,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": false,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": -1.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:01:43+00:00",
+          "db_time": "2026-01-01T00:01:42+00:00",
+          "mono_start": 2,
+          "mono_end": 2.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 2.01
+      }
+    },
+    {
+      "case": "recovery_fresh",
+      "decision": {
+        "condition": "progress_observed",
+        "progress": true,
+        "recover": true,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": 1.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:01:41+00:00",
+          "db_time": "2026-01-01T00:01:42+00:00",
+          "mono_start": 2,
+          "mono_end": 2.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 2.01
+      }
+    },
+    {
+      "case": "recovery_generation_changed",
+      "decision": {
+        "condition": "progress_observed",
+        "progress": true,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": 1.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:01:41+00:00",
+          "db_time": "2026-01-01T00:01:42+00:00",
+          "mono_start": 2,
+          "mono_end": 2.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 2.01
+      }
+    },
+    {
+      "case": "recovery_policy_changed",
+      "decision": {
+        "condition": "progress_observed",
+        "progress": true,
+        "recover": false,
+        "reason": null,
+        "clock_consistent": true,
+        "unchanged_seconds": 0.0,
+        "source_age_seconds": 1.0,
+        "startup_timing": "not_applicable",
+        "rebaseline": false
+      },
+      "timing": {
+        "previous": {
+          "outcome": "read",
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "mark": "2026-01-01T00:01:41+00:00",
+          "db_time": "2026-01-01T00:01:42+00:00",
+          "mono_start": 2,
+          "mono_end": 2.01
+        },
+        "null_observed_seconds": 0.0,
+        "ever_recorded": true,
+        "unchanged_since": 2.01
+      }
+    },
+    {
+      "case": "disabled_and_observation_only_pending_submit_none",
+      "decision": {
+        "schema_version": 1,
+        "artifact_kind": "operational_observer_history",
+        "identity": {
+          "initialized_at": "2026-09-28T02:27:32.632961+00:00",
+          "journal_id": "4fe20f1e-198e-4d63-8014-76c087f1bca1",
+          "observer_id": "fictional-bypass-4645",
+          "schema_version": 1,
+          "tenant_id": "00000000-0000-4000-8000-000000004645"
+        },
+        "runs": [],
+        "observations": [
+          {
+            "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+            "decision": {
+              "clock_consistent": false,
+              "condition": "reacquiring",
+              "progress": false,
+              "reason": null,
+              "rebaseline": false,
+              "recover": false,
+              "source_age_seconds": 100.0,
+              "startup_timing": "not_applicable",
+              "unchanged_seconds": 0.0
+            },
+            "run_id": "fixture",
+            "sample": {
+              "db_time": "2026-01-01T00:01:40+00:00",
+              "mark": "2026-01-01T00:00:00+00:00",
+              "mono_end": 0.01,
+              "mono_start": 0,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "outcome": "read"
+            },
+            "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+            "timing": {
+              "ever_recorded": true,
+              "null_observed_seconds": 0.0,
+              "previous": {
+                "db_time": "2026-01-01T00:01:40+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 0.01,
+                "mono_start": 0,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "unchanged_since": 0.01
+            },
+            "sequence": 1
+          },
+          {
+            "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+            "decision": {
+              "clock_consistent": true,
+              "condition": "no_completed_beat_recorded",
+              "progress": false,
+              "reason": "no_completed_beat_recorded",
+              "rebaseline": false,
+              "recover": false,
+              "source_age_seconds": 103.0,
+              "startup_timing": "not_applicable",
+              "unchanged_seconds": 2.99
+            },
+            "run_id": "fixture",
+            "sample": {
+              "db_time": "2026-01-01T00:01:43+00:00",
+              "mark": "2026-01-01T00:00:00+00:00",
+              "mono_end": 3.01,
+              "mono_start": 3,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "outcome": "read"
+            },
+            "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+            "timing": {
+              "ever_recorded": true,
+              "null_observed_seconds": 0.0,
+              "previous": {
+                "db_time": "2026-01-01T00:01:43+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 3.01,
+                "mono_start": 3,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "unchanged_since": 0.01
+            },
+            "sequence": 2
+          }
+        ],
+        "episodes": [
+          {
+            "configured_generation": "epoch-one",
+            "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+            "opened_at": "2026-09-28T02:27:32.638837+00:00",
+            "opening_mark": "2026-01-01T00:00:00+00:00",
+            "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "reason": "no_completed_beat_recorded",
+            "run_id": "fixture",
+            "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+            "state": "open",
+            "reason_history": [
+              "no_completed_beat_recorded"
+            ],
+            "recovery_status": "awaiting_credible_fresh_progress"
+          }
+        ],
+        "messages": [
+          {
+            "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+            "kind": "opening",
+            "max_attempts": 3,
+            "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "payload": {
+              "boundary": "fictional_local_unix_v1",
+              "configured_generation": "epoch-one",
+              "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "opening",
+              "mark": "2026-01-01T00:00:00+00:00",
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "observed_at": "2026-01-01T00:01:43+00:00",
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "observer_id": "fictional-bypass-4645",
+              "opening_message_id": null,
+              "policy": {
+                "alert_unavailable": true,
+                "clock_tolerance_seconds": 0.1,
+                "connect_timeout_seconds": 1,
+                "corroboration_seconds": 2,
+                "io_timeout_seconds": 0.3,
+                "max_attempts": 3,
+                "policy_id": "fictional-bypass-4645",
+                "poll_seconds": 1,
+                "retry_seconds": 1,
+                "stale_seconds": 10,
+                "startup_grace_seconds": 10,
+                "statement_timeout_seconds": 1
+              },
+              "reason": "no_completed_beat_recorded"
+            },
+            "receiver_id": "fictional-receiver-4645",
+            "retry_seconds": 1,
+            "status": "pending",
+            "attempt_count": 0
+          },
+          {
+            "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+            "kind": "recovery",
+            "max_attempts": 3,
+            "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+            "payload": {
+              "boundary": "fictional_local_unix_v1",
+              "configured_generation": "epoch-one",
+              "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "recovery",
+              "mark": "2026-01-01T00:01:44+00:00",
+              "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+              "observed_at": "2026-01-01T00:01:44+00:00",
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "observer_id": "fictional-bypass-4645",
+              "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "policy": {
+                "alert_unavailable": true,
+                "clock_tolerance_seconds": 0.1,
+                "connect_timeout_seconds": 1,
+                "corroboration_seconds": 2,
+                "io_timeout_seconds": 0.3,
+                "max_attempts": 3,
+                "policy_id": "fictional-bypass-4645",
+                "poll_seconds": 1,
+                "retry_seconds": 1,
+                "stale_seconds": 10,
+                "startup_grace_seconds": 10,
+                "statement_timeout_seconds": 1
+              },
+              "reason": "fresh_completion_resumed"
+            },
+            "receiver_id": "fictional-receiver-4645",
+            "retry_seconds": 1,
+            "status": "blocked_on_unaccepted_opening",
+            "attempt_count": 0
+          }
+        ],
+        "attempts": [],
+        "last_good_sample": {
+          "db_time": "2026-01-01T00:01:43+00:00",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "mono_end": 3.01,
+          "mono_start": 3,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "outcome": "read"
+        },
+        "last_recorded_sample": {
+          "db_time": "2026-01-01T00:01:43+00:00",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "mono_end": 3.01,
+          "mono_start": 3,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "outcome": "read"
+        },
+        "events": [
+          {
+            "sequence": 1,
+            "kind": "observation",
+            "data": {
+              "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+              "decision": {
+                "clock_consistent": false,
+                "condition": "reacquiring",
+                "progress": false,
+                "reason": null,
+                "rebaseline": false,
+                "recover": false,
+                "source_age_seconds": 100.0,
+                "startup_timing": "not_applicable",
+                "unchanged_seconds": 0.0
+              },
+              "run_id": "fixture",
+              "sample": {
+                "db_time": "2026-01-01T00:01:40+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 0.01,
+                "mono_start": 0,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+              "timing": {
+                "ever_recorded": true,
+                "null_observed_seconds": 0.0,
+                "previous": {
+                  "db_time": "2026-01-01T00:01:40+00:00",
+                  "mark": "2026-01-01T00:00:00+00:00",
+                  "mono_end": 0.01,
+                  "mono_start": 0,
+                  "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                  "outcome": "read"
+                },
+                "unchanged_since": 0.01
+              }
+            }
+          },
+          {
+            "sequence": 2,
+            "kind": "observation",
+            "data": {
+              "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+              "decision": {
+                "clock_consistent": true,
+                "condition": "no_completed_beat_recorded",
+                "progress": false,
+                "reason": "no_completed_beat_recorded",
+                "rebaseline": false,
+                "recover": false,
+                "source_age_seconds": 103.0,
+                "startup_timing": "not_applicable",
+                "unchanged_seconds": 2.99
+              },
+              "run_id": "fixture",
+              "sample": {
+                "db_time": "2026-01-01T00:01:43+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 3.01,
+                "mono_start": 3,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+              "timing": {
+                "ever_recorded": true,
+                "null_observed_seconds": 0.0,
+                "previous": {
+                  "db_time": "2026-01-01T00:01:43+00:00",
+                  "mark": "2026-01-01T00:00:00+00:00",
+                  "mono_end": 3.01,
+                  "mono_start": 3,
+                  "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                  "outcome": "read"
+                },
+                "unchanged_since": 0.01
+              }
+            }
+          },
+          {
+            "sequence": 3,
+            "kind": "episode_open",
+            "data": {
+              "configured_generation": "epoch-one",
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "opened_at": "2026-09-28T02:27:32.638837+00:00",
+              "opening_mark": "2026-01-01T00:00:00+00:00",
+              "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "reason": "no_completed_beat_recorded",
+              "run_id": "fixture",
+              "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2"
+            }
+          },
+          {
+            "sequence": 4,
+            "kind": "message",
+            "data": {
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "opening",
+              "max_attempts": 3,
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "payload": {
+                "boundary": "fictional_local_unix_v1",
+                "configured_generation": "epoch-one",
+                "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+                "kind": "opening",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+                "observed_at": "2026-01-01T00:01:43+00:00",
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "observer_id": "fictional-bypass-4645",
+                "opening_message_id": null,
+                "policy": {
+                  "alert_unavailable": true,
+                  "clock_tolerance_seconds": 0.1,
+                  "connect_timeout_seconds": 1,
+                  "corroboration_seconds": 2,
+                  "io_timeout_seconds": 0.3,
+                  "max_attempts": 3,
+                  "policy_id": "fictional-bypass-4645",
+                  "poll_seconds": 1,
+                  "retry_seconds": 1,
+                  "stale_seconds": 10,
+                  "startup_grace_seconds": 10,
+                  "statement_timeout_seconds": 1
+                },
+                "reason": "no_completed_beat_recorded"
+              },
+              "receiver_id": "fictional-receiver-4645",
+              "retry_seconds": 1
+            }
+          },
+          {
+            "sequence": 5,
+            "kind": "message",
+            "data": {
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "recovery",
+              "max_attempts": 3,
+              "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+              "payload": {
+                "boundary": "fictional_local_unix_v1",
+                "configured_generation": "epoch-one",
+                "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+                "kind": "recovery",
+                "mark": "2026-01-01T00:01:44+00:00",
+                "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+                "observed_at": "2026-01-01T00:01:44+00:00",
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "observer_id": "fictional-bypass-4645",
+                "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+                "policy": {
+                  "alert_unavailable": true,
+                  "clock_tolerance_seconds": 0.1,
+                  "connect_timeout_seconds": 1,
+                  "corroboration_seconds": 2,
+                  "io_timeout_seconds": 0.3,
+                  "max_attempts": 3,
+                  "policy_id": "fictional-bypass-4645",
+                  "poll_seconds": 1,
+                  "retry_seconds": 1,
+                  "stale_seconds": 10,
+                  "startup_grace_seconds": 10,
+                  "statement_timeout_seconds": 1
+                },
+                "reason": "fresh_completion_resumed"
+              },
+              "receiver_id": "fictional-receiver-4645",
+              "retry_seconds": 1
+            }
+          }
+        ],
+        "source_condition": "no_completed_beat_recorded",
+        "alerting_state": "unconfigured",
+        "limits": [
+          "historical_records_do_not_prove_observer_present",
+          "configured_generation_not_measured_worker_identity",
+          "no_real_adapter_or_human_reach",
+          "no_health_verdict_or_spine_proof",
+          "host_storage_and_supervision_unverified",
+          "no_exactly_once_external_claim"
+        ]
+      },
+      "timing": null
+    },
+    {
+      "case": "refused_unknown_exhaustion_persist_without_recovery_dispatch",
+      "decision": {
+        "schema_version": 1,
+        "artifact_kind": "operational_observer_history",
+        "identity": {
+          "initialized_at": "2026-09-28T02:27:32.632961+00:00",
+          "journal_id": "4fe20f1e-198e-4d63-8014-76c087f1bca1",
+          "observer_id": "fictional-bypass-4645",
+          "schema_version": 1,
+          "tenant_id": "00000000-0000-4000-8000-000000004645"
+        },
+        "runs": [],
+        "observations": [
+          {
+            "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+            "decision": {
+              "clock_consistent": false,
+              "condition": "reacquiring",
+              "progress": false,
+              "reason": null,
+              "rebaseline": false,
+              "recover": false,
+              "source_age_seconds": 100.0,
+              "startup_timing": "not_applicable",
+              "unchanged_seconds": 0.0
+            },
+            "run_id": "fixture",
+            "sample": {
+              "db_time": "2026-01-01T00:01:40+00:00",
+              "mark": "2026-01-01T00:00:00+00:00",
+              "mono_end": 0.01,
+              "mono_start": 0,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "outcome": "read"
+            },
+            "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+            "timing": {
+              "ever_recorded": true,
+              "null_observed_seconds": 0.0,
+              "previous": {
+                "db_time": "2026-01-01T00:01:40+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 0.01,
+                "mono_start": 0,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "unchanged_since": 0.01
+            },
+            "sequence": 1
+          },
+          {
+            "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+            "decision": {
+              "clock_consistent": true,
+              "condition": "no_completed_beat_recorded",
+              "progress": false,
+              "reason": "no_completed_beat_recorded",
+              "rebaseline": false,
+              "recover": false,
+              "source_age_seconds": 103.0,
+              "startup_timing": "not_applicable",
+              "unchanged_seconds": 2.99
+            },
+            "run_id": "fixture",
+            "sample": {
+              "db_time": "2026-01-01T00:01:43+00:00",
+              "mark": "2026-01-01T00:00:00+00:00",
+              "mono_end": 3.01,
+              "mono_start": 3,
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "outcome": "read"
+            },
+            "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+            "timing": {
+              "ever_recorded": true,
+              "null_observed_seconds": 0.0,
+              "previous": {
+                "db_time": "2026-01-01T00:01:43+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 3.01,
+                "mono_start": 3,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "unchanged_since": 0.01
+            },
+            "sequence": 2
+          }
+        ],
+        "episodes": [
+          {
+            "configured_generation": "epoch-one",
+            "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+            "opened_at": "2026-09-28T02:27:32.638837+00:00",
+            "opening_mark": "2026-01-01T00:00:00+00:00",
+            "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "reason": "no_completed_beat_recorded",
+            "run_id": "fixture",
+            "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+            "state": "open",
+            "reason_history": [
+              "no_completed_beat_recorded"
+            ],
+            "recovery_status": "awaiting_credible_fresh_progress"
+          }
+        ],
+        "messages": [
+          {
+            "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+            "kind": "opening",
+            "max_attempts": 3,
+            "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "payload": {
+              "boundary": "fictional_local_unix_v1",
+              "configured_generation": "epoch-one",
+              "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "opening",
+              "mark": "2026-01-01T00:00:00+00:00",
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "observed_at": "2026-01-01T00:01:43+00:00",
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "observer_id": "fictional-bypass-4645",
+              "opening_message_id": null,
+              "policy": {
+                "alert_unavailable": true,
+                "clock_tolerance_seconds": 0.1,
+                "connect_timeout_seconds": 1,
+                "corroboration_seconds": 2,
+                "io_timeout_seconds": 0.3,
+                "max_attempts": 3,
+                "policy_id": "fictional-bypass-4645",
+                "poll_seconds": 1,
+                "retry_seconds": 1,
+                "stale_seconds": 10,
+                "startup_grace_seconds": 10,
+                "statement_timeout_seconds": 1
+              },
+              "reason": "no_completed_beat_recorded"
+            },
+            "receiver_id": "fictional-receiver-4645",
+            "retry_seconds": 1,
+            "status": "exhausted",
+            "attempt_count": 3
+          },
+          {
+            "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+            "kind": "recovery",
+            "max_attempts": 3,
+            "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+            "payload": {
+              "boundary": "fictional_local_unix_v1",
+              "configured_generation": "epoch-one",
+              "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "recovery",
+              "mark": "2026-01-01T00:01:44+00:00",
+              "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+              "observed_at": "2026-01-01T00:01:44+00:00",
+              "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+              "observer_id": "fictional-bypass-4645",
+              "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "policy": {
+                "alert_unavailable": true,
+                "clock_tolerance_seconds": 0.1,
+                "connect_timeout_seconds": 1,
+                "corroboration_seconds": 2,
+                "io_timeout_seconds": 0.3,
+                "max_attempts": 3,
+                "policy_id": "fictional-bypass-4645",
+                "poll_seconds": 1,
+                "retry_seconds": 1,
+                "stale_seconds": 10,
+                "startup_grace_seconds": 10,
+                "statement_timeout_seconds": 1
+              },
+              "reason": "fresh_completion_resumed"
+            },
+            "receiver_id": "fictional-receiver-4645",
+            "retry_seconds": 1,
+            "status": "blocked_on_unaccepted_opening",
+            "attempt_count": 0
+          }
+        ],
+        "attempts": [
+          {
+            "attempt_id": "6dc286a5-416b-431e-aa4b-b7e2effa207c",
+            "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "run_id": "refused",
+            "started_at": "2026-09-28T02:27:32.639792+00:00",
+            "outcome": "refused",
+            "reason": "ordinary_fixture",
+            "finished_at": "2026-09-28T02:27:32.640044+00:00",
+            "receipt": null
+          },
+          {
+            "attempt_id": "384f7c98-2dbb-4a68-91ee-c0e7b78375d2",
+            "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "run_id": "unknown",
+            "started_at": "2026-09-28T02:27:32.640498+00:00",
+            "outcome": "unknown",
+            "reason": "ordinary_fixture",
+            "finished_at": "2026-09-28T02:27:32.640744+00:00",
+            "receipt": null
+          },
+          {
+            "attempt_id": "0f42b05b-9beb-41c2-a1bf-c57e0badb82f",
+            "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+            "run_id": "unknown",
+            "started_at": "2026-09-28T02:27:32.641430+00:00",
+            "outcome": "unknown",
+            "reason": "ordinary_fixture",
+            "finished_at": "2026-09-28T02:27:32.641691+00:00",
+            "receipt": null
+          }
+        ],
+        "last_good_sample": {
+          "db_time": "2026-01-01T00:01:43+00:00",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "mono_end": 3.01,
+          "mono_start": 3,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "outcome": "read"
+        },
+        "last_recorded_sample": {
+          "db_time": "2026-01-01T00:01:43+00:00",
+          "mark": "2026-01-01T00:00:00+00:00",
+          "mono_end": 3.01,
+          "mono_start": 3,
+          "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+          "outcome": "read"
+        },
+        "events": [
+          {
+            "sequence": 1,
+            "kind": "observation",
+            "data": {
+              "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+              "decision": {
+                "clock_consistent": false,
+                "condition": "reacquiring",
+                "progress": false,
+                "reason": null,
+                "rebaseline": false,
+                "recover": false,
+                "source_age_seconds": 100.0,
+                "startup_timing": "not_applicable",
+                "unchanged_seconds": 0.0
+              },
+              "run_id": "fixture",
+              "sample": {
+                "db_time": "2026-01-01T00:01:40+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 0.01,
+                "mono_start": 0,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+              "timing": {
+                "ever_recorded": true,
+                "null_observed_seconds": 0.0,
+                "previous": {
+                  "db_time": "2026-01-01T00:01:40+00:00",
+                  "mark": "2026-01-01T00:00:00+00:00",
+                  "mono_end": 0.01,
+                  "mono_start": 0,
+                  "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                  "outcome": "read"
+                },
+                "unchanged_since": 0.01
+              }
+            }
+          },
+          {
+            "sequence": 2,
+            "kind": "observation",
+            "data": {
+              "config_fingerprint": "e1ed47acddc637551d42b2f8a477be54b27d14d86a7798546a38351a35bd4899",
+              "decision": {
+                "clock_consistent": true,
+                "condition": "no_completed_beat_recorded",
+                "progress": false,
+                "reason": "no_completed_beat_recorded",
+                "rebaseline": false,
+                "recover": false,
+                "source_age_seconds": 103.0,
+                "startup_timing": "not_applicable",
+                "unchanged_seconds": 2.99
+              },
+              "run_id": "fixture",
+              "sample": {
+                "db_time": "2026-01-01T00:01:43+00:00",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "mono_end": 3.01,
+                "mono_start": 3,
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "outcome": "read"
+              },
+              "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2",
+              "timing": {
+                "ever_recorded": true,
+                "null_observed_seconds": 0.0,
+                "previous": {
+                  "db_time": "2026-01-01T00:01:43+00:00",
+                  "mark": "2026-01-01T00:00:00+00:00",
+                  "mono_end": 3.01,
+                  "mono_start": 3,
+                  "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                  "outcome": "read"
+                },
+                "unchanged_since": 0.01
+              }
+            }
+          },
+          {
+            "sequence": 3,
+            "kind": "episode_open",
+            "data": {
+              "configured_generation": "epoch-one",
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "opened_at": "2026-09-28T02:27:32.638837+00:00",
+              "opening_mark": "2026-01-01T00:00:00+00:00",
+              "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "reason": "no_completed_beat_recorded",
+              "run_id": "fixture",
+              "source_epoch": "ced52060e0d2ce5a6ead0181d8d8d61fd527188b83e7ddd0abb217b316b764d2"
+            }
+          },
+          {
+            "sequence": 4,
+            "kind": "message",
+            "data": {
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "opening",
+              "max_attempts": 3,
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "payload": {
+                "boundary": "fictional_local_unix_v1",
+                "configured_generation": "epoch-one",
+                "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+                "kind": "opening",
+                "mark": "2026-01-01T00:00:00+00:00",
+                "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+                "observed_at": "2026-01-01T00:01:43+00:00",
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "observer_id": "fictional-bypass-4645",
+                "opening_message_id": null,
+                "policy": {
+                  "alert_unavailable": true,
+                  "clock_tolerance_seconds": 0.1,
+                  "connect_timeout_seconds": 1,
+                  "corroboration_seconds": 2,
+                  "io_timeout_seconds": 0.3,
+                  "max_attempts": 3,
+                  "policy_id": "fictional-bypass-4645",
+                  "poll_seconds": 1,
+                  "retry_seconds": 1,
+                  "stale_seconds": 10,
+                  "startup_grace_seconds": 10,
+                  "statement_timeout_seconds": 1
+                },
+                "reason": "no_completed_beat_recorded"
+              },
+              "receiver_id": "fictional-receiver-4645",
+              "retry_seconds": 1
+            }
+          },
+          {
+            "sequence": 5,
+            "kind": "message",
+            "data": {
+              "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+              "kind": "recovery",
+              "max_attempts": 3,
+              "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+              "payload": {
+                "boundary": "fictional_local_unix_v1",
+                "configured_generation": "epoch-one",
+                "configured_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "episode_id": "0ab568d7-51b1-477f-b5f5-e780c20ec2e1",
+                "kind": "recovery",
+                "mark": "2026-01-01T00:01:44+00:00",
+                "message_id": "bb3c95f2-990b-4c66-8bd7-d7a7c2cd5813",
+                "observed_at": "2026-01-01T00:01:44+00:00",
+                "observed_tenant_id": "00000000-0000-4000-8000-000000004645",
+                "observer_id": "fictional-bypass-4645",
+                "opening_message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+                "policy": {
+                  "alert_unavailable": true,
+                  "clock_tolerance_seconds": 0.1,
+                  "connect_timeout_seconds": 1,
+                  "corroboration_seconds": 2,
+                  "io_timeout_seconds": 0.3,
+                  "max_attempts": 3,
+                  "policy_id": "fictional-bypass-4645",
+                  "poll_seconds": 1,
+                  "retry_seconds": 1,
+                  "stale_seconds": 10,
+                  "startup_grace_seconds": 10,
+                  "statement_timeout_seconds": 1
+                },
+                "reason": "fresh_completion_resumed"
+              },
+              "receiver_id": "fictional-receiver-4645",
+              "retry_seconds": 1
+            }
+          },
+          {
+            "sequence": 6,
+            "kind": "attempt_start",
+            "data": {
+              "attempt_id": "6dc286a5-416b-431e-aa4b-b7e2effa207c",
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "run_id": "refused",
+              "started_at": "2026-09-28T02:27:32.639792+00:00"
+            }
+          },
+          {
+            "sequence": 7,
+            "kind": "attempt_result",
+            "data": {
+              "attempt_id": "6dc286a5-416b-431e-aa4b-b7e2effa207c",
+              "finished_at": "2026-09-28T02:27:32.640044+00:00",
+              "outcome": "refused",
+              "reason": "ordinary_fixture",
+              "receipt": null
+            }
+          },
+          {
+            "sequence": 8,
+            "kind": "attempt_start",
+            "data": {
+              "attempt_id": "384f7c98-2dbb-4a68-91ee-c0e7b78375d2",
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "run_id": "unknown",
+              "started_at": "2026-09-28T02:27:32.640498+00:00"
+            }
+          },
+          {
+            "sequence": 9,
+            "kind": "attempt_result",
+            "data": {
+              "attempt_id": "384f7c98-2dbb-4a68-91ee-c0e7b78375d2",
+              "finished_at": "2026-09-28T02:27:32.640744+00:00",
+              "outcome": "unknown",
+              "reason": "ordinary_fixture",
+              "receipt": null
+            }
+          },
+          {
+            "sequence": 10,
+            "kind": "attempt_start",
+            "data": {
+              "attempt_id": "0f42b05b-9beb-41c2-a1bf-c57e0badb82f",
+              "message_id": "12e93a77-ac63-48b8-9444-459f88e8efbe",
+              "run_id": "unknown",
+              "started_at": "2026-09-28T02:27:32.641430+00:00"
+            }
+          },
+          {
+            "sequence": 11,
+            "kind": "attempt_result",
+            "data": {
+              "attempt_id": "0f42b05b-9beb-41c2-a1bf-c57e0badb82f",
+              "finished_at": "2026-09-28T02:27:32.641691+00:00",
+              "outcome": "unknown",
+              "reason": "ordinary_fixture",
+              "receipt": null
+            }
+          }
+        ],
+        "source_condition": "no_completed_beat_recorded",
+        "alerting_state": "unconfigured",
+        "limits": [
+          "historical_records_do_not_prove_observer_present",
+          "configured_generation_not_measured_worker_identity",
+          "no_real_adapter_or_human_reach",
+          "no_health_verdict_or_spine_proof",
+          "host_storage_and_supervision_unverified",
+          "no_exactly_once_external_claim"
+        ]
+      },
+      "timing": null
+    }
+  ],
+  "checks": 16,
+  "resource_removed": "/tmp/bw4645-zmquqng1"
+}

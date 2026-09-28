@@ -1,0 +1,157 @@
+{
+  "primary.json": {
+    "state_dir": "/tmp/bw4650-gpi2ilp0",
+    "path_bytes": 27,
+    "children": 25,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 2,
+    "observations": 59,
+    "episodes": 2,
+    "messages": [
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 2
+      },
+      {
+        "kind": "recovery",
+        "status": "accepted",
+        "attempt_count": 2
+      },
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 2
+      }
+    ],
+    "accepted_payloads_receipts_match": true,
+    "state_and_socket_absent": true,
+    "first": {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T02:17:46.650068+00:00",
+      "db_time": "2026-09-28T02:17:46.705071+00:00"
+    },
+    "fresh": {
+      "tenant_id": "00000000-0000-4000-8000-000000000001",
+      "mark": "2026-09-28T02:17:51.000743+00:00",
+      "db_time": "2026-09-28T02:17:51.053737+00:00"
+    }
+  },
+  "unreadable-singleton.json": {
+    "state_dir": "/tmp/bw4650-2_dcvso3",
+    "path_bytes": 27,
+    "children": 8,
+    "exits": [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 1,
+    "observations": 13,
+    "episodes": 1,
+    "messages": [
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 1
+      }
+    ],
+    "accepted_payloads_receipts_match": true,
+    "state_and_socket_absent": true
+  },
+  "unknown-order-exhaustion.json": {
+    "state_dir": "/tmp/bw4650-v93ps2x2",
+    "path_bytes": 27,
+    "children": 6,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 0,
+    "observations": 2,
+    "episodes": 1,
+    "messages": [
+      {
+        "kind": "opening",
+        "status": "accepted",
+        "attempt_count": 3
+      },
+      {
+        "kind": "recovery",
+        "status": "accepted",
+        "attempt_count": 1
+      },
+      {
+        "kind": "opening",
+        "status": "exhausted",
+        "attempt_count": 4
+      },
+      {
+        "kind": "recovery",
+        "status": "blocked_on_unaccepted_opening",
+        "attempt_count": 0
+      }
+    ],
+    "accepted_payloads_receipts_match": true,
+    "state_and_socket_absent": true
+  },
+  "continued.json": {
+    "state_dir": "/tmp/bw4650-i5pxl213",
+    "path_bytes": 27,
+    "children": 11,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "runs": 1,
+    "observations": 31,
+    "episodes": 0,
+    "messages": [],
+    "accepted_payloads_receipts_match": true,
+    "state_and_socket_absent": true
+  }
+}

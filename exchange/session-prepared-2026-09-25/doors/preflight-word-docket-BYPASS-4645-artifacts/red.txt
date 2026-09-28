@@ -1,0 +1,55 @@
+test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing (original_ae19132_guard.TheAuthoritiesAreREAD.test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing) ... ok
+test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER (original_ae19132_guard.TheAuthoritiesAreREAD.test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER)
+**WHAT MAKES THE RATIFICATION CITE CHECKABLE.** ... ok
+test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES (original_ae19132_guard.TheCitesHaveAShapeAndNothingElse.test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES) ... ok
+test_every_marker_SITS_AT_the_sentence_it_cites (original_ae19132_guard.TheRatifiedSentencesAreReallyThere.test_every_marker_SITS_AT_the_sentence_it_cites)
+**"AT THE SENTENCE" WAS A DOCSTRING CLAIM AND NOTHING MORE** ... ok
+test_every_ratified_sentence_carries_ITS_MARKER_in_that_file (original_ae19132_guard.TheRatifiedSentencesAreReallyThere.test_every_ratified_sentence_carries_ITS_MARKER_in_that_file)
+The cite lives where the sentence lives, never only in a table ... ok
+test_every_ratified_sentence_is_IN_ITS_FILE (original_ae19132_guard.TheRatifiedSentencesAreReallyThere.test_every_ratified_sentence_is_IN_ITS_FILE) ... ok
+test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF (original_ae19132_guard.TheRatifiedSentencesAreReallyThere.test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF)
+The other direction, and it is the one that catches a forged ... ok
+test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW)
+**THE CENSUS TOOTH — what the four-constant tuple could not be.** ... FAIL
+test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE)
+**PER SURFACE, AND WHOLE-STRING** (bc8f690's P2-1). ... FAIL
+test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ)
+**THE FIFTH SABOTAGE — WAVE-4's F-3 / bc8f690's P2-2.** The ... ok
+test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED)
+**THE FOURTH SABOTAGE — bc8f690's P2-1, driven on main.** The ... ok
+test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ)
+**THE SIXTH SABOTAGE — WAVE-4's F-6.** The cites group stopped ... ok
+test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT)
+**THE THIRD SABOTAGE — WAVE-4's F-4.** `rendered()` found ... ok
+test_the_SCAN_would_SEE_a_sentence_nobody_ratified (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_nobody_ratified)
+**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong ... ok
+test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE)
+**THE SECOND SABOTAGE, AND IT IS A44's OWN.** The whole reason ... ok
+
+======================================================================
+FAIL: test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW)
+**THE CENSUS TOOTH — what the four-constant tuple could not be.**
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "git:original_ae19132_guard:packages/spine/tests/test_console_panel_sentences.py", line 1182, in test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW
+AssertionError: Lists differ: [] != ['LateDisposition.tsx']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'LateDisposition.tsx'
+
+- []
++ ['LateDisposition.tsx'] : an operator surface exists that no ratified sheet governs and no docket names. It is not enough that its sentences look reasonable — nobody has read them at a sitting. Put it on the next sheet, or write it into UNRULED_SURFACES with the reason it is waiting and the date it landed
+
+======================================================================
+FAIL: test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE (original_ae19132_guard.TheRuledSurfacesHaveNoOTHERSentences.test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE)
+**PER SURFACE, AND WHOLE-STRING** (bc8f690's P2-1).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "git:original_ae19132_guard:packages/spine/tests/test_console_panel_sentences.py", line 1140, in test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE
+AssertionError: LateDisposition.tsx renders a human-readable string that is in no ratified row FOR THAT SURFACE: 'Late disposition facts could not be read'. This is the failure this house has already had — the fate row's orphan tail survived R8's whole sweep on a live surface, unmarked and uncitable. Put it on the next sheet, or cite the row it belongs to
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.091s
+
+FAILED (failures=2)

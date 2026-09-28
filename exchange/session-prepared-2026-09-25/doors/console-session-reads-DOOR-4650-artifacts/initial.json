@@ -1,0 +1,12 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "head": "b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+  "red": "d4b43a09df2dc26e1c1011539dffc22a43339061",
+  "branch": "codex/console-session-reads-door-4650",
+  "watcher_original": "e956e6bea110c7aca1cac93701923a1b8abb0d2f",
+  "watcher_cure": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+  "manifest_hashes": {
+    "web/package.json": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+    "web/package-lock.json": "b30a76703eeea7bfed2cfbe86d07b469f69c5982fbf2c4df32f0d558372310ad"
+  }
+}

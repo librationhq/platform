@@ -1,0 +1,21 @@
+
+ RUN  v4.1.10 /private/tmp/console-door4650-kg3ndvi0/independent
+
+ ✓ door.test.tsx > escalations: a retired JSON body cannot overwrite current refusal 81ms
+ ✓ door.test.tsx > quarantine: a retired JSON body cannot overwrite current refusal 58ms
+ ✓ door.test.tsx > dispatch: a retired JSON body cannot overwrite current refusal 59ms
+ ✓ door.test.tsx > holds: a retired JSON body cannot overwrite current refusal 59ms
+ ✓ door.test.tsx > ledger: a retired JSON body cannot overwrite current refusal 60ms
+ ✓ door.test.tsx > escalations: A to B to A does not revive either retired response 5ms
+ ✓ door.test.tsx > quarantine: A to B to A does not revive either retired response 5ms
+ ✓ door.test.tsx > dispatch: A to B to A does not revive either retired response 4ms
+ ✓ door.test.tsx > holds: A to B to A does not revive either retired response 4ms
+ ✓ door.test.tsx > ledger: A to B to A does not revive either retired response 4ms
+ ✓ door.test.tsx > all dispatch draft fields survive equal identity and clear on actual identity change 28ms
+ ✓ door.test.tsx > actual shell selected-card rerender preserves the seat-wide draft and open posture/queue nodes 23ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  08:14:17
+   Duration  1.20s (transform 108ms, setup 0ms, import 212ms, tests 393ms, environment 470ms)
+

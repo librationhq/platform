@@ -1,0 +1,66 @@
+*Landed copy: 7 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "head": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+  "branch": "codex/stopped-beat-watch-cure-4650",
+  "commits": [
+    {
+      "commit": "ff86d8ef326417b6d90afeda99033c83011e233d",
+      "subject": "test: require independent stopped-beat receipt through process entry",
+      "tree": "8a2e661842a6b853f9d6da16534534447870e28f",
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n"
+    },
+    {
+      "commit": "965030d439d66f352778b9fb145b1ae902554072",
+      "subject": "feat: observe completed beats with durable fictional local acceptance",
+      "tree": "cf1bbd6890f06f7f8b9123bfdf85668b76eaaceb",
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n"
+    },
+    {
+      "commit": "53157fc204496045f2b63f63b1cb1102272c2570",
+      "subject": "test: retain beat-watch restart and observation edge controls",
+      "tree": "b1ce9b148bebdae7e79db61fb9a6170e148363ac",
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n"
+    },
+    {
+      "commit": "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+      "subject": "test: keep restart episode ordering and prior completion baseline visible",
+      "tree": "f870d4a672000bd0a7212b7884f69e210602ee3e",
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n"
+    },
+    {
+      "commit": "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+      "subject": "fix: preserve observer completion facts and explicit startup timing",
+      "tree": "ab869a2cd958c18bb3d3cd22bc715625a6ea86c2",
+      "parsed_trailers": "Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\nLanding-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source preparation pending independent review; declaration replay preserving prior source\n"
+    },
+    {
+      "commit": "1da5cfba9e62ea1f73e25e80fd98abe544a6671d",
+      "subject": "test: reject startup grace spent before expectation begins",
+      "tree": "f9f315c52c22581960df1ba6509b92221173c77a",
+      "parsed_trailers": "Landing-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source cure pending independent recheck\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n"
+    },
+    {
+      "commit": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+      "subject": "fix: exclude pre-expectation intervals from startup grace",
+      "tree": "cc60d583b838de2ceea31b4f5d83e5ccb80e34c2",
+      "parsed_trailers": "Landing-Basis: unattended \u00b7 rulings 89 99 100 \u00b7 PR-32 local source cure pending independent recheck\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n"
+    }
+  ],
+  "status": "",
+  "diff_check": "",
+  "numstat": "45\t2\tARCHITECTURE_MAP.md\n197\t0\tinfra/BEAT_WATCH.md\n1\t0\tpackages/spine/operations/__init__.py\n82\t0\tpackages/spine/operations/alert_port.py\n609\t0\tpackages/spine/operations/beat_watch.py\n113\t0\tpackages/spine/tests/beat_watch_receiver.py\n538\t0\tpackages/spine/tests/test_beat_watch.py\n",
+  "cure_numstat": "5\t1\tinfra/BEAT_WATCH.md\n5\t1\tpackages/spine/operations/beat_watch.py\n37\t0\tpackages/spine/tests/test_beat_watch.py\n",
+  "original_branch_preserved": true,
+  "original_reports_preserved": true,
+  "blobs": {
+    "ARCHITECTURE_MAP.md": "8651a2fa40b3eafdee9d372a86d2b726f4fd90e1",
+    "infra/BEAT_WATCH.md": "712e012accef6e49ad8f1fe0252bd51e1cab8264",
+    "packages/spine/operations/__init__.py": "ceebc486e3f73cb7ee6101cebeb024da2ee07261",
+    "packages/spine/operations/alert_port.py": "5f01650f3c1a9227a8f1332be0c29048124b36b8",
+    "packages/spine/operations/beat_watch.py": "0ac2d8cb7e3ed716587d7fe1eb4a16ff901d7331",
+    "packages/spine/tests/beat_watch_receiver.py": "b83cb3cf64919e48a64779f0de1c8dd53e0e91ab",
+    "packages/spine/tests/test_beat_watch.py": "0db1839297b24816dbece96a3eb16dc734eea4ea"
+  }
+}

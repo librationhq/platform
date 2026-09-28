@@ -1,0 +1,89 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "source": "/private/tmp/door4651-recheck-v1akuswz/artifacts/continued.json",
+    "observations": 31,
+    "episodes": 0,
+    "accepted_payload_receipt_digest_equal": 0,
+    "children": 11,
+    "exit_counts": {
+      "0": 11
+    },
+    "recovery_order_verified": true,
+    "owned_state_socket_absent": true,
+    "advancing_marks": 8
+  },
+  {
+    "source": "/private/tmp/door4651-recheck-v1akuswz/artifacts/primary.json",
+    "observations": 57,
+    "episodes": 2,
+    "accepted_payload_receipt_digest_equal": 3,
+    "children": 27,
+    "exit_counts": {
+      "0": 27
+    },
+    "recovery_order_verified": true,
+    "owned_state_socket_absent": true,
+    "actual_worker_marks_advance": true
+  },
+  {
+    "source": "/private/tmp/door4651-recheck-v1akuswz/artifacts/unknown-order-exhaustion.json",
+    "observations": 2,
+    "episodes": 1,
+    "accepted_payload_receipt_digest_equal": 2,
+    "children": 6,
+    "exit_counts": {
+      "0": 6
+    },
+    "recovery_order_verified": true,
+    "owned_state_socket_absent": true
+  },
+  {
+    "source": "/private/tmp/door4651-recheck-v1akuswz/artifacts/unreadable-singleton.json",
+    "observations": 13,
+    "episodes": 1,
+    "accepted_payload_receipt_digest_equal": 1,
+    "children": 8,
+    "exit_counts": {
+      "0": 7,
+      "4": 1
+    },
+    "recovery_order_verified": true,
+    "owned_state_socket_absent": true
+  },
+  {
+    "source": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stopped-beat-watch-BYPASS-4645-artifacts/runtime/unknown-order-exhaustion.json",
+    "observations": 2,
+    "episodes": 1,
+    "accepted_payload_receipt_digest_equal": 2,
+    "children": 6,
+    "exit_counts": {
+      "0": 6
+    },
+    "recovery_order_verified": true,
+    "owned_state_socket_absent": true
+  },
+  {
+    "source": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stopped-beat-watch-BYPASS-4645-artifacts/runtime/unreadable-singleton.json",
+    "observations": 13,
+    "episodes": 1,
+    "accepted_payload_receipt_digest_equal": 1,
+    "children": 8,
+    "exit_counts": {
+      "0": 7,
+      "4": 1
+    },
+    "recovery_order_verified": true,
+    "owned_state_socket_absent": true
+  },
+  {
+    "base_entries": 1441,
+    "existing_identical": 1440,
+    "existing_changed": [
+      "ARCHITECTURE_MAP.md"
+    ],
+    "added": 6,
+    "owned_container_volume_absence_output_checked": true
+  }
+]
