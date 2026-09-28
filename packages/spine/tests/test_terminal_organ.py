@@ -433,12 +433,12 @@ class TheTerminalHolds(unittest.TestCase):
             cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, "
                         "card_id, kind) VALUES (%s,%s,'notice_draft')",
                         (tenant, tasked))
-        live = self._card(conn, tenant, "resolved_pending_proof")
-        self._notice(conn, tenant, live, "notice_active")
-        unserved = self._card(conn, tenant, "resolved_pending_proof")
-        with conn.cursor() as cur:
-            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
-                        "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
+        # PR-42: pending-proof plus owed/live children cannot commit. The
+        # full beat still runs on valid rows (these two held by the permitted
+        # pending-proof overlay); below, the real terminal organ reads each
+        # child clause without that overlay in a rollback-only transaction.
+        live = self._card(conn, tenant, "resolved_pending_proof", overlay="engaged")
+        unserved = self._card(conn, tenant, "resolved_pending_proof", overlay="engaged")
         engaged = self._card(conn, tenant, "resolved_pending_proof",
                              overlay="engaged")
         control = self._card(conn, tenant)
@@ -462,6 +462,27 @@ class TheTerminalHolds(unittest.TestCase):
              live: "resolved_pending_proof",
              unserved: "resolved_pending_proof",
              engaged: "resolved_pending_proof", control: "resolved"})
+
+        with conn.transaction(force_rollback=True):
+            conn.execute("UPDATE spine.cards SET overlay='none' WHERE "
+                         "tenant_id=%s AND card_id IN (%s,%s)", (tenant, live, unserved))
+            self._notice(conn, tenant, live, "notice_active")
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+                            "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
+            guarded = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
+                                       trusted_ca_pem=self.ca)
+            self.assertEqual(guarded["resolved"], 0)
+            self.assertEqual(
+                {h["card_id"]: (h["layer"], h["detail"])
+                 for h in guarded["held"] if h["card_id"] in (live, unserved)},
+                {live: ("guard", "seal_proof"), unserved: ("guard", "seal_proof")})
+            self.assertEqual(conn.execute(
+                "SELECT overlay FROM spine.cards WHERE card_id IN (%s,%s)",
+                (live, unserved)).fetchall(), [("none",), ("none",)])
+        self.assertEqual(conn.execute(
+            "SELECT count(*) FROM spine.audiences WHERE card_id IN (%s,%s)",
+            (live, unserved)).fetchone()[0], 0, "temporary contradictions escaped rollback")
 
     def test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it(
             self):

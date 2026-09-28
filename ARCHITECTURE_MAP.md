@@ -852,7 +852,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**138 files** (`*.py` directly under the directory; 132 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**141 files** (`*.py` directly under the directory; 135 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `corpus_harness.py`
@@ -974,6 +974,9 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_stale_clock.py`
 - `test_statespec.py`
 - `test_stop_during_hold.py`
+- `test_store_hold_api.py`
+- `test_store_hold_upgrade.py`
+- `test_store_terminal_holds.py`
 - `test_suite_integrity.py`
 - `test_taxonomy.py`
 - `test_tenancy_guard.py`
@@ -997,7 +1000,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
 
-**125 migrations**
+**126 migrations**
 
 | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
 |---|---:|---:|---:|---:|---:|
@@ -1126,7 +1129,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | `0123_the_second_ratification_names_the_first.sql` | 0 | 0 | 0 | 0 | 0 |
 | `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |
 | `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **57** | **58** | **189** | **56** | **52** |
+| `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
+| **Total** | **57** | **60** | **189** | **56** | **52** |
 
 ## 3 · The state model — `packages/spine/statespec/`
 
