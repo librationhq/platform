@@ -224,3 +224,74 @@ Appended after §12; qualifies §9's first recommendation, which called this a �
 Keep active/work_done; store/seal the negative once; invalidate that ask; block confirmation, attestation and nonresponse termination for that epoch; show the failed-completion obligation to the named operator. **This is not a complete repair path:** `_draft_work_orders` excludes work_done, and existing `workorder.store::_work_done` only walks acknowledged→in_progress→work_done. Merely adding a visible hold does not produce a replacement work order. Directly calling the draft helper or closing the same historical order is not an alternative. This option may be a useful additive interim landing if scoped honestly, but G-LS-1's negative recovery remains incomplete and it cannot support a full completion claim. It does not satisfy the founder's request by indefinitely parking known failed work.
 
 **Recommendation, revised:** parent should evaluate the first proposal as engineering inside F-009/D-058 under ruling100, record the graph-source reconciliation, and scope its review; do not escalate solely because code is absent. Use the second only as an explicit interim evidence boundary, never as a completed workaround. No product edits made.
+*Landed copy, appended section: one additional occurrence of the build machine's account name in a home-directory path is written as `~` here. The original copy and its original one-occurrence disclosure remain a byte-prefix; nothing else in the appended report differs from the agent's text.*
+
+
+## 14. Accepted independent-review corrections — PR-26, appended 2026-09-28
+
+This append governs conflicting recommendations in §§1–13; all previous text remains as history. Basis: complete independent `doors/ride-back-REVIEW-4647.md`, verdict **REVISE, narrowly**, and the parent's accepted **PR-26, “Reporter ride-back and linked active repair realize existing promises”**, at `~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md:536`. The review and this plan are evidence and planning, not SAFE, product GREEN, oracle evidence or real-send authorization.
+
+### 14.1 Current failure versus a genuinely new repair's silence
+
+The blanket hold suggested in §§7,9,13 against unverified closure after *any historical NO* is withdrawn. A current valid NO disproves its own completion, consumes that ask once, records negative evidence, invalidates that attempt's sibling tokens/approvals and enters active repair. It cannot later be redescribed as silence, unavailable confirmation, attestation or success.
+
+A **genuinely new linked replacement work order**, actually completed through a valid existing completion source, can supply a fresh completion reference, exact approval, token and accepted-ask clock. A new YES confirms only the supported remediation scope by explicit predecessor/repair/confirmation links. A new NO enters another linked repair; neither age nor prior failed evidence disappears. **Silence following that newly completed repair and its freshly accepted 72-hour ask can end `closed_unverified`** under existing protect, overlay, stale, scope and proof-finalization guards. Its proof keeps (a) the prior negative, (b) the subsequent repair assertion, and (c) the absence of confirmation. It does not mark the old negative confirmed-remedied, emit confirmed, or say the later fix succeeded. Creating a token alone or re-closing an old order is not a new repair. A single overloaded `unresolved_negative` Boolean is inadequate: distinguish historic failure, current repair obligation and affirmative remediation evidence.
+
+This follows the already-ruled nonresponse ending, as accepted in PR-26. Treating every historically negative card as permanently barred from unverified closure would be a new person-facing refusal policy, not this plan.
+
+### 14.2 Preserve accepted assignment; retain machine-done authority
+
+The §13 suggestion to use the existing reassign route for preserved acknowledged work is withdrawn. `assign/store.py:523–530` explicitly excludes acknowledged assignments; the CAS permits only assigned/unacknowledged rows. Retain the accepted assignee across repair. If that person is unavailable, surface the inability; do not fabricate a new acknowledgment, reset age, or promise an accepted-work transfer this route cannot perform. An expanded transfer capability is outside this scoped unit.
+
+Each replacement order needs explicit predecessor/failed-completion/supported-scope references. The existing closed-order generation is an idempotency discriminator, not proof that the new order repairs the old failure. A canceled, lease-released or abandoned order does not qualify as completed remediation.
+
+The initial G-LS-2 witness deliberately closes through the authenticated human console route. That does **not** create a universal human-only completion rule. Ruling115 (`exchange/RULINGS_2026-09-25.md:54–55`) preserves a named `system_job`'s done; `workorder/store.py:729–768` seals `human_asserted: false` for that case. Eligibility accepts valid attributable completion provenance under this existing authority, while the first story remains the human-console witness. No source in this unit silently removes machine-done.
+
+### 14.3 One precise negative action and exactly one negative seal
+
+Choose **non-INTERNAL** `verification_rework`, mapped in REFINEMENT to `verification.negative_received`. The accepted reply transaction locks the current card/ask/completion, inserts the immutable response and stages `verification.response_received`; `commit_action` performs active/work_done → active/in_progress and stages **exactly one** `verification.negative_received` in that same outer transaction. The caller does not pre-stage the negative and does not pass `rides=`. No INTERNAL+rides alternative remains in the selected design: `_seal_word` at `route/apply.py:348–366` refuses it.
+
+The edge changes resolve only, preserving protect, overlay, base, acknowledged assignment and all history. Next beat can select active/in_progress with no live order and create the actual linked replacement under the existing per-card lease. New migration admits D-058's already-authorized response/negative words, with synchronized nonsealed model/refinement/generated-table/fold attribution. No old migration or sealed gate changes; no confirmed/unobtainable substitute for NO. The actor is a durable nonsecret capability-holder reference, never the bearer token or raw contact. A rollback witness must show that response, negative, state move and completion invalidation cannot partially commit.
+
+Shared eligibility must guard every actual consumer: reporter YES/NO, attestation, worker nonresponse and terminal entry under the card lock. The existing pure tuple model does not itself prove ask/window/epoch readiness; expose or explicitly abstract those persistent facts in the model/refinement and prove the transaction strengthening. An isolated route guard is insufficient.
+
+### 14.4 Precise routine and response-clock contract
+
+PR-26 settles the previously open interpretation: **routine follow-up, with no inherited emergency exemption**, per-channel consent and campus quiet hours. Do not pass the original incident's urgent/safety-adjacent flags as an opt-out override for the verification request. Genuine harm correction remains its separate governed class. SMS STOP does not invent an all-channel ban, and per-channel consent does not authorize guessing a different return channel.
+
+The unchanged `nonresponse_hours=72` starts at the **earliest durable actual governed provider acceptance** for the immutable ask. Draft, approval, quiet defer, freeze, failed attempt and an unproven acceptance do not start it. Acceptance is not delivery or read. Record first attempt and ambiguous outcomes separately. Retries do not reset or extend the origin. Recovery establishes the earliest evidenced acceptance or leaves the ask honestly pending/unavailable; ambiguity is neither fabricated acceptance nor permission to restart the clock on whichever later event is convenient. The previous “attempt/accept” wording is superseded by this implementable contract.
+
+Cannot-tell continues to seal nothing, consume nothing and leave the window running. It does not receive the false “That is recorded against your report” confirmation. YES/NO after actual persistence use the seated closing line.
+
+### 14.5 The actual type-lock prerequisite and hard source-work hold
+
+The independent review's production caller finding was repeated on this unchanged base:
+
+```
+packages/spine/notify/token.py:243:def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
+packages/spine/notify/token.py:333:def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
+```
+
+The ordinary `packages/**/*.py` non-test search found definitions only. Existing dispatch therefore does not already provide a production issue/load path. Empty token sets comparing equal are not lock1. The concrete prerequisite is persisted named-human approval → case-token issuance from that approval → exact subject/outbox token association → actual `load_token` → typed dispatch boundary → current authorization/epoch fence **at each real delivery call**. Missing, revoked, wrong-kind, wrong-subject or mismatched token refuses; a loop over an empty token set must not pass. The schema's approval-before-send condition and artifact/recipient/completion checks are separate locks, not replaced by a loaded Python object. Case and addition-policy semantics remain distinct.
+
+**Production source work stays pending completion of the shared G-A2-b design/source prerequisite and the parent's subsequent bounded assignment. No maker begins code from this append or the message commissioning it.** This read-only task does not quietly move that prerequisite into a half-implemented new ask path. Shared governor and delivery generalization need ordinary and bypass review, full affected regressions, an explicit reversible cut and parent-owned oracle/CI evidence.
+
+### 14.6 Protect-complete confession is built; its connected witness is owed
+
+The earlier conditional concern about an absent protect-reopening edge is narrowed. `statespec/model.py:539–551` permits `audience_added` on active + guiding/protect_complete, creating an unserved slot and moving protect to guiding. `notify/confession.py:470–503` invokes it under the card lock with its actual checked `rides="impact.assessed"`; its off-span refusal sends terminal correction to the existing reopen route. Thus an active/protect_complete card has a modeled confession path. This is a connected behavioral witness requirement, not a new founder question about a missing protect edge.
+
+A NO itself does not assert guidance harm, choose harmed people, authorize a confession or send anything. If prior guidance is materially wrong/harmful, the named human uses the existing correction/confession path with fresh approval, lineage, reach, consent and ordering rules. The repair edge itself does not discharge, transfer or silently narrow any protect obligation.
+
+### 14.7 Bounded capability and revised witness set
+
+The scoped flow includes all twelve already-seated reporter questions and a genuine localized reporter scope. Mandatory promotion for wider affected populations remains; reporter YES cannot certify a sample class. General samples and generalized scope splits are not delivered by this plan. Elevated/shield paths remain unavailable pending the genuinely named seats and their authority; neither an invented seat nor courtesy attestation fills them. Full verification-class capability is not claimed.
+
+Before any joined GREEN, independent behavioral coverage must include initial YES, current NO, two consecutive NO→repair cycles, later repaired YES, later repaired silence→closed_unverified with preserved provenance, rejected stale token, actual replacement order/close, preservation of acknowledged assignment, live lease conflict, wider-scope promotion, protect-complete confession, cannot-tell, deferred-protect nonresponse, nonempty production issue/load token path, per-delivery epoch invalidation, and truthful actors. Ordinary functional fake-wire tests suffice; this append prescribes no cyber or cryptographic probes.
+
+A bounded fictional rehearsal, formal E* admission, G-LS-2 joined evidence, AC-1 eight-scenario/repetition floor, AC-2 lock/race matrices, AC-7 assistive-technology completion, platform reproduction and real-provider/real-use permission remain separate claims. Existing shared-send/recovery, sample or shield gaps stay explicit; no plan/review/admission wording erases them.
+
+### 14.8 Preservation, reads and stop
+
+All prior plan text preserved. The prior blocker report is untouched. No source, tests, migration, model, ledger, branch or commit changed; `git status --short` in the assigned checkout remains empty. Read the complete review4647 and accepted PR-26; a fixed-line read overshot into adjacent PR-27, which was not used as authority or acted upon. Relevant assignment/model/confession/engine/token source was read to confirm the corrections. No runtime tests, database, provider, network or extra verification probes performed; no agents spawned.
+
+Observed check time `2026-09-27 23:44:26 UTC` = `2026-09-28 05:14:26 IST`. Costs unavailable; none estimated. **Explicit stop: return corrected plan to parent; production source work awaits the completed shared G-A2-b prerequisite and a fresh bounded scope.**

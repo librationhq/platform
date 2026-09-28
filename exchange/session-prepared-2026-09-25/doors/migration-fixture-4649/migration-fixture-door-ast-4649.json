@@ -1,0 +1,11 @@
+{
+  "base_test_methods": 18,
+  "final_test_methods": 18,
+  "changed_class_methods": [
+    "setUpClass",
+    "test_client_death_before_and_after_commit_preserves_recoverable_prefix"
+  ],
+  "all_existing_client_death_loop_ast_equal": true,
+  "method_names_unchanged": true,
+  "all_other_module_ast_equal": true
+}

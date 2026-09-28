@@ -1,0 +1,13 @@
+{
+  "time": "2026-09-27T23:46:30.794872+00:00",
+  "args": [
+    "/usr/local/bin/docker",
+    "top",
+    "spine-intake-test-pg-4646",
+    "-eo",
+    "pid,ppid,user,comm,args"
+  ],
+  "returncode": 0,
+  "stdout": "PID                 PPID                USER                COMMAND             COMMAND\n557                 533                 999                 postgres            postgres\n2506                557                 999                 postgres            postgres: io worker 0\n2507                557                 999                 postgres            postgres: io worker 1\n2508                557                 999                 postgres            postgres: io worker 2\n2510                557                 999                 postgres            postgres: checkpointer\n2511                557                 999                 postgres            postgres: background writer\n2512                557                 999                 postgres            postgres: walwriter\n2513                557                 999                 postgres            postgres: autovacuum launcher\n2514                557                 999                 postgres            postgres: logical replication launcher\n",
+  "stderr": ""
+}

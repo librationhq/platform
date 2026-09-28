@@ -1,0 +1,254 @@
+*Public evidence copy: 2 phone-shaped numeric value(s) rejected by the existing person-data guard are redacted below. In the door report these are Docker NanoCpus resource-limit values, not contact data. The original source artifact is retained unchanged in the local scratchpad. Apart from this declared redaction and any separately disclosed copy-report redactions, the artifact is complete and unchanged.*
+
+{
+  "captured_at": "2026-09-27T23:54:34.300994+00:00",
+  "inspect": {
+    "Id": "427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1",
+    "Created": "2026-09-27T23:53:59.604830091Z",
+    "Path": "docker-entrypoint.sh",
+    "Args": [
+      "postgres"
+    ],
+    "State": {
+      "Status": "running",
+      "Running": true,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 594,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-09-27T23:53:59.656898632Z",
+      "FinishedAt": "0001-01-01T00:00:00Z"
+    },
+    "Image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+    "ResolvConfPath": "/var/lib/docker/containers/427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1/resolv.conf",
+    "HostnamePath": "/var/lib/docker/containers/427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1/hostname",
+    "HostsPath": "/var/lib/docker/containers/427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1/hosts",
+    "LogPath": "/var/lib/docker/containers/427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1/427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1-json.log",
+    "Name": "/spine-intake-test-pg-4649",
+    "RestartCount": 0,
+    "Driver": "overlayfs",
+    "Platform": "linux",
+    "MountLabel": "",
+    "ProcessLabel": "",
+    "AppArmorProfile": "",
+    "ExecIDs": null,
+    "HostConfig": {
+      "Binds": null,
+      "ContainerIDFile": "",
+      "LogConfig": {
+        "Type": "json-file",
+        "Config": {}
+      },
+      "NetworkMode": "none",
+      "PortBindings": {},
+      "RestartPolicy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      },
+      "AutoRemove": false,
+      "VolumeDriver": "",
+      "VolumesFrom": null,
+      "ConsoleSize": [
+        0,
+        0
+      ],
+      "CapAdd": null,
+      "CapDrop": null,
+      "CgroupnsMode": "private",
+      "Dns": null,
+      "DnsOptions": [],
+      "DnsSearch": [],
+      "ExtraHosts": null,
+      "GroupAdd": null,
+      "IpcMode": "private",
+      "Cgroup": "",
+      "Links": null,
+      "OomScoreAdj": 0,
+      "PidMode": "",
+      "Privileged": false,
+      "PublishAllPorts": false,
+      "ReadonlyRootfs": true,
+      "SecurityOpt": null,
+      "Tmpfs": {
+        "/tmp": "rw,nosuid,nodev",
+        "/var/lib/postgresql": "rw,nosuid,nodev,size=512m",
+        "/var/run/postgresql": "rw,nosuid,nodev"
+      },
+      "UTSMode": "",
+      "UsernsMode": "",
+      "ShmSize": 67108864,
+      "Runtime": "runc",
+      "Isolation": "",
+      "CpuShares": 0,
+      "Memory": 1073741824,
+      "NanoCpus": [phone-shaped numeric value redacted],
+      "CgroupParent": "",
+      "BlkioWeight": 0,
+      "BlkioWeightDevice": [],
+      "BlkioDeviceReadBps": [],
+      "BlkioDeviceWriteBps": [],
+      "BlkioDeviceReadIOps": [],
+      "BlkioDeviceWriteIOps": [],
+      "CpuPeriod": 0,
+      "CpuQuota": 0,
+      "CpuRealtimePeriod": 0,
+      "CpuRealtimeRuntime": 0,
+      "CpusetCpus": "",
+      "CpusetMems": "",
+      "Devices": [],
+      "DeviceCgroupRules": null,
+      "DeviceRequests": null,
+      "MemoryReservation": 0,
+      "MemorySwap": [phone-shaped numeric value redacted],
+      "MemorySwappiness": null,
+      "OomKillDisable": null,
+      "PidsLimit": 128,
+      "Ulimits": null,
+      "CpuCount": 0,
+      "CpuPercent": 0,
+      "IOMaximumIOps": 0,
+      "IOMaximumBandwidth": 0,
+      "MaskedPaths": [
+        "/proc/acpi",
+        "/proc/asound",
+        "/proc/interrupts",
+        "/proc/kcore",
+        "/proc/keys",
+        "/proc/latency_stats",
+        "/proc/sched_debug",
+        "/proc/scsi",
+        "/proc/timer_list",
+        "/proc/timer_stats",
+        "/sys/devices/virtual/powercap",
+        "/sys/firmware"
+      ],
+      "ReadonlyPaths": [
+        "/proc/bus",
+        "/proc/fs",
+        "/proc/irq",
+        "/proc/sys",
+        "/proc/sysrq-trigger"
+      ]
+    },
+    "Storage": {
+      "RootFS": {
+        "Snapshot": {
+          "Name": "overlayfs"
+        }
+      }
+    },
+    "Mounts": [],
+    "Config": {
+      "Hostname": "427bb164b57d",
+      "Domainname": "",
+      "User": "",
+      "AttachStdin": false,
+      "AttachStdout": false,
+      "AttachStderr": false,
+      "ExposedPorts": {
+        "5432/tcp": {}
+      },
+      "Tty": false,
+      "OpenStdin": false,
+      "StdinOnce": false,
+      "Env": [
+        "POSTGRES_HOST_AUTH_METHOD=trust",
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/18/bin",
+        "GOSU_VERSION=1.19",
+        "LANG=en_US.utf8",
+        "PG_MAJOR=18",
+        "PG_VERSION=18.6-1.pgdg12+2",
+        "PGDATA=/var/lib/postgresql/18/docker"
+      ],
+      "Cmd": [
+        "postgres"
+      ],
+      "Image": "pgvector/pgvector:pg18",
+      "Volumes": {
+        "/var/lib/postgresql": {}
+      },
+      "WorkingDir": "",
+      "Entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "Labels": {
+        "libration.release-test-owner": "deca9b71295f4563b770f06c47c64d47"
+      },
+      "StopSignal": "SIGINT"
+    },
+    "NetworkSettings": {
+      "SandboxID": "821ea54e3c665285d047c9427b213047c26a0a86d9e976487d1359081aa1ad4f",
+      "SandboxKey": "/var/run/docker/netns/821ea54e3c66",
+      "Ports": {},
+      "Networks": {
+        "none": {
+          "IPAMConfig": null,
+          "Links": null,
+          "Aliases": null,
+          "DriverOpts": null,
+          "GwPriority": 0,
+          "NetworkID": "e4fab8452282b67f47e01e9737e5c357e70b4bd68313de59e465e4af06df4b9a",
+          "EndpointID": "f9087b6fcb08e03e87cbdc73899dc2ab667952229feab180a8db1a9090ff4948",
+          "Gateway": "",
+          "IPAddress": "",
+          "MacAddress": "",
+          "IPPrefixLen": 0,
+          "IPv6Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "DNSNames": null
+        }
+      }
+    },
+    "ImageManifestDescriptor": {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:46481fb03d04f9160a2373d305f769eb34040fc866e7bd74b8f5b84a50cc2952",
+      "size": 3149,
+      "platform": {
+        "architecture": "arm64",
+        "os": "linux"
+      }
+    }
+  },
+  "test_log_observations": [
+    {
+      "time": "2026-09-27T23:54:02.876767+00:00",
+      "returncode": 0,
+      "restart_count": 0
+    },
+    {
+      "time": "2026-09-27T23:54:16.478038+00:00",
+      "returncode": 0,
+      "restart_count": 4
+    }
+  ],
+  "commands": [
+    {
+      "args": [
+        "/usr/local/bin/docker",
+        "logs",
+        "spine-intake-test-pg-4649"
+      ],
+      "returncode": 0,
+      "stdout": "The files belonging to this database system will be owned by user \"postgres\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"en_US.utf8\".\nThe default database encoding has accordingly been set to \"UTF8\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are enabled.\n\nfixing permissions on existing directory /var/lib/postgresql/18/docker ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default \"max_connections\" ... 100\nselecting default \"shared_buffers\" ... 128MB\nselecting default time zone ... Etc/UTC\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start\n\nwaiting for server to start....2026-09-27 23:54:00.249 UTC [73] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n2026-09-27 23:54:00.249 UTC [73] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-09-27 23:54:00.254 UTC [79] LOG:  database system was shut down at 2026-09-27 23:54:00 UTC\n2026-09-27 23:54:00.257 UTC [73] LOG:  database system is ready to accept connections\n done\nserver started\n\n/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*\n\nwaiting for server to shut down....2026-09-27 23:54:00.370 UTC [73] LOG:  received fast shutdown request\n2026-09-27 23:54:00.370 UTC [73] LOG:  aborting any active transactions\n2026-09-27 23:54:00.372 UTC [73] LOG:  background worker \"logical replication launcher\" (PID 82) exited with exit code 1\n2026-09-27 23:54:00.372 UTC [77] LOG:  shutting down\n2026-09-27 23:54:00.372 UTC [77] LOG:  checkpoint starting: shutdown immediate\n2026-09-27 23:54:00.372 UTC [77] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388\n2026-09-27 23:54:00.376 UTC [73] LOG:  database system is shut down\n done\nserver stopped\n\nPostgreSQL init process complete; ready for start up.\n\n",
+      "stderr": "********************************************************************************\nWARNING: POSTGRES_HOST_AUTH_METHOD has been set to \"trust\". This will allow\n         anyone with access to the Postgres port to access your database without\n         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL\n         documentation about \"trust\":\n         https://www.postgresql.org/docs/current/auth-trust.html\n         In Docker's default configuration, this is effectively any other\n         container on the same system.\n\n         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace\n         it with \"-e POSTGRES_PASSWORD=password\" instead to set a password in\n         \"docker run\".\n********************************************************************************\ninitdb: warning: enabling \"trust\" authentication for local connections\ninitdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.\n2026-09-27 23:54:00.490 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit\n2026-09-27 23:54:00.492 UTC [1] LOG:  listening on IPv4 address \"0.0.0.0\", port 5432\n2026-09-27 23:54:00.492 UTC [1] LOG:  listening on IPv6 address \"::\", port 5432\n2026-09-27 23:54:00.492 UTC [1] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-09-27 23:54:00.493 UTC [99] LOG:  database system was shut down at 2026-09-27 23:54:00 UTC\n2026-09-27 23:54:00.495 UTC [1] LOG:  database system is ready to accept connections\n2026-09-27 23:54:01.587 UTC [137] ERROR:  migrate: spine exists without its ledger; ambiguous history\n2026-09-27 23:54:01.587 UTC [137] CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE\n2026-09-27 23:54:01.587 UTC [137] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:01.959 UTC [165] ERROR:  migrate: existing empty ledger; ambiguous history\n2026-09-27 23:54:01.959 UTC [165] CONTEXT:  PL/pgSQL function inline_code_block line 9 at RAISE\n2026-09-27 23:54:01.959 UTC [165] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:02.087 UTC [97] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:02.087 UTC [97] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=5, longest=0.001 s, average=0.000 s; distance=4411 kB, estimate=4411 kB; lsn=0/1BA8298, redo lsn=0/1BA8240\n2026-09-27 23:54:02.581 UTC [207] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)\n2026-09-27 23:54:02.581 UTC [207] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE\n2026-09-27 23:54:02.581 UTC [207] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:02.767 UTC [97] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:02.771 UTC [97] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 1 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.005 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4418 kB, estimate=4418 kB; lsn=0/1FF8E80, redo lsn=0/1FF8E28\n2026-09-27 23:54:03.271 UTC [262] LOG:  unexpected EOF on client connection with an open transaction\n2026-09-27 23:54:05.403 UTC [1] LOG:  untracked child process (PID 263) exited with exit code 137\n2026-09-27 23:54:05.403 UTC [1] LOG:  terminating any other active server processes\n2026-09-27 23:54:05.404 UTC [1] LOG:  all server processes terminated; reinitializing\n2026-09-27 23:54:05.415 UTC [338] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:02 UTC\n2026-09-27 23:54:05.419 UTC [338] LOG:  database system was not properly shut down; automatic recovery in progress\n2026-09-27 23:54:05.419 UTC [338] LOG:  redo starts at 0/1FF8E28\n2026-09-27 23:54:05.419 UTC [338] WARNING:  could not open directory \"base/16432\": No such file or directory\n2026-09-27 23:54:05.419 UTC [338] CONTEXT:  WAL redo at 0/1FF8EF8 for Database/DROP: dir 1663/16432\n2026-09-27 23:54:05.419 UTC [338] WARNING:  some useless files may be left behind in old database directory \"base/16432\"\n2026-09-27 23:54:05.419 UTC [338] CONTEXT:  WAL redo at 0/1FF8EF8 for Database/DROP: dir 1663/16432\n2026-09-27 23:54:05.428 UTC [338] LOG:  invalid record length at 0/2441A60: expected at least 24, got 0\n2026-09-27 23:54:05.428 UTC [338] LOG:  redo done at 0/24412C0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s\n2026-09-27 23:54:05.429 UTC [339] LOG:  checkpoint starting: end-of-recovery immediate wait\n2026-09-27 23:54:05.433 UTC [1] LOG:  untracked child process (PID 328) exited with exit code 0\n2026-09-27 23:54:05.435 UTC [339] LOG:  checkpoint complete: wrote 945 buffers (5.8%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.006 s, sync=0.001 s, total=0.007 s; sync files=303, longest=0.001 s, average=0.000 s; distance=4387 kB, estimate=4387 kB; lsn=0/2441A60, redo lsn=0/2441A60\n2026-09-27 23:54:05.437 UTC [1] LOG:  database system is ready to accept connections\n2026-09-27 23:54:08.605 UTC [1] LOG:  untracked child process (PID 419) exited with exit code 137\n2026-09-27 23:54:08.605 UTC [1] LOG:  terminating any other active server processes\n2026-09-27 23:54:08.606 UTC [1] LOG:  all server processes terminated; reinitializing\n2026-09-27 23:54:08.618 UTC [494] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:05 UTC\n2026-09-27 23:54:08.618 UTC [1] LOG:  untracked child process (PID 484) exited with exit code 0\n2026-09-27 23:54:08.623 UTC [494] LOG:  database system was not properly shut down; automatic recovery in progress\n2026-09-27 23:54:08.623 UTC [494] LOG:  redo starts at 0/2441AD8\n2026-09-27 23:54:08.625 UTC [494] LOG:  invalid record length at 0/24970A8: expected at least 24, got 0\n2026-09-27 23:54:08.625 UTC [494] LOG:  redo done at 0/2496908 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s\n2026-09-27 23:54:08.625 UTC [495] LOG:  checkpoint starting: end-of-recovery immediate wait\n2026-09-27 23:54:08.626 UTC [495] LOG:  checkpoint complete: wrote 58 buffers (0.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=42, longest=0.001 s, average=0.000 s; distance=341 kB, estimate=341 kB; lsn=0/24970A8, redo lsn=0/24970A8\n2026-09-27 23:54:08.627 UTC [1] LOG:  database system is ready to accept connections\n2026-09-27 23:54:09.976 UTC [596] LOG:  unexpected EOF on client connection with an open transaction\n2026-09-27 23:54:12.059 UTC [1] LOG:  untracked child process (PID 597) exited with exit code 137\n2026-09-27 23:54:12.059 UTC [1] LOG:  terminating any other active server processes\n2026-09-27 23:54:12.061 UTC [1] LOG:  all server processes terminated; reinitializing\n2026-09-27 23:54:12.072 UTC [671] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:08 UTC\n2026-09-27 23:54:12.076 UTC [671] LOG:  database system was not properly shut down; automatic recovery in progress\n2026-09-27 23:54:12.077 UTC [671] LOG:  redo starts at 0/2497120\n2026-09-27 23:54:12.079 UTC [671] LOG:  invalid record length at 0/24F1B18: expected at least 24, got 0\n2026-09-27 23:54:12.079 UTC [671] LOG:  redo done at 0/24F1378 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s\n2026-09-27 23:54:12.079 UTC [672] LOG:  checkpoint starting: end-of-recovery immediate wait\n2026-09-27 23:54:12.080 UTC [672] LOG:  checkpoint complete: wrote 61 buffers (0.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=42, longest=0.001 s, average=0.000 s; distance=362 kB, estimate=362 kB; lsn=0/24F1B18, redo lsn=0/24F1B18\n2026-09-27 23:54:12.081 UTC [1] LOG:  database system is ready to accept connections\n2026-09-27 23:54:12.086 UTC [1] LOG:  untracked child process (PID 661) exited with exit code 0\n2026-09-27 23:54:15.588 UTC [1] LOG:  untracked child process (PID 778) exited with exit code 137\n2026-09-27 23:54:15.588 UTC [1] LOG:  terminating any other active server processes\n2026-09-27 23:54:15.590 UTC [1] LOG:  all server processes terminated; reinitializing\n2026-09-27 23:54:15.600 UTC [852] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:12 UTC\n2026-09-27 23:54:15.604 UTC [852] LOG:  database system was not properly shut down; automatic recovery in progress\n2026-09-27 23:54:15.604 UTC [852] LOG:  redo starts at 0/24F1B90\n2026-09-27 23:54:15.606 UTC [852] LOG:  invalid record length at 0/2545308: expected at least 24, got 0\n2026-09-27 23:54:15.606 UTC [852] LOG:  redo done at 0/2544B68 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s\n2026-09-27 23:54:15.607 UTC [853] LOG:  checkpoint starting: end-of-recovery immediate wait\n2026-09-27 23:54:15.607 UTC [853] LOG:  checkpoint complete: wrote 52 buffers (0.3%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=42, longest=0.001 s, average=0.000 s; distance=333 kB, estimate=333 kB; lsn=0/2545308, redo lsn=0/2545308\n2026-09-27 23:54:15.609 UTC [1] LOG:  database system is ready to accept connections\n2026-09-27 23:54:15.614 UTC [1] LOG:  untracked child process (PID 842) exited with exit code 0\n2026-09-27 23:54:16.532 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:16.532 UTC [853] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=2, longest=0.001 s, average=0.000 s; distance=258 kB, estimate=326 kB; lsn=0/2585C88, redo lsn=0/2585C30\n2026-09-27 23:54:18.400 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:18.400 UTC [853] LOG:  checkpoint complete: wrote 6 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=6, longest=0.001 s, average=0.000 s; distance=4336 kB, estimate=4336 kB; lsn=0/29C1ED8, redo lsn=0/29C1E80\n2026-09-27 23:54:22.821 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:22.821 UTC [853] LOG:  checkpoint complete: wrote 20 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=19, longest=0.001 s, average=0.000 s; distance=8559 kB, estimate=8559 kB; lsn=0/321DDB8, redo lsn=0/321DD60\n2026-09-27 23:54:23.062 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:23.062 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4336 kB, estimate=8137 kB; lsn=0/365A080, redo lsn=0/365A028\n2026-09-27 23:54:23.297 UTC [1137] ERROR:  function missing_release_function() does not exist at character 8\n2026-09-27 23:54:23.297 UTC [1137] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.\n2026-09-27 23:54:23.297 UTC [1137] STATEMENT:  SELECT missing_release_function();\n2026-09-27 23:54:23.782 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:23.782 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4432 kB, estimate=7766 kB; lsn=0/3AAE408, redo lsn=0/3AAE3B0\n2026-09-27 23:54:24.026 UTC [1193] FATAL:  database \"absent_release_437fe8f7982643d29af6b6ec5755c686\" does not exist\n2026-09-27 23:54:24.156 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:24.156 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4337 kB, estimate=7423 kB; lsn=0/3EEA890, redo lsn=0/3EEA838\n2026-09-27 23:54:24.766 UTC [1249] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)\n2026-09-27 23:54:24.766 UTC [1249] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE\n2026-09-27 23:54:24.766 UTC [1249] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:24.895 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:24.895 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4420 kB, estimate=7123 kB; lsn=0/433BB28, redo lsn=0/433BAD0\n2026-09-27 23:54:25.692 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:25.693 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4337 kB, estimate=6845 kB; lsn=0/47781B0, redo lsn=0/4778158\n2026-09-27 23:54:26.299 UTC [1326] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)\n2026-09-27 23:54:26.299 UTC [1326] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE\n2026-09-27 23:54:26.299 UTC [1326] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:26.956 UTC [1375] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)\n2026-09-27 23:54:26.956 UTC [1375] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE\n2026-09-27 23:54:26.956 UTC [1375] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:27.615 UTC [1424] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)\n2026-09-27 23:54:27.615 UTC [1424] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE\n2026-09-27 23:54:27.615 UTC [1424] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:28.264 UTC [1473] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)\n2026-09-27 23:54:28.264 UTC [1473] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE\n2026-09-27 23:54:28.264 UTC [1473] STATEMENT:  DO $release$ DECLARE n int; BEGIN\n\t IF to_regclass('spine.schema_migrations') IS NULL THEN\n\t  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN\n\t   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';\n\t  END IF;\n\t  n := 0;\n\t ELSE\n\t  SELECT count(*) INTO n FROM spine.schema_migrations;\n\t  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;\n\t  \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> n\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\t END IF;\n\t INSERT INTO pg_temp.release_state VALUES (n);\n\tEND $release$;\n2026-09-27 23:54:28.452 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:28.452 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4704 kB, estimate=6630 kB; lsn=0/4C102B0, redo lsn=0/4C10258\n2026-09-27 23:54:28.996 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:28.997 UTC [853] LOG:  checkpoint complete: wrote 5 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=6, longest=0.001 s, average=0.000 s; distance=4403 kB, estimate=6408 kB; lsn=0/505D180, redo lsn=0/505D128\n2026-09-27 23:54:29.843 UTC [1564] ERROR:  migrate: UTF8 client/server and known string parsing are required\n2026-09-27 23:54:29.843 UTC [1564] CONTEXT:  PL/pgSQL function inline_code_block line 6 at RAISE\n2026-09-27 23:54:29.843 UTC [1564] STATEMENT:  DO $release$ BEGIN\n\t IF current_setting('server_encoding') <> 'UTF8'\n\t OR current_setting('client_encoding') <> 'UTF8'\n\t OR current_setting('standard_conforming_strings') <> 'on'\n\t OR current_setting('backslash_quote') <> 'on' THEN\n\t  RAISE EXCEPTION 'migrate: UTF8 client/server and known string parsing are required';\n\t END IF;\n\t IF NOT pg_try_advisory_lock(1279873618, 1296648018) THEN\n\t  RAISE EXCEPTION 'migrate: release lock busy; refused without migration writes; rerun to reread state';\n\t END IF;\n\tEND $release$;\n2026-09-27 23:54:29.970 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:29.977 UTC [853] LOG:  checkpoint complete: wrote 942 buffers (5.7%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.006 s, sync=0.001 s, total=0.007 s; sync files=303, longest=0.001 s, average=0.000 s; distance=8672 kB, estimate=8672 kB; lsn=0/58D54A0, redo lsn=0/58D5448\n2026-09-27 23:54:30.037 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:30.037 UTC [853] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=2, longest=0.001 s, average=0.000 s; distance=3 kB, estimate=7805 kB; lsn=0/58D62A0, redo lsn=0/58D6248\n2026-09-27 23:54:30.943 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:30.943 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4452 kB, estimate=7470 kB; lsn=0/5D2F510, redo lsn=0/5D2F4B8\n2026-09-27 23:54:31.371 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:31.372 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4409 kB, estimate=7164 kB; lsn=0/617DB78, redo lsn=0/617DB20\n2026-09-27 23:54:31.614 UTC [1697] ERROR:  function missing_release_final_check() does not exist at character 8\n2026-09-27 23:54:31.614 UTC [1697] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.\n2026-09-27 23:54:31.614 UTC [1697] STATEMENT:  SELECT missing_release_final_check();\n2026-09-27 23:54:32.046 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:32.046 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4422 kB, estimate=6890 kB; lsn=0/65CF5C0, redo lsn=0/65CF568\n2026-09-27 23:54:32.589 UTC [1787] ERROR:  migrate: release lock busy; refused without migration writes; rerun to reread state\n2026-09-27 23:54:32.589 UTC [1787] CONTEXT:  PL/pgSQL function inline_code_block line 9 at RAISE\n2026-09-27 23:54:32.589 UTC [1787] STATEMENT:  DO $release$ BEGIN\n\t IF current_setting('server_encoding') <> 'UTF8'\n\t OR current_setting('client_encoding') <> 'UTF8'\n\t OR current_setting('standard_conforming_strings') <> 'on'\n\t OR current_setting('backslash_quote') <> 'on' THEN\n\t  RAISE EXCEPTION 'migrate: UTF8 client/server and known string parsing are required';\n\t END IF;\n\t IF NOT pg_try_advisory_lock(1279873618, 1296648018) THEN\n\t  RAISE EXCEPTION 'migrate: release lock busy; refused without migration writes; rerun to reread state';\n\t END IF;\n\tEND $release$;\n2026-09-27 23:54:33.449 UTC [1862] ERROR:  migrate: release lock busy; refused without migration writes; rerun to reread state\n2026-09-27 23:54:33.449 UTC [1862] CONTEXT:  PL/pgSQL function inline_code_block line 9 at RAISE\n2026-09-27 23:54:33.449 UTC [1862] STATEMENT:  DO $release$ BEGIN\n\t IF current_setting('server_encoding') <> 'UTF8'\n\t OR current_setting('client_encoding') <> 'UTF8'\n\t OR current_setting('standard_conforming_strings') <> 'on'\n\t OR current_setting('backslash_quote') <> 'on' THEN\n\t  RAISE EXCEPTION 'migrate: UTF8 client/server and known string parsing are required';\n\t END IF;\n\t IF NOT pg_try_advisory_lock(1279873618, 1296648018) THEN\n\t  RAISE EXCEPTION 'migrate: release lock busy; refused without migration writes; rerun to reread state';\n\t END IF;\n\tEND $release$;\n2026-09-27 23:54:33.825 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:33.826 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4514 kB, estimate=6652 kB; lsn=0/6A380E0, redo lsn=0/6A38088\n2026-09-27 23:54:34.067 UTC [1904] ERROR:  migrate: 0002 did not self-record exactly once with its placeholder\n2026-09-27 23:54:34.067 UTC [1904] CONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE\n2026-09-27 23:54:34.067 UTC [1904] STATEMENT:  DO $release$ DECLARE changed int; BEGIN\n\t UPDATE spine.schema_migrations SET file_sha256='57cfcc393db873c0cf565857473ffb0e3fea106e87d103a5ef57584c24314681'\n\t  WHERE version='0002' AND file_sha256='(computed by the apply harness at apply time)';\n\t GET DIAGNOSTICS changed = ROW_COUNT;\n\t IF changed <> 1 THEN RAISE EXCEPTION 'migrate: 0002 did not self-record exactly once with its placeholder'; END IF;\n\t \n\tIF (SELECT count(*) FROM spine.schema_migrations) <> 2\n\tOR EXISTS (\n\t (SELECT version, file_sha256 FROM spine.schema_migrations\n\t  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= 2)\n\t UNION ALL\n\t (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= 2\n\t  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)\n\t) THEN\n\t RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';\n\tEND IF;\n\t\n\tEND $release$;\n2026-09-27 23:54:34.269 UTC [853] LOG:  checkpoint starting: immediate force wait\n2026-09-27 23:54:34.269 UTC [853] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4396 kB, estimate=6427 kB; lsn=0/6E83478, redo lsn=0/6E83420\n"
+    },
+    {
+      "args": [
+        "/usr/local/bin/docker",
+        "top",
+        "spine-intake-test-pg-4649",
+        "-eo",
+        "pid,ppid,user,comm,args"
+      ],
+      "returncode": 0,
+      "stdout": "PID                 PPID                USER                COMMAND             COMMAND\n594                 570                 999                 postgres            postgres\n2510                594                 999                 postgres            postgres: io worker 0\n2511                594                 999                 postgres            postgres: io worker 1\n2512                594                 999                 postgres            postgres: io worker 2\n2514                594                 999                 postgres            postgres: checkpointer\n2515                594                 999                 postgres            postgres: background writer\n2516                594                 999                 postgres            postgres: walwriter\n2517                594                 999                 postgres            postgres: autovacuum launcher\n2518                594                 999                 postgres            postgres: logical replication launcher\n",
+      "stderr": ""
+    }
+  ],
+  "restart_count": 4,
+  "untracked_child_count": 8
+}

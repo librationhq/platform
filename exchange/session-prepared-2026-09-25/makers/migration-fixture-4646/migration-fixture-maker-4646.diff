@@ -1,0 +1,39 @@
+diff --git a/packages/spine/tests/test_migration_release.py b/packages/spine/tests/test_migration_release.py
+index 7b852043..7b496dbf 100644
+--- a/packages/spine/tests/test_migration_release.py
++++ b/packages/spine/tests/test_migration_release.py
+@@ -127,7 +127,9 @@ class MigrationReleaseTests(unittest.TestCase):
+                          ', run_name="__main__")\n')
+         proxy.chmod(0o755)
+         cls.addClassCleanup(cls.stop_container)
+-        cls.command(cls.docker, 'run', '-d', '--pull=never', '--name', cls.container,
++        # Reap orphaned psql command descendants outside the postmaster: as
++        # PID 1, PostgreSQL treats their nonzero exits as server crashes.
++        cls.command(cls.docker, 'run', '-d', '--init', '--pull=never', '--name', cls.container,
+                     '--label', 'libration.release-test-owner=' + cls.owner,
+                     '--network', 'none', '--memory', '1g', '--cpus', '2',
+                     '--pids-limit', '128', '--read-only',
+@@ -370,6 +372,12 @@ class MigrationReleaseTests(unittest.TestCase):
+                     self.sql(self.db, 'DROP SCHEMA spine CASCADE')
+ 
+     def test_client_death_before_and_after_commit_preserves_recoverable_prefix(self):
++        # Client disconnect must not restart unrelated PostgreSQL backends.
++        # The postmaster survives an internal restart, so its start time and
++        # Docker's restart count cannot witness this continuity requirement.
++        restart_marker = 'all server processes terminated; reinitializing'
++        logs = self.command(self.docker, 'logs', self.container)
++        restarts_before = (logs.stdout + logs.stderr).count(restart_marker)
+         for bootstrap in (True, False):
+             for fault in ('before', 'after'):
+                 with self.subTest(bootstrap=bootstrap, checkpoint=fault):
+@@ -405,6 +413,10 @@ class MigrationReleaseTests(unittest.TestCase):
+                     self.assertEqual(self.effects(), '1' if bootstrap else '1\n2')
+                     if prefix:
+                         self.assertEqual(before.splitlines()[0], prefix)
++        logs = self.command(self.docker, 'logs', self.container)
++        self.assertEqual((logs.stdout + logs.stderr).count(restart_marker), restarts_before,
++                         'Client death restarted PostgreSQL backends:\n' +
++                         logs.stdout + logs.stderr)
+ 
+     def test_hash_binds_executed_capture_when_source_changes_after_capture(self):
+         digest = hashlib.sha256(self.first.read_bytes()).hexdigest()

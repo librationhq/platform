@@ -1,0 +1,31 @@
+check_landing: base origin/main  head HEAD  5 commit(s)  7 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 5 commit(s), parsed by `git interpret-trailers --parse`
+  · 9ded1f9 declares: unattended · rulings 89 99 100 · independent doors 4634 and 4649 SAFE 
+  · 5125cbf declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · c884d40 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 76aa900 declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+  · bc6a83b declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+• digests: ✓ 16 claim(s) added, 1 checkable against the tree
+  · 512407f882187748  1_Vision.md ✓
+  · 04c1080281bebb09  makers/migration-fixture-INVESTIGATE-4646.md — NOT CHECKABLE (no such path at head)
+  · cc10c2b1c8e83309  makers/migration-fixture-MAKER-4646.md — NOT CHECKABLE (no such path at head)
+  · e80541b23ad8427f  migration-fixture-diagnostic-4646.py — NOT CHECKABLE (no such path at head)
+  · 412a078b3ee1e3ec  migration-fixture-reproduction-4646.log — NOT CHECKABLE (no such path at head)
+  · ce3d3d62bc9e6844  worker-cleanup-local-oracle.log — NOT CHECKABLE (no such path at head)
+  · 0820e3fb42a3e6f0  migration-fixture-door-diagnostic-4649.py — NOT CHECKABLE (no such path at head)
+  · 0ac903f298133b9e  migration-fixture-door-red-4649.log — NOT CHECKABLE (no such path at head)
+  · bbc30db42d484d1c  migration-fixture-door-final-4649.log — NOT CHECKABLE (no such path at head)
+  · d808f2efbd9c0335  migration-fixture-door-red-snapshot-4649.json — NOT CHECKABLE (no such path at head)
+  · 0e5e2be19c711dc5  migration-fixture-door-final-snapshot-4649.json — NOT CHECKABLE (no such path at head)
+  · 658e5e1f55cb688e  migration-fixture-door-ast-4649.json — NOT CHECKABLE (no such path at head)
+  · 8403e2bca76fd7e5  migration-fixture-door-archmap-4649.log — NOT CHECKABLE (no such path at head)
+  · c6656b698c5f01a1  migration-fixture-door-landing-4649.log — NOT CHECKABLE (no such path at head)
+  · e3b0c44298fc1c14  migration-fixture-door-closure-4649.log — NOT CHECKABLE (no such path at head)
+  · b0fbacec4d7612ef  - — NOT CHECKABLE (no such path at head)
+• person-data: ✓ clean over 1537 added line(s) in 7 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

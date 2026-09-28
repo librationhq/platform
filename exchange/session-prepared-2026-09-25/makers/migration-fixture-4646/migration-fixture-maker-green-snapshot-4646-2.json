@@ -1,0 +1,13 @@
+{
+  "time": "2026-09-27T23:48:00.766926+00:00",
+  "args": [
+    "/usr/local/bin/docker",
+    "top",
+    "spine-intake-test-pg-4646",
+    "-eo",
+    "pid,ppid,user,comm,args"
+  ],
+  "returncode": 0,
+  "stdout": "PID                 PPID                USER                COMMAND             COMMAND\n5497                5473                root                docker-init         /sbin/docker-init -- docker-entrypoint.sh postgres\n5509                5497                999                 postgres            postgres\n5646                5509                999                 postgres            postgres: io worker 0\n5647                5509                999                 postgres            postgres: io worker 1\n5648                5509                999                 postgres            postgres: io worker 2\n5649                5509                999                 postgres            postgres: checkpointer\n5650                5509                999                 postgres            postgres: background writer\n5652                5509                999                 postgres            postgres: walwriter\n5653                5509                999                 postgres            postgres: autovacuum launcher\n5654                5509                999                 postgres            postgres: logical replication launcher\n",
+  "stderr": ""
+}

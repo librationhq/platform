@@ -1,0 +1,250 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+SOURCE 891cf74746cf925c23fcc365e54e821fc900d605
+RUNTIME 3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)] START 2026-09-27T23:53:59.419330+00:00
+migration-release: spine-intake-test-pg-4649 sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+test_ambiguous_existing_schema_and_empty_ledger_refuse (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_ambiguous_existing_schema_and_empty_ledger_refuse) ... ok
+test_changed_applied_source_refuses_without_rewriting_history (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_changed_applied_source_refuses_without_rewriting_history) ... ok
+test_client_death_before_and_after_commit_preserves_recoverable_prefix (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_client_death_before_and_after_commit_preserves_recoverable_prefix) ... FAIL
+test_cr_reset_and_unicode_escape_boundary_failures_refuse_before_connection (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_cr_reset_and_unicode_escape_boundary_failures_refuse_before_connection) ... ok
+test_current_corpus_bootstrap_and_unchanged_repeat (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_current_corpus_bootstrap_and_unchanged_repeat) ... migration-release: current corpus 125 hashes and repeat verified
+ok
+test_encoded_direct_parsing_control_cannot_escape_transaction (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_encoded_direct_parsing_control_cannot_escape_transaction) ... ok
+test_failed_pending_transaction_rolls_back_and_retries (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_failed_pending_transaction_rolls_back_and_retries) ... ok
+test_gate_owner_dsn_and_connection_failure (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_gate_owner_dsn_and_connection_failure) ... ok
+test_hash_binds_executed_capture_when_source_changes_after_capture (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_hash_binds_executed_capture_when_source_changes_after_capture) ... ok
+test_invalid_filenames_and_transaction_envelopes_refuse_before_connection (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_invalid_filenames_and_transaction_envelopes_refuse_before_connection) ... ok
+test_ledger_corruption_refuses_before_pending_effect (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_ledger_corruption_refuses_before_pending_effect) ... ok
+test_parser_defaults_are_bound_with_utf8_and_real_escape_strings (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_parser_defaults_are_bound_with_utf8_and_real_escape_strings) ... ok
+test_parsing_controls_refuse_and_non_utf8_server_is_not_accepted (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_parsing_controls_refuse_and_non_utf8_server_is_not_accepted) ... ok
+test_pending_suffix_runs_once (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_pending_suffix_runs_once) ... ok
+test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_quoted_unicode_comments_crlf_and_escape_strings_preserve_values_and_hash) ... ok
+test_required_final_query_failure_is_failure_then_honest_repeat (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_required_final_query_failure_is_failure_then_honest_repeat) ... ok
+test_session_lock_excludes_contenders_before_and_between_commits (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_session_lock_excludes_contenders_before_and_between_commits) ... ok
+test_wrong_self_record_rolls_back_effect_and_stops_suffix (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_wrong_self_record_rolls_back_effect_and_stops_suffix) ... ok
+OWNED_SNAPSHOT {"Init": null, "restart_count": 4, "untracked_child_count": 8, "test_log_observations": [{"time": "2026-09-27T23:54:02.876767+00:00", "returncode": 0, "restart_count": 0}, {"time": "2026-09-27T23:54:16.478038+00:00", "returncode": 0, "restart_count": 4}], "id": "427bb164b57dfc35762b6b3a3a1b3e959c56f56c0287638e3b7f7062097c1bd1"}
+migration-release: cleaned spine-intake-test-pg-4649
+
+======================================================================
+FAIL: test_client_death_before_and_after_commit_preserves_recoverable_prefix (packages.spine.tests.test_migration_release.MigrationReleaseTests.test_client_death_before_and_after_commit_preserves_recoverable_prefix)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_migration_release.py", line 415, in test_client_death_before_and_after_commit_preserves_recoverable_prefix
+    self.assertEqual((logs.stdout + logs.stderr).count(restart_marker), restarts_before,
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     'Client death restarted PostgreSQL backends:\n' +
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     logs.stdout + logs.stderr)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 4 != 0 : Client death restarted PostgreSQL backends:
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+
+waiting for server to start....2026-09-27 23:54:00.249 UTC [73] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-09-27 23:54:00.249 UTC [73] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-09-27 23:54:00.254 UTC [79] LOG:  database system was shut down at 2026-09-27 23:54:00 UTC
+2026-09-27 23:54:00.257 UTC [73] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+
+waiting for server to shut down....2026-09-27 23:54:00.370 UTC [73] LOG:  received fast shutdown request
+2026-09-27 23:54:00.370 UTC [73] LOG:  aborting any active transactions
+2026-09-27 23:54:00.372 UTC [73] LOG:  background worker "logical replication launcher" (PID 82) exited with exit code 1
+2026-09-27 23:54:00.372 UTC [77] LOG:  shutting down
+2026-09-27 23:54:00.372 UTC [77] LOG:  checkpoint starting: shutdown immediate
+2026-09-27 23:54:00.372 UTC [77] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/1759388, redo lsn=0/1759388
+2026-09-27 23:54:00.376 UTC [73] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+********************************************************************************
+WARNING: POSTGRES_HOST_AUTH_METHOD has been set to "trust". This will allow
+         anyone with access to the Postgres port to access your database without
+         a password, even if POSTGRES_PASSWORD is set. See PostgreSQL
+         documentation about "trust":
+         https://www.postgresql.org/docs/current/auth-trust.html
+         In Docker's default configuration, this is effectively any other
+         container on the same system.
+
+         It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Replace
+         it with "-e POSTGRES_PASSWORD=password" instead to set a password in
+         "docker run".
+********************************************************************************
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-09-27 23:54:00.490 UTC [1] LOG:  starting PostgreSQL 18.6 (Debian 18.6-1.pgdg12+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-09-27 23:54:00.492 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-09-27 23:54:00.492 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-09-27 23:54:00.492 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-09-27 23:54:00.493 UTC [99] LOG:  database system was shut down at 2026-09-27 23:54:00 UTC
+2026-09-27 23:54:00.495 UTC [1] LOG:  database system is ready to accept connections
+2026-09-27 23:54:01.587 UTC [137] ERROR:  migrate: spine exists without its ledger; ambiguous history
+2026-09-27 23:54:01.587 UTC [137] CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+2026-09-27 23:54:01.587 UTC [137] STATEMENT:  DO $release$ DECLARE n int; BEGIN
+	 IF to_regclass('spine.schema_migrations') IS NULL THEN
+	  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN
+	   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';
+	  END IF;
+	  n := 0;
+	 ELSE
+	  SELECT count(*) INTO n FROM spine.schema_migrations;
+	  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;
+	  
+	IF (SELECT count(*) FROM spine.schema_migrations) <> n
+	OR EXISTS (
+	 (SELECT version, file_sha256 FROM spine.schema_migrations
+	  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)
+	 UNION ALL
+	 (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n
+	  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)
+	) THEN
+	 RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';
+	END IF;
+	
+	 END IF;
+	 INSERT INTO pg_temp.release_state VALUES (n);
+	END $release$;
+2026-09-27 23:54:01.959 UTC [165] ERROR:  migrate: existing empty ledger; ambiguous history
+2026-09-27 23:54:01.959 UTC [165] CONTEXT:  PL/pgSQL function inline_code_block line 9 at RAISE
+2026-09-27 23:54:01.959 UTC [165] STATEMENT:  DO $release$ DECLARE n int; BEGIN
+	 IF to_regclass('spine.schema_migrations') IS NULL THEN
+	  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN
+	   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';
+	  END IF;
+	  n := 0;
+	 ELSE
+	  SELECT count(*) INTO n FROM spine.schema_migrations;
+	  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;
+	  
+	IF (SELECT count(*) FROM spine.schema_migrations) <> n
+	OR EXISTS (
+	 (SELECT version, file_sha256 FROM spine.schema_migrations
+	  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)
+	 UNION ALL
+	 (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n
+	  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)
+	) THEN
+	 RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';
+	END IF;
+	
+	 END IF;
+	 INSERT INTO pg_temp.release_state VALUES (n);
+	END $release$;
+2026-09-27 23:54:02.087 UTC [97] LOG:  checkpoint starting: immediate force wait
+2026-09-27 23:54:02.087 UTC [97] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=5, longest=0.001 s, average=0.000 s; distance=4411 kB, estimate=4411 kB; lsn=0/1BA8298, redo lsn=0/1BA8240
+2026-09-27 23:54:02.581 UTC [207] ERROR:  migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)
+2026-09-27 23:54:02.581 UTC [207] CONTEXT:  PL/pgSQL function inline_code_block line 19 at RAISE
+2026-09-27 23:54:02.581 UTC [207] STATEMENT:  DO $release$ DECLARE n int; BEGIN
+	 IF to_regclass('spine.schema_migrations') IS NULL THEN
+	  IF EXISTS (SELECT FROM pg_namespace WHERE nspname='spine') THEN
+	   RAISE EXCEPTION 'migrate: spine exists without its ledger; ambiguous history';
+	  END IF;
+	  n := 0;
+	 ELSE
+	  SELECT count(*) INTO n FROM spine.schema_migrations;
+	  IF n=0 THEN RAISE EXCEPTION 'migrate: existing empty ledger; ambiguous history'; END IF;
+	  
+	IF (SELECT count(*) FROM spine.schema_migrations) <> n
+	OR EXISTS (
+	 (SELECT version, file_sha256 FROM spine.schema_migrations
+	  EXCEPT SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n)
+	 UNION ALL
+	 (SELECT version, sha FROM pg_temp.release_manifest WHERE ordinal <= n
+	  EXCEPT SELECT version, file_sha256 FROM spine.schema_migrations)
+	) THEN
+	 RAISE EXCEPTION 'migrate: ledger is not the captured prefix (changed history, hole, unknown version or placeholder)';
+	END IF;
+	
+	 END IF;
+	 INSERT INTO pg_temp.release_state VALUES (n);
+	END $release$;
+2026-09-27 23:54:02.767 UTC [97] LOG:  checkpoint starting: immediate force wait
+2026-09-27 23:54:02.771 UTC [97] LOG:  checkpoint complete: wrote 3 buffers (0.0%), wrote 1 SLRU buffers; 1 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.005 s; sync files=4, longest=0.001 s, average=0.000 s; distance=4418 kB, estimate=4418 kB; lsn=0/1FF8E80, redo lsn=0/1FF8E28
+2026-09-27 23:54:03.271 UTC [262] LOG:  unexpected EOF on client connection with an open transaction
+2026-09-27 23:54:05.403 UTC [1] LOG:  untracked child process (PID 263) exited with exit code 137
+2026-09-27 23:54:05.403 UTC [1] LOG:  terminating any other active server processes
+2026-09-27 23:54:05.404 UTC [1] LOG:  all server processes terminated; reinitializing
+2026-09-27 23:54:05.415 UTC [338] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:02 UTC
+2026-09-27 23:54:05.419 UTC [338] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-09-27 23:54:05.419 UTC [338] LOG:  redo starts at 0/1FF8E28
+2026-09-27 23:54:05.419 UTC [338] WARNING:  could not open directory "base/16432": No such file or directory
+2026-09-27 23:54:05.419 UTC [338] CONTEXT:  WAL redo at 0/1FF8EF8 for Database/DROP: dir 1663/16432
+2026-09-27 23:54:05.419 UTC [338] WARNING:  some useless files may be left behind in old database directory "base/16432"
+2026-09-27 23:54:05.419 UTC [338] CONTEXT:  WAL redo at 0/1FF8EF8 for Database/DROP: dir 1663/16432
+2026-09-27 23:54:05.428 UTC [338] LOG:  invalid record length at 0/2441A60: expected at least 24, got 0
+2026-09-27 23:54:05.428 UTC [338] LOG:  redo done at 0/24412C0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-09-27 23:54:05.429 UTC [339] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-09-27 23:54:05.433 UTC [1] LOG:  untracked child process (PID 328) exited with exit code 0
+2026-09-27 23:54:05.435 UTC [339] LOG:  checkpoint complete: wrote 945 buffers (5.8%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 1 recycled; write=0.006 s, sync=0.001 s, total=0.007 s; sync files=303, longest=0.001 s, average=0.000 s; distance=4387 kB, estimate=4387 kB; lsn=0/2441A60, redo lsn=0/2441A60
+2026-09-27 23:54:05.437 UTC [1] LOG:  database system is ready to accept connections
+2026-09-27 23:54:08.605 UTC [1] LOG:  untracked child process (PID 419) exited with exit code 137
+2026-09-27 23:54:08.605 UTC [1] LOG:  terminating any other active server processes
+2026-09-27 23:54:08.606 UTC [1] LOG:  all server processes terminated; reinitializing
+2026-09-27 23:54:08.618 UTC [494] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:05 UTC
+2026-09-27 23:54:08.618 UTC [1] LOG:  untracked child process (PID 484) exited with exit code 0
+2026-09-27 23:54:08.623 UTC [494] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-09-27 23:54:08.623 UTC [494] LOG:  redo starts at 0/2441AD8
+2026-09-27 23:54:08.625 UTC [494] LOG:  invalid record length at 0/24970A8: expected at least 24, got 0
+2026-09-27 23:54:08.625 UTC [494] LOG:  redo done at 0/2496908 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-09-27 23:54:08.625 UTC [495] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-09-27 23:54:08.626 UTC [495] LOG:  checkpoint complete: wrote 58 buffers (0.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=42, longest=0.001 s, average=0.000 s; distance=341 kB, estimate=341 kB; lsn=0/24970A8, redo lsn=0/24970A8
+2026-09-27 23:54:08.627 UTC [1] LOG:  database system is ready to accept connections
+2026-09-27 23:54:09.976 UTC [596] LOG:  unexpected EOF on client connection with an open transaction
+2026-09-27 23:54:12.059 UTC [1] LOG:  untracked child process (PID 597) exited with exit code 137
+2026-09-27 23:54:12.059 UTC [1] LOG:  terminating any other active server processes
+2026-09-27 23:54:12.061 UTC [1] LOG:  all server processes terminated; reinitializing
+2026-09-27 23:54:12.072 UTC [671] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:08 UTC
+2026-09-27 23:54:12.076 UTC [671] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-09-27 23:54:12.077 UTC [671] LOG:  redo starts at 0/2497120
+2026-09-27 23:54:12.079 UTC [671] LOG:  invalid record length at 0/24F1B18: expected at least 24, got 0
+2026-09-27 23:54:12.079 UTC [671] LOG:  redo done at 0/24F1378 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-09-27 23:54:12.079 UTC [672] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-09-27 23:54:12.080 UTC [672] LOG:  checkpoint complete: wrote 61 buffers (0.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=42, longest=0.001 s, average=0.000 s; distance=362 kB, estimate=362 kB; lsn=0/24F1B18, redo lsn=0/24F1B18
+2026-09-27 23:54:12.081 UTC [1] LOG:  database system is ready to accept connections
+2026-09-27 23:54:12.086 UTC [1] LOG:  untracked child process (PID 661) exited with exit code 0
+2026-09-27 23:54:15.588 UTC [1] LOG:  untracked child process (PID 778) exited with exit code 137
+2026-09-27 23:54:15.588 UTC [1] LOG:  terminating any other active server processes
+2026-09-27 23:54:15.590 UTC [1] LOG:  all server processes terminated; reinitializing
+2026-09-27 23:54:15.600 UTC [852] LOG:  database system was interrupted; last known up at 2026-09-27 23:54:12 UTC
+2026-09-27 23:54:15.604 UTC [852] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-09-27 23:54:15.604 UTC [852] LOG:  redo starts at 0/24F1B90
+2026-09-27 23:54:15.606 UTC [852] LOG:  invalid record length at 0/2545308: expected at least 24, got 0
+2026-09-27 23:54:15.606 UTC [852] LOG:  redo done at 0/2544B68 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-09-27 23:54:15.607 UTC [853] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-09-27 23:54:15.607 UTC [853] LOG:  checkpoint complete: wrote 52 buffers (0.3%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=42, longest=0.001 s, average=0.000 s; distance=333 kB, estimate=333 kB; lsn=0/2545308, redo lsn=0/2545308
+2026-09-27 23:54:15.609 UTC [1] LOG:  database system is ready to accept connections
+2026-09-27 23:54:15.614 UTC [1] LOG:  untracked child process (PID 842) exited with exit code 0
+
+
+----------------------------------------------------------------------
+Ran 18 tests in 35.050s
+
+FAILED (failures=1)
+RESULT {"tests": 18, "failures": 1, "errors": 0, "skipped": 0}
+END 2026-09-27T23:54:34.471154+00:00

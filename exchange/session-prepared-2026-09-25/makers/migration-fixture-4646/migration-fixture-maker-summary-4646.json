@@ -1,0 +1,20 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "red": "891cf74746cf925c23fcc365e54e821fc900d605",
+  "green": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+  "test_methods": 18,
+  "unchanged_other_test_methods": 17,
+  "changed_methods": [
+    "test_client_death_before_and_after_commit_preserves_recoverable_prefix"
+  ],
+  "existing_four_case_loop_ast_unchanged": true,
+  "source_sha256": "c546969f3cc36db11172f56d158f7df63ec83b468bdec3b7ae65a163058bca9e",
+  "migration-fixture-diagnostic-4646.py": "e80541b23ad8427f62dcbca6d119a13a15a904d6b126f611846a8c7c6f75438e",
+  "migration-fixture-reproduction-4646.log": "412a078b3ee1e3ec1ffcf04ff9349d57dc09ce5a1024b018ab605baa87df1118",
+  "makers/migration-fixture-INVESTIGATE-4646.md": "04c1080281bebb09c7b54f20cc3d0803351fdfe39dfd6a3bd372335762d97a45",
+  "migration-fixture-maker-red-diagnostic-4646.py": "71fa6520841860933d1fc8258fd38c3fc675b53620bc3600256dc81208670495",
+  "migration-fixture-maker-green-diagnostic-4646.py": "ea15d178f23e6b9704a5fbde58b25b5e266fb0526cfc601f97c07e8d7dbde0e3",
+  "migration-fixture-maker-red-4646.log": "58a6fcc86f971a3d7e51ff7b478785f55514489067fe029a49e816d39acf33f8",
+  "migration-fixture-maker-green-4646.log": "bbf5db974a5912274aa8d53497d979e95cfbbb6a76af5e6e5227a21ef00ea175",
+  "migration-fixture-maker-4646.diff": "8f54a81d6682cad78b76fa64ba1608aa4b5b10be6a4d921d02b3ede4be1c80f4"
+}

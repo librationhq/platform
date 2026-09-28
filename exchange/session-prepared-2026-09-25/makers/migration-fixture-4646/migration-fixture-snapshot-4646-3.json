@@ -1,0 +1,14 @@
+{
+  "time": "2026-09-27T23:36:24.500675+00:00",
+  "args": [
+    "/usr/local/bin/docker",
+    "exec",
+    "spine-intake-test-pg-4646",
+    "sh",
+    "-c",
+    "for f in memory.events memory.current memory.peak memory.max pids.events pids.current pids.peak pids.max; do echo \"$f\"; cat \"/sys/fs/cgroup/$f\"; done; df -h /var/lib/postgresql /dev/shm /tmp"
+  ],
+  "returncode": 0,
+  "stdout": "memory.events\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0\nmemory.current\n220381184\nmemory.peak\n319062016\nmemory.max\n1073741824\npids.events\nmax 0\npids.current\n11\npids.peak\n20\npids.max\n128\nFilesystem      Size  Used Avail Use% Mounted on\ntmpfs           512M   55M  458M  11% /var/lib/postgresql\nshm              64M  1.1M   63M   2% /dev/shm\ntmpfs           3.9G  216K  3.9G   1% /tmp\n",
+  "stderr": ""
+}

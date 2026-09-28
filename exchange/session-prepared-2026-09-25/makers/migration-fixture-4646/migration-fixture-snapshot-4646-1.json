@@ -1,0 +1,14 @@
+{
+  "time": "2026-09-27T23:36:24.396054+00:00",
+  "args": [
+    "/usr/local/bin/docker",
+    "stats",
+    "--no-stream",
+    "--format",
+    "{{json .}}",
+    "spine-intake-test-pg-4646"
+  ],
+  "returncode": 0,
+  "stdout": "{\"BlockIO\":\"94MB / 0B\",\"CPUPerc\":\"0.15%\",\"Container\":\"spine-intake-test-pg-4646\",\"ID\":\"dcc7c545f52f\",\"MemPerc\":\"19.32%\",\"MemUsage\":\"197.8MiB / 1GiB\",\"Name\":\"spine-intake-test-pg-4646\",\"NetIO\":\"0B / 0B\",\"PIDs\":\"9\"}\n",
+  "stderr": ""
+}
