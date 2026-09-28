@@ -109,3 +109,109 @@ not a real loss injection. If precise loss control needs a bounded supervisor
 handshake, propose that small addition before Phase B rather than hiding a
 production synthetic-success flag. No ordinary positive here grants a full
 backend, resource-continuity guarantee, M5 completion or real-use permission.
+
+## 2026-09-28 — PR57 source correction and held qualification profile
+
+The original24438 candidate was independently refused for accepting booleans or
+floats in start.supervisor through Python equality. The start event now passes
+its own strict identity predicate before matching the strict outer binding.
+Prior reports/refusals and the original three toy scenario strings remain.
+The following is an additive source proposal/implementation, not a runtime result.
+The preceding text's unimplemented-handshake limitation is historical for24438;
+this section specifies the new `held` profile. No PhaseB lease is granted here.
+
+`held` starts one fixed child with two inherited pipe ends. Child owns only the
+acknowledgement write end and release read end; parent closes those copies and
+retains the acknowledgement read end and release write end. Child writes exactly
+READY followed by newline, closes its acknowledgement end, then reads at most4
+release bytes. Only exactly GO followed by newline exits0; EOF/other bytes exit3.
+PID1 receives acknowledgement through EOF within3seconds and checks that the child
+has not exited before publishing readiness. This proves acknowledgement and a
+live unreleased dependency at the checks, not an observed kernel-blocked state or
+an eternal promise the child cannot subsequently fail. Death while awaiting a
+release refuses. Child status and terminal ECHILD are still required afterward.
+
+Held events are start, leader, launching_closed, ready, release, zero-or-more
+reaped entries including successful leader, empty, complete. Ready cannot precede
+closed launching; no missing, duplicate or out-of-phase handshake is accepted.
+Held start and outer binding additionally contain a32-lowercase-hex nonce generated
+once with secrets.token_hex(16) in a fresh exclusive output directory. It is a
+correlation token, not authority or an authenticity proof. Non-held schemas stay
+unchanged. The output directory must not preexist; caller/outer owner supplies a
+unique attempt and fresh parent per case. No global nonce registry is claimed.
+
+Ready's exact fields are schema(integer1), attempt, nonce, source_sha256, scenario
+`held`, phase `child-acknowledged-unreleased`, namespace, supervisor and leader
+{pid,start_ticks}, prefix_bytes, prefix_sha256 and prefix_records. Identity and
+count/version fields use exact JSON integer types. The prefix is the actual three
+fsynced journal records before ready, including its exact byte boundaries. Release
+has those exact fields, with phase `release-held-child`, plus ready_sha256 binding
+the canonical original ready file. Both files use sorted-key JSON plus one newline;
+other bytes, duplicate keys, missing/extra fields, type substitutions and foreign
+bindings refuse. A preexisting release refuses; actual release ctime must be newer
+than ready publication (coarse/equal clock resolution conservatively refuses).
+
+The ready journal prefix is fsynced before publication. Markers and receipt use a
+new same-directory temporary file, file fsync, atomic hard-link publication that
+fails if the final name exists, temporary unlink and directory fsync. This does
+not replace old evidence. It is the declared filesystem protocol, not a host-loss
+or Docker Desktop mount durability guarantee; unsupported link/fsync behavior
+fails closed. Owned regular-file device/inode identity is checked with lstat and
+O_NOFOLLOW reads. Journal path loss, symlink/replacement and changed final bytes
+refuse; no journal is recreated. Marker identities/bytes are rechecked through
+release and before receipt. These checks are observations at defined boundaries,
+not atomic protection against a malicious concurrent writer after finalization.
+
+Release is allowed15seconds after ready; final reaping has the existing5seconds
+from release. Readiness has3seconds. All are monotonic checks between operations;
+blocking filesystem/process/Docker calls need an outer bound. Missing release is
+a timeout, never implicit GO. Failure of pipe/journal/markers/status cannot produce
+a validated normal receipt. Missing original journal path remains refused even
+if the open FD or renamed copy survives. Path rename is not a write/fsync fault.
+
+### Exact later held cases, still requiring separate release
+
+Keep the original direct/nested/fast-orphan positive plan. For each of the three
+held cases, use the original create template with `--scenario held`, a new name,
+attempt and output parent. Never --init (Python must be PID1), --rm, --pid host,
+Docker socket, namespace handles, ports/network, privilege, home/credential/source
+repo mounts. Before start, retain full ID+Created, image ID and actual security,
+private-PID and mount configuration; inspect actual volumes instead of assuming0.
+Pin the exact supervisor digest. Start an outer45second wall-clock budget no later
+than the start command; each Docker/validation call has its own at-most5second
+budget, always bounded by the remaining outer time. Readiness must arrive within
+10seconds of start and at the exact fsynced three-record prefix. Slow or ambiguous
+operations fail qualification; no retry becomes a hidden continuation.
+
+The outer controller reads canonical ready bytes with no symlink, checks source,
+attempt, scenario, namespace, supervisor/leader identities, nonce and prefix against
+its original retained start/leader/launch-close records and actual container scope.
+`validate_ready(ready, expected_context, expected_leader, prefix)` checks that
+predicate. Retain ready and prefix bytes before the injection. Context must be
+constructed from those bound observations, never a generic imported success claim.
+Then choose exactly one case:
+
+1. Positive: construct release as ready with only phase changed to
+   `release-held-child` and added ready_sha256 of the original ready bytes. Publish
+   with `publish_once(output/'release.json', marker_bytes(release))`; never replace.
+   Retain it, wait/inspect actual exit0/OOM-false, validate original files with the
+   actual outer binding, and review successful reap/empty/complete evidence.
+2. Supervisor loss: after that same verified ready point, re-inspect live exact
+   ID+Created and `docker kill --signal KILL <owned-ID>`. Send no release. Retain
+   actual signal/wait/inspect results;137 is expected, never manufactured. Missing
+   terminal receipt and/or nonzero outer exit must refuse. Teardown is not success.
+3. Journal path loss: at ready, verify original journal inode/prefix; atomically
+   rename that owned events.jsonl to an unused preserved-events.jsonl in the same
+   output directory. Do not overwrite any prior evidence. Publish the valid release
+   exactly as above. The original path must stay absent; source refuses rather than
+   recreating or accepting a replacement. Preserve prefix, ready/release, renamed
+   final bytes and actual partial/error result. No write/fsync-failure claim follows.
+
+On any outer deadline or uncertain response, stop the qualification claim. Recheck
+live exact ID+Created before signalling/removal; only the separately leased owner
+may `docker rm -f -v <owned-ID>`. Each cleanup call is bounded5seconds with an
+additional at-most15second closure budget; inability to establish closure remains
+incomplete and blocks reuse. Record exact-ID/actual-volume absence and every error.
+Never treat permission failure as absence or broaden cleanup. A surviving final
+receipt, zero validator exit or namespace teardown alone grants no runtime signature.
+These commands, controls and timing rules have not been executed by this source unit.
