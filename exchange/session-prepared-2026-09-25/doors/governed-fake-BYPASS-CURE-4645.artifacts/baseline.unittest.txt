@@ -1,0 +1,6 @@
+test_corrupt_original_entry_digest_refuses_lookup_and_accept (owned_stock.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.032s
+
+OK

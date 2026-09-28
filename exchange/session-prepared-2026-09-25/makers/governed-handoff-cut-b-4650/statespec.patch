@@ -1,0 +1,12 @@
+--- a/packages/spine/statespec/model.py
++++ b/packages/spine/statespec/model.py
+@@ -674,6 +674,9 @@
+ #: "A literal not in this table does not exist; adding one is a versioned
+ #: schema act"). Versioned with the export format; source: ARCHITECTURE §5.7.
+ CLOSED_LITERALS = frozenset({
++    # PR81/82: fictional governed-handoff/v1 schema additions only.
++    "emergency_handoff.artifact_ratified", "emergency_handoff.artifact_revoked",
++    "redirect.handoff_progress",
+     "report.received", "report.media_stored", "report.dispositioned",
+     "report.stale_escalated",
+     "understand.step_completed", "understand.abstained",

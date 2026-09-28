@@ -1,0 +1,13 @@
+{
+  "status": "unrun draft observations, no RED credit",
+  "first_scan_select_into_hit": "SELECT 1 FROM spine.emergency_handoff_revocations WHERE tenant_id=NEW.tenant_id AND artifact_id=NEW.replaces_artifact_id) THEN\n  INSERT INTO s",
+  "correction": "Separate already_revoked assignment from conditional insertion; scanner unchanged",
+  "final_scan_hits": [],
+  "prior_staged_only_draft": {
+    "path": "handoff.staged-only-pr82.py.txt",
+    "bytes": 30302,
+    "sha256": "80df3d29511124eb9fe1c2b83cf6e9616f7cb5d68e0c0d67aa6258a5837b964a"
+  },
+  "runtime": "not run",
+  "resource_acquisition": false
+}

@@ -1,0 +1,29 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T22:41:42.781718+00:00",
+  "source": "de98eb615064cf4889e316d202c273685d45f16a",
+  "all_five_exit": 0,
+  "argv": [
+    "python3",
+    "-B",
+    "evals/check_landing.py",
+    "--base",
+    "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "--head",
+    "de98eb615064cf4889e316d202c273685d45f16a"
+  ],
+  "pid": 81673,
+  "elapsed_seconds": 0.7173948329873383,
+  "reaped": true,
+  "group_gone": true,
+  "fixture_root_empty": true,
+  "initial_controller_closure_failure": "All27 source guards passed; afterward owned TMPDIR contained one491-byte xcrun_db cache. Original results retain fixture_root_empty=false and controller assertion failure; no test or product failure inferred.",
+  "retained_cache": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/retained-xcrun-cache",
+    "bytes": 491,
+    "sha256": "4d62589acad172d2e1d4c689d2fb2a0c7381614fdf5df35a8bb7cc8fd51b1f64"
+  },
+  "normal_and_mutant_closed": true,
+  "source_clean": true
+}

@@ -1,0 +1,9 @@
+{
+  "python_AST": "parsed final handoff, appended test, console, statespec, fold, migration test, harness text without imports",
+  "cut_a_prefix_byte_equal": true,
+  "cut_a_prefix_bytes": 4863,
+  "runtime": "NOT RUN",
+  "sql_server_parse": "NOT RUN",
+  "new_table_count": 8,
+  "select_into_pattern_hits": []
+}

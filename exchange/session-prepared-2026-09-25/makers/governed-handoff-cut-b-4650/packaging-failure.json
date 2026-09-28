@@ -1,0 +1,9 @@
+{
+  "operation": "standard-library manifest packaging",
+  "exit": 1,
+  "expected_new_test_methods": 11,
+  "actual_new_test_methods": 10,
+  "error": "AssertionError: 10",
+  "correction": "exact AST count10; source/assertions unchanged",
+  "project_runtime": false
+}

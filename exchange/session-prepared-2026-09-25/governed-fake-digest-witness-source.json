@@ -1,0 +1,11 @@
+{
+  "source": "de98eb615064cf4889e316d202c273685d45f16a",
+  "tree": "cd26976f41f883ed996df5952aa3e509f6e5813d",
+  "base": "7acd5fd66d79cf45c97e04146c090835837ce603",
+  "old_test_prefix_bytes": 11191,
+  "prefix_exact": true,
+  "test_sha256": "e0402aa41a6a6a35d458351bb0185e6415d2281c8fbc9235f3f9fba534e3c53d",
+  "numstat": "31\t0\tpackages/spine/tests/test_governed_handoff_races.py",
+  "product_unchanged": true,
+  "runtime": "unrun"
+}

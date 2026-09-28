@@ -1,0 +1,22 @@
+{
+  "method": "independent lexical scan; no project import/test; no live catalogue",
+  "base": {
+    "migrations": 126,
+    "always_raw": 74,
+    "always_stripped": 67,
+    "rls_raw": 56,
+    "rls_stripped": 56,
+    "literal_statements": 63,
+    "distinct_pairs": 62
+  },
+  "draft": {
+    "migrations": 127,
+    "always_raw": 92,
+    "always_stripped": 85,
+    "rls_raw": 63,
+    "rls_stripped": 63,
+    "literal_statements": 81,
+    "distinct_pairs": 80
+  },
+  "catalogue": "UNMEASURED"
+}

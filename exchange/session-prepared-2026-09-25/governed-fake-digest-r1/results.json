@@ -1,0 +1,66 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "label": "normal",
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest"
+    ],
+    "pid": 81535,
+    "started": "2026-09-28T22:39:16.519528+00:00",
+    "finished": "2026-09-28T22:39:16.768336+00:00",
+    "elapsed_seconds": 0.24869183299597353,
+    "exit": 0,
+    "expected_exit": 0,
+    "timeout": false,
+    "reaped": true,
+    "group_gone": true,
+    "fixture_root_empty": true
+  },
+  {
+    "label": "mutant",
+    "argv": [
+      "python3",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/probe.py"
+    ],
+    "pid": 81539,
+    "started": "2026-09-28T22:39:16.816379+00:00",
+    "finished": "2026-09-28T22:39:16.920904+00:00",
+    "elapsed_seconds": 0.10452024999540299,
+    "exit": 1,
+    "expected_exit": 1,
+    "timeout": false,
+    "reaped": true,
+    "group_gone": true,
+    "fixture_root_empty": true
+  },
+  {
+    "label": "source-guards",
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE",
+      "packages.spine.tests.test_archmap",
+      "packages.spine.tests.test_fictional_register"
+    ],
+    "pid": 81542,
+    "started": "2026-09-28T22:39:16.980752+00:00",
+    "finished": "2026-09-28T22:39:32.398965+00:00",
+    "elapsed_seconds": 15.418146374984644,
+    "exit": 0,
+    "expected_exit": 0,
+    "timeout": false,
+    "reaped": true,
+    "group_gone": true,
+    "fixture_root_empty": false
+  }
+]

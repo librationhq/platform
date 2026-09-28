@@ -1,0 +1,15 @@
+test_accept_commits_original_entry_and_independent_hash (owned_frozen_stock.GovernedFakeReceiptTest.test_accept_commits_original_entry_and_independent_hash) ... ok
+test_clean_refusal_is_durable_and_never_accepted (owned_frozen_stock.GovernedFakeReceiptTest.test_clean_refusal_is_durable_and_never_accepted) ... ok
+test_missing_wrong_store_and_symlink_do_not_initialize_history (owned_frozen_stock.GovernedFakeReceiptTest.test_missing_wrong_store_and_symlink_do_not_initialize_history) ... ok
+test_new_fixture_cannot_overwrite_and_receipts_are_append_only (owned_frozen_stock.GovernedFakeReceiptTest.test_new_fixture_cannot_overwrite_and_receipts_are_append_only) ... ok
+test_ordinary_sms_interface_cleanly_refuses (owned_frozen_stock.GovernedFakeReceiptTest.test_ordinary_sms_interface_cleanly_refuses) ... ok
+test_receipt_survives_actual_process_exit (owned_frozen_stock.GovernedFakeReceiptTest.test_receipt_survives_actual_process_exit) ... ok
+test_reopen_and_same_payload_keep_first_entry_despite_new_permit (owned_frozen_stock.GovernedFakeReceiptTest.test_reopen_and_same_payload_keep_first_entry_despite_new_permit) ... ok
+test_same_identity_different_payload_refuses_without_any_write (owned_frozen_stock.GovernedFakeReceiptTest.test_same_identity_different_payload_refuses_without_any_write) ... ok
+test_strict_request_and_entry_refusals_have_no_receipt (owned_frozen_stock.GovernedFakeReceiptTest.test_strict_request_and_entry_refusals_have_no_receipt) ... ok
+test_two_concurrent_accepts_have_one_receipt (owned_frozen_stock.GovernedFakeReceiptTest.test_two_concurrent_accepts_have_one_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.112s
+
+OK

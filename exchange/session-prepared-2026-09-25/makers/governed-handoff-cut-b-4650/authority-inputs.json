@@ -1,0 +1,34 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+    "bytes": 58377,
+    "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+    "scope": "whole contract/review or current append-only PR record; no edits"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650-final-r2-manifest.json",
+    "bytes": 21209,
+    "sha256": "6ed9946ab3228e96e4ab43079f4c67672acc3798eca15b90153799a79593eb14",
+    "scope": "whole contract/review or current append-only PR record; no edits"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645.md",
+    "bytes": 21365,
+    "sha256": "7e4903d5b3fae6f21fd542879733b89eec8f91226e26aa6c9256f80ae172e748",
+    "scope": "whole contract/review or current append-only PR record; no edits"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-INSTRUMENT-SCOPE-DOOR-4645.md",
+    "bytes": 15964,
+    "sha256": "421fcfdfdc9c0c3f26877bfc33cd4d1f6c681185a22239d9090ebbccc5d65035",
+    "scope": "whole contract/review or current append-only PR record; no edits"
+  },
+  {
+    "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923/exchange/PRESUMED_RULINGS.md",
+    "bytes": 189398,
+    "sha256": "25492234183b41637dcae77579cc2b6d7fbb1c8b0821e87b5e66914858353f87",
+    "scope": "whole contract/review or current append-only PR record; no edits"
+  }
+]

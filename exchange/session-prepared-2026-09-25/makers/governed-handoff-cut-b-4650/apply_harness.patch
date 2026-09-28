@@ -1,0 +1,58 @@
+--- a/db/apply_harness.py
++++ b/db/apply_harness.py
+@@ -66,6 +66,8 @@
+ #: schema-qualified (slice-4 door O-4): a same-named table in another schema
+ #: can never ride the exemption.
+ GLOBALS = {
++    # PR83: immutable global provisional configuration, no tenant/person rows.
++    "spine.emergency_handoff_settings",
+            # send_classes (0085, Q-20 seeded): the six-class reference —
+            # platform rows, no tenant rows, no person data, ever.
+            "spine.send_classes",
+@@ -2405,7 +2407,7 @@
+              expect_fail=True, named="pages_subject_kind_check",
+              user="postgres")
+         print("• 0121: the widened subject CHECK holds — three subject "
+-              "classes admitted (the high-need arm under his 'Both, "
++              "classes were the historical0121 set (the high-need arm under his 'Both, "
+               "staged' ruling), a bogus kind refused by name.")
+ 
+         # ── 0122: the assign forks — the three re-stated laws re-witnessed ──
+@@ -2489,6 +2491,37 @@
+               "its ruling and its `seq`-not-`event_id` pointer law, and "
+               "REFUSED a card-free seal by card_scope.")
+ 
++        # PR83 / 0127: direct CHECK predicates only. Dummy canonical bytes
++        # follow the incumbent harness convention and prove NO chain integrity.
++        # Each SQL statement has a real row and reads its positive back.
++        for offset, word in enumerate(('emergency_handoff.artifact_ratified',
++                                       'emergency_handoff.artifact_revoked')):
++            prefix = ("INSERT INTO spine.events(tenant_id,seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,row_hash) VALUES ")
++            values = (f"('{TENANT}',{127000+offset},NULL,'{word}','human','fictional-harness',"
++                      "'{\"scope\":\"tenant\",\"schema\":\"emergency-handoff/v1\",\"simulation\":true}',"
++                      "'\\x00','\\x00')")
++            got = psql('BEGIN; SET LOCAL ROLE spine_app; '+prefix+values+
++                       f'; SELECT count(*) FROM spine.events WHERE tenant_id=\'{TENANT}\' AND seq={127000+offset}; ROLLBACK;',tenant=TENANT)
++            assert got == '1', '0127 lawful card-free artifact did not exist'
++            psql('SET ROLE spine_app; '+prefix+values.replace('"scope":"tenant",','')+';',
++                 tenant=TENANT,expect_fail=True,named='card_scope')
++            psql('SET ROLE spine_app; '+prefix+values.replace('"scope":"tenant"','"scope":"system"')+';',
++                 tenant=TENANT,expect_fail=True,named='eh_artifact_event_shape')
++            psql('SET ROLE spine_app; '+prefix+values.replace(
++                 f',{127000+offset},NULL,',f",{127000+offset},'{SP2}',")+';',
++                 tenant=TENANT,expect_fail=True,named='eh_artifact_event_shape')
++        for kind in ('escalation_task','fold_quarantine','restore_reach_high_need','emergency_handoff'):
++            got = psql("BEGIN; SET LOCAL ROLE spine_app; INSERT INTO spine.pages(tenant_id,subject_kind,subject_id,card_id,contact_ref,channel,ack_deadline) "
++                       f"VALUES('{TENANT}','{kind}',gen_random_uuid(),'{SP2}','fictional-harness','seam',now()+interval '30 minutes') RETURNING subject_kind; ROLLBACK;",tenant=TENANT)
++            assert got == kind, '0127 lawful page subject was not admitted'
++        psql("SET ROLE spine_app; INSERT INTO spine.pages(tenant_id,subject_kind,subject_id,card_id,contact_ref,channel,ack_deadline) "
++             f"VALUES('{TENANT}','bogus_kind',gen_random_uuid(),'{SP2}','fictional-harness','seam',now()+interval '30 minutes');",
++             tenant=TENANT,expect_fail=True,named='pages_subject_kind_check')
++        assert psql('SELECT count(*) FROM spine.emergency_handoff_settings WHERE version=1 AND provisional;',user='postgres') == '1'
++        psql("SET ROLE spine_app; UPDATE spine.emergency_handoff_settings SET provisional=false WHERE version=1;",
++             expect_fail=True,named='eh_immutable')
++        print('• 0127: two artifact card-free shapes and four page subjects admitted; missing scope, wrong scope, card attachment, bogus subject and settings mutation refused by their named guards. Store predicate evidence only.')
++
+         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
+         return 0
+     finally:

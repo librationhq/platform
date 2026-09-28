@@ -1,0 +1,352 @@
+*Landed copy: 31 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_utc": "2026-09-28T22:28:41.951460+00:00",
+  "verdict": "Both named ordinary-review correction gaps closed on exact7acd; no broader bypass/CutB/admission signature",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651.md",
+    "bytes": 5340,
+    "sha256": "cc85b9596261a4b1e668ce1be98553ecfca904aeb446e7a34530b39e685919b3"
+  },
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/all-five.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/all-five.stdout.txt",
+      "bytes": 1151,
+      "sha256": "1cd39fc2ec140c3b7c27bdfbd405b000c07bb9377446ad6ed4284a733b3a1fd9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/correction.diff",
+      "bytes": 1288,
+      "sha256": "f3bde82b28e9084dfab61d978f7f677fce9a2f8820f6f95bb8058b4b6248ad7a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/ownership.stderr.txt",
+      "bytes": 345,
+      "sha256": "eb87a9b769a124885ff7de8aa9acf0a0b6967801f872ecb0d55fa6dc48292e78"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/ownership.stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/results.json",
+      "bytes": 3962,
+      "sha256": "7d6be8307f82b6486b83947d181068432e270656ebd5d5d0e25167267167b408"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/source-verification.json",
+      "bytes": 2715,
+      "sha256": "71f66ab64f7a74287ebb4585ed809bdf66814ee33f0338526ba2b49d4be7fbbb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651-artifacts/verify.py",
+      "bytes": 4155,
+      "sha256": "f2549c9c0db4a00165561f1215df6b92b70f40e1bf2a44bd8c2c6a198404a8d8"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651.md",
+      "bytes": 11744,
+      "sha256": "9b43858fd9f661c2b1972585760a77b9a51e5d56b9c532fc56d922be2a7171a3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651.manifest.json",
+      "bytes": 11612,
+      "sha256": "29c2c22f91cb3f0539a900b60b04cd4c66d85e2b34090571fddcd6dca143af41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-recut-and-constructor-result.json",
+      "bytes": 1442,
+      "sha256": "f5fe6a089575331158f2a314037e8afbcc47cf27e32d6683b0974a3caf75c191"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-recut-r3-result.json",
+      "bytes": 1374,
+      "sha256": "c1c951018ae9e80488f51e3b59fda88d72a064ecdc46f2392251815db8708ec3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/recut-governed-fake-and-correct-fixture.py",
+      "bytes": 4311,
+      "sha256": "fe016a8e221aa9b5b073d5969b7e1016ae177549b2c3098770171dc1f82b4d19"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/recut-governed-fake-message-r3.py",
+      "bytes": 3227,
+      "sha256": "64e5322edff5d8ea72cc75593f8c786a18af2a5ba718c66f08e1949cb8a4dd62"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-pure-r2/result.json",
+      "bytes": 658,
+      "sha256": "a2205a6cf44a4bda5a56fa3caf03d7843eebfe2fbefeff10a44b235a3c67c414"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-pure-r2/stderr.txt",
+      "bytes": 2009,
+      "sha256": "4834fefdd7b861cfaf0ff827cc8a14b4a051a1be400b138654f4e1171891c8a8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-pure-r2/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/all-five/result.json",
+      "bytes": 434,
+      "sha256": "762988d1d4c23d74ca24fa61b1facc6ed8e3b38081782d18def7e1d5f70e1838"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/all-five/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/all-five/stdout.txt",
+      "bytes": 2150,
+      "sha256": "39a988458970d5f1e1a889fd1e6a4898d058e9ffbc55840859bc39f7f9fa32e8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/diff/result.json",
+      "bytes": 449,
+      "sha256": "a3ce692612e345a28c8a5df9176bff888d0d5fb4cbc4a83eac0856a543455148"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/diff/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/diff/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/guards/result.json",
+      "bytes": 522,
+      "sha256": "94d1b1586401ed0b856529d00b24fca7ccfa5444177c35946dd384129e9969da"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/guards/stderr.txt",
+      "bytes": 7850,
+      "sha256": "77d290520b622cdb9706dcd4aa58f2919d1493d7037cb8cd0a6959015096423d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/guards/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r2/result.json",
+      "bytes": 1877,
+      "sha256": "d5925999b39c2bf04cab682f66ea315507d731614185bcf6a12b5248446a1ab2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-r3-all-five.result.json",
+      "bytes": 113,
+      "sha256": "f72fc1837869aea3a9ff1fb695bae8ea98d578a6b660bc8f400e894988f17a7b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-r3-all-five.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-r3-all-five.stdout.txt",
+      "bytes": 1151,
+      "sha256": "1cd39fc2ec140c3b7c27bdfbd405b000c07bb9377446ad6ed4284a733b3a1fd9"
+    }
+  ],
+  "source": {
+    "original": "5812028b06d3aaf058dcfaba2546aff80d535894",
+    "r2": "2c5163e269c922037fe1eebc11d010470bf80303",
+    "final": "7acd5fd66d79cf45c97e04146c090835837ce603",
+    "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+    "test_sha256": "538c955ec2285c5ebbd968853c0ce9a46f2e1ef15d392c55c559c2c65784ac3e",
+    "fake_sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+    "only_change_from_original": "two explicit SQLite observer constructors",
+    "assertions_identical": 46,
+    "same_r2_final_tree": true,
+    "recut_tree_checks": [
+      {
+        "before": "c13bb387248c1186b22d59678912c06074270138",
+        "after": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+        "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+        "equal": true
+      },
+      {
+        "before": "c7e903158e71d553f7e60f78511e38252104a92d",
+        "after": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+        "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+        "equal": true
+      },
+      {
+        "before": "5d039ed5d43ee0e83b787cf646e3542aa4b6833b",
+        "after": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+        "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+        "equal": true
+      },
+      {
+        "before": "5812028b06d3aaf058dcfaba2546aff80d535894",
+        "after": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+        "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+        "equal": true
+      },
+      {
+        "before": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+        "after": "3c791d7f6a0ebacb7150da517f1961884dfec7a0",
+        "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+        "equal": true
+      },
+      {
+        "before": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+        "after": "0a29206744bb0f15810cf59543ce87686bf093df",
+        "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+        "equal": true
+      },
+      {
+        "before": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+        "after": "40655db4038c583d962464d237d110573bcd2501",
+        "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+        "equal": true
+      },
+      {
+        "before": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+        "after": "73e5c477e02189118c6b03096e2cfdcfbc798e3c",
+        "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+        "equal": true
+      },
+      {
+        "before": "2c5163e269c922037fe1eebc11d010470bf80303",
+        "after": "7acd5fd66d79cf45c97e04146c090835837ce603",
+        "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+        "equal": true
+      }
+    ],
+    "retained_refs": {
+      "codex/governed-handoff-root": "5812028b06d3aaf058dcfaba2546aff80d535894",
+      "codex/governed-handoff-root-r2": "2c5163e269c922037fe1eebc11d010470bf80303",
+      "codex/governed-handoff-root-r3": "7acd5fd66d79cf45c97e04146c090835837ce603"
+    }
+  },
+  "runtime": {
+    "source": {
+      "original": "5812028b06d3aaf058dcfaba2546aff80d535894",
+      "r2": "2c5163e269c922037fe1eebc11d010470bf80303",
+      "final": "7acd5fd66d79cf45c97e04146c090835837ce603",
+      "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+      "test_sha256": "538c955ec2285c5ebbd968853c0ce9a46f2e1ef15d392c55c559c2c65784ac3e",
+      "fake_sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+      "only_change_from_original": "two explicit SQLite observer constructors",
+      "assertions_identical": 46,
+      "same_r2_final_tree": true,
+      "recut_tree_checks": [
+        {
+          "before": "c13bb387248c1186b22d59678912c06074270138",
+          "after": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+          "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+          "equal": true
+        },
+        {
+          "before": "c7e903158e71d553f7e60f78511e38252104a92d",
+          "after": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+          "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+          "equal": true
+        },
+        {
+          "before": "5d039ed5d43ee0e83b787cf646e3542aa4b6833b",
+          "after": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+          "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+          "equal": true
+        },
+        {
+          "before": "5812028b06d3aaf058dcfaba2546aff80d535894",
+          "after": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+          "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+          "equal": true
+        },
+        {
+          "before": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+          "after": "3c791d7f6a0ebacb7150da517f1961884dfec7a0",
+          "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+          "equal": true
+        },
+        {
+          "before": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+          "after": "0a29206744bb0f15810cf59543ce87686bf093df",
+          "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+          "equal": true
+        },
+        {
+          "before": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+          "after": "40655db4038c583d962464d237d110573bcd2501",
+          "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+          "equal": true
+        },
+        {
+          "before": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+          "after": "73e5c477e02189118c6b03096e2cfdcfbc798e3c",
+          "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+          "equal": true
+        },
+        {
+          "before": "2c5163e269c922037fe1eebc11d010470bf80303",
+          "after": "7acd5fd66d79cf45c97e04146c090835837ce603",
+          "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+          "equal": true
+        }
+      ],
+      "retained_refs": {
+        "codex/governed-handoff-root": "5812028b06d3aaf058dcfaba2546aff80d535894",
+        "codex/governed-handoff-root-r2": "2c5163e269c922037fe1eebc11d010470bf80303",
+        "codex/governed-handoff-root-r3": "7acd5fd66d79cf45c97e04146c090835837ce603"
+      }
+    },
+    "commands": [
+      {
+        "label": "ownership",
+        "argv": [
+          "/opt/homebrew/opt/python@3.14/bin/python3.14",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE"
+        ],
+        "pid": 80505,
+        "exit": 0,
+        "elapsed_seconds": 1.127186083002016,
+        "reaped": true,
+        "group_gone": true,
+        "timeout": false
+      },
+      {
+        "label": "all-five",
+        "argv": [
+          "/opt/homebrew/opt/python@3.14/bin/python3.14",
+          "-B",
+          "evals/check_landing.py",
+          "--base",
+          "76ba356a48290a665aaa9a988f574b219e00e9ba",
+          "--head",
+          "7acd5fd66d79cf45c97e04146c090835837ce603"
+        ],
+        "pid": 80506,
+        "exit": 0,
+        "elapsed_seconds": 0.6704284170118626,
+        "reaped": true,
+        "group_gone": true,
+        "timeout": false
+      }
+    ],
+    "source_clean_unchanged": true,
+    "scope": "Only DB-free ownership AST test and landing checker; no SQLite/PG/Docker/network/web/fulloracle."
+  },
+  "limits": "Focused DB-free static ownership and checker only. Root corrected SQLite/static evidence read in full and bound by r2/r3 tree identity; no repeated pure runtime. Original report/failures preserved.",
+  "release": "Both owned process groups absent; no DB/SQLite/container/network resource acquired; STOP."
+}

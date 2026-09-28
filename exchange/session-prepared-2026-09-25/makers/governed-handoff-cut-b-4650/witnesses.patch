@@ -1,0 +1,229 @@
+--- a/packages/spine/tests/test_governed_handoff.py
++++ b/packages/spine/tests/test_governed_handoff.py
+@@ -101,3 +101,226 @@
+         self.assertEqual(proof["_actor"],
+                          {"type": "human", "ref": "dean-rivera"})
+         self.assertEqual(proof["reason"], body["reason"])
++
++    # PR82/83/85 source-first additions. Append below the original Cut-A method;
++    # do not rewrite its 103-line prefix or reinterpret its actual405.
++    def _login_handoff(self):
++        response = self.client.post('/api/console/session/login', json={
++            'handle': 'dean-rivera',
++            'password': 'meridian-sandbox'})
++        self.assertEqual(response.status_code, 200, response.text)
++
++    def _handoff_body(self):
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT artifact_id FROM spine.emergency_handoff_heads WHERE tenant_id=%s', (db_util.TENANT,))
++            head = cur.fetchone()
++        return {'request_id': str(uuid4()),
++                'replaces_artifact_id': str(head[0]) if head else None,
++                'reason': 'Fictional safety exercise; named desk only.',
++                'owner_handle': 'dean-rivera',
++                'contacts': [{'contact_ref': 'fictional-safety-desk', 'endpoint': '555-0142'}],
++                'template_id': 'fictional_referral_v1', 'mode': 'fake_auto'}
++
++    def _ratify_handoff(self):
++        self._login_handoff()
++        body = self._handoff_body()
++        result = self.client.post('/api/console/emergency-handoff/artifacts', json=body)
++        self.assertEqual(result.status_code, 201, result.text)
++        return body, result.json()
++
++    def test_z_strict_body_refusals_are_not_artifacts(self):
++        self._login_handoff()
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s', (db_util.TENANT,))
++            before = cur.fetchone()[0]
++        body = self._handoff_body()
++        malformed = [b'[]', b'null', b'{"request_id":"a","request_id":"b"}',
++                     b'{"mode":NaN}', b'{"mode":Infinity}', b'{"mode":-Infinity}',
++                     b'{"mode":1.25}', b'{"x":"\\ud800"}', b'{"x":"\\u0000"}', b'{' ]
++        for raw in malformed:
++            with self.subTest(raw=raw):
++                response = self.client.post('/api/console/emergency-handoff/artifacts', content=raw,
++                                            headers={'content-type': 'application/json'})
++                self.assertEqual(response.status_code, 422, response.text)
++        for key, bad in [('request_id', True), ('contacts', {}), ('contacts', []),
++                         ('mode', 'real'), ('mode', True), ('template_id', 'freeform'),
++                         ('owner_handle', ''), ('reason', '\u200b'), ('reason', ' '*10)]:
++            with self.subTest(key=key, bad=bad):
++                response = self.client.post('/api/console/emergency-handoff/artifacts', json={**body,key:bad})
++                self.assertEqual(response.status_code, 422, response.text)
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s', (db_util.TENANT,))
++            self.assertEqual(cur.fetchone()[0], before)
++
++    def test_z_all_new_routes_require_actual_session(self):
++        self.client.cookies.clear()
++        aid = str(uuid4())
++        for method,path in [('post','/emergency-handoff/artifacts'),
++            ('get',f'/emergency-handoff/artifacts/{aid}'),
++            ('post',f'/emergency-handoff/artifacts/{aid}/revoke'),
++            ('get','/emergency-handoffs'),('get',f'/cards/{aid}/emergency-handoff'),
++            ('post',f'/emergency-handoffs/{aid}/claim')]:
++            with self.subTest(path=path):
++                response = getattr(self.client,method)('/api/console'+path)
++                self.assertEqual(response.status_code,401,response.text)
++
++    def test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding(self):
++        import hashlib
++        from packages.spine.store.fold import fold_staging
++        from packages.spine.triage.handoff import load_authority, HandoffRefused
++        body, result = self._ratify_handoff()
++        aid = result['artifact_id']
++        self.assertNotIn('proof_status', result)  # PR85: POST fields conserved.
++        read = self.client.get('/api/console/emergency-handoff/artifacts/'+aid)
++        self.assertEqual(read.status_code,200,read.text)
++        self.assertEqual(read.json()['effective_status'],'valid')
++        self.assertEqual(read.json()['proof_status'],'pending')
++        with self.assertRaises(HandoffRefused) as pending:
++            load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
++        self.assertEqual(pending.exception.code,'artifact_proof_pending')
++        folded = fold_staging(self.conn, tenant_id=db_util.TENANT)
++        self.assertGreater(folded['sealed'],0)
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT to_jsonb(a) FROM spine.emergency_handoff_artifacts a WHERE tenant_id=%s AND artifact_id=%s', (db_util.TENANT,aid))
++            artifact = cur.fetchone()[0]
++            cur.execute("SELECT seq,card_id,actor_type,actor_ref,payload,canonical_bytes,prev_hash,row_hash FROM spine.events WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' AND payload->>'artifact_id'=%s", (db_util.TENANT,aid))
++            rows = cur.fetchall()
++        self.assertEqual(len(rows),1)
++        seq,card,typ,ref,payload,raw,previous,digest = rows[0]
++        self.assertIsNone(card)
++        self.assertEqual((typ,ref),('human','dean-rivera'))
++        self.assertEqual(payload,{k:v for k,v in artifact['ratification_proof'].items() if k!='_actor'})
++        envelope={'tenant_id':db_util.TENANT,'seq':seq,'card_id':None,
++                  'literal':'emergency_handoff.artifact_ratified',
++                  'actor':{'type':typ,'ref':ref},'payload':payload}
++        independent=json.dumps(envelope,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()
++        self.assertEqual(bytes(raw),independent)
++        self.assertEqual(bytes(digest),hashlib.sha256((bytes(previous) if previous else b'')+independent).digest())
++        authority=load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
++        self.assertEqual(authority.artifact_id,aid)
++        self.assertEqual(self.client.get('/api/console/emergency-handoff/artifacts/'+aid).json()['proof_status'],'sealed')
++        # These are local-chain facts; this witness creates no external anchor.
++
++    def test_z_replay_is_original_committed_response_even_after_revocation(self):
++        body,result=self._ratify_handoff()
++        aid=result['artifact_id']
++        replay=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
++        self.assertEqual(replay.status_code,200,replay.text)
++        self.assertEqual(replay.json(),result)
++        changed=self.client.post('/api/console/emergency-handoff/artifacts',json={**body,'reason':'Different fictional act.'})
++        self.assertEqual(changed.status_code,409,changed.text)
++        self.assertEqual(changed.json()['detail']['code'],'request_conflict')
++        request={'request_id':str(uuid4()),'reason':'End this fictional exercise.'}
++        revoked=self.client.post('/api/console/emergency-handoff/artifacts/'+aid+'/revoke',json=request)
++        self.assertEqual(revoked.status_code,200,revoked.text)
++        repeated=self.client.post('/api/console/emergency-handoff/artifacts/'+aid+'/revoke',json=request)
++        self.assertEqual(repeated.status_code,200,repeated.text)
++        self.assertTrue(repeated.json()['already_recorded'])
++        self.assertEqual(repeated.json()['revoked_at'],revoked.json()['revoked_at'])
++        replay=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
++        self.assertEqual(replay.status_code,200,replay.text)
++        self.assertEqual(replay.json(),result)
++        self.assertEqual(self.client.get('/api/console/emergency-handoff/artifacts/'+aid).json()['effective_status'],'revoked')
++
++    def test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact(self):
++        body,result=self._ratify_handoff()
++        aid=result['artifact_id']
++        with self.conn.transaction(),self.conn.cursor() as cur:
++            cur.execute('SET LOCAL ROLE spine_app')
++            with self.assertRaises(psycopg.errors.CheckViolation) as immutable:
++                with self.conn.transaction():
++                    cur.execute('UPDATE spine.emergency_handoff_artifacts SET owner_handle=%s WHERE tenant_id=%s AND artifact_id=%s', ('machine',db_util.TENANT,aid))
++            self.assertEqual(immutable.exception.diag.constraint_name,'eh_immutable')
++            fresh=self._handoff_body()
++            request={'action':'ratify','tenant_id':db_util.TENANT,'actor_id':str(uuid4()),'body':fresh}
++            with self.assertRaises(psycopg.errors.CheckViolation) as absent:
++                with self.conn.transaction():
++                    cur.execute("SELECT set_config('app.handoff_actor_id','',true)")
++                    cur.execute('INSERT INTO spine.emergency_handoff_artifacts(tenant_id,request_id,request_snapshot) VALUES(%s,%s,%s)',(db_util.TENANT,fresh['request_id'],json.dumps(request)))
++            self.assertEqual(absent.exception.diag.constraint_name,'eh_actor')
++            cur.execute('SELECT owner_handle FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
++            self.assertEqual(cur.fetchone()[0],'dean-rivera')
++
++    def test_z_loader_refuses_an_explicit_machine_counterexample_after_folding(self):
++        from packages.spine.store.fold import fold_staging
++        from packages.spine.triage.handoff import load_authority,HandoffRefused
++        _,result=self._ratify_handoff()
++        aid=result['artifact_id']
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT ratification_proof FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
++            forged={**cur.fetchone()[0],'_actor':{'type':'system_job','ref':'fictional-counterexample'}}
++            cur.execute("INSERT INTO spine.event_staging(tenant_id,literal,payload) VALUES(%s,'emergency_handoff.artifact_ratified',%s)",(db_util.TENANT,json.dumps(forged)))
++        fold_staging(self.conn,tenant_id=db_util.TENANT)
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT count(*) FROM spine.events WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' AND actor_type='system_job' AND payload->>'artifact_id'=%s",(db_util.TENANT,aid))
++            self.assertEqual(cur.fetchone()[0],1)
++        with self.assertRaises(HandoffRefused) as refused:
++            load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=aid)
++        self.assertEqual(refused.exception.code,'artifact_proof_refused')
++
++    def test_z_nested_transaction_refusal_does_not_commit_callers_work(self):
++        from packages.spine.triage.handoff import load_authority,HandoffRefused
++        _,result=self._ratify_handoff()
++        with self.conn.transaction():
++            with self.assertRaises(HandoffRefused) as refused:
++                load_authority(self.conn,tenant_id=db_util.TENANT,artifact_id=result['artifact_id'])
++            self.assertEqual(refused.exception.code,'connection_contract')
++            self.assertEqual(self.conn.info.transaction_status,psycopg.pq.TransactionStatus.INTRANS)
++
++    def test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof(self):
++        from psycopg.conninfo import make_conninfo
++        restricted = make_conninfo(db_util.DSN, options='-c role=spine_app')
++        with patch.dict(os.environ, SPINE_DATABASE_URL=restricted):
++            body,result=self._ratify_handoff()
++            read=self.client.get('/api/console/emergency-handoff/artifacts/'+result['artifact_id'])
++            self.assertEqual(read.status_code,200,read.text)
++            self.assertEqual(read.json()['proof_status'],'pending')
++        with psycopg.connect(restricted,autocommit=True) as observer:
++            observer.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
++            role=observer.execute('SELECT current_user').fetchone()[0]
++            self.assertEqual(role,'spine_app')
++            count=observer.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,result['artifact_id'])).fetchone()[0]
++            self.assertEqual(count,1)
++            observer.execute("SELECT set_config('app.tenant_id',%s,false)",(str(uuid4()),))
++            count=observer.execute('SELECT count(*) FROM spine.emergency_handoff_artifacts WHERE artifact_id=%s',(result['artifact_id'],)).fetchone()[0]
++            self.assertEqual(count,0)
++
++    def test_z_independent_canonical_snapshot_and_unicode_request(self):
++        import hashlib
++        self._login_handoff()
++        body=self._handoff_body()
++        body['reason']='Fictional café and lantern \U0001f3ee exercise.'
++        response=self.client.post('/api/console/emergency-handoff/artifacts',json=body)
++        self.assertEqual(response.status_code,201,response.text)
++        aid=response.json()['artifact_id']
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT artifact_snapshot,artifact_canonical_hex,artifact_sha256,request_snapshot,request_canonical_hex,graph_release_ref FROM spine.emergency_handoff_artifacts WHERE tenant_id=%s AND artifact_id=%s',(db_util.TENANT,aid))
++            snap,hexed,digest,request,request_hex,graph=cur.fetchone()
++        encode=lambda value: json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode()
++        self.assertEqual(bytes.fromhex(hexed),encode(snap))
++        self.assertEqual(digest,hashlib.sha256(encode(snap)).hexdigest())
++        self.assertEqual(bytes.fromhex(request_hex),encode(request))
++        self.assertEqual(request['graph_release_ref'],graph)
++        self.assertEqual(request['body'],body)
++
++    def test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls(self):
++        wanted={'first_deadline_seconds':60,'next_contact_seconds':60,'artifact_validity_seconds':604800,
++                'lease_seconds':10,'permit_entry_seconds':10,'callback_budget_ms':1000,
++                'queue_age_seconds':60,'rolling_window_seconds':60,'reservation_horizon_seconds':70,
++                'max_starts':10,'batch_limit':20,'lock_timeout_ms':250,'statement_timeout_ms':2000,'fake_busy_timeout_ms':100}
++        tables=['emergency_handoff_artifacts','emergency_handoff_heads','emergency_handoff_revocations',
++                'emergency_handoffs','emergency_handoff_attempts','emergency_handoff_outbox','emergency_handoff_permits']
++        with self.conn.cursor() as cur:
++            cur.execute('SELECT version,provisional,settings FROM spine.emergency_handoff_settings')
++            self.assertEqual(cur.fetchall(),[(1,True,wanted)])
++            self.assertTrue(all(type(value) is int for value in wanted.values()))
++            cur.execute("SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relnamespace='spine'::regnamespace AND relname=ANY(%s)",(tables,))
++            rows=cur.fetchall()
++            self.assertEqual({row[0] for row in rows},set(tables))
++            self.assertTrue(all(row[1] and row[2] for row in rows))
++            for sql in ['UPDATE spine.emergency_handoff_settings SET provisional=false WHERE version=1',
++                        'DELETE FROM spine.emergency_handoff_settings WHERE version=1']:
++                with self.subTest(sql=sql):
++                    with self.assertRaises(psycopg.errors.CheckViolation) as refused:
++                        with self.conn.transaction():cur.execute(sql)
++                    self.assertEqual(refused.exception.diag.constraint_name,'eh_immutable')

@@ -1,0 +1,81 @@
+--- a/packages/spine/tests/test_migrations.py
++++ b/packages/spine/tests/test_migrations.py
+@@ -54,6 +54,8 @@
+ #: policy for its global rows — the reviewed law change is seated in
+ #: db/apply_harness.py (step 3b), where the predicate is pinned.
+ GLOBAL_TABLES = {
++    # PR83: immutable global provisional version data, no tenant/person rows.
++    "spine.emergency_handoff_settings",
+     # 0085 (Q-20 seeded): the six send classes — platform reference rows.
+     "spine.send_classes",
+     "spine.schema_migrations", "spine.event_literals",
+@@ -132,6 +134,11 @@
+ #: which is the tripwire working: it flags, a human rules, the reason is
+ #: written down. It does not judge intent, and it must not.
+ ALLOWED_WEAKENINGS: dict[str, list[str]] = {
++    # PR83: emergency_handoff page subject and two exact artifact card-free acts.
++    # Paired db/apply_harness.py probes: named="card_scope",
++    # named="eh_artifact_event_shape", named="pages_subject_kind_check".
++    # Ordered DROP acts: events.card_scope, then pages.pages_subject_kind_check.
++    "0127": ["DROP CONSTRAINT", "DROP CONSTRAINT"],
+     # 0009 re-defines spine.current_tenant() to be resolution-proof
+     # (schema-qualified body + pinned search_path) after the fourth door
+     # hijacked the old one without touching a byte of its source. The
+@@ -1334,6 +1341,7 @@
+     # it moves with it rather than being left to rot beside it.)
+     # Re-measured 2026-09-28: 0126 adds five ALWAYS statements; the
+     # dated earlier measurements remain in the docstring below.
++    # PR83 draft static remeasure: 85 ALWAYS / 63 RLS; no live catalogue claim.
+     # Both are anchored in
+     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
+     # the measurement that produces both numbers is written down.
+@@ -1414,6 +1422,7 @@
+ #: `ALLOWED_WEAKENINGS` entry naming the added word — which is the whole
+ #: ceremony the founder's C5-10 ruling asked for.
+ KNOWN_WIDENINGS = {
++    ("0127", "spine.pages.subject_kind", "0121", ("emergency_handoff",)),
+     ("0031", "spine.releases.kind", "0005", ("graph",)),
+     ("0070", "spine.delivery_projections.state", "0006",
+      ("carrier_delivered", "queued", "sending")),
+@@ -1595,9 +1604,9 @@
+         cost of a spelling is false positives.
+ 
+         **THE TWO ANCHORS ARE THE WHOLE DIFFICULTY.** `ENABLE ALWAYS
+-        TRIGGER` is the STRENGTHENING this corpus uses 67 times — it is
++        TRIGGER` is the STRENGTHENING this corpus uses 85 times — it is
+         what makes a guard survive `replica` — and `ENABLE ROW LEVEL
+-        SECURITY` is what L2 REQUIRES on every non-global table, 56
++        SECURITY` is what L2 REQUIRES on every non-global table, 63
+         times. A pattern loose enough to catch the weakening and sloppy
+         enough to catch either of those would redden the entire corpus
+         and be "cured" by deleting the law.
+@@ -1658,7 +1667,12 @@
+         the RLS catalogue remains 52 ENABLE and 52 FORCE among 66 spine
+         tables. The RLS source anchor remains 56 under both readings.
+         The dated 2026-08-25 and 2026-09-15 measurements above are history;
+-        this paragraph and the assertions below describe the current corpus.
++        this paragraph described that dated corpus.
++        PR83 draft static remeasure: 85 stripped / 92 raw ALWAYS,
++        81 literal statements / 80 distinct pairs; 63 stripped /
++        63 raw ENABLE RLS. Independent lexical scan, no project execution.
++        Live catalogue totals and test_tenant_coherence expectations remain
++        UNMEASURED; these source anchors must not be cited as catalogue results.
+         """
+         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
+         # the docstring above recomputable: it REDs the day either anchor
+@@ -1667,13 +1681,13 @@
+         stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
+         self.assertEqual(
+             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
+-                for s in stripped), 67,
++                for s in stripped), 85,
+             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
+             "in the docstring above (and in `_WEAKENING`'s note) — a count "
+             "that lives only in prose is one nobody recomputes")
+         self.assertEqual(
+             sum(len(re.findall(r"ENABLE\s+ROW\s+LEVEL\s+SECURITY", s,
+-                               re.IGNORECASE)) for s in stripped), 56,
++                               re.IGNORECASE)) for s in stripped), 63,
+             "the ENABLE ROW LEVEL SECURITY anchor moved — same rule, same "
+             "two places")
+ 

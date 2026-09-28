@@ -1,0 +1,108 @@
+# INSERT alongside incumbent imports. Existing route bodies remain byte-exact.
+from fastapi import Request, Response
+from packages.spine.triage import handoff as governed_handoff
+
+
+def _handoff_http(exc):
+    if isinstance(exc, governed_handoff.HandoffRefused):
+        return HTTPException(exc.status, detail={"code": exc.code, "message": str(exc)})
+    # No request-wide rollback claim: a commit acknowledgment can be uncertain.
+    return HTTPException(503, detail={
+        "code": "temporarily_unavailable",
+        "message": "The result is not confirmed. Read or replay this request identifier."})
+
+
+@contextmanager
+def _handoff_conn():
+    # Catch only this unit's database failures before incumbent _conn translates
+    # legacy exceptions. Never claim a whole request wrote nothing.
+    with _conn() as conn:
+        try:
+            yield conn
+        except psycopg.Error as exc:
+            name = getattr(exc.diag, "constraint_name", None) or ""
+            if exc.sqlstate == "23514" and name.startswith("eh_"):
+                codes = {"eh_artifact_head": "artifact_head_changed",
+                         "eh_owner": "owner_unavailable",
+                         "eh_configuration": "configuration_missing"}
+                raise HTTPException(409, detail={"code": codes.get(name, "store_refused"),
+                    "message": "The governed handoff record refused this act."}) from exc
+            if exc.sqlstate in ("40001", "40P01", "55P03", "57014") or isinstance(exc, psycopg.OperationalError):
+                raise _handoff_http(exc) from exc
+            raise
+
+
+@router.post("/emergency-handoff/artifacts")
+async def console_handoff_ratify(request: Request, response: Response,
+                                 operator: WitnessedOperator = Depends(require_operator)):
+    try:
+        body = governed_handoff.parse_body(await request.body())
+        with _handoff_conn() as conn:
+            status, result = governed_handoff.ratify_artifact(
+                conn, tenant_id=operator.tenant_id, operator=operator, body=body)
+        response.status_code = status
+        return result
+    except governed_handoff.HandoffRefused as exc:
+        raise _handoff_http(exc) from exc
+
+
+@router.get("/emergency-handoff/artifacts/{artifact_id}")
+def console_handoff_artifact(artifact_id: uuid.UUID,
+                             operator: WitnessedOperator = Depends(require_operator)):
+    try:
+        with _handoff_conn() as conn:
+            return governed_handoff.read_artifact(
+                conn, tenant_id=operator.tenant_id, artifact_id=str(artifact_id))
+    except governed_handoff.HandoffRefused as exc:
+        raise _handoff_http(exc) from exc
+
+
+@router.post("/emergency-handoff/artifacts/{artifact_id}/revoke")
+async def console_handoff_revoke(artifact_id: uuid.UUID, request: Request,
+                                 operator: WitnessedOperator = Depends(require_operator)):
+    try:
+        body = governed_handoff.parse_body(await request.body())
+        with _handoff_conn() as conn:
+            return governed_handoff.revoke_artifact(
+                conn, tenant_id=operator.tenant_id, operator=operator,
+                artifact_id=str(artifact_id), body=body)
+    except governed_handoff.HandoffRefused as exc:
+        raise _handoff_http(exc) from exc
+
+
+@router.get("/emergency-handoffs")
+def console_handoff_list(scope: str = "open", limit: str = "50", cursor: str | None = None,
+                          operator: WitnessedOperator = Depends(require_operator)):
+    try:
+        # Query strings have no JSON numeric type; reject noncanonical integer spelling.
+        if len(limit) > 3 or not limit.isascii() or not limit.isdecimal() or str(int(limit)) != limit:
+            raise governed_handoff.HandoffRefused("invalid_body", "Invalid page limit.", 422)
+        with _handoff_conn() as conn:
+            return governed_handoff.read_handoffs(
+                conn, tenant_id=operator.tenant_id, scope=scope, limit=int(limit), cursor=cursor)
+    except governed_handoff.HandoffRefused as exc:
+        raise _handoff_http(exc) from exc
+
+
+@router.get("/cards/{card_id}/emergency-handoff")
+def console_card_handoff(card_id: uuid.UUID,
+                          operator: WitnessedOperator = Depends(require_operator)):
+    try:
+        with _handoff_conn() as conn:
+            return governed_handoff.read_card_handoff(
+                conn, tenant_id=operator.tenant_id, card_id=str(card_id))
+    except governed_handoff.HandoffRefused as exc:
+        raise _handoff_http(exc) from exc
+
+
+@router.post("/emergency-handoffs/{episode_id}/claim")
+async def console_handoff_claim(episode_id: uuid.UUID, request: Request,
+                                operator: WitnessedOperator = Depends(require_operator)):
+    try:
+        body = governed_handoff.parse_body(await request.body())
+        with _handoff_conn() as conn:
+            return governed_handoff.claim_handoff(
+                conn, tenant_id=operator.tenant_id, operator=operator,
+                episode_id=str(episode_id), body=body)
+    except governed_handoff.HandoffRefused as exc:
+        raise _handoff_http(exc) from exc

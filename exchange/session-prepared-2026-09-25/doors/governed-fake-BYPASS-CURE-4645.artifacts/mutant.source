@@ -1,0 +1,351 @@
+"""A fixture-owned, independently durable fictional handoff receipt store.
+
+Only the future governed performer may interpret database authority. This fake
+validates its closed payload/receipt protocol, not a claimed epoch's authority,
+a witnessed session, institutional ratification or actual delivery. SQLite WAL
+and FULL synchronization support the named process-exit model, not hostile-host,
+power-loss, filesystem replacement or external-provider guarantees. A callback
+budget cannot preempt a stuck filesystem. No network, credentials or factory.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import stat
+from uuid import UUID
+
+from packages.spine.notify.sms import SendRefused
+
+SCHEMA = "emergency-handoff/v1"
+_REQUEST_KEYS = frozenset({"schema", "tenant_id", "episode_id", "attempt_id",
+    "contact_index", "artifact_id", "artifact_sha256", "contact_ref", "endpoint",
+    "rendered_text", "rendered_sha256"})
+_ENTRY_KEYS = frozenset({"entry_at_db", "first_due_at_db", "permit_id",
+                        "lease_generation", "entry_epoch"})
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_RENDERED = re.compile(r"Fictional emergency handoff for card (" + _UUID +
+    r"); report (" + _UUID + r")\. Use the campus manual safety protocol\.")
+_REF = re.compile(r"[!-~]{1,200}")
+_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z")
+_TABLES = {"store", "receipts", "calls"}
+_TRIGGERS = {f"{table}_{act}_refused" for table in _TABLES
+             for act in ("update", "delete")}
+
+
+@dataclass(frozen=True)
+class Lookup:
+    status: str
+    receipt: dict | None = None
+    replay: bool = False
+
+
+def _pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(_):
+    raise ValueError("nonfinite JSON scalar")
+
+
+def _tree(value, depth=0):
+    if depth > 20:
+        raise ValueError("JSON nesting exceeds the finite protocol")
+    if isinstance(value, dict):
+        if not all(type(key) is str for key in value):
+            raise ValueError("JSON keys must be strings")
+        for child in value.values():
+            _tree(child, depth + 1)
+    elif isinstance(value, list):
+        for child in value:
+            _tree(child, depth + 1)
+    elif type(value) not in (str, int, bool, type(None)):
+        raise ValueError("unsupported JSON scalar")
+    if isinstance(value, str):
+        value.encode("utf-8")  # Unpaired surrogate is not storable text.
+
+
+def _json(raw):
+    if not isinstance(raw, bytes) or len(raw) > 65536:
+        raise ValueError("bounded UTF-8 JSON bytes required")
+    value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                       parse_constant=_reject_constant)
+    _tree(value)
+    if type(value) is not dict:
+        raise ValueError("JSON object required")
+    return value
+
+
+def _canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=True, allow_nan=False).encode("utf-8")
+
+
+def _uuid(value):
+    if type(value) is not str or str(UUID(value)) != value:
+        raise ValueError("canonical UUID required")
+
+
+def _hash(value):
+    if type(value) is not str or not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise ValueError("canonical SHA256 required")
+
+
+def _time(value):
+    if type(value) is not str or not _TIME.fullmatch(value):
+        raise ValueError("RFC3339 UTC timestamp required")
+    datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def canonical_request(raw: bytes) -> bytes:
+    value = _json(raw)
+    if value.keys() != _REQUEST_KEYS or value["schema"] != SCHEMA:
+        raise ValueError("unknown handoff request shape")
+    for name in ("tenant_id", "episode_id", "attempt_id", "artifact_id"):
+        _uuid(value[name])
+    for name in ("artifact_sha256", "rendered_sha256"):
+        _hash(value[name])
+    index = value["contact_index"]
+    if type(index) is not int or not 0 <= index <= 3:
+        raise ValueError("finite contact index required")
+    if type(value["contact_ref"]) is not str or not _REF.fullmatch(value["contact_ref"]):
+        raise ValueError("bounded visible fictional contact reference required")
+    if type(value["endpoint"]) is not str or not re.fullmatch(r"555-01[0-9]{2}", value["endpoint"]):
+        raise ValueError("reserved fictional endpoint required")
+    rendered = value["rendered_text"]
+    if type(rendered) is not str or not _RENDERED.fullmatch(rendered):
+        raise ValueError("fixed fictional reference-only template required")
+    if hashlib.sha256(rendered.encode()).hexdigest() != value["rendered_sha256"]:
+        raise ValueError("rendered content hash mismatch")
+    result = _canonical(value)
+    if len(result) > 4096:
+        raise ValueError("request exceeds the finite receipt protocol")
+    return result
+
+
+def canonical_entry(raw: bytes) -> bytes:
+    value = _json(raw)
+    if value.keys() != _ENTRY_KEYS:
+        raise ValueError("unknown entry metadata shape")
+    _time(value["entry_at_db"])
+    _time(value["first_due_at_db"])
+    _uuid(value["permit_id"])
+    if type(value["lease_generation"]) is not int or value["lease_generation"] < 1:
+        raise ValueError("positive integer lease generation required")
+    if type(value["entry_epoch"]) is not dict or not value["entry_epoch"]:
+        raise ValueError("declared entry epoch required")
+    # This store cannot certify that a database epoch was lawful. The performer
+    # must enforce its exact semantic fields under the actual database fence.
+    result = _canonical(value)
+    if len(result) > 8192:
+        raise ValueError("entry metadata exceeds the finite receipt protocol")
+    return result
+
+
+def _regular_path(path):
+    if not path.is_absolute() or path.parent.is_symlink() or path.is_symlink():
+        raise ValueError("absolute nonsymlink fixture path required")
+    if path.resolve() != path or not stat.S_ISREG(path.stat().st_mode):
+        raise ValueError("existing regular fixture file required")
+
+
+def initialize_fake_store(directory: Path, *, store_uuid: str,
+                          refused_contact_refs: tuple[str, ...] = ()) -> Path:
+    """Explicit fixture setup only, before any worker exists; never overwrite."""
+    directory = Path(directory)
+    _uuid(store_uuid)
+    if (not directory.is_absolute() or directory.is_symlink()
+            or directory.resolve() != directory or not directory.is_dir()
+            or any(directory.iterdir())):
+        raise ValueError("fresh empty absolute fixture directory required")
+    if (type(refused_contact_refs) not in (tuple, list)
+            or any(type(v) is not str or not _REF.fullmatch(v)
+                   for v in refused_contact_refs)
+            or len(set(refused_contact_refs)) != len(refused_contact_refs)):
+        raise ValueError("unique fictional refusal references required")
+    path = directory / "handoff-receipts.sqlite3"
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    os.close(descriptor)
+    # A setup failure leaves its owned incomplete file visible. Construction
+    # never replaces it with an empty successful history.
+    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=FULL")
+        conn.execute("PRAGMA busy_timeout=100")
+        conn.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE store (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                version INTEGER NOT NULL CHECK(version=1), store_uuid TEXT NOT NULL,
+                refused_refs BLOB NOT NULL);
+            CREATE TABLE receipts (store_uuid TEXT NOT NULL, tenant_id TEXT NOT NULL,
+                attempt_id TEXT NOT NULL, request_sha256 TEXT NOT NULL,
+                request BLOB NOT NULL, receipt BLOB NOT NULL,
+                PRIMARY KEY(store_uuid,tenant_id,attempt_id));
+            CREATE TABLE calls (call_id INTEGER PRIMARY KEY, store_uuid TEXT NOT NULL,
+                tenant_id TEXT NOT NULL, attempt_id TEXT NOT NULL,
+                observation TEXT NOT NULL CHECK(observation IN ('accepted','refused','replay')));
+        """)
+        conn.execute("INSERT INTO store VALUES (1,1,?,?)",
+                     (store_uuid, _canonical(list(refused_contact_refs))))
+        for table in sorted(_TABLES):
+            for act in ("update", "delete"):
+                conn.execute(f"CREATE TRIGGER {table}_{act}_refused BEFORE {act.upper()} "
+                             f"ON {table} BEGIN SELECT RAISE(ABORT,'immutable fake history'); END")
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
+    return path
+
+
+class GovernedHandoffFake:
+    """Only a specific preinitialized fixture; no implicit creation or egress."""
+    wire = "governed_handoff_fake"
+
+    def __init__(self, path: Path, *, store_uuid: str):
+        self.path = Path(path)
+        self.store_uuid = store_uuid
+
+    def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+        raise SendRefused("This fictional handoff store cannot send ordinary SMS.")
+
+    def _connect(self):
+        _uuid(self.store_uuid)
+        _regular_path(self.path)
+        conn = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True,
+                               timeout=0.1, isolation_level=None)
+        try:
+            conn.execute("PRAGMA busy_timeout=100")
+            conn.execute("PRAGMA synchronous=FULL")
+            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+                raise ValueError("fixture is not the initialized WAL store")
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+            if tables != _TABLES or triggers != _TRIGGERS:
+                raise ValueError("fixture schema unavailable")
+            rows = conn.execute("SELECT version,store_uuid,refused_refs FROM store").fetchall()
+            if len(rows) != 1 or rows[0][:2] != (1, self.store_uuid):
+                raise ValueError("fixture identity unavailable")
+            refs = json.loads(bytes(rows[0][2]).decode(), object_pairs_hook=_pairs,
+                              parse_constant=_reject_constant)
+            if (type(refs) is not list or any(type(v) is not str or not _REF.fullmatch(v) for v in refs)
+                    or len(set(refs)) != len(refs) or _canonical(refs) != rows[0][2]):
+                raise ValueError("fixture refusal configuration unavailable")
+            return conn, frozenset(refs)
+        except BaseException:
+            conn.close()
+            raise
+
+    def _existing(self, conn, tenant_id, attempt_id, request_sha256):
+        row = conn.execute("SELECT request_sha256,request,receipt FROM receipts "
+                           "WHERE store_uuid=? AND tenant_id=? AND attempt_id=?",
+                           (self.store_uuid, tenant_id, attempt_id)).fetchone()
+        if row is None:
+            return Lookup("not_seen")
+        try:
+            if row[0] != request_sha256:
+                return Lookup("conflict")
+            request_bytes = canonical_request(bytes(row[1]))
+            if request_bytes != row[1] or hashlib.sha256(request_bytes).hexdigest() != row[0]:
+                return Lookup("conflict")
+            receipt = _json(bytes(row[2]))
+            if set(receipt) != {"store_uuid", "request", "request_sha256", "outcome",
+                                "accepted_at_fake", "decided_at_fake", "entry", "receipt_sha256"}:
+                return Lookup("conflict")
+            bare = dict(receipt)
+            digest = bare.pop("receipt_sha256")
+            if (False  # private BF-1 comparator omission
+                    or _canonical(receipt) != row[2]
+                    or receipt["store_uuid"] != self.store_uuid
+                    or _canonical(receipt["request"]) != request_bytes
+                    or receipt["request_sha256"] != row[0]
+                    or receipt["request"]["tenant_id"] != tenant_id
+                    or receipt["request"]["attempt_id"] != attempt_id
+                    or receipt["outcome"] not in ("accepted", "refused")):
+                return Lookup("conflict")
+            _time(receipt["decided_at_fake"])
+            expected_time = receipt["decided_at_fake"] if receipt["outcome"] == "accepted" else None
+            if receipt["accepted_at_fake"] != expected_time:
+                return Lookup("conflict")
+            entry = dict(receipt["entry"])
+            if entry.pop("backend_decided_at") != receipt["decided_at_fake"]:
+                return Lookup("conflict")
+            canonical_entry(_canonical(entry))
+            return Lookup(receipt["outcome"], receipt)
+        except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
+            return Lookup("conflict")
+
+    def lookup(self, *, tenant_id: str, attempt_id: str, request_sha256: str) -> Lookup:
+        try:
+            _uuid(tenant_id)
+            _uuid(attempt_id)
+            _hash(request_sha256)
+        except (ValueError, TypeError, AttributeError):
+            return Lookup("conflict")
+        conn = None
+        try:
+            conn, _ = self._connect()
+            return self._existing(conn, tenant_id, attempt_id, request_sha256)
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            return Lookup("unavailable")
+        finally:
+            if conn is not None:
+                conn.close()
+
+    def accept(self, request: bytes, *, entry: bytes) -> Lookup:
+        try:
+            request_bytes = canonical_request(request)
+            entry_bytes = canonical_entry(entry)
+        except (ValueError, TypeError, AttributeError, UnicodeError, RecursionError):
+            return Lookup("conflict")
+        body = _json(request_bytes)
+        digest = hashlib.sha256(request_bytes).hexdigest()
+        conn = None
+        try:
+            conn, refused = self._connect()
+            conn.execute("BEGIN IMMEDIATE")
+            existing = self._existing(conn, body["tenant_id"], body["attempt_id"], digest)
+            if existing.status == "conflict":
+                conn.execute("ROLLBACK")
+                return existing
+            if existing.status in ("accepted", "refused"):
+                # Hash equality alone never substitutes different canonical bytes.
+                if _canonical(existing.receipt["request"]) != request_bytes:
+                    conn.execute("ROLLBACK")
+                    return Lookup("conflict")
+                receipt, observation, replay = existing.receipt, "replay", True
+            else:
+                decided = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+                outcome = "refused" if body["contact_ref"] in refused else "accepted"
+                metadata = _json(entry_bytes)
+                metadata["backend_decided_at"] = decided
+                receipt = {"store_uuid": self.store_uuid, "request": body,
+                    "request_sha256": digest, "outcome": outcome,
+                    "accepted_at_fake": decided if outcome == "accepted" else None,
+                    "decided_at_fake": decided, "entry": metadata}
+                receipt["receipt_sha256"] = hashlib.sha256(_canonical(receipt)).hexdigest()
+                conn.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?)", (
+                    self.store_uuid, body["tenant_id"], body["attempt_id"], digest,
+                    request_bytes, _canonical(receipt)))
+                observation, replay = outcome, False
+            conn.execute("INSERT INTO calls (store_uuid,tenant_id,attempt_id,observation) VALUES (?,?,?,?)",
+                         (self.store_uuid, body["tenant_id"], body["attempt_id"], observation))
+            conn.execute("COMMIT")
+            return Lookup(receipt["outcome"], receipt, replay)
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            # A failed commit acknowledgement does not assert that nothing was
+            # accepted. Caller must reconcile the same identity through lookup.
+            return Lookup("unavailable")
+        finally:
+            if conn is not None:
+                conn.close()

@@ -1,0 +1,34 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_corrupt_original_entry_digest_refuses_lookup_and_accept (owned_stock.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) ... 
+  test_corrupt_original_entry_digest_refuses_lookup_and_accept (owned_stock.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) (operation='lookup') ... FAIL
+  test_corrupt_original_entry_digest_refuses_lookup_and_accept (owned_stock.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) (operation='accept') ... FAIL
+
+======================================================================
+FAIL: test_corrupt_original_entry_digest_refuses_lookup_and_accept (owned_stock.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) (operation='lookup')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/test.source", line 250, in test_corrupt_original_entry_digest_refuses_lookup_and_accept
+    self.assertEqual(result.status, "conflict")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accepted' != 'conflict'
+- accepted
++ conflict
+
+
+======================================================================
+FAIL: test_corrupt_original_entry_digest_refuses_lookup_and_accept (owned_stock.GovernedFakeReceiptTest.test_corrupt_original_entry_digest_refuses_lookup_and_accept) (operation='accept')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/test.source", line 250, in test_corrupt_original_entry_digest_refuses_lookup_and_accept
+    self.assertEqual(result.status, "conflict")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accepted' != 'conflict'
+- accepted
++ conflict
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.025s
+
+FAILED (failures=2)

@@ -1,0 +1,26 @@
+{
+  "unrun": true,
+  "existing_cut_a": "GovernedHandoffProducer.test_cut_a_authenticated_artifact_is_committed_with_named_proof",
+  "new_tests": [
+    "test_z_strict_body_refusals_are_not_artifacts",
+    "test_z_all_new_routes_require_actual_session",
+    "test_z_saved_artifact_waits_for_actual_fold_and_independent_chain_binding",
+    "test_z_replay_is_original_committed_response_even_after_revocation",
+    "test_z_app_role_refuses_missing_actor_and_preserves_immutable_artifact",
+    "test_z_loader_refuses_an_explicit_machine_counterexample_after_folding",
+    "test_z_nested_transaction_refusal_does_not_commit_callers_work",
+    "test_z_actual_app_role_can_commit_route_artifact_and_read_its_pending_proof",
+    "test_z_independent_canonical_snapshot_and_unicode_request",
+    "test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls"
+  ],
+  "blocking_missing_families": [
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6",
+    "B7",
+    "B8"
+  ]
+}

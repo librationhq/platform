@@ -1,0 +1,113 @@
+*Landed copy: 21 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.md",
+    "bytes": 10274,
+    "sha256": "401ade17fba79d689b919568428971b5f48a9d7e23853dc5aa3201c3f7f8a403"
+  },
+  "artifact_count": 20,
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/PR86.read.txt",
+      "bytes": 2206,
+      "sha256": "5c08a356cfc49baa1979d78eea2878980effcdd35417d33691d69d43f393f90c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/baseline.json",
+      "bytes": 507,
+      "sha256": "7ef99b3c64aa0b982a0795a40c2fa39d2f7b2b96b4c03337b762b5afe52c7f41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/baseline.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/baseline.stdout.txt",
+      "bytes": 507,
+      "sha256": "7ef99b3c64aa0b982a0795a40c2fa39d2f7b2b96b4c03337b762b5afe52c7f41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/baseline.unittest.txt",
+      "bytes": 264,
+      "sha256": "ee8ee9eca4a2a6ac8be52fe6ae2709ee14e6dc33caabff854660b9533454255c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/candidate.diff",
+      "bytes": 2318,
+      "sha256": "84f919d3c1840c089652f3be8d8611fff757e38ca56a58192198a9afe323669b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/controller.py",
+      "bytes": 1578,
+      "sha256": "f8d5a8c4d2eee8c3795432ce1c8cfd0e25dd9a5a3c66fc4c66961ae8da553441"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/inputs.json",
+      "bytes": 3676,
+      "sha256": "173dbfdd1938fafac4bfb853a063dc65bcdb001c67e5605cb2fa26a87e3faae2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/map.source",
+      "bytes": 86853,
+      "sha256": "35edee999185545eb6edbf05efad57ceb4c4156864c9861f9360dd4d82da5a2f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.diff",
+      "bytes": 500,
+      "sha256": "829e82d603bce1117b692597090c69fd4f2c8a0d6768586f26eee2a81b09495b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.json",
+      "bytes": 756,
+      "sha256": "52c2876deb735b49aed0f811ecb02086c519a3aaad8ed5d91c98d7d11162cbc2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.source",
+      "bytes": 16512,
+      "sha256": "370ed35b2ba3b8ce04c00915f02364c4c580617b68286cec8dff2446a5bb9984"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.stdout.txt",
+      "bytes": 756,
+      "sha256": "52c2876deb735b49aed0f811ecb02086c519a3aaad8ed5d91c98d7d11162cbc2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.unittest.txt",
+      "bytes": 2185,
+      "sha256": "2ef20e31d2c2a0e3fa901f862897c10bd23cbb6bd14a5464482d68c11aefb663"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/probe.py",
+      "bytes": 2322,
+      "sha256": "ee6ea2d9bcc325381364c2cee63241cbb833057cecf9ed8bc80c04803fc66f0b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/product.source",
+      "bytes": 16525,
+      "sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/runtime.json",
+      "bytes": 1682,
+      "sha256": "ff16870cd909d1b8add5157a698fa2046f5f54211b42274ad011e7e065af6710"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/source-receipt.json",
+      "bytes": 1602,
+      "sha256": "aadcebb7a7f3a521e2460894af36044e40f90851aeb851588e8a14a22c4f39e3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/test.source",
+      "bytes": 12954,
+      "sha256": "e0402aa41a6a6a35d458351bb0185e6415d2281c8fbc9235f3f9fba534e3c53d"
+    }
+  ],
+  "fixtures_closed": true
+}

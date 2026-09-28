@@ -1,0 +1,22 @@
+diff --git a/packages/spine/tests/test_governed_handoff_races.py b/packages/spine/tests/test_governed_handoff_races.py
+index 1b3aae8a..14cef81b 100644
+--- a/packages/spine/tests/test_governed_handoff_races.py
++++ b/packages/spine/tests/test_governed_handoff_races.py
+@@ -65,7 +65,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
+             request_sha256=hashlib.sha256(encoded(self.request)).hexdigest())
+ 
+     def rows(self):
+-        with closing(sqlite3.connect(self.path)) as conn:
++        with closing(sqlite3.Connection(self.path)) as conn:
+             return {name: conn.execute(f"SELECT * FROM {name}").fetchall()
+                     for name in ("receipts", "calls", "store")}
+ 
+@@ -206,7 +206,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
+         with self.assertRaises(ValueError):
+             self.fake_module.initialize_fake_store(
+                 self.directory, store_uuid=str(uuid4()))
+-        with closing(sqlite3.connect(self.path)) as conn:
++        with closing(sqlite3.Connection(self.path)) as conn:
+             for sql in ("DELETE FROM receipts", "UPDATE receipts SET receipt='{}'",
+                         "DELETE FROM store", "DELETE FROM calls"):
+                 with self.subTest(sql=sql), self.assertRaises(sqlite3.DatabaseError):

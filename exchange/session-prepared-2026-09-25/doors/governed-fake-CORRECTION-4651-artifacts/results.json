@@ -1,0 +1,113 @@
+{
+  "source": {
+    "original": "5812028b06d3aaf058dcfaba2546aff80d535894",
+    "r2": "2c5163e269c922037fe1eebc11d010470bf80303",
+    "final": "7acd5fd66d79cf45c97e04146c090835837ce603",
+    "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+    "test_sha256": "538c955ec2285c5ebbd968853c0ce9a46f2e1ef15d392c55c559c2c65784ac3e",
+    "fake_sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+    "only_change_from_original": "two explicit SQLite observer constructors",
+    "assertions_identical": 46,
+    "same_r2_final_tree": true,
+    "recut_tree_checks": [
+      {
+        "before": "c13bb387248c1186b22d59678912c06074270138",
+        "after": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+        "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+        "equal": true
+      },
+      {
+        "before": "c7e903158e71d553f7e60f78511e38252104a92d",
+        "after": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+        "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+        "equal": true
+      },
+      {
+        "before": "5d039ed5d43ee0e83b787cf646e3542aa4b6833b",
+        "after": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+        "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+        "equal": true
+      },
+      {
+        "before": "5812028b06d3aaf058dcfaba2546aff80d535894",
+        "after": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+        "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+        "equal": true
+      },
+      {
+        "before": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+        "after": "3c791d7f6a0ebacb7150da517f1961884dfec7a0",
+        "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+        "equal": true
+      },
+      {
+        "before": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+        "after": "0a29206744bb0f15810cf59543ce87686bf093df",
+        "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+        "equal": true
+      },
+      {
+        "before": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+        "after": "40655db4038c583d962464d237d110573bcd2501",
+        "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+        "equal": true
+      },
+      {
+        "before": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+        "after": "73e5c477e02189118c6b03096e2cfdcfbc798e3c",
+        "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+        "equal": true
+      },
+      {
+        "before": "2c5163e269c922037fe1eebc11d010470bf80303",
+        "after": "7acd5fd66d79cf45c97e04146c090835837ce603",
+        "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+        "equal": true
+      }
+    ],
+    "retained_refs": {
+      "codex/governed-handoff-root": "5812028b06d3aaf058dcfaba2546aff80d535894",
+      "codex/governed-handoff-root-r2": "2c5163e269c922037fe1eebc11d010470bf80303",
+      "codex/governed-handoff-root-r3": "7acd5fd66d79cf45c97e04146c090835837ce603"
+    }
+  },
+  "commands": [
+    {
+      "label": "ownership",
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE"
+      ],
+      "pid": 80505,
+      "exit": 0,
+      "elapsed_seconds": 1.127186083002016,
+      "reaped": true,
+      "group_gone": true,
+      "timeout": false
+    },
+    {
+      "label": "all-five",
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "evals/check_landing.py",
+        "--base",
+        "76ba356a48290a665aaa9a988f574b219e00e9ba",
+        "--head",
+        "7acd5fd66d79cf45c97e04146c090835837ce603"
+      ],
+      "pid": 80506,
+      "exit": 0,
+      "elapsed_seconds": 0.6704284170118626,
+      "reaped": true,
+      "group_gone": true,
+      "timeout": false
+    }
+  ],
+  "source_clean_unchanged": true,
+  "scope": "Only DB-free ownership AST test and landing checker; no SQLite/PG/Docker/network/web/fulloracle."
+}

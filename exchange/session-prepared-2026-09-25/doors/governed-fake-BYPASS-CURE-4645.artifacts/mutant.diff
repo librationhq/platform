@@ -1,0 +1,11 @@
+--- original
++++ private-mutant
+@@ -264,7 +264,7 @@
+                 return Lookup("conflict")
+             bare = dict(receipt)
+             digest = bare.pop("receipt_sha256")
+-            if (hashlib.sha256(_canonical(bare)).hexdigest() != digest
++            if (False  # private BF-1 comparator omission
+                     or _canonical(receipt) != row[2]
+                     or receipt["store_uuid"] != self.store_uuid
+                     or _canonical(receipt["request"]) != request_bytes
