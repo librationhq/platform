@@ -208,7 +208,7 @@ function Triad({ n }: { n: CardNotice }) {
 /** A channel in the human voice, or the wire's own word (R8). One helper for
  *  the two human-voice slots below, so a channel he never drew cannot be
  *  spelled one way in the ladder and another in the fates. */
-function chan(channel: string): string {
+export function chan(channel: string): string {
   return sentence(`channel:${channel}`) ?? channel
 }
 
