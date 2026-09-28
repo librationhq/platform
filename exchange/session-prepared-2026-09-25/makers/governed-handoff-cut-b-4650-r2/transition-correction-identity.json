@@ -1,0 +1,8 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+  "bytes": 23702,
+  "sha256": "0872970c048ed542d7f0956835c88f7d22075b0e8ad46bab795c7c2bc3937110",
+  "scope": "C1/C2 design-only, unrun; frozen guard design unchanged"
+}

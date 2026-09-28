@@ -1,0 +1,19 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-GUARD-DESIGN-4651.md",
+    "bytes": 15050,
+    "sha256": "d078504469e983967028f5b2fed415afbc19bcade0236bca1b9197d4468b6824"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md",
+    "bytes": 28429,
+    "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+    "bytes": 58377,
+    "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37"
+  }
+]

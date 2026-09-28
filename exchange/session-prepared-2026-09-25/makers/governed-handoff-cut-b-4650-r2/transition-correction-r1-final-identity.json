@@ -1,0 +1,27 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+  "bytes": 42315,
+  "sha256": "4495e6c37fe6ea29721743985df7d5478faf3b4834fbfae2b72fff05cf1def81",
+  "scope": "R1 final append-only operation-name clarification; design only, unrun",
+  "preserved_prefixes": [
+    {
+      "bytes": 26936,
+      "sha256": "e768ae93fee267fe641d18844a19780fc6b9f3280470a08a84a63932a3f40f79"
+    },
+    {
+      "bytes": 39697,
+      "sha256": "c29be4332738d2004823c53e7f2247cb220a8e1ad43d834386d20481855bfd92"
+    }
+  ],
+  "append": {
+    "bytes": 2618,
+    "sha256": "98d40c1978d40168de11972c616c01260c68c599578b2274573b3b8dcd4d3176"
+  },
+  "review_input": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-TRANSITION-DOOR-4651.md",
+    "bytes": 13388,
+    "sha256": "6a225d63e707f5df903dfe9a14cd7751aa9cf3056897ed3869616f971569e6d0"
+  }
+}

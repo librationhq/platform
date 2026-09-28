@@ -1,0 +1,154 @@
+*Landed copy: 44 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_at_utc": "2026-09-28T22:55:44.980720+00:00",
+  "reviewer": "Codex4651",
+  "disposition": "bounded ordinary SAFE for additive witness only",
+  "head": "de98eb615064cf4889e316d202c273685d45f16a",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-WITNESS-ORDINARY-4651.md",
+    "bytes": 8196,
+    "sha256": "750251d50eedc353763a51cef351064bedf1ebdfb30e4152ec3b94cbef6d38cd",
+    "scope": "whole authored report"
+  },
+  "own_artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-WITNESS-ORDINARY-4651.source.json",
+      "bytes": 6349,
+      "sha256": "ca4e08b541109fa7f2797c44551a0395880812b4fe934aa5b1b804d4f47ff293",
+      "scope": "independent source/hash receipt"
+    }
+  ],
+  "inputs_by_path": {
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651.md",
+      "bytes": 11744,
+      "sha256": "9b43858fd9f661c2b1972585760a77b9a51e5d56b9c532fc56d922be2a7171a3",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-CORRECTION-4651.md",
+      "bytes": 5340,
+      "sha256": "cc85b9596261a4b1e668ce1be98553ecfca904aeb446e7a34530b39e685919b3",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-4645.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-4645.md",
+      "bytes": 15163,
+      "sha256": "fb42dd1e5e3fbab1d5bf9cb887a889f042f4a39ee812b311caf82dd0b8602d04",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.md",
+      "bytes": 10274,
+      "sha256": "401ade17fba79d689b919568428971b5f48a9d7e23853dc5aa3201c3f7f8a403",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.manifest.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.manifest.json",
+      "bytes": 6120,
+      "sha256": "fdb8e5039d2d4c417aaa52c6215175e4aae573291c435f7744a108f4b5a25431",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-witness-source.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-witness-source.json",
+      "bytes": 436,
+      "sha256": "453bc684e34bcd63037100321b1572757229ebc9d8bac21e718e2162e4805a35",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-witness-source-preparation-failure.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-witness-source-preparation-failure.txt",
+      "bytes": 396,
+      "sha256": "1bc37b195d4d338afeaa60751a1824a65223bd353008cbbee2f287c52f671f41",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/finish-governed-fake-digest-witness.py": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/finish-governed-fake-digest-witness.py",
+      "bytes": 2416,
+      "sha256": "172538267491243c2139d1983fa6b7e20235a86bc4406bd1904847d28f845f69",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/results.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/results.json",
+      "bytes": 1680,
+      "sha256": "a422ae3808a516d7ff92bd605dc786680142c78a6bbd0746a0b2961197433500",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/final-closure.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/final-closure.json",
+      "bytes": 1038,
+      "sha256": "2e5c150c89360073858ae5b1ba3974d2dd587d22949c31acec866c635298474a",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/normal.stderr.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/normal.stderr.txt",
+      "bytes": 2213,
+      "sha256": "c4c59f8bb8f9cd6e59a149adc1859b307d40749b2fd586200943c51ae3b391d5",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/mutant.stderr.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/mutant.stderr.txt",
+      "bytes": 2324,
+      "sha256": "069431a9c38c5fc9eb737d8b527b431c27c19730987d57383a3e854137d040b4",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/source-guards.stderr.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/source-guards.stderr.txt",
+      "bytes": 6060,
+      "sha256": "2fa8b744f1f4ae2764ab64360ee6af5fe04bdcef436c3b8de96ca5f6bc3fea42",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/all-five.stdout.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/all-five.stdout.txt",
+      "bytes": 1246,
+      "sha256": "e1eb3e677c3e3643de31984d724c9f577bb3378204dbf82195183fa058293a32",
+      "scope": "whole read; scripts not executed"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/retained-xcrun-cache": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-digest-r1/retained-xcrun-cache",
+      "bytes": 491,
+      "sha256": "4d62589acad172d2e1d4c689d2fb2a0c7381614fdf5df35a8bb7cc8fd51b1f64",
+      "scope": "hash only, retained cache not interpreted"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/PR86.read.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/PR86.read.txt",
+      "bytes": 2206,
+      "sha256": "5c08a356cfc49baa1979d78eea2878980effcdd35417d33691d69d43f393f90c",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/inputs.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/inputs.json",
+      "bytes": 3676,
+      "sha256": "173dbfdd1938fafac4bfb853a063dc65bcdb001c67e5605cb2fa26a87e3faae2",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/runtime.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/runtime.json",
+      "bytes": 1682,
+      "sha256": "ff16870cd909d1b8add5157a698fa2046f5f54211b42274ad011e7e065af6710",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/baseline.unittest.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/baseline.unittest.txt",
+      "bytes": 264,
+      "sha256": "ee8ee9eca4a2a6ac8be52fe6ae2709ee14e6dc33caabff854660b9533454255c",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.unittest.txt": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.unittest.txt",
+      "bytes": 2185,
+      "sha256": "2ef20e31d2c2a0e3fa901f862897c10bd23cbb6bd14a5464482d68c11aefb663",
+      "scope": "whole read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.diff": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-BYPASS-CURE-4645.artifacts/mutant.diff",
+      "bytes": 500,
+      "sha256": "829e82d603bce1117b692597090c69fd4f2c8a0d6768586f26eee2a81b09495b",
+      "scope": "whole read"
+    }
+  },
+  "runtime_this_review": false,
+  "network_this_review": false,
+  "source_edits": false,
+  "resource_acquisition": false
+}

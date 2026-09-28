@@ -1,0 +1,99 @@
+*Landed copy: 15 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_at_utc": "2026-09-28T23:11:56.376954+00:00",
+  "reviewer": "Codex4651",
+  "disposition": "bounded design SAFE; R1 closed, no implementation or runtime signature",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-R1-SUPPLEMENT-4651.md",
+    "bytes": 9975,
+    "sha256": "e3869175e85b4eb471d77d38dffd1a495e54eabf3e4fa2e9b8e5934af639a494",
+    "read_scope": "whole authored report"
+  },
+  "inputs_by_path": {
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+      "bytes": 42713,
+      "sha256": "2fdab1e0f5820dffd12890ca4804393ff91d0d30d24db33051577164afadfc6f",
+      "read_scope": "complete accumulated design reading; whole new appended segments this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-generation-rule-final-identity.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-generation-rule-final-identity.json",
+      "bytes": 862,
+      "sha256": "0ffbeb1e0c554cc81200ff5bd7b20fb4c12f64621063fd6b96230a7bb3a5ce50",
+      "read_scope": "whole this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-settled-pending-final-identity.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-settled-pending-final-identity.json",
+      "bytes": 747,
+      "sha256": "8b6565d8c583d3c088d09b1fdcbe071cdfb2b7b7017330fef5d74edeee354910",
+      "read_scope": "whole this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-r1-final-identity.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-r1-final-identity.json",
+      "bytes": 1020,
+      "sha256": "92dadbac155604552417c9b338b6d71f3c22d7311ea9d081daff0700aa3dcf39",
+      "read_scope": "whole this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-GUARD-DESIGN-4651.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-GUARD-DESIGN-4651.md",
+      "bytes": 15050,
+      "sha256": "d078504469e983967028f5b2fed415afbc19bcade0236bca1b9197d4468b6824",
+      "read_scope": "hash reverified; previous complete review retained"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-TRANSITION-DOOR-4651.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-TRANSITION-DOOR-4651.md",
+      "bytes": 13388,
+      "sha256": "6a225d63e707f5df903dfe9a14cd7751aa9cf3056897ed3869616f971569e6d0",
+      "read_scope": "hash reverified; previous complete review retained"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md",
+      "bytes": 28429,
+      "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8",
+      "read_scope": "hash reverified; previous complete review retained"
+    }
+  },
+  "preserved_prefixes": [
+    {
+      "bytes": 26936,
+      "sha256": "e768ae93fee267fe641d18844a19780fc6b9f3280470a08a84a63932a3f40f79",
+      "exact_prefix": true
+    },
+    {
+      "bytes": 39697,
+      "sha256": "c29be4332738d2004823c53e7f2247cb220a8e1ad43d834386d20481855bfd92",
+      "exact_prefix": true
+    },
+    {
+      "bytes": 42315,
+      "sha256": "4495e6c37fe6ea29721743985df7d5478faf3b4834fbfae2b72fff05cf1def81",
+      "exact_prefix": true
+    }
+  ],
+  "new_segment_hashes": [
+    {
+      "start_byte_zero_based": 26936,
+      "end_byte_exclusive": 39697,
+      "bytes": 12761,
+      "sha256": "7dca4d5d2a7cd5188d656898b52fba496c7600dc316199fa4518f360a1651754"
+    },
+    {
+      "start_byte_zero_based": 39697,
+      "end_byte_exclusive": 42315,
+      "bytes": 2618,
+      "sha256": "98d40c1978d40168de11972c616c01260c68c599578b2274573b3b8dcd4d3176"
+    },
+    {
+      "start_byte_zero_based": 42315,
+      "end_byte_exclusive": 42713,
+      "bytes": 398,
+      "sha256": "30cc5a2f0a7f9b28adf11f4fc6859d2fe5e65c6019960ba8e05fd1ee9a18cec5"
+    }
+  ],
+  "runtime": false,
+  "network": false,
+  "resource_acquisition": false,
+  "source_edits": false,
+  "prior_reports_unchanged": true
+}

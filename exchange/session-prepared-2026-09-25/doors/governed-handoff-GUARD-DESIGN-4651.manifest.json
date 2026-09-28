@@ -1,0 +1,120 @@
+*Landed copy: 17 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "Codex4651",
+  "created_at_utc": "2026-09-28T22:49:50.905344+00:00",
+  "disposition": "CONDITIONAL C1 C2; source/design only",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-GUARD-DESIGN-4651.md",
+    "bytes": 15050,
+    "sha256": "d078504469e983967028f5b2fed415afbc19bcade0236bca1b9197d4468b6824",
+    "scope": "whole authored report"
+  },
+  "inputs_by_path": {
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md",
+      "bytes": 28429,
+      "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8",
+      "scope": "whole final design; read sequentially including all append-only additions"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650/HANDOFF.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650/HANDOFF.md",
+      "bytes": 22057,
+      "sha256": "1f2eb2a99f016a435d23f3588d6605868021ec60e344edec6135edb0c3afae05",
+      "scope": "whole"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+      "bytes": 58377,
+      "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+      "scope": "whole preceding review retained; relevant clauses reread"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/design-inputs.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/design-inputs.json",
+      "bytes": 1632,
+      "sha256": "f86f8edec0167c50d0f5f8143c77fa5f1a0523e1aad586ca64adb87cff961e42",
+      "scope": "whole inventory; not universal source read"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650/files-manifest.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650/files-manifest.json",
+      "bytes": 7559,
+      "sha256": "e58feab66ace04c55f4d936a4754b0d821f2372d33c623f62ef2e056ad1f341f",
+      "scope": "whole inventory; not verification of every draft"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650/0127_governed_emergency_handoff.sql": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650/0127_governed_emergency_handoff.sql",
+      "bytes": 44327,
+      "sha256": "31d14db52dceea1e14dbcdedd0fd55b1b54eae8df482a89a106ab0a723db4299",
+      "scope": "selected declarations and guards only"
+    }
+  },
+  "git_sources": [
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "ref": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "scope": "whole"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "ref": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/paging.py",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "scope": "acknowledge_page297-340 targeted; current path read and immutable hash identity"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "ref": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_rls_probe.py",
+      "bytes": 19480,
+      "sha256": "7433127225e0fe3f5d34cb432cd0c163b8d36b9833d30b5f236d4b26b096efba",
+      "scope": "FILL and _insert only"
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "ref": "7acd5fd66d79cf45c97e04146c090835837ce603",
+      "path": "packages/spine/triage/handoff_fake.py",
+      "bytes": 16525,
+      "sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+      "scope": "whole prior ordinary review retained; identity only here"
+    }
+  ],
+  "design_prefixes": [
+    {
+      "bytes": 20993,
+      "sha256": "7b8fcb9a1cd95b2f8c04cfbb316a7e675a6f29fd4f4392257ed91ec1153f8c09"
+    },
+    {
+      "bytes": 22109,
+      "sha256": "abcdcd5621dce4ebd10f3625c45e26f7c8b5c016a8647838de53d4404ea5d814"
+    },
+    {
+      "bytes": 26042,
+      "sha256": "32222112d1ad652fe940d84276dfb32ba1437d60ed5d0e792d1d45c50494451c"
+    },
+    {
+      "bytes": 28429,
+      "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8"
+    }
+  ],
+  "public_documentation": [
+    {
+      "url": "https://www.postgresql.org/docs/16/functions-info.html",
+      "scope": "9.26.8 primary documentation read via web tool; no raw-byte hash claimed"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/16/transaction-iso.html",
+      "scope": "13.2.1 primary documentation read via web tool; explicit no-network scope error"
+    }
+  ],
+  "runtime": {
+    "project_imports": false,
+    "tests": false,
+    "resource_acquisition": false,
+    "runtime_closure_claim": false
+  },
+  "prior_records": "Preserved; this is new independent design report, not replacement or whole Cut-B signature"
+}

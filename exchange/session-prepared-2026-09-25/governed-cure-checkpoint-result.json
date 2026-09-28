@@ -1,0 +1,8 @@
+{
+  "at": "2026-09-28T22:51:50.454154+00:00",
+  "head": "b4db9e96cdac888ede1fcf606f3761c386b2548e",
+  "tree": "2d73807cdb85f986f7660849beb7586b9f19052c",
+  "shortstat": "108 files changed, 11105 insertions(+)",
+  "clean": true,
+  "next": "Adjudicate exact guard-design conditions; no weak0127 integration."
+}

@@ -1,0 +1,60 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "Codex4651",
+  "created_at_utc": "2026-09-28T23:07:17.856895+00:00",
+  "disposition": "CONDITIONAL; remaining R1 nonterminal settlement and resolved-pending completeness",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-TRANSITION-DOOR-4651.md",
+    "bytes": 13388,
+    "sha256": "6a225d63e707f5df903dfe9a14cd7751aa9cf3056897ed3869616f971569e6d0",
+    "read_scope": "whole authored report"
+  },
+  "inputs_by_path": {
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/TRANSITION-CORRECTION.md",
+      "bytes": 26936,
+      "sha256": "e768ae93fee267fe641d18844a19780fc6b9f3280470a08a84a63932a3f40f79",
+      "read_scope": "whole this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-inputs.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-inputs.json",
+      "bytes": 796,
+      "sha256": "45862261890ee587fee831ca898c1e60880922ced6672b7a2dac4c7d6a64e9de",
+      "read_scope": "whole this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-final-identity.json": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/transition-correction-final-identity.json",
+      "bytes": 482,
+      "sha256": "2b34fbca53f662af71c969f1148c13ee0d0158cb9ccfffb72b8524ddcf71c290",
+      "read_scope": "whole this turn"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-4650-r2/GUARD-DESIGN.md",
+      "bytes": 28429,
+      "sha256": "ae8a38bf68566bcd9131f5995eb68d01f005e1bb6d082fce390b24c8b5d1aaa8",
+      "read_scope": "identity verified; preceding whole review retained, contract state/operation clauses reread"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-GUARD-DESIGN-4651.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-GUARD-DESIGN-4651.md",
+      "bytes": 15050,
+      "sha256": "d078504469e983967028f5b2fed415afbc19bcade0236bca1b9197d4468b6824",
+      "read_scope": "identity verified; preceding whole review retained, contract state/operation clauses reread"
+    },
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+      "bytes": 58377,
+      "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+      "read_scope": "identity verified; preceding whole review retained, contract state/operation clauses reread"
+    }
+  },
+  "preserved_correction_prefix": {
+    "bytes": 23702,
+    "sha256": "0872970c048ed542d7f0956835c88f7d22075b0e8ad46bab795c7c2bc3937110"
+  },
+  "project_runtime": false,
+  "network": false,
+  "resource_acquisition": false,
+  "source_edits": false,
+  "prior_report_preserved": true
+}
