@@ -1,0 +1,12 @@
+check_landing: base fe19e2b53ccb  head 173274fc65f5  2 commit(s)  3 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 2 commit(s), parsed by `git interpret-trailers --parse`
+  · 173274f declares: unattended under the door, ruling100, PR77; local reviewed-candidate p
+  · f50ff78 declares: unattended under the door, ruling100, PR77; witness-first local source
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 457 added line(s) in 3 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

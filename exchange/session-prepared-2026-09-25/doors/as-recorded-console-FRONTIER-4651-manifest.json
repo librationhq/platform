@@ -1,0 +1,135 @@
+*Landed copy: 25 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "T0 source/prose only; no runtime or new copy approval",
+  "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651.md",
+    "bytes": 17875,
+    "sha256": "42fe47d86fb6293a14d608ad5dc51b651c59cfd739d02be2b5df2fca184dcb57"
+  },
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/as-recorded-console-FRONTIER-4651.md",
+      "bytes": 3717,
+      "sha256": "f533c31a3665e03af506cdcd991634aaef867084e8f0ebec2d989d649d70193a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-ledger-DOOR-4651.md",
+      "bytes": 12881,
+      "sha256": "05099ea5bd9e6173283564efe2191f3f277b190d1ac5077ea49fd18653890ded"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-ledger-BYPASS-root.md",
+      "bytes": 4406,
+      "sha256": "426845812077a6eee2e73295002cccfb7f52827ad4fc3f4db8e480a5b3fbe0ca"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/CONSOLE_VISION.md.txt",
+      "bytes": 6410,
+      "sha256": "d11359238a42a9b3546760bc6c367dc44d2cb7aa3eb5e58f3a0f0a9a21686f01"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__DESIGN.md.txt",
+      "bytes": 30439,
+      "sha256": "23a921aa56aaba4dd35acdaf39d70d7d354295f747dc5249bd655876495a760f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__THE_DESIGN_CHARGE.md.txt",
+      "bytes": 5752,
+      "sha256": "5c808812ea23e38dd4400976140c63538eeefed3d392697cfbd4c16daa268767"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__variants__LOCK-CANDIDATE-the-quiet-cockpit.html.txt",
+      "bytes": 2810,
+      "sha256": "7f5bbb0f8d08688ee8427190392dcb2105e6290738f445657adb8b1d640670de"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-24.md.txt",
+      "bytes": 6369,
+      "sha256": "cc13983ef7ef9e5c22f759c0fd9a395eeb9f6b2064dc8b1d95adbd1475d067ec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-25.md.txt",
+      "bytes": 6090,
+      "sha256": "5feb3a4264868402e5c37bba7d64065cf4e0ee947963010811fbd6761f3c99eb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__README.md.txt",
+      "bytes": 8415,
+      "sha256": "936bdfd2c96a015599eecb44201bf62e1a7261634828b522b40594034d841d8d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__authority-addendum.md.txt",
+      "bytes": 4032,
+      "sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__evidence-candidate__candidate.patch.txt",
+      "bytes": 5434,
+      "sha256": "4d20811da4262d4d6c978b964d87f57c5fb4c374c593badc32f9740f6baa1bf0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__v3__README.md.txt",
+      "bytes": 5292,
+      "sha256": "be0eeabe6f88f846372d6d5fba0e406bfbdeabfda85d5f0a187db0a30a60800e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__api__console_api.py.txt",
+      "bytes": 3256,
+      "sha256": "486465a387bc71c4ea343399a453c67a14d980c7e230dab33c0f1ad1d23b25cc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__console__ledger.py.txt",
+      "bytes": 16645,
+      "sha256": "8df0449cb0d51a752416affe7f0cb7f912fc631c8a8c7384f39b4cbd622e1992"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_design.py.txt",
+      "bytes": 11535,
+      "sha256": "ef48e7ea5b4cd731b25df1b0fa7afdadffe31c128e7785bc5355a20d1b098fbc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_lexicon.py.txt",
+      "bytes": 8973,
+      "sha256": "016dcdf2a975269b2f3ad44bccb4f9f82ecb913ac8e5e2ee63e772319fb4d680"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_panel_sentences.py.txt",
+      "bytes": 35498,
+      "sha256": "ce8c965f09208ad9bee4f71bd4ebe4ee60483af37c7e330d3187b3f41b1f974f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_text_boundary.py.txt",
+      "bytes": 3749,
+      "sha256": "eeabcae940f46ff74f9ca08c7bc887f9246ff18a0378572b9fc62418d45a21cb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/source-receipts.json",
+      "bytes": 14889,
+      "sha256": "47c4f072619f6d33b50675ac3eee7dd89ee13ed4e11020159b8bc9e6a8d4770e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__package.json.txt",
+      "bytes": 699,
+      "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__src__console__Ledger.test.tsx.txt",
+      "bytes": 15774,
+      "sha256": "976959fcac4cfbcf6c52b6b2a5943377f211dc071ad5a499ed112aa33419756a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__src__console__Ledger.tsx.txt",
+      "bytes": 15549,
+      "sha256": "51906daca19e61f3d566a5fe294ccf690542d459e873451998ec7e7175c4ea38"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__vitest.config.ts.txt",
+      "bytes": 1758,
+      "sha256": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2"
+    }
+  ]
+}

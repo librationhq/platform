@@ -1,0 +1,266 @@
+# DESIGN.md — the Libration Operator Console
+
+**Status: LAW.** The founder locked the console design on 2026-08-11 —
+*"Locked — build it"* — on
+[`design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html`](variants/LOCK-CANDIDATE-the-quiet-cockpit.html)
+(533 lines; every `L<n>` below cites it).
+
+This file is the **extraction** of that artifact into buildable law. It is
+written for a builder who has never opened the HTML: the token tables, the
+component grammar, the layout spine, the states, and the DON'Ts are all here,
+each traceable to the line it came from.
+
+**The structure is the founder's and is SEALED.** Nothing here invents a
+screen, a control, or a hierarchy the candidate does not draw. Where the
+candidate is silent or self-contradictory, this file says **AMBIGUOUS**,
+records my reading, and flags it for his eye — it never quietly decides.
+Every AMBIGUOUS flag is also collected in §11 so he can rule on them as a set.
+
+**What binds above this file:** `3_Engineering.md` (the constitution) and
+`CONSOLE_VISION.md` (the human's six jobs, each mapped to a built API half).
+This file governs *the surface only*. It cannot license a surface that
+overstates what the spine did — §9's DON'Ts are the surface half of the
+covenant, not decoration.
+
+---
+
+## 1 · THE FIVE LAWS (the physics of this console)
+
+The candidate states its own physics in its header comment, L8–L22. These
+five are the whole design; every rule later in this file is one of them made
+specific.
+
+| # | Law | Source |
+|---|-----|--------|
+| **L1** | **Darkness means all is well; illumination means deviation.** The resting console is a dark graphite field with almost nothing lit. Light is a *signal*, spent only where something deviates. | L12, L279 |
+| **L2** | **Chroma is earned by state — never by decoration, never by taste.** Teal only for the sealed record; amber for attention; alarm-red only for truth-of-breakage. A surface with nothing wrong is monochrome. | L13–14, L323 |
+| **L3** | **Interaction is carried by INK, not hue.** No colour means "clickable". The action fill is white ink (`--acc` *is* `--ink`); focus is an ink ring; the hold-to-sign progress is an ink ring. | L15, L28, L501, L512 |
+| **L4** | **Elevation is light, never a border.** Cards lift by a top highlight + a deep soft shadow. Hairlines separate *within* a surface; they never draw a box around one. | L16, L34–35, L76–77 |
+| **L5** | **Two voices, minimal words.** Switzer speaks every human word; JetBrains Mono speaks only what the machine produced. Always the fewest words that are still true. | L17–18, L527 |
+
+**The covenant these serve** (`CONSOLE_VISION.md` L11–13): honest AI · a named
+human always in the loop · proof that earns trust · care for the real person ·
+the machine binds its own power.
+
+---
+
+## 3 · TYPE
+
+### 3.1 · The two voices (L5)
+
+| Token | Value | Speaks | Cites |
+|---|---|---|---|
+| `--ui` | `'Switzer', system-ui, -apple-system, 'Segoe UI', sans-serif` | **every human word** — briefs, headings, labels, button faces, prose | L36 |
+| `--mono` | `'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', monospace` | **only what the machine produced** — IDs, timestamps, seals, spend figures, phone numbers, state literals | L37 |
+
+**The rule that decides which:** ask *who authored this string.* A human wrote
+"Tell Cadwell Commons" → Switzer. The machine minted `e-99f2`, `19:42`,
+`$41.63 / $200`, `gateway_accepted`, `555-0199` → Mono. A number a human
+*chose* (the cap of 150) is Switzer; a number the machine *counted* (143
+people) is Switzer too — it is prose about people, not a machine artefact.
+Mono is for machine *identity*, not for arithmetic. Cites: L46–47, L302, L352,
+L372, L428, L275.
+
+> **The third voice.** `CONSOLE_VISION.md` L99–107 names *three* voices — the
+> calm institutional voice, the urgent-but-never-panicked safety voice, and
+> the honest-machine voice. The candidate resolves this **without a third
+> font**: the three voices are carried by *register and placement*, and only
+> two typefaces exist (L17, and the sister repo's guard likewise approves a
+> closed 3-family list). See §4.
+
+## 4 · THE THREE VOICES — where each speaks
+
+Not three fonts (§3.1). Three *registers*, each with a fixed vocabulary of
+tokens, and a rule about who may raise their voice.
+
+### Voice 1 · The calm institutional voice
+**Owns the brief.** Switzer, `--fs-brief`, `--ink` for the sentence that names
+what needs a human and `--ink-soft` for everything already handled (L89–92).
+It **narrates in whole sentences** and never lists when it can say. It is the
+console's default and largest voice — *on a quiet night it is the entire
+product* (L280).
+
+Its signature move: `.needs` — the clause naming what needs the human is
+**600 weight with a `--acc-line` underline** (L91). Ink, not colour. On the
+storm screen the same clause takes a `--warn-line` underline instead (L117) —
+the register rises, the voice does not.
+
+### Voice 2 · The urgent-but-never-panicked safety voice
+**Owns the critical band and the safety strip.** It earns `--warn-text` and
+`--warn-wash` and *nothing more* — it never takes alarm-red, and it never
+takes size (a critical kicker is 11px, L47/L125). **Urgency is carried by
+band, position, and word order — never by scale.**
+
+Its permanent fixture is the safety line (L275): `Emergency now?` with `911`
+and Campus Safety in **mono**, and the sentence that refuses a false promise —
+*"This console routes notices — it never rescues."* This is the surface half
+of `§5.1a`; it stands above everything, always, on every route.
+
+### Voice 3 · The honest-machine voice
+**Owns provenance, meta, and refusal.** Mono, uppercase, `--fs-kicker` or
+`--fs-seal`, `--struct-text` when structural and `--warn-text` when it is
+admitting a limit. It says `presumed`, `no human has confirmed it`,
+`gateway_accepted is the most this room will claim — never "read"`,
+`contents withheld by law`, `a claim until you act`. Cites: L293, L382, L400,
+L447.
+
+**The design problem `CONSOLE_VISION.md` L104–106 names, and how the candidate
+solves it:** the three coexist because they are *separated by surface*, not by
+volume. The calm voice owns the open field. The safety voice owns bands and
+the top strip. The machine voice owns the *underside* of things — the line
+beneath an entry, the chip beneath a record, the caption beneath a button.
+**No two voices ever compete for the same block.** That is the rule; a screen
+where the machine voice sits inline mid-sentence with the human voice is in
+violation.
+
+---
+
+### 5.7 · The ledger (Screen 4, L419–453) — the sealed-record read surface
+
+Single column, `max-width:760px`, centred (L184). **Time is the spine**:
+`.lentry` is a `74px | 1fr` grid with a right-aligned **mono** timestamp
+(L190–192).
+
+Every entry: headline → `.who` (**act of *name*** — always attributed) →
+optional body → **`.sealchip` carrying the event id and its sealed time**
+(`e-99b1 · sealed 18:22:40`).
+
+**LAW — THE HEADLINE IS HIS SENTENCE WHERE HE GAVE ONE, AND THE MACHINE'S
+TERM WHERE HE HAS NOT (R8, 2026-08-12).** The wire serves
+`spine.events.literal`; `web/src/console/lexicon.ts` is the ONE home that
+turns a wire word into a human one, and every sentence in it is his, carrying
+either the line of the locked candidate it was drawn on — `Case opened`
+(L426), `Notice ended` (L430), `Correction issued` (L438) — or the sitting
+that ratified it: `Notice drafted`, `Notice signed`, `Audience assessed`,
+`Notice withdrawn`, `A human says they reached them`, `Shown a better door`
+(`A35-RAT 2026-08-14`). **The VOICE moves with the answer**: a mapped headline
+is Switzer (`.lentry h4`'s own rule is `var(--ui)`), an unmapped one keeps
+`.mono`, because a machine term set in the human face reads as something a
+person wrote. Nine of 82 words are answered; the other 73 render raw and stand
+on §11-A35 — the newest being C5-7's `quarantine.readmitted` (0102), which
+reaches this very slot the moment a re-admitted report's card is opened. The map is machine-held TOTAL over every registry a console
+surface reads (§12).
+
+- **A correction** (L437–443) renders `.correction` on `--struct-wash` with a
+  `--warn-text` label `corrects e-9987`, the old text **struck through** in
+  `--ink-muted`, then `→` and the new text. **The original is never removed.**
+  The chip states it *"reached the same audience through the same machinery"*.
+- **Fates** (L432–435) — one row per outcome, each a bold mark + a count + the
+  reason: `✓ 138` in `--seal-text` labelled **"gateway_accepted — the ceiling
+  claim"**; `◦ 2` in `--warn-text` suppressed *at mint*, endpoints that said
+  STOP; `✕ 1` in `--ink-soft` release refused, stale epoch, **re-approved,
+  re-sent**. Note the refusal mark is *ink*, not alarm — a refusal that worked
+  is the system behaving, not breaking (L204).
+- **The export** (L448–452) is the **only** `.fill` in the system that is not
+  ink: `.sealbtn` is a teal gradient (L206–208). It is the one place chroma
+  earns a *fill*, because the act is the record proving itself. Its caption:
+  *"a file a skeptic verifies offline — no database, no trust in us"*, beside
+  a note that the export carries the chain, the Merkle root, and the anchor
+  receipt.
+
+**LAW: the ledger's header states the chain's condition** —
+`chain verified 19:42 · 41 entries · 0 breaks` (L424). Entry count and break
+count are **both** shown; "verified" without "0 breaks" is a soft claim.
+
+### 7.1 · Empty — **the product's best state**
+The calm screen *is* the empty state (L279–280): one paragraph, one seal, at
+most one act. **There is no "no data" illustration and no zero-state card.**
+Nothing to do is expressed as a *sentence in the calm voice*, and the correct
+rendering of a perfect night is a nearly dark page. Never invent filler to
+occupy the space.
+
+### 7.2 · Loading — **materialize, never spin**
+The candidate specifies no spinner anywhere. The transition into structure is
+the *materialize* (L496–499): cases fade-rise 12px over **260ms**, staggered
+**40ms**, **the brief re-flows first so the narration never jumps**, and
+nothing slides in from off-screen.
+
+> **AMBIGUOUS §11-A5b:** a first-paint state (before any data) is not drawn.
+> My reading: render the shell (strips, masthead, brief slot) immediately and
+> materialize content when it lands — never a full-page spinner, never a
+> skeleton that mimics content that may not exist. ~~His call if he wants
+> something explicit.~~ **RULED 2026-08-29 (the 4AM council): the reading
+> above IS the ruling — loading-is-nothing stands, on his own §7.2. §11-A5b
+> is CLOSED.** *(His ruling; recorded by the build as his scribe.)*
+
+### 7.3 · Refusal — **a fact with a reason, never a silent drop**
+Refusals have a permanent home (§5.5's rail card) and a permanent grammar:
+**mark + count + reason**. The ledger renders the same fate rows inline
+(§5.7). `CONSOLE_VISION.md` L86–95 is the law: a hold is a fact with a release
+moment; a suppression names its reason; **an unreached person is a task for a
+named human, never a dashboard number nobody works.**
+
+**Alarm-red is reserved for breakage** — a refusal is *not* breakage. `✕ 1
+release refused` renders in `--ink-soft` (L204).
+
+### 7.4 · Sealed — **the one earned flourish**
+A new seal **ticks once**: scale `1 → 1.06 → 1` over **320ms** in seal-teal
+(L519–522) — *"the record's only flourish, earned each time."* After a
+successful hold-to-sign, **the button itself becomes the sealed entry** — the
+act visibly becomes record (L501–502).
+
+## 8 · MOBILE (Screen 5, L456–486)
+
+**The same two faces, one hand.** Calm is a paragraph + one act. Storm leads
+with the case, band first.
+
+Fixed rules: **the sign act stays full-width and heavy** (`.pcard .fill`
+`width:100%`, 14.5px, `padding:14px 16px` — L227); nothing shrinks below
+legibility; the brief drops to 16.5px and its `.rest` to 14px (L220–222); the
+seal chip drops to 9px but **never disappears** (L471). The card body padding
+tightens to `14px 15px` (L223).
+
+**LAW: mobile removes structure, never honesty.** The count, the signer's
+name, and the seal chip survive at every width. The mobile storm card still
+carries `signs R. Okafor · critical override recorded` (L480).
+
+---
+
+## 9 · THE DON'Ts (each one embodied by the candidate)
+
+1. **No decorative chrome.** No borders around cards (L4/L76–77), no icon
+   set, no illustrations, no gradients that are not the two functional ones
+   (card lift; action fill).
+2. **No unearned chroma.** A hue may appear only when its state is true (L2).
+   Teal for the sealed record; amber for attention; **alarm only for
+   breakage**. No brand colour, no category colours, no chart palette.
+3. **No hue for interaction.** Buttons, links, focus and progress are all ink
+   (L3). If a thing is clickable, its *weight* says so.
+4. **No soft claims — presumed is never confirmed.** §5.6's three signals are
+   mandatory. Prepared guidance is **never** shown as delivered; a targeted
+   reach is **never** "everyone notified"; the sealed record **never** claims
+   a delivery was read. `gateway_accepted` is the ceiling (L400).
+5. **No bare numbers.** Every count carries its basis or its reason — an
+   audience carries its cap, a refusal carries its why, a fate carries its
+   label (§5.5, §5.7).
+6. **No silent anything.** No silent drop, no silent edit, no silent
+   expiry. Corrections stand *beside* originals (L439); ending a notice says
+   ENDED by name and reason and the original stays sealed (L406).
+7. **No urgency theatre.** No red for busy, no size jumps for importance, no
+   badges, no counts that blink. Critical earns a wash and a hairline (L124).
+8. **No uppercase human speech.** Uppercase belongs to the mono machine voice
+   alone (§3.2).
+9. **No commit without ceremony.** Every send requires a **hold** (900ms), a
+   **name**, and — for grave acts — a **typed reason**. No Enter-to-send, no
+   one-click send, no undo-instead-of-confirm (L513, L396, L407).
+10. **No spinner, no bounce, no slide-in.** Content materializes in place with
+    the one easing (L494, L498).
+11. **No anonymous gravity.** The operator's name is in the masthead, in the
+    button's second line, and in every ledger entry's `who`. A screen where an
+    act could be taken without a name on it is in violation.
+
+---
+
+## 11 · THE AMBIGUOUS REGISTER — flagged for the founder
+
+Collected so he can rule on them as a set. **Nothing below was decided.**
+
+| # | The ambiguity | My reading | Why I did not decide |
+|---|---|---|---|
+| **A1** | `.fill small` (L71) hardcodes `rgba(16,18,20,.72)`. In **light** theme the fill face is dark (`--acc:#1b1d20`) with white text — so this caption computes to **1.08:1 / 1.20:1: invisible.** | An oversight, not intent. **Cured in the token sheet** as `--on-acc-soft` (the lineage's own `--pl-on-acc-soft` name), per-theme, now pinned by the witness. | It changes a drawn value. But the string it hides is *"signs R. Okafor · reason required · sealed"* — losing the signer's name is a soul failure, so I cured it and flagged it rather than shipping a known-invisible accountability line. **Please confirm.** |
+| **A7** | **THE FREEZE SWITCH IS NEVER DRAWN.** It is specified only by its motion (L504–507) and its readout (L350). | §5.8 records the reading I would build from what *is* specified. | **BLESSED AND BUILT — A7 IS CLOSED.** It was the gravest control in the product (`CONSOLE_VISION.md` L74–84) and the one screen where "the weight must be most felt", and it blocked phase 3 until **the founder ruled on 2026-08-12 (R2): *"A7 BLESSED — §5.8's READING IS THE DRAWING … Anything the motion under-specifies lands as a §11 flag, never my invention."*** §5.8's five bullets are built as written (§10 carries the route, the component and the refusals). What the motion still does not specify did NOT become a face by default: it is **A32** (the undrawn words), **A33** (the duration his prose and his drawing disagree on) and **A34** (what the act seals) — three new rows below, and each is open. |
+| **A20** | **THE LEDGER'S HEADLINE IS A MACHINE LITERAL, AND HE DREW A SENTENCE.** §5.7's entries lead with human prose — *"Case opened — gas odor, Halvorsen Hall"* (L426), *"Notice ended — steam outage, Wexler"* (L430). The wire serves `spine.events.literal`: a term from the closed vocabulary in `spine.event_literals` (`notice.approved`, `understand.pipeline_degraded`). | **CLOSED TO THE MAP'S EXTENT — the founder ruled it 2026-08-12 (R8): *"A20: HIS DRAWN SENTENCES ARE LAW. One lexicon map (literal → his sentence, machine-checked TOTAL so no literal escapes), sweep all surfaces; raw literals survive only in the mono machine-voice where the drawings themselves used them; unmapped literals = §11 flags."*** The map is `web/src/console/lexicon.ts`, keyed `<axis>:<literal>` and **TOTAL over 114 words** — the six registries a console surface can be handed a word from (`spine.event_literals` 89 · `notices.state` 9 · `notices.urgency` 4 · `delivery_projections.state` 9 · `.channel` 5 · `restore_reach_tasks.reason` 3, **119 in all**) minus the five raw ones — the three the drawings keep raw and the two he ruled raw as an axis at `A35-RAT 2026-08-14`. **HE DREW EIGHT WORDS, FIVE OF WHICH CHANGE WHAT THE OPERATOR READS** (`email` and `voice` are byte-identical to the wire's own term and `SMS` only moves the case — kept because a map that omits the words he DID write is not total) — `Case opened` (L426), `Notice ended` (L430), `Correction issued` (L438), `awaiting signature` (L295/L339/L465), `they texted STOP — honored ahead of the roster` (L355), `SMS` (L300/L393/L467), `email` (L300/L467), `voice` (L393) — and `test_console_lexicon.py` reads the candidate HTML to prove each one is on the line it cites. **AND AT `A35-RAT 2026-08-14` HE RATIFIED EIGHTEEN MORE** — every word the four built slots can actually render, so the last inch's `why`, the notice kicker, the delivery fate row and six ledger headlines now read in his voice (row **A35-RAT**). Everything else renders RAW and stands on **A35**. | **THE ~60 WAS AN UNDERCOUNT: it is 89 event literals and 119 words in all, and the drawings give EIGHT.** The writing job the original flag named is still his — this arc did the half a machine can do (find every word, prove which ones he answered, make a new one impossible to miss) and refused the half it cannot: 98 words had no sentence and this build wrote none of them. **THE SHEET THAT WENT TO HIM CLOSED THAT HALF: 18 came back ruled and 88 still wait.** The two exceptions this arc disclosed rather than smuggled — the last inch's two reasons, already build-authored prose in `Escalations.tsx::why()` that R8 MOVED rather than re-authored — went to him as candidates in the sheet's §4 and came back ratified unchanged, so the `BUILD_AUTHORED` set is **deleted, not emptied** (its own guard demanded exactly that) and there is no longer a sentence anywhere on the console that is not his. |
+| **A21** | **THE EXPORT ROUTE SERVES THE WHOLE CAMPUS'S SEALED RECORD, FROM ONE CARD ID — ~~UNAUTHENTICATED~~ NOW BEHIND THE SEAT (C2-3).** `proof/verify.py` refuses a chain that cannot prove its own prefix, so `export_card` carries the tenant's FULL genesis-rooted chain — every card's events and payloads. §6 still owes SSO. | Built as §10 asked and flagged at full volume. The queue read has a column-level shield under it (0015); this has none, **because the proof is the whole chain or it is not a proof.** | It is not a defect of the route — it is the shape of the guarantee meeting the shape of the deployment. The fix is auth, or a Merkle consistency proof that lets one card travel alone (`export.py` names it as its own residual). **Both were his to sequence, and he sequenced the first: THE SECOND COUNCIL, 2026-08-13 (C2-3) — *"the export is gated now — one Depends(require_operator) on the R3 precedent."*** `GET /api/console/cards/{card_id}/export` carries the guard; a cookieless caller gets the flat 401 and no payload. **HALF-CURED, and the surviving half is named:** auth landed; the whole-chain-from-one-card-id SHAPE is unchanged, so a witnessed seat still receives the campus's whole sealed record from any card id, and the Merkle consistency proof is still owed. E10.6's affected-person path is a FUTURE LAWFUL DOOR, ruled in the same breath — the gate must never become the reason a harmed person cannot see their own case. Measured second limit, unchanged: a campus with two cards and one checkpoint gets a bundle that fails COVERAGE honestly rather than one that verifies. |
+| **A22** | **THE LEDGER WITHHOLDS EVERY PAYLOAD VALUE, AND NOTHING DREW THAT LINE.** `spine.events.payload` is `jsonb NOT NULL` with no shape constraint and no shield view over it. §5.7's entries carry bodies (a correction's old and new text, L441–442). | The read carries the payload's KEYS and never its values; the surface renders neither. 0015/0017 exist to keep person-data off exactly this console, and a `payload` is whatever a literal's author put there. | **A withholding this file did not ask for is as much a decision as a disclosure.** §5.6's law is that a withheld thing SAYS it is withheld and why — this one currently says nothing, because saying it would itself be an invention on his sealed structure. **His ruling: which literals may show a body, and does the ledger announce the withholding.** |
+| **A35** | **EIGHTY-EIGHT WIRE WORDS STILL REACH A CONSOLE SURFACE WITH NO SENTENCE, AND THIS IS THE LIST — down from ninety-eight, plus 0114's new word and 0123's supersession word.** R8's map is TOTAL over **114 words** (the six registries' 119, minus the five raw ones); he DREW eight, and at the ratification sitting `A35-RAT 2026-08-14` he ruled on twenty more — eighteen seated, two ruled raw (row **A35-RAT**, below). What is left renders as the machine's own term — the safe direction, honest-ugly rather than fluent-false — and each one is a claim about what an event MEANS that only he can make. `test_console_lexicon.py` holds this row equal to the map's `null` keys, so the register can never quietly fall behind the code. **EVENT LITERALS (80 of his 89):** `event:access.audience_viewed` · `event:access.door_answered` · `event:access.export_generated` · `event:access.export_superseded` · `event:access.holder_registered` · `event:access.member_view` · `event:anchor.superseded` · `event:appeal.answered` · `event:appeal.opened` · `event:appeal.routed` · `event:assign.acknowledged` · `event:assign.acknowledged_on_behalf` · `event:assign.assigned` · `event:assign.reassigned` · `event:assign.stale_escalated` · `event:card.merged` · `event:card.proof_finalized` · `event:card.reopened` · `event:card.reterminalized` · `event:claim.ratified` · `event:claim.reratified` · `event:correction.reach_expired` · `event:degrade.entered` · `event:degrade.exited` · `event:delivery.endpoint_suppressed` · `event:delivery.page_fetched` · `event:delivery.post_gap_attested` · `event:delivery.reconciled_send` · `event:delivery.release_refused` · `event:delivery.resent_on_ambiguity` · `event:delivery.state_changed` · `event:delivery.suppressed_shadow` · `event:impact.danger_flagged` · `event:impact.expanded` · `event:impact.reassessed` · `event:notice.addition_dispatched` · `event:notice.clarify_sent` · `event:notice.corrected` · `event:notice.dispatched` · `event:notice.expired` · `event:notice.rejected` · `event:notice.stale_escalated` · `event:notice.updated` · `event:page.acknowledged` · `event:page.sent` · `event:page.stale_escalated` · `event:protect.obligation_discharged` · `event:quarantine.readmitted` · `event:redirect.contact_attempted` · `event:redirect.handoff_confirmed` · `event:report.dispositioned` · `event:report.media_stored` · `event:report.stale_escalated` · `event:restore.performed` · `event:restore_reach.opened` · `event:retention.clock_paused` · `event:retention.clock_resumed` · `event:retention.exit_accounting` · `event:retention.hold_lifted` · `event:retention.hold_placed` · `event:retention.shredded` · `event:route.exception` · `event:route.resolved` · `event:understand.abstained` · `event:understand.card_landed` · `event:understand.pipeline_completed` · `event:understand.pipeline_degraded` · `event:understand.step_completed` · `event:verification.class_selected` · `event:verification.confirmed` · `event:verification.ride_back_sent` · `event:verification.sample_sent` · `event:verification.unobtainable` · `event:workorder.closed` · `event:workorder.conflict_detected` · `event:workorder.drafted` · `event:workorder.linked` · `event:workorder.pushed` · `event:workorder.status_changed` · `event:workorder.sync_degraded`<br>**DELIVERY STATES (6 of 9 — `gateway_accepted` he writes raw, `endpoint_suppressed` he drew, `failed` he ratified):** `delivery:carrier_delivered` · `delivery:confirmed_read` · `delivery:dispatched` · `delivery:outcome_ambiguous` · `delivery:queued` · `delivery:sending`<br>**CHANNELS (2 of 5):** `channel:in_app` · `channel:push` | **RAW, AND FLAGGED — NOTHING HERE WAS INVENTED, AND THE THREE ROWS THAT DESERVED HIS EYE FIRST NOW HAVE HIS ANSWER.** A20's own objection is that a literal→sentence lexicon is *"this build writing prose ABOUT sealed events and then showing it as the record — the one surface where that is least allowed"*. R8 licensed HIS sentences, not mine, so a word he has not ruled on keeps the machine's term and waits. **All three of the loud rows closed at the sitting** — the reason that was BARE on a live safety surface, the two readings, and the urgency axis — and every one of them is recorded in **A35-RAT** rather than settled by silence. **What remains is the queue with no surface**: of the 80 event literals, 50 have no producer anywhere and 28 are staged by organ code the console has no wire to (the newest, 0123's `claim.reratified`, staged by triage/ratify.py beside its own sibling — the second named human's verdict replacing a first) — and TWO reach a real surface TODAY: C5-7's `event:quarantine.readmitted` (0102), sealing against the card a re-admitted report mints, and D-137's `event:understand.card_landed` (0114), sealing against every card the two-phase landing makes operator-visible while the mind still thinks — `Ledger.tsx` renders each the moment its card is opened, raw, which is the safe direction and this row's whole purpose; the 6 delivery states reach only the `.prov` mono tier line, which his own drawing (L378) fills with machine words; the 2 channels are the two the wire never plans. **Each gets its sheet when its surface lands** — that standing rule is what this row records now, in place of a list of open questions. | **His hand, a word at a time, or a ruling that the literal is enough — and he has now given both kinds.** The 78 event literals with no surface are the largest ask and not one of them can reach an operator until a producer is wired to the ledger; the 8 left on the other two axes are two small questions (which delivery fates get words beyond the two that speak, which channels). **Nothing is blocked on this:** every one renders honestly today, and after the sitting all four built slots read entirely in his voice. |
+| **A35-RAT** | **THE RATIFICATION SITTING — `A35-RAT 2026-08-14`, and this row is the record of what it settled.** The sheet carried every word that can reach a slot a built surface actually renders — 18 rows across the four live slots, plus the 2 sentences already live on the last inch that were NOT his (build-authored prose R8 moved into the map and marked rather than re-authored, put to him as candidates like any other). He ruled every row in one sitting, in four rounds, and **struck nothing.** **SEATED — 18 sentences, his words, each carrying this cite in the map where a drawn word carries its `L<n>`:** `reason:channel_failed` · `reason:endpoint_suppressed` · `reason:unreached_timeout` · `notice_state:draft` · `notice_state:approved` · `notice_state:dispatching` · `notice_state:notice_active` · `notice_state:notice_resolved` · `notice_state:expired` · `notice_state:withdrawn` · `notice_state:rejected` · `delivery:failed` · `event:notice.drafted` · `event:notice.approved` · `event:impact.assessed` · `event:notice.withdrawn` · `event:restore_reach.resolved` · `event:redirect.deflection_sealed`<br>**RULED RAW AS AN AXIS — 2:** `urgency:routine` · `urgency:elevated`, his reasoning *"the two you never drew match the two you did"*. They leave the map exactly as the three deliberately-raw words do, and the kicker keeps rendering the wire's own word. | **A RULING IS RECORDED WHERE A SENTENCE WOULD BE, so a future reader sees a decision and not an empty slot.** Both readings were taken as drafted (R-a `notice.approved` → *Notice signed*, the act's word over the column's; R-b `impact.assessed` → *Audience assessed*, the drawing's noun over the wire's), and the long headline kept its length on purpose — *A human says they reached them*, because the resolve act records a CLAIM and no wire proves a knock on a door. **The two raw rulings are held in `RULED_RAW` in the guard and NOT beside the three drawn-raw words, and the reason is measured:** `elevated` appears nowhere in the locked candidate, and `routine` appears only as ordinary English (L291 *"Three routine items hold for morning"*, L314's ask-well example) and never as the urgency class — so filing them above would have cost either a cite that reads verified and is false, or a guard branched to skip its own check for two of its members. | **DECIDED — by him, in one sitting.** What this build did was measure which words can reach a built surface (18 of the 98) and put each in front of him beside its nearest drawn precedent; the words are his. **The sitting also killed the last unmarked sentence on the console:** the fate row's build-authored fallback tail (*"… · did not reach the channel"*) lived OUTSIDE the map because a fallback is not a map entry, and ratifying `delivery:failed` gave that slot his words — the tail is deleted, and `test_console_lexicon.py` now refuses prose at any lexicon call site. |

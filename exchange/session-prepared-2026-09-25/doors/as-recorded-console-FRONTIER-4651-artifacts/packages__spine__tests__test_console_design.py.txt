@@ -1,0 +1,194 @@
+# PILOT ARC A · phase 1 — THE DESIGN LAW, MACHINE-PROVEN.
+#
+# `design/console/DESIGN.md` is the law extracted from the founder's locked
+# candidate. This is the half of it a machine can hold: the contrast ledger,
+# the one-home-of-colour rule, the two voices, and the closed type ladder.
+#
+# **WHY THIS IS PYTHON AND NOT VITEST.** `web/` sits outside every gate — CI
+# runs `python evals/run_evals.py`, whose GATES are three python commands, and
+# `web/src/a11y.test.tsx:25-29` says so in its own words: "`npm test` is a
+# command a human must remember." A module under `packages/spine/tests/` is
+# AUTO-DISCOVERED by `evals/statespec_shards.py` (`GLOB = "test*.py"`,
+# round-robin partition, and `check_complete` REFUSES to run if any discovered
+# module is unassigned), so this witness rides the existing gate today with
+# zero edits to `evals/` — which pilot arc B owns.
+#
+# **AND IT CLOSES A HOLE NOTHING ELSE CAN REACH.** `a11y.test.tsx:141-144`
+# records that under jsdom, colour-contrast comes back `incomplete`, not a
+# pass: axe cannot measure contrast in that harness at all. A token-level
+# proof is the only layer that can.
+#
+# No container, no network, stdlib only — it costs its shard nothing.
+#
+# **AND "STDLIB ONLY" IS AGAIN TRUE, HAVING BRIEFLY STOPPED BEING.** For one
+# afternoon this module imported `acting_panels` from `test_reason_visible`,
+# which imports `psycopg` and fourteen spine modules at module scope — so a
+# pure source scan that had imported fine at `4f4da5e` could no longer be
+# imported without a database driver installed, while this line went on
+# claiming otherwise. The shared definition was the right instinct and the
+# direction was backwards: the census of acting panels needs a directory
+# listing and a regex, and it now lives HERE, in the module with no
+# dependencies, and `test_reason_visible` imports it from this side. **The
+# coupling is fixed, not the sentence** — a comment edited to match a
+# regression is how a claim becomes a lie slowly.
+import pathlib
+import re
+class ConsoleTokenDisciplineTest(unittest.TestCase):
+    """DESIGN.md §2 (one home of colour), §3.1 (two voices), §3.2 (ladder)."""
+
+    def _console_sources(self):
+        for path in sorted(CONSOLE_DIR.rglob("*")):
+            if path.suffix in (".css", ".ts", ".tsx") and path != CONSOLE_CSS:
+                yield path
+
+    def _every_console_file(self):
+        """`(path, comment-stripped text)` for the sheet AND every file beside it.
+
+        **THE SHEET IS NOT THE SURFACE, and two of the three witnesses below
+        were reading only the sheet.** The colour guard has scanned the whole
+        directory since it was written; the voices guard and the ladder guard
+        had been reading `console-tokens.css` alone — so
+        `font-family:"Comic Sans MS"` and a raw `21.3px` in
+        `console-shell.css` sat under a fully green run of this file. Both laws are about what a BUILDER writes (§3.1: there is
+        no third face; §3.2: the ladder is a closed set), and a builder does
+        not write in the token sheet — the sheet is the one file where the
+        rungs are *declared*. The guards had been pointed at the one place
+        the violation cannot occur.
+
+        Comments are stripped by the same rule `_themes` uses and for the
+        same reason: this file's own prose quotes the values it is about.
+        """
+        for path in (CONSOLE_CSS, *self._console_sources()):
+            yield path, re.sub(r"/\*.*?\*/", "",
+                               path.read_text(encoding="utf-8"), flags=re.S)
+
+    def test_colour_literals_live_ONLY_in_the_token_sheet(self):
+        # "The palette has exactly one home." A raw hex in a component is how
+        # a design system stops being one — it is invisible to the ledger
+        # above, so it can never be proven and never be re-themed.
+        offenders = []
+        for path in self._console_sources():
+            rel = path.relative_to(REPO)
+            offenders += [
+                f"{rel}: raw {lit} — colour comes from a --token in "
+                f"console-tokens.css"
+                for lit in _colour_literals(path.read_text(encoding="utf-8"))]
+        self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
+
+    def test_the_literal_guard_CATCHES_every_form_it_claims_to(self):
+        # **THE DOOR ON THE GUARD ABOVE, and it is not optional here.**
+        # Written when `web/src/console/` held exactly ONE file — the token
+        # sheet, which that scan excludes — so the scan ran over ZERO files
+        # and reported green either way. Phase 1b ended that: it reads
+        # `console-shell.css`, `ConsoleShell.tsx` and `ConsoleShell.test.tsx`
+        # today, and it caught the test file's own prose on first contact.
+        # The door stays, and not out of sentiment — three files are not a
+    def test_font_family_is_only_ever_one_of_the_two_voices(self):
+        # OVER EVERY FILE IN THE DIRECTORY, not the token sheet alone — see
+        # `_every_console_file`. A third face can only enter where a builder
+        # writes, and until phase 1b there was nowhere else to look.
+        offenders = [f"{path.relative_to(REPO)}: {o}"
+                     for path, css in self._every_console_file()
+                     for o in _voice_offenders(css)]
+        self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
+
+    def test_the_font_guards_CATCH_the_three_sneaks_they_now_claim_to(self):
+        """**THE DOOR ON THE TWO GUARDS ABOVE AND BELOW, and it is not
+        optional here either.** Both scanned files and neither had a witness
+        of its own, so three mutations sat under a fully green run of this
+        module: a LITERAL family in the `font:` shorthand's slot (F8, whose
+        sneak the shorthand loop's own comment had named), and the same two
+        laws written in React's camelCase (F2) — which is not hypothetical,
+        the candidate's L352 carries `style="font-size:12px"` on the rail's
+        `AI spend` row, so transcribing his drawing walks it in.
+        """
+        # F8 — a third face in the shorthand's family slot, with no raw px
+        # and no `var()` for the old loop to inspect.
+        self.assertTrue(
+            _voice_offenders('.x { font: 500 var(--fs-meta)/1.7 '
+                             '"Comic Sans MS"; }'),
+            "a literal family in the `font:` shorthand is a third face and "
+            "this guard would not see it")
+        # F2 — the same two laws, in JSX.
+        self.assertTrue(
+            _voice_offenders("style={{ fontFamily: 'Comic Sans MS' }}"),
+            "a camelCase font-family in a component is a third face")
+        self.assertTrue(
+            _raw_sizes("style={{ fontSize: '12px' }}"),
+            "the candidate's own L352 inline size, transcribed — a twentieth "
+            "rung through the one door neither guard was watching")
+        # …and none of them cries wolf on what the console legitimately
+        # writes. A guard that fires on a lawful declaration is a guard
+        # someone turns off.
+        for innocent in (".x { font: 500 var(--fs-meta) / 1.7 var(--mono); }",
+                         ".x { font-family: var(--ui); }",
+                         ".x { font-family: inherit; }",
+                         "--ui: 'Switzer', system-ui, sans-serif;"):
+            self.assertEqual(_voice_offenders(innocent), [],
+                             f"the voice guard fires on {innocent!r}")
+        for innocent in (".x { font-size: var(--fs-body); }",
+                         ".x { font: 600 var(--fs-entry) / 1.2 var(--ui); }"):
+            self.assertEqual(_raw_sizes(innocent), [],
+                             f"the ladder guard fires on {innocent!r}")
+
+    def test_a_console_COMPONENT_never_carries_an_inline_style(self):
+        """§2.0's "the palette has exactly one home", and §3.2's closed
+        ladder, both end at the same door: `style={{…}}`.
+
+        The three guards in this class read CSS *files*. An inline style is
+        CSS that never becomes one — it is invisible to the contrast ledger,
+        it cannot be re-themed, and it is where a raw px or an off-token
+        colour arrives looking like ordinary JSX. `_as_css` now teaches the
+        font guards to read camelCase, and the colour guard already reads a
+        named colour as a whole JS value — but a guard per property is a race
+        the properties win. **The whole attribute is refused instead: the
+        console's clothes come from the sheet, with no exceptions to
+        remember.** (`className` is how a component reaches them.)
+        """
+        offenders = []
+        for path, text in self._every_console_file():
+            if path.suffix != ".tsx":
+                continue
+            if re.search(r"\bstyle\s*=", text):
+                offenders.append(
+                    f"{path.relative_to(REPO)}: carries an inline `style=` — "
+                    f"the palette and the ladder both live in the sheet "
+                    f"(DESIGN.md §2.0, §3.2); use a className")
+        self.assertEqual(offenders, [], "\n  " + "\n  ".join(offenders))
+
+    def test_every_font_size_comes_from_the_closed_ladder(self):
+        # The candidate uses 19 distinct sizes and the ladder names all 19
+        # (DESIGN.md §3.2). The point of a closed set is that a TWENTIETH
+        # cannot appear — a scale that grows by one value per screen is not a
+        # scale.
+        #
+        # THE RUNGS ARE DECLARED IN THE SHEET; THEY ARE USED EVERYWHERE ELSE.
+        # So the declared set is read from the sheet and the raw-value scan
+        # runs over every file in the directory — `console-shell.css:14-16`
+        # claims "no font size that is not a rung" about ITSELF, and until
+        # this scan reached it that claim was a sentence, not a fact.
+        files = dict(self._every_console_file())
+        declared = {v.strip() for k, v in _DECL.findall(files[CONSOLE_CSS])
+                    if k.startswith("--fs-")}
+        self.assertEqual(declared, THE_LADDER,
+                         "the --fs-* rungs drifted from the ladder "
+                         "DESIGN.md §3.2 records as-drawn")
+        # **F1 — THE SHEET IS NOT THE ONLY PLACE A RUNG CAN BE MINTED.** The
+        # assertion above pins the sheet's set, and the scan below accepts
+        # anything spelled `var(--fs-…)`. So `--fs-huge: 44px` declared in a
+        # component sheet and used as `font-size: var(--fs-huge)` satisfies
+        # both: a twentieth rung, off-sheet, invisible to a guard whose whole
+        # claim is that the set is closed. A rung is DECLARED in exactly one
+        # file — that is what makes it a ladder rather than a habit.
+        raw = [f"{path.relative_to(REPO)}: mints {k} outside the token sheet "
+               f"— the ladder is declared in one file (DESIGN.md §3.2)"
+               for path, css in files.items() if path != CONSOLE_CSS
+               for k, _ in _DECL.findall(css) if k.startswith("--fs-")]
+        raw += [f"{path.relative_to(REPO)}: {size}"
+                for path, css in files.items() for size in _raw_sizes(css)]
+        self.assertEqual(raw, [], f"raw font-size(s) outside the ladder: "
+                                  f"{raw} — use a var(--fs-*) rung")
+
+    def test_the_UNREACHED_row_is_amber_attention_NEVER_alarm(self):
+        # **DESIGN.md §2.3 / §7.3 — a person unreached is the gravest
+        # ATTENTION, and attention is AMBER; ALARM is truth-of-breakage ONLY**

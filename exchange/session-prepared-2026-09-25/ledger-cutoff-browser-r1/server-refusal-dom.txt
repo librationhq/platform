@@ -1,0 +1,11 @@
+- main:
+  - generic: Fictional browser verification. Canned API responses; authentication and database are not exercised.
+  - generic: LIBRATION
+  - generic: Example campus · Operator Example
+  - heading "Ledger" [level=1]
+  - generic: Recorded on or before
+  - textbox "Recorded on or before" [active]: 2026-99-12T20:13:03Z
+  - paragraph: Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.
+  - button "Apply cutoff"
+  - button "Return to current ledger"
+  - generic: ✕ no ledger — the requested cutoff is invalid

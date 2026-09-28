@@ -1,0 +1,42 @@
+{
+  "bodyWidth": 359,
+  "controls": [
+    {
+      "rect": {
+        "height": 44,
+        "width": 293,
+        "x": 41
+      },
+      "tag": "INPUT",
+      "text": ""
+    },
+    {
+      "rect": {
+        "height": 44,
+        "width": 106.28125,
+        "x": 41
+      },
+      "tag": "BUTTON",
+      "text": "Apply cutoff"
+    },
+    {
+      "rect": {
+        "height": 44,
+        "width": 179.0390625,
+        "x": 41
+      },
+      "tag": "BUTTON",
+      "text": "Return to current ledger"
+    }
+  ],
+  "documentWidth": 375,
+  "focus": {
+    "outline": "rgb(232, 234, 237) solid 2px",
+    "tag": "BUTTON",
+    "text": "Apply cutoff"
+  },
+  "viewport": {
+    "height": 812,
+    "width": 375
+  }
+}

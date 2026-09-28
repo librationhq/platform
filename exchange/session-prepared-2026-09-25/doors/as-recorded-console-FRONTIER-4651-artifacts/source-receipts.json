@@ -1,0 +1,342 @@
+*Landed copy: 20 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+  "source_receipts": [
+    {
+      "git_path": "packages/spine/console/ledger.py",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+      "bytes": 16645,
+      "sha256": "8df0449cb0d51a752416affe7f0cb7f912fc631c8a8c7384f39b4cbd622e1992",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__console__ledger.py.txt",
+      "excerpt_sha256": "8df0449cb0d51a752416affe7f0cb7f912fc631c8a8c7384f39b4cbd622e1992"
+    },
+    {
+      "git_path": "packages/spine/api/console_api.py",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "read_scope": [
+        [
+          895,
+          959
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__api__console_api.py.txt",
+      "excerpt_sha256": "486465a387bc71c4ea343399a453c67a14d980c7e230dab33c0f1ad1d23b25cc"
+    },
+    {
+      "git_path": "web/src/console/Ledger.tsx",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "ca8b2f842cf4e56432c9baffd9df212488b9b954",
+      "bytes": 15549,
+      "sha256": "51906daca19e61f3d566a5fe294ccf690542d459e873451998ec7e7175c4ea38",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__src__console__Ledger.tsx.txt",
+      "excerpt_sha256": "51906daca19e61f3d566a5fe294ccf690542d459e873451998ec7e7175c4ea38"
+    },
+    {
+      "git_path": "web/src/console/Ledger.test.tsx",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "55e0f714f6b6690bb7e1e7adffbc1b64f08ec62c",
+      "bytes": 29327,
+      "sha256": "845f213f1db580a9f83f57d62c51fa7982ef028a125a94f3b62b6484ec378abc",
+      "read_scope": [
+        [
+          1,
+          190
+        ],
+        [
+          292,
+          451
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__src__console__Ledger.test.tsx.txt",
+      "excerpt_sha256": "976959fcac4cfbcf6c52b6b2a5943377f211dc071ad5a499ed112aa33419756a"
+    },
+    {
+      "git_path": "web/package.json",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "38bc557f3eb00cafd19d6d7ba54c78178fdd5dda",
+      "bytes": 699,
+      "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__package.json.txt",
+      "excerpt_sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca"
+    },
+    {
+      "git_path": "web/vitest.config.ts",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "c321e157a56e4690144c1f476d749727d7fb8c5d",
+      "bytes": 1758,
+      "sha256": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/web__vitest.config.ts.txt",
+      "excerpt_sha256": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2"
+    },
+    {
+      "git_path": "design/console/DESIGN.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "0a929f1ebe5fa38c775a41e233563ad55a4baea5",
+      "bytes": 179230,
+      "sha256": "f6d57480111ea26b469a2a6f5be7078471132288bb114ad0802b6a3574681185",
+      "read_scope": [
+        [
+          1,
+          46
+        ],
+        [
+          219,
+          242
+        ],
+        [
+          296,
+          342
+        ],
+        [
+          486,
+          532
+        ],
+        [
+          648,
+          684
+        ],
+        [
+          736,
+          787
+        ],
+        [
+          886,
+          892
+        ],
+        [
+          901,
+          901
+        ],
+        [
+          914,
+          916
+        ],
+        [
+          930,
+          931
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__DESIGN.md.txt",
+      "excerpt_sha256": "23a921aa56aaba4dd35acdaf39d70d7d354295f747dc5249bd655876495a760f"
+    },
+    {
+      "git_path": "design/console/variants/LOCK-CANDIDATE-the-quiet-cockpit.html",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "ba7c06bb23e9dfe6ff2ebd0ce7fd41b1fb4f8936",
+      "bytes": 34475,
+      "sha256": "e493c7e2617d2c3ab46274fd453360322917e09f563016e43a8981990c64c86d",
+      "read_scope": [
+        [
+          419,
+          453
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__variants__LOCK-CANDIDATE-the-quiet-cockpit.html.txt",
+      "excerpt_sha256": "7f5bbb0f8d08688ee8427190392dcb2105e6290738f445657adb8b1d640670de"
+    },
+    {
+      "git_path": "design/console/THE_DESIGN_CHARGE.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "a30b0073c1a3ee4a0c6a0352465bf031dc9994e1",
+      "bytes": 5752,
+      "sha256": "5c808812ea23e38dd4400976140c63538eeefed3d392697cfbd4c16daa268767",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__THE_DESIGN_CHARGE.md.txt",
+      "excerpt_sha256": "5c808812ea23e38dd4400976140c63538eeefed3d392697cfbd4c16daa268767"
+    },
+    {
+      "git_path": "CONSOLE_VISION.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "59fb37e3d9fbafd1718055f534ef8eb38ff71f49",
+      "bytes": 6410,
+      "sha256": "d11359238a42a9b3546760bc6c367dc44d2cb7aa3eb5e58f3a0f0a9a21686f01",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/CONSOLE_VISION.md.txt",
+      "excerpt_sha256": "d11359238a42a9b3546760bc6c367dc44d2cb7aa3eb5e58f3a0f0a9a21686f01"
+    },
+    {
+      "git_path": "packages/spine/tests/test_console_panel_sentences.py",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "9a610b07778075bc1c43b791aa4e7cab77a12b66",
+      "bytes": 77986,
+      "sha256": "6c40193a1f4b7a555efd2c33371d1f3a33c3231b773115645e76172e563e8d0b",
+      "read_scope": [
+        [
+          1,
+          203
+        ],
+        [
+          900,
+          1120
+        ],
+        [
+          1186,
+          1387
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_panel_sentences.py.txt",
+      "excerpt_sha256": "ce8c965f09208ad9bee4f71bd4ebe4ee60483af37c7e330d3187b3f41b1f974f"
+    },
+    {
+      "git_path": "packages/spine/tests/test_console_lexicon.py",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "5ce6fd6b4a8a235e5b7128376599af5c7fcf7d0e",
+      "bytes": 70414,
+      "sha256": "f549812d682447954b7784946aec746ab6507b78225553c5ee7de1ae1bfe7988",
+      "read_scope": [
+        [
+          1,
+          60
+        ],
+        [
+          1208,
+          1298
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_lexicon.py.txt",
+      "excerpt_sha256": "016dcdf2a975269b2f3ad44bccb4f9f82ecb913ac8e5e2ee63e772319fb4d680"
+    },
+    {
+      "git_path": "packages/spine/tests/test_console_design.py",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "11496a4e8dd30e998cfe62810db0c5bd06bac405",
+      "bytes": 65208,
+      "sha256": "ef5d131f0f5c88cde6bbf213aae3fa77e1559e49b2a7b501c3bffe20ed90733c",
+      "read_scope": [
+        [
+          1,
+          35
+        ],
+        [
+          663,
+          712
+        ],
+        [
+          836,
+          944
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_design.py.txt",
+      "excerpt_sha256": "ef48e7ea5b4cd731b25df1b0fa7afdadffe31c128e7785bc5355a20d1b098fbc"
+    },
+    {
+      "git_path": "packages/spine/tests/test_console_text_boundary.py",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "312bca959660097a4df13655a7840d994d93d586",
+      "bytes": 26933,
+      "sha256": "2c9435439eb01bacab8ddcb19f7755db774fc3c412961cf4c7d81fd309482820",
+      "read_scope": [
+        [
+          1,
+          85
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_text_boundary.py.txt",
+      "excerpt_sha256": "eeabcae940f46ff74f9ca08c7bc887f9246ff18a0378572b9fc62418d45a21cb"
+    },
+    {
+      "git_path": "exchange/RULINGS_2026-09-24.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "read_scope": [
+        [
+          355,
+          389
+        ],
+        [
+          1134,
+          1198
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-24.md.txt",
+      "excerpt_sha256": "cc13983ef7ef9e5c22f759c0fd9a395eeb9f6b2064dc8b1d95adbd1475d067ec"
+    },
+    {
+      "git_path": "exchange/RULINGS_2026-09-25.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "read_scope": [
+        [
+          1,
+          42
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-25.md.txt",
+      "excerpt_sha256": "5feb3a4264868402e5c37bba7d64065cf4e0ee947963010811fbd6761f3c99eb"
+    },
+    {
+      "git_path": "exchange/wording-enactment-2026-09-14/authority-addendum.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "e7d80019ba8f26ea08a33538747af407560a64f3",
+      "bytes": 4032,
+      "sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__authority-addendum.md.txt",
+      "excerpt_sha256": "f1ee841be54ee9565a19cbe99d1d1fd538ea73f5910ba8c3ceed683eaf0974e4"
+    },
+    {
+      "git_path": "exchange/wording-enactment-2026-09-14/README.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "0c3d570739196e0f19f5838c49eb15a96d4171be",
+      "bytes": 8415,
+      "sha256": "936bdfd2c96a015599eecb44201bf62e1a7261634828b522b40594034d841d8d",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__README.md.txt",
+      "excerpt_sha256": "936bdfd2c96a015599eecb44201bf62e1a7261634828b522b40594034d841d8d"
+    },
+    {
+      "git_path": "exchange/wording-enactment-2026-09-14/v3/README.md",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "630306349a6c7a695bceb1ae0820d034cdf8b89d",
+      "bytes": 5292,
+      "sha256": "be0eeabe6f88f846372d6d5fba0e406bfbdeabfda85d5f0a187db0a30a60800e",
+      "read_scope": "whole",
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__v3__README.md.txt",
+      "excerpt_sha256": "be0eeabe6f88f846372d6d5fba0e406bfbdeabfda85d5f0a187db0a30a60800e"
+    },
+    {
+      "git_path": "exchange/wording-enactment-2026-09-14/evidence-candidate/candidate.patch",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "blob": "a05ae4dbb445e46a365974036ff9298d8285d2f6",
+      "bytes": 176242,
+      "sha256": "3aa43154130e874fc1f0d066bd09f09fe79dc847337c0974de593d19bd4de8cb",
+      "read_scope": [
+        [
+          25,
+          113
+        ]
+      ],
+      "retained_excerpt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__evidence-candidate__candidate.patch.txt",
+      "excerpt_sha256": "4d20811da4262d4d6c978b964d87f57c5fb4c374c593badc32f9740f6baa1bf0"
+    }
+  ],
+  "absent_from_exact_tracked_tree": {
+    "design/console/COPY_CATALOG.json": true,
+    "tools/console_strings.cjs": true
+  },
+  "PR52_comparison": {
+    "packages/spine/console/ledger.py": {
+      "PR52_blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+      "R14_blob": "63c97ac855438a487bc45fac923d72d35b9beabf"
+    },
+    "packages/spine/api/console_api.py": {
+      "PR52_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "R14_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6"
+    }
+  },
+  "method": "git show COMMIT:path; git rev-parse COMMIT:path; no source import/runtime/status; excerpt line numbers inclusive; hashes bind whole blobs but do not claim unread portions reviewed"
+}

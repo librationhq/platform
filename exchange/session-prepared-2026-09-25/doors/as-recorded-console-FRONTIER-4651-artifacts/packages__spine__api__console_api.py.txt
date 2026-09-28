@@ -1,0 +1,65 @@
+@router.get("/cards/{card_id}/ledger", response_model=CardLedger)
+def console_card_ledger(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> CardLedger:
+    """One card's sealed entries, and the condition of the chain beneath them
+    (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
+
+    **BEHIND `require_operator` (founder ruling, 2026-08-27, the reckoning's
+    reporter-shield finding).** The entries carry `actor.ref`, and for
+    `report.received` that actor IS THE REPORTER — their own contact. An
+    ungated read handed the accused party a reporter's phone number two hops
+    from the open queue, breaching E5.3 floor 2 (reporter identity is never
+    exposed to accused parties, vendors, or recipients). Extending the C2-3 /
+    R3 gate from the export route to the ledger closes it; an operator is a
+    witnessed seat, not an accused party, so the floor is satisfied. The
+    queue stays open — `console.queue` is the shield's own projection and
+    serves no `actor.ref`.
+
+    A READ. Nothing on this path can write an event; `spine.events` refuses
+    UPDATE/DELETE/TRUNCATE at the trigger anyway (0002, `ENABLE ALWAYS`).
+
+    **THE ROLE THIS RUNS AS IS A MEASUREMENT, AND `console/ledger.py`'s
+    docstring is where it is recorded** — `spine_console_reader` holds SELECT
+    on three `console.` views and no base table, so the chain tables are
+    outside its grants and a `console.ledger` view is a migration this arc
+    may not write. The read carries its tenant predicate explicitly instead,
+    the way `console/posture.py` did at the same wall.
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_ledger(conn, tenant_id=tenant_id,
+                               card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+@router.get("/cards/{card_id}/ledger/as-recorded", response_model=AsRecordedLedger)
+def console_card_ledger_as_recorded(
+    card_id: str,
+    recorded_before: str | None = None,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> AsRecordedLedger:
+    """Sealed entries whose stored timestamp is at or before the cutoff.
+
+    Supply an ISO timestamp with an explicit timezone. The response names
+    its stored-time basis and limits; it does not answer everything known
+    at that instant. Payload values remain withheld, as on the current ledger.
+    """
+    try:
+        cutoff = datetime.fromisoformat(recorded_before or "")
+        if cutoff.tzinfo is None or cutoff.utcoffset() is None:
+            raise ValueError
+        cutoff = cutoff.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail=(
+            "recorded_before must be an ISO timestamp with a timezone.")) from None
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_ledger_as_recorded(conn, tenant_id=tenant_id,
+                                           card_id=card_id, recorded_before=cutoff)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None

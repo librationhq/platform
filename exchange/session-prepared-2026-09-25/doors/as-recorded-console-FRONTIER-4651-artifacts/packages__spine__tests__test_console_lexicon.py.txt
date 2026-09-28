@@ -1,0 +1,151 @@
+# PILOT ARC A · R8 — THE LEXICON'S TOTALITY, MACHINE-PROVEN.
+#
+# **FOUNDER RULING R8, 2026-08-12:** *"A20: HIS DRAWN SENTENCES ARE LAW. One
+# lexicon map (literal → his sentence, machine-checked TOTAL so no literal
+# escapes), sweep all surfaces; raw literals survive only in the mono
+# machine-voice where the drawings themselves used them; unmapped literals =
+# §11 flags."*
+#
+# `web/src/console/lexicon.ts` is that map. This module is the "machine-checked
+# TOTAL" half, and it is the whole point of the arc: a lexicon nothing verifies
+# is a lexicon that goes stale the first time a migration mints a word, and a
+# stale lexicon fails SILENTLY — the surface renders a bare machine term where
+# the operator expects a sentence, and nothing anywhere goes red.
+#
+# **THAT IS NOT HYPOTHETICAL. IT HAD ALREADY HAPPENED, and this guard's own
+# derivation is what found it.** 0091 gave `restore_reach_tasks.reason` two
+# words and `Escalations.tsx::why()` handled two. **0094 widened the CHECK to
+# three** (`channel_failed`, ruling R6's fast-path for a dead channel) and
+# nothing gave the third any words, so the last inch — the one surface that
+# exists because a real person was not reached — renders `channel_failed` bare
+# to an operator today. DON'T 5 says a reason is never bare. One CHECK moved;
+# no test anywhere had a reason to notice.
+#
+# **WHAT THIS MODULE ASSERTS, and why each one is a different failure:**
+#
+#   1. TOTALITY — the map's keys are EXACTLY the six registries' words minus
+#      the FIVE raw words (three the drawings keep raw, two he ruled raw as an
+#      axis). A word the schema gains goes RED naming it; a key for a word no
+#      registry admits goes RED too (a sentence for a dead literal is a claim
+#      about a word that cannot arrive). BOTH exclusions are PINNED, because
+#      an exclusion shrinks the domain.
+#   2. AUTHORITY — every sentence that is not `null` cites its authority, in
+#      one of exactly two shapes: a line of the founder's locked candidate —
+#      **and that line really contains those words**, this reads the HTML — or
+#      the sitting that ratified it, `A35-RAT <date>`, **and that sitting's
+#      result is really recorded in his register**, item 4 reads the row. A
+#      cite nobody checks is decoration whichever authority it names.
+#   3. DISCLOSURE — the entries that are NOT his are named in
+#      `BUILD_AUTHORED`, are real keys, and are not `null`. **There are none
+#      left** — `A35-RAT 2026-08-14` ratified the last two — so the
+#      declaration is DELETED and the guard holds the map to never marking an
+#      entry build-authored without one. Every tooth returns with the set.
+#   4. THE TWO HOMES RE-AGREE — DESIGN.md §11-A35's unmapped list is exactly
+#      the map's `null` keys, and §11's `A35-RAT` row is exactly what the
+#      sitting settled (the sentences citing it, plus the two words it ruled
+#      raw). §11 is where he rules; a register that has quietly fallen behind
+#      the code is a ruling surface showing him last month's questions.
+#   5. NO SECOND HOME — no console surface falls back from a lexicon read to
+#      prose written at the call site. R8's sweep left exactly one such
+#      sentence alive (the fate row's tail, which was not a map entry and so
+#      was nobody's to cite); row 12's ratification retired it and this
+#      refuses the next one structurally.
+#   6. NO RAW DETAIL (door 4480 A3, 2026-09-24) — every `detail` the web
+#      code touches passes W-1's typeof rule first, so a validation 422's
+#      LIST never reaches a page as "[object Object]"; the guarded readers
+#      are pinned by equality, so a scan over nothing goes red.
+#
+# No container, no network, stdlib only — it costs its shard nothing, and it
+# rides `evals/statespec_shards.py`'s auto-discovery (`GLOB = "test*.py"`)
+# with zero edits to `evals/`, exactly as `test_console_design.py` does.
+class NoReaderRendersARawDetail(unittest.TestCase):
+    """**DOOR 4480 A3 — A CLASS GUARD FOR THE NEXT REFUSAL READER.**
+
+    W-1 (`c8a1c90e`) gave twelve readers the rule the two `post()` helpers
+    already kept — `const detail = typeof body?.detail === 'string' ?
+    body.detail : null`, then `throw new Error(detail || <fallback>)` — so a
+    validation 422's LIST earns the fallback instead of `[object Object]`.
+    Its 24 vitest witnesses hold those twelve sites; a THIRTEENTH written
+    `body?.detail ||` passed every one of them. This scan is default deny:
+    every `detail` the web code touches must sit inside the rule, the
+    sign-in's guarded ternary or an `unknown` type, and the guarded readers
+    are pinned by equality beside the `??` pin's own sites.
+
+    It reads CODE, not comments or strings (`_code_of`), over every
+    non-test `.ts`/`.tsx` under `web/src` — the console and the member
+    surface both, so a helper in another file is read too.
+    """
+
+    WEB_SRC = REPO / "web" / "src"
+    SOURCES = sorted(p for p in WEB_SRC.rglob("*")
+                     if p.suffix in (".ts", ".tsx") and not p.name.endswith(
+                         (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")))
+
+    #: `(file, fallback)` for every guarded reader, measured at `bd48f85c`.
+    #: Adding a row here is the second half of adding a reader.
+    READER_SITES = sorted([
+        ("console/CaseRoom.tsx", "the approval was refused (${r.status})"),
+        ("console/CaseRoom.tsx", "the refusal was refused (${r.status})"),
+        ("console/CaseRoom.tsx", "the read failed (${r.status})"),
+        ("console/ConsoleShell.tsx",
+         "This campus signs in through its identity provider."),
+        ("console/ConsoleShell.tsx", "the switch was refused (${r.status})"),
+        ("console/Dispatch.tsx", "${fallback} (${r.status})"),
+        ("console/Dispatch.tsx", "the read failed (${r.status})"),
+        ("console/Escalations.tsx", "the close was refused (${r.status})"),
+        ("console/Escalations.tsx", "the read failed (${r.status})"),
+        ("console/Holds.tsx", "${fallback} (${r.status})"),
+        ("console/Holds.tsx", "the read failed (${r.status})"),
+        ("console/Ledger.tsx", "the read failed (${r.status})"),
+        ("console/Quarantine.tsx",
+         "the re-admission was refused (${r.status})"),
+        ("console/Quarantine.tsx", "the read failed (${r.status})"),
+        ("console/Storm.tsx", "the read failed (${r.status})"),
+    ])
+
+    def test_the_scan_reads_code_not_comments_or_strings(self):
+        """The witness of the scan's own failure mode: a comment or string
+        QUOTING a reader is no reader, a commented-out rule licenses nothing,
+        and code inside a template's `${…}` is code."""
+        rule = ("const detail = typeof body?.detail === 'string' ? "
+                "body.detail : null\n"
+                "throw new Error(detail || `the read failed (${r.status})`)\n")
+        self.assertEqual(_raw_detail_reads(rule),
+                         ([], ["the read failed (${r.status})"]))
+        self.assertEqual(_raw_detail_reads(
+            "// was `body?.detail ||`\n/* parsed.detail || */\n"
+            "const s = 'body?.detail || x'\n"), ([], []))
+        self.assertEqual(_raw_detail_reads("// " + rule)[0], [2])
+        self.assertEqual(_raw_detail_reads(
+            rule.replace("'string'", "'object'"))[0], [1, 2])
+        self.assertEqual(_raw_detail_reads(
+            "throw new Error(`${body.detail}`)\n")[0], [1])
+        self.assertEqual(_raw_detail_reads(
+            "throw new Error(body['detail'] || 'x')\n")[0], [1])
+
+    def test_every_detail_a_page_can_render_passed_the_typeof_rule(self):
+        console = [p for p in self.SOURCES
+                   if p.parent.name == "console" and p.suffix == ".tsx"]
+        self.assertTrue(console, "no `web/src/console/*.tsx` found — a scan "
+                        "over nothing passes exactly like one that scanned")
+        bad, sites = [], []
+        for path in self.SOURCES:
+            text = path.read_text()
+            name = path.relative_to(self.WEB_SRC).as_posix()
+            lines, found = _raw_detail_reads(text)
+            bad += [f"{name}:{i}: {text.splitlines()[i - 1].strip()[:70]}"
+                    for i in lines]
+            sites += [(name, s) for s in found]
+        self.assertEqual([], bad, "a reader touches `detail` without W-1's "
+                         "typeof rule — a validation 422's LIST would render "
+                         "as \"[object Object]\" (door 4480 A3). Read it "
+                         "through `typeof body?.detail === 'string' ? "
+                         "body.detail : null` directly above its throw")
+        self.assertEqual(sorted(sites), self.READER_SITES,
+                         "the guarded readers are not the pinned set: one "
+                         "VANISHED (a file moved, renamed or skipped) or one "
+                         "APPEARED and is owed a row")
+
+
+if __name__ == "__main__":
+    unittest.main()

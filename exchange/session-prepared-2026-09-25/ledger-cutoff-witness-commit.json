@@ -1,0 +1,10 @@
+{
+  "head": "f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1",
+  "tree": "a26a9545f707687d4748e20ec396106d248b824f",
+  "base": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "numstat": "250\t0\tweb/src/console/Ledger.test.tsx\n",
+  "clean": true,
+  "old_test_exact_prefix": true,
+  "tests": "UNRUN",
+  "product_unchanged": true
+}

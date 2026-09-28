@@ -1,0 +1,10 @@
+{
+  "base": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "old_test_bytes": 29327,
+  "old_test_sha256": "845f213f1db580a9f83f57d62c51fa7982ef028a125a94f3b62b6484ec378abc",
+  "old_test_exact_prefix": true,
+  "new_test_bytes": 42122,
+  "new_test_sha256": "a1c654ff3fbf63417be9504e0cb48dad7748bf5b9c671b4e3355d6bd2532385c",
+  "numstat": "250\t0\tweb/src/console/Ledger.test.tsx\n",
+  "runtime": "UNRUN; witness source only; no product change"
+}

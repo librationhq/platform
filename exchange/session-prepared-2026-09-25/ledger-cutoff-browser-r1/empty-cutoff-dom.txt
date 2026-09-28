@@ -1,0 +1,31 @@
+- main:
+  - generic: Fictional browser verification. Canned API responses; authentication and database are not exercised.
+  - generic: LIBRATION
+  - generic: Example campus · Operator Example
+  - heading "Ledger" [level=1]
+  - generic: Recorded on or before
+  - textbox "Recorded on or before" [active]: 2026-08-12T19:00:00Z
+  - paragraph: Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.
+  - button "Apply cutoff"
+  - button "Return to current ledger"
+  - heading "The ledger" [level=3]
+  - generic: ⛓chain verified 22:30 · 41 entries · 0 breaks
+  - generic: this walk checked canonical + chain, genesis-rooted, over the campus's whole chain — it did not check merkle, timestamp, coverage, which need the export and a CA you pin out of band.
+  - term: Cutoff returned by the server
+  - definition:
+    - time: 2026-08-12T19:00:00+00:00
+  - term: Read started
+  - definition:
+    - time: 2026-09-28T17:00:00+00:00
+  - term: Basis
+  - definition: stored sealed-event recorded_at
+  - term: Chain scope
+  - definition: tenant chain at read time; not a historical prefix proof
+  - paragraph: no matching sealed entries
+  - generic: Not established
+  - list:
+    - listitem: commit-time visibility
+    - listitem: pending or unsealed facts
+    - listitem: graph or membership history
+    - listitem: past or current card state
+    - listitem: externally authenticated event time

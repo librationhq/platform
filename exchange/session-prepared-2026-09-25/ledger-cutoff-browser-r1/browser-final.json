@@ -1,0 +1,59 @@
+{
+  "url": "http://127.0.0.1:4177/",
+  "warningsErrors": [],
+  "narrow": {
+    "bodyWidth": 359,
+    "controls": [
+      {
+        "rect": {
+          "height": 44,
+          "width": 293,
+          "x": 41
+        },
+        "tag": "INPUT",
+        "text": ""
+      },
+      {
+        "rect": {
+          "height": 44,
+          "width": 106.28125,
+          "x": 41
+        },
+        "tag": "BUTTON",
+        "text": "Apply cutoff"
+      },
+      {
+        "rect": {
+          "height": 44,
+          "width": 179.0390625,
+          "x": 41
+        },
+        "tag": "BUTTON",
+        "text": "Return to current ledger"
+      }
+    ],
+    "documentWidth": 375,
+    "focus": {
+      "outline": "rgb(232, 234, 237) solid 2px",
+      "tag": "BUTTON",
+      "text": "Apply cutoff"
+    },
+    "viewport": {
+      "height": 812,
+      "width": 375
+    }
+  },
+  "steps": [
+    "keyboard precise cutoff",
+    "Tab to Apply",
+    "Tab to Return",
+    "Enter reset",
+    "naive local refusal",
+    "fictional server 422 refusal",
+    "cutoff empty",
+    "restore valid cutoff",
+    "narrow screenshot"
+  ],
+  "limits": "Actual Ledger and CSS with canned fetch; backend/auth/database unexercised. One AX root scroll failed as detached, then coordinate scroll on observed page succeeded. Initial full-page screenshot contains capture blanking; narrow viewport captures are the visual evidence.",
+  "viewportReset": true
+}

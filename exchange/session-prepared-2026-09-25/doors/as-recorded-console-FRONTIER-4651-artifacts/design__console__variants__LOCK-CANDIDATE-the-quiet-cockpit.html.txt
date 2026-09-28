@@ -1,0 +1,35 @@
+<div class="screenhead"><div class="n">SCREEN 4 · THE RECORD</div>
+  <h2>The ledger — what a skeptic can verify without trusting us</h2>
+  <div class="why">Time is the spine; corrections stand beside their originals; every fate is on the record; the export is the seal-teal act — the record's own reward.</div></div>
+<div class="frame"><div class="surface ledger"><div class="ledgrid">
+  <div class="lhead"><h3>Tuesday, August 4</h3>
+    <span class="verify"><span class="sealchip">chain verified 19:42 · 41 entries · 0 breaks</span></span></div>
+  <div class="lentry"><span class="when">20:12</span><div>
+    <h5>Case opened — gas odor, Halvorsen Hall <span class="kicker" style="color:var(--warn-text)">critical</span></h5>
+    <div class="who">by <b>the intake machine</b> · tripwire matched · held for a human</div>
+    <span class="sealchip">e-99f2 · sealed 20:12:03</span></div></div>
+  <div class="lentry"><span class="when">18:22</span><div>
+    <h5>Notice ended — steam outage, Wexler</h5>
+    <div class="who">act of <b>D. Rivera</b> · “repair confirmed by facilities”</div>
+    <div class="fates">
+      <div class="r"><span class="mk ok">✓ 138</span> gateway_accepted <span style="color:var(--ink-muted)">— the ceiling claim</span></div>
+      <div class="r"><span class="mk held">◦ 2</span> suppressed at mint — endpoints that said STOP</div>
+      <div class="r"><span class="mk ref">✕ 1</span> release refused — stale epoch · re-approved · re-sent</div></div>
+    <span class="sealchip">e-99b1 · sealed 18:22:40</span></div></div>
+  <div class="lentry"><span class="when">17:05</span><div>
+    <h5>Correction issued — Wexler room range</h5>
+    <div class="who">act of <b>D. Rivera</b> · corrections are events, never edits</div>
+    <div class="correction"><span class="lbl">corrects e-9987</span>
+      <span class="was">“Rooms 200–340 affected.”</span> → “Rooms <b>300–340</b> affected.
+      We wrote the wrong range; this corrects the record.”</div>
+    <span class="sealchip">e-99a4 · sealed 17:05:22 · reached the same audience through the same machinery</span></div></div>
+  <div class="lentry"><span class="when">16:40</span><div>
+    <h5>A case this seat may not read</h5>
+    <div class="who">the ledger shows <b>that it exists</b>, its time, and its seal — nothing else</div>
+    <span class="sealchip">e-9990 · sealed 16:40:09 · contents withheld by law</span></div></div>
+  <div class="exportrow">
+    <button class="sealbtn">Export sealed proof<small>a file a skeptic verifies offline — no database, no trust in us</small></button>
+    <div class="exportnote">The export carries the chain, the Merkle root, and the anchor receipt.
+      Verification needs only the file and mathematics.</div>
+  </div>
+</div></div></div>

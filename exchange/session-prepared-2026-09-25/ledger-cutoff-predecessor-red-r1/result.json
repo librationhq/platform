@@ -1,0 +1,14 @@
+{
+  "source": "f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1",
+  "started": "2026-09-28T17:55:12.314507+00:00",
+  "finished": "2026-09-28T17:55:17.074475+00:00",
+  "child_returncode": 1,
+  "reaped": true,
+  "timed_out": false,
+  "owned_process_group_gone": true,
+  "wall_seconds": 4.759198207990266,
+  "owned_link_removed": true,
+  "real_dependency_target_retained": true,
+  "source_clean": true,
+  "limits": "One owned process group; no arbitrary escaped descendant or host-loss guarantee."
+}

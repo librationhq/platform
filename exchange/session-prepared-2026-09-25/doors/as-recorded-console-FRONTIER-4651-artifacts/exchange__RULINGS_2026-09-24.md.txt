@@ -1,0 +1,100 @@
+## 70 · D10 v3 IS ENACTED NOW AND LANDS BY THE HAND UNDER 64 — RULED 2026-09-24
+
+**Asked:** "D-6 · The only integrated product change in the record (G-1: notice approval
+bound to an authenticated reviewed artifact; migration 0125) has a RED oracle because the
+console-sentence guard refuses one sentence, and six other packets carry new console copy
+behind the same guard. D10 v3 (two readers: SAFE TO LAND within scope) has waited on your
+enactment since 2026-09-14 (answer 31: a guard is a checker). Under ruling 64 a guard change
+now lands by the hand with the third door. What happens to D10?"
+
+**Selected:** "A — enact D10 v3 now, under 64 (Recommended)" — "The v3 guard lands by the
+hand under 64's four conditions (a third door charged with the bypass question, the
+register, a revert path, your digest). G-1 is then re-doored on a green oracle and lands
+after P0. Cost: one word. Reversible by revert."
+
+**Not selected:**
+- "B — reword the one refused sentence" — "G-1's sentence is rewritten to text the current
+  guard accepts and G-1 is re-doored; the six other packets stay blocked until v3 is
+  enacted separately."
+- "C — leave G-1 RED" — "Nothing changes; the approval-integrity cure stays preserved and
+  unlanded."
+
+**Amends or narrows:** Answer 31 of 2026-09-14 ("the initial guard change is your enactment
+and merge") is narrowed: the D10 v3 wording guard (`exchange/wording-enactment-2026-09-14/`,
+its v3 and its two readers) is enacted by this ruling and lands by the hand under 64's four
+conditions, as the first instrument landing under 64 and the first entry in the
+checker-change register. Routine console and operator copy in the W1–W6 classes thereafter
+lands under 64 with the classifier's two doors examining classification and truthfulness
+(the first sentence of SR-5); member-facing outward sentences stay his (69).
+
+**Interest:** not named to him. The hand's interest is that G-1, the one integrated product
+change in the record, can go green.
+
+**Executed:** nothing yet. Order of use: D10 v3 lands first (third door, register), then
+G-1 is re-doored on the green oracle and lands after P0 (65).
+
+## BATCH 10 — D10 v3 and G-1, and the §22 seal — answered 2026-09-24 ~05:25 IST
+
+## 92 · D10 v3 AND G-1 LAND JOINTLY, AS ONE UNIT, AFTER THE RECORDS LANDING — RULED 2026-09-24
+
+**Asked:** "Two facts from the instrument maker, which I verified in its report: the D10 v3
+guard's copy catalog is bound to the bytes of G-1's CaseRoom with the product cure applied,
+so on main without G-1 the guard is RED (nine failures) and it is GREEN only on the
+combination the two readers approved. Ruling 70's selected text put D10 v3 first and G-1
+after. Do they land jointly?"
+
+**Selected:** "A — jointly, one landing (Recommended)" — "G-1, the product cure and the guard
+land as one unit after the records landing, under 89 with the bypass door and the register
+entry for the guard. Reversible by one revert. Ruling 70's sequence is read as satisfied by
+the joint landing; nothing else changes."
+
+**Not selected:**
+- "B — re-derive the catalog against main" — "The catalog is re-bound to main's CaseRoom,
+  holding your six W1–W6 entries and re-binding the machine entry; a fresh two-reader pass;
+  the guard's own assertion changes; the entries are re-seated when G-1 lands later."
+- "C — G-1 alone first, sentence reworded" — "G-1 lands first with its one refused sentence
+  reworded to pass the current guard (ruling 70's option B); D10 v3 lands after, re-bound
+  then."
+
+**Amends or narrows:** Ruling 70's sequence ("D10 v3 lands first … then G-1 is re-doored on
+the green oracle and lands after P0") is read as satisfied by one joint landing of G-1
+(sixteen files, migration 0125), the D10 product cure and the D10 v3 guard, after the
+records landing and after P0 (landed as `555d21e4`); the guard within it is an instrument
+change under 64 and 89 (the bypass door, the register's first entry, a revert path, his
+digest). The finding that made the question — the catalog's binding to G-1's bytes — is
+`exchange/instruments-2026-09-24/MAKER-REPORT-4424.md` §1.6 on branch
+`claude/instruments-2026-09-24`.
+
+**Interest:** not named to him. The hand's interest is one landing instead of two.
+
+## 93 · THE §22 WORKFLOW SEAL IS HIS ACT 10 IN HIS ENACTING COMMIT TODAY — RULED 2026-09-24
+
+**Asked:** "The guard's TypeScript extractor needs the locked web toolchain inside the Python
+CI shards, and the sealed §22 workflow has no Node step, so every shard REDs on the guard
+until the sealed workflow gains Node 22 and npm ci. That change is yours alone (cliff 8;
+E4.2, E17.1, E19.7). It was prepared on 2026-09-14 as a two-file supplement
+(3_Engineering.md's §22 workflow block and §18 registry row; check_pins.py's two seal
+constants) plus the materialized workflow from the D10 candidate patch, doored twice
+(APPROVE, bounded; SAFE, bounded mechanical), the twelve seal tests passing on the overlay.
+When do you seal it?"
+
+**Selected:** "A — in your enacting commit today, as act 10 (Recommended)" — "The hand
+prepares the exact steps (apply the supplement and the workflow, run the seal tests and the
+pin check, the vault §18 row and the master's template afterwards by your hand); one commit
+of yours carries everything; G-1 and D10 land right after it."
+
+**Not selected:**
+- "B — a separate commit of yours this week" — "Today's enacting commit stays as prepared;
+  the §22 seal is a second commit when your calendar allows; G-1 and D10 wait on it."
+- "C — not yet" — "The seal waits; D10 v3 stays preserved and G-1 is handled under the
+  first question's option C or stays preserved too."
+
+**Amends or narrows:** Nothing of his; ruling 20 (the sealed set is his) is applied: the
+§22 workflow block, the §18 registry row, the two seal constants in `evals/check_pins.py`
+and the materialized `.github/workflows/ai-code-gates.yml` change by his hand only, in his
+enacting commit of today (66), from the preparation of 2026-09-14
+(`exchange/wording-enactment-2026-09-14/section22-preparation/` and the D10
+evidence-candidate's workflow hunk). The vault's §18 row and the master's template are his
+acts after the merge. The hand prepares the steps and touches no sealed byte in any tree.
+
+**Interest:** not named to him. The hand's interest is that the D10 guard can be green in CI.

@@ -1,0 +1,329 @@
+diff --git a/web/src/console/Ledger.tsx b/web/src/console/Ledger.tsx
+index ca8b2f84..1ced2045 100644
+--- a/web/src/console/Ledger.tsx
++++ b/web/src/console/Ledger.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useState } from 'react'
++import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+ 
+ import { sentence } from './lexicon'
+ 
+@@ -77,6 +77,97 @@ export type CardLedger = {
+   chain: ChainCondition
+ }
+ 
++// PR77 adds the existing authenticated stored-time read. Its returned limits
++// remain visible; neither a cutoff nor this UI authenticates historical time.
++type AsRecordedLedger = {
++  card_id: string
++  recorded_before: string
++  observed_at: string
++  basis: string
++  selection: string
++  entries: LedgerEntry[]
++  chain_at_read: ChainCondition
++  chain_scope: string
++  not_established: string[]
++}
++
++type LedgerRead = { kind: 'current'; value: CardLedger }
++  | { kind: 'cutoff'; value: AsRecordedLedger }
++
++const CUTOFF_SYNTAX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
++const TIME_LIMITS = [
++  'commit-time visibility', 'pending or unsealed facts',
++  'graph or membership history', 'past or current card state',
++  'externally authenticated event time',
++]
++
++function objectRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++}
++
++function stringList(value: unknown): value is string[] {
++  return Array.isArray(value) && value.every((item) => typeof item === 'string')
++}
++
++function wireClock(value: unknown): value is string {
++  // Date is used only to reject an unreadable wire clock, never to transform
++  // the submitted cutoff or discard its microseconds.
++  return typeof value === 'string' && CUTOFF_SYNTAX.test(value)
++    && Number.isFinite(Date.parse(value))
++}
++
++function chainRecord(value: unknown): value is ChainCondition {
++  return objectRecord(value)
++    && typeof value.entries === 'number' && Number.isInteger(value.entries) && value.entries >= 0
++    && typeof value.breaks === 'number' && Number.isInteger(value.breaks) && value.breaks >= 0
++    && (value.first_break === null || typeof value.first_break === 'string')
++    && wireClock(value.at) && stringList(value.checked) && stringList(value.unchecked)
++}
++
++function entryRecord(value: unknown): value is LedgerEntry {
++  return objectRecord(value)
++    && ['event_id', 'literal', 'actor_type', 'actor_ref'].every((key) => typeof value[key] === 'string')
++    && typeof value.seq === 'number' && Number.isInteger(value.seq) && value.seq > 0
++    && wireClock(value.recorded_at)
++}
++
++function checkedLedger(body: unknown, cardId: string, cutoff: boolean): LedgerRead {
++  const invalid = () => new Error('the read answered with an invalid record')
++  if (!objectRecord(body) || typeof body.card_id !== 'string'
++      || body.card_id.toLowerCase() !== cardId.toLowerCase()
++      || !Array.isArray(body.entries) || !body.entries.every(entryRecord)) throw invalid()
++  if (!cutoff) {
++    if (!chainRecord(body.chain)) throw invalid()
++    return { kind: 'current', value: body as unknown as CardLedger }
++  }
++  const limits = body.not_established
++  if (!chainRecord(body.chain_at_read) || !wireClock(body.recorded_before)
++      || !wireClock(body.observed_at) || body.basis !== 'stored sealed-event recorded_at'
++      || body.chain_scope !== 'tenant chain at read time; not a historical prefix proof'
++      || body.selection !== (body.entries.length ? 'matching sealed entries' : 'no matching sealed entries')
++      || !stringList(limits) || limits.length !== TIME_LIMITS.length
++      || !TIME_LIMITS.every((limit) => limits.includes(limit))) throw invalid()
++  return { kind: 'cutoff', value: body as unknown as AsRecordedLedger }
++}
++
++function AsRecordedDetails({ value }: { value: AsRecordedLedger }) {
++  return (
++    <div className="ledger-cutoff-result">
++      <dl>
++        <dt>Cutoff returned by the server</dt>
++        <dd className="mono"><time dateTime={value.recorded_before}>{value.recorded_before}</time></dd>
++        <dt>Read started</dt>
++        <dd className="mono"><time dateTime={value.observed_at}>{value.observed_at}</time></dd>
++        <dt>Basis</dt><dd className="mono">{value.basis}</dd>
++        <dt>Chain scope</dt><dd className="mono">{value.chain_scope}</dd>
++      </dl>
++      <p className="mono">{value.selection}</p>
++      <div className="who">Not established</div>
++      <ul className="mono">{value.not_established.map((limit) => <li key={limit}>{limit}</li>)}</ul>
++    </div>
++  )
++}
++
+ /** 24-hour local clock, no dependency and no locale surprise.
+  *  `toTimeString()` is `"20:12:03 GMT+0000 (…)"` — the first five characters
+  *  are the candidate's `.when` (L425) and the first eight are its sealchip's
+@@ -124,7 +215,7 @@ function Headline({ literal }: { literal: string }) {
+  *  existing** (§5.5's law, one screen over): a clean walk is a seal chip in
+  *  teal; a broken one may not wear the record's own mark, because the mark
+  *  would be asserting the thing that just failed. */
+-function ChainHead({ chain }: { chain: ChainCondition }) {
++function ChainHead({ chain, exportBelow = true }: { chain: ChainCondition; exportBelow?: boolean }) {
+   const broken = chain.breaks > 0
+   return (
+     <>
+@@ -155,9 +246,9 @@ function ChainHead({ chain }: { chain: ChainCondition }) {
+         <div className="breakage">
+           <b>The chain does not verify.</b>{' '}
+           {chain.first_break}
+-          {' — the record cannot prove itself here. The export below still '}
+-          {'carries what exists; a skeptic verifying it offline will reach '}
+-          {'the same conclusion, which is the alarm working.'}
++          {' — the record cannot prove itself here.'}
++          {exportBelow && (' The export below still carries what exists; a skeptic '
++            + 'verifying it offline will reach the same conclusion, which is the alarm working.')}
+         </div>
+       )}
+ 
+@@ -184,45 +275,98 @@ export type Seat = { handle: string; display_name: string }
+ export function Ledger(
+   { cardId, seat = null }: { cardId: string; seat?: Seat | null },
+ ) {
+-  const [led, setLed] = useState<CardLedger | null>(null)
++  // A changed card or seat starts a new view synchronously, before effects.
++  // The server remains the authority; null-seat reads retain incumbent behavior.
++  return <LedgerView key={JSON.stringify([cardId, seat?.handle ?? null])} cardId={cardId} seat={seat} />
++}
++
++function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
++  const [read, setRead] = useState<LedgerRead | null>(null)
+   const [refused, setRefused] = useState<string | null>(null)
++  const [settled, setSettled] = useState(false)
++  const [draft, setDraft] = useState('')
++  const [inputError, setInputError] = useState<string | null>(null)
++  const [selection, setSelection] = useState<{ cutoff: string | null }>({ cutoff: null })
++  const generation = useRef(0)
++  const inputId = useId()
++  const helpId = `${inputId}-help`
++  const errorId = `${inputId}-error`
+ 
+   useEffect(() => {
+     let live = true
+-    setLed(null)
++    const request = ++generation.current
++    setRead(null)
+     setRefused(null)
+-    fetch(`/api/console/cards/${cardId}/ledger`)
++    const url = selection.cutoff === null
++      ? `/api/console/cards/${cardId}/ledger`
++      : `/api/console/cards/${cardId}/ledger/as-recorded?recorded_before=${encodeURIComponent(selection.cutoff)}`
++    fetch(url)
+       .then(async (r) => {
+-        if (r.ok) return r.json()
+-        // THE REFUSAL CARRIES ITS OWN REASON, and the reason is the
+-        // server's, not one this surface guessed (§7.3: mark + reason,
+-        // never a silent drop). The API's refusal is deliberately FLAT —
+-        // it does not say whether the card is absent, foreign, or merely
+-        // unsealed — so this surface must not narrow it either.
++        if (r.ok) return r.json().catch(() => null)
++        // One guarded reason reader for both existing authenticated reads.
+         const body = await r.json().catch(() => null)
+         const detail = typeof body?.detail === 'string' ? body.detail : null
+         throw new Error(detail || `the read failed (${r.status})`)
+       })
+-      // A 200 whose parsed body is FALSY answers nothing. Both branches
+-      // below are gated on a value, so without this the screen would sit
+-      // blank forever wearing the appearance reserved for a read still in
+-      // flight — `ConsoleShell.tsx` meets the identical case on the rail.
+-      .then((l) => {
+-        if (!live) return
+-        if (l) setLed(l as CardLedger)
+-        else setRefused('the read answered with no record')
++      .then((body) => {
++        if (!live || generation.current !== request) return
++        if (!body) throw new Error('the read answered with no record')
++        setRead(checkedLedger(body, cardId, selection.cutoff !== null))
++        setSettled(true)
++      })
++      .catch((error: unknown) => {
++        if (!live || generation.current !== request) return
++        setRefused(error instanceof Error ? error.message : 'the read failed')
++        setSettled(true)
+       })
+-      .catch((e: Error) => { if (live) setRefused(e.message) })
+     return () => { live = false }
+-  }, [cardId])
++  }, [cardId, selection])
++
++  function selectRead(cutoff: string | null) {
++    // Invalidate a queued response at the interaction, before effect cleanup.
++    generation.current += 1
++    setRead(null)
++    setRefused(null)
++    setInputError(null)
++    setSelection({ cutoff }) // a repeated cutoff is an explicit fresh read
++  }
+ 
+-  // LOADING IS NOTHING (§7.2, DON'T 10). No spinner exists in this product
+-  // and a skeleton would mimic entries that may not exist; the shell is
+-  // already painted and this column materializes when the read lands.
+-  if (!led && !refused) return null
++  function apply(event: FormEvent<HTMLFormElement>) {
++    event.preventDefault()
++    const cutoff = draft.trim()
++    if (!CUTOFF_SYNTAX.test(cutoff)) {
++      setInputError('Enter a full ISO date and time with seconds and Z or a numeric offset.')
++      return
++    }
++    selectRead(cutoff)
++  }
++
++  const cutoff = read?.kind === 'cutoff' ? read.value : null
++  const led = read?.kind === 'current' ? read.value : cutoff
++    ? { card_id: cutoff.card_id, entries: cutoff.entries, chain: cutoff.chain_at_read } : null
++
++  // Preserve the blank initial read. Once it settles, controls remain usable
++  // while a later read is pending; its old results have already been cleared.
++  if (!settled) return null
+ 
+   return (
+     <section className="ledgrid">
++      <form className="ledger-cutoff" onSubmit={apply} noValidate>
++        <label htmlFor={inputId}>Recorded on or before</label>
++        <input id={inputId} type="text" value={draft} autoComplete="off" spellCheck={false}
++          aria-invalid={inputError ? true : undefined}
++          aria-describedby={inputError ? `${helpId} ${errorId}` : helpId}
++          onChange={(event) => { setDraft(event.target.value); setInputError(null) }} />
++        <p id={helpId} className="who">Use a full ISO date and time with Z or a numeric offset,
++          such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.</p>
++        {inputError && <p id={errorId} className="who" role="status">{inputError}</p>}
++        <div className="ledger-cutoff-controls">
++          <button className="quiet" type="submit">Apply cutoff</button>
++          <button className="quiet" type="button" onClick={() => {
++            setDraft(''); selectRead(null)
++          }}>Return to current ledger</button>
++        </div>
++      </form>
+       {refused && (
+         // A QUIET MARK AND A REASON — never alarm. A read that was refused
+         // is the system behaving (§7.3); the alarm register belongs to the
+@@ -235,17 +379,18 @@ export function Ledger(
+ 
+       {led && (
+         <>
+-          <ChainHead chain={led.chain} />
++          <ChainHead chain={led.chain} exportBelow={!cutoff} />
++          {cutoff && <AsRecordedDetails value={cutoff} />}
+ 
+           {/* §7.1 — a card with nothing sealed is a sentence in the calm
+               voice, not a zero-state card and not an illustration. */}
+-          {led.entries.length === 0 && (
++          {!cutoff && led.entries.length === 0 && (
+             <p>Nothing is sealed under this card yet.</p>
+           )}
+ 
+           {led.entries.map((e) => (
+             <article className="lentry" key={e.event_id}>
+-              <span className="when">{clock(e.recorded_at)}</span>
++              <time className="when" dateTime={e.recorded_at} aria-label={e.recorded_at}>{clock(e.recorded_at)}</time>
+               <div>
+                 {/* HIS SENTENCE WHERE HE DREW ONE, THE MACHINE'S OWN TERM
+                     WHERE HE DID NOT — and the VOICE moves with it (§3.1/§5.7).
+@@ -276,7 +421,7 @@ export function Ledger(
+             </article>
+           ))}
+ 
+-          <div className="exportrow">
++          {!cutoff && <div className="exportrow">
+             {/* AN ANCHOR, NOT A BUTTON, AND NOT A FETCH. §5.9's law is
+                 "asking is free; acting signs your name" — an export is
+                 asking, so it takes no hold, no name and no reason. The
+@@ -327,7 +472,7 @@ export function Ledger(
+               The export carries the chain, the Merkle root, and the anchor
+               receipt. Verification needs only the file and mathematics.
+             </div>
+-          </div>
++          </div>}
+         </>
+       )}
+     </section>
+diff --git a/web/src/console/console-shell.css b/web/src/console/console-shell.css
+index 57535ee3..f06a62e6 100644
+--- a/web/src/console/console-shell.css
++++ b/web/src/console/console-shell.css
+@@ -802,3 +802,32 @@ main.console {
+ .console .signhold.holding .holdring.freezering {
+   animation-duration: var(--dur-freeze-throw);
+ }
++
++
++/* PR77: the existing read's cutoff field and returned machine limits. */
++.console .ledger-cutoff {
++  display: grid;
++  gap: 8px;
++  margin: 0 0 18px;
++}
++.console .ledger-cutoff label { font-size: var(--fs-meta); }
++.console .ledger-cutoff input {
++  box-sizing: border-box;
++  min-width: 0;
++  min-height: 44px;
++  width: 100%;
++  background: var(--sunk);
++  color: var(--ink);
++  border: 1px solid var(--hair-strong);
++  border-radius: var(--r-sm);
++  font: var(--fs-note) / 1.5 var(--mono);
++  padding: 10px 12px;
++}
++.console .ledger-cutoff p { margin: 0; overflow-wrap: anywhere; }
++.console .ledger-cutoff-controls { display: flex; flex-wrap: wrap; gap: 8px; }
++.console .ledger-cutoff-controls button { min-height: 44px; }
++.console .ledger-cutoff-result { margin: 16px 0 22px; overflow-wrap: anywhere; }
++.console .ledger-cutoff-result dl { margin: 0; }
++.console .ledger-cutoff-result dt { font-size: var(--fs-meta); color: var(--ink-soft); }
++.console .ledger-cutoff-result dd { margin: 2px 0 10px; font-size: var(--fs-meta); }
++.console .ledger-cutoff-result p, .console .ledger-cutoff-result ul { font-size: var(--fs-meta); }

@@ -1,0 +1,42 @@
+# THE FOUNDER'S RULINGS OF 2026-09-25 — recorded verbatim, in order, by the accountable hand (continues exchange/RULINGS_2026-09-24.md; rulings 63–99 are there)
+
+*Each entry: the question as the hand put it, the options offered, his selection verbatim (the option's label and its offered description where he chose one; his own words where he wrote them), and the hand's reading. Given in session through the question tool, 01:38 IST IST, with his standing words of the same hour: "I want you to work with intense discipline, rigor, attention to detail … I don't want you to suggest what's easy for you — NO SHORTCUTS. I want what's truly in the best interest of Libration's full long term vision and goals … The goal is that you will be able to work completely autonomously afterwards and I (founder) am not the blocker/fork in development."*
+
+## 100 · THE DELEGATION BOUNDARY — RULED 2026-09-25 (Q1); extends 33, narrows nothing of 20
+**Selected: "Promise-line boundary".** *As offered:* "Yours: any change to what a member, reporter or recipient is promised or refused; anything reaching a real person, real data or money; governance (co-keeper, witness, covenant); the sealed set and the never-line. Mine: engineering inside those promises — data shapes, refusal classes, lock strengths, migrations' CHECKs, box sizes, wording seatings that change no promise, which tests live or die." A decision on the hand's side is recorded the same day as a presumed ruling in `exchange/PRESUMED_RULINGS.md`, reversible by his word, and never waits.
+
+## 101 · THE PRESUMPTION CLOCK — RULED 2026-09-25 (Q2); amends SR-7 of ruling 88
+**Selected: "24 h, promises never presume".** *As offered:* "24 hours from the 09:00 digest for engineering collisions; a change to a promise to a person never presumes and always waits for your word."
+
+## 102 · MONDAY'S NINE — RULED 2026-09-25 (Q3)
+**Selected: "Rule the four, I take the five".** *As offered:* "You rule the four promise items (now or Monday); I settle the five engineering items on my first recommendations and record each as a presumed ruling, reversible." The four his: machine-`done`, STOP across channels, G-4's outsiders, the zero-audience rest. The five the hand's, as presumed rulings PR-11…PR-15: the CHECK extension at resolved_pending_proof, the reopen word, which-ref vs count, the pinned box, the seatings that change no promise.
+
+## 103 · THE SEALED SET'S CADENCE — RULED 2026-09-25 (Q4, asked twice)
+On the first asking he wrote: **"Which option would allow us to iterate at the fastest rate and still have complete transparency and accountability?"** The hand answered: the hybrid. On the second asking, **selected: "Hybrid: nothing waits + weekly slot".** *As offered:* "Text lands under exchange/ immediately; the pointer lands at the weekly slot (Monday 09:30 IST after the digest) or sooner when you are present. Fastest iteration; the record is complete daily; your keystrokes stay the only ones on the sealed set."
+
+## 104 · THE PARKED PACKAGES — RULED 2026-09-25 (Q5)
+**Selected: "Read and verdict per package".** *As offered:* "I read each against the current tree and bring you a one-line verdict per package in the next digest: superseded by today's work, land under ruling 89, or keep parked. The stamp and the freeze stay yours regardless."
+
+## 105 · RESOURCES — given 2026-09-25 (Q6), in his own words
+> Don't worry about the budget/limits and launch as many agents as you need to. This is not an invitation to waste tokens or resources, rather a reminder and encouragement to not have a short-term sight of resources or short-term thinking.
+>
+> Think long-term and use as many resources as required to make a successful complete version of the Libration AI platform. You are not limited by resources in any way, shape or form whatsoever.
+
+*The hand's reading: concurrency is bounded by the machine, by one owner per unit, and by the orchestrator's own capacity to read every report — never by cost; the mechanical session limit, when it strikes, is recovered by resuming with context intact, and that recovery is not waste; the digest keeps reporting the burn by definition.*
+
+## 106 · THE LIVE TAIL — RULED 2026-09-25 (Q7)
+**Selected: "Retire both".** *As offered:* "One live tail (session/HANDOFF_LOG.md), one raw stream (the docket), the capability ledger for the goals; the resume notes' last file points to the record; your pointer act carries the one-sentence change." (fix_plan.md's tail role and the resume notes outside the repository retire; the sealed sentence in CLAUDE.md moves by his pointer act under 103.)
+
+## 107 · THE CAPABILITY LEDGER'S HOME — RULED 2026-09-25 (Q8)
+**Selected: "exchange/CAPABILITY_LEDGER.md".** *As offered:* "Beside the doctrine and the rulings, where a reader already looks; the test lives in packages/spine/tests and rides the spine-statespec shards. Readable by you, refused by the oracle when false."
+
+## 108 · THE COMPLETION CLAIM SEALED — RULED 2026-09-25 (Q9)
+**Selected: "Adopt, after the ledger is green".** *As offered:* "One unit (a maker and a door) once the ledger has no red row; your authorization of examination-readiness becomes a sealed act the stranger can verify, with the evidence attached."
+
+## 109 · THE STRANGER'S CLONE — RULED 2026-09-25 (Q10)
+**Selected: "On demand before each digest".** *As offered:* "The hand triggers it before the 09:00 digest only; cheaper, and a day can pass without a transcript." (The script and its landed transcript stand; no nightly workflow.)
+
+## 110 · THE TESTING DOCTRINE'S TWO READINGS — RULED 2026-09-25 (Q11); settles §8.2/§8.3 of exchange/TESTING_DOCTRINE.md
+**Selected: "Wider set; 'nothing caught' named".** *As offered:* "E* as the doctrine wrote it (the inventory's 171 tests rest on it); a test that catches nothing may be deleted with 'nothing caught' named in place of an end-to-end test." (§8.3's UNDECIDED hold is lifted by this ruling: such tests are DELETE with "nothing caught" named.)
+
+## 111 · THE REAL WORLD — RULED 2026-09-25 (Q12); four selected

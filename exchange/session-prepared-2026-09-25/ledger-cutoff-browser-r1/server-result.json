@@ -1,0 +1,13 @@
+{
+  "started": "2026-09-28T18:14:32.998911+00:00",
+  "finished": "2026-09-28T18:17:01.682812+00:00",
+  "returncode": 143,
+  "reaped": true,
+  "owned_group_gone": true,
+  "port_free": false,
+  "owned_links_removed": true,
+  "real_target_retained": true,
+  "source_unchanged": true,
+  "seconds": 148.6849299170135,
+  "limits": "Browser tab closure recorded separately; owned group observations do not prove arbitrary escaped descendants or host-loss cleanup."
+}

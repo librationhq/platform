@@ -1,0 +1,59 @@
+{
+  "commands": [
+    {
+      "name": "vitest",
+      "started": "2026-09-28T18:08:53.952152+00:00",
+      "finished": "2026-09-28T18:09:24.348295+00:00",
+      "returncode": 0,
+      "reaped": true,
+      "timed_out": false,
+      "owned_group_gone": true,
+      "seconds": 30.39617387499311
+    },
+    {
+      "name": "typescript",
+      "started": "2026-09-28T18:09:24.349273+00:00",
+      "finished": "2026-09-28T18:09:26.041478+00:00",
+      "returncode": 0,
+      "reaped": true,
+      "timed_out": false,
+      "owned_group_gone": true,
+      "seconds": 1.6922272910014726
+    },
+    {
+      "name": "vite-build",
+      "started": "2026-09-28T18:09:26.042037+00:00",
+      "finished": "2026-09-28T18:09:26.423882+00:00",
+      "returncode": 0,
+      "reaped": true,
+      "timed_out": false,
+      "owned_group_gone": true,
+      "seconds": 0.3818604999978561
+    },
+    {
+      "name": "console-guards",
+      "started": "2026-09-28T18:09:26.424823+00:00",
+      "finished": "2026-09-28T18:09:27.093684+00:00",
+      "returncode": 1,
+      "reaped": true,
+      "timed_out": false,
+      "owned_group_gone": true,
+      "seconds": 0.6688894160033669
+    },
+    {
+      "name": "archmap",
+      "started": "2026-09-28T18:09:27.094111+00:00",
+      "finished": "2026-09-28T18:09:28.196828+00:00",
+      "returncode": 0,
+      "reaped": true,
+      "timed_out": false,
+      "owned_group_gone": true,
+      "seconds": 1.102734165993752
+    }
+  ],
+  "source_unchanged": true,
+  "owned_link_removed": true,
+  "real_target_retained": true,
+  "status": "M web/src/console/Ledger.tsx\n M web/src/console/console-shell.css",
+  "limits": "Finite owned groups only; no universal escaped-descendant or host-loss guarantee."
+}

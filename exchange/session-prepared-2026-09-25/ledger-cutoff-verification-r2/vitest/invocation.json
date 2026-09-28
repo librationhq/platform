@@ -1,0 +1,17 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "/opt/homebrew/bin/node",
+    "~/.codex/worktrees/platform-landing/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+    "run",
+    "--reporter=verbose"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform/web",
+  "started": "2026-09-28T18:11:47.519926+00:00",
+  "source": {
+    "web/src/console/Ledger.tsx": "d2b0e6e1dadd89ad251bf5082e1c906239935308033082be68c9d8482b720126",
+    "web/src/console/Ledger.test.tsx": "a1c654ff3fbf63417be9504e0cb48dad7748bf5b9c671b4e3355d6bd2532385c",
+    "web/src/console/console-shell.css": "d3c2ea606d940f111cf94563edaaddb404ea9da97a0303f82a32ea3bfdef5a45"
+  }
+}

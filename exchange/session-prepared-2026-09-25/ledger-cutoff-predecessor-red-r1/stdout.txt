@@ -1,0 +1,746 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+ RUN  v4.1.10 ~/.codex/worktrees/platform-landing/Libration AI Platform/web
+
+ ↓ src/console/Ledger.test.tsx > §7.2 — loading materializes, it never spins > renders NOTHING while the read is in flight
+ ↓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > shows entries AND breaks, in the seal register, when clean
+ ↓ src/console/Ledger.test.tsx > §5.7 — the header states the chain's condition > names WHAT IT DID NOT CHECK, so "verified" is not a soft claim
+ ↓ src/console/Ledger.test.tsx > §2.3 — alarm-red is truth-of-breakage, and here it is true > renders a BREAK as breakage, and REFUSES the sealed mark
+ ↓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > reads a human's act as `act of` and a machine's as `by`
+ ↓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > carries the seal chip with the event id and its sealed time
+ ↓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a literal HE HAS NOT RULED ON as the machine wrote it, in mono
+ ↓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders a RATIFIED headline in his words, and drops the machine voice
+ ↓ src/console/Ledger.test.tsx > §5.7 — every entry is attributed, in the voice its kind earns > renders HIS SENTENCE where he drew one, and drops the machine voice
+ ↓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > shows the API’s FLAT refusal without narrowing it
+ ↓ src/console/Ledger.test.tsx > §7.3 — a refusal is quiet, and it carries its reason > admits a 200 that PARSES TO A FALSY BODY rather than sitting blank
+ ↓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > points at the export route and downloads a file
+ ↓ src/console/Ledger.test.tsx > §5.7 — the export is the one act that is only asking > WITHHOLDS the link with a reason when nobody is signed in
+ ↓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders no ledger on a bare /console
+ ↓ src/console/Ledger.test.tsx > the shell mounts it, and only when a card was asked for > renders it when `?card=` names one
+ ↓ src/console/Ledger.test.tsx > axe — the necessary layer, never the sufficient one > finds no violation on the ledger, clean or broken
+ ↓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > an UNMAPPED headline really renders mono, not merely asks to
+ ↓ src/console/Ledger.test.tsx > §5.7 — the VOICE moves with the answer, in the cascade > a MAPPED headline really renders Switzer — the law's other half
+ ↓ src/console/Ledger.test.tsx > the lexicon answers only what it holds > does not walk Object.prototype for a key the map never had
+ ↓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a LIST detail earns the existing fallback
+ ↓ src/console/Ledger.test.tsx > W-1 — a LIST detail is no sentence, never "[object Object]" > the ledger read: a STRING detail is still the server's own words
+ × src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps the exact offset and microseconds and displays the returned limits 1032ms
+   → Unable to find a label with the text of: Recorded on or before
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"lhead"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mThe ledger[0m
+          [36m</h3>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"verify"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0mchain verified 01:12 · 41 [0m
+              [0mentries · 0 breaks[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [0mthis walk checked canonical + chain, genesis-rooted, [0m
+          [0mover the campus's whole chain — it did not check [0m
+          [0mmerkle, timestamp, coverage, which need the export and a CA you [0m
+          [0mpin out of band.[0m
+        [36m</div>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:42[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice drafted[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mby [0m
+              [36m<b[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mnotify.compose[0m
+              [36m</b>[39m
+              [0m · a system job[0m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:44[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice signed[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mact of [0m
+              [36m<b>[39m
+                [0mdean-okonkwo[0m
+              [36m</b>[39m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"exportrow"[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"sealbtn"[39m
+            [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+            [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+          [36m>[39m
+            [0mExport sealed proof[0m
+            [36m<small>[39m
+              [0ma file a skeptic verifies offline — no database, no trust in us[0m
+            [36m</small>[39m
+          [36m</a>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"exportnote"[39m
+          [36m>[39m
+            [0mThe export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.[0m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"lhead"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mThe ledger[0m
+          [36m</h3>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"verify"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0mchain verified 01:12 · 41 [0m
+              [0mentries · 0 breaks[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [0mthis walk checked canonical + chain, genesis-rooted, [0m
+          [0mover the campus's whole chain — it did not check [0m
+          [0mmerkle, timestamp, coverage, which need the export and a CA you [0m
+          [0mpin out of band.[0m
+        [36m</div>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:42[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice drafted[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mby [0m
+              [36m<b[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mnotify.compose[0m
+              [36m</b>[39m
+              [0m · a system job[0m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:44[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice signed[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mact of [0m
+              [36m<b>[39m
+                [0mdean-okonkwo[0m
+              [36m</b>[39m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"exportrow"[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"sealbtn"[39m
+            [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+            [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+          [36m>[39m
+            [0mExport sealed proof[0m
+            [36m<small>[39m
+              [0ma file a skeptic verifies offline — no database, no trust in us[0m
+            [36m</small>[39m
+          [36m</a>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"exportnote"[39m
+          [36m>[39m
+            [0mThe export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.[0m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ × src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > shows a cutoff-empty selection without saying nothing was ever sealed 1015ms
+   → Unable to find a label with the text of: Recorded on or before
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"lhead"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mThe ledger[0m
+          [36m</h3>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"verify"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0mchain verified 01:12 · 41 [0m
+              [0mentries · 0 breaks[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [0mthis walk checked canonical + chain, genesis-rooted, [0m
+          [0mover the campus's whole chain — it did not check [0m
+          [0mmerkle, timestamp, coverage, which need the export and a CA you [0m
+          [0mpin out of band.[0m
+        [36m</div>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:42[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice drafted[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mby [0m
+              [36m<b[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mnotify.compose[0m
+              [36m</b>[39m
+              [0m · a system job[0m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:44[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice signed[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mact of [0m
+              [36m<b>[39m
+                [0mdean-okonkwo[0m
+              [36m</b>[39m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"exportrow"[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"sealbtn"[39m
+            [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+            [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+          [36m>[39m
+            [0mExport sealed proof[0m
+            [36m<small>[39m
+              [0ma file a skeptic verifies offline — no database, no trust in us[0m
+            [36m</small>[39m
+          [36m</a>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"exportnote"[39m
+          [36m>[39m
+            [0mThe export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.[0m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"lhead"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mThe ledger[0m
+          [36m</h3>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"verify"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0mchain verified 01:12 · 41 [0m
+              [0mentries · 0 breaks[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [0mthis walk checked canonical + chain, genesis-rooted, [0m
+          [0mover the campus's whole chain — it did not check [0m
+          [0mmerkle, timestamp, coverage, which need the export and a CA you [0m
+          [0mpin out of band.[0m
+        [36m</div>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:42[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice drafted[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mby [0m
+              [36m<b[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mnotify.compose[0m
+              [36m</b>[39m
+              [0m · a system job[0m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:44[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice signed[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mact of [0m
+              [36m<b>[39m
+                [0mdean-okonkwo[0m
+              [36m</b>[39m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"exportrow"[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"sealbtn"[39m
+            [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+            [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+          [36m>[39m
+            [0mExport sealed proof[0m
+            [36m<small>[39m
+              [0ma file a skeptic verifies offline — no database, no trust in us[0m
+            [36m</small>[39m
+          [36m</a>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"exportnote"[39m
+          [36m>[39m
+            [0mThe export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.[0m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps draft edits separate and clears old rows during an applied read
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 2026-08-12T20:13:03
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 2026-08-12
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > ignores a superseded cutoff success
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > ignores a superseded cutoff failure
+ × src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > returns to current mode and cannot be repopulated by the pending cutoff 1016ms
+   → Unable to find a label with the text of: Recorded on or before
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"lhead"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mThe ledger[0m
+          [36m</h3>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"verify"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0mchain verified 01:12 · 41 [0m
+              [0mentries · 0 breaks[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [0mthis walk checked canonical + chain, genesis-rooted, [0m
+          [0mover the campus's whole chain — it did not check [0m
+          [0mmerkle, timestamp, coverage, which need the export and a CA you [0m
+          [0mpin out of band.[0m
+        [36m</div>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:42[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice drafted[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mby [0m
+              [36m<b[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mnotify.compose[0m
+              [36m</b>[39m
+              [0m · a system job[0m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:44[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice signed[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mact of [0m
+              [36m<b>[39m
+                [0mdean-okonkwo[0m
+              [36m</b>[39m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"exportrow"[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"sealbtn"[39m
+            [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+            [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+          [36m>[39m
+            [0mExport sealed proof[0m
+            [36m<small>[39m
+              [0ma file a skeptic verifies offline — no database, no trust in us[0m
+            [36m</small>[39m
+          [36m</a>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"exportnote"[39m
+          [36m>[39m
+            [0mThe export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.[0m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<main[39m
+      [33mclass[39m=[32m"console"[39m
+    [36m>[39m
+      [36m<section[39m
+        [33mclass[39m=[32m"ledgrid"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"lhead"[39m
+        [36m>[39m
+          [36m<h3>[39m
+            [0mThe ledger[0m
+          [36m</h3>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"verify"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0mchain verified 01:12 · 41 [0m
+              [0mentries · 0 breaks[0m
+            [36m</span>[39m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"who"[39m
+        [36m>[39m
+          [0mthis walk checked canonical + chain, genesis-rooted, [0m
+          [0mover the campus's whole chain — it did not check [0m
+          [0mmerkle, timestamp, coverage, which need the export and a CA you [0m
+          [0mpin out of band.[0m
+        [36m</div>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:42[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice drafted[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mby [0m
+              [36m<b[39m
+                [33mclass[39m=[32m"mono"[39m
+              [36m>[39m
+                [0mnotify.compose[0m
+              [36m</b>[39m
+              [0m · a system job[0m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<article[39m
+          [33mclass[39m=[32m"lentry"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"when"[39m
+          [36m>[39m
+            [0m01:44[0m
+          [36m</span>[39m
+          [36m<div>[39m
+            [36m<h4>[39m
+              [0mNotice signed[0m
+            [36m</h4>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"who"[39m
+            [36m>[39m
+              [0mact of [0m
+              [36m<b>[39m
+                [0mdean-okonkwo[0m
+              [36m</b>[39m
+            [36m</div>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sealchip"[39m
+            [36m>[39m
+              [0maaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</article>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"exportrow"[39m
+        [36m>[39m
+          [36m<a[39m
+            [33mclass[39m=[32m"sealbtn"[39m
+            [33mdownload[39m=[32m"libration-proof-11111111-2222-4333-8444-555555555555.json"[39m
+            [33mhref[39m=[32m"/api/console/cards/11111111-2222-4333-8444-555555555555/export"[39m
+          [36m>[39m
+            [0mExport sealed proof[0m
+            [36m<small>[39m
+              [0ma file a skeptic verifies offline — no database, no trust in us[0m
+            [36m</small>[39m
+          [36m</a>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"exportnote"[39m
+          [36m>[39m
+            [0mThe export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.[0m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+    [36m</main>[39m
+  [36m</div>[39m
+[36m</body>[39m
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > resets scoped data on a card change and ignores its old response
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > resets scoped data on a seat change and ignores its old response
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: null
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: shape
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: foreign
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses a malformed cutoff success: limits
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 401 quiet without current fallback
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 404 quiet without current fallback
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > keeps server refusal 422 quiet without current fallback
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains the guarded detail fallback for cutoff reads
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > submits through the labelled form and recovers a network refusal by reset
+ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > retains a current tenant-tail break and complete limits in a cutoff view
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 39 skipped (42)
+   Start at  23:25:12
+   Duration  4.23s (transform 166ms, setup 0ms, import 393ms, tests 3.07s, environment 615ms)
+

@@ -1,0 +1,22 @@
+{
+  "head": "67449c558263b48b03d641f97832f55635f1bab0",
+  "shortstat": "27 files changed, 11971 insertions(+)",
+  "files": 27,
+  "clean": true,
+  "at": "2026-09-28 23:08:58 IST",
+  "preserved_raw_whitespace_paths": [
+    "exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/immutable-diff-whitespace.txt"
+  ],
+  "usage": {
+    "timestamp": "2026-09-28T17:37:32.852Z",
+    "usage": {
+      "input_tokens": 300279796,
+      "cached_input_tokens": 293440768,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1458691,
+      "reasoning_output_tokens": 479991,
+      "total_tokens": 301738487
+    },
+    "scope": "Cumulative root only; cached and reasoning figures are subsets. No child sum/dollars."
+  }
+}

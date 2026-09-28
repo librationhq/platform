@@ -1,0 +1,28 @@
+- main:
+  - generic: Fictional browser verification. Canned API responses; authentication and database are not exercised.
+  - generic: LIBRATION
+  - generic: Example campus · Operator Example
+  - heading "Ledger" [level=1]
+  - generic: Recorded on or before
+  - textbox "Recorded on or before"
+  - paragraph: Use a full ISO date and time with Z or a numeric offset, such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.
+  - button "Apply cutoff"
+  - button "Return to current ledger" [active]
+  - heading "The ledger" [level=3]
+  - generic: ⛓chain verified 22:30 · 41 entries · 0 breaks
+  - generic: this walk checked canonical + chain, genesis-rooted, over the campus's whole chain — it did not check merkle, timestamp, coverage, which need the export and a CA you pin out of band.
+  - article:
+    - time: 01:42
+    - heading "Notice drafted" [level=4]
+    - generic: by notify.compose · a system job
+    - text: ⛓aaaaaaaa-0000-4000-8000-000000000001 · sealed 01:42:03
+  - article:
+    - time: 01:44
+    - heading "Notice signed" [level=4]
+    - generic: act of operator-example
+    - text: ⛓aaaaaaaa-0000-4000-8000-000000000002 · sealed 01:44:41
+  - link "Export sealed proof a file a skeptic verifies offline — no database, no trust in us":
+    - /url: /api/console/cards/11111111-2222-4333-8444-555555555555/export
+    - text: Export sealed proof
+    - generic: a file a skeptic verifies offline — no database, no trust in us
+  - generic: The export carries the chain, the Merkle root, and the anchor receipt. Verification needs only the file and mathematics.

@@ -1,0 +1,16 @@
+{
+  "head": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+  "parent": "f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1",
+  "base": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+  "product_numstat": "178\t33\tweb/src/console/Ledger.tsx\n29\t0\tweb/src/console/console-shell.css\n",
+  "unit_numstat": "250\t0\tweb/src/console/Ledger.test.tsx\n178\t33\tweb/src/console/Ledger.tsx\n29\t0\tweb/src/console/console-shell.css\n",
+  "clean": true,
+  "source": {
+    "web/src/console/Ledger.tsx": "d2b0e6e1dadd89ad251bf5082e1c906239935308033082be68c9d8482b720126",
+    "web/src/console/Ledger.test.tsx": "a1c654ff3fbf63417be9504e0cb48dad7748bf5b9c671b4e3355d6bd2532385c",
+    "web/src/console/console-shell.css": "d3c2ea606d940f111cf94563edaaddb404ea9da97a0303f82a32ea3bfdef5a45"
+  },
+  "archmap_unchanged": true,
+  "external": "NONE; source frozen for two independent reviews"
+}

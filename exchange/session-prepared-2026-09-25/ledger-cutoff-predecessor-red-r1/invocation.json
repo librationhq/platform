@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "f50ff788f53d5e7f6a6b4d3822edc3cf342ac4f1",
+  "argv": [
+    "/opt/homebrew/bin/node",
+    "~/.codex/worktrees/platform-landing/Libration AI Platform/web/node_modules/vitest/vitest.mjs",
+    "run",
+    "src/console/Ledger.test.tsx",
+    "-t",
+    "PR77.*(keeps the exact|shows a cutoff-empty|returns to current mode)",
+    "--reporter=verbose"
+  ],
+  "node_version": "v26.0.0",
+  "started": "2026-09-28T17:55:12.314507+00:00",
+  "scope": "Three new UI boundary witnesses on unchanged component; no DB/network/install. Entire old test prefix unchanged."
+}

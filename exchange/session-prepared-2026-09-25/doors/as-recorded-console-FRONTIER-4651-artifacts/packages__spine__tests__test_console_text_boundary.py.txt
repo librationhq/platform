@@ -1,0 +1,85 @@
+"""U2g — THE TEXT BOUNDARY, EVERYWHERE (door 4466 B1, B2, A1, A2).
+
+U2f put one validation handler at the app's root and one text rule on the
+report, SMS and email models. Door 4466 drove the rest of the app. Driven on
+U2f's tip (62644f37), each through its route on a card standing where the act
+succeeds (the lawful body answered 200 on every one):
+
+    field                                NUL                  lone surrogate
+    LoginIn.handle, .password            500 psycopg          422 bound
+    HandoffIn.reason                     500 jsonb fragment   422 bound
+    RatifyIn.issue_class/entity_ref/reason  500 jsonb fragment   422 bound
+    ManualRouteIn.owner_ref, .reason     500 jsonb fragment   422 bound
+    DispositionIn.reason                 500 jsonb fragment   422 bound
+    StaleResolveIn.reason                500 psycopg          422 bound
+    AttestIn.reason_code                 409 quoting it       422 bound
+    FreezeIn.reason                      422 in-handler twin  422 bound
+    CorrectionIn.harmed_recipients[i]    500 jsonb fragment   500 jsonb fragment
+
+"psycopg": the driver refused the NUL client-side (DataError). "jsonb
+fragment": PostgreSQL refused the staged payload and its error text quoted the
+payload up to the fault. "bound": pydantic-core refuses a lone surrogate on a
+length-bounded str, never on a bare one — the list's elements were bare.
+
+Each field now carries `session.storable_text`, the one rule, and every probe
+below gets the handler's value-free 422 before the route's connection opens.
+(2026-09-24, U2i: since U2h, harmed_recipients meets 0050's regex instead.)
+"""
+import json
+import logging
+import os
+import pathlib
+import secrets
+import string
+import sys
+import typing
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+import psycopg  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from packages.spine.api import app as app_module  # noqa: E402
+from packages.spine.api import console_api, session  # noqa: E402
+from packages.spine.notify.compose import record_approval  # noqa: E402
+from packages.spine.notify.correction import issue_correction  # noqa: E402
+from packages.spine.notify.draft import assess_and_draft  # noqa: E402
+from packages.spine.store.fold import fold_staging  # noqa: E402
+from packages.spine.tests import db_util  # noqa: E402
+
+T = db_util.TENANT
+LOGIN = "/api/console/session/login"
+#: This file's own seat, seated below with 0092's crypt(). Its password is a
+#: door-made ASCII marker, fictional, and every 6-character piece of it is
+#: searched for in each refusal; WRONG is a second marker, never seated.
+SEAT = "u2g-door-seat"
+PW = "Kq7Zx4469WvTp"
+WRONG = "Tp9Wv4469XzQk"
+#: The marker every other probe carries, on both sides of its poison.
+MARK = "u2gQz7Wx4469Kp"
+POISONS = {"NUL": "\x00", "surrogate": "\ud800"}
+
+
+def _pieces(mark: str) -> set[str]:
+    return {mark[i:i + 6] for i in range(len(mark) - 5)}
+
+
+def _mark() -> str:
+    """A fresh random marker for a fictional member ref — letters only, so
+    no piece of it is a hex run a UUID in a log line could match."""
+    return "".join(secrets.choice(string.ascii_letters) for _ in range(14))
+
+
+class TextBoundaryRoutes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        db_util.start_db()
+        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+        os.environ["SPINE_TENANT_ID"] = T
+        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+        from fastapi.testclient import TestClient
+        cls.client = TestClient(app_module.app, raise_server_exceptions=False)
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)

@@ -1,0 +1,10 @@
+{
+  "name": "vitest",
+  "started": "2026-09-28T18:08:53.952152+00:00",
+  "finished": "2026-09-28T18:09:24.348295+00:00",
+  "returncode": 0,
+  "reaped": true,
+  "timed_out": false,
+  "owned_group_gone": true,
+  "seconds": 30.39617387499311
+}

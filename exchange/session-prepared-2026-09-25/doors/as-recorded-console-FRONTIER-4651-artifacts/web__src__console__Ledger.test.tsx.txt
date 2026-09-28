@@ -1,0 +1,350 @@
+// PILOT ARC A · phase 2 — THE LEDGER SURFACE, CHECKED.
+//
+// **THIS SUITE IS NOT GATED EITHER**, for the reason `ConsoleShell.test.tsx`
+// states in its own words: `web/` sits outside every gate, CI runs
+// `python evals/run_evals.py`, and wiring vitest in is anchor-branch work the
+// founder owns (Q-15). The layer that IS gated over these files is
+// `packages/spine/tests/test_console_design.py` — it reads every file in this
+// directory, including this one, for colour literals, a third font face, and
+// a size that is not a rung.
+//
+// The properties held here are the ones the python witnesses cannot see: that
+// a BROKEN chain reaches the screen as breakage and does not wear the sealed
+// record's own mark, that a refusal is quiet rather than alarming, and that
+// the two voices stay distinguishable on the `who` line.
+/// <reference types="vite/client" />
+// `?raw` is Vite's own text import (typed by the reference above) — the two
+// sheets as STRINGS, so the cascade witness at the foot of this file reads
+// the same bytes the browser is served. `@types/node` is not a dependency of
+// this workspace and this is not a reason to make it one.
+import consoleTokensCss from './console-tokens.css?raw'
+import consoleShellCss from './console-shell.css?raw'
+
+import { render, screen, waitFor } from '@testing-library/react'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import axe from 'axe-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { Ledger } from './Ledger'
+import type { CardLedger } from './Ledger'
+import { sentence } from './lexicon'
+import { router } from '../router'
+
+const CARD = '11111111-2222-4333-8444-555555555555'
+const E1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+const E2 = 'aaaaaaaa-0000-4000-8000-000000000002'
+
+/** A clean walk: two sealed events, one human act and one machine act.
+ *
+ *  **TYPED AGAINST THE COMPONENT'S OWN WIRE CONTRACT, not shaped freehand.**
+ *  A fixture that only happens to look like the payload is a test agreeing
+ *  with itself; annotated, a field the read renames breaks this file rather
+ *  than passing while the surface goes blank. */
+function cleanLedger(): CardLedger {
+  return {
+    card_id: CARD,
+    entries: [
+      {
+        event_id: E1,
+        seq: 1,
+        literal: 'notice.drafted',
+        actor_type: 'system_job',
+        actor_ref: 'notify.compose',
+        recorded_at: '2026-08-12T20:12:03.000Z',
+      },
+      {
+        event_id: E2,
+        seq: 2,
+        literal: 'notice.approved',
+        actor_type: 'human',
+        actor_ref: 'dean-okonkwo',
+        recorded_at: '2026-08-12T20:14:41.000Z',
+      },
+    ],
+    chain: {
+      entries: 41,
+      breaks: 0,
+      first_break: null,
+      at: '2026-08-12T19:42:00.000Z',
+      checked: ['canonical', 'chain'],
+      unchecked: ['merkle', 'timestamp', 'coverage'],
+    },
+  }
+}
+
+/** The same card on a chain that does not verify. */
+function brokenLedger(): CardLedger {
+  const l = cleanLedger()
+  l.chain.breaks = 2
+  l.chain.first_break = 'seq 7: prev_hash is not the prior row’s row_hash'
+  return l
+}
+
+/** A witnessed seat — the shape `ConsoleShell.tsx` passes down from whoami.
+ *  Fictional, like every identity in this repo. */
+const SEAT = { handle: 'dean-okonkwo', display_name: 'Dean Okonkwo' }
+
+/** Mount the component with one canned answer, inside the console scope the
+ *  sheet targets.
+ *
+ *  **THE SEAT DEFAULTS TO SIGNED-IN since C2-3.** Every property in this file
+ *  except the export pair is about the READ, which is open to everyone; the
+ *  export link is the one thing the seat governs, so defaulting it in keeps
+ *  the other witnesses measuring what they were written to measure. */
+async function withLedger(body: unknown, status = 200,
+                          seat: typeof SEAT | null = SEAT) {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+  const view = render(
+    <main className="console">
+      <Ledger cardId={CARD} seat={seat} />
+    </main>,
+  )
+  return view
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('§7.2 — loading materializes, it never spins', () => {
+  it('renders NOTHING while the read is in flight', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockReturnValue(new Promise<Response>(() => {}))
+    const { container } = render(
+      <main className="console">
+        <Ledger cardId={CARD} />
+      </main>,
+    )
+    // DON'T 10: no spinner exists in this product, and §11-A5b's reading is
+    // that a skeleton mimicking entries that may never exist is worse than
+    // an empty column.
+    expect(container.querySelector('.ledgrid')).toBeNull()
+    expect(container.querySelector('[role="progressbar"]')).toBeNull()
+    expect(container.textContent).toBe('')
+  })
+})
+
+describe("§5.7 — the header states the chain's condition", () => {
+  it('shows entries AND breaks, in the seal register, when clean',
+     async () => {
+    // §5.7's law verbatim: "entry count and break count are BOTH shown;
+    // 'verified' without '0 breaks' is a soft claim."
+    const { container } = await withLedger(cleanLedger())
+    const chip = await waitFor(() => {
+      const el = container.querySelector('.lhead .sealchip')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(chip.textContent).toContain('41 entries')
+    expect(chip.textContent).toContain('0 breaks')
+    expect(chip.textContent).toContain('chain verified')
+    // A clean chain has nothing for the alarm register to say (§2.3's note:
+    // "a console that renders alarm red on a busy-but-working night is in
+    // violation of L2").
+    expect(container.querySelector('.breakage')).toBeNull()
+  })
+
+  it('names WHAT IT DID NOT CHECK, so "verified" is not a soft claim',
+     async () => {
+    // DON'T 4. `proof/verify.py` has five layers; a database walk reaches
+    // two. Voice 3's job is the underside of things — saying which.
+    const { container } = await withLedger(cleanLedger())
+    await waitFor(() => expect(container.querySelector('.lhead')).toBeTruthy())
+    const text = container.textContent!
+    expect(text).toContain('canonical + chain')
+    expect(text).toContain('merkle, timestamp, coverage')
+  })
+})
+
+describe('§2.3 — alarm-red is truth-of-breakage, and here it is true',
+         () => {
+  it('renders a BREAK as breakage, and REFUSES the sealed mark', async () => {
+    // **THE ONE RENDERING THIS WHOLE SCREEN EXISTS TO GET RIGHT.** A broken
+    // chain wearing `.sealchip` would be the record's own mark asserting the
+    // thing that just failed — teal is earned by the state being good
+    // (§5.5's law), and this state is not good.
+    const { container } = await withLedger(brokenLedger())
+    const panel = await waitFor(() => {
+      const el = container.querySelector('.breakage')
+      expect(el).toBeTruthy()
+      return el!
+    })
+    expect(panel.textContent).toContain('The chain does not verify')
+    // DON'T 5 — the count never stands alone; the first break is named.
+    expect(panel.textContent).toContain('seq 7')
+    expect(container.querySelector('.lhead .sealchip')).toBeNull()
+    expect(container.querySelector('.lhead')!.textContent)
+      .toContain('2 breaks')
+    expect(container.querySelector('.lhead')!.textContent)
+      .not.toContain('chain verified')
+  })
+})
+
+describe('§5.7 — every entry is attributed, in the voice its kind earns',
+         () => {
+  it("reads a human's act as `act of` and a machine's as `by`", async () => {
+  it('shows the API’s FLAT refusal without narrowing it', async () => {
+    // The route deliberately does not say whether the card is absent,
+    // foreign, or merely unsealed (no enumeration oracle on an
+    // unauthenticated edge). This surface must not invent the distinction
+    // the API refused to draw.
+    const detail = 'no sealed record is readable for that card from this seat'
+    const { container } = await withLedger({ detail }, 404)
+    await waitFor(() => expect(container.textContent).toContain(detail))
+    // A refusal is the system BEHAVING (§7.3) — it never takes the alarm
+    // register, which belongs to breakage alone.
+    expect(container.querySelector('.breakage')).toBeNull()
+    expect(container.textContent).toContain('✕ no ledger')
+  })
+
+  it('admits a 200 that PARSES TO A FALSY BODY rather than sitting blank',
+     async () => {
+    // The same case the rail meets (`ConsoleShell.tsx`): `null`/`0`/`false`/
+    // `""` resolve, so a truthiness-gated render would sit permanently blank
+    // wearing the appearance reserved for a read still in flight (DON'T 6).
+    const { container } = await withLedger(null)
+    await waitFor(() =>
+      expect(container.textContent).toContain('answered with no record'))
+  })
+})
+
+describe('§5.7 — the export is the one act that is only asking', () => {
+  it('points at the export route and downloads a file', async () => {
+    // §5.9: "asking is free; acting signs your name." An export takes no
+    // hold, no name and no reason — and the browser's own download is the
+    // whole mechanism, so nothing this build wrote sits between a skeptic
+    // and the bytes the server sealed.
+    const { container } = await withLedger(cleanLedger())
+    const a = await waitFor(() => {
+      const el = container.querySelector('a.sealbtn') as HTMLAnchorElement
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(a.getAttribute('href'))
+      .toBe(`/api/console/cards/${CARD}/export`)
+    expect(a.hasAttribute('download')).toBe(true)
+    // §5.7: its caption is law, not copy.
+    expect(a.querySelector('small')!.textContent)
+      .toContain('a skeptic verifies offline')
+  })
+
+  it('WITHHOLDS the link with a reason when nobody is signed in', async () => {
+    // **C2-3 (founder, 2026-08-13) — the export route now carries
+    // `Depends(require_operator)` because its sealed payloads name people.**
+    //
+    // THE DEFECT THIS CLOSES IS THE QUIET ONE, and it is a property of the
+    // ANCHOR rather than of this build: a link is a navigation, so no code
+    // here ever sees the 401 and this surface cannot explain it. What the
+    // browser then does varies — a bare error page, or the response body
+    // saved as `libration-proof-<card>.json`, a refusal wearing the
+    // record's own filename. What does not vary is the console saying
+    // nothing, which is DON'T 6 with the seal's clothes on. (jsdom performs
+    // no navigation, so the assertion below is on what is RENDERED — which
+    // is the half this build controls and the half the cure changes.)
+    //
+    // So the anchor is not rendered at all, and the reason is stated.
+    // RED-first — restore the unconditional `<a>` and this witness FAILS (measured by the door - the guard is live)
+    // while the surface still offers a link that downloads a refusal.
+    // (The sentence above avoids naming a colour on purpose: the design
+    // guard's literal scan reads `word: … <colour> …` in a `//` comment as a
+    // raw value, and it has cost a pass once already.)
+    const { container } = await withLedger(cleanLedger(), 200, null)
+    await waitFor(() =>
+      expect(container.querySelector('.exportrow')).toBeTruthy())
+    expect(container.querySelector('a.sealbtn')).toBeNull()
+    // §7.3 — a mark AND a reason. A withheld affordance with no sentence
+    // beside it is the same silence in a different costume.
+    expect(container.querySelector('.unsigned')!.textContent)
+      .toContain('Sign in to export')
+    // The READ is untouched: the entries and the chain header are open to
+    // everyone (the acting-plane guard gates acts and person-data, never the
+    // ledger). A gate that blanked the record would be the wrong cure.
+    expect(container.querySelectorAll('.lentry').length).toBe(2)
+  })
+})
+
+describe('the shell mounts it, and only when a card was asked for', () => {
+  it('renders no ledger on a bare /console', async () => {
+    // §7.1 — nothing to show is nothing shown. No empty-state card, no
+    // "select a card" prompt; the grid's first column is simply empty.
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({
+        sends_open: true, thrown_by: null, reason: null,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    )
+    router.update({
+      history: createMemoryHistory({ initialEntries: ['/console'] }),
+    })
+    const { container } = render(<RouterProvider router={router} />)
+    await waitFor(() => expect(screen.getByText('This seat')).toBeTruthy())
+    expect(container.querySelector('.ledgrid')).toBeNull()
+  })
+
+  it('renders it when `?card=` names one', async () => {
+    // The shell reads `window.location`, not the router's search — the
+    // reason is in `ConsoleShell.tsx`: `validateSearch` lives in
+    // `router.tsx`, which is not this arc's file. Under memory history the
+    // two diverge, so the harness sets the URL the browser would have set.
+    const before = window.location.href
+    window.history.replaceState({}, '', `/console?card=${CARD}`)
+    try {
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+        const url = String(input)
+        // The shell now mounts the case-room beside the ledger (phase 2b),
+        // so `?card=` fires a third read — `/notices`. Answered with an empty
+        // (but well-formed) notice list so the case-room materializes its
+        // calm empty state without contending for this test's assertion.
+        const body = url.endsWith('/ledger')
+          ? cleanLedger()
+          : url.endsWith('/notices')
+            ? { card_id: CARD, notices: [] }
+            : { sends_open: true, thrown_by: null, reason: null }
+        return Promise.resolve(new Response(JSON.stringify(body), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        }))
+      })
+      router.update({
+        history: createMemoryHistory({ initialEntries: ['/console'] }),
+      })
+      const { container } = render(<RouterProvider router={router} />)
+      await waitFor(() =>
+        expect(container.querySelector('.ledgrid')).toBeTruthy())
+      expect(container.querySelector('.lhead .sealchip')).toBeTruthy()
+    } finally {
+      window.history.replaceState({}, '', before)
+    }
+  })
+})
+
+describe('axe — the necessary layer, never the sufficient one', () => {
+  it('finds no violation on the ledger, clean or broken', async () => {
+    for (const body of [cleanLedger(), brokenLedger()]) {
+      vi.restoreAllMocks()
+      const { container, unmount } = await withLedger(body)
+      await waitFor(() => expect(container.querySelector('.lhead')).toBeTruthy())
+      const result = await axe.run(container, {
+        resultTypes: ['violations', 'incomplete'],
+      })
+      // INCOMPLETE IS NOT A PASS. Under jsdom `colour-contrast` cannot be
+      // measured at all (`a11y.test.tsx:141-144`) — which is exactly why the
+      // breakage panel's alarm pair is pinned one layer down, in
+      // `test_console_design.py`'s ledger.
+      if (result.incomplete.length) {
+        console.log(`axe ledger: ${result.incomplete.length} rule(s) `
+          + `INCOMPLETE (not passes): `
+          + result.incomplete.map((r) => r.id).join(', '))
+      }
+      expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+      unmount()
+    }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// §5.7's LAW ABOUT THE FACE, READ OFF THE CASCADE ITSELF.
+//
