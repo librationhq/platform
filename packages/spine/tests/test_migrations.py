@@ -1327,11 +1327,13 @@ _WEAKENING = re.compile(
     # witness; it closed the behaviour and left the SPELLING to him,
     # because a spelling is paid for in false positives. There are none
     # to pay here — the corpus carries this shape ZERO times, against
-    # 62 `ENABLE ALWAYS TRIGGER` and ~~53~~ **56** `ENABLE ROW LEVEL
+    # ~~62~~ **67** `ENABLE ALWAYS TRIGGER` and ~~53~~ **56** `ENABLE ROW LEVEL
     # SECURITY` that a looser pattern would have reddened. (53 was
     # ALREADY STALE before 0124 — the anchor below read 55 — and 0124's
     # `spine.ai_prose` makes it 56. This comment names that anchor, so
     # it moves with it rather than being left to rot beside it.)
+    # Re-measured 2026-09-28: 0126 adds five ALWAYS statements; the
+    # dated earlier measurements remain in the docstring below.
     # Both are anchored in
     # `test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING`, where
     # the measurement that produces both numbers is written down.
@@ -1593,9 +1595,9 @@ class TestMigrationCorpus(unittest.TestCase):
         cost of a spelling is false positives.
 
         **THE TWO ANCHORS ARE THE WHOLE DIFFICULTY.** `ENABLE ALWAYS
-        TRIGGER` is the STRENGTHENING this corpus uses 62 times — it is
+        TRIGGER` is the STRENGTHENING this corpus uses 67 times — it is
         what makes a guard survive `replica` — and `ENABLE ROW LEVEL
-        SECURITY` is what L2 REQUIRES on every non-global table, 53
+        SECURITY` is what L2 REQUIRES on every non-global table, 56
         times. A pattern loose enough to catch the weakening and sloppy
         enough to catch either of those would redden the entire corpus
         and be "cured" by deleting the law.
@@ -1647,6 +1649,16 @@ class TestMigrationCorpus(unittest.TestCase):
         adds a table that is deliberately OUTSIDE 0007 R4's
         immutable-at-rest class, because prose in a row that forbids
         UPDATE is prose a member can never erase.
+
+        **RE-MEASURED 2026-09-28 (PR48):** the 126-migration corpus has
+        67 comment-stripped ALWAYS occurrences, 74 raw, 63 literal
+        statements naming 62 distinct pairs, and the same four dynamic
+        loop spellings. 0126 adds five literal statements and five pairs.
+        A real scratch apply measured 62 noninternal spine ALWAYS triggers;
+        the RLS catalogue remains 52 ENABLE and 52 FORCE among 66 spine
+        tables. The RLS source anchor remains 56 under both readings.
+        The dated 2026-08-25 and 2026-09-15 measurements above are history;
+        this paragraph and the assertions below describe the current corpus.
         """
         # THE ANCHOR NUMBERS, MEASURED — not trusted. This is what makes
         # the docstring above recomputable: it REDs the day either anchor
@@ -1655,7 +1667,7 @@ class TestMigrationCorpus(unittest.TestCase):
         stripped = [strip_comments(p.read_text()) for p in MIGRATIONS]
         self.assertEqual(
             sum(len(re.findall(r"ENABLE\s+ALWAYS\s+TRIGGER", s, re.IGNORECASE))
-                for s in stripped), 62,
+                for s in stripped), 67,
             "the ENABLE ALWAYS TRIGGER anchor moved. Re-measure it here AND "
             "in the docstring above (and in `_WEAKENING`'s note) — a count "
             "that lives only in prose is one nobody recomputes")

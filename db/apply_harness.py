@@ -936,7 +936,7 @@ def main() -> int:
         psql(f"INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic)"
              f" VALUES ('{T2}', 'ridge-annex', 'Ridge Annex College (synthetic)', true);")
         t2card = psql(f"INSERT INTO spine.cards (tenant_id) VALUES ('{T2}')"
-                      " RETURNING card_id;")
+                      " RETURNING card_id;", tenant=T2)
         psql("INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)"
              f" VALUES ('{TENANT}', '{t2card}', 1);", tenant=TENANT,
              user="spine_app", expect_fail=True,

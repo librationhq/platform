@@ -70,7 +70,15 @@ class DamperTest(unittest.TestCase):
             cur.execute("DELETE FROM spine.event_staging")
             cur.execute("DELETE FROM spine.reports")
             cur.execute("DELETE FROM spine.dek_registry")
-            cur.execute("DELETE FROM spine.cards")
+            # Autocommit fires each tenant's deferred checks before switching
+            # context. The owner can see all rows, but still owes their context.
+            tenants = cur.execute("SELECT DISTINCT tenant_id FROM spine.cards").fetchall()
+            try:
+                for (tenant,) in tenants:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant),))
+                    cur.execute("DELETE FROM spine.cards WHERE tenant_id=%s", (tenant,))
+            finally:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T,))
 
     def _q(self, sql, *params):
         with self.conn.cursor() as cur:
