@@ -925,3 +925,72 @@ describe('W-1 — a LIST detail is no sentence, never "[object Object]"', () => 
       expect(said).not.toContain('[object Object]')
     }, 20000)
 })
+
+
+// PR-34 · 2026-09-28. Actual router and ordinary sign-in, no action controls.
+const READ_CARD = '11111111-2222-4333-8444-555555555555'
+const siblingReads = [
+  ['escalations', 'the last inch could not be read from this seat', 'No one is unreached'],
+  ['quarantine', 'what the machine destroyed could not be read from this seat', 'The machine has destroyed nothing'],
+  ['dispatch', 'the dispatch lane could not be read', 'Nothing waits on this lane'],
+  ['holds', 'what holds this card open could not be read', 'Nothing holds this card open'],
+  ['ledger', '✕ no ledger', 'Nothing is sealed under this card yet.'],
+] as const
+
+function siblingBody(name: string) {
+  if (name === 'escalations') return { escalations: [] }
+  if (name === 'quarantine') return { quarantined: [] }
+  if (name === 'dispatch') return { pages: [], assignments: [] }
+  if (name === 'holds') return { card_id: READ_CARD, overlay: 'none',
+    live_overlays: [], unserved: [], in_flight: [], open_tasks: [],
+    correction_holds: [], rest_holds: [] }
+  return { card_id: READ_CARD, entries: [], chain: { entries: 0, breaks: 0,
+    first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
+    unchecked: ['merkle', 'timestamp', 'coverage'] } }
+}
+
+function openReadBody(url: string) {
+  if (url.endsWith('/queue')) return { rows: [], total: 0, assist_banner: null,
+    backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } }
+  if (url.endsWith('/notices')) return { card_id: READ_CARD, notices: [] }
+  return OPEN_POSTURE
+}
+
+describe('PR-34 existing gated reads follow ordinary sign-in', () => {
+  afterEach(() => window.history.replaceState({}, '', '/'))
+  it.each(siblingReads)('%s refreshes after the actual form resolves a seat', async (name, refused, current) => {
+    let signedIn = false
+    const calls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      calls.push(url)
+      if (url.endsWith('/session/login')) {
+        signedIn = true
+        return Promise.resolve(jsonResponse({}))
+      }
+      if (url.endsWith('/session/whoami')) return Promise.resolve(signedIn
+        ? jsonResponse(OPERATOR) : jsonResponse({}, 401))
+      const sibling = siblingReads.find(([leaf]) => url.endsWith('/' + leaf))
+      if (sibling) return Promise.resolve(signedIn
+        ? jsonResponse(siblingBody(sibling[0])) : jsonResponse({}, 401))
+      if (url.endsWith('/late-disposition')) return Promise.resolve(jsonResponse({}, 404))
+      return Promise.resolve(jsonResponse(openReadBody(url)))
+    })
+    window.history.replaceState({}, '', `/console?card=${READ_CARD}`)
+    const view = await at('/console')
+    await waitFor(() => expect(screen.getByText(refused)).toBeTruthy())
+    const before = calls.filter(url => url.endsWith('/' + name)).length
+    const openBefore = calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))
+    const openNodes = ['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: OPERATOR.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(screen.getByText(OPERATOR.seat)).toBeTruthy())
+    await waitFor(() => expect(calls.filter(url => url.endsWith('/' + name)).length).toBeGreaterThan(before))
+    await waitFor(() => expect(view.container.textContent).toContain(current))
+    expect(screen.queryByText(refused)).toBeNull()
+    expect(calls.filter(url => /\/(queue|notices|send-posture)$/.test(url))).toEqual(openBefore)
+    expect(['.storm', '.caseroom', '.rail'].map(selector => view.container.querySelector(selector))).toEqual(openNodes)
+    expect(calls.filter(url => url.includes('/freeze') || url.includes('/stamp'))).toEqual([])
+  })
+})
