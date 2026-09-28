@@ -909,7 +909,7 @@ export function ConsoleShell() {
               acts, so a signed-out browser meets the amber admission
               rather than a row.) */}
           {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
-          {card && <LateDisposition cardId={card} />}
+          {card && <LateDisposition cardId={card} session={seat} />}
           {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
               reason: the `Sends` row now carries the FREEZE SWITCH, the act
