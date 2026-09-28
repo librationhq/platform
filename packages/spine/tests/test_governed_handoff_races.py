@@ -4,7 +4,6 @@ These tests do not qualify the handoff performer, actual DB-role authority,
 real delivery, hostile-host storage, or power-loss recovery. Future fake imports
 are deliberately method-local; no missing-import failure earns predecessor RED.
 """
-import copy
 import hashlib
 import importlib
 import json
@@ -15,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from uuid import uuid4
 
 
@@ -65,7 +65,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
             request_sha256=hashlib.sha256(encoded(self.request)).hexdigest())
 
     def rows(self):
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn:
             return {name: conn.execute(f"SELECT * FROM {name}").fetchall()
                     for name in ("receipts", "calls", "store")}
 
@@ -122,13 +122,17 @@ class GovernedFakeReceiptTest(unittest.TestCase):
                            ("rendered_text", "An arbitrary message"),
                            ("artifact_sha256", "A" * 64)]:
             invalid.append(encoded(dict(self.request, **{key: value})))
+        altered = self.request["rendered_text"].replace(". Use", "! Use")
+        invalid.append(encoded(dict(self.request, rendered_text=altered,
+            rendered_sha256=hashlib.sha256(altered.encode()).hexdigest())))
         for value in invalid:
             with self.subTest(request=value):
                 self.assertEqual(self.fake.accept(
                     value, entry=encoded(self.entry)).status, "conflict")
         for key, value in [("lease_generation", True), ("lease_generation", 0),
                            ("entry_at_db", "2026-01-01T00:00:00"),
-                           ("first_due_at_db", "not-a-date"), ("extra", 1)]:
+                           ("first_due_at_db", "not-a-date"), ("extra", 1),
+                           ("entry_epoch", {"oversize": "x" * 9000})]:
             with self.subTest(entry=key):
                 self.assertEqual(self.fake.accept(base, entry=encoded(
                     dict(self.entry, **{key: value}))).status, "conflict")
@@ -202,7 +206,7 @@ class GovernedFakeReceiptTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.fake_module.initialize_fake_store(
                 self.directory, store_uuid=str(uuid4()))
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn:
             for sql in ("DELETE FROM receipts", "UPDATE receipts SET receipt='{}'",
                         "DELETE FROM store", "DELETE FROM calls"):
                 with self.subTest(sql=sql), self.assertRaises(sqlite3.DatabaseError):
