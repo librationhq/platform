@@ -270,5 +270,24 @@ class NamespaceCureTest(unittest.TestCase):
         for now in [5.0, 6.0]:
             with self.assertRaises(ValueError): ns.remaining(5.0, now)
 
+    def test_marker_helpers_refuse_malformed_shapes_even_in_matching_context(self):
+        for field, value in [("source_sha256", 1), ("source_sha256", "short"),
+                             ("attempt", True), ("namespace", "invalid")]:
+            with self.subTest(field=field, value=value):
+                _, context, prefix, ready, _, _ = held_model()
+                context[field] = value; ready[field] = value
+                with self.assertRaises(ValueError):
+                    ns.validate_ready(ready, context, ready["leader"], prefix)
+        for field, value in [("schema", True), ("source_sha256", "short"),
+                             ("nonce", "bad"), ("prefix_records", 3.0),
+                             ("prefix_bytes", False), ("namespace", "invalid")]:
+            with self.subTest(release_field=field):
+                _, _, _, ready, _, _ = held_model(); ready[field] = value
+                raw = (json.dumps(ready, sort_keys=True) + "\n").encode()
+                release = {**ready, "phase": "release-held-child",
+                           "ready_sha256": hashlib.sha256(raw).hexdigest()}
+                with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+
+
 if __name__ == "__main__":
     unittest.main()

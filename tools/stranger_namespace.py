@@ -204,10 +204,27 @@ def make_ready(context, leader, prefix):
         "prefix_records": len(prefix.splitlines())}
 
 
+def ready_shape(marker):
+    require(isinstance(marker, dict) and set(marker) == {
+        "schema", "attempt", "nonce", "source_sha256", "scenario", "phase", "namespace",
+        "supervisor", "leader", "prefix_bytes", "prefix_sha256", "prefix_records"}, "ready fields")
+    identity(marker["supervisor"], init=True)
+    identity(marker["leader"])
+    require(type(marker["schema"]) is int and marker["schema"] == 1, "ready schema")
+    require(type(marker["prefix_records"]) is int and marker["prefix_records"] == 3,
+            "ready prefix position")
+    require(type(marker["prefix_bytes"]) is int and marker["prefix_bytes"] > 0,
+            "ready prefix size")
+    for key, pattern in [("attempt", r"[A-Za-z0-9_-]{1,64}"), ("nonce", r"[0-9a-f]{32}"),
+                         ("source_sha256", r"[0-9a-f]{64}"), ("prefix_sha256", r"[0-9a-f]{64}"),
+                         ("namespace", r"pid:\[[1-9][0-9]*\]")]:
+        require(isinstance(marker[key], str) and re.fullmatch(pattern, marker[key]), key)
+    require(marker["scenario"] == "held" and marker["phase"] == "child-acknowledged-unreleased",
+            "ready scenario/phase")
+
+
 def validate_ready(marker, context, leader, prefix):
-    require(isinstance(marker, dict), "ready object")
-    identity(marker.get("supervisor"), init=True)
-    identity(marker.get("leader"))
+    ready_shape(marker)
     require(isinstance(context.get("nonce"), str) and re.fullmatch(
         r"[0-9a-f]{32}", context["nonce"]), "nonce")
     require(context["scenario"] == "held", "held profile")
@@ -215,6 +232,7 @@ def validate_ready(marker, context, leader, prefix):
 
 
 def validate_release(marker, ready, ready_raw):
+    ready_shape(ready)
     require(ready_raw == marker_bytes(ready), "noncanonical ready bytes")
     exact(marker, {**ready, "phase": "release-held-child",
                    "ready_sha256": hashlib.sha256(ready_raw).hexdigest()})
