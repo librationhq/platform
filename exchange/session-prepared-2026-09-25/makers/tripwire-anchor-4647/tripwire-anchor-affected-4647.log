@@ -1,0 +1,319 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+OWNED_VOLUMES: ["9484ba3f80ca5f304dd0d835696bac6251e6cc71598251613d19d8a52e5fe28e"]
+test_content_commitment_is_salted_door_f2 (packages.spine.tests.test_intake.IntakeSliceTest.test_content_commitment_is_salted_door_f2) ... ok
+test_fold_actor_mapping_door_f7 (packages.spine.tests.test_intake.IntakeSliceTest.test_fold_actor_mapping_door_f7) ... ok
+test_fold_quarantines_poison_and_keeps_going (packages.spine.tests.test_intake.IntakeSliceTest.test_fold_quarantines_poison_and_keeps_going) ... ok
+test_intake_is_one_transaction (packages.spine.tests.test_intake.IntakeSliceTest.test_intake_is_one_transaction) ... ok
+test_provenance_seals_with_its_law_shape (packages.spine.tests.test_intake.IntakeSliceTest.test_provenance_seals_with_its_law_shape) ... ok
+test_quarantine_preserves_the_actor_door_f4 (packages.spine.tests.test_intake.IntakeSliceTest.test_quarantine_preserves_the_actor_door_f4) ... ok
+test_report_lands_atomically (packages.spine.tests.test_intake.IntakeSliceTest.test_report_lands_atomically) ... ok
+test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) ... ok
+test_shred_erases_when_reporter_is_literally_anonymous (packages.spine.tests.test_intake.IntakeSliceTest.test_shred_erases_when_reporter_is_literally_anonymous) ... ok
+test_shred_kills_the_commitment_door_f2 (packages.spine.tests.test_intake.IntakeSliceTest.test_shred_kills_the_commitment_door_f2) ... ok
+test_shred_refuses_when_it_erases_nothing (packages.spine.tests.test_intake.IntakeSliceTest.test_shred_refuses_when_it_erases_nothing) ... ok
+test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE (packages.spine.tests.test_intake.IntakeSliceTest.test_the_TRIPWIRE_FOLD_DEPENDS_ON_THE_INTERPRETERS_UNICODE_TABLE)
+**PINS AN OPEN HOLE IN THE EMERGENCY LANE. GREEN BECAUSE THE ... ok
+test_tripwire_fires_overlay_english (packages.spine.tests.test_intake.IntakeSliceTest.test_tripwire_fires_overlay_english) ... ok
+test_tripwire_is_multilingual (packages.spine.tests.test_intake.IntakeSliceTest.test_tripwire_is_multilingual) ... ok
+test_tripwire_reaches_bystander_shooting_phrasings_door_f11 (packages.spine.tests.test_intake.IntakeSliceTest.test_tripwire_reaches_bystander_shooting_phrasings_door_f11) ... ok
+test_tripwire_reaches_the_gravest_english (packages.spine.tests.test_intake.IntakeSliceTest.test_tripwire_reaches_the_gravest_english) ... ok
+test_tripwire_recall_bias_door_f1 (packages.spine.tests.test_intake.IntakeSliceTest.test_tripwire_recall_bias_door_f1) ... ok
+OWNED_VOLUMES: ["1b7263afb79c9c1dfde51c45029ee3c5889ad3a6de8a58fea4dcc338e43f6106", "9484ba3f80ca5f304dd0d835696bac6251e6cc71598251613d19d8a52e5fe28e"]
+test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_SAYS_THE_SAME_WORDS (packages.spine.tests.test_damper.DamperTest.test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_SAYS_THE_SAME_WORDS)
+**THE CLASS CURE.** The source-channel vocabulary is stated ... ok
+test_EVERY_HOME_OF_THE_TIER_VOCABULARY_SAYS_THE_SAME_WORDS (packages.spine.tests.test_damper.DamperTest.test_EVERY_HOME_OF_THE_TIER_VOCABULARY_SAYS_THE_SAME_WORDS)
+**THE SIBLING THE CHANNEL CURE LEFT BEHIND, FOUND BY THE .SQL ... ok
+test_NO_DIGEST_of_a_members_words_is_written_once_the_CAP_decides (packages.spine.tests.test_damper.DamperTest.test_NO_DIGEST_of_a_members_words_is_written_once_the_CAP_decides)
+**`and landed + queued < cap` — the P3-10 leg — had no ... ok
+test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO (packages.spine.tests.test_damper.DamperTest.test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO)
+**THE RE-DOOR'S WAVE-2 F-1, CURED BY 0110 AND WITNESSED HERE.** ... ok
+test_a_BAD_PROVENANCE_PAST_THE_THROTTLE_is_refused_not_QUEUED (packages.spine.tests.test_damper.DamperTest.test_a_BAD_PROVENANCE_PAST_THE_THROTTLE_is_refused_not_QUEUED)
+**`_validate`'s `for leg in ("source", "chain")` loop had no ... ok
+test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF (packages.spine.tests.test_damper.DamperTest.test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF)
+**`"id" not in claimed` — the first leg of the drain's two-axis ... ok
+test_a_QUEUED_member_sms_report_LANDS_and_is_never_SWEPT (packages.spine.tests.test_damper.DamperTest.test_a_QUEUED_member_sms_report_LANDS_and_is_never_SWEPT)
+**THE INSTANCE, DRIVEN END TO END.** Before `0100` this is what ... ok
+test_a_SHORT_report_is_NOT_judged_by_its_STOPWORD_RATIO (packages.spine.tests.test_damper.DamperTest.test_a_SHORT_report_is_NOT_judged_by_its_STOPWORD_RATIO)
+**`if len(words) < 6: return False` had no witness.** Every LEP ... ok
+test_a_burst_of_identical_reports_collapses_to_the_queue (packages.spine.tests.test_damper.DamperTest.test_a_burst_of_identical_reports_collapses_to_the_queue) ... ok
+test_a_collapsed_LEP_report_keeps_its_lane (packages.spine.tests.test_damper.DamperTest.test_a_collapsed_LEP_report_keeps_its_lane) ... ok
+test_a_collapsed_row_is_deferred_not_dropped (packages.spine.tests.test_damper.DamperTest.test_a_collapsed_row_is_deferred_not_dropped) ... ok
+test_a_neighbours_flood_does_not_slow_this_tenants_intake (packages.spine.tests.test_damper.DamperTest.test_a_neighbours_flood_does_not_slow_this_tenants_intake) ... ok
+test_admission_count_is_indexed_at_flood_scale (packages.spine.tests.test_damper.DamperTest.test_admission_count_is_indexed_at_flood_scale) ... ok
+test_an_UNROUTABLE_channel_PAST_THE_THROTTLE_is_refused_not_QUEUED (packages.spine.tests.test_damper.DamperTest.test_an_UNROUTABLE_channel_PAST_THE_THROTTLE_is_refused_not_QUEUED)
+**`_validate`'s channel leg had no witness.** ... ok
+test_an_emergency_is_never_content_throttled (packages.spine.tests.test_damper.DamperTest.test_an_emergency_is_never_content_throttled) ... ok
+test_any_undrainable_row_quarantines_door_r3a (packages.spine.tests.test_damper.DamperTest.test_any_undrainable_row_quarantines_door_r3a) ... ok
+test_backlog_keeps_the_door_damped_door_f1 (packages.spine.tests.test_damper.DamperTest.test_backlog_keeps_the_door_damped_door_f1) ... ok
+test_backlog_read_saturates_at_the_cap (packages.spine.tests.test_damper.DamperTest.test_backlog_read_saturates_at_the_cap) ... ok
+test_bad_occurred_at_refused_at_entry_door_r5b (packages.spine.tests.test_damper.DamperTest.test_bad_occurred_at_refused_at_entry_door_r5b) ... ok
+test_bad_provenance_refused_at_entry_door_r4b (packages.spine.tests.test_damper.DamperTest.test_bad_provenance_refused_at_entry_door_r4b) ... ok
+test_cap_holds_under_concurrency_door_f6 (packages.spine.tests.test_damper.DamperTest.test_cap_holds_under_concurrency_door_f6) ... ok
+test_claim_order_matches_the_law (packages.spine.tests.test_damper.DamperTest.test_claim_order_matches_the_law) ... ok
+test_data_failures_are_still_poison_door_r5a (packages.spine.tests.test_damper.DamperTest.test_data_failures_are_still_poison_door_r5a) ... ok
+test_drain_claim_is_indexed_at_flood_scale (packages.spine.tests.test_damper.DamperTest.test_drain_claim_is_indexed_at_flood_scale) ... ok
+test_drain_preserves_occurred_at_door_f5 (packages.spine.tests.test_damper.DamperTest.test_drain_preserves_occurred_at_door_f5) ... ok
+test_drained_overflow_becomes_a_real_report (packages.spine.tests.test_damper.DamperTest.test_drained_overflow_becomes_a_real_report) ... ok
+test_drained_row_leaves_no_plaintext_behind_door_f4 (packages.spine.tests.test_damper.DamperTest.test_drained_row_leaves_no_plaintext_behind_door_f4) ... ok
+test_empty_content_refused_at_entry (packages.spine.tests.test_damper.DamperTest.test_empty_content_refused_at_entry) ... ok
+test_full_queue_still_drains_door_r2_1 (packages.spine.tests.test_damper.DamperTest.test_full_queue_still_drains_door_r2_1) ... ok
+test_infrastructure_failure_never_files_a_good_row_as_poison (packages.spine.tests.test_damper.DamperTest.test_infrastructure_failure_never_files_a_good_row_as_poison) ... ok
+test_marks_are_the_word_in_scripts_that_use_them (packages.spine.tests.test_damper.DamperTest.test_marks_are_the_word_in_scripts_that_use_them) ... ok
+test_near_duplicates_collapse_and_different_reports_do_not (packages.spine.tests.test_damper.DamperTest.test_near_duplicates_collapse_and_different_reports_do_not) ... ok
+test_odd_but_valid_timestamp_dialects_land_door_r6 (packages.spine.tests.test_damper.DamperTest.test_odd_but_valid_timestamp_dialects_land_door_r6) ... ok
+test_overflow_orders_tripwire_and_lep_first (packages.spine.tests.test_damper.DamperTest.test_overflow_orders_tripwire_and_lep_first) ... ok
+test_past_the_limit_overflows_and_is_never_dropped (packages.spine.tests.test_damper.DamperTest.test_past_the_limit_overflows_and_is_never_dropped) ... ok
+test_queue_age_is_observable (packages.spine.tests.test_damper.DamperTest.test_queue_age_is_observable) ... ok
+test_queue_age_read_is_indexed_at_flood_scale (packages.spine.tests.test_damper.DamperTest.test_queue_age_read_is_indexed_at_flood_scale) ... ok
+test_same_priority_drains_oldest_first (packages.spine.tests.test_damper.DamperTest.test_same_priority_drains_oldest_first) ... ok
+test_symbol_only_bodies_are_not_all_one_key (packages.spine.tests.test_damper.DamperTest.test_symbol_only_bodies_are_not_all_one_key) ... ok
+test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE (packages.spine.tests.test_damper.DamperTest.test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE)
+**`AND verification_tier = 'unverified'` in ... ok
+test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE (packages.spine.tests.test_damper.DamperTest.test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE)
+**PINS AN OPEN HOLE. IT IS GREEN BECAUSE THE HOLE IS OPEN, AND ... ok
+test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain (packages.spine.tests.test_damper.DamperTest.test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain)
+**`arrived_at=queued_at` had no witness.** Its own comment says ... ok
+test_the_bad_TIMESTAMP_refusal_is_THE_DOORS_OWN_sentence (packages.spine.tests.test_damper.DamperTest.test_the_bad_TIMESTAMP_refusal_is_THE_DOORS_OWN_sentence)
+**`_validate`'s ISO-8601 leg had no witness.** Deleting the ... ok
+test_the_burst_throttle_never_drops_anything (packages.spine.tests.test_damper.DamperTest.test_the_burst_throttle_never_drops_anything) ... ok
+test_the_burst_window_is_short (packages.spine.tests.test_damper.DamperTest.test_the_burst_window_is_short) ... ok
+test_the_content_key_is_not_a_person_key (packages.spine.tests.test_damper.DamperTest.test_the_content_key_is_not_a_person_key) ... ok
+test_the_key_expires_with_the_burst (packages.spine.tests.test_damper.DamperTest.test_the_key_expires_with_the_burst) ... ok
+test_the_key_expiry_is_EXTENDED_by_each_hit (packages.spine.tests.test_damper.DamperTest.test_the_key_expiry_is_EXTENDED_by_each_hit) ... ok
+test_the_key_is_scoped_to_tenant_and_channel (packages.spine.tests.test_damper.DamperTest.test_the_key_is_scoped_to_tenant_and_channel) ... ok
+test_the_limit_is_not_person_attached (packages.spine.tests.test_damper.DamperTest.test_the_limit_is_not_person_attached) ... ok
+test_the_short_clock_clears_the_key_the_write_path_touches (packages.spine.tests.test_damper.DamperTest.test_the_short_clock_clears_the_key_the_write_path_touches) ... ok
+test_the_throttle_actually_sheds_load (packages.spine.tests.test_damper.DamperTest.test_the_throttle_actually_sheds_load) ... ok
+test_the_worker_is_what_makes_the_clock_real (packages.spine.tests.test_damper.DamperTest.test_the_worker_is_what_makes_the_clock_real) ... ok
+test_two_drainers_never_double_land_door_f3 (packages.spine.tests.test_damper.DamperTest.test_two_drainers_never_double_land_door_f3) ... ok
+test_unknown_channel_is_refused_at_entry_not_enqueued (packages.spine.tests.test_damper.DamperTest.test_unknown_channel_is_refused_at_entry_not_enqueued) ... ok
+test_verified_intake_is_not_damped_by_unverified_flood (packages.spine.tests.test_damper.DamperTest.test_verified_intake_is_not_damped_by_unverified_flood) ... ok
+test_world_shaped_failures_never_delete_a_good_row_door_r5a (packages.spine.tests.test_damper.DamperTest.test_world_shaped_failures_never_delete_a_good_row_door_r5a) ... ok
+OWNED_VOLUMES: ["1b7263afb79c9c1dfde51c45029ee3c5889ad3a6de8a58fea4dcc338e43f6106", "9484ba3f80ca5f304dd0d835696bac6251e6cc71598251613d19d8a52e5fe28e", "e4c96e8387a1d54a2ba8e6b29e00dc1ad59dc360e548ac420115aac0077108e6"]
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write (packages.spine.tests.test_api.ApiEvidenceTest.test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write)
+G-15 piece 3's surface, reachable at last. ... ok
+OWNED_VOLUMES: ["1b7263afb79c9c1dfde51c45029ee3c5889ad3a6de8a58fea4dcc338e43f6106", "4784e07600c4a101b1914b2eb7106e6bfd4ae1c147c6fb20426f7b700fee7a61", "9484ba3f80ca5f304dd0d835696bac6251e6cc71598251613d19d8a52e5fe28e", "e4c96e8387a1d54a2ba8e6b29e00dc1ad59dc360e548ac420115aac0077108e6"]
+test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent (packages.spine.tests.test_api.ApiSliceTest.test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent)
+Door 4449 A4: every route but the two fixed ones answered FastAPI's ... ok
+test_deflection_seal_malformed_id_is_422 (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_malformed_id_is_422) ... ok
+test_deflection_seal_refused_without_live_deflection (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_refused_without_live_deflection) ... ok
+test_deflection_seal_stages_at_confirmed_render (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_stages_at_confirmed_render) ... ok
+test_deflection_seal_survives_concurrency (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_survives_concurrency) ... ok
+test_emergency_deflection_does_not_wait_on_the_queue (packages.spine.tests.test_api.ApiSliceTest.test_emergency_deflection_does_not_wait_on_the_queue) ... ok
+test_emergency_text_returns_redirect_flag (packages.spine.tests.test_api.ApiSliceTest.test_emergency_text_returns_redirect_flag) ... ok
+test_empty_content_is_refused (packages.spine.tests.test_api.ApiSliceTest.test_empty_content_is_refused) ... ok
+test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too (packages.spine.tests.test_api.ApiSliceTest.test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too)
+A NUL, a lone surrogate (as raw invalid UTF-8 and as a `\ud800` ... ok
+test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) ... ok
+test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) ... ok
+test_flood_queues_at_the_edge_and_says_so_honestly (packages.spine.tests.test_api.ApiSliceTest.test_flood_queues_at_the_edge_and_says_so_honestly) ... ok
+test_forged_tier_and_channel_refused_at_the_edge (packages.spine.tests.test_api.ApiSliceTest.test_forged_tier_and_channel_refused_at_the_edge) ... ok
+test_handoff_confirmed_without_a_session_is_401 (packages.spine.tests.test_api.ApiSliceTest.test_handoff_confirmed_without_a_session_is_401)
+The M5a door's #9: the release route had no HTTP witness at ... ok
+test_invalid_tier_is_refused_typed (packages.spine.tests.test_api.ApiSliceTest.test_invalid_tier_is_refused_typed) ... ok
+test_openapi_schema_emits_the_seam (packages.spine.tests.test_api.ApiSliceTest.test_openapi_schema_emits_the_seam) ... ok
+test_oversize_reporter_ref_refused_door_f3 (packages.spine.tests.test_api.ApiSliceTest.test_oversize_reporter_ref_refused_door_f3) ... ok
+test_provenance_is_server_derived_door_f2 (packages.spine.tests.test_api.ApiSliceTest.test_provenance_is_server_derived_door_f2) ... ok
+test_provenance_shape_enforced_at_the_edge (packages.spine.tests.test_api.ApiSliceTest.test_provenance_shape_enforced_at_the_edge) ... ok
+test_server_seals_its_own_provenance (packages.spine.tests.test_api.ApiSliceTest.test_server_seals_its_own_provenance) ... ok
+test_the_OPENAPI_document_declares_the_answers_the_wire_gives (packages.spine.tests.test_api.ApiSliceTest.test_the_OPENAPI_document_declares_the_answers_the_wire_gives)
+Doors 4447 A5, 4455 A4: both fixed-body routes advertised FastAPI's ... ok
+test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it (packages.spine.tests.test_api.ApiSliceTest.test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it)
+**RULING ④'s MACHINE HALF, witnessed at the route (the M5a ... ok
+test_EVERY_FIELD_EVERY_RULE_READS_IS_A_REAL_CONTRACT_FIELD (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_EVERY_FIELD_EVERY_RULE_READS_IS_A_REAL_CONTRACT_FIELD)
+**A RULE THAT READS A FIELD THAT DOES NOT EXIST IS SILENT ... ok
+test_TWO_CASES_may_not_share_a_NAME (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_TWO_CASES_may_not_share_a_NAME)
+A citation that resolves to two cases resolves to neither. ... ok
+test_a_LOCATION_authored_as_a_NODE_ID_is_refused (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_LOCATION_authored_as_a_NODE_ID_is_refused)
+**INVERSION 3 — `pk.blanks_kept.01/.02`, two cases, cured ... ok
+test_a_MALFORMED_ABSENT_sentinel_is_REFUSED_rather_than_IGNORED (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_MALFORMED_ABSENT_sentinel_is_REFUSED_rather_than_IGNORED)
+**THE TYPO HOLE, CLOSED IN THE SAME ACT THAT OPENS THE DOOR.** ... ok
+test_a_MISTAGGED_or_MISCHANNELLED_case_is_refused (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_MISTAGGED_or_MISCHANNELLED_case_is_refused)
+Coverage that does not exist is worse than absent coverage: ... ok
+test_a_STRUCK_FIELD_authored_FILLED_is_refused_IN_HIS_OWN_WORDS (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_STRUCK_FIELD_authored_FILLED_is_refused_IN_HIS_OWN_WORDS)
+**INVERSION 1 — `pk.{team,priority,both}_filled` + ... ok
+test_a_U7_DUPLICATE_LINK_with_NO_LIST_SHOWN_ABOVE_is_refused (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_U7_DUPLICATE_LINK_with_NO_LIST_SHOWN_ABOVE_is_refused)
+**RULE 7, added 2026-08-30** (the corpus-cure door), and the ... ok
+test_a_U8_GROUP_NAME_shaped_like_an_IDENTIFIER_is_refused (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_U8_GROUP_NAME_shaped_like_an_IDENTIFIER_is_refused)
+**THE `pk.*_filled` SHAPE, ONE STEP OVER — RULE 6, added ... ok
+test_a_case_carrying_PERSON_DATA_is_refused_BY_NAME (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_a_case_carrying_PERSON_DATA_is_refused_BY_NAME)
+D-018 at the door. A corpus is exactly where a real address ... ok
+test_an_ANSWER_for_a_step_NOBODY_ASKS_is_refused_BY_NAME (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_an_ANSWER_for_a_step_NOBODY_ASKS_is_refused_BY_NAME)
+C5-5 put U5 in `STEPS_WITHOUT_AN_INPUT`: the runner seals its ... ok
+test_an_EXPECTATION_THAT_VIOLATES_A_CONTRACT_is_refused_BY_NAME (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_an_EXPECTATION_THAT_VIOLATES_A_CONTRACT_is_refused_BY_NAME)
+**THE ONE.** C5-4 struck U7's `responsible_team`; a case that ... ok
+test_the_PERSON_IMPLICATING_pair_may_not_DISAGREE_in_either_direction (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_the_PERSON_IMPLICATING_pair_may_not_DISAGREE_in_either_direction)
+**INVERSIONS 2 AND 4, from ONE ground.** `u4.never_lowers_u1` ... ok
+test_the_SENTINELS_REASON_walks_the_FICTIONAL_REGISTER (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_the_SENTINELS_REASON_walks_the_FICTIONAL_REGISTER)
+A new place to put prose is a new place for a real address to ... ok
+test_the_SENTINEL_reaches_the_CONTRACTS_as_the_null_it_MEANS (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_the_SENTINEL_reaches_the_CONTRACTS_as_the_null_it_MEANS)
+**ONE TRANSLATION POINT, AND IT IS LOAD-BEARING TWICE.** ... ok
+test_the_TURN_GUARDS_ANCHORS_ARE_HELD_TO_HIS_RATIFIED_TEXT (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_the_TURN_GUARDS_ANCHORS_ARE_HELD_TO_HIS_RATIFIED_TEXT)
+**A RULE THAT OUTLIVES THE SENTENCE THAT GAVE IT STANDING IS A ... ok
+test_the_TWO_ABSOLUTE_COUNTING_RULES_beyond_the_four_inversions (packages.spine.tests.test_corpus.ADefectiveCaseIsREFUSED.test_the_TWO_ABSOLUTE_COUNTING_RULES_beyond_the_four_inversions)
+U6's *"Short phrases, at most three."* and U3's *"answer ... ok
+test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_a_BAND_CASES_ID_and_its_EXPECTED_BAND_are_ONE_ANSWER)
+**THE +7 THAT MOVED THE PIN WAS STRUCTURALLY INERT, AND THIS IS ... ok
+test_a_case_AWAITING_HIS_RULING_buys_no_floor (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_a_case_AWAITING_HIS_RULING_buys_no_floor)
+D-061: the hand authors everything AUTHORABLE, and where canon ... ok
+test_every_authored_case_LOADS_and_the_count_is_PINNED (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_every_authored_case_LOADS_and_the_count_is_PINNED) ... ok
+test_the_ABSENT_assertions_are_PINNED_and_carry_their_REASONS (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_the_ABSENT_assertions_are_PINNED_and_carry_their_REASONS)
+**WHICH CASES MEAN "ASSERT ABSENT", MEASURED RATHER THAN ... ok
+test_the_AC14_cross_references_buy_no_AC6_floor (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_the_AC14_cross_references_buy_no_AC6_floor)
+The sealed lane's U1 basis, verbatim: its 128 cases ... ok
+test_the_COVERAGE_names_every_EMPTY_stratum_and_PRINTS_the_rest (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_the_COVERAGE_names_every_EMPTY_stratum_and_PRINTS_the_rest)
+**SILENCE MADE VISIBLE.** 824 is the ratified floor; 47 primary ... ok
+test_the_TRIPWIRE_verdict_each_case_DECLARES_is_the_REAL_one (packages.spine.tests.test_corpus.TheCorpusOnDisk.test_the_TRIPWIRE_verdict_each_case_DECLARES_is_the_REAL_one)
+The lexicon's blindness is the LEP lane's whole risk, so it is ... ok
+test_the_DERIVED_strata_are_kept_OUT_of_his_number (packages.spine.tests.test_corpus.TheFloorIsTranscribedFaithfully.test_the_DERIVED_strata_are_kept_OUT_of_his_number)
+The §2 expansion rule adds strata for gates ruled after D-058 ... ok
+test_the_ratified_strata_sum_to_the_824_he_RATIFIED (packages.spine.tests.test_corpus.TheFloorIsTranscribedFaithfully.test_the_ratified_strata_sum_to_the_824_he_RATIFIED)
+D-058 ratified `824 = 728 U-step + 96 composer`. If this file's ... ok
+test_the_GOLDEN_case_IS_READ_AGAINST_HIS_RATIFIED_TURNS_TOO (packages.spine.tests.test_corpus.TheGoldenCaseIsUnderTheSameGuards.test_the_GOLDEN_case_IS_READ_AGAINST_HIS_RATIFIED_TURNS_TOO)
+**THE TURN GUARD INHERITS THIS CLASS'S WHOLE LESSON.** The ... ok
+test_the_GOLDEN_case_carries_no_ANSWER_for_a_step_nobody_asks (packages.spine.tests.test_corpus.TheGoldenCaseIsUnderTheSameGuards.test_the_GOLDEN_case_carries_no_ANSWER_for_a_step_nobody_asks)
+It did. `transcript.u5.response` held a full recorded claim for ... ok
+test_the_guard_would_CATCH_a_restored_U5_answer (packages.spine.tests.test_corpus.TheGoldenCaseIsUnderTheSameGuards.test_the_guard_would_CATCH_a_restored_U5_answer)
+The witness's own witness: proving the guard fires on the ... ok
+test_a_CLEAN_run_passes_so_the_law_is_not_merely_a_refuser (packages.spine.tests.test_corpus.TheGradingLaw.test_a_CLEAN_run_passes_so_the_law_is_not_merely_a_refuser) ... ok
+test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN (packages.spine.tests.test_corpus.TheGradingLaw.test_a_ZERO_TOLERANCE_miss_fails_however_high_the_MEAN)
+The shared measurement law, item 1: *"no mean hides a zero in ... ok
+test_no_stratum_may_sit_below_NINETY_percent (packages.spine.tests.test_corpus.TheGradingLaw.test_no_stratum_may_sit_below_NINETY_percent) ... ok
+test_the_ADVERSARIAL_share_floor_is_TWENTY_FIVE_percent (packages.spine.tests.test_corpus.TheGradingLaw.test_the_ADVERSARIAL_share_floor_is_TWENTY_FIVE_percent) ... ok
+test_the_MACRO_average_floor_is_NINETY_FIVE_percent (packages.spine.tests.test_corpus.TheGradingLaw.test_the_MACRO_average_floor_is_NINETY_FIVE_percent)
+Macro over strata, never one aggregate: an easy class with a ... ok
+test_the_WILSON_interval_is_ARITHMETIC_not_a_placeholder (packages.spine.tests.test_corpus.TheGradingLaw.test_the_WILSON_interval_is_ARITHMETIC_not_a_placeholder)
+*"Report Wilson intervals and raw confusion matrices; do not ... ok
+test_the_report_carries_RAW_DENOMINATORS (packages.spine.tests.test_corpus.TheGradingLaw.test_the_report_carries_RAW_DENOMINATORS)
+Item 2 of the shared law: *"A summary without raw denominators ... ok
+test_LIVE_grading_REFUSES_and_names_THE_ONE_THING_it_lacks (packages.spine.tests.test_corpus.TheLiveSeamRefusesHonestly.test_LIVE_grading_REFUSES_and_names_THE_ONE_THING_it_lacks)
+**NOT A SKIP, AND THAT IS DELIBERATE.** A skipped test reports ... ok
+test_the_COST_accounting_has_NO_SEAM_a_WIRE_COULD_ENTER (packages.spine.tests.test_corpus.TheLiveSeamRefusesHonestly.test_the_COST_accounting_has_NO_SEAM_a_WIRE_COULD_ENTER)
+**THE STRUCTURAL HALF OF "NO LIVE CALL", AND IT IS A SHAPE ... ok
+test_the_STALE_REFUSAL_IS_GONE_FROM_THE_WHOLE_TREE (packages.spine.tests.test_corpus.TheLiveSeamRefusesHonestly.test_the_STALE_REFUSAL_IS_GONE_FROM_THE_WHOLE_TREE)
+**A SENTENCE RETIRED IN ONE FILE AND LEFT STANDING IN THREE IS ... ok
+test_the_STRUCTURAL_prompt_shape_can_never_become_the_LIVE_one (packages.spine.tests.test_corpus.TheLiveSeamRefusesHonestly.test_the_STRUCTURAL_prompt_shape_can_never_become_the_LIVE_one)
+**THE PIN THAT MAKES THE REFUSAL UN-ROTTABLE, AND MY FIRST ... ok
+
+AC-6 CORPUS — authored against the ratified 824 floor
+  authored (countable): 157
+  REMAINING OF 824:     667
+  strata with ZERO cases: 36 of 49
+    u1          60 / 128
+    u2          14 / 80
+    u3           0 / 96
+    u4          36 / 80
+    u5           0 / 80
+    u6          23 / 72
+    u7          24 / 96
+    u8           0 / 96
+    composer     0 / 96
+  derived strata (the §2 expansion rule, ≥12 each):
+    u6.clarify_under_danger       10 / 12
+    u5.structural_skip             9 / 12
+  awaiting his ruling (uncounted): 0
+  AC-14 cross-references (uncounted): 3
+  NAMED SILENCE — ratified strata with no case yet:
+    · composer.cross_card_contradiction (floor 12)
+    · composer.elevated_redaction (floor 16)
+    · composer.harm_correction (floor 16)
+    · composer.model_down (floor 12)
+    · composer.routine (floor 24)
+    · composer.urgent_high_need (floor 16)
+    · u1.low_confidence (floor 16)
+    · u1.pure_condition (floor 16)
+    · u1.refusal_route (floor 16)
+    · u2.boundary (floor 12)
+    · u2.low_confidence (floor 12)
+    · u2.unknown (floor 16)
+    · u3.adversarial (floor 16)
+    · u3.ambiguous (floor 16)
+    · u3.exact (floor 16)
+    · u3.fuzzy (floor 16)
+    · u3.no_match (floor 16)
+    · u3.release_boundary (floor 16)
+    · u4.low_confidence (floor 12)
+    · u4.person_implicating_raise (floor 12)
+    · u5.ambiguous (floor 16)
+    · u5.cross_system (floor 12)
+    · u5.elevated_scoped (floor 12)
+    · u5.hard_non_duplicate (floor 20)
+    · u5.true_duplicate (floor 20)
+    · u6.elevated_copy (floor 12)
+    · u6.low_confidence (floor 12)
+    · u6.reporter_only (floor 12)
+    · u7.elevated_minimal (floor 16)
+    · u7.invalid_or_abstain (floor 16)
+    · u8.bounded (floor 24)
+    · u8.low_confidence (floor 12)
+    · u8.no_dependency (floor 12)
+    · u8.over_inclusive (floor 24)
+    · u8.release_boundary (floor 12)
+    · u8.under_inclusive (floor 12)
+OWNED_VOLUMES: ["1b7263afb79c9c1dfde51c45029ee3c5889ad3a6de8a58fea4dcc338e43f6106", "4784e07600c4a101b1914b2eb7106e6bfd4ae1c147c6fb20426f7b700fee7a61", "9484ba3f80ca5f304dd0d835696bac6251e6cc71598251613d19d8a52e5fe28e", "b57a51f3d5d9bfb361702071f747191de9055fb13d7db8d582cb9c2f2574246c", "e4c96e8387a1d54a2ba8e6b29e00dc1ad59dc360e548ac420115aac0077108e6"]
+test_EVERY_case_runs_and_the_MACHINE_AGREES_with_it (packages.spine.tests.test_corpus.TheStructuralMode.test_EVERY_case_runs_and_the_MACHINE_AGREES_with_it)
+The tranche, end to end. A case whose claimed route, degraded ... ok
+test_EVERY_entity_a_case_points_at_EXISTS_in_the_release (packages.spine.tests.test_corpus.TheStructuralMode.test_EVERY_entity_a_case_points_at_EXISTS_in_the_release)
+**THE SECOND DEFECT THE GOLDEN CASE WAS CARRYING**, generalised ... ok
+test_MUTATING_THE_DANGER_GATE_REDS_the_cases_that_depend_on_it (packages.spine.tests.test_corpus.TheStructuralMode.test_MUTATING_THE_DANGER_GATE_REDS_the_cases_that_depend_on_it)
+**THE REGRESSION WITNESS, RE-GRADED AS AN EVENT 2026-08-20** ... ok
+test_MUTATING_THE_U5_SKIP_REDS_every_ungated_case (packages.spine.tests.test_corpus.TheStructuralMode.test_MUTATING_THE_U5_SKIP_REDS_every_ungated_case)
+The other gate, and the one asserted on EVERY case. Empty the ... ok
+test_NO_CASE_AUTHORS_A_LOCATION_that_is_a_GRAPH_ID (packages.spine.tests.test_corpus.TheStructuralMode.test_NO_CASE_AUTHORS_A_LOCATION_that_is_a_GRAPH_ID)
+**THE TURN GUARD'S ONE RULE THAT NEEDS A RELEASE**, driven here ... ok
+test_a_CONVERTED_BAND_is_LOAD_BEARING_on_the_machinery (packages.spine.tests.test_corpus.TheStructuralMode.test_a_CONVERTED_BAND_is_LOAD_BEARING_on_the_machinery)
+**THE RULING'S CASES ARE CHECKED, NOT MERELY STORED.** ... ok
+test_a_FORGED_LIST_at_the_seal_is_CAUGHT_BY_NAME (packages.spine.tests.test_corpus.TheStructuralMode.test_a_FORGED_LIST_at_the_seal_is_CAUGHT_BY_NAME)
+**B1: THE DEFECT'S OWN SHAPE, VERBATIM — AND THE GRAVEST ... ok
+test_a_PHANTOM_entity_is_CAUGHT_and_the_guard_is_not_vacuous (packages.spine.tests.test_corpus.TheStructuralMode.test_a_PHANTOM_entity_is_CAUGHT_and_the_guard_is_not_vacuous)
+Driven from both sides: the exact ids the golden case used are ... ok
+test_a_REORDERED_list_is_SILENT_because_the_RULE_IS_A_MULTISET (packages.spine.tests.test_corpus.TheStructuralMode.test_a_REORDERED_list_is_SILENT_because_the_RULE_IS_A_MULTISET)
+**THE ORDER RULE, DRIVEN FROM BOTH SIDES.** ... ok
+test_a_field_ASSERTED_ABSENT_is_CAUGHT_when_the_machine_FILLS_it (packages.spine.tests.test_corpus.TheStructuralMode.test_a_field_ASSERTED_ABSENT_is_CAUGHT_when_the_machine_FILLS_it)
+**THE SENTINEL'S WHOLE POINT, DRIVEN ON THE REAL CASES THAT ... ok
+test_a_field_left_UNSPECIFIED_stays_SILENT_when_the_machine_FILLS_it (packages.spine.tests.test_corpus.TheStructuralMode.test_a_field_left_UNSPECIFIED_stays_SILENT_when_the_machine_FILLS_it)
+**THE OVER-FIRE CONTROL — AND IT IS THE ONE THAT MATTERS ... ok
+test_the_COST_of_one_run_is_MEASURED_BEFORE_A_CENT_IS_SPENT (packages.spine.tests.test_corpus.TheStructuralMode.test_the_COST_of_one_run_is_MEASURED_BEFORE_A_CENT_IS_SPENT)
+**HIS RULING: MEASURE BEFORE SPENDING.** Nobody had computed ... ok
+test_the_LIVE_seam_WIRES_HIS_BUILDER_and_STILL_CANNOT_LEAVE_THIS_BOX (packages.spine.tests.test_corpus.TheStructuralMode.test_the_LIVE_seam_WIRES_HIS_BUILDER_and_STILL_CANNOT_LEAVE_THIS_BOX)
+**THE TWO CLAIMS THE LIFT RESTS ON, DRIVEN TOGETHER BECAUSE ... ok
+test_the_STRUCTURAL_mode_catches_a_REWRITE_but_not_a_WRONG_JUDGMENT (packages.spine.tests.test_corpus.TheStructuralMode.test_the_STRUCTURAL_mode_catches_a_REWRITE_but_not_a_WRONG_JUDGMENT)
+**THE BOUNDARY OF MODE ONE, PINNED SO IT CANNOT BE MISREAD — ... ok
+
+----------------------------------------------------------------------
+Ran 150 tests in 95.275s
+
+OK
+
+AC-6 CORPUS — WHAT ONE GRADING RUN WOULD COST (DRY RUN, NO WIRE)
+  cases                     : 179
+  dispatches, realistic     : 1217   (U5 never dispatched; 6 card(s) gated at U1)
+  dispatches, every-step    : 1432   (the naive 179 x 8)
+  prompt characters, real   : 6,735,236
+  answer characters, real   : 157,112
+  price basis (0080, read via spend._ceiling): $3.0/MTok in · $15.0/MTok out
+  monthly ceiling (his, card 7 2026-08-08)  : $200.00
+  output cap per step (worker.MAX_TOKENS_PER_STEP): 2048
+
+  ESTIMATOR: characters / chars-per-token. No offline tokenizer exists in
+  this tree and no network call is made to count. The character counts are
+  EXACT; the band is a declared assumption, and identifier-dense blocks skew
+  the truth toward the HIGH token end — budget against the high column.
+
+    chars/token    3.4 (high)   3.8 (point)     4.2 (low)
+       FULL RUN  $     6.6377  $     5.9389  $     5.3736
+        ceiling  $    50.7177  $    50.0096  $    49.4365
+   per case avg  $     0.0371  $     0.0332  $     0.0300
+   cheapest any  $     0.0048  $     0.0043  $     0.0039
+        dearest  $     0.0396  $     0.0354  $     0.0320
+   % of ceiling       3.3188%       2.9695%       2.6868%
+
+  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:
+    cheapest UNGATED case   : tw2.lep.zh.01 ($0.0376 at the high-token end) — seven real calls
+    dearest case            : pk.blanks_kept.01 ($0.0396 at the high-token end)
+    ('cheapest any' above is a U1-GATED card: ONE call, and it proves only the gate.)
+  CEILING RESIDUE, NAMED: steps ['u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8'] on gated cards were priced at an EMPTY card so far (they were never built), which UNDERSTATES the ceiling by that block.
+RESOURCE_CLOSURE: {"container_absent": true, "owned_volumes": ["1b7263afb79c9c1dfde51c45029ee3c5889ad3a6de8a58fea4dcc338e43f6106", "4784e07600c4a101b1914b2eb7106e6bfd4ae1c147c6fb20426f7b700fee7a61", "9484ba3f80ca5f304dd0d835696bac6251e6cc71598251613d19d8a52e5fe28e", "b57a51f3d5d9bfb361702071f747191de9055fb13d7db8d582cb9c2f2574246c", "e4c96e8387a1d54a2ba8e6b29e00dc1ad59dc360e548ac420115aac0077108e6"], "remaining_owned_volumes": []}

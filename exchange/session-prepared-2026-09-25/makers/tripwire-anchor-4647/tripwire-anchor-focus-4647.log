@@ -1,0 +1,15 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+OWNED_VOLUMES: ["3b69177d98086b004f830a2123f2773222682b1ccf2e99770ba379af2f0bd4fb"]
+test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) ... ok
+OWNED_VOLUMES: ["107d5ca02ff6c96a7041ffd8b96f6b6a3d7fc5a24459072c11f4dbb4c431c6a5", "3b69177d98086b004f830a2123f2773222682b1ccf2e99770ba379af2f0bd4fb"]
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) ... ok
+test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 32.305s
+
+OK
+RESOURCE_CLOSURE: {"container_absent": true, "owned_volumes": ["107d5ca02ff6c96a7041ffd8b96f6b6a3d7fc5a24459072c11f4dbb4c431c6a5", "3b69177d98086b004f830a2123f2773222682b1ccf2e99770ba379af2f0bd4fb"], "remaining_owned_volumes": []}

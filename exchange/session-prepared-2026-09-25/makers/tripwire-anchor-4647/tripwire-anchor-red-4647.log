@@ -1,0 +1,83 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+OWNED_VOLUMES: ["1665486f43e1e1c5977471ee7194d4b815a73e122eb31b5c52ee5c36ff4c6cb1"]
+test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) ... 
+  test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='xgas') ... FAIL
+  test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='9gas') ... FAIL
+  test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='_gas') ... FAIL
+  test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='agas') ... FAIL
+OWNED_VOLUMES: ["1665486f43e1e1c5977471ee7194d4b815a73e122eb31b5c52ee5c36ff4c6cb1", "674ec62595f3dbab572683bf8a04a1046a88d1a169bf9b988e5c8c142c3ef9ae"]
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) ... 
+  test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) (fragment='xgas') ... FAIL
+test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) ... 
+  test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) (fragment='xgas') ... FAIL
+
+======================================================================
+FAIL: test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='xgas')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_intake.py", line 173, in test_ruled_exact_leading_anchor_preserves_other_boundaries
+    self.assertTrue(tripwire_hit(
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+        f"I smell {fragment} in the basement"))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='9gas')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_intake.py", line 173, in test_ruled_exact_leading_anchor_preserves_other_boundaries
+    self.assertTrue(tripwire_hit(
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+        f"I smell {fragment} in the basement"))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='_gas')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_intake.py", line 173, in test_ruled_exact_leading_anchor_preserves_other_boundaries
+    self.assertTrue(tripwire_hit(
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+        f"I smell {fragment} in the basement"))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_ruled_exact_leading_anchor_preserves_other_boundaries (packages.spine.tests.test_intake.IntakeSliceTest.test_ruled_exact_leading_anchor_preserves_other_boundaries) (fragment='agas')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_intake.py", line 173, in test_ruled_exact_leading_anchor_preserves_other_boundaries
+    self.assertTrue(tripwire_hit(
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+        f"I smell {fragment} in the basement"))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) (fragment='xgas')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_api.py", line 175, in test_exact_leading_hit_reaches_priority_then_confirmed_deflection
+    self.assertEqual(body["emergency_redirect"], hit)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False != True
+
+======================================================================
+FAIL: test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) (fragment='xgas')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_api.py", line 212, in test_exact_leading_hit_redirects_while_queued_without_a_card
+    self.assertEqual(body["emergency_redirect"], hit)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False != True
+
+----------------------------------------------------------------------
+Ran 3 tests in 32.704s
+
+FAILED (failures=6)
+RESOURCE_CLOSURE: {"container_absent": true, "owned_volumes": ["1665486f43e1e1c5977471ee7194d4b815a73e122eb31b5c52ee5c36ff4c6cb1", "674ec62595f3dbab572683bf8a04a1046a88d1a169bf9b988e5c8c142c3ef9ae"], "remaining_owned_volumes": []}

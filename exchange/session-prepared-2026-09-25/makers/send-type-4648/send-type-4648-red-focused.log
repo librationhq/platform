@@ -1,0 +1,59 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_known_legacy_absence_refuses_before_claim_or_delivery (packages.spine.tests.test_send_type_authority.CaseAuthority.test_known_legacy_absence_refuses_before_claim_or_delivery) ... FAIL
+test_old_pinned_epoch_refuses_and_releases_durably (packages.spine.tests.test_send_type_authority.CaseAuthority.test_old_pinned_epoch_refuses_and_releases_durably) ... FAIL
+test_public_approval_then_beat_uses_the_persisted_case (packages.spine.tests.test_send_type_authority.CaseAuthority.test_public_approval_then_beat_uses_the_persisted_case) ... FAIL
+test_revocation_after_executed_preserves_recoverable_queued_rows (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_after_executed_preserves_recoverable_queued_rows) ... FAIL
+test_revocation_after_first_call_stops_remaining_items_and_allows_outcome (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_after_first_call_stops_remaining_items_and_allows_outcome) ... FAIL
+
+======================================================================
+FAIL: test_known_legacy_absence_refuses_before_claim_or_delivery (packages.spine.tests.test_send_type_authority.CaseAuthority.test_known_legacy_absence_refuses_before_claim_or_delivery)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 137, in test_known_legacy_absence_refuses_before_claim_or_delivery
+    with self.assertRaises(dispatch.EpochStale):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: EpochStale not raised
+
+======================================================================
+FAIL: test_old_pinned_epoch_refuses_and_releases_durably (packages.spine.tests.test_send_type_authority.CaseAuthority.test_old_pinned_epoch_refuses_and_releases_durably)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 196, in test_old_pinned_epoch_refuses_and_releases_durably
+    with self.assertRaises(dispatch.EpochStale):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: EpochStale not raised
+
+======================================================================
+FAIL: test_public_approval_then_beat_uses_the_persisted_case (packages.spine.tests.test_send_type_authority.CaseAuthority.test_public_approval_then_beat_uses_the_persisted_case)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 119, in test_public_approval_then_beat_uses_the_persisted_case
+    self.assertEqual(len(rows), 1, "the real approval writer minted no case authority")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : the real approval writer minted no case authority
+
+======================================================================
+FAIL: test_revocation_after_executed_preserves_recoverable_queued_rows (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_after_executed_preserves_recoverable_queued_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 179, in test_revocation_after_executed_preserves_recoverable_queued_rows
+    with self.assertRaises(dispatch.EpochStale):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: EpochStale not raised
+
+======================================================================
+FAIL: test_revocation_after_first_call_stops_remaining_items_and_allows_outcome (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_after_first_call_stops_remaining_items_and_allows_outcome)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 157, in test_revocation_after_first_call_stops_remaining_items_and_allows_outcome
+    with self.assertRaises(dispatch.EpochStale):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: EpochStale not raised
+
+----------------------------------------------------------------------
+Ran 5 tests in 15.646s
+
+FAILED (failures=5)

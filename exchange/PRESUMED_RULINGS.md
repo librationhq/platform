@@ -576,3 +576,11 @@ Provide an explicitly invoked, idempotent representation tool/helper for an iden
 **The reversal cost.** Source rollback or a reviewed compatible replacement, preserving all issued token/approval/event rows. Reversal cannot re-enable an expired, withdrawn or revoked send, silently delete token history, or leave an enforced sender consuming an unfinished upgrade. Actual operational enablement/rollback needs its own authorized maintenance sequence.
 
 **How to undo it.** Record and review an equivalent promise-preserving implementation or safely disable scheduling during a coordinated replacement. Keep the new persisted-binding and refusal witnesses, history and explicit compatibility record. No real send or real-data change follows this presumption.
+
+## PR-29 — 2026-09-28 05:48:45 IST — execute the exact leading-anchor ruling narrowly
+
+- **Question:** Which current matcher behavior does September2 ruling14 authorize changing for G-A14-e?
+- **Assumed decision:** Remove only the leading word boundary on `_EXACT`; retain its trailing boundary, the entire `_STEMS` branch, vocabulary and fold. Increment the behavior version and preserve old Unicode measurements with dated scope corrections.
+- **Reasoning and evidence:** Ruling14 explicitly names `_EXACT` and separately describes the stems’ absent trailing boundary. Full read-only source plan4647 distinguishes the old question’s inaccurate gasoline example from the operative instruction. Connected intake/priority/confirmed-render witnesses must fail first; no new lane, taxonomy or benign-rate claim follows from this implementation.
+- **Reversal cost:** Revert the bounded matcher/version/source-test unit before deployment if the founder reads the ruling differently; no operational change or old payload rewriting has occurred.
+- **Undo path:** Preserve committed witnesses and historical outputs, add the reversing source change and version record with independent review; do not rewrite earlier payload versions or manufacture a measured safety floor.

@@ -1,0 +1,5 @@
+EXECUTABLE_AST_IDENTICAL: packages/spine/intake/damper.py
+EXECUTABLE_AST_IDENTICAL: packages/spine/tests/test_damper.py
+ALL_PREEXISTING_EXECUTABLE_TEST_AST_PRESERVED: packages/spine/tests/test_intake.py additions: 1
+ALL_PREEXISTING_EXECUTABLE_TEST_AST_PRESERVED: packages/spine/tests/test_api.py additions: 2
+PRODUCT_AST_ONLY_EXACT_LEADING_REMOVAL_AND_VERSION_INCREMENT

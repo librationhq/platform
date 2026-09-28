@@ -1,0 +1,354 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+FOCUS
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_case_revocation_is_not_masked_by_policy_and_release_records_refusal (packages.spine.tests.test_send_type_authority.CaseAuthority.test_case_revocation_is_not_masked_by_policy_and_release_records_refusal) ... ok
+test_confession_issuance_is_atomic_and_its_case_does_not_arm_c1b (packages.spine.tests.test_send_type_authority.CaseAuthority.test_confession_issuance_is_atomic_and_its_case_does_not_arm_c1b) ... ok
+test_issuance_failure_rolls_back_approval_and_seal (packages.spine.tests.test_send_type_authority.CaseAuthority.test_issuance_failure_rolls_back_approval_and_seal) ... ok
+test_known_legacy_absence_refuses_before_claim_or_delivery (packages.spine.tests.test_send_type_authority.CaseAuthority.test_known_legacy_absence_refuses_before_claim_or_delivery) ... ok
+test_legacy_materialization_dry_run_idempotence_and_revoked_history (packages.spine.tests.test_send_type_authority.CaseAuthority.test_legacy_materialization_dry_run_idempotence_and_revoked_history) ... ERROR
+test_legacy_materialization_waits_for_history_then_observes_revocation (packages.spine.tests.test_send_type_authority.CaseAuthority.test_legacy_materialization_waits_for_history_then_observes_revocation) ... ERROR
+test_maintenance_does_not_deadlock_an_approval_holding_notice_lock (packages.spine.tests.test_send_type_authority.CaseAuthority.test_maintenance_does_not_deadlock_an_approval_holding_notice_lock) ... ERROR
+test_malformed_case_epoch_releases_its_own_claim (packages.spine.tests.test_send_type_authority.CaseAuthority.test_malformed_case_epoch_releases_its_own_claim) ... ok
+test_mid_pass_rotation_never_silently_selects_the_replacement (packages.spine.tests.test_send_type_authority.CaseAuthority.test_mid_pass_rotation_never_silently_selects_the_replacement) ... ok
+test_notice_end_wins_while_a_send_waits_for_its_notice_lock (packages.spine.tests.test_send_type_authority.CaseAuthority.test_notice_end_wins_while_a_send_waits_for_its_notice_lock) ... ok
+test_old_epoch_release_preserves_other_claimant_and_executed_state (packages.spine.tests.test_send_type_authority.CaseAuthority.test_old_epoch_release_preserves_other_claimant_and_executed_state) ... ok
+test_old_pinned_epoch_refuses_and_releases_durably (packages.spine.tests.test_send_type_authority.CaseAuthority.test_old_pinned_epoch_refuses_and_releases_durably) ... ok
+test_public_approval_then_beat_uses_the_persisted_case (packages.spine.tests.test_send_type_authority.CaseAuthority.test_public_approval_then_beat_uses_the_persisted_case) ... ok
+test_revocation_after_executed_preserves_recoverable_queued_rows (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_after_executed_preserves_recoverable_queued_rows) ... ok
+test_revocation_after_first_call_stops_remaining_items_and_allows_outcome (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_after_first_call_stops_remaining_items_and_allows_outcome) ... ok
+test_revocation_wins_while_a_send_waits_for_its_expected_token_lock (packages.spine.tests.test_send_type_authority.CaseAuthority.test_revocation_wins_while_a_send_waits_for_its_expected_token_lock) ... ok
+test_staging_failure_rolls_back_new_approval_and_case (packages.spine.tests.test_send_type_authority.CaseAuthority.test_staging_failure_rolls_back_new_approval_and_case) ... ok
+test_wrong_card_and_delivery_subject_refuse_without_sending_seal (packages.spine.tests.test_send_type_authority.CaseAuthority.test_wrong_card_and_delivery_subject_refuse_without_sending_seal) ... ok
+
+======================================================================
+ERROR: test_legacy_materialization_dry_run_idempotence_and_revoked_history (packages.spine.tests.test_send_type_authority.CaseAuthority.test_legacy_materialization_dry_run_idempotence_and_revoked_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 214, in test_legacy_materialization_dry_run_idempotence_and_revoked_history
+    from packages.spine.notify.legacy_cases import materialize_legacy_cases
+ModuleNotFoundError: No module named 'packages.spine.notify.legacy_cases'
+
+======================================================================
+ERROR: test_legacy_materialization_waits_for_history_then_observes_revocation (packages.spine.tests.test_send_type_authority.CaseAuthority.test_legacy_materialization_waits_for_history_then_observes_revocation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 236, in test_legacy_materialization_waits_for_history_then_observes_revocation
+    from packages.spine.notify.legacy_cases import materialize_legacy_cases
+ModuleNotFoundError: No module named 'packages.spine.notify.legacy_cases'
+
+======================================================================
+ERROR: test_maintenance_does_not_deadlock_an_approval_holding_notice_lock (packages.spine.tests.test_send_type_authority.CaseAuthority.test_maintenance_does_not_deadlock_an_approval_holding_notice_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_send_type_authority.py", line 265, in test_maintenance_does_not_deadlock_an_approval_holding_notice_lock
+    from packages.spine.notify.legacy_cases import materialize_legacy_cases
+ModuleNotFoundError: No module named 'packages.spine.notify.legacy_cases'
+
+----------------------------------------------------------------------
+Ran 18 tests in 16.114s
+
+FAILED (errors=3)
+REGRESSIONS
+test_AN_EPOCH_MISSING_A_COMPONENT_IS_REFUSED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_EPOCH_MISSING_A_COMPONENT_IS_REFUSED)
+The referee over §5.7's list, which nothing exercised: a ... ok
+test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_EXPIRED_CLAIM_NEVER_REACHES_THE_WIRE)
+§5.7: claims are *"single-claimant leases **with expiry**"*. ... ok
+test_AN_UNCHANGED_EPOCH_PROCEEDS (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_AN_UNCHANGED_EPOCH_PROCEEDS)
+The fence must not refuse the lawful case, or it is the ... ok
+test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_COMMITTED_SEND_IS_NEVER_UN_EXECUTED)
+**A door rewrote a COMMITTED send back to `pending`.** Two ... ok
+test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_FOREIGN_CLAIMANT_CANNOT_PROCEED)
+Claims are single-claimant leases. A second worker holding ... ok
+test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NEW_AUDIENCE_UNDER_THE_SAME_RELEASE_NEVER_REACHES_THE_WIRE)
+**THE EPOCH WAS SELF-REFERENTIAL AND A DOOR PROVED IT.** It ... ok
+test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_NOTICE_WITHDRAWN_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE)
+**THE FENCE'S OWN NOTICE LEG, witnessed where only the fence ... ok
+test_A_RELEASE_CHANGED_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_RELEASE_CHANGED_AFTER_THE_COMPARISON_NEVER_REACHES_THE_WIRE)
+§5.7: *"any revocation, freeze, cap change, or **release ... ok
+test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_A_REVOKED_AUTHORIZATION_BETWEEN_CLAIM_AND_WIRE_FAILS_CLOSED)
+§5.7's own reason for existing: *"a worker paused after its ... ok
+test_EVERY_MALFORMED_RAIL_PAYLOAD_IS_REFUSED_NOT_CRASHED (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_EVERY_MALFORMED_RAIL_PAYLOAD_IS_REFUSED_NOT_CRASHED)
+§5.7 makes the outbox the rail for ALL external side effects, ... ok
+test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_COMPARE_IS_INSIDE_THE_CLAIM_NOT_BEFORE_IT)
+*"compare-and-proceed inside the claim, not check-then-hope ... ok
+test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_CONTRACT_REFUSES_AN_OPEN_TRANSACTION_NOT_JUST_A_MODE)
+**MY FIRST CONTRACT CHECKED `conn.autocommit` — THE MODE, NOT ... ok
+test_THE_EPOCH_CARRIES_EVERY_COMPONENT_SECTION_5_7_NAMES (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_EPOCH_CARRIES_EVERY_COMPONENT_SECTION_5_7_NAMES)
+§5.7 names FOUR: *"approval row + version, kill-switch/ ... ok
+test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT) ... ok
+test_THE_WORKER_REREADS_THE_APPROVAL_RATHER_THAN_TRUSTING_THE_CLAIM (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_THE_WORKER_REREADS_THE_APPROVAL_RATHER_THAN_TRUSTING_THE_CLAIM)
+Lock 3 is an INDEPENDENT re-verification. A notice whose ... ok
+test_the_FENCES_OWN_CLAIMANT_LEG_REFUSES_A_STOLEN_CLAIM (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_the_FENCES_OWN_CLAIMANT_LEG_REFUSES_A_STOLEN_CLAIM)
+**THE LOCK, NOT THE COURTESY — the leg `dispatch.py` calls "what ... ok
+test_the_REREAD_IS_current_epoch_S_OWN_LEG_NOT_THE_FENCE_S (packages.spine.tests.test_notify_dispatch.AuthorizationEpoch.test_the_REREAD_IS_current_epoch_S_OWN_LEG_NOT_THE_FENCE_S)
+**THE ISOLATING WITNESS FOR THE SIBLING ABOVE.** Its claim is ... ok
+test_NO_ENDPOINT_or_opt_out_is_SUPPRESSED_and_sealed (packages.spine.tests.test_send_worker.SendWorker.test_NO_ENDPOINT_or_opt_out_is_SUPPRESSED_and_sealed) ... ok
+test_RESUME_and_RELEASE_ask_the_seams_FIRST_too (packages.spine.tests.test_send_worker.SendWorker.test_RESUME_and_RELEASE_ask_the_seams_FIRST_too)
+**N2c (door 4457 A2): the other two doors into the drive ask ... ok
+test_a_BLANK_wire_is_NO_wire_refused_by_name (packages.spine.tests.test_send_worker.SendWorker.test_a_BLANK_wire_is_NO_wire_refused_by_name)
+**N2c (door 4457 A4): a `wire` no reader can see would seal a ... ok
+test_a_DECLARED_ONLY_person_is_ROWED_the_whole_shield (packages.spine.tests.test_send_worker.SendWorker.test_a_DECLARED_ONLY_person_is_ROWED_the_whole_shield)
+F1: a declaration-only person (step-4 high_need — §5.5's ... ok
+test_a_MID_LOOP_freeze_STOPS_the_next_send_typed (packages.spine.tests.test_send_worker.SendWorker.test_a_MID_LOOP_freeze_STOPS_the_next_send_typed)
+F2: the kill switch bites between two wire calls — the ... ok
+test_a_REFUSAL_is_failed_never_dressed_as_delivered (packages.spine.tests.test_send_worker.SendWorker.test_a_REFUSAL_is_failed_never_dressed_as_delivered) ... ok
+test_a_REVOKED_declaration_is_WITHHELD_and_recorded (packages.spine.tests.test_send_worker.SendWorker.test_a_REVOKED_declaration_is_WITHHELD_and_recorded)
+F7 (the re-door's new P1): a member who REVOKED their own ... ok
+test_a_RE_POINTED_approval_is_refused_by_the_WIRE_BELT (packages.spine.tests.test_send_worker.SendWorker.test_a_RE_POINTED_approval_is_refused_by_the_WIRE_BELT)
+**THE DOOR'S BLOCKING FINDING, THE WIRE'S OWN LAYER.** A ... ok
+test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE (packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE)
+What makes the seal a SEAL at the wire: `_drive_queued` ... ok
+test_a_TRANSPORT_DEATH_is_outcome_ambiguous (packages.spine.tests.test_send_worker.SendWorker.test_a_TRANSPORT_DEATH_is_outcome_ambiguous) ... ok
+test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line (packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line)
+A LEGACY seal — sealed before piece 2, artifact without the ... ok
+test_a_seam_that_declares_NO_WIRE_is_refused_BEFORE_THE_FENCE (packages.spine.tests.test_send_worker.SendWorker.test_a_seam_that_declares_NO_WIRE_is_refused_BEFORE_THE_FENCE)
+**N2b (ruling 71; door 4448 A1): the export says which wire ... ok
+test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED (packages.spine.tests.test_send_worker.SendWorker.test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED)
+**§5.6a's EMAIL ROW, FINALLY WALKED (ARCHITECTURE.md:799).** ... ok
+test_the_CEILING_holds_an_sms_row_can_never_claim_read (packages.spine.tests.test_send_worker.SendWorker.test_the_CEILING_holds_an_sms_row_can_never_claim_read)
+F5: §5.6a's ratified honesty ceiling, now schema-held over the ... ok
+test_the_CEILING_survives_the_TWO_STEP_bypass (packages.spine.tests.test_send_worker.SendWorker.test_the_CEILING_survives_the_TWO_STEP_bypass)
+F8 (the door's probe, now the law's witness): the ceiling is ... ok
+test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields (packages.spine.tests.test_send_worker.SendWorker.test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields)
+0071 (the re-door's P2): the transition guard compared ONE ... ok
+test_the_FENCE_still_governs_frozen_means_NOTHING_sends (packages.spine.tests.test_send_worker.SendWorker.test_the_FENCE_still_governs_frozen_means_NOTHING_sends) ... ok
+test_the_HAPPY_path_dispatches_and_DLRs_confirm (packages.spine.tests.test_send_worker.SendWorker.test_the_HAPPY_path_dispatches_and_DLRs_confirm) ... ok
+test_the_LITERAL_is_GONE_from_the_send_module (packages.spine.tests.test_send_worker.SendWorker.test_the_LITERAL_is_GONE_from_the_send_module)
+The grep-witness the spec names: the literal string exists ... ok
+test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link (packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link)
+The happy path, byte-exact: every SMS body is the artifact's ... ok
+test_A_FREEZE_THROWN_WHILE_A_ROW_IS_HELD_BITES_ON_RELEASE (packages.spine.tests.test_send_deferral.Deferral.test_A_FREEZE_THROWN_WHILE_A_ROW_IS_HELD_BITES_ON_RELEASE)
+**THE KILL SWITCH MUST OUTLIVE THE HOLD.** A routine notice is ... ok
+test_A_HELD_ROW_IS_RELEASED_and_is_NOT_STRANDED_FOREVER (packages.spine.tests.test_send_deferral.Deferral.test_A_HELD_ROW_IS_RELEASED_and_is_NOT_STRANDED_FOREVER)
+**THE TRAP THE FIRST CURE BUILT.** Making the wire obey the ... ok
+test_TRIPWIRE_the_ambiguity_sweep_never_reaches_a_HELD_row (packages.spine.tests.test_send_deferral.Deferral.test_TRIPWIRE_the_ambiguity_sweep_never_reaches_a_HELD_row)
+**THIS IS A TRIPWIRE, NOT A DISCOVERY, AND THE DIFFERENCE IS ... ok
+test_an_UNRATIFIED_urgency_word_is_REFUSED_at_the_draft (packages.spine.tests.test_send_deferral.Deferral.test_an_UNRATIFIED_urgency_word_is_REFUSED_at_the_draft)
+A caller passing 'high' or 'p1' must meet the ratified ... ok
+test_the_NOTICE_CARRIES_ITS_URGENCY_CLASS_from_the_draft (packages.spine.tests.test_send_deferral.Deferral.test_the_NOTICE_CARRIES_ITS_URGENCY_CLASS_from_the_draft)
+Canon: "each notice carries an urgency class." Until 0075 none ... ok
+test_the_WIRE_NEVER_PUSHES_A_DEFERRAL_BACK (packages.spine.tests.test_send_deferral.Deferral.test_the_WIRE_NEVER_PUSHES_A_DEFERRAL_BACK)
+0075 refuses a lengthened deferral in SQL. This proves the ... ok
+test_RESUME_verifies_the_epoch_too (packages.spine.tests.test_epoch_hold.EpochHold.test_RESUME_verifies_the_epoch_too)
+`resume_send` is the other door into `_drive_queued` for a ... ok
+test_a_CAP_LOWERED_MID_HOLD_refuses_the_release (packages.spine.tests.test_epoch_hold.EpochHold.test_a_CAP_LOWERED_MID_HOLD_refuses_the_release)
+The door's own scenario, one person wide: the operator's stop ... ok
+test_a_REVOCATION_MID_HOLD_refuses_the_release (packages.spine.tests.test_epoch_hold.EpochHold.test_a_REVOCATION_MID_HOLD_refuses_the_release)
+No production writer of `revoked_at` exists yet (the revocation ... ok
+test_the_sweep_CONTINUES_past_a_refused_notice (packages.spine.tests.test_epoch_hold.EpochHold.test_the_sweep_CONTINUES_past_a_refused_notice)
+One campus's stop order must not silence another campus's ... ok
+test_an_EXPIRY_THAT_PASSED_UNDER_THE_HOLD_refuses_AT_THE_HEAD (packages.spine.tests.test_epoch_hold.LegWitnesses.test_an_EXPIRY_THAT_PASSED_UNDER_THE_HOLD_refuses_AT_THE_HEAD)
+**THE LEG THIS FILE'S OWN HEADER NEVER LEARNED.** The module ... ok
+test_revoking_the_CASE_token_refuses_even_with_a_LIVE_policy_token (packages.spine.tests.test_epoch_hold.LegWitnesses.test_revoking_the_CASE_token_refuses_even_with_a_LIVE_policy_token)
+THE RE-DOOR'S P0, as a witness. 0064 has the human sign TWO ... ok
+test_the_FREEZE_leg_refuses_at_the_HEAD_and_records (packages.spine.tests.test_epoch_hold.LegWitnesses.test_the_FREEZE_leg_refuses_at_the_HEAD_and_records)
+The head's freeze leg is DELIBERATELY redundant with `_move`'s ... ok
+test_the_HEADS_OWN_FREEZE_LEG_refuses_DIRECTLY_BOTH_HALVES (packages.spine.tests.test_epoch_hold.LegWitnesses.test_the_HEADS_OWN_FREEZE_LEG_refuses_DIRECTLY_BOTH_HALVES)
+**THE ISOLATING WITNESS FOR THE SIBLING BELOW, and it is not ... ok
+test_the_STATE_leg_refuses_an_ENDED_notice_directly (packages.spine.tests.test_epoch_hold.LegWitnesses.test_the_STATE_leg_refuses_an_ENDED_notice_directly)
+RACE-ONLY BY CONSTRUCTION, and stated as such: both callers ... ok
+test_a_NULL_clock_row_on_an_ACTIVE_notice_is_swept (packages.spine.tests.test_epoch_hold.NullClockRows.test_a_NULL_clock_row_on_an_ACTIVE_notice_is_swept)
+The strand: an urgent (parallel) notice's rows carry NO clock; ... ok
+test_a_REFUSED_release_SEALS_delivery_release_refused (packages.spine.tests.test_q34_q35.Q34Q35.test_a_REFUSED_release_SEALS_delivery_release_refused) ... ok
+test_the_SWEEPER_expires_a_notice_on_the_human_set_clock (packages.spine.tests.test_q34_q35.Q34Q35.test_the_SWEEPER_expires_a_notice_on_the_human_set_clock) ... ok
+test_BOTH_SWITCHES_BUMP_THEIR_OWN_VERSION_ON_A_REAL_FLIP (packages.spine.tests.test_send_policy.SendPolicy.test_BOTH_SWITCHES_BUMP_THEIR_OWN_VERSION_ON_A_REAL_FLIP)
+**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14).** ... ok
+test_EXACTLY_150_proceeds_and_a_flip_flap_is_CAUGHT (packages.spine.tests.test_send_policy.SendPolicy.test_EXACTLY_150_proceeds_and_a_flip_flap_is_CAUGHT)
+P2-2: the boundary is inclusive (exactly the ratified 150 ... ok
+test_a_GLOBAL_freeze_REFUSES_AT_THE_RECOMPUTE_ITSELF (packages.spine.tests.test_send_policy.SendPolicy.test_a_GLOBAL_freeze_REFUSES_AT_THE_RECOMPUTE_ITSELF)
+**THE ISOLATING TWIN OF THE SIBLING ABOVE, and the asymmetry it ... ok
+test_a_GLOBAL_freeze_REFUSES_between_claim_and_wire (packages.spine.tests.test_send_policy.SendPolicy.test_a_GLOBAL_freeze_REFUSES_between_claim_and_wire)
+**WHAT THIS ACTUALLY MEASURES, AFTER THE 2026-08-14 MUTATION ... ok
+test_a_MISTYPED_switch_value_is_REFUSED_BY_THE_SCHEMA (packages.spine.tests.test_send_policy.SendPolicy.test_a_MISTYPED_switch_value_is_REFUSED_BY_THE_SCHEMA)
+P0-1: `{"forzen": true}` — one typo throwing the switch at ... ok
+test_a_TENANT_freeze_REFUSES_and_unfreeze_PROCEEDS_again (packages.spine.tests.test_send_policy.SendPolicy.test_a_TENANT_freeze_REFUSES_and_unfreeze_PROCEEDS_again) ... ok
+test_an_OVER_CAP_audience_is_REFUSED_naming_the_second_approval (packages.spine.tests.test_send_policy.SendPolicy.test_an_OVER_CAP_audience_is_REFUSED_naming_the_second_approval) ... ok
+test_the_FENCE_ITSELF_refuses_a_GLOBAL_throw_the_recompute_missed (packages.spine.tests.test_send_policy.SendPolicy.test_the_FENCE_ITSELF_refuses_a_GLOBAL_throw_the_recompute_missed)
+**THE PLATFORM SWITCH'S OWN FENCE LEG, which had no witness.** ... ok
+test_the_FENCE_ITSELF_refuses_a_throw_the_recompute_missed (packages.spine.tests.test_send_policy.SendPolicy.test_the_FENCE_ITSELF_refuses_a_throw_the_recompute_missed)
+P0-2: the freeze legs are IN the fence's UPDATE WHERE, not ... ok
+test_under_cap_unfrozen_PROCEEDS_and_the_cap_is_the_RATIFIED_150 (packages.spine.tests.test_send_policy.SendPolicy.test_under_cap_unfrozen_PROCEEDS_and_the_cap_is_the_RATIFIED_150) ... ok
+test_C1a_REFUSES_an_audience_owed_to_NOBODY (packages.spine.tests.test_confession.Confession.test_C1a_REFUSES_an_audience_owed_to_NOBODY)
+**C1a's OWN no-harmed refusal, which nothing drove until the ... ok
+test_C1as_refusal_names_a_twice_named_ghost_ONCE (packages.spine.tests.test_confession.Confession.test_C1as_refusal_names_a_twice_named_ghost_ONCE)
+**`sorted({...})` — the SET — had no witness.** The dedupe claim ... ok
+test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE (packages.spine.tests.test_confession.Confession.test_ONE_SEALED_CORRECTION_IS_CONFESSED_ONCE)
+**THE HARMED PERSON WAS TEXTED TWICE, AND D-034'S QUESTION HAD ... ok
+test_TWO_THREADS_on_ONE_connection_confess_ONCE (packages.spine.tests.test_confession.Confession.test_TWO_THREADS_on_ONE_connection_confess_ONCE)
+**THE SESSION LEASE IS RE-ENTRANT, WHICH IS THE HOLE NEITHER ... ok
+test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door (packages.spine.tests.test_confession.Confession.test_a_CONNECTION_INSIDE_A_TRANSACTION_is_REFUSED_at_the_door)
+**THE ESCAPE BOTH LOCKS LEAVE OPEN, AND THE ROUND-3 DOOR ... ok
+test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP (packages.spine.tests.test_confession.Confession.test_a_HARM_CORRECTION_does_NOT_transmit_through_a_STOP)
+**R1, THE LAW: A HARM_CORRECTION NEVER TRANSMITS THROUGH A STOP — ... ok
+test_a_LEASE_THAT_WAS_NOT_HELD_AT_RELEASE_is_RAISED_AFTER_the_act (packages.spine.tests.test_confession.Confession.test_a_LEASE_THAT_WAS_NOT_HELD_AT_RELEASE_is_RAISED_AFTER_the_act)
+**`if not released:` had no witness.** C1c's `finally` READS ... ok
+test_a_SECOND_confession_does_not_STRAND_the_approved_FIRST_one (packages.spine.tests.test_confession.Confession.test_a_SECOND_confession_does_not_STRAND_the_approved_FIRST_one)
+**THE RETRY DOOR THE C1b DOCSTRING PRESCRIBES, WALKED — AND IT ... ok
+test_a_STALE_membership_is_SEALED_AS_STALE (packages.spine.tests.test_confession.Confession.test_a_STALE_membership_is_SEALED_AS_STALE)
+**`stale=(now - as_of) > timedelta(seconds=freshness)` had no ... ok
+test_a_STRANDED_first_attempt_does_not_block_the_real_confession (packages.spine.tests.test_confession.Confession.test_a_STRANDED_first_attempt_does_not_block_the_real_confession)
+**THE DOCUMENTED STRAND MUST NOT BECOME A LOCKED DOOR.** C1c's ... ok
+test_a_confession_sealing_does_not_STRAND_the_ordinary_notice (packages.spine.tests.test_confession.Confession.test_a_confession_sealing_does_not_STRAND_the_ordinary_notice)
+The same leg the other way round: minting a confession must not ... ok
+test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS (packages.spine.tests.test_confession.Confession.test_a_confession_that_records_NO_correction_reads_NONE_not_a_GUESS)
+The tie-back's `None` branch, and it is not a legacy strand: a ... ok
+test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_confession_under_an_ACTIVE_SEND_FREEZE_is_REFUSED)
+Canon (ARCHITECTURE.md:695-698): the kill switch blocks new ... ok
+test_a_confession_without_a_SEALED_CORRECTION_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_confession_without_a_SEALED_CORRECTION_is_REFUSED)
+Four ways the event can fail to be a named human's naming of ... ok
+test_a_correction_naming_NOBODY_or_NO_GUIDANCE_is_REFUSED (packages.spine.tests.test_confession.Confession.test_a_correction_naming_NOBODY_or_NO_GUIDANCE_is_REFUSED)
+`issue_correction` lawfully records a correction with no harmed ... ok
+test_a_delivery_row_OUTSIDE_the_sealed_set_is_counted_never_HARMED (packages.spine.tests.test_confession.Confession.test_a_delivery_row_OUTSIDE_the_sealed_set_is_counted_never_HARMED)
+A delivery row for someone the correction never named is a reach ... ok
+test_a_freeze_thrown_MID_ACT_refuses_and_rolls_the_WHOLE_act_back (packages.spine.tests.test_confession.Confession.test_a_freeze_thrown_MID_ACT_refuses_and_rolls_the_WHOLE_act_back)
+**THE FREEZE READ WAS CHECK-THEN-ACT, AND §5.7 ALREADY NAMED ... ok
+test_a_harmed_member_with_no_membership_FAILS_LOUD (packages.spine.tests.test_confession.Confession.test_a_harmed_member_with_no_membership_FAILS_LOUD) ... ok
+test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE (packages.spine.tests.test_confession.Confession.test_a_newer_snapshot_IN_THE_LINEAGE_makes_the_binding_REFUSE)
+The covenant's whole reason to exist — and 0086 narrows it to ... ok
+test_an_EMAIL_ONLY_harmed_person_at_the_ESP_reads_PENDING (packages.spine.tests.test_confession.Confession.test_an_EMAIL_ONLY_harmed_person_at_the_ESP_reads_PENDING)
+**D-034's QUESTION IS "DID WE TELL THAT PERSON?", AND ON EMAIL ... ok
+test_an_expiry_already_past_or_without_a_clock_is_REFUSED (packages.spine.tests.test_confession.Confession.test_an_expiry_already_past_or_without_a_clock_is_REFUSED) ... ok
+test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions (packages.spine.tests.test_confession.Confession.test_an_ordinary_approval_binds_ITS_OWN_lineage_not_the_confessions)
+**THE FALSEHOOD THE SPLIT EXISTS TO STOP.** Draft an ordinary ... ok
+test_an_ordinary_reassessment_does_not_STRAND_the_approved_confession (packages.spine.tests.test_confession.Confession.test_an_ordinary_reassessment_does_not_STRAND_the_approved_confession)
+**THE SECOND CONSEQUENCE, AND IT IS PERMANENT.** A confession ... ok
+test_confessing_against_unsigned_guidance_is_refused (packages.spine.tests.test_confession.Confession.test_confessing_against_unsigned_guidance_is_refused) ... ok
+test_every_refusal_lands_BEFORE_the_irreversible_seal (packages.spine.tests.test_confession.Confession.test_every_refusal_lands_BEFORE_the_irreversible_seal)
+**A REFUSAL AFTER C1a's SEAL LEAVES AN ORPHAN IN AN INSERT-ONLY ... ok
+test_reassess_REFUSES_a_confession_notice (packages.spine.tests.test_confession.Confession.test_reassess_REFUSES_a_confession_notice)
+**C1b's docstring already stated this law and NOTHING ENFORCED ... ok
+test_the_ENTRY_freeze_read_refuses_BEFORE_anything_is_composed (packages.spine.tests.test_confession.Confession.test_the_ENTRY_freeze_read_refuses_BEFORE_anything_is_composed)
+**C1b's ENTRY freeze read was subsumed too**, and by a guard ... ok
+test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession (packages.spine.tests.test_confession.Confession.test_the_FREEZE_rides_the_APPROVAL_of_a_DIRECTLY_composed_confession)
+**THE TWO-PERSON REQUIREMENT WAS A PROPERTY OF ONE FUNCTION, ... ok
+test_the_LEASE_OUTLIVES_the_acts_own_TRANSACTIONS (packages.spine.tests.test_confession.Confession.test_the_LEASE_OUTLIVES_the_acts_own_TRANSACTIONS)
+**SESSION-SCOPED IS THE LOAD-BEARING WORD, SO SOMETHING HAS TO ... ok
+test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval (packages.spine.tests.test_confession.Confession.test_the_PRE_COMMIT_re_check_catches_a_freeze_thrown_AFTER_approval)
+**A GUARD THAT LANDS EARLIER STEALS THE OLDER GUARD'S WITNESS, ... ok
+test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task (packages.spine.tests.test_confession.Confession.test_the_SUPPRESSED_confession_OPENS_the_restore_reach_task)
+**R1's SECOND HALF: THE OBLIGATION SURVIVES, AND IT OPENS A TASK A ... ok
+test_the_TALLY_REFUSES_a_confession_NO_HUMAN_HAS_SIGNED (packages.spine.tests.test_confession.Confession.test_the_TALLY_REFUSES_a_confession_NO_HUMAN_HAS_SIGNED)
+**`if snapshot_id is None:` in `confession_reach` had no ... ok
+test_the_approver_and_reason_are_the_correction_humans_sealed (packages.spine.tests.test_confession.Confession.test_the_approver_and_reason_are_the_correction_humans_sealed) ... ok
+test_the_below_floor_refusal_is_C1bs_OWN_and_not_the_constructors (packages.spine.tests.test_confession.Confession.test_the_below_floor_refusal_is_C1bs_OWN_and_not_the_constructors)
+**C1b's own urgency-floor check was fully subsumed.** Deleting ... ok
+test_the_confession_approval_binds_EXACTLY_the_confession_snapshot (packages.spine.tests.test_confession.Confession.test_the_confession_approval_binds_EXACTLY_the_confession_snapshot) ... ok
+test_the_confession_borrows_the_harming_notices_release (packages.spine.tests.test_confession.Confession.test_the_confession_borrows_the_harming_notices_release) ... ok
+test_the_confession_dispatches_ANCHORED_TO_ITS_OWN_signed_world (packages.spine.tests.test_confession.Confession.test_the_confession_dispatches_ANCHORED_TO_ITS_OWN_signed_world)
+**TWO LINEAGES DISAGREEING ABOUT THE RELEASE, TODAY** — the case ... ok
+test_the_confession_does_not_collide_with_the_harming_audience (packages.spine.tests.test_confession.Confession.test_the_confession_does_not_collide_with_the_harming_audience) ... ok
+test_the_confession_flies_on_the_CALLERS_expiry_not_D6s_default (packages.spine.tests.test_confession.Confession.test_the_confession_flies_on_the_CALLERS_expiry_not_D6s_default)
+§5.6's triad is *owner · approval · expiry*, and C1b seats the ... ok
+test_the_confession_names_exactly_the_harmed (packages.spine.tests.test_confession.Confession.test_the_confession_names_exactly_the_harmed) ... ok
+test_the_confession_notice_is_safety_adjacent_so_A_never_holds_it (packages.spine.tests.test_confession.Confession.test_the_confession_notice_is_safety_adjacent_so_A_never_holds_it) ... ok
+test_the_confession_reaches_EXACTLY_the_harmed_inside_the_window (packages.spine.tests.test_confession.Confession.test_the_confession_reaches_EXACTLY_the_harmed_inside_the_window)
+**THE WHOLE OF C1, DRIVEN AS A PRODUCTION PATH.** A named human ... ok
+test_the_confession_seals_the_CURRENT_belief_never_a_SUPERSEDED_one (packages.spine.tests.test_confession.Confession.test_the_confession_seals_the_CURRENT_belief_never_a_SUPERSEDED_one)
+**`AND superseded_at IS NULL` had no witness.** C1a's own ... ok
+test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE (packages.spine.tests.test_confession.Confession.test_the_double_arm_guard_is_SERIALISED_BY_A_SESSION_LEASE)
+**THE GUARD WAS CHECK-THEN-ACT AND A DOOR PROVED IT ON TWO LIVE ... ok
+test_the_double_arm_refusal_names_EVERY_prior_notice (packages.spine.tests.test_confession.Confession.test_the_double_arm_refusal_names_EVERY_prior_notice)
+**A REFUSAL THAT LISTS SOME OF THE WORLD IS A REFUSAL THAT ... ok
+test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION (packages.spine.tests.test_confession.Confession.test_the_guard_reads_the_BOUND_snapshot_never_a_RE_DERIVATION)
+The guard asks "did this approval bind the confession?", and a ... ok
+test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT (packages.spine.tests.test_confession.Confession.test_the_harmed_and_the_human_come_FROM_THE_SEALED_EVENT)
+**THE F1 BOUNDARY, CLOSED BY CONSTRUCTION.** The C1a door asked ... ok
+test_the_reach_tally_names_EVERY_harmed_person_from_the_RECORD (packages.spine.tests.test_confession.Confession.test_the_reach_tally_names_EVERY_harmed_person_from_the_RECORD)
+One tally row per harmed person, derived from the sealed stores ... ok
+test_the_sealed_confession_cannot_be_corrected (packages.spine.tests.test_confession.Confession.test_the_sealed_confession_cannot_be_corrected) ... ok
+test_the_tally_REFUSES_a_notice_that_is_not_a_confession (packages.spine.tests.test_confession.Confession.test_the_tally_REFUSES_a_notice_that_is_not_a_confession)
+Pointed at the harming notice — an ordinary notice with a real ... ok
+test_the_tie_back_READS_the_recorded_correction_never_a_GUESS (packages.spine.tests.test_confession.Confession.test_the_tie_back_READS_the_recorded_correction_never_a_GUESS)
+**TWO CORRECTIONS NAMING THE SAME HARMED SET, WHICH IS THE ... ok
+test_the_urgency_FLOOR_admits_critical_and_refuses_below_it (packages.spine.tests.test_confession.Confession.test_the_urgency_FLOOR_admits_critical_and_refuses_below_it)
+Canon (ARCHITECTURE.md:636-641) says a harm_correction *"is ... ok
+test_two_sibling_confessions_DISPATCH_INDEPENDENTLY (packages.spine.tests.test_confession.Confession.test_two_sibling_confessions_DISPATCH_INDEPENDENTLY)
+Sibling confessions are two human acts, not two epochs of one: ... ok
+test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT (packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT) ... ok
+test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them (packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them) ... ok
+test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night (packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night) ... ok
+test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE (packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE) ... ok
+test_export_round_trips_through_a_FILE_and_a_tampered_FILE_fails (packages.spine.tests.test_proof_export.ProofExport.test_export_round_trips_through_a_FILE_and_a_tampered_FILE_fails) ... ok
+test_the_same_store_yields_the_same_BYTES_across_a_PHYSICAL_REORDER (packages.spine.tests.test_proof_export.ProofExport.test_the_same_store_yields_the_same_BYTES_across_a_PHYSICAL_REORDER)
+**P-1 (door 4470 §7): the export is ordered.** `export_sha256` ... ok
+test_ELEVATED_overrides_the_window_BY_RULING (packages.spine.tests.test_cascade_wire.CascadeWire.test_ELEVATED_overrides_the_window_BY_RULING)
+Q-32, ruled 2026-08-07: `elevated` OVERRIDES quiet hours. The ... ok
+test_NO_email_adapter_means_NO_email_rows_ever_minted (packages.spine.tests.test_cascade_wire.CascadeWire.test_NO_email_adapter_means_NO_email_rows_ever_minted)
+An email row minted with no seam configured would be STRANDED — ... ok
+test_ROUTINE_by_day_sends_SMS_now_and_holds_EMAIL_for_the_window (packages.spine.tests.test_cascade_wire.CascadeWire.test_ROUTINE_by_day_sends_SMS_now_and_holds_EMAIL_for_the_window) ... ok
+test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end (packages.spine.tests.test_cascade_wire.CascadeWire.test_ROUTINE_in_the_window_holds_BOTH_legs_to_the_windows_end) ... ok
+test_ROUTINE_with_NO_campus_clock_REFUSES_loudly_pre_mint (packages.spine.tests.test_cascade_wire.CascadeWire.test_ROUTINE_with_NO_campus_clock_REFUSES_loudly_pre_mint)
+Q-31's runtime backstop. The founder ruled the timezone an ... ok
+test_a_CAMPUS_CLOCK_THAT_IS_NOT_A_REAL_ZONE_IS_REFUSED_AT_THE_SCHEMA (packages.spine.tests.test_cascade_wire.CascadeWire.test_a_CAMPUS_CLOCK_THAT_IS_NOT_A_REAL_ZONE_IS_REFUSED_AT_THE_SCHEMA)
+**FOUND UNWITNESSED BY THE .SQL SWEEP (C4-4, 2026-08-14).** ... ok
+test_a_COMPLAINT_SUPPRESSION_STOPS_the_NEXT_ROUTINE_EMAIL (packages.spine.tests.test_cascade_wire.CascadeWire.test_a_COMPLAINT_SUPPRESSION_STOPS_the_NEXT_ROUTINE_EMAIL)
+**FOUNDER RULING 7's OTHER HALF — where the person feels it.** ... ok
+test_a_HARM_CORRECTION_is_never_held_BY_ITS_OWN_ROW (packages.spine.tests.test_cascade_wire.CascadeWire.test_a_HARM_CORRECTION_is_never_held_BY_ITS_OWN_ROW)
+**PIECE A HAD A LAW AND NO CALLER.** `plan_channels` has taken ... ok
+test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED (packages.spine.tests.test_cascade_wire.CascadeWire.test_the_ACCEPT_MOMENT_is_stamped_ONCE_and_NEVER_RE_DATED)
+**0089's ANCHOR, AT THE WIRE.** Q-28's prefetch window has to ... ok
+test_the_COUNT_BELT_survives_two_channels_without_going_negative (packages.spine.tests.test_cascade_wire.CascadeWire.test_the_COUNT_BELT_survives_two_channels_without_going_negative) ... ok
+test_the_Q38_BAND_still_OVERRIDES_a_COMPLAINT_SUPPRESSION (packages.spine.tests.test_cascade_wire.CascadeWire.test_the_Q38_BAND_still_OVERRIDES_a_COMPLAINT_SUPPRESSION)
+**Q-38 (RATIFIED 2026-08-08) RULES WHAT AN OPT-OUT CANNOT ... ok
+test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal)
+THE EMAIL-LADDER DOOR'S F1, made a witness: two SIMULTANEOUS ... ok
+test_a_BAD_BODY_is_refused_422_with_nothing_echoed_under_a_root_path_too (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BAD_BODY_is_refused_422_with_nothing_echoed_under_a_root_path_too)
+Door 4455 A5: `{"d4455": "\ud800"}` answered 500, because ... ok
+test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA)
+`carrier_delivered → failed` is not in the edge list and this ... ok
+test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed)
+The ESP took it and the mailbox refused it — the message never ... ok
+test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS)
+**THE LOST RACE IS THE SAME FACT ONLY WHEN BOTH RACERS CARRY ... email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+ok
+test_a_COMPLAINT_AFTER_A_BOUNCE_still_SUPPRESSES (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_COMPLAINT_AFTER_A_BOUNCE_still_SUPPRESSES)
+**THE ORDERING LAW, HELD (the arc-B door's P2-1).** The ... ok
+test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING)
+**A CONSENT ACT MUST NOT BE INVENTED AT AN UNAUTHENTICATED ... ok
+test_a_DELIVERED_primary_CANCELS_the_held_fallback (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_DELIVERED_primary_CANCELS_the_held_fallback) ... ok
+test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN)
+**LENS A's F1: THE TAIL CLAUSE TOLD A DUPLICATE ITS FACT WAS ... ok
+test_a_FAILED_primary_does_NOT_cancel_the_fallback (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_FAILED_primary_does_NOT_cancel_the_fallback)
+The whole point of a fallback: if the primary FAILED, the ... ok
+test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW)
+SNS retries. The endpoint is already stopped and the row is ... ok
+test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL)
+**AN UNAUTHENTICATED PORT MUST NOT BE AN UNBOUNDED ... ok
+test_a_sibling_AT_THE_WIRE_is_NOT_cancelled (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_sibling_AT_THE_WIRE_is_NOT_cancelled)
+A sibling already sending/accepted may have bytes out; ... ok
+test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row)
+**"BOUNCES DEMOTE" IS THE TABLE'S OWN PHRASE**, and this is the ... ok
+test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling)
+**THE CANCEL IS KEYED ON THE RUNG REACHED, NOT THE WORD ... ok
+test_an_ESP_COMPLAINT_SUPPRESSES_the_ENDPOINT_and_FAILS_the_row (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_ESP_COMPLAINT_SUPPRESSES_the_ENDPOINT_and_FAILS_the_row)
+**FOUNDER RULING 7 (2026-08-11): THE COMPLAINT LANDS.** A ... ok
+test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones)
+Door 4466 A6: this refusal quoted the caller's word back ... ok
+test_the_WEBHOOK_IS_NOT_AN_ENUMERATION_ORACLE (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_the_WEBHOOK_IS_NOT_AN_ENUMERATION_ORACLE)
+An event about a ref this record has never seen answers BYTE ... email webhook: delivered event refused — no delivery carries ref 'SES-nothing-here' — a DLR for a send this record does not know is refused, never absorbed
+ok
+test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY) ... ok
+test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound (packages.spine.tests.test_cascade_cancel.TheExhaustionBoundIsPinned.test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound) ... ok
+test_a_ROUTINE_notice_HONORS_the_opt_out (packages.spine.tests.test_consent_carveout.ConsentCarveout.test_a_ROUTINE_notice_HONORS_the_opt_out) ... ok
+test_an_URGENT_notice_REACHES_an_opted_out_member (packages.spine.tests.test_consent_carveout.ConsentCarveout.test_an_URGENT_notice_REACHES_an_opted_out_member) ... ok
+
+----------------------------------------------------------------------
+Ran 157 tests in 294.708s
+
+OK
