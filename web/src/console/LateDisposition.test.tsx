@@ -1,9 +1,11 @@
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LateDisposition } from './LateDisposition'
 import { router } from '../router'
 
+const SESSION = { at: 'in' as const, who: { operator_id: 'fictional-operator',
+  tenant_id: 'fictional-campus', handle: 'dean-rivera' } }
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
 const facts = () => ({
   card_id: CARD, base: 'active', applicable: true,
@@ -20,7 +22,7 @@ afterEach(() => { vi.restoreAllMocks(); window.history.replaceState({}, '', '/')
 describe('late disposition facts', () => {
   it('empty observed holds never offer closure', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(facts()))
-    const { container, getByText } = render(<LateDisposition cardId={CARD} />)
+    const { container, getByText } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(getByText('Late completion is not available.')).toBeTruthy())
     expect(container.textContent).toContain('Reporter return and appeal are not available')
     expect(container.textContent).toContain('Proof for this disposition has not been evaluated')
@@ -29,13 +31,13 @@ describe('late disposition facts', () => {
   })
   it.each([401, 404, 503])('a %s refuses without empty facts', async (status) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({}, status))
-    const { container } = render(<LateDisposition cardId={CARD} />)
+    const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('could not be read'))
     expect(container.textContent).not.toContain('No audience rows')
   })
   it('partial successful data remains unknown', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ ...facts(), audiences: [{}] }))
-    const { container } = render(<LateDisposition cardId={CARD} />)
+    const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('could not be read'))
   })
   it('history and human claims do not turn into final-update receipts', async () => {
@@ -50,7 +52,7 @@ describe('late disposition facts', () => {
         opened_at: '2026-09-01T00:00:00Z', resolved_at: '2026-09-02T00:00:00Z',
         resolved_by: 'dean-rivera', evidence: 'human_claim' }] }
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(body))
-    const { container } = render(<LateDisposition cardId={CARD} />)
+    const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('Final update still needed'))
     expect(container.textContent).toContain('Foreign cancellation is unknown')
     expect(container.textContent).toContain('Human resolution claim')
@@ -58,21 +60,23 @@ describe('late disposition facts', () => {
   })
   it('switching cards removes stale facts even when the next read fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response(facts())).mockResolvedValueOnce(response({},503))
-    const { container, rerender } = render(<LateDisposition cardId={CARD} />)
+    const { container, rerender } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('Late completion is not available.'))
-    rerender(<LateDisposition cardId="another-card" />)
+    rerender(<LateDisposition session={SESSION} cardId="another-card" />)
     await waitFor(() => expect(container.textContent).toContain('could not be read'))
     expect(container.textContent).not.toContain('No audience rows')
   })
   it('nonactive scope is stated without a close control', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ ...facts(), base: 'received', applicable: false }))
-    const { container } = render(<LateDisposition cardId={CARD} />)
+    const { container } = render(<LateDisposition session={SESSION} cardId={CARD} />)
     await waitFor(() => expect(container.textContent).toContain('This card is not active'))
     expect(container.querySelector('button')).toBeNull()
   })
   it('the real console mounts the panel for its selected card', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
-      Promise.resolve(String(input).endsWith('/late-disposition') ? response(facts()) : response({},401)))
+      Promise.resolve(String(input).endsWith('/late-disposition') ? response(facts())
+        : String(input).endsWith('/session/whoami') ? response({ ...SESSION.who, display_name: 'Dean Rivera', seat: 'Dean Rivera' })
+        : response({},401)))
     window.history.replaceState({}, '', `/console?card=${CARD}`)
     router.update({ history: createMemoryHistory({ initialEntries: [`/console?card=${CARD}`] }) })
     const { container } = render(<RouterProvider router={router} />)
@@ -110,5 +114,52 @@ describe('late disposition across ordinary console sign-in', () => {
     await waitFor(() => expect(view.getByText('Dean Rivera')).toBeTruthy())
     await waitFor(() => expect(view.getByText('Late completion is not available.')).toBeTruthy())
     expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/late-disposition')).length).toBeGreaterThan(readsBefore)
+  })
+})
+
+
+describe('preflight follows the resolved session', () => {
+  it.each(['loading', 'out', 'error'] as const)('clears displayed facts while the seat is %s', async (at) => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(response(facts())))
+    const view = render(<LateDisposition cardId={CARD} session={SESSION} />)
+    await waitFor(() => expect(view.getByText('Late completion is not available.')).toBeTruthy())
+    view.rerender(<LateDisposition cardId={CARD} session={{ at }} />)
+    expect(view.queryByText('Late completion is not available.')).toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    view.rerender(<LateDisposition cardId={CARD} session={SESSION} />)
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(view.getByText('Late completion is not available.')).toBeTruthy())
+  })
+  it.each(['loading', 'out', 'error'] as const)('an old in-flight result cannot fill a %s seat', async (at) => {
+    let finish!: (value: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(resolve => { finish = resolve }))
+    const view = render(<LateDisposition cardId={CARD} session={SESSION} />)
+    view.rerender(<LateDisposition cardId={CARD} session={{ at }} />)
+    await act(async () => finish(response(facts())))
+    expect(view.queryByText('Late completion is not available.')).toBeNull()
+  })
+  it.each(['operator_id', 'tenant_id', 'handle'] as const)('changed %s clears old facts and ignores the old read', async (field) => {
+    let finishOld!: (value: Response) => void
+    let finishNew!: (value: Response) => void
+    const fetcher = vi.spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(new Promise(resolve => { finishOld = resolve }))
+      .mockReturnValueOnce(new Promise(resolve => { finishNew = resolve }))
+    const view = render(<LateDisposition cardId={CARD} session={SESSION} />)
+    const next = { ...SESSION, who: { ...SESSION.who, [field]: 'fictional-next' } }
+    view.rerender(<LateDisposition cardId={CARD} session={next} />)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    await act(async () => finishNew(response({ ...facts(), base: 'received', applicable: false })))
+    expect(view.getByText(/This card is not active/)).toBeTruthy()
+    await act(async () => finishOld(response(facts())))
+    expect(view.getByText(/This card is not active/)).toBeTruthy()
+  })
+  it('clears already displayed facts on an identity change before the new read resolves', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response(facts()))
+      .mockReturnValueOnce(new Promise(() => {}))
+    const view = render(<LateDisposition cardId={CARD} session={SESSION} />)
+    await waitFor(() => expect(view.getByText('Late completion is not available.')).toBeTruthy())
+    view.rerender(<LateDisposition cardId={CARD} session={{ ...SESSION, who: { ...SESSION.who, operator_id: 'fictional-next' } }} />)
+    expect(view.queryByText('Late completion is not available.')).toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })
