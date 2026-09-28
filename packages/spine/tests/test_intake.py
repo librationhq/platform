@@ -384,6 +384,11 @@ class IntakeSliceTest(unittest.TestCase):
         unicode-pin round, sibling of `test_damper`'s
         `test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE`).
 
+        2026-09-28 scope correction: the boundary measurements quoted below
+        describe the prior matcher. v1.6 removes only EXACT's leading
+        boundary under September 2 ruling 14; the fold witness is unchanged.
+        See tripwire.py's dated correction; no historical counts remeasured.
+
         `tripwire._fold` drops every character with a non-zero combining
         class so a decorated keyword cannot slip past the lexicon.
         **Combining class IS the Unicode table**, so a mark the Consortium
