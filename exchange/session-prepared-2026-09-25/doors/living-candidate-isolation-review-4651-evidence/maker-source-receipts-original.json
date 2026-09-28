@@ -1,0 +1,193 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "read-only source design; no project imports, tests or runtime; no source/ref/index changes",
+  "worktree": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "refs": {
+    "R10": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+    "PR67": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+    "R11_intermediate": "69b6e390e62955d9500fd3d55197332845122f68"
+  },
+  "source_receipts": [
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "ARCHITECTURE.md",
+      "blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/notify/draft.py",
+      "blob": "3e6e51925861d1680e8eacedbc520013353ae469",
+      "bytes": 17207,
+      "sha256": "1414913a3e0b7c754ca476a5be6f4fc038cd8358fee0d4567b6cbd2a04ea4ff1",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/notify/reassess.py",
+      "blob": "e1f47845dffba17b771646089ece9f35b8eccd1d",
+      "bytes": 20335,
+      "sha256": "f7cb8a7e6e069519466f1f13b551f72804ddb465e3e5a24e227ecf784a9b1f88",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/criteria/expand.py",
+      "blob": "5d4882d1959f02e3213228271b5fa9624bac618b",
+      "bytes": 27315,
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/criteria/people.py",
+      "blob": "0315e371865c118d27314115d2eecb1bf4b089b6",
+      "bytes": 68081,
+      "sha256": "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/notify/compose.py",
+      "blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "bytes": 53354,
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/console/notice_read.py",
+      "blob": "6f69582b9f39ccc906d4adbe73e2817928d8e223",
+      "bytes": 23460,
+      "sha256": "59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/notify/dispatch.py",
+      "blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+      "bytes": 62901,
+      "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/notify/send.py",
+      "blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "bytes": 100466,
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "PR67",
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "blob": "f0fa5ede66b86f63daf19b5df887d8c7375e2486",
+      "bytes": 8782,
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "R11_intermediate",
+      "commit": "69b6e390e62955d9500fd3d55197332845122f68",
+      "path": "packages/spine/notify/audience_delta.py",
+      "blob": "23f70ff7090444b450aeb7c3245397c945e1a705",
+      "bytes": 33828,
+      "sha256": "1e1b96d009bede2e51541c91f0ff1f5d39ec3018487113e0d300fd348de06172",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "R11_intermediate",
+      "commit": "69b6e390e62955d9500fd3d55197332845122f68",
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "R11_intermediate",
+      "commit": "69b6e390e62955d9500fd3d55197332845122f68",
+      "path": "GROUNDWORK.md",
+      "blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "R11_intermediate",
+      "commit": "69b6e390e62955d9500fd3d55197332845122f68",
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    },
+    {
+      "ref_label": "R11_intermediate",
+      "commit": "69b6e390e62955d9500fd3d55197332845122f68",
+      "path": "evidence/maps/acceptance-2026-09-24.md",
+      "blob": "844626636ef4be10b0ba7ec915f67e5dc8e1e722",
+      "bytes": 62929,
+      "sha256": "744509a9b9e597d987b1e6e87c29d8d100b82d317360414d368bbc9007e1c1b8",
+      "receipt_kind": "whole-blob hash; report cites inspected ranges, not a claim every blob was read whole"
+    }
+  ],
+  "instruction_and_design_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/living-candidate-isolation-design-4650.md",
+      "bytes": 3677,
+      "sha256": "432b088a4f41920fd60159cdf9452612dd130a6ea548cc11e55f3f37e052f6ce",
+      "read": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-4651.md",
+      "bytes": 29451,
+      "sha256": "adfeaf1f2417005fd658c8782ebcceea8648968cebe2ad4e8828eccc8438152c",
+      "read": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-REVIEW-4645.md",
+      "bytes": 20450,
+      "sha256": "a54321e0eb189528cfcd5109c8646d17d5f0919abcf04d981cb990d31c2700e5",
+      "read": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651.md",
+      "bytes": 36123,
+      "sha256": "1d5c598b7d62bb49c1d63303ede42b4d9361a662c40be48a0508513e1a158845",
+      "read": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-CLARIFICATION-4651.md",
+      "bytes": 6006,
+      "sha256": "eafdeacc6f00730834c038ce3fd83324b615ff82e224ea023128a538628c56c6",
+      "read": "whole"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-CLARIFICATION-VERIFY-4645.md",
+      "bytes": 5367,
+      "sha256": "9b0539f0242cca7fbe8258f352366b4c6cffbef40f852c7719c45a4ad08c14ae",
+      "read": "whole"
+    }
+  ],
+  "final_worktree_observation": {
+    "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+    "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+    "branch": "codex/tenant-head-proof-4650",
+    "porcelain": ""
+  },
+  "not_measured": "No DB, provider, concurrency, performance, gate, deployment or product acceptance measurement in this task; no resources acquired."
+}

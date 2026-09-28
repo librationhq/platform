@@ -1,0 +1,97 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "type": "source-only additive clarification; all proposed witnesses unrun",
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/living-candidate-isolation-clarify-4650.md",
+      "bytes": 4146,
+      "sha256": "2f6521e2c884205d119c31aa5810ba90e61d6b6ca0330f3a5023fbb8ca095201"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-DESIGN-4650.md",
+      "bytes": 23911,
+      "sha256": "55940801e1c22ce5e3aca05d0353aa13b67d84998583e673b3387a2b25f87d12"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-DESIGN-4650-artifacts/manifest.json",
+      "bytes": 710,
+      "sha256": "b685bf93e599d8f8448cf5adff7d09f64867ecaef1426cd3e0e58ffaf61f68e3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-DESIGN-4650-artifacts/source-receipts.json",
+      "bytes": 9035,
+      "sha256": "d0847c67ed8943455ee70c2e9e645e63502f9fbb5a0ecfcd6d57a14f5df53033"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-isolation-DESIGN-REVIEW-4651.md",
+      "bytes": 18334,
+      "sha256": "24e8c60f0f7c19f1af97a338bcca32f4a6b65dc78cc376af5f235ba1ed603bd6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-isolation-DESIGN-REVIEW-4651.manifest.json",
+      "bytes": 6717,
+      "sha256": "6e3b3c1633496a4e59adeab1176d7caefd976310f348992e71e6670a4eb65c3e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-candidate-isolation-review-4651-evidence/13-access-event-distinction.txt",
+      "bytes": 4502,
+      "sha256": "58781ef588d1b7d603185902495f8681f37e67939e5a88b1e48b424524bcdba6"
+    }
+  ],
+  "additional_source_receipts": [
+    {
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/criteria/people.py",
+      "inspected_lines": "223\u2013267;347\u2013389;442\u2013475;552\u2013684",
+      "bytes": 68081,
+      "sha256": "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808",
+      "blob": "0315e371865c118d27314115d2eecb1bf4b089b6"
+    },
+    {
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/criteria/expand.py",
+      "inspected_lines": "30\u2013160;326\u2013359;450\u2013507",
+      "bytes": 27315,
+      "sha256": "f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b",
+      "blob": "5d4882d1959f02e3213228271b5fa9624bac618b"
+    },
+    {
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/tests/test_send_worker.py",
+      "inspected_lines": "55\u201387;145\u2013245",
+      "bytes": 57842,
+      "sha256": "90bf234953ef20f70d9b373ed99e87b37e9004ef3e26804844092a0bc01a04b6",
+      "blob": "770bde4f639422a084cbd2f4f386f6cb83f76f76"
+    },
+    {
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/notify/dispatch.py",
+      "inspected_lines": "344\u2013366",
+      "bytes": 62901,
+      "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c",
+      "blob": "ecddd62416a9f337c33b5c73858455096c874db3"
+    },
+    {
+      "commit": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "path": "packages/spine/tenancy.py",
+      "inspected_lines": "71\u2013112",
+      "bytes": 8226,
+      "sha256": "8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24",
+      "blob": "1b97189cef7980d7d1cb00163adf6ed4d9b91767"
+    }
+  ],
+  "review_verification": {
+    "entries_verified": 21,
+    "complete_report_bytes": 18334,
+    "original_review_exact_prefix_bytes": 16729
+  },
+  "preservation": {
+    "original_proposal_bytes": 23911,
+    "original_proposal_sha256": "55940801e1c22ce5e3aca05d0353aa13b67d84998583e673b3387a2b25f87d12",
+    "worktree": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+    "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+    "porcelain": ""
+  },
+  "runtime": "none; no resources acquired or probed"
+}

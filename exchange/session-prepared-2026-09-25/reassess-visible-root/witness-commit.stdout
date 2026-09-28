@@ -1,0 +1,3 @@
+[codex/reassess-visible-identity-root d6538121] test: pin invisible-only reassessment identity refusal
+ 1 file changed, 73 insertions(+)
+ create mode 100644 packages/spine/tests/test_reassess_identity_visible.py

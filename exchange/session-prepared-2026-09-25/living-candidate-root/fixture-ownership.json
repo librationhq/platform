@@ -1,0 +1,12 @@
+{
+  "base": "4379743df39a9f14cfa2013693ec40c57912a896",
+  "head": "3d067a4617c6bf95efbb98208d57e70c41c13f8e",
+  "tree": "8516343148b0229ac4e1d8918f3ae00287295221",
+  "test_methods_ast_identical": true,
+  "test_methods": 20,
+  "bytes": 30435,
+  "sha256": "2a064ec431b45dab1198d4b5f2389cee1d5bd907daaeed58830f660c2c67cead",
+  "numstat": "15\t1\tpackages/spine/tests/test_living_candidate.py\n",
+  "at": "2026-09-28T16:11:03.873667+00:00",
+  "runtime": "not run; product absent"
+}

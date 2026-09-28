@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: reject invisible-only reassessment identities
+
+Use the existing shared visible-character predicate at both identity boundaries. Preserve every accepted identifier exactly; no normalization, policy or existing-test changes. Original R11 full-suite failure and witness-first pure regressions remain recorded.
+
+Landing-Basis: unattended · ruling100, PR68 · local repair, independent review owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

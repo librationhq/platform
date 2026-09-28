@@ -1,0 +1,20 @@
+test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) ... ok
+test_approved_visible_identities_keep_exact_spelling (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_visible_identities_keep_exact_spelling) ... ok
+test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) ... ok
+test_candidate_visible_identities_keep_exact_spelling (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_visible_identities_keep_exact_spelling) ... ok
+test_ambiguous_missing_and_inconsistent_history_cannot_be_a_known_set (packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary.test_ambiguous_missing_and_inconsistent_history_cannot_be_a_known_set) ... ok
+test_candidate_unknown_duplicates_and_wrong_counts_refuse (packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary.test_candidate_unknown_duplicates_and_wrong_counts_refuse) ... ok
+test_known_empty_repeated_reasons_and_exact_case_keep_their_meanings (packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary.test_known_empty_repeated_reasons_and_exact_case_keep_their_meanings) ... ok
+test_a_real_reason_passes (packages.spine.tests.test_reason_visible.Predicate.test_a_real_reason_passes) ... ok
+test_a_visible_reason_carrying_an_invisible_still_passes (packages.spine.tests.test_reason_visible.Predicate.test_a_visible_reason_carrying_an_invisible_still_passes)
+Refuse or accept — never rewrite. The predicate returns a bool ... ok
+test_every_invisible_reason_is_refused (packages.spine.tests.test_reason_visible.Predicate.test_every_invisible_reason_is_refused) ... ok
+test_none_is_refused_rather_than_raising (packages.spine.tests.test_reason_visible.Predicate.test_none_is_refused_rather_than_raising) ... ok
+test_the_old_spelling_would_have_passed_three_of_them (packages.spine.tests.test_reason_visible.Predicate.test_the_old_spelling_would_have_passed_three_of_them)
+The defect, pinned. `.strip()` is a WHITESPACE operation and the ... ok
+test_no_module_gates_emptiness_on_strip (packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip.test_no_module_gates_emptiness_on_strip) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.197s
+
+OK

@@ -1,0 +1,135 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/criteria/expand.py
+Whole bytes 27315 SHA256 f1e08c1a5be274ec6fd914bcffd8824cca8c332038c8272845181c05e893fb5b
+Selected numbered lines, not byte-identical whole source.
+
+239: def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
+240:            seeds: list[str], max_depth: int, doubt: bool = False,
+241:            doubt_relations: tuple[str, ...] | None = None) -> Expansion:
+242:     """Breadth-first across the ratified edge rules, bounded and honest.
+243: 
+244:     `doubt` turns on §5.5 step 2's expansions at the margin — the
+245:     `doubt_only` edges. It is a PARAMETER and not a default because the
+246:     caller (step 2) decides from the staleness and issue-class axes;
+247:     this function does not guess.
+248: 
+249:     `doubt_relations` narrows WHICH margin. §5.5's worked example is
+250:     *"water intrusion: include floor below"*, and the ontology's
+251:     `adjacent_to` rule carries `relations: [below, above, shares_wall,
+252:     shares_chase, same_surface]`. **That key is the LEGAL SET, not a
+253:     per-issue rule** — the issue-class → relations mapping ("water
+254:     intrusion → below") exists nowhere in this repo, and inventing a
+255:     registry for it here would be exactly the fabrication this campaign
+256:     keeps paying for. So the caller passes the relations its (step 2,
+257:     unbuilt) rule chose, and **this function validates them against the
+258:     ontology's legal set and refuses an unratified one.** `None` means
+259:     every relation follows — inclusion is the default at the margin.
+260: 
+261:     **AN EDGE THAT NAMES NO RELATION IS FOLLOWED WHATEVER THE FILTER
+262:     SAYS (C5-9, his ruling):** *"§5.5's default wins at the margin: an
+263:     unnamed adjacency is FOLLOWED and the trace records that it was
+264:     included WITHOUT a named relation. Errs toward reaching a person."*
+265:     A named relation the caller did NOT ask for is still excluded — the
+266:     ruling widens the unnamed case, not the filter — and every entity
+267:     the default let in is named in
+268:     `Expansion.included_without_named_relation`.
+269: 
+270:     **DOUBT EDGES ARE TRAVERSED IN BOTH DIRECTIONS, STATED.** The first
+271:     version walked them `fwd` by an undocumented guess, in the module
+272:     that refused to guess a direction for `terminal`. An adjacency
+273:     relates two spaces whichever way the row happens to be written, and
+274:     §5.5 makes inclusion the default at the margin — so both, and the
+275:     choice is on the record rather than in the code.
+276: 
+277:     `max_depth` is required and unbounded traversal is not offered: §5.5
+278:     says the depth is bounded and that hitting the bound is VISIBLE.
+279:     """
+280:     if max_depth < 0:
+281:         raise ValueError("a negative depth is not a bound")
+282:     if not seeds:
+283:         raise ValueError(
+284:             "no affected entities were given. An empty assessment that "
+285:             "returns cleanly is the same silent zero an empty rule set "
+286:             "would be — §5.5's `no_impact_beyond_repair` is an explicit "
+287:             "RECORDED determination, never a default")
+288:     # **THE TENANT IS A PARAMETER, NOT A SESSION ACCIDENT.** `graph.*`
+289:     # belts on `spine.current_tenant()`, which is NULL when the GUC is
+290:     # unset — so a forgotten `SET app.tenant_id` made every edge query
+291:     # return zero rows and the result said `truncated_at_depth=False`.
+292:     # A door measured exactly that.
+293:     assert_session_tenant(cur, tenant_id)
+294:     cur.execute("SELECT 1 FROM graph.releases WHERE release_id = %s "
+295:                 "AND ontology_release = %s", (release_id, ontology_release))
+296:     if cur.fetchone() is None:
+297:         raise ValueError(
+298:             f"release {release_id!r} on ontology {ontology_release!r} is "
+299:             "not a graph release this tenant can see — expanding against "
+300:             "it returns the seeds and looks like a complete assessment")
+301:     rules = expansion_rules(cur, ontology_release)
+302:     # The ontology's `relations` key is the LEGAL SET for a doubt edge —
+303:     # computed whether or not a narrowing is in force, because it is ALSO
+304:     # the line between "a ratified name" and "no name at all": an EDGE
+305:     # value outside it (empty string, a word nobody ruled) is nameless the
+306:     # way NULL is, and takes NULL's recorded path below (doubt-F1).
+307:     lawful = {r for rule in rules.values()
+308:               if rule.get("expands") == _DOUBT_ONLY
+309:               for r in rule.get("relations", ())}
+310:     if doubt_relations is not None:
+311:         # The CALLER's rule chooses from the legal set. A margin nobody
+312:         # ratified is an audience widened by a rule that does not exist.
+313:         unratified = sorted(set(doubt_relations) - lawful)
+314:         if unratified:
+315:             raise ValueError(
+316:                 f"doubt relations {unratified} are not in the ontology's "
+317:                 f"ratified set {sorted(lawful)}")
+318:     if not rules:
+319:         raise ValueError(
+320:             f"ontology release {ontology_release!r} ratifies no edge "
+321:             "rules, so there is nothing lawful to traverse — expanding "
+322:             "against an empty rule set would silently return the seeds "
+323:             "and look like a complete assessment")
+324: 
+325:     # **THE SEED BOUNDARY.** `route/resolve.py::_partition_known` does
+326:     # this against this same gated view: a name the release has never
+327:     # heard of is either a model's conjecture (the `hypothesis`
+328:     # quarantine `0033` exists to keep out of exactly this computation)
+329:     # or a typo, and both expand to nothing while looking complete.
+330:     cur.execute("SELECT node_id FROM graph.nodes WHERE release_id = %s "
+331:                 "AND node_id = ANY(%s)", (release_id, list(seeds)))
+330:     cur.execute("SELECT node_id FROM graph.nodes WHERE release_id = %s "
+331:                 "AND node_id = ANY(%s)", (release_id, list(seeds)))
+332:     known = {r[0] for r in cur.fetchall()}
+333:     unknown_seeds = tuple(sorted({s for s in seeds if s not in known}))
+334: 
+335:     seen: dict[str, Reached] = {}
+336:     for s in seeds:  # dict-keyed, so a repeated seed is one frontier entry
+337:         if s in known:
+338:             seen.setdefault(s, Reached(node=s, depth=0, path=()))
+339:     frontier = list(seen.values())
+340:     applied: set[tuple[str, str]] = set()
+341:     # **EVERY RULE CONSIDERED, not only those that happened to fire.** A
+342:     # door noted `rules_applied` was empty on every silent-narrowing
+343:     # case, so the object could not say which law produced it — only
+344:     # which laws found an edge. The considered set is the law; the
+345:     # applied set is the outcome, and a snapshot needs both.
+346:     considered = tuple(sorted((t, r.get("expands")) for t, r in rules.items()))
+347:     unfollowed: list[str] = []
+470:         reached=tuple(sorted(seen.values(), key=lambda r: (r.depth, r.node))),
+471:         truncated_at_depth=truncated,
+472:         unfollowed=tuple(sorted(set(unfollowed))),
+473:         included_without_named_relation=tuple(sorted(set(unnamed))),
+474:         rules_applied=tuple(sorted(applied)),
+475:         rules_considered=considered,
+476:         unknown_seeds=unknown_seeds,
+477:         release_id=release_id,
+478:         ontology_release=ontology_release,
+479:         thresholds={
+480:             "depth_bound": max_depth,
+481:             # The ceiling is BOTH halves: whether the margin was
+482:             # expanded at all, and which ratified relations it was
+483:             # narrowed to. `None` here means "every lawful relation",
+484:             # which is a materially wider audience than a named list —
+485:             # so the two cases must be distinguishable in the seal.
+486:             # **THIS IS NOT §5.6's "DOUBT-EXPANSION CEILING", AND A DOOR
+487:             # WAS RIGHT THAT FILING IT UNDER THAT NAME WAS WORSE THAN
+488:             # LEAVING IT OUT.** The ratified ceiling is GROUNDWORK §7d
+489:             # row 9 — *"Doubt-expansion ceiling (fraction of tenant

@@ -1,0 +1,17 @@
+{
+  "label": "green",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_reassess_identity_visible",
+    "packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary",
+    "packages.spine.tests.test_reason_visible.Predicate",
+    "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+  ],
+  "exit": 0,
+  "wall_seconds": 28.946232042013435
+}

@@ -1,0 +1,77 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/notify/send.py
+Whole bytes 100466 SHA256 02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec
+Selected numbered lines, not byte-identical whole source.
+
+522: def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
+523:              adapter, email_adapter=None) -> dict:
+524:     """Drive one authorized outbox item to per-person, PER-CHANNEL
+525:     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
+526:     unroutable, suppressed, withdrawn, withheld}`.
+527: 
+528:     **THE CHANNELS COME FROM THE SEAMS, NOT FROM AN ARGUMENT.** SMS is the
+529:     primary (the founder's channel pivot); email rows are minted ONLY when
+530:     an `email_adapter` is supplied — an email row with no seam to drive it
+531:     would be STRANDED the day it was born, a queue in name only.
+532: 
+533:     `accepted`/`failed`/`ambiguous` count ROWS driven to the wire NOW;
+534:     `deferred` counts rows minted with a future clock (quiet hours or the
+535:     cascade window — slates G/H, ratified 2026-08-07); `suppressed`
+536:     counts PEOPLE with no drivable row on ANY channel — the documented
+537:     meaning ("every person not messaged"), kept true under channel
+538:     multiplicity, where the old subtraction went NEGATIVE the moment one
+539:     person carried two rows; `withdrawn` is the subset withheld by the
+540:     member's own revocation."""
+541:     # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
+542:     # pass leaves the item `pending`, the notice `approved`, no row
+543:     # minted and nothing sealed.
+544:     _declared_wires({"sms": adapter, "email": email_adapter})
+545:     claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+546:                    claimant=claimant, lease_seconds=60)
+547:     proceed_to_wire(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+548:                     claimant=claimant)
+549: 
+550:     with conn.cursor() as cur:
+551:         assert_session_tenant(cur, tenant_id)
+552:         cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
+553:                     "tenant_id = %s AND outbox_id = %s",
+554:                     (tenant_id, outbox_id))
+555:         notice_id = cur.fetchone()[0]["notice_id"]
+556:         cur.execute(
+557:             "SELECT n.card_id, s.inclusion_traces, n.urgency, "
+558:             "       n.safety_adjacent, n.harm_correction "
+559:             "FROM spine.notices n "
+560:             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+561:             "JOIN spine.impact_snapshots s "
+562:             # census R4: the approvals join above is held by a composite
+563:             # FK (0006); this one was not — the tenant leg is the belt
+564:             # that FK would be.
+565:             "  ON s.tenant_id = n.tenant_id "
+566:             "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+567:             "WHERE n.tenant_id = %s AND n.notice_id = %s",
+568:             (tenant_id, notice_id))
+569:         row = cur.fetchone()
+570:         if row is None:
+571:             raise ValueError(
+572:                 f"notice {notice_id!r} has no approved signed snapshot — "
+573:                 "the fence should have refused this; refusing to send to "
+574:                 "an audience nobody signed")
+575:         card_id, traces, urgency, safety_adjacent, harm_correction = row
+1049: def _activate(conn, *, tenant_id, notice_id) -> None:
+1050:     """dispatching → notice_active — the computed consequence (the
+1051:     module docstring's stated choice). Rowcount 0 is lawful ONLY when the
+1052:     notice is already active; anything else refuses (the door's F6)."""
+1053:     with conn.cursor() as cur:
+1054:         cur.execute(
+1055:             "UPDATE spine.notices SET state = 'notice_active' "
+1056:             "WHERE tenant_id = %s AND notice_id = %s "
+1057:             "AND state = 'dispatching'",
+1058:             (tenant_id, notice_id))
+1059:         if cur.rowcount != 1:
+1060:             cur.execute("SELECT state FROM spine.notices WHERE "
+1061:                         "tenant_id = %s AND notice_id = %s",
+1062:                         (tenant_id, notice_id))
+1063:             got = cur.fetchone()
+1064:             if not got or got[0] != "notice_active":
+1065:                 raise ValueError(
+1066:                     "activation expected 'dispatching' and found "
+1067:                     f"{got[0] if got else None!r}")

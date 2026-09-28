@@ -1,0 +1,111 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/notify/dispatch.py
+Whole bytes 62901 SHA256 429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c
+Selected numbered lines, not byte-identical whole source.
+
+244: def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
+245:     """What can be observed of §5.7's epoch, right now.
+246: 
+247:     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
+248:     §5.7 says *"any revocation … bumps the epoch"* and revocation in
+249:     this repo is `approval_tokens.revoked_at` — the approval row itself
+250:     is INSERT-only, so the row alone could never move.
+251:     """
+252:     _assert_connection_contract(conn)
+253:     with conn.cursor() as cur:
+254:         assert_session_tenant(cur, tenant_id)
+255:         cur.execute(
+256:             # **THE EXPIRY IS READ WITH THE STATE, AND COMPARED AGAINST THE
+257:             # DATABASE'S OWN `now()`** — one clock for a fact about time,
+258:             # the same discipline `o.lease_expires_at > now()` already
+259:             # keeps in the fence below. A Python-side compare would put a
+260:             # process clock in charge of whether a person is reached.
+261:             "SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry, "
+262:             "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
+263:             "FROM spine.notices n "
+264:             "LEFT JOIN spine.approvals a "
+265:             "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+266:             "LEFT JOIN spine.impact_snapshots s "
+267:             "  ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id "
+268:             # **THE LINEAGE LEG (0086), AND SINCE THE C1b DOOR THE
+269:             # ANCHOR LEG WITH IT.** "The card's newest snapshot" stopped
+270:             # being a single thing the day C1a sealed a confession beside
+271:             # an assessment: a card carries two answers to two different
+272:             # questions, and reading across them is what the lineage
+273:             # filter closes.
+274:             # **THE SECOND HALF WAS THE HARDER ONE, AND THE EARLIER
+275:             # VERSION OF THIS COMMENT GOT IT WRONG IN WORDS AS WELL AS
+276:             # IN CODE.** It said the two lineages "CANNOT disagree about
+277:             # [the release] yet", naming the disagreement as a future
+278:             # case. A door built it in the present tense: ratify a new
+279:             # graph release, let the ordinary lineage move into it, and
+280:             # the next confession — minted against the newly-signed
+281:             # guidance — borrows the NEW release while an approved
+282:             # confession still holds the OLD one. Newest-in-lineage then
+283:             # answers with somebody else's world.
+284:             # So this leg no longer asks the CONFESSION lineage for its
+285:             # newest at all: it anchors to the snapshot THIS notice's
+286:             # approval actually bound. A confession's audience is sealed
+287:             # at mint and immutable — it cannot drift — so there is no
+288:             # drift for a newest-read to catch here, and the release that
+289:             # governs it is the one it was signed under, by law rather
+290:             # than by coincidence. The ORDINARY lineage keeps strict
+291:             # newest-epoch semantics, unchanged.
+292:             # **"UNCHANGED" MEANS SEMANTICS, MEASURED — NOT BYTES, AND THE
+293:             # CURE-2 RECORD SAID "BYTE-UNTOUCHED", WHICH IS FALSE (the
+294:             # cure-3 door's F3).** The ordinary path's SQL DID change here
+295:             # and at both fence legs: three LEFT JOINs onto `approvals`
+296:             # plus the anchor predicates. What was measured is that the
+297:             # ordinary READING is identical — the LEFT JOIN matches at most
+298:             # one approval row per notice (`approval_id` is `0006`'s
+299:             # PRIMARY KEY on `spine.approvals`), so a two-snapshot card
+300:             # still yields two candidate rows into the ORDER BY —
+301:             # multiplicity 2→2, no fan-out and no dropped row — and
+302:             # `NOT n.harm_correction` short-circuits TRUE for every
+303:             # ordinary notice, so the anchor disjunct is never evaluated
+304:             # against it. Same rows, same order, same answer — by
+305:             # measurement, not by the bytes being the same bytes.
+306:             # **THE TWO CLAUSES BELOW DO NOT CARRY EQUAL WEIGHT, AND THE
+307:             # DIFFERENCE IS MEASURED RATHER THAN ASSERTED.** Removing the
+308:             # ANCHOR alone kills the two-release witness. Removing the
+309:             # LINEAGE FILTER alone still SURVIVES — the anchor already
+310:             # decides a confession's read, and for an ordinary notice the
+311:             # fence's own filtered legs catch what this copy would miss.
+312:             # The filter is kept anyway, for the reason this module keeps
+313:             # paying: a filter applied to ONE of two copies of the same
+314:             # read is how the disagreement starts.
+315:             "  AND s.harm_correction = n.harm_correction "
+316:             "  AND (NOT n.harm_correction "
+317:             "       OR s.snapshot_id::text = a.artifact->>'snapshot_id') "
+318:             "WHERE n.tenant_id = %s AND n.notice_id = %s "
+319:             "ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1",
+320:             (tenant_id, notice_id))
+350:                 "said is over. A passed clock does not re-open — the "
+351:                 "lawful moves are a human's withdraw (the console act) or "
+352:                 "a fresh notice with a fresh signature")
+353:         if state != "approved" or approval_id is None:
+354:             # The worker RE-READS rather than trusting the claim: lock 3
+355:             # is an INDEPENDENT re-verification, and a notice withdrawn
+356:             # after the claim must not reach the wire because the claim
+357:             # once said it was fine.
+358:             raise EpochStale(
+359:                 f"notice {notice_id!r} is {state!r} with approval "
+360:                 f"{approval_id!r}: the approval that authorized this "
+361:                 f"send is no longer the notice's state")
+362:         cur.execute(
+363:             "SELECT token_id FROM spine.approval_tokens WHERE "
+364:             "tenant_id = %s AND approval_id = %s AND revoked_at IS NULL "
+1004:             "  AND (SELECT s2.snapshot_id::text "
+1005:             "       FROM spine.impact_snapshots s2 "
+1006:             "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
+1007:             "                            AND n3.card_id = s2.card_id "
+1008:             "                            AND s2.harm_correction = "
+1009:             "                                n3.harm_correction "
+1010:             "       LEFT JOIN spine.approvals a3 "
+1011:             "              ON a3.tenant_id = n3.tenant_id "
+1012:             "             AND a3.approval_id = n3.approval_id "
+1013:             "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+1014:             "         AND (NOT n3.harm_correction "
+1015:             "              OR s2.snapshot_id::text = "
+1016:             "                 a3.artifact->>'snapshot_id') "
+1017:             "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
+1018:             "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "

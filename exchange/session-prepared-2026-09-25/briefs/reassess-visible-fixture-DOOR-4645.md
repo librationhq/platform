@@ -1,0 +1,13 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+# PR71 mechanical pure-fixture correction review
+
+You spawn no agents. Reused4645 GPT-6 Astra high. You authored none of this test or correction. T0 fixture spelling within the T2 notification unit. Source-first concrete review; no DB/Docker/port/network/provider/resource/fulloracle lease. Root has one finite worker81 predecessor witness running elsewhere; do not touch it.
+
+W3 ~/.codex/worktrees/records-part14/Libration AI Platform frozen clean at88f9603a54e100d2bef1a866c34fa8f033d4a50b/treea9f2f41a022f32e90dd8f3da91fdd419df127b35. Base exactR12 ee39139f7518002d002ef31a820c6a086024d850. Sole diff2+/2− in new test_reassess_identity_visible.py: TENANT constant and self.TENANT reference renamed TENANT_UUID. No assertion/input/product/scanner/map change. Root chose this spelling because the unchanged test_suite_integrity ownership guard treats ANY DSN/TENANT attribute as database access; this is a locally defined pure UUID with no DB connection. Verify that claim, do not accept an evasive name if real DB exists.
+
+Complete original R12 oracle log/invocation/closure in scratch reviewed-local-integration-r12-*. R12 remains RED: one suite-ownership guard failure,149modules2724tests; all prior Unicode checks passed. Root isolated unchanged guard RED, then full6-method suite-integrity plus13 focused pure checks GREEN (19methods28.508s). Original captures/commit/checks under scratch reassess-visible-fixture-root; author helper correct-visible-fixture-name.py. R12 source/history preserved on W4. Prior complete PR68 review is background, not this verdict.
+
+Independently prove inverse rename gives exact old bytes, all literal/statement/assertion semantics unchanged modulo that local identifier, all other1480-tree paths except the one are exact. No deleted/skipped/orphan tests. Inspect actual suite guard before running bounded pure checks; run full suite-integrity once and needed focused controls, no DB-backed test classes. Confirm discovery count, map and allfive/diff. Original false-classification is a real gate failure; do not erase it or borrow runtime green. A later exact-head oracle is still owed.
+
+Write complete compact report doors/reassess-visible-fixture-DOOR-4645.md plus bytes/SHA manifest, originals preserved. If report writes fail return whole text verbatim. No source/index/ref/register/canon/status/ledger/sealed/vault/founder/PR63/token/external/real-use or held act. Stop after handback; no next task inferred.

@@ -1,0 +1,43 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started": "2026-09-28T16:11:46.395149+00:00",
+  "child_returncode": 1,
+  "pid": 63551,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 15.675035499996739,
+  "observed": {
+    "85386a692674ae8e751bb26a993c376766db1801bf002f72b13726cb4e5c0d47": {
+      "name": "/spine-intake-test-pg-81",
+      "created": "2026-09-28T16:11:46.793170834Z",
+      "volumes": [
+        "8d766b19486db9ae05332c8bcd779945b67c4da2f3ae35060a2268206f9b8ba2"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "completed": "2026-09-28T16:12:02.172382+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-collision.py"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "85386a692674ae8e751bb26a993c376766db1801bf002f72b13726cb4e5c0d47",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 85386a692674ae8e751bb26a993c376766db1801bf002f72b13726cb4e5c0d47\n"
+    },
+    {
+      "kind": "volume",
+      "id": "8d766b19486db9ae05332c8bcd779945b67c4da2f3ae35060a2268206f9b8ba2",
+      "absent": true,
+      "stderr": "Error response from daemon: get 8d766b19486db9ae05332c8bcd779945b67c4da2f3ae35060a2268206f9b8ba2: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "3d067a4617c6bf95efbb98208d57e70c41c13f8e",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

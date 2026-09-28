@@ -1,0 +1,90 @@
+*Landed copy: 16 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "verdict": "bounded SAFE source composition only",
+  "head": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "tree": "d76500fad3874c3e38be1287d1ba7665f84d6b32",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645.md",
+      "bytes": 17070,
+      "sha256": "0c52940743e2aac1199428abe9e3f5d666975e2c896c06a000594c86182b7674"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/all-five-R10.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/all-five-R10.stdout",
+      "bytes": 1735,
+      "sha256": "2fb3597ff90df0f59fd0b8b2998d5198a517b936778f26e7b5e6e24e5cd97b40"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/all-five-origin.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/all-five-origin.stdout",
+      "bytes": 7884,
+      "sha256": "934bc1de031b19099c6c33a9339866e1d13e094c92de370e25075618997403b7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/audit.py",
+      "bytes": 7733,
+      "sha256": "8d9adc81b3f1bb5300d86d2814f13ede4a4d996c45786cdd7bb9538ee7ac26b0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/combined.diff",
+      "bytes": 107156,
+      "sha256": "26d06d06c65a2b5a753733935fc86d5f8266e06b0d6a0ab8a7a854dc458493af"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/diagnostic-references.txt",
+      "bytes": 122,
+      "sha256": "f7d1a57dfaf22e70a83d19d1d4a4e2c4d679adfaee8106d0e27fdca8b2bcff13"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/release.json",
+      "bytes": 725,
+      "sha256": "ca06f7c465e2b0748251ae0864964a83cf24046bb337c76ddb2def65c85f7928"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/source-audit.json",
+      "bytes": 23894,
+      "sha256": "18a87db98e8abf26c1a9d5e29b11f9755f228d4ac14c87fcfb8a2c029861b3c9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r11-COMPOSITION-4645-artifacts/static-checks.json",
+      "bytes": 1295,
+      "sha256": "7d34306e9dcc0de0cc0078368f33d8aa90bdde018e858e72c493c002626fb137"
+    }
+  ],
+  "inherited_runtime_account": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645.md",
+    "bytes": 17376,
+    "sha256": "a89df64d0206c176e4f2eb7f2a89636eece63bbf374569008e5b97483b10290f"
+  },
+  "scope": "No application/runtime test or resource lease. Upstream receipt identities are in source-audit.json."
+}

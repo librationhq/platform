@@ -1,0 +1,653 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/criteria/people.py
+Whole bytes 68081 SHA256 2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808
+Selected numbered lines, not byte-identical whole source.
+
+98: @dataclass(frozen=True)
+99: class Audience:
+100:     """The people, and every way this answer could be short."""
+101:     recipients: tuple[Recipient, ...]
+102:     #: §5.5: *"the criteria engine emits a `coverage_gap{class, since}`
+103:     #: warning for any referenced class whose mirror is unpopulated — an
+104:     #: empty class can never compute as a silent zero and seal as
+105:     #: 'assessed'"*. DERIVED from the relation classes the schema
+106:     #: ratifies, not from a list here.
+107:     coverage_gap: tuple[tuple[str, object], ...] = field(default_factory=tuple)
+108:     #: Sources with AT LEAST ONE assertion past the caller's threshold.
+109:     #: **The docstring used to say "freshest" and the code has always
+110:     #: said "any"** — a door measured a source with one 9-day row and
+111:     #: one 1-hour row reported stale. `any` is the inclusion-biased
+112:     #: reading and §5.5 wants inclusion at the margin, so the CODE is
+113:     #: right and the word was wrong; step 2 is unbuilt and will consume
+114:     #: this, so it is corrected before it has a reader.
+115:     stale_sources: tuple[str, ...] = field(default_factory=tuple)
+116:     freshness_threshold_seconds: int = 0
+117:     #: Entities with NO membership row at all — a hallway has no
+118:     #: residents. **This is now asked WITHOUT the window and
+119:     #: supersession predicates**, because a door proved the first
+120:     #: version stated a FALSEHOOD: `with_people` was built only from
+121:     #: rows the WHERE clause returned, so an entity mid-SIS-re-mirror
+122:     #: (old belief superseded, replacement not yet landed) reported
+123:     #: byte-identically to a broom closet. The field built to
+124:     #: distinguish *asked-and-empty* from *never-asked* could not
+125:     #: distinguish *asked, people ARE there, my predicate dropped them*.
+126:     entities_without_people: tuple[str, ...] = field(default_factory=tuple)
+127:     #: Entities with no exact-match membership whose ref differs from a
+128:     #: mirrored one ONLY BY CASE. `0050`'s `[!-~]` law already makes
+129:     #: whitespace impossible, but nothing gives `graph.nodes.node_id`
+130:     #: and `spine.memberships.entity_ref` a SHARED normalization law, so
+131:     #: a case-skewed mirror row degrades into "nobody lives there". A
+132:     #: door found it; naming it turns a silent miss into a visible one
+133:     #: **without inventing a normalization rule nobody ratified.**
+134:     possible_ref_case_mismatch: tuple[str, ...] = field(default_factory=tuple)
+135:     #: Member refs that differ from another reason's ONLY BY CASE.
+136:     #: Nothing gives `memberships.member_ref` and
+137:     #: `declared_dependencies.member_ref` a shared normalization law, so
+138:     #: a registrar `AB1234` and the member's own declaration `ab1234`
+139:     #: deduped to TWO people — one phantom — **in the function whose
+140:     #: whole purpose is one person, one recipient**, inflating the count
+141:     #: the >5%/>25 bands measure and splitting the `high_need` holder
+142:     #: off from their membership row. Named, never folded: folding would
+143:     #: silently change who is notified under a rule nobody ratified.
+144:     possible_member_ref_case_mismatch: tuple[str, ...] = field(
+145:         default_factory=tuple)
+146:     #: §5.5 step 5's deduped recipient SET — ONE entry per person,
+147:     #: carrying every reason. **`None` until `dedupe()` runs; an empty
+148:     #: TUPLE means genuinely nobody.** A door found these two states
+149:     #: byte-identical when the field defaulted to `()` — the silent zero
+150:     #: §5.5 forbids, **in the one field this file says a sealed
+151:     #: `recipient_count` must be derived from**, and the same defect
+152:     #: this file had already cured one field up for
+153:     #: `entities_without_people`. `spine.impact_snapshots` is
+154:     #: INSERT-only with an ENABLE ALWAYS trigger, so a `recipient_count
+155:     #: = 0` sealed for a campus with people in the blast radius would be
+156:     #: immutable and unreproducible.
+157:     #:
+158:     #: `recipient_count` must be measured from HERE: `0006` gave that
+159:     #: column no comment saying what it counts, and §5.5's bands say
+160:     #: ">25 MEMBERS", not ">25 membership rows".
+161:     people: "tuple[Person, ...] | None" = None
+162:     #: Entities whose declarations were ALL revoked — the third case
+163:     #: for step 4, which the sibling already had for step 3. "Nobody
+164:     #: declared a dependency on this elevator" and "everyone who did has
+165:     #: withdrawn" are different facts, and the second is worth seeing
+166:     #: before an operator narrows.
+167:     entities_whose_declarations_were_all_revoked: tuple[str, ...] = field(
+168:         default_factory=tuple)
+169:     #: Entities that DO have membership rows, every one of which this
+170:     #: assessment's predicates excluded — the third case, which has no
+171:     #: business hiding inside either of the other two. §5.5: narrowing
+172:     #: without an operator act is forbidden HERE IN EVERY FORM.
+173:     entities_whose_people_were_all_excluded: tuple[str, ...] = field(
+174:         default_factory=tuple)
+175:     #: §5.5 makes hitting step 1's depth bound a VISIBLE narrowing
+176:     #: carrying the floor-4 clock, and `unknown_seeds` are entities the
+177:     #: release never heard of. **Both reached step 3 and DIED THERE** —
+178:     #: a door found the inseparability property piece 2 was built for
+179:     #: broken by its first caller. They ride through now.
+180:     truncated_at_depth: bool = False
+181:     unfollowed: tuple[str, ...] = field(default_factory=tuple)
+182:     unknown_seeds: tuple[str, ...] = field(default_factory=tuple)
+183:     #: **THE ONE STEP-1 FACT THAT IS A WIDENING, NOT A NARROWING** —
+184:     #: the founder's C5-9 ruling. Entities the doubt margin included
+185:     #: through an adjacency whose `attrs` names no relation, i.e. by
+186:     #: §5.5's default rather than by the caller's chosen relations. It
+187:     #: rides for the same reason its siblings do: an operator deciding
+188:     #: whom to remove must be able to tell an entity a ratified
+189:     #: relation reached from one the default let in, and after step 6
+190:     #: the row can never be told anything again.
+191:     included_without_named_relation: tuple[str, ...] = field(
+192:         default_factory=tuple)
+193:     #: §5.5 step 5's trace is *"edge path + membership source + RULE
+194:     #: VERSIONS"*, and a door found the third missing: the releases and
+195:     #: the rules that produced the reached set died at step 3, so step
+196:     #: 6 could not have filled `impact_snapshots.criteria_version` or
+197:     #: `graph_release_ref` — both `NOT NULL` — from the value it is
+198:     #: handed. Carried now.
+199:     #: **THE ASSESSMENT THIS AUDIENCE IS OF.** `resolve_people`
+200:     #: requires a card precisely to bind the read to a card context
+201:     #: (§5.5's anti-locating guard) — and a door found **the binding did
+202:     #: not survive into the value**, so a caller could concatenate two
+203:     #: assessments of two different incidents and dedupe them into one
+204:     #: person-set with no guard at all. It survives now, and `dedupe()`
+205:     #: refuses an audience that carries none.
+206:     tenant_id: str = ""
+207:     card_id: str = ""
+208:     release_id: str = ""
+209:     ontology_release: str = ""
+210:     rules_applied: tuple = field(default_factory=tuple)
+211:     #: Thresholds carried from the step that consumed them. **NOT
+212:     #: every input that step consumed:** `window_start`, `window_end`
+213:     #: and `now` decide who is in the set and every `stale` flag, and
+214:     #: reach no seal — so the computation cannot be re-run from the
+215:     #: sealed row. §5.6 makes digest VERIFICATION the durable proof
+216:     #: property rather than re-running, so nothing claims otherwise;
+217:     #: this said "every step consumed" until a door measured it.
+218:     #: See `Expansion.thresholds` for why the seal must not enumerate
+219:     #: these itself.
+220:     thresholds: dict = field(default_factory=dict)
+223: def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
+224:     """§5.5's anti-locating guard: person-membership reads happen inside
+225:     an ACTIVE CARD CONTEXT.
+226: 
+227:     **THIS IS ONE FUNCTION BECAUSE I WROTE THE CHECK TWICE AND GOT IT
+228:     WRONG THE SECOND TIME.** A door found `resolve_people` treating
+229:     "active" as a non-empty string; I cured it there — and then wrote
+230:     `union_declared_dependencies` **in the same file, one hundred lines
+231:     down, with the identical defect**, on the table whose own migration
+232:     argues it is GRAVER. A second door found that. **ONE REFEREE FOR
+233:     ALL COPIES OF A LAW**, and a law worth curing is worth extracting.
+234: 
+235:     The card must EXIST, be THIS TENANT's, and not be a §5.9 TERMINAL —
+236:     derived from the ratified set, so §5.9 adding one tightens both
+237:     callers the same day.
+238:     """
+239:     from packages.spine.statespec.model import TERMINALS
+240:     if not has_visible_character(card_id):
+241:         raise ValueError(
+242:             "§5.5: person-membership reads happen inside an ACTIVE CARD "
+243:             "CONTEXT. This one has none")
+244:     # A card id that is not a uuid makes the CAST raise a psycopg error
+245:     # from inside the guard — the same shape the tenancy guard was
+246:     # refused for, in a message that never says what was wrong.
+247:     try:
+248:         cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+249:                     "AND card_id = %s", (tenant_id, card_id.strip()))
+250:         card = cur.fetchone()
+251:     except Exception as exc:
+252:         raise ValueError(
+253:             f"card {card_id!r} is not a readable card id "
+254:             f"({exc.__class__.__name__}), so this read has no card "
+255:             "context — §5.5 makes reads outside one an anomaly") from exc
+256:     if card is None:
+257:         raise ValueError(
+258:             f"card {card_id!r} does not exist in this tenant, so this "
+259:             "read has no card context at all — §5.5 makes reads outside "
+260:             "one an access-logged anomaly")
+261:     if card[0] in {b.value for b in TERMINALS}:
+262:         raise ValueError(
+263:             f"card {card_id!r} is {card[0]!r}, a §5.9 TERMINAL: who is "
+264:             "affected is not a question a closed card asks, and §5.5 "
+265:             "says these reads happen inside an ACTIVE card context")
+266: 
+267: 
+337: def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
+338:                    window_start: datetime, window_end: datetime,
+339:                    now: datetime, freshness_threshold: timedelta) -> Audience:
+340:     """Entities → people, as-valid-in-the-window, with every gap named.
+341: 
+342:     `card_id` is required and unused by the query on purpose: it is the
+343:     ACTIVE CARD CONTEXT §5.5's anti-locating guard demands this read
+344:     happen inside. A signature that cannot be called without one is the
+345:     half of that clause this repo can actually enforce today.
+346:     """
+347:     if window_end <= window_start:
+348:         raise ValueError("an impact window runs forward")
+349:     for name, clock in (("now", now), ("window_start", window_start),
+350:                         ("window_end", window_end)):
+351:         if not isinstance(clock, datetime) or clock.tzinfo is None:
+352:             raise TypeError(
+353:                 f"{name} must be a timezone-AWARE datetime: a naive one "
+354:                 "is compared in whatever timezone the session carries, "
+355:                 "and the comparison silently changes answer")
+356:     if freshness_threshold <= timedelta(0):
+357:         raise ValueError(
+358:             "a freshness threshold of zero or less makes every "
+359:             "membership stale, which is inclusion-bias by accident "
+360:             "rather than by a rule somebody chose")
+361:     if not has_visible_character(card_id):
+362:         raise ValueError(
+363:             "§5.5: person-membership reads happen inside an ACTIVE CARD "
+364:             "CONTEXT. This one has none")
+365: 
+366:     # **THE SIBLING I DID NOT SWEEP.** A door cured this axis in step 1
+367:     # and I did not carry it here — where an empty result is NOBODY
+368:     # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
+369:     # GUC set → 1.
+370:     assert_session_tenant(cur, tenant_id)
+371:     assert_active_card(cur, tenant_id, card_id)
+372:     reached = {r.node: r for r in expansion.reached}
+373:     if not reached:
+374:         raise ValueError(
+375:             "the expansion reached nothing, so there is no entity to "
+376:             "resolve people through — an empty audience returned "
+377:             "cleanly is the silent zero §5.5 forbids")
+378: 
+379:     # ORDERED, because the trace is a PROOF: a door replayed a sibling
+380:     # query with index scans disabled and got a different recorded
+381:     # REASON for the same person. **`valid_from` IS IN THE SORT** — it
+382:     # is in `0051`'s natural key and was missing here, so two legal
+383:     # in-window rows for the same person/place/relation/source (
+384:     # consecutive housing terms; a re-mirror with a corrected start)
+385:     # tied on the WHOLE key and their order was planner-dependent. The
+386:     # instability this comment claims to have cured was still reachable
+387:     # through the ordinary SIS shape.
+388:     cur.execute(
+389:         "SELECT entity_ref, member_ref, relation, source, as_of, valid_from, "
+390:         "membership_id "
+391:         "FROM spine.memberships "
+392:         "WHERE tenant_id = %s AND entity_ref = ANY(%s) "
+393:         "  AND superseded_at IS NULL "
+394:         "  AND valid_from <= %s "
+395:         "  AND (valid_to IS NULL OR valid_to > %s) "
+396:         "ORDER BY entity_ref, member_ref, relation, source, valid_from",
+397:         (tenant_id, sorted(reached), window_end, window_start))
+398:     rows = cur.fetchall()
+399: 
+400:     recipients, stale_sources, with_people = [], set(), set()
+401:     for entity_ref, member_ref, relation, source, as_of, _vf, mid in rows:
+402:         stale = (now - as_of) > freshness_threshold
+403:         if stale:
+404:             stale_sources.add(source)
+405:         with_people.add(entity_ref)
+406:         step = reached[entity_ref]
+407:         recipients.append(Recipient(
+408:             member_ref=member_ref, entity_ref=entity_ref,
+409:             entity_path=step.path, relation=relation, source=source,
+410:             as_of=as_of, stale=stale, under_doubt=step.under_doubt,
+411:             membership_ref=str(mid)))
+412: 
+413:     # **THE THIRD CASE, asked WITHOUT this assessment's predicates.**
+414:     # Which entities have ANY membership row at all, live or not — the
+415:     # only way to tell "nobody lives here" from "my window and my
+416:     # supersession filter dropped everyone who does".
+417:     cur.execute(
+418:         "SELECT DISTINCT entity_ref FROM spine.memberships "
+419:         "WHERE tenant_id = %s AND entity_ref = ANY(%s) ORDER BY 1",
+420:         (tenant_id, sorted(reached)))
+421:     has_any_row = {r[0] for r in cur.fetchall()}
+422: 
+423:     # ⑤ a ref that matches only when case is ignored — reported, never
+424:     # silently joined on, because normalizing here would invent a law.
+425:     missing = sorted(set(reached) - has_any_row)
+426:     case_skew = ()
+427:     if missing:
+428:         cur.execute(
+429:             "SELECT DISTINCT m.entity_ref FROM spine.memberships m "
+430:             "WHERE m.tenant_id = %s AND lower(m.entity_ref) = ANY(%s) "
+431:             "ORDER BY 1", (tenant_id, [e.lower() for e in missing]))
+432:         skewed = {r[0].lower() for r in cur.fetchall()}
+433:         case_skew = tuple(e for e in missing if e.lower() in skewed)
+434: 
+435:     # §5.5's coverage gap: a ratified class whose mirror is unpopulated
+436:     # can never compute as a silent zero.
+437:     classes = _relation_classes(cur)
+438:     cur.execute(
+439:         "SELECT DISTINCT relation FROM spine.memberships "
+440:         "WHERE tenant_id = %s AND superseded_at IS NULL", (tenant_id,))
+441:     populated = {r[0] for r in cur.fetchall()}
+442:     cur.execute("SELECT min(mirrored_at) FROM spine.memberships "
+443:                 "WHERE tenant_id = %s", (tenant_id,))
+444:     mirroring_began = cur.fetchone()[0]
+445:     return Audience(
+446:         recipients=tuple(recipients),
+447:         coverage_gap=tuple((c, mirroring_began) for c in classes
+448:                            if c not in populated),
+449:         stale_sources=tuple(sorted(stale_sources)),
+450:         freshness_threshold_seconds=int(freshness_threshold.total_seconds()),
+451:         entities_without_people=tuple(missing),
+452:         possible_ref_case_mismatch=case_skew,
+453:         entities_whose_people_were_all_excluded=tuple(
+454:             sorted((has_any_row - with_people))),
+455:         # §5.5's visible narrowings from step 1, carried rather than
+456:         # dropped at their first consumer.
+457:         truncated_at_depth=bool(getattr(expansion, "truncated_at_depth", False)),
+458:         unfollowed=tuple(getattr(expansion, "unfollowed", ())),
+459:         unknown_seeds=tuple(getattr(expansion, "unknown_seeds", ())),
+460:         # C5-9's widening at the margin, carried for the same reason:
+461:         # a door found step 1's honesty dying at its first consumer.
+462:         included_without_named_relation=tuple(
+463:             getattr(expansion, "included_without_named_relation", ())),
+464:         tenant_id=str(tenant_id),
+465:         card_id=str(card_id),
+466:         release_id=getattr(expansion, "release_id", ""),
+467:         ontology_release=getattr(expansion, "ontology_release", ""),
+468:         rules_applied=tuple(getattr(expansion, "rules_applied", ())),
+469:         # **NOT `getattr(..., {})`.** A narrower object that reached
+470:         # here would silently seal an assessment with no bounds
+471:         # recorded, which is the exact defect §5.6 names. Direct access
+472:         # fails at the mistake instead of at the immutable row.
+473:         thresholds=dict(expansion.thresholds))
+474: 
+475: 
+476: def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
+477:                                 expansion, audience: Audience,
+478:                                 ontology_release: str) -> Audience:
+479:     """§5.5 step 4 — *"Union declared dependencies (their holders are
+480:     flagged `high_need` where the declaration says the failure blocks
+481:     them)"*.
+482: 
+483:     **WHAT THIS IS NOT.** It does not dedupe (step 5 — a person reached
+484:     BOTH by a membership and by their own declaration appears twice, and
+485:     a door already pinned that duplicate); it seals nothing (step 6).
+486: 
+487:     **A REVOKED DECLARATION DOES NOT NOTIFY.** E10.6 makes the
+488:     declaration the member's own to see and revoke, and `0054` makes the
+489:     revocation something the system cannot undo. Revocation is checked
+490:     here as a live filter, not as a nicety.
+491: 
+492:     **`target_kind` IS DELIBERATELY NOT IN THE WHERE CLAUSE, AND THAT
+493:     DECISION IS RECORDED HERE RATHER THAN LEFT TO BE INFERRED.** It is
+494:     `0006`'s four-value type domain (`asset|route|space|service`), and
+495:     the ontology's entity types are a different, larger vocabulary —
+496:     joining them would need a mapping **nobody ratified**. A door
+497:     checked whether ignoring it can notify the wrong person and found it
+498:     **cannot today**: `spine.graph_nodes`' primary key makes one ref one
+499:     entity within a release, so a declaration on `service X` and a space
+500:     reached as `X` cannot both exist. The residual is honest and small:
+501:     a declaration asserting a kind the release contradicts is accepted
+502:     as a hit, and that is a transparency defect, not a mis-notification.
+503: 
+504:     **`high_need` IS READ FROM THE ONTOLOGY, NOT DECIDED HERE.** §5.5
+505:     says holders are flagged where *the declaration says the failure
+506:     blocks them*, and the ratified `declared_depends_on` rule carries
+507:     `high_need_on_blocks`. The declaration's own `relation` is FREE TEXT
+508:     — D-047's examples are illustrations and **no ratified relation
+509:     vocabulary exists** — so inferring "blocks" from a member's phrasing
+510:     would decide their urgency by a rule nobody wrote.
+511:     """
+512:     assert_session_tenant(cur, tenant_id)
+513:     assert_active_card(cur, tenant_id, card_id)
+514:     reached = {r.node: r for r in expansion.reached}
+515:     if not reached:
+516:         raise ValueError(
+517:             "the expansion reached nothing, so no declaration can be "
+518:             "unioned — an empty union returned cleanly is a silent zero")
+519: 
+520:     # **§5.5 PINS THE RELEASE PER ASSESSMENT.** A door ran step 4 under
+521:     # one ontology while the expansion had pinned another — so step 1
+522:     # and step 4 could lawfully disagree about which law was in force,
+523:     # and every holder's `high_need` would come from the unpinned one.
+524:     pinned = getattr(expansion, "ontology_release", "")
+525:     if pinned and pinned != ontology_release:
+526:         raise ValueError(
+527:             f"the expansion pinned ontology {pinned!r} and this union "
+528:             f"was handed {ontology_release!r}: §5.5 pins the release for "
+529:             "the whole assessment, and `high_need` would come from a "
+530:             "law the reached set was never computed under")
+531:     rules = expansion_rules(cur, ontology_release)
+532:     rule = rules.get("declared_depends_on")
+533:     if rule is None:
+534:         raise ValueError(
+535:             f"ontology {ontology_release!r} ratifies no "
+536:             "`declared_depends_on` rule, so §5.5 step 4's `high_need` "
+537:             "flag has no law behind it and every holder would be "
+538:             "silently flagged NOT high-need")
+539:     if "high_need_on_blocks" not in rule:
+540:         raise ValueError(
+541:             "the ratified `declared_depends_on` rule carries no "
+542:             "`high_need_on_blocks` key, so every holder would be "
+543:             "silently flagged NOT high-need — a person's urgency "
+544:             "downgraded by a MISSING dict key. `ontology_types.meta` is "
+545:             "`jsonb NOT NULL DEFAULT '{}'` with no key constraint, so a "
+546:             "release may lawfully ratify the rule without it")
+547:     blocks = bool(rule["high_need_on_blocks"])
+548: 
+549:     cur.execute(
+550:         "SELECT target_ref, member_ref, relation, placed_at, target_kind, "
+551:         "dep_id FROM "
+552:         "spine.declared_dependencies "
+553:         "WHERE tenant_id = %s AND target_ref = ANY(%s) "
+554:         "  AND revoked_at IS NULL "
+555:         # **`target_kind` IS IN THE SORT.** It is in `0056`'s live-uniqueness
+556:         # key and was the one key column absent here, so two live
+557:         # declarations differing only in kind TIED — and unlike step
+558:         # 3's tie (proved unobservable, the rows being byte-identical)
+559:         # these differ in `placed_at → as_of`, so their order in
+560:         # `Person.reasons` was the planner's. The trace is sealed
+561:         # immutable; a proof whose order is a plan is not replayable.
+562:         "ORDER BY target_ref, member_ref, target_kind, relation",
+563:         (tenant_id, sorted(reached)))
+564:     added = []
+565:     hit = set()
+566:     for target_ref, member_ref, relation, placed_at, _kind, dep in cur.fetchall():
+567:         hit.add(target_ref)
+568:         step = reached[target_ref]
+569:         added.append(Recipient(
+570:             member_ref=member_ref, entity_ref=target_ref,
+571:             entity_path=step.path, relation=relation,
+572:             source="member.declaration",
+573:             # **`placed_at` IS the declaration's currency stamp**
+574:             # and was being thrown away for a hardcoded `None`.
+575:             # `stale` stays False, and that is a STATED reading:
+576:             # a member's own standing statement does not age out
+577:             # of truth the way a batch SIS mirror does — **only
+578:             # they revoke it** (E10.6). A freshness threshold
+579:             # here would expire a person's own request on a clock
+580:             # nobody told them about.
+581:             as_of=placed_at,
+582:             stale=False, high_need=blocks, declared=True,
+583:             membership_ref=str(dep),
+584:             under_doubt=step.under_doubt))
+585:     # **THE SAME SILENT MISS THE SIBLING ALREADY REPORTS.** Nothing
+586:     # gives `graph.nodes.node_id` and `declared_dependencies.target_ref`
+587:     # a shared normalization law, so a case-skewed declaration dropped a
+588:     # member who ASKED to be told — with zero signal — on the very class
+589:     # §5.5 flags `high_need`. Reported, never joined case-insensitively.
+590:     unmatched = sorted(set(reached) - hit)
+591:     # ④ which of those have declarations that were ALL revoked, asked
+592:     # WITHOUT the revocation predicate — the same shape step 3 uses.
+593:     all_revoked = ()
+594:     if unmatched:
+595:         cur.execute(
+596:             "SELECT DISTINCT target_ref FROM spine.declared_dependencies "
+597:             "WHERE tenant_id = %s AND target_ref = ANY(%s) ORDER BY 1",
+598:             (tenant_id, unmatched))
+599:         all_revoked = tuple(r[0] for r in cur.fetchall())
+600:     skew = ()
+601:     if unmatched:
+602:         cur.execute(
+603:             "SELECT DISTINCT target_ref FROM spine.declared_dependencies "
+604:             "WHERE tenant_id = %s AND revoked_at IS NULL "
+605:             "  AND lower(target_ref) = ANY(%s) ORDER BY 1",
+606:             (tenant_id, [e.lower() for e in unmatched]))
+607:         skewed = {r[0].lower() for r in cur.fetchall()}
+608:         skew = tuple(e for e in unmatched if e.lower() in skewed)
+609:     return replace(
+610:         audience,
+611:         # **A MUTATION OF THE REASONS INVALIDATES THE DEDUPED SET.** A
+612:         # door ran `dedupe()` and then this `replace()` and `people`
+613:         # stayed silently STALE — missing exactly the declaration
+614:         # holder, the `high_need` class §5.5 calls the people most at
+615:         # risk. `None` again means "not computed", which the type now
+616:         # distinguishes from "nobody".
+617:         people=None,
+618:         recipients=audience.recipients + tuple(added),
+619:         possible_ref_case_mismatch=tuple(
+620:             sorted(set(audience.possible_ref_case_mismatch) | set(skew))),
+621:         entities_whose_declarations_were_all_revoked=all_revoked)
+950: def seal_assessment(conn, *, audience: Audience, criteria_version: str,
+951:                     registry_thresholds: dict,
+952:                     harm_correction: bool = False) -> str:
+953:     """§5.5 step 6 — *"Snapshot everything — criteria version, graph
+954:     release, memberships-as-of — into `impact.assessed`."*
+955: 
+956:     **`harm_correction` IS THE LINEAGE THIS SEAL BELONGS TO (0086), AND
+957:     IT IS A FACT ABOUT THE ROW, NOT A BEHAVIOUR OF THIS FUNCTION.**
+958:     `False` is an ordinary §5.5 assessment answering *"who is affected?"*;
+959:     `True` is a CONFESSION's audience answering *"who did we harm?"* —
+960:     named by a human in `correction.issued`, minted by
+961:     `notify/confession.py`, and never computed by a graph walk. Nothing
+962:     else in this function changes: the digest, the traces, the threshold
+963:     referee and every refusal are identical either way, because the two
+964:     are the same KIND of evidence about different QUESTIONS.
+965: 
+966:     It has to be sealed HERE rather than derived later because this row is
+967:     INSERT-only under an `ENABLE ALWAYS` trigger and this call is the last
+968:     moment anything about it can be said. Every "the card's newest
+969:     snapshot" read now filters on it, so an assessment can never bind a
+970:     confession's audience and a confession is never stranded by an
+971:     assessment sealing beside it.
+972: 
+973:     **THE LAST STEP, AND THE ONLY IRREVERSIBLE ONE.**
+974:     `spine.impact_snapshots` is INSERT-only with an `ENABLE ALWAYS`
+975:     trigger covering `UPDATE`, `DELETE` **and** `TRUNCATE`, so every
+976:     refusal below exists because the alternative is a wrong record that
+977:     cannot be corrected — the number an operator is asked to ratify,
+978:     forever.
+979: 
+980:     **IT REFUSES AN UN-DEDUPED AUDIENCE.** `people` is `None` until
+981:     step 5 runs, and `0057` makes `recipient_count` mean PEOPLE — §5.5's
+982:     bands say *">25 MEMBERS"*. Sealing `len(recipients)` would count one
+983:     person twice for having two reasons, which is exactly the duplicate
+984:     a door pinned.
+985: 
+986:     **`criteria_version` COMES FROM THE CALLER, VALIDATED.** Measured:
+987:     **no ratified criteria-version registry exists in this repo** — the
+988:     same finding as the absent doubt-rule registry — so inventing a
+989:     versioning scheme here would be a vocabulary nobody ratified.
+990: 
+991:     One transaction: the snapshot row and its seal land together or
+992:     neither does (§5.7, the idiom `route/apply.py` established).
+993:     """
+994:     import hashlib
+995:     import json
+996:     if audience.people is None:
+997:         raise ValueError(
+998:             "this audience has not been deduped, so `recipient_count` "
+999:             "would count REASONS and not PEOPLE — §5.5's magnitude bands "
+1000:             "say '>25 MEMBERS', and this row is sealed immutable")
+1001:     if not audience.tenant_id:
+1002:         raise ValueError("an assessment names its tenant")
+1003:     if not is_name_shaped(criteria_version):
+1004:         raise ValueError(
+1005:             f"criteria_version {criteria_version!r} is not a bounded "
+1006:             "printable-ASCII name. No registry ratifies these, so the "
+1007:             "shape is the only law there is")
+1008:     if not audience.release_id:
+1009:         raise ValueError(
+1010:             "the graph release is missing, so the snapshot cannot say "
+1011:             "which graph produced this audience — §5.5 PINS the release "
+1012:             "per assessment and `graph_release_ref` is NOT NULL")
+1013: 
+1014:     # **THE DIGEST COMMITS TO THE MEMBERSHIP EVIDENCE**, sorted so the
+1015:     # same evidence digests the same however the rows arrived. Declared
+1016:     # reasons are out by decision — see `0057`'s comment.
+1017:     # **EVERY REASON, AND IN UTC.** Two defects a door measured:
+1018:     #
+1019:     # ① DECLARED REASONS WERE EXCLUDED, so a one-identity swap under
+1020:     #    constant count produced a BYTE-IDENTICAL digest — and §5.6's
+1021:     #    negative AC is exactly *"a one-identity swap under constant
+1022:     #    count and sample must fail approval verification"*. It failed
+1023:     #    for the declaration holders: the `high_need` class §5.5 calls
+1024:     #    the people most at risk. `0057`'s comment scoped the column to
+1025:     #    memberships because the column is NAMED that; **the duty §5.6
+1026:     #    gives it is binding the recipient SET**, and `0058` corrects
+1027:     #    the comment rather than leaving the narrower claim sealed.
+1028:     #
+1029:     # ② `as_of` is `timestamptz` and psycopg renders it in the SESSION
+1030:     #    timezone, so the same evidence digested three different ways
+1031:     #    under UTC / America\u002fNew_York / Asia\u002fKolkata — measured.
+1032:     #    Nothing in this repo pins `TimeZone`, and the snapshot records
+1033:     #    none, so a verifier on a differently-configured session would
+1034:     #    conclude a truthful audience had been tampered with. Normalized
+1035:     #    to UTC, which no session setting can move.
+1036:     material = sorted(
+1037:         (r.member_ref, r.entity_ref, r.relation, r.source, str(r.declared),
+1038:          _as_of_utc(r))
+1039:         for r in audience.recipients)
+1040:     digest = hashlib.sha256(
+1041:         json.dumps(material, separators=(",", ":")).encode()).digest()
+1042: 
+1043:     # **§5.6, VERBATIM: the snapshots "hold REFERENCES, NOT INLINE
+1044:     # PERSON-DATA", and "a sealed snapshot is not a back-door
+1045:     # person-locator (the §5.5 anti-locating guard extends to snapshot
+1046:     # reads)". THE FIRST VERSION OF THIS WROTE THE PAIR INLINE** —
+1047:     # `member_ref` beside `entity_ref` beside the whole entity path — a
+1048:     # door rebuilt the forbidden where-will-this-person-be map from the
+1049:     # column with one ordinary CREATE VIEW, and `0051`'s
+1050:     # transitive-closure witness stayed GREEN because it is scoped to
+1051:     # `spine.memberships` and cannot see here.
+1052:     #
+1053:     # **AND THE ROW IS INSERT-ONLY WITH AN `ENABLE ALWAYS` TRIGGER**, so
+1054:     # that map could never be redacted: §5.6 says the referenced
+1055:     # person-content "rides the membership class clock (D-023.1) and
+1056:     # SHREDS on it", and inline data cannot shred. A member exercising
+1057:     # E10.6 revocation would stay located forever.
+1058:     #
+1059:     # So the trace carries **row references and the shape of the
+1060:     # reasoning, and no person and no place**. Answering "why was I
+1061:     # notified?" requires joining to the mirror — which is exactly the
+1062:     # design: the reference survives, the person-content shreds, and the
+1063:     # join goes through the guarded table.
+1064:     traces = [
+1065:         {"reason_refs": [r.membership_ref for r in p.reasons],
+1066:          "reason_count": len(p.reasons),
+1067:          "high_need": p.high_need, "under_doubt": p.under_doubt,
+1068:          "stale": p.stale, "declared": p.declared,
+1069:          "corroborated_by_one_reason": p.corroborated_by_one_reason,
+1070:          "edge_types": sorted({e[1] for r in p.reasons
+1071:                                for e in r.entity_path})}
+1072:         for p in audience.people]
+1073: 
+1074:     # **THE SEAL DOES NOT DECIDE WHAT A THRESHOLD IS.** It seals what
+1190:     with conn.transaction():
+1191:         with conn.cursor() as cur:
+1192:             assert_session_tenant(cur, audience.tenant_id)
+1193:             # **THE THIRD RECURRENCE OF THE SAME DEFECT, IN THE ONLY
+1194:             # IRREVERSIBLE STEP.** `assert_active_card` exists because I
+1195:             # wrote this check twice and got it wrong the second time —
+1196:             # and then wrote it a THIRD time here as `if not card_id`, a
+1197:             # non-empty-string test, while its own docstring says ONE
+1198:             # REFEREE FOR ALL COPIES OF A LAW. A door sealed a permanent
+1199:             # record onto a `closed_not_campus` card.
+1200:             assert_active_card(cur, audience.tenant_id, audience.card_id)
+1201:             cur.execute(
+1202:                 "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
+1203:                 "criteria_version, graph_release_ref, memberships_digest, "
+1204:                 # `threshold_versions` is `jsonb`, and **POSTGRES
+1205:                 # canonicalizes the key order, not this code** — a
+1206:                 # `sort_keys=True` here was inert decoration that
+1207:                 # credited Python for the column type's guarantee, and
+1208:                 # a sabotage removing it survived because nothing it
+1209:                 # claimed was true. Measured: jsonb stores
+1210:                 # `{"z","a","mm"}` as `a, z, mm` — LENGTH-first, then
+1211:                 # bytewise, which is neither insertion nor lexicographic
+1212:                 # order. A verifier must hash a canonical form it
+1213:                 # defines itself and never assume either.
+1214:                 "threshold_versions, recipient_count, inclusion_traces, "
+1215:                 # 0086's LINEAGE marker, sealed with the row because the
+1216:                 # row can never be told anything afterwards.
+1217:                 "harm_correction) "
+1218:                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING snapshot_id",
+1219:                 (audience.tenant_id, audience.card_id, criteria_version,
+1220:                  audience.release_id, digest, json.dumps(thresholds),
+1221:                  len(audience.people), json.dumps(traces),
+1222:                  bool(harm_correction)))
+1223:             snapshot_id = str(cur.fetchone()[0])
+1224:             # **EVERY WAY THE ANSWER IS SHORT RIDES IN THE SEAL.** §5.5
+1225:             # makes each of these a VISIBLE narrowing; a seal that
+1226:             # recorded only the count would make them un-auditable the
+1227:             # moment the row is immutable.
+1228:             cur.execute(
+1229:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+1230:                 "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
+1231:                 (audience.tenant_id, audience.card_id, json.dumps({
+1232:                     "snapshot_id": snapshot_id,
+1233:                     "recipient_count": len(audience.people),
+1234:                     "criteria_version": criteria_version,
+1235:                     "graph_release_ref": audience.release_id,
+1236:                     "truncated_at_depth": audience.truncated_at_depth,
+1237:                     "unfollowed": list(audience.unfollowed),
+1238:                     "unknown_seeds": list(audience.unknown_seeds),
+1239:                     # **NOT A NARROWING — the one entry here that says
+1240:                     # the answer is WIDE.** C5-9: the margin's default
+1241:                     # won, so an entity nobody's chosen relation named
+1242:                     # is in the set. An operator ratifying a narrowing
+1243:                     # needs to see it, and this row is INSERT-only.
+1244:                     "included_without_named_relation":
+1245:                         list(audience.included_without_named_relation),
+1246:                     "coverage_gap": [c for c, _ in audience.coverage_gap],
+1247:                     "stale_sources": list(audience.stale_sources),
+1248:                     "entities_without_people":
+1249:                         list(audience.entities_without_people),
+1250:                     "entities_whose_people_were_all_excluded":
+1251:                         list(audience.entities_whose_people_were_all_excluded),
+1252:                     "entities_whose_declarations_were_all_revoked":
+1253:                         list(audience.entities_whose_declarations_were_all_revoked),
+1254:                     "possible_ref_case_mismatch":
+1255:                         list(audience.possible_ref_case_mismatch),
+1256:                     "possible_member_ref_case_mismatch":
+1257:                         list(audience.possible_member_ref_case_mismatch),
+1258:                     "_actor": {"type": "system_job", "ref": "criteria.assess"},
+1259:                 })))
+1260:     return snapshot_id

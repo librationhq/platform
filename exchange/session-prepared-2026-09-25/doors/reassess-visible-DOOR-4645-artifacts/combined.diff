@@ -1,0 +1,130 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index 03cc2a96..5a127906 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -919,7 +919,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**157 files** (`*.py` directly under the directory; 148 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**158 files** (`*.py` directly under the directory; 149 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -1030,6 +1030,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_reason_visible.py`
+ - `test_reassess.py`
+ - `test_reassess_identity.py`
++- `test_reassess_identity_visible.py`
+ - `test_reassess_rides_order.py`
+ - `test_replay.py`
+ - `test_restore_reach.py`
+diff --git a/packages/spine/notify/reassess.py b/packages/spine/notify/reassess.py
+index e1f47845..6d39399c 100644
+--- a/packages/spine/notify/reassess.py
++++ b/packages/spine/notify/reassess.py
+@@ -94,6 +94,7 @@ from packages.spine.criteria.people import assert_active_card
+ from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+ from packages.spine.notify.lifecycle import complete_protect
+ from packages.spine.notify.locking import lock_notice_parent
++from packages.spine.reasons import has_visible_character
+ from packages.spine.tenancy import assert_session_tenant
+ 
+ 
+@@ -138,7 +139,7 @@ def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
+         (tenant_id, refs, tenant_id, refs))
+     resolved = {ref: [] for ref in refs}
+     for ref, member in cur.fetchall():
+-        if ref not in resolved or type(member) is not str or not member.strip():
++        if ref not in resolved or type(member) is not str or not has_visible_character(member):
+             raise ValueError(refusal)
+         resolved[ref].append(member)
+     if any(len(members) != 1 for members in resolved.values()):
+@@ -163,7 +164,7 @@ def _candidate_people(assessed) -> set[str]:
+             or len(people) != count):
+         raise ValueError(refusal)
+     members = [getattr(person, "member_ref", None) for person in people]
+-    if any(type(member) is not str or not member.strip() for member in members):
++    if any(type(member) is not str or not has_visible_character(member) for member in members):
+         raise ValueError(refusal)
+     identities = set(members)
+     if len(identities) != count:
+diff --git a/packages/spine/tests/test_reassess_identity_visible.py b/packages/spine/tests/test_reassess_identity_visible.py
+new file mode 100644
+index 00000000..9f9ef4b6
+--- /dev/null
++++ b/packages/spine/tests/test_reassess_identity_visible.py
+@@ -0,0 +1,73 @@
++"""Unicode visibility at the explicit reassessment identity boundary.
++
++These are pure malformed-row/candidate witnesses, not database ingestion or
++RLS evidence. Stored membership constraints and live producers are not altered.
++Invisible-only identifiers must refuse; visible identifiers retain their exact
++spelling, including case and any adjacent invisible characters.
++"""
++import unittest
++from types import SimpleNamespace
++
++from packages.spine.notify import reassess as product
++
++
++class ReassessIdentityVisible(unittest.TestCase):
++    TENANT = "00000000-0000-4000-8000-000000002001"
++    REFS = ("00000000-0000-4000-8000-000000002002",
++            "00000000-0000-4000-8000-000000002003")
++    INVISIBLE = ("\u200b", "\u200d", "\ufeff", "\ufeff\u200b\u200d\u3000",
++                 "", "  ", "\u3000")
++
++    class Rows:
++        """Explicit resolver-return fixture; no SQL or database runs here."""
++        def __init__(self, rows):
++            self.rows = rows
++
++        def execute(self, query, params):
++            pass
++
++        def fetchall(self):
++            return self.rows
++
++    def _approved(self, members):
++        return product._approved_people(
++            self.Rows(list(zip(self.REFS, members))), tenant_id=self.TENANT,
++            traces=[{"reason_refs": [ref], "reason_count": 1}
++                    for ref in self.REFS[:len(members)]], count=len(members))
++
++    @staticmethod
++    def _candidate(members):
++        return product._candidate_people({
++            "audience": SimpleNamespace(people=tuple(
++                SimpleNamespace(member_ref=member) for member in members)),
++            "recipient_count": len(members)})
++
++    def test_approved_invisible_only_identity_refuses_without_values(self):
++        for member in self.INVISIBLE:
++            with self.subTest(codepoints=tuple(map(ord, member))):
++                with self.assertRaises(ValueError) as caught:
++                    self._approved((member,))
++                self.assertEqual(str(caught.exception),
++                    "approved audience identity evidence is unavailable or inconsistent")
++
++    def test_candidate_invisible_only_identity_refuses_without_values(self):
++        for member in self.INVISIBLE:
++            with self.subTest(codepoints=tuple(map(ord, member))):
++                with self.assertRaises(ValueError) as caught:
++                    self._candidate((member,))
++                self.assertEqual(str(caught.exception),
++                    "candidate audience identity evidence is unavailable or inconsistent")
++
++    def test_approved_visible_identities_keep_exact_spelling(self):
++        for members in (("Member-a", "member-a"),
++                        ("member-a", "member-a\u200b"),
++                        ("\ufeffMember-a\u200d", " Member-a ")):
++            with self.subTest(members=members):
++                self.assertEqual(self._approved(members), set(members))
++
++    def test_candidate_visible_identities_keep_exact_spelling(self):
++        for members in (("Member-a", "member-a"),
++                        ("member-a", "member-a\u200b"),
++                        ("\ufeffMember-a\u200d", " Member-a ")):
++            with self.subTest(members=members):
++                self.assertEqual(self._candidate(members), set(members))

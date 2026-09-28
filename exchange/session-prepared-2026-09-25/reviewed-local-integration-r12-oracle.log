@@ -1,0 +1,41 @@
+Exact source ee39139f7518002d002ef31a820c6a086024d850 ; reserved legacy0, workers1-6/7000 and fixed spine-scratch-pg; all names absent/ports free; owned dependency link prepared.
+== run_evals: the oracle ==
+• drift: ✓ loop.sh
+• drift: ✓ evals/run_evals.py
+• drift: ✓ .github/workflows/ai-code-gates.yml
+• drift: ✓ .gitignore
+• drift: ✓ evals/statespec_shards.py
+• card:  ✓ intact
+• gate: canon-pins             $ python3 evals/check_pins.py
+  ✓ pass
+• gate: spine-statespec        $ python3 evals/statespec_shards.py
+  ✗ FAIL (exit 1)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        AssertionError: Lists differ: ['test_reassess_identity_visible.py::ReassessIdentityVisible'] != []
+        
+        First list contains 1 additional elements.
+        First extra element 0:
+        'test_reassess_identity_visible.py::ReassessIdentityVisible'
+        
+        - ['test_reassess_identity_visible.py::ReassessIdentityVisible']
+        + [] : a TestCase reads the database but never calls `start_db()`, so it runs on whatever database the PREVIOUS class left — and WHICH class that is depends on the shard count. That makes a green gate a claim about the partition rather than about the code, and it makes the suite's shared fictional endpoints (19 of 77 are claimed by more than one module) a live collision instead of a harmless one. Give the class its own `start_db()`
+        
+        ----------------------------------------------------------------------
+        Ran 372 tests in 633.432s
+        
+        FAILED (failures=1)
+    statespec-shards: RED ❌ · 149 modules · 2724 tests · 6 shards · wall 634.3s · per-shard 555.5/555.6/581.0/564.0/520.9/634.3s (slowest 634.3s, idlest 520.9s)
+• gate: db-apply               $ python3 db/apply_harness.py
+  ✓ pass
+• gate-check: judgment-invariants    ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. No adverse-judgment surface exists in this repo yet: no authority-citation field, no bounds-check, no appeal path, and §18 still records the Judge-Agent charter as owed before the first feature that can judge a person. The waiver lifts in the act that builds that surface — a judgment the machine can make is what Gate 1 exists for, and may not ship unguarded.
+• gate-check: exit-drill             ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. There is no deployment, no infrastructure to rebuild and no restore target; DEPLOY_COUNCIL.md names IaC as what will make the drill's 'rebuild' a command, and it does not exist yet. test_proof_export.py round-trips a sealed proof through a file — the verifier half, carrying no freshness clock — so naming it here would report a quarterly operational drill as done by running a unit test. Lifts at the first environment; Gate 4 is 'built to be left', and an undrilled exit is a lock-in.
+• gate-check: notice-invariants      $ python3 -m unittest packages.spine.tests.test_console_notices
+  ✓ pass
+• gate-check: action-plane-typed     $ python3 -m unittest packages.spine.tests.test_understand
+  ✓ pass
+• gate-check: policy-floors          $ python3 -m unittest packages.spine.tests.test_policy_floors
+  ✓ pass
+• gate-check: pii-lint               $ python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii
+  ✓ pass
+== RESULT: RED ❌ ==
+Removed owned dependency link; target retained. Observed fixtures 140 closure errors 0 source clean True

@@ -1,0 +1,19 @@
+{
+  "base": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "test_commit": "d6538121f89d593065c8cbc95b343cb1233d706f",
+  "tree": "2f8fbfbdc57040a7fe3ff64a414105e7b3adc465",
+  "command": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_reassess_identity_visible",
+    "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+  ],
+  "exit": 1,
+  "wall_seconds": 0.5965963329945225,
+  "at": "2026-09-28T15:44:32.534481+00:00",
+  "numstat": "73\t0\tpackages/spine/tests/test_reassess_identity_visible.py\n",
+  "scope": "Pure boundary tests plus unchanged incumbent AST guard; no DB/Docker or live ingestion claim."
+}

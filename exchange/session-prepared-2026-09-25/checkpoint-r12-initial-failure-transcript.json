@@ -1,0 +1,54 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "Retrospective exact original tool call/output extraction; not a contemporaneous standalone capture or rerun",
+  "call": {
+    "timestamp": "2026-09-28T16:14:18.281Z",
+    "ordinal": 17051,
+    "type": "response_item",
+    "payload": {
+      "type": "custom_tool_call",
+      "id": "ctc_0e3a96a315ee397c016aba9242aaec87d0a926b2305d689abf",
+      "status": "completed",
+      "call_id": "call_wPL4cePFDcr1gzG3xFgQ46xK",
+      "name": "exec",
+      "input": "text(await tools.exec_command({cmd:\"python3 - <<'PY'\\nfrom pathlib import Path\\ns=Path('/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad')\\nraw=(s/'checkpoint-r11-reviewed-candidate-r2.py').read_text()\\nraw=raw.replace('df220c15583e78bfaa6f62034987e98a91d68533','eb69d3c3f87d0c50c524e1c8d9108b69c4e23f8e')\\nraw=raw.replace('checkpoint-r11-reviewed-candidate','checkpoint-r12-red-and-witnesses')\\nanchor=' assert r.returncode==2 and paths and all(p in exact or p.startswith(prefixes) for p in paths),(r.returncode,paths)'\\nassert anchor in raw\\nextra=\\\" exact.update({'exchange/session-prepared-2026-09-25/'+str(p.relative_to(s)) for folder in ['reassess-visible-root','reassess-visible-fixture-root','living-candidate-predecessor-red-r1'] for p in (s/folder).iterdir() if p.suffix in ('.stderr','.stdout') or p.name in ('stderr.txt','stdout.txt')})\\\\n exact.update({'exchange/session-prepared-2026-09-25/reviewed-local-integration-'+r+'-oracle.log' for r in ('r11','r12')})\\\\n\\\"\\nraw=raw.replace(anchor,extra+anchor)\\nstart=raw.index(\\\"msg=s/'checkpoint-r12-red-and-witnesses.commit';msg.write_text(\\\")\\nend=raw.index(\\\"\\\\ngit('-c','user.name=Codex'\\\",start)\\nreplacement=\\\"msg=s/'checkpoint-r12-red-and-witnesses.commit';msg.write_text('records: preserve R11 and R12 failures and witness-first repairs\\\\\\\\n\\\\\\\\nComplete original R11 Unicode and R12 pure-fixture ownership RED attempts, sampled resource closures, independent PR68 review, PR71 mechanical fixture correction pending separate review, and fictional candidate design/clarification reviews remain. Candidate witnesses were committed before implementation; the real old sealer incompatibility produced four conservation failures with owned resources closed. No new full-oracle green, product candidate implementation, status admission or external act is claimed. All holds persist. Local continuity checkpoint only; formal records review and landing owed.\\\\\\\\n\\\\\\\\nWork manifest (git numstat):\\\\\\\\n'+manifest+'\\\\\\\\nLanding-Basis: unattended under the door, rulings89 99 100; local continuity checkpoint, formal records review and landing owed\\\\\\\\nCodex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\\\\\\\\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\\\\\\\\n')\\\"\\nraw=raw[:start]+replacement+raw[end:]\\np=s/'checkpoint-r12-red-and-witnesses.py';assert not p.exists();p.write_text(raw)\\ncompile(raw,str(p),'exec')\\nprint({'prepared':p.name})\\nPY\",\"max_output_tokens\":700}));\ntext(await tools.exec_command({cmd:\"python3 '\"+load(\"S\")+\"/copy-report.py' '\"+load(\"S\")+\"/checkpoint-r12-red-and-witnesses.py' exchange/session-prepared-2026-09-25/scripts/checkpoint-r12-red-and-witnesses.py '\"+load(\"C\")+\"' && python3 '\"+load(\"S\")+\"/checkpoint-r12-red-and-witnesses.py'\",\"sandbox_permissions\":\"require_escalated\",\"justification\":\"Create a local continuity checkpoint preserving both failed full-suite attempts, complete reviews and witness-first acquisition evidence.\",\"max_output_tokens\":1800}));\n",
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "01a0e4cf-ab0d-74f2-acb4-d13ada38c079",
+        "create_time": 1790612015.553797
+      }
+    }
+  },
+  "output": {
+    "timestamp": "2026-09-28T16:14:25.983Z",
+    "ordinal": 17055,
+    "type": "response_item",
+    "payload": {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a0e8cb-cebf-7a30-bb16-7dff2d08525d",
+      "call_id": "call_wPL4cePFDcr1gzG3xFgQ46xK",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nWall time 7.7 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"chunk_id\":\"c4fd21\",\"wall_time_seconds\":0.000011375,\"exit_code\":0,\"original_token_count\":13,\"output\":\"{'prepared': 'checkpoint-r12-red-and-witnesses.py'}\\n\"}"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"chunk_id\":\"c9153f\",\"wall_time_seconds\":1.280711959,\"exit_code\":1,\"original_token_count\":866,\"output\":\"  new: exchange/session-prepared-2026-09-25/scripts/checkpoint-r12-red-and-witnesses.py (account-name occurrences redacted: 1; co-founder-name occurrences redacted: 0; address-shaped tokens redacted: 3)\\nTraceback (most recent call last):\\n  File \\\"/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/checkpoint-r12-red-and-witnesses.py\\\", line 52, in <module>\\n    assert r.returncode==2 and paths and all(p in exact or p.startswith(prefixes) for p in paths),(r.returncode,paths)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\nAssertionError: (2, {'exchange/session-prepared-2026-09-25/doors/reassess-visible-DOOR-4645-artifacts/old-red.stderr', 'exchange/session-prepared-2026-09-25/doors/local-integration-r11-COMPOSITION-4645-artifacts/combined.diff', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/12-packages__spine__tests__test_living_loop.py.txt', 'exchange/session-prepared-2026-09-25/reviewed-local-integration-r11-oracle.log', 'exchange/session-prepared-2026-09-25/doors/local-integration-r11-COMPOSITION-4645-artifacts/all-five-origin.stdout', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/13-access-event-distinction.txt', 'exchange/session-prepared-2026-09-25/reassess-visible-root/red.stderr', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/A-boundary.txt', 'exchange/session-prepared-2026-09-25/checkpoint-r11-reviewed-candidate-raw-whitespace.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/04-packages__spine__notify__draft.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/10-packages__spine__tests__test_send_worker.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/11-packages__spine__tests__test_lifecycle.py.txt', 'exchange/session-prepared-2026-09-25/reviewed-local-integration-r12-oracle.log', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/02-packages__spine__criteria__expand.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/07-packages__spine__notify__dispatch.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/06-packages__spine__console__notice_read.py.txt', 'exchange/session-prepared-2026-09-25/living-candidate-predecessor-red-r1/stderr.txt', 'exchange/session-prepared-2026-09-25/doors/local-integration-r11-COMPOSITION-4645-artifacts/all-five-R10.stdout', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/05-packages__spine__notify__compose.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/01-ARCHITECTURE.md.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/08-packages__spine__notify__send.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-review-4651-evidence/03-packages__spine__criteria__people.py.txt', 'exchange/session-prepared-2026-09-25/doors/living-candidate-isolation-clarification-4651-evidence/pinned-source-spans.txt', 'exchange/session-prepared-2026-09-25/doors/reassess-visible-DOOR-4645-artifacts/combined.diff'})\\n\"}"
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "01a0e4cf-ab0d-74f2-acb4-d13ada38c079",
+        "create_time": 1790612065.983833
+      }
+    },
+    "metadata": {
+      "client_authored": false,
+      "fallback_token_limit_override": 12000
+    }
+  }
+}

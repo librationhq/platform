@@ -1,0 +1,49 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/tenancy.py
+Whole bytes 8226 SHA256 8a116a7e9e44466a6a98cfa536f26842429a2e69e4fc1dfc7bbcb88d94afda24
+Selected numbered lines, not byte-identical whole source.
+
+78: def assert_session_tenant(cur, tenant_id: str) -> None:
+79:     """Refuse loudly when the session cannot see the tenant it is asked
+80:     about. Called by every read that computes a SET from a tenant-scoped
+81:     table, because that is the shape where zero rows is mistaken for
+82:     good news."""
+83:     # `spine.current_tenant()` CASTS the GUC to uuid, so a malformed
+84:     # setting raised `InvalidTextRepresentation` from inside the guard —
+85:     # a psycopg error whose message never named `app.tenant_id`, which
+86:     # is the one thing an operator needs to know. A door measured it.
+87:     try:
+88:         cur.execute("SELECT spine.current_tenant()")
+89:         session_tenant = cur.fetchone()[0]
+90:     except Exception as exc:  # the cast, or anything else asking
+91:         raise ValueError(
+92:             "this session's `app.tenant_id` is not a readable tenant id "
+93:             f"({exc.__class__.__name__}): where row-level security binds, "
+94:             "every tenant-scoped read fails or returns EMPTY and a "
+95:             "set-computing caller reads empty as 'nothing to do'. Where it "
+96:             "does not bind there is no zero: a read carrying its own "
+97:             "tenant predicate succeeds against whatever tenant it was "
+98:             "handed, full and valid-looking. The `console.*` definer "
+99:             "views read this same GUC in their own body, so under this "
+100:             "same unreadable value they fail outright, from any "
+101:             "role") from exc
+102:     if session_tenant is None:
+103:         raise ValueError(
+104:             "this session has no tenant context (`app.tenant_id` unset). "
+105:             "WHERE ROW-LEVEL SECURITY BINDS, row-level security matches "
+106:             "nothing and every tenant-scoped read returns EMPTY — which a "
+107:             "set-computing caller reads as 'nobody is affected' or "
+108:             "'nothing is stale'. WHERE IT DOES NOT BIND there is no zero "
+109:             "at all: a read carrying its own tenant predicate succeeds "
+110:             "against whatever tenant it was handed, full and "
+111:             "valid-looking, so this guard is the only belt. The "
+112:             "`console.*` definer views bind either way — their own body "
+113:             "filters on this same GUC")
+114:     if _canonical(session_tenant) != _canonical(tenant_id):
+115:         raise ValueError(
+116:             f"the session's tenant is {session_tenant!r} and this work is "
+117:             f"for {tenant_id!r}: where row-level security binds it applies "
+118:             "the SESSION's, so the answer would be about a different "
+119:             "campus. Where it does not bind, a read carrying its own "
+120:             "tenant predicate succeeds against whatever tenant it was "
+121:             "handed — the campus this work names, read by a session with "
+122:             "no authority over it. The `console.*` definer views bind "

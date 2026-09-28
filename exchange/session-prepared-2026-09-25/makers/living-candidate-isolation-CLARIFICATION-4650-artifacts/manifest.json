@@ -1,0 +1,18 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "task": "living-candidate-isolation-CLARIFICATION-4650",
+  "kind": "additive design clarification; independent verification pending",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-CLARIFICATION-4650.md",
+      "bytes": 25241,
+      "sha256": "ec70d156867783394cbbcfd91d89856c6cf82d24f48dee4ebadde436f9f8b709"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/living-candidate-isolation-CLARIFICATION-4650-artifacts/receipts.json",
+      "bytes": 4426,
+      "sha256": "b8216f48db162870e548bee81f03e37b1b574320fc0dd2a1670973e44b98d72b"
+    }
+  ]
+}

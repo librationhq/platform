@@ -1,0 +1,73 @@
+test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) ... 
+  test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8203,)) ... FAIL
+  test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8205,)) ... FAIL
+  test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279,)) ... FAIL
+  test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288)) ... FAIL
+test_approved_visible_identities_keep_exact_spelling (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_visible_identities_keep_exact_spelling) ... ok
+test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) ... 
+  test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8203,)) ... FAIL
+  test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8205,)) ... FAIL
+  test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279,)) ... FAIL
+  test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288)) ... FAIL
+test_candidate_visible_identities_keep_exact_spelling (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_visible_identities_keep_exact_spelling) ... ok
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8203,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 48, in test_approved_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8205,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 48, in test_approved_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 48, in test_approved_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 48, in test_approved_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8203,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8205,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (old_exact_helpers_new_witness.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<exact-new-witness-old-helpers>", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (failures=8)

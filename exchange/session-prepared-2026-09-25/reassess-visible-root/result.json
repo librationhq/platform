@@ -1,0 +1,69 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "test_commit": "d6538121f89d593065c8cbc95b343cb1233d706f",
+  "head": "ee39139f7518002d002ef31a820c6a086024d850",
+  "tree": "719949f61991a02f72b0c6af1fcc4f42a99d6527",
+  "at": "2026-09-28T15:45:41.678342+00:00",
+  "checks": [
+    {
+      "label": "map",
+      "command": [
+        "python3",
+        "-B",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0,
+      "wall_seconds": 1.0388914579816628
+    },
+    {
+      "label": "all-five",
+      "command": [
+        "python3",
+        "-B",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/evals/check_landing.py",
+        "--base",
+        "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+        "--head",
+        "ee39139f7518002d002ef31a820c6a086024d850"
+      ],
+      "exit": 0,
+      "wall_seconds": 0.4763457500084769
+    },
+    {
+      "label": "diff",
+      "command": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/records-part14/Libration AI Platform",
+        "diff",
+        "--check",
+        "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+        "ee39139f7518002d002ef31a820c6a086024d850"
+      ],
+      "exit": 0,
+      "wall_seconds": 0.01789424999151379
+    }
+  ],
+  "green": {
+    "label": "green",
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_reassess_identity_visible",
+      "packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary",
+      "packages.spine.tests.test_reason_visible.Predicate",
+      "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+    ],
+    "exit": 0,
+    "wall_seconds": 0.534109542000806
+  },
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n3\t2\tpackages/spine/notify/reassess.py\n73\t0\tpackages/spine/tests/test_reassess_identity_visible.py\n",
+  "unchanged_incumbent_paths": 1477,
+  "scope": "Root-authored three-path cure;13 pure test methods. Full suite and independent review still owed."
+}

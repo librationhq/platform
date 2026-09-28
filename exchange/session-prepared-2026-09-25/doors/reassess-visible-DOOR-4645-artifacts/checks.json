@@ -1,0 +1,95 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "label": "old-red",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-DOOR-4645-artifacts/old-source-probe.py"
+    ],
+    "pid": 17605,
+    "exit": 1,
+    "wall_seconds": 0.08321054099360481,
+    "reaped": true,
+    "timeout": false
+  },
+  {
+    "label": "final-pure",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_reassess_identity_visible",
+      "packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary",
+      "packages.spine.tests.test_reason_visible.Predicate",
+      "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+    ],
+    "pid": 17607,
+    "exit": 0,
+    "wall_seconds": 0.5591219580092002,
+    "reaped": true,
+    "timeout": false
+  },
+  {
+    "label": "adjacent",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-visible-DOOR-4645-artifacts/adjacent-probe.py"
+    ],
+    "pid": 17608,
+    "exit": 0,
+    "wall_seconds": 0.1468022920016665,
+    "reaped": true,
+    "timeout": false
+  },
+  {
+    "label": "map",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "pid": 17609,
+    "exit": 0,
+    "wall_seconds": 1.0553640830039512,
+    "reaped": true,
+    "timeout": false
+  },
+  {
+    "label": "all-five",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "evals/check_landing.py",
+      "--base",
+      "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+      "--head",
+      "ee39139f7518002d002ef31a820c6a086024d850"
+    ],
+    "pid": 17610,
+    "exit": 0,
+    "wall_seconds": 0.4805789170204662,
+    "reaped": true,
+    "timeout": false
+  },
+  {
+    "label": "diff",
+    "argv": [
+      "git",
+      "diff",
+      "--check",
+      "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+      "ee39139f7518002d002ef31a820c6a086024d850"
+    ],
+    "pid": 17632,
+    "exit": 0,
+    "wall_seconds": 0.01740004197927192,
+    "reaped": true,
+    "timeout": false
+  }
+]

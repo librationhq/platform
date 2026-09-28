@@ -1,0 +1,121 @@
+*Landed copy: 23 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/green.stderr",
+      "bytes": 2544,
+      "sha256": "2cb307a30af6c52d8149889f0733249e5728d927955fa508e8fff21945d47cd9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/witness-commit-message.txt",
+      "bytes": 452,
+      "sha256": "808e4c80a6a9190510ec02ca45ae01f570e5eedc05819d0ca3fe971d4642764d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/cure-commit-message.txt",
+      "bytes": 510,
+      "sha256": "7741ca0c3314dd19f24a20015dab26578c3d20beba4bd67611fc2574c6f1c1bf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/red.json",
+      "bytes": 665,
+      "sha256": "6a4b411d384a100a19afe3aceb93875fa2bd99ff7f3e6096912752136627d1e3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/result.json",
+      "bytes": 2102,
+      "sha256": "0f1f78df67498d039bfedf4b8cdc9b4f5d43c955606823359c939ca46d7d700e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/cure-commit.stdout",
+      "bytes": 149,
+      "sha256": "747743ecce6c43553750a6a6f0ec4027b8f085f002c5227b235750af7a983e0c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/cure-commit.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/green.json",
+      "bytes": 417,
+      "sha256": "eef19e1141ccf0759bc7260430a831b5ed41005eb01c5ff3aa451d1bfa08e285"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/all-five.stdout",
+      "bytes": 865,
+      "sha256": "f10d55875a8f2641b776ff9bc7c1eb2e315d706cc21aeefe43a0438b8e9fb690"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/green.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/red.stderr",
+      "bytes": 10480,
+      "sha256": "fa6c896825034de2c7677e56f11f4c548ffe89ef057d24009f9d8becf4203cd4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/red.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/witness-commit.stdout",
+      "bytes": 212,
+      "sha256": "8f7c175b2fd7eb83eb14463f7e51bab8841904f355a5bede990b503e1ec36b87"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/author-reassess-visible-witness.py",
+      "bytes": 5855,
+      "sha256": "da0bae7cea129bf1ff156973d456eac8e8e4a038c1514987b22ade2999178139"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-visible.py",
+      "bytes": 3909,
+      "sha256": "92a34be2145ac0e49a1da79fb93e802e426afb018d432469fb7ab39d1bb3571d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/reassess-visible-MAKER-root.md",
+      "bytes": 3001,
+      "sha256": "d258bf496d8924499880ddbecceb2bd401178420c55994dd6f41895eadfce190"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/reassess-visible-DOOR-4645.md",
+      "bytes": 3061,
+      "sha256": "a6e47e148732ea93902ff4849a7ae4d033f9841daa9399dc50a30f1293e5e9ca"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/preserve-reassess-visible-dispatch.py",
+      "bytes": 2921,
+      "sha256": "4d92bca3a847c4f687a80ce5ff46f37d4ce580c6da6a792e85ba37694249e788"
+    }
+  ]
+}

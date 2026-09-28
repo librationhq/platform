@@ -1,0 +1,3 @@
+[codex/living-candidate-acquisition-root 4379743d] test: define isolated fictional living candidate acquisition
+ 1 file changed, 554 insertions(+)
+ create mode 100644 packages/spine/tests/test_living_candidate.py

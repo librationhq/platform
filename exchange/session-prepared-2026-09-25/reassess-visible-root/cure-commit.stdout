@@ -1,0 +1,2 @@
+[codex/reassess-visible-identity-root ee39139f] fix: reject invisible-only reassessment identities
+ 2 files changed, 5 insertions(+), 3 deletions(-)

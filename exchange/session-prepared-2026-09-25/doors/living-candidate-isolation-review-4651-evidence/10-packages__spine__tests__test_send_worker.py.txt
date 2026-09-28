@@ -1,0 +1,87 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/tests/test_send_worker.py
+Whole bytes 57842 SHA256 90bf234953ef20f70d9b373ed99e87b37e9004ef3e26804844092a0bc01a04b6
+Selected numbered lines, not byte-identical whole source.
+
+68: class FakeAdapter:
+69:     """The seam's fake: per-endpoint scripted behavior, all in-process."""
+70: 
+71:     wire = "fake"
+72: 
+73:     def __init__(self, refuse=(), ambiguous=()):
+74:         self.refuse = set(refuse)
+75:         self.ambiguous = set(ambiguous)
+76:         self.sent = []
+77: 
+78:     def send(self, *, endpoint, body, client_ref):
+79:         if endpoint in self.refuse:
+80:             raise SendRefused("the provider refused this endpoint")
+81:         if endpoint in self.ambiguous:
+82:             raise SendAmbiguous("transport died after the bytes left")
+83:         self.sent.append((endpoint, body, client_ref))
+84:         return f"SM-{client_ref[:8]}"
+157:     def _authorized(self, sfx, people=3, contacts=True, instruction=None):
+158:         """A real walk to an authorized outbox item: members (+ sms
+159:         contacts), assess, (optionally) the operator's typed line, approve,
+160:         outbox row. Returns ids. The line is typed BETWEEN draft and
+161:         signature — the only lawful window (0106 seals content after
+162:         approval) — by SQL, the way the piece-3 well will write it."""
+163:         space = f"space-d1-{sfx}"
+164:         with self.conn.cursor() as cur:
+165:             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
+166:                         "(%s,'triaged') RETURNING card_id", (T1,))
+167:             card = str(cur.fetchone()[0])
+168:             for i in range(people):
+169:                 ref = f"d1-{sfx}-{i:02d}"
+170:                 cur.execute(
+171:                     "INSERT INTO spine.memberships (tenant_id, member_ref, "
+172:                     "entity_ref, relation, valid_from, source, as_of, "
+173:                     "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
+174:                     "'sis.housing',%s,%s)",
+175:                     (T1, ref, space, NOW - timedelta(days=30),
+176:                      NOW - timedelta(hours=1), NOW))
+177:                 if contacts:
+178:                     cur.execute(
+179:                         "INSERT INTO spine.member_contacts (tenant_id, "
+180:                         "member_ref, channel, endpoint, source, as_of, "
+181:                         "mirrored_at) VALUES (%s,%s,'sms',%s,'sis.contacts',"
+182:                         "%s,%s)",
+183:                         (T1, ref, f"+1555010{i:02d}",
+184:                          NOW - timedelta(hours=1), NOW))
+185:         drafted = assess_and_draft(
+186:             self.conn, tenant_id=T1, card_id=card, entities=[space],
+187:             owner_ref="ops-lead", now=NOW)
+188:         if instruction is not None:
+189:             with self.conn.cursor() as cur:
+190:                 cur.execute("UPDATE spine.notices SET instruction = %s "
+191:                             "WHERE notice_id = %s",
+192:                             (instruction, drafted["notice_id"]))
+193:         record_approval(self.conn, tenant_id=T1,
+194:                         notice_id=drafted["notice_id"], approver_ref=APPROVER,
+195:                         reason="the outage affects Send Hall")
+196:         with self.conn.cursor() as cur:
+197:             cur.execute(
+198:                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+199:                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "
+200:                 "RETURNING outbox_id",
+201:                 (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+202:             outbox = str(cur.fetchone()[0])
+203:         return card, drafted["notice_id"], outbox
+220:     def test_the_HAPPY_path_dispatches_and_DLRs_confirm(self):
+221:         card, notice, outbox = self._authorized("ok")
+222:         adapter = FakeAdapter()
+223:         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+224:                        claimant="w-d1", adapter=adapter)
+225:         self.assertEqual(out["accepted"], 3, out)
+226:         rows = self._deliveries(notice)
+227:         self.assertEqual([s for _, s, _ in rows], ["gateway_accepted"] * 3)
+228:         self.assertTrue(all(pr for _, _, pr in rows),
+229:                         "an accepted send carries no provider_ref")
+230:         with self.conn.cursor() as cur:
+231:             cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+232:                         (notice,))
+233:             self.assertEqual(cur.fetchone()[0], "notice_active",
+234:                              "the dispatch act did not advance the notice")
+235:             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+236:                         "card_id=%s AND literal='notice.dispatched'", (card,))
+237:             self.assertEqual(cur.fetchone()[0], 1,
+238:                              "notice.dispatched must seal exactly once")

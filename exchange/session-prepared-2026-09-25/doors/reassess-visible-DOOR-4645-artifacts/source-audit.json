@@ -1,0 +1,201 @@
+*Landed copy: 6 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 26 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "ee39139f7518002d002ef31a820c6a086024d850",
+  "tree": "719949f61991a02f72b0c6af1fcc4f42a99d6527",
+  "base": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "witness_commit": "d6538121f89d593065c8cbc95b343cb1233d706f",
+  "witness_tree": "2f8fbfbdc57040a7fe3ff64a414105e7b3adc465",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n3\t2\tpackages/spine/notify/reassess.py\n73\t0\tpackages/spine/tests/test_reassess_identity_visible.py\n",
+  "commits": [
+    "commit d6538121f89d593065c8cbc95b343cb1233d706f\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 21:14:31 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 21:14:31 2026 +0530\n\n    test: pin invisible-only reassessment identity refusal\n    \n    Add pure boundary regressions for invisible-only identifiers and exact visible spelling. These fixtures do not assert database ingestion or RLS behavior. Existing tests remain unchanged.\n    \n    Landing-Basis: unattended \u00b7 ruling100, PR68 \u00b7 witnesses before repair, independent review owed\n    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+    "commit ee39139f7518002d002ef31a820c6a086024d850\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 21:15:40 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 21:15:40 2026 +0530\n\n    fix: reject invisible-only reassessment identities\n    \n    Use the existing shared visible-character predicate at both identity boundaries. Preserve every accepted identifier exactly; no normalization, policy or existing-test changes. Original R11 full-suite failure and witness-first pure regressions remain recorded.\n    \n    Landing-Basis: unattended \u00b7 ruling100, PR68 \u00b7 local repair, independent review owed\n    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+  ],
+  "only_product_change_one_import_two_predicates": true,
+  "witness_unchanged_through_cure": true,
+  "base_paths": 1479,
+  "final_paths": 1480,
+  "unchanged_incumbents": 1477,
+  "changed": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/notify/reassess.py"
+  ],
+  "added": [
+    "packages/spine/tests/test_reassess_identity_visible.py"
+  ],
+  "old_tests": 171,
+  "migrations": 126,
+  "unchanged_actual_bindings": 14,
+  "source_identities": [
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "blob": "5a127906dab402f0cb238aa7c06fea4d110f9084",
+      "sha256": "2f0d55f40f651b3aadfa45ecf941c0f4b2e767949b45a1dc70135fd3e3cb6f0f",
+      "bytes": 85874
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "blob": "6d39399cf53c662a15f5b92548ed683169a6b902",
+      "sha256": "0009fb0aa6079a170e81a1c2362a93432b9be058b6d801084edcbb0631f93768",
+      "bytes": 20422
+    },
+    {
+      "path": "packages/spine/tests/test_reassess_identity_visible.py",
+      "blob": "9f9ef4b61fcfd18c20ca19223337ec088618d07d",
+      "sha256": "0b5bfcc4d3bf81c8fb303087d1c62953baa472bf654be85d003765e0691b8a61",
+      "bytes": 3232
+    },
+    {
+      "path": "packages/spine/reasons.py",
+      "blob": "292f82ec868508114062118727cedac3b6e9915e",
+      "sha256": "0ff984fe38264793bc4f9cba3f7ed12436f51ab33514a0abfda49aa7f90e411f",
+      "bytes": 5974
+    },
+    {
+      "path": "packages/spine/tests/test_reason_visible.py",
+      "blob": "e6789fbad39f63fd2196d35d567ac224adb760a7",
+      "sha256": "eb2e8aafe56b17a1375198462c89906c0478c3c36b162fe6e3d1c4d31a5632fd",
+      "bytes": 80875
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/all-five.stdout",
+      "bytes": 865,
+      "sha256": "f10d55875a8f2641b776ff9bc7c1eb2e315d706cc21aeefe43a0438b8e9fb690"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/cure-commit-message.txt",
+      "bytes": 510,
+      "sha256": "7741ca0c3314dd19f24a20015dab26578c3d20beba4bd67611fc2574c6f1c1bf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/cure-commit.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/cure-commit.stdout",
+      "bytes": 149,
+      "sha256": "747743ecce6c43553750a6a6f0ec4027b8f085f002c5227b235750af7a983e0c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/green.json",
+      "bytes": 417,
+      "sha256": "eef19e1141ccf0759bc7260430a831b5ed41005eb01c5ff3aa451d1bfa08e285"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/green.stderr",
+      "bytes": 2544,
+      "sha256": "2cb307a30af6c52d8149889f0733249e5728d927955fa508e8fff21945d47cd9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/green.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/red.json",
+      "bytes": 665,
+      "sha256": "6a4b411d384a100a19afe3aceb93875fa2bd99ff7f3e6096912752136627d1e3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/red.stderr",
+      "bytes": 10480,
+      "sha256": "fa6c896825034de2c7677e56f11f4c548ffe89ef057d24009f9d8becf4203cd4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/red.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/result.json",
+      "bytes": 2102,
+      "sha256": "0f1f78df67498d039bfedf4b8cdc9b4f5d43c955606823359c939ca46d7d700e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/witness-commit-message.txt",
+      "bytes": 452,
+      "sha256": "808e4c80a6a9190510ec02ca45ae01f570e5eedc05819d0ca3fe971d4642764d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-root/witness-commit.stdout",
+      "bytes": 212,
+      "sha256": "8f7c175b2fd7eb83eb14463f7e51bab8841904f355a5bede990b503e1ec36b87"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/reassess-visible-MAKER-root.md",
+      "bytes": 3001,
+      "sha256": "d258bf496d8924499880ddbecceb2bd401178420c55994dd6f41895eadfce190"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/reassess-visible-DOOR-4645.md",
+      "bytes": 3061,
+      "sha256": "a6e47e148732ea93902ff4849a7ae4d033f9841daa9399dc50a30f1293e5e9ca"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r11-closure.json",
+      "bytes": 120239,
+      "sha256": "d4e84a63f8e08caa652c9cb8a2fa4cde1224fbe8349592e118e74ae34fdc9bba"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r11-invocation-result.json",
+      "bytes": 343,
+      "sha256": "3846484f3ba6f410a82a97b26128683828ce86a20b46313f945c14116d9ca279"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r11-invocation.json",
+      "bytes": 418,
+      "sha256": "d44bd3655445bb93f8672186d375fb0b7a1496287ef4e3a33547984a88f66ff4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r11-oracle.log",
+      "bytes": 3408,
+      "sha256": "7a3e2f63239d4b4d121cc7dec367b79720daa19d103e4e26eb92e91905861fe8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r11-red-parent-closure-audit.json",
+      "bytes": 490,
+      "sha256": "f83427555a76c74ae545310fb8911b54e0e7e3a4a2df6a387103a530a4ad0a6d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r11-resources.jsonl",
+      "bytes": 36585,
+      "sha256": "4ab0d1f9a1f97b9e20d8616c8e9dbd92c2129c8aee9b117ec42093112072f890"
+    }
+  ],
+  "original_R11_log_boundary": "Oracle saved full run_evals output includes diagnostic shard tail, not full per-test transcript. Original closure files hashed for custody; no new closure probe or universal closure audit.",
+  "final_state": {
+    "at": "2026-09-28T15:49:39.289831+00:00",
+    "head": "ee39139f7518002d002ef31a820c6a086024d850",
+    "tree": "719949f61991a02f72b0c6af1fcc4f42a99d6527",
+    "branch": "codex/reassess-visible-identity-root",
+    "status": ""
+  }
+}

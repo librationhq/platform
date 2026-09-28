@@ -1,0 +1,82 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ee39139f7518002d002ef31a820c6a086024d850",
+  "head": "88f9603a54e100d2bef1a866c34fa8f033d4a50b",
+  "tree": "a9f2f41a022f32e90dd8f3da91fdd419df127b35",
+  "at": "2026-09-28T16:09:50.775638+00:00",
+  "numstat": "2\t2\tpackages/spine/tests/test_reassess_identity_visible.py\n",
+  "red": {
+    "label": "red",
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE"
+    ],
+    "exit": 1,
+    "wall_seconds": 1.0891860419942532
+  },
+  "green": {
+    "label": "green",
+    "argv": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_reassess_identity_visible",
+      "packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary",
+      "packages.spine.tests.test_reason_visible.Predicate",
+      "packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip"
+    ],
+    "exit": 0,
+    "wall_seconds": 28.946232042013435
+  },
+  "checks": [
+    {
+      "label": "map",
+      "argv": [
+        "python3",
+        "-B",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0,
+      "wall_seconds": 1.0685921249969397
+    },
+    {
+      "label": "all-five",
+      "argv": [
+        "python3",
+        "-B",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/evals/check_landing.py",
+        "--base",
+        "ee39139f7518002d002ef31a820c6a086024d850",
+        "--head",
+        "88f9603a54e100d2bef1a866c34fa8f033d4a50b"
+      ],
+      "exit": 0,
+      "wall_seconds": 0.4029478750017006
+    },
+    {
+      "label": "diff",
+      "argv": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/records-part14/Libration AI Platform",
+        "diff",
+        "--check",
+        "ee39139f7518002d002ef31a820c6a086024d850",
+        "88f9603a54e100d2bef1a866c34fa8f033d4a50b"
+      ],
+      "exit": 0,
+      "wall_seconds": 0.017512250022264197
+    }
+  ],
+  "mechanical_reverse_byte_equality": true,
+  "scope": "one new pure fixture identifier/reference, all assertions and all other source unchanged; fulloracle still owed"
+}

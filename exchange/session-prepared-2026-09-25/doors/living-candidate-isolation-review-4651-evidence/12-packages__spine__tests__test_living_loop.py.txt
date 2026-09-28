@@ -1,0 +1,52 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/tests/test_living_loop.py
+Whole bytes 160940 SHA256 04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf
+Selected numbered lines, not byte-identical whole source.
+
+139: class FakeWire:
+140:     """The SMS seam's fake — `sms.py`'s Protocol, nothing more. There is no
+141:     provider, no credential and no network anywhere behind it."""
+142: 
+143:     wire = "fake"
+144: 
+145:     def __init__(self, refuse=()):
+146:         self.refuse = set(refuse)
+147:         self.sent = []
+148: 
+149:     def send(self, *, endpoint, body, client_ref):
+150:         if endpoint in self.refuse:
+151:             raise SendRefused("the carrier refused this number")
+152:         self.sent.append(endpoint)
+153:         return f"SM-{client_ref[:8]}"
+154: 
+812:         # ── ③ SIGN — the witnessed human, through hold-to-sign's own route.
+813:         self.client.cookies.clear()
+814:         blind = self.client.post(f"/api/console/notices/{notice}/approve",
+815:                                  json={"reason": "no session"})
+816:         self.assertEqual(blind.status_code, 401,
+817:                          "an UNWITNESSED caller approved a notice")
+818:         self._sign_in()
+819:         signed = self.client.post(
+820:             f"/api/console/notices/{notice}/approve",
+821:             json={"reason": "the outage affects every Loop Hall resident"})
+822:         self.assertEqual(signed.status_code, 200, signed.text)
+823:         self.assertEqual(signed.json()["approved_by"], SEAT)
+824: 
+825:         # ── ④ BEAT 2 — the worker ARMS what a human approved, drains §5.7's
+826:         # rail, sweeps the last inch and folds the chain. Four people, three
+827:         # outcomes, and NOBODY IS SILENTLY DROPPED.
+828:         wire = FakeWire(refuse={EP[WREN]})
+829:         b2 = self._beat(wire=wire)
+830:         self.assertEqual(b2["errors"], {}, f"beat 2 reported errors: {b2}")
+831:         self.assertEqual(b2["dispatch"]["armed"], 1,
+832:                          "the beat armed nothing for an APPROVED notice — "
+833:                          "nothing in `packages/` arms an ordinary notice, so "
+834:                          "a worker that does not arm has nothing to drain "
+835:                          "and the loop stops dead at the signature")
+836:         self.assertEqual(b2["dispatch"]["refused"], [])
+837:         self.assertEqual(
+838:             [(d["accepted"], d["failed"], d["suppressed"])
+839:              for d in b2["dispatch"]["dispatched"]], [(2, 1, 1)],
+840:             f"the beat's own tally is not two reached, one failed, one "
+841:             f"withheld: {b2['dispatch']}")
+842:         self.assertEqual(sorted(wire.sent), sorted([EP[OKAFOR], EP[TAM]]),
+843:                          "the bytes went somewhere the tally does not admit")

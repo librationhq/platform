@@ -1,0 +1,13 @@
+{
+  "label": "red",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE"
+  ],
+  "exit": 1,
+  "wall_seconds": 1.0891860419942532
+}

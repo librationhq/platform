@@ -1,0 +1,470 @@
+*Landed copy: 59 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+  "tree": "d76500fad3874c3e38be1287d1ba7665f84d6b32",
+  "base": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "recorded_origin": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "units": 28,
+  "prior_units_preserved": 25,
+  "source_picks": 72,
+  "prior_source_picks": 63,
+  "ancestor_commits_over_origin": 75,
+  "commits_over_R10": 11,
+  "nonmap_proofs": [
+    {
+      "source": "bb61cd084e0a8604e7d5d4635c2ea268266377ed",
+      "picked": "42dcb3848020acdfbf28774fe622b2165b823b25",
+      "path": "packages/spine/tests/test_audience_delta.py",
+      "patch_sha256": "c2d1182904d940a1a282cc932e37ae141fad43ad64500b0a141f7094ff3ea8ad",
+      "end_blob": "3b9328c9cca46c3afede3296eaf80db7fbb449cf",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+      "picked": "165b71ef46bc7a2af7628741c6afce1905862b60",
+      "path": "packages/spine/notify/audience_delta.py",
+      "patch_sha256": "18b8102597243201746b4688d75c8f3c2eab54b3cd4a6b1d1089d600b77bd0e5",
+      "end_blob": "870ace1ef22b097985131abf92464b00260b9613",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "a7c9fb0459c94dd180d309213f3d2ad7daab0820",
+      "picked": "940cb0e44380134cdc08e66c2cf33c4cf84d0914",
+      "path": "packages/spine/tests/test_audience_delta.py",
+      "patch_sha256": "4bfb8b764ac6f453c4ed7b074e5adef7cd1ae9d6647ca32c9d007cb4473bc2a0",
+      "end_blob": "873c9c92036429962d290b13386bf72a9b7f153b",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "9c875128be99377346803c818cdd4c4a1a7d999d",
+      "picked": "204452fe4c406d594dc7f3a1ded9b0d5b2c02cf9",
+      "path": "packages/spine/notify/audience_delta.py",
+      "patch_sha256": "533eb0401edd0a5bd36bfc47339a691e1a383e73c49dae8d4f0f134a162cfb5e",
+      "end_blob": "23f70ff7090444b450aeb7c3245397c945e1a705",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+      "picked": "92b69b24b851a06c85f5d2050839d3d64c204250",
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "patch_sha256": "5d5258cf76e0814355f01e01b847d922285272989690d927187fdb2d336249df",
+      "end_blob": "933dc05652d0afe31c4620d52ad17de7f0431555",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "32a6a0c358982494b8316b4d558a8528207c2086",
+      "picked": "26de4dcaa5a8367d99c8bd71e09575b59fe441c9",
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "patch_sha256": "e4b5a16b95bec8f5c9522db5ef49c29d878f94a7abce18f619fca7ae747e07de",
+      "end_blob": "58b9f2a289e5472d232582ca8b99e808972c0924",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "picked": "425c4dd3aaee1ba058d192986161f09663d2da60",
+      "path": "packages/spine/notify/reassess.py",
+      "patch_sha256": "6f87ed074d0773c09a8410b8880db5db920d0ea15e0b816502a580e537718835",
+      "end_blob": "fecc4b0922ca239c4a90ed83667803abac395e25",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "9c84bd681ccfb23c32489c0913941b653867a7ec",
+      "picked": "526ea85750092c95ac9b82cafaf4d155fcd58be5",
+      "path": "packages/spine/tests/test_reassess_rides_order.py",
+      "patch_sha256": "7a9ac19ead7de47f5ddd54f910a4744c21d020217af6c21f0034aa75d98eabb6",
+      "end_blob": "8f8552d623b50da053d6db70457e8423228bf6e5",
+      "entire_patch_and_blob_equal": true
+    },
+    {
+      "source": "a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01",
+      "picked": "ec8c20963cc0f67e279aaeccda6ae145878d4c9c",
+      "path": "packages/spine/notify/reassess.py",
+      "patch_sha256": "1ed0a16348ee11c7f470771fab7483ff5b6f2ea9f6c3a7897dbd58b31c328896",
+      "end_blob": "e1f47845dffba17b771646089ece9f35b8eccd1d",
+      "entire_patch_and_blob_equal": true
+    }
+  ],
+  "map_only_commits": [
+    "69b6e390e62955d9500fd3d55197332845122f68",
+    "b7f67b8a6a5f91b23826306ae8e1ca43da71e095"
+  ],
+  "conservation": {
+    "base_paths": 1475,
+    "final_paths": 1479,
+    "unchanged_old_paths": 1473,
+    "changed": [
+      "ARCHITECTURE_MAP.md",
+      "packages/spine/notify/reassess.py"
+    ],
+    "added": [
+      "packages/spine/notify/audience_delta.py",
+      "packages/spine/tests/test_audience_delta.py",
+      "packages/spine/tests/test_reassess_identity.py",
+      "packages/spine/tests/test_reassess_rides_order.py"
+    ],
+    "deleted": [],
+    "old_tests": 168,
+    "migrations": 126,
+    "stranger_bindings": 14
+  },
+  "final_files": [
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "blob": "03cc2a967489cb0102072fae3c696fe73482b794",
+      "bytes": 85836,
+      "sha256": "168da4fb23bb3716b716abeeb5c0c793947dd5e164c02e432059da83e0f163f1"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "blob": "e1f47845dffba17b771646089ece9f35b8eccd1d",
+      "bytes": 20335,
+      "sha256": "f7cb8a7e6e069519466f1f13b551f72804ddb465e3e5a24e227ecf784a9b1f88"
+    },
+    {
+      "path": "packages/spine/notify/audience_delta.py",
+      "blob": "23f70ff7090444b450aeb7c3245397c945e1a705",
+      "bytes": 33828,
+      "sha256": "1e1b96d009bede2e51541c91f0ff1f5d39ec3018487113e0d300fd348de06172"
+    },
+    {
+      "path": "packages/spine/tests/test_audience_delta.py",
+      "blob": "873c9c92036429962d290b13386bf72a9b7f153b",
+      "bytes": 22751,
+      "sha256": "185c1191938761d2e18d8092aafe4d1820ab221b4259a726086dd8609ea4dc09"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess_identity.py",
+      "blob": "58b9f2a289e5472d232582ca8b99e808972c0924",
+      "bytes": 21056,
+      "sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess_rides_order.py",
+      "blob": "8f8552d623b50da053d6db70457e8423228bf6e5",
+      "bytes": 10664,
+      "sha256": "96a9241857ff8075b2ac08a20a02f22afe042a6709bd88e1a619ca40f977f360"
+    }
+  ],
+  "map_old_entries_conserved": true,
+  "stale_maps": [
+    {
+      "unit": "identity",
+      "commit": "425c4dd3aaee1ba058d192986161f09663d2da60",
+      "recorded_line": "**155 files** (`*.py` directly under the directory; 146 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)",
+      "actual_direct_python_files": 156,
+      "actual_test_glob_files": 147,
+      "saved_bytes_equal_git": true
+    },
+    {
+      "unit": "rides",
+      "commit": "ec8c20963cc0f67e279aaeccda6ae145878d4c9c",
+      "recorded_line": "**156 files** (`*.py` directly under the directory; 147 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)",
+      "actual_direct_python_files": 157,
+      "actual_test_glob_files": 148,
+      "saved_bytes_equal_git": true
+    }
+  ],
+  "PR66_function_AST_equal_after_reversing_exact_lock_move": true,
+  "input_receipts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-cure-RECHECK-4645.md",
+      "bytes": 11496,
+      "sha256": "461c609120da192ced824b7ba1d4afd459ddb9a5c7d60989bea8d72f4dd9d4bf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-source-DOOR-4645.md",
+      "bytes": 19005,
+      "sha256": "ebaf52a9f233d5d34827d08640248e4a45d8d96f3632fe8f2365ea0a5488f795"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-source-DOOR-4651.md",
+      "bytes": 13735,
+      "sha256": "3cf345421c5f0538c22eb1bb08a3fdd56afb263a433baf8fc69281dc37252192"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-inventory-r10.json",
+      "bytes": 7681,
+      "sha256": "6e3cc7d0849a9e036116f2664cf4f18df9a3c88958c9737ac44dadb5bfdb8996"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-inventory-r11.json",
+      "bytes": 8656,
+      "sha256": "02c0823c3ce3d20441fc557be31d2fa27406cee9a1648745cb88a200102087fd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-ancestry-proof.json",
+      "bytes": 4332,
+      "sha256": "b13245180bd625a6638f2e28003b1a87929c9b38d2841d430e90b3e963fe7ea2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r10-COMPOSITION-4645.md",
+      "bytes": 15735,
+      "sha256": "aa8d98c38d5a820db36df40457ed27a8275aba66010aa04615914e5b595cfa84"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a.log",
+      "bytes": 256,
+      "sha256": "351361671d699e43cc3a7cb328e6ca2430599993404ec076f37d9e4dba7f1286"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/9c875128be99377346803c818cdd4c4a1a7d999d.log",
+      "bytes": 185,
+      "sha256": "b5b1aa60a908f9ab76347715d8280bec75de4ea9126cec6ada77c6b36b0859b8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/a7c9fb0459c94dd180d309213f3d2ad7daab0820.log",
+      "bytes": 179,
+      "sha256": "4d268c9d05ed67e5a70d51e2b1208b575a7a70ce60ef9fb39c1113273d0afae3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/all-five.log",
+      "bytes": 1061,
+      "sha256": "3d91dacfc7b75fbfd63fbc6f0689006081d197b2cb140fad7d1decd72e3917cd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/bb61cd084e0a8604e7d5d4635c2ea268266377ed.log",
+      "bytes": 241,
+      "sha256": "73380c780eee82e5d0adb8295771c37af42e90470e20d2444dbc361e4aec6593"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/diff.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/map.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/progress.json",
+      "bytes": 980,
+      "sha256": "0ea3bdb2db02844688ac7447701e00a9b300cb5c7fdf7edbddb8725c17d5555e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-diagnostic/result.json",
+      "bytes": 1993,
+      "sha256": "5a52fd6b9e206370fdcf1f95859e6f82a9c9eab67f5c7fbbb60d97ad4a55b015"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/32a6a0c358982494b8316b4d558a8528207c2086.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/32a6a0c358982494b8316b4d558a8528207c2086.stdout",
+      "bytes": 198,
+      "sha256": "90b06643b781e4198990de2f32ed6a035b8e5a1836c8342032bc6f6cba8b88f4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/425afb52904cb20c3d80e78440d21ded4b5e44f3.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/425afb52904cb20c3d80e78440d21ded4b5e44f3.stdout",
+      "bytes": 234,
+      "sha256": "7ab536b239b5a8c1199ff7cfcd5031746ad8447759363d11719b700705e76189"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/e804439a0ecf54643f2ad3a5eb998b1b8c9ea053.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/e804439a0ecf54643f2ad3a5eb998b1b8c9ea053.stdout",
+      "bytes": 253,
+      "sha256": "edcc363a5a16fc54cb6347130b305c185dee0d6987431b72658cb28d55e9b2b5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map-before-final-check.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map-before-final-check.stdout",
+      "bytes": 458,
+      "sha256": "8b848e0ad048f0ae6bd29ab6b767ed52fd1c4707ab2d1156087a065aa770332d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map-before-regeneration.md",
+      "bytes": 85803,
+      "sha256": "f45d6cf3925a7cbbb1ba4929ee44c47ffd6054fc14cde9ff44e8bbacb1a034c7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map-commit-message.txt",
+      "bytes": 442,
+      "sha256": "32c7aa79cf553b5d817e03f3961a196cdaaea0d1bbccc3a71ddf4474d633c5ef"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map-regeneration-commit.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map-regeneration-commit.stdout",
+      "bytes": 142,
+      "sha256": "0e8b1d368effeb799b5d15404c775eefc6359d334bcf9f312ac1bbdf7b8de45e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/progress.json",
+      "bytes": 1252,
+      "sha256": "7ffe9c63e371fb9259f50f3999d800077ed444f83635503487419876f1ba6d47"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/r10-all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/r10-all-five.stdout",
+      "bytes": 1445,
+      "sha256": "d43fa77cac2b48732bb7190f20ae786188be291dcb9aa59496d6219001da8194"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/result.json",
+      "bytes": 2479,
+      "sha256": "6146b845ce130b4afdbac169d2fccc4dfef3e3ac48ec681a6fcee661d5566268"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/unit-all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-identity/unit-all-five.stdout",
+      "bytes": 1060,
+      "sha256": "cc7d051a1317970dc4231255e9fbc5acbcfe3da4db331237b1e33ff6cdd044ea"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/9c84bd681ccfb23c32489c0913941b653867a7ec.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/9c84bd681ccfb23c32489c0913941b653867a7ec.stdout",
+      "bytes": 246,
+      "sha256": "74b9eec04f3912111e4d3adf8d438c409f127a88a5dd8d4aab48d7d3e65ceb48"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01.stdout",
+      "bytes": 231,
+      "sha256": "591993ebb1762ea250cced178410770f5115a4d67b1c0f7b9f48f2704f3dc04a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map-before-final-check.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map-before-final-check.stdout",
+      "bytes": 458,
+      "sha256": "e913f9f5572c69bc28daa5c05d75f845ffa4bc5e49880ab3c3d6602bc542238a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map-before-regeneration.md",
+      "bytes": 85836,
+      "sha256": "41e4edffe7be8c8132076eacfc6c451b3c9c02b7af9208ff7073d15d946edf89"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map-commit-message.txt",
+      "bytes": 454,
+      "sha256": "7ee2952ea67b21cf55829e411b9ebdbf86778d7974b048b412733a5564115b1b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map-regeneration-commit.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map-regeneration-commit.stdout",
+      "bytes": 142,
+      "sha256": "f6687c0fcc7169dd8e02b4eebc16649a4d1ee50fb49b09df93df887281095331"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/progress.json",
+      "bytes": 843,
+      "sha256": "a0ef9378b434a88f16646da8458f167c9f2bcb0094b1763cb6f8cc3eed51384d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/r10-all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/r10-all-five.stdout",
+      "bytes": 1735,
+      "sha256": "2fb3597ff90df0f59fd0b8b2998d5198a517b936778f26e7b5e6e24e5cd97b40"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/result.json",
+      "bytes": 2039,
+      "sha256": "16b025944acb3a36a95baee441ea186b0445329ba653197a17fb224460242a44"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/unit-all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-r11-rides/unit-all-five.stdout",
+      "bytes": 964,
+      "sha256": "d84e68363a810526e42b1c1a583545671d487ca7db785615d5c2936099cf1112"
+    }
+  ],
+  "PR67_manifest_verified": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reassess-rides-order-source-DOOR-4651.manifest.json",
+    "bytes": 8444,
+    "sha256": "e1f2df7971360c6750280a72e6641096ca0963421945a5c2d91beda814647413",
+    "entries": 29
+  },
+  "numstat": "13\t2\tARCHITECTURE_MAP.md\n709\t0\tpackages/spine/notify/audience_delta.py\n161\t49\tpackages/spine/notify/reassess.py\n402\t0\tpackages/spine/tests/test_audience_delta.py\n392\t0\tpackages/spine/tests/test_reassess_identity.py\n209\t0\tpackages/spine/tests/test_reassess_rides_order.py\n",
+  "final_status": "",
+  "at": "2026-09-28T15:13:26.355845+00:00"
+}

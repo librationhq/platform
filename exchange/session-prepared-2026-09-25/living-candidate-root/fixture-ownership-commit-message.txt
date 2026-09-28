@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: give candidate witnesses explicit database ownership
+
+Replace reflected SendWorker class initialization with explicit owned start_db and the minimum equivalent fictional graph setup. Keep all20 test methods and assertions identical. The existing suite ownership guard can now see the actual fixture boundary; no guard change, skip or dummy startup is used. Runtime remains separately leased.
+
+Landing-Basis: unattended · ruling100, PR70 · witness-only fixture setup, product absent
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

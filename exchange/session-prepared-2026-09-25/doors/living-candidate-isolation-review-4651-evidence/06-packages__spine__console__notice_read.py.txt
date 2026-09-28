@@ -1,0 +1,26 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/console/notice_read.py
+Whole bytes 23460 SHA256 59284c802db19957308a3c55dcd318fbb5605a23b3b2614b7ce46324f7b01825
+Selected numbered lines, not byte-identical whole source.
+
+390:         assert_session_tenant(cur, tenant_id)
+391:         cur.execute(_NOTICES, {"t": tenant_id, "c": wanted})
+392:         cols = [d.name for d in cur.description]
+393:         rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+394:         if not rows:
+395:             raise LookupError(card_id)
+396:         cur.execute(_DELIVERIES, {"t": tenant_id, "c": wanted})
+397:         dcols = [d.name for d in cur.description]
+398:         drows = [dict(zip(dcols, r)) for r in cur.fetchall()]
+399:         # THE COUNT THE APPROVAL WILL BIND, per LINEAGE (0086) — at most two
+400:         # queries for a card, because a notice is ordinary or a confession and
+401:         # nothing else. Asked through `compose.NEWEST_SNAPSHOT` rather than a
+402:         # second statement of the same `ORDER BY`: the number this surface
+403:         # shows a human before they sign IS the number the approval binds, and
+404:         # a copy is how those two start to disagree (P1-1).
+405:         counts: dict[bool, int | None] = {}
+406:         for lineage in {bool(r["harm_correction"]) for r in rows}:
+407:             cur.execute(NEWEST_SNAPSHOT, (tenant_id, wanted, lineage))
+408:             snap = cur.fetchone()
+409:             counts[lineage] = None if snap is None else snap[1]
+410: 
+411:     by_notice: dict[str, list[DeliveryRung]] = {}

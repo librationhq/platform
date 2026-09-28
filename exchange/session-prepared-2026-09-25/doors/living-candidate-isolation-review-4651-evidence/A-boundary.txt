@@ -1,0 +1,132 @@
+Source 69b6e390e62955d9500fd3d55197332845122f68:packages/spine/notify/audience_delta.py
+SHA256 1e1b96d009bede2e51541c91f0ff1f5d39ec3018487113e0d300fd348de06172
+1: """Pure, unused audience diagnostics; NEVER an authorization object.
+2: 
+3: Contract: audience-diagnostic-v1, the independently reviewed A-only r2 and
+4: its consistency supplement (PR64). No caller, storage, clock, log, event,
+5: permission or dispatch interface is connected here. Full B2 policy is
+6: UNEVALUATED: directional arithmetic does not settle its denominator or
+7: mixed-direction policy. Supplied evidence is neither authenticated nor current.
+8: 
+9: Wire-shaped *in-memory* records use explicit knowledge wrappers:
+10:     {"kind": "known", "value": <typed value>}
+11:     {"kind": "unknown", "reason": <fixed reason code>}
+12: This module accepts decoded primitive records, not JSON text; it cannot recover
+13: keys already lost by another decoder. A stable caller snapshot is required
+14: while it is copied. It does not provide a serialization/export interface.
+15: 
+16: `evaluate` returns an opaque immutable Mapping. Explicit field access is for
+17: an already-authorized internal caller; repr, errors and ordinary serialization
+18: failures reveal no supplied identities. This is not a defense against a caller
+19: that deliberately extracts the values or inspects internals. A future reader
+20: still needs purpose-bound access, retention and access logging.
+21: """
+52: class _OpaqueSequence(Sequence):
+53:     __slots__ = ("_items",)
+54: 
+55:     def __init__(self, values):
+56:         object.__setattr__(self, "_items", tuple(_freeze(v) for v in values))
+57: 
+58:     def __setattr__(self, name, value):
+59:         raise TypeError("immutable diagnostic")
+60: 
+61:     def __delattr__(self, name):
+62:         raise TypeError("immutable diagnostic")
+63: 
+64:     def __getitem__(self, index):
+65:         value = self._items[index]
+66:         return _OpaqueSequence(value) if isinstance(index, slice) else value
+67: 
+68:     def __len__(self):
+69:         return len(self._items)
+70: 
+71:     def __eq__(self, other):
+72:         if type(other) is not _OpaqueSequence:
+73:             return NotImplemented
+74:         return self._items == other._items
+75: 
+76:     def __repr__(self):
+77:         return _REPR
+78: 
+79:     __str__ = __repr__
+80: 
+81:     def __reduce_ex__(self, protocol):
+82:         raise TypeError("unsupported diagnostic serialization")
+83: 
+84: 
+85: class Diagnostic(Mapping):
+86:     """Immutable, opaque normal interface; field access is explicitly sensitive."""
+87:     __slots__ = ("_data",)
+88: 
+89:     def __init__(self, values):
+90:         object.__setattr__(self, "_data", MappingProxyType(
+91:             {key: _freeze(value) for key, value in values.items()}))
+92: 
+93:     def __setattr__(self, name, value):
+94:         raise TypeError("immutable diagnostic")
+95: 
+96:     def __delattr__(self, name):
+97:         raise TypeError("immutable diagnostic")
+98: 
+99:     def __getitem__(self, key):
+100:         # Do not put a caller-supplied key in a KeyError representation.
+101:         if type(key) is not str or key not in self._data:
+102:             raise KeyError("unknown diagnostic field")
+103:         return self._data[key]
+104: 
+105:     def __iter__(self):
+106:         return iter(self._data)
+107: 
+108:     def __len__(self):
+109:         return len(self._data)
+110: 
+111:     def __repr__(self):
+112:         return _REPR
+113: 
+114:     __str__ = __repr__
+115: 
+116:     def __reduce_ex__(self, protocol):
+117:         raise TypeError("unsupported diagnostic serialization")
+118: 
+234: def _epoch(value, path):
+235:     _record(value, ("approval_id", "epoch_id"), path)
+236:     return {k: _id(value[k], path + "." + k) for k in ("approval_id", "epoch_id")}
+237: 
+238: 
+239: def _window(value, path):
+240:     _record(value, ("window_id", "generation", "start", "end"), path)
+241:     out = _interval({k: value[k] for k in ("start", "end")}, path)
+242:     out.update({k: _id(value[k], path + "." + k) for k in ("window_id", "generation")})
+243:     return out
+244: 
+245: 
+246: def _basis(value, path):
+247:     _record(value, ("kind", "basis_ref"), path)
+248:     return {"kind": _enum(value["kind"], {"ratified", "provisional", "unverified"}, path + ".kind"),
+249:             "basis_ref": _id(value["basis_ref"], path + ".basis_ref")}
+250: 
+251: 
+252: def _parameters(value, path):
+253:     _record(value, ("comparator_version", "ratio", "absolute_limit", "parameter_generation", "basis"), path)
+254:     ratio = _record(value["ratio"], ("numerator", "denominator"), path + ".ratio")
+255:     p = _integer(ratio["numerator"], path + ".ratio.numerator")
+256:     q = _integer(ratio["denominator"], path + ".ratio.denominator")
+257:     if q == 0 or p > q:
+258:         _bad("invalid-ratio", path + ".ratio")
+259:     divisor = gcd(p, q)
+260:     p, q = p // divisor, q // divisor
+261:     limit = _integer(value["absolute_limit"], path + ".absolute_limit")
+262:     basis = _basis(value["basis"], path + ".basis")
+263:     ref = basis["basis_ref"]
+264:     if ref in _SEEDS and (p, q, limit) != _SEEDS[ref]:
+265:         _bad("conflicting-known-basis", path + ".basis")
+266:     return {"comparator_version": _id(value["comparator_version"], path + ".comparator_version"),
+267:             "ratio": {"numerator": p, "denominator": q}, "absolute_limit": limit,
+268:             "parameter_generation": _id(value["parameter_generation"], path + ".parameter_generation"),
+269:             "basis": basis,
+270:             "basis_for_evaluator": "unverified" if basis["kind"] == "ratified" and ref not in _SEEDS else basis["kind"]}
+271: 
+272: 
+273: def _validate(request):
+274:     top = ("spec_version", "context", "approval_epoch", "views", "sets", "reason_links",
+275:            "reason_coverage", "history", "quality", "b2", "b5", "calendar")

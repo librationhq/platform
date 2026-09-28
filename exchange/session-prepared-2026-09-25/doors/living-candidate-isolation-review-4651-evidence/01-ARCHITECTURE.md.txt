@@ -1,0 +1,95 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:ARCHITECTURE.md
+Whole bytes 155474 SHA256 8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9
+Selected numbered lines, not byte-identical whole source.
+
+393: **The law of this stage: AI may hypothesize the radius; only the graph computes
+394: the people; doubt resolves toward the plausibly exposed.**
+395: 
+396: **Inputs.** Ratified affected entities (U3 + operator), the impact window,
+397: the graph release (spaces, typed dependency edges, recipient groups), declared
+398: dependencies — **shape descended from Goal §4.6 at the lock (D-047): a
+399: standing member-placed declaration `{member_ref, target (asset|route|
+400: space|service), relation ("I depend on this elevator" / "cover me on
+401: this route" / "this freezer holds my work"), placed_at}` — held
+402: minimally (the dependency, NEVER the diagnosis), feeding the impact
+403: radius directly, the member's own to see and revoke (E10.6); the Goal's
+404: own reason recorded: institutional records systematically undercount
+405: the people most at risk** — membership relations
+406: from SIS adapters (residence, registration + meeting times/locations, roles),
+407: each membership row carrying **source + as-of freshness** (bitemporal: resolved
+408: as-valid-in-the-impact-window).
+409: 
+410: **Steps.** (1) Expand affected entities across typed dependency edges with
+411: per-edge-type rules (elevator → its routes → route-dependent members; utility →
+412: served spaces), bounded depth, all rule versions recorded — **hitting the
+413: depth bound seals a `truncated_at_depth` marker and surfaces to the operator
+414: — carrying the same floor-4 waiting-task clock as `coverage_gap` and
+415: proposed-additions (W5's P2: a visible-but-unclocked narrowing is the same
+416: silent miss W3-2 cured; the marker is named in that clock's class now, not
+417: left to a broad reading)**
+418: (cures B-P3a: a truncation is a visible narrowing at the margin, never silent). (2) Apply
+419: **doubt-expansions** — versioned rules like "water intrusion: include floor
+420: below," "route closure: include whole accessible route" — inclusion is the
+421: default at the margin; **membership staleness is itself a doubt axis** (cures
+422: RD4-5): data stale past its freshness threshold (batch campuses, adapters in
+423: `sync_degraded`) triggers inclusion-bias — a day-old departure list may
+424: never silently narrow the audience, because narrowing without an operator
+425: act is forbidden here in every form. (3) Resolve entities → people through memberships valid
+426: in the window. (4) Union declared dependencies (their holders are flagged
+427: `high_need` where the declaration says the failure blocks them). (5) Dedupe →
+428: the recipient set, **each recipient carrying an inclusion-reason trace**
+429: (edge path + membership source + rule versions). (6) Snapshot everything —
+430: criteria version, graph release, memberships-as-of — into
+431: `impact.assessed`. An AI-proposed expansion beyond the rules is a claim the
+432: operator ratifies (`impact.expanded{by, reason}`); a *narrowing* below the
+433: computed set is an operator act with recorded reason and floor-1 scrutiny —
+434: deciding who is *not* affected is a verdict too (Vision §V). `no_impact_beyond_repair`
+435: is an explicit, recorded determination, never a default.
+483: 
+484: **The anti-locating guard (cures S2-10):** residence + registration + meeting
+485: schedules are a where-will-this-person-be map. Structurally: membership data
+486: is queryable **only through the criteria engine's typed joins** (no ad-hoc
+487: person-location query surface exists anywhere in the system); §6.2's
+488: minimization law explicitly covers schedules; person-membership reads outside
+489: an active card context are access-logged anomalies (§7.4).
+490: 
+491: **Graph release swap mid-incident (cures B-6):** a card's assessment **pins the
+492: graph release** it ran against (recorded in `impact.assessed`); the living
+493: recompute for an *active* notice keeps using the pinned release — a new
+494: release is a criteria change and must never silently invalidate every active
+495: notice campus-wide (horn 1 avoided). When a new release ADDS coverage relevant
+496: to an active card (a recipient class the pilot ratified mid-incident), the
+497: system surfaces a **proposed-addition** to the operator on that card — never a
+498: silent auto-add, never a silent miss (horn 2 avoided). And because
+499: graph-scoped ingestion (D-023.2) means a newly-added membership class begins
+500: with an **empty mirror** (SIS backfill takes days), the criteria engine emits
+501: a **`coverage_gap{class, since}` warning** for any referenced class whose
+502: mirror is unpopulated — an empty class can never compute as a silent zero and
+503: seal as "assessed"; the gap is visible, operator-owned, and biased toward the
+504: manual fallback until the mirror fills. **"Never a silent miss" is a clock,
+505: not a console entry (cures W3-2 — the one silent failure that survived every
+506: prior cure):** the proposed-addition task and every `coverage_gap` warning
+507: carry the **same floor-4 stale-escalation clock as waiting card states**
+508: (B-18's principle generalized from waiting *states* to waiting *tasks*):
+509: unworked past its window, the addition escalates up the tenant's named chain
+510: exactly like a stalled card — a class that becomes endangered mid-incident
+511: (residents relocated INTO the blast radius by a ratified release) can never
+512: age unwarned behind a swamped operator with only a console warning as the
+578:    so shredding a person nulls their referenced content while the commitment
+579:    still verifies the artifact's shape and the approval's integrity. The
+580:    longitudinal `impact.assessed/reassessed` snapshots (D-023.3's durable
+581:    record) hold references, not inline person-data, on the same law, and their
+582:    read surface is **purpose-bound and access-logged** exactly as the §5.6
+583:    audience views are — a sealed snapshot is not a back-door person-locator
+584:    (the §5.5 anti-locating guard extends to snapshot reads); the snapshot
+585:    *decision record* rides the proof-log schedule, its referenced
+586:    person-content rides the membership class clock (D-023.1) and shreds on it.
+729: **Audience-view restraint (cures S3-11 — the criteria engine builds the most
+730: sensitive artifact on campus):** audience previews are **purpose-bound**:
+731: aggregate counts + k-thresholded samples outside an active approval context;
+732: full recipient lists render only inside a live approval and are never
+733: exportable — **and every full-list render seals `access.audience_viewed{by,
+734: card, approval_context}` at render time (SEC-14, landed in spec — the wave-4
+735: audit named it the next recorded-but-absent candidate; it is absent no
+736: longer)**; declared-dependency flags are visible only to the roles the graph
+737: release names; preview volume is anomaly-monitored (§7.4).

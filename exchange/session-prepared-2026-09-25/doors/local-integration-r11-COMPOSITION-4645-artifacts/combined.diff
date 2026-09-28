@@ -1,0 +1,2052 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index b2636a05..03cc2a96 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -12,7 +12,7 @@
+ 
+ *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
+ 
+-**93 modules · 445 public symbols**
++**94 modules · 448 public symbols**
+ 
+ ### `packages/spine/__init__.py`
+ 
+@@ -340,6 +340,14 @@ The STANDING drain — the half of §5.0 step 4 the arrival path cannot be.
+ 
+ —
+ 
++### `packages/spine/notify/audience_delta.py`
++
++Pure, unused audience diagnostics; NEVER an authorization object.
++
++- `class Diagnostic` — Immutable, opaque normal interface; field access is explicitly sensitive.
++- `class DiagnosticError` — A fixed code/schema path, never an input value or user type repr.
++- `def evaluate` — Evaluate a stable, primitive, explicitly declared in-memory input view.
++
+ ### `packages/spine/notify/cascade.py`
+ 
+ WHEN EACH CHANNEL MAY FIRE — §5.6's quiet-hours and cascade law, as a
+@@ -911,7 +919,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**154 files** (`*.py` directly under the directory; 145 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**157 files** (`*.py` directly under the directory; 148 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -929,6 +937,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_archmap.py`
+ - `test_assignment.py`
+ - `test_assignment_words.py`
++- `test_audience_delta.py`
+ - `test_beat_watch.py`
+ - `test_campus_window.py`
+ - `test_capability_ledger.py`
+@@ -1020,6 +1029,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_readability_floor.py`
+ - `test_reason_visible.py`
+ - `test_reassess.py`
++- `test_reassess_identity.py`
++- `test_reassess_rides_order.py`
+ - `test_replay.py`
+ - `test_restore_reach.py`
+ - `test_revoked_during_hold.py`
+diff --git a/packages/spine/notify/audience_delta.py b/packages/spine/notify/audience_delta.py
+new file mode 100644
+index 00000000..23f70ff7
+--- /dev/null
++++ b/packages/spine/notify/audience_delta.py
+@@ -0,0 +1,709 @@
++"""Pure, unused audience diagnostics; NEVER an authorization object.
++
++Contract: audience-diagnostic-v1, the independently reviewed A-only r2 and
++its consistency supplement (PR64). No caller, storage, clock, log, event,
++permission or dispatch interface is connected here. Full B2 policy is
++UNEVALUATED: directional arithmetic does not settle its denominator or
++mixed-direction policy. Supplied evidence is neither authenticated nor current.
++
++Wire-shaped *in-memory* records use explicit knowledge wrappers:
++    {"kind": "known", "value": <typed value>}
++    {"kind": "unknown", "reason": <fixed reason code>}
++This module accepts decoded primitive records, not JSON text; it cannot recover
++keys already lost by another decoder. A stable caller snapshot is required
++while it is copied. It does not provide a serialization/export interface.
++
++`evaluate` returns an opaque immutable Mapping. Explicit field access is for
++an already-authorized internal caller; repr, errors and ordinary serialization
++failures reveal no supplied identities. This is not a defense against a caller
++that deliberately extracts the values or inspects internals. A future reader
++still needs purpose-bound access, retention and access logging.
++"""
++from __future__ import annotations
++
++from collections.abc import Mapping, Sequence
++from datetime import datetime
++from math import gcd
++import re
++from types import MappingProxyType
++
++_SPEC = "audience-diagnostic-v1"
++_UNKNOWN_REASONS = frozenset({"unprovided", "unresolved", "unavailable",
++                              "unsupported_history", "unverified_binding"})
++_ROLES = ("B", "P", "C", "H", "E", "W")
++_VIEW_ROLE = {"B": "approval", "P": "prior", "C": "candidate"}
++_SEEDS = {"D048-row6": (1, 20, 25), "D048-row20": (3, 20, 75),
++          "D048-row7": (1, 10, 20)}
++_COMPARATORS = {"b2": "b2-directional-strict-v1",
++                "b5": "b5-cumulative-inclusive-v1"}
++_HISTORY = "complete-distinct-identities-unchanged-epoch-v1"
++_REPR = "<AudienceDiagnostic: sensitive diagnostic data omitted>"
++
++
++class DiagnosticError(ValueError):
++    """A fixed code/schema path, never an input value or user type repr."""
++
++    def __init__(self, code: str, field: str):
++        self.code = code
++        self.field = field
++        super().__init__(code + " at " + field)
++
++
++class _OpaqueSequence(Sequence):
++    __slots__ = ("_items",)
++
++    def __init__(self, values):
++        object.__setattr__(self, "_items", tuple(_freeze(v) for v in values))
++
++    def __setattr__(self, name, value):
++        raise TypeError("immutable diagnostic")
++
++    def __delattr__(self, name):
++        raise TypeError("immutable diagnostic")
++
++    def __getitem__(self, index):
++        value = self._items[index]
++        return _OpaqueSequence(value) if isinstance(index, slice) else value
++
++    def __len__(self):
++        return len(self._items)
++
++    def __eq__(self, other):
++        if type(other) is not _OpaqueSequence:
++            return NotImplemented
++        return self._items == other._items
++
++    def __repr__(self):
++        return _REPR
++
++    __str__ = __repr__
++
++    def __reduce_ex__(self, protocol):
++        raise TypeError("unsupported diagnostic serialization")
++
++
++class Diagnostic(Mapping):
++    """Immutable, opaque normal interface; field access is explicitly sensitive."""
++    __slots__ = ("_data",)
++
++    def __init__(self, values):
++        object.__setattr__(self, "_data", MappingProxyType(
++            {key: _freeze(value) for key, value in values.items()}))
++
++    def __setattr__(self, name, value):
++        raise TypeError("immutable diagnostic")
++
++    def __delattr__(self, name):
++        raise TypeError("immutable diagnostic")
++
++    def __getitem__(self, key):
++        # Do not put a caller-supplied key in a KeyError representation.
++        if type(key) is not str or key not in self._data:
++            raise KeyError("unknown diagnostic field")
++        return self._data[key]
++
++    def __iter__(self):
++        return iter(self._data)
++
++    def __len__(self):
++        return len(self._data)
++
++    def __repr__(self):
++        return _REPR
++
++    __str__ = __repr__
++
++    def __reduce_ex__(self, protocol):
++        raise TypeError("unsupported diagnostic serialization")
++
++
++def _freeze(value):
++    if type(value) is dict:
++        return Diagnostic(value)
++    if type(value) in (list, tuple):
++        return _OpaqueSequence(value)
++    return value
++
++
++def _bad(code, path):
++    raise DiagnosticError(code, path)
++
++
++def _copy(value, active=None, depth=0):
++    """Reject hooks/cycles before invoking user conversion or representation."""
++    if type(value) in (str, int, bool, float, type(None)):
++        return value
++    if type(value) not in (dict, list, tuple, set, frozenset):
++        _bad("unsupported-object", "request")
++    if depth > 32:
++        _bad("unsupported-nesting", "request")
++    active = set() if active is None else active
++    ident = id(value)
++    if ident in active:
++        _bad("cyclic-input", "request")
++    active.add(ident)
++    try:
++        if type(value) is dict:
++            if any(type(k) is not str for k in value):
++                _bad("invalid-field-name", "request")
++            return {k: _copy(v, active, depth + 1) for k, v in value.items()}
++        return [_copy(v, active, depth + 1) for v in value]
++    finally:
++        active.remove(ident)
++
++
++def _record(value, fields, path):
++    if type(value) is not dict:
++        _bad("expected-record", path)
++    if set(value) != set(fields):
++        _bad("missing-or-extra-field", path)
++    return value
++
++
++def _id(value, path, limit=128):
++    if type(value) is not str or not re.fullmatch(r"[!-~]{1," + str(limit) + "}", value):
++        _bad("invalid-identifier", path)
++    return value
++
++
++def _enum(value, allowed, path):
++    if type(value) is not str or value not in allowed:
++        _bad("invalid-enum", path)
++    return value
++
++
++def _integer(value, path):
++    if type(value) is not int or value < 0:
++        _bad("invalid-integer", path)
++    return value
++
++
++def _instant(value, path):
++    if type(value) is not str or not re.fullmatch(
++            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z", value):
++        _bad("invalid-instant", path)
++    try:
++        datetime.fromisoformat(value)
++    except ValueError:
++        _bad("invalid-instant", path)
++    return value
++
++
++def _interval(value, path):
++    _record(value, ("start", "end"), path)
++    start = _instant(value["start"], path + ".start")
++    end = _instant(value["end"], path + ".end")
++    if start >= end:
++        _bad("invalid-interval", path)
++    return {"start": start, "end": end}
++
++
++def _knowledge(value, validator, path):
++    if type(value) is not dict:
++        _bad("expected-knowledge", path)
++    if value.get("kind") == "unknown":
++        _record(value, ("kind", "reason"), path)
++        _enum(value["reason"], _UNKNOWN_REASONS, path + ".reason")
++        return dict(value)
++    _record(value, ("kind", "value"), path)
++    if value["kind"] != "known":
++        _bad("invalid-knowledge-kind", path)
++    return {"kind": "known", "value": validator(value["value"], path + ".value")}
++
++
++def _value(knowledge):
++    return knowledge["value"] if knowledge["kind"] == "known" else None
++
++
++def _context(value, path):
++    _record(value, ("tenant_id", "card_id", "notice_id", "audience_idx", "lineage"), path)
++    for field in ("tenant_id", "card_id", "notice_id"):
++        _id(value[field], path + "." + field)
++    _integer(value["audience_idx"], path + ".audience_idx")
++    _enum(value["lineage"], {"ordinary"}, path + ".lineage")
++    return dict(value)
++
++
++def _bound_context(value, context, path):
++    candidate = _context(value, path)
++    if candidate != context:
++        _bad("context-mismatch", path)
++    return candidate
++
++
++def _epoch(value, path):
++    _record(value, ("approval_id", "epoch_id"), path)
++    return {k: _id(value[k], path + "." + k) for k in ("approval_id", "epoch_id")}
++
++
++def _window(value, path):
++    _record(value, ("window_id", "generation", "start", "end"), path)
++    out = _interval({k: value[k] for k in ("start", "end")}, path)
++    out.update({k: _id(value[k], path + "." + k) for k in ("window_id", "generation")})
++    return out
++
++
++def _basis(value, path):
++    _record(value, ("kind", "basis_ref"), path)
++    return {"kind": _enum(value["kind"], {"ratified", "provisional", "unverified"}, path + ".kind"),
++            "basis_ref": _id(value["basis_ref"], path + ".basis_ref")}
++
++
++def _parameters(value, path):
++    _record(value, ("comparator_version", "ratio", "absolute_limit", "parameter_generation", "basis"), path)
++    ratio = _record(value["ratio"], ("numerator", "denominator"), path + ".ratio")
++    p = _integer(ratio["numerator"], path + ".ratio.numerator")
++    q = _integer(ratio["denominator"], path + ".ratio.denominator")
++    if q == 0 or p > q:
++        _bad("invalid-ratio", path + ".ratio")
++    divisor = gcd(p, q)
++    p, q = p // divisor, q // divisor
++    limit = _integer(value["absolute_limit"], path + ".absolute_limit")
++    basis = _basis(value["basis"], path + ".basis")
++    ref = basis["basis_ref"]
++    if ref in _SEEDS and (p, q, limit) != _SEEDS[ref]:
++        _bad("conflicting-known-basis", path + ".basis")
++    return {"comparator_version": _id(value["comparator_version"], path + ".comparator_version"),
++            "ratio": {"numerator": p, "denominator": q}, "absolute_limit": limit,
++            "parameter_generation": _id(value["parameter_generation"], path + ".parameter_generation"),
++            "basis": basis,
++            "basis_for_evaluator": "unverified" if basis["kind"] == "ratified" and ref not in _SEEDS else basis["kind"]}
++
++
++def _validate(request):
++    top = ("spec_version", "context", "approval_epoch", "views", "sets", "reason_links",
++           "reason_coverage", "history", "quality", "b2", "b5", "calendar")
++    _record(request, top, "request")
++    _id(request["spec_version"], "spec_version")
++    if request["spec_version"] != _SPEC:
++        _bad("unsupported-spec", "spec_version")
++    context = _context(request["context"], "context")
++    root_epoch = _knowledge(request["approval_epoch"], _epoch, "approval_epoch")
++    views = {}
++    _record(request["views"], ("approval", "prior", "candidate"), "views")
++    semantic = ("graph_ref", "ontology_ref", "criteria_ref", "content_ref", "source_generation")
++    view_fields = ("view_id", "generation", "context", "observed_at", "window", "approval_epoch") + semantic
++    for role in ("approval", "prior", "candidate"):
++        path = "views." + role
++        raw = _record(request["views"][role], view_fields, path)
++        views[role] = {
++            "view_id": _id(raw["view_id"], path + ".view_id"),
++            "generation": _id(raw["generation"], path + ".generation"),
++            "context": _bound_context(raw["context"], context, path + ".context"),
++            "observed_at": _instant(raw["observed_at"], path + ".observed_at"),
++            "window": _knowledge(raw["window"], _window, path + ".window"),
++            "approval_epoch": _knowledge(raw["approval_epoch"], _epoch, path + ".approval_epoch"),
++        }
++        for field in semantic:
++            views[role][field] = _knowledge(raw[field], _id, path + "." + field)
++    epochs = [_value(root_epoch)] + [_value(v["approval_epoch"]) for v in views.values()]
++    epoch_registry = {}
++    windows = {}
++    view_registry = {}
++    for role, view in views.items():
++        key = (view["view_id"], view["generation"])
++        if key in view_registry and view_registry[key] != view:
++            _bad("conflicting-view", "views")
++        view_registry[key] = view
++        window = _value(view["window"])
++        if window is not None:
++            key = (window["window_id"], window["generation"])
++            pair = (window["start"], window["end"])
++            if key in windows and windows[key] != pair:
++                _bad("conflicting-window", "views.window")
++            windows[key] = pair
++    for epoch in epochs:
++        if epoch is None:
++            continue
++        key = epoch["approval_id"]
++        if key in epoch_registry and epoch_registry[key] != epoch["epoch_id"]:
++            _bad("conflicting-epoch", "approval_epoch")
++        epoch_registry[key] = epoch["epoch_id"]
++        if _value(root_epoch) is not None and epoch != _value(root_epoch):
++            _bad("epoch-mismatch", "approval_epoch")
++    sets = {}
++    _record(request["sets"], _ROLES, "sets")
++    for role in _ROLES:
++        path = "sets." + role
++        raw = request["sets"][role]
++        if type(raw) is not dict:
++            _bad("expected-record", path)
++        completeness = _enum(raw.get("completeness"), {"complete", "partial", "unknown"}, path + ".completeness")
++        fields = ("completeness", "context", "reason") if completeness == "unknown" else ("completeness", "context", "generation", "members")
++        _record(raw, fields, path)
++        item = {"completeness": completeness, "context": _bound_context(raw["context"], context, path + ".context")}
++        if completeness == "unknown":
++            item["reason"] = _enum(raw["reason"], _UNKNOWN_REASONS, path + ".reason")
++        else:
++            item["generation"] = _id(raw["generation"], path + ".generation")
++            if type(raw["members"]) is not list:
++                _bad("expected-collection", path + ".members")
++            item["members"] = tuple(sorted({_id(v, path + ".members", 64) for v in raw["members"]}))
++            if role in _VIEW_ROLE and item["generation"] != views[_VIEW_ROLE[role]]["generation"]:
++                _bad("stale-set-attachment", path + ".generation")
++        sets[role] = item
++    for role in ("B", "P", "E", "W"):
++        if sets[role]["completeness"] == sets["H"]["completeness"] == "complete":
++            if not set(sets[role]["members"]) <= set(sets["H"]["members"]):
++                _bad(role + "-not-subset-H", "sets." + role)
++    coverage = _record(request["reason_coverage"], ("B", "P", "C"), "reason_coverage")
++    for role in _VIEW_ROLE:
++        _enum(coverage[role], {"declared-complete", "declared-partial", "unknown"}, "reason_coverage." + role)
++        if coverage[role] == "declared-complete" and sets[role]["completeness"] != "complete":
++            _bad("contradictory-reason-coverage", "reason_coverage." + role)
++    if type(request["reason_links"]) is not list:
++        _bad("expected-collection", "reason_links")
++    reasons = {role: {} for role in _VIEW_ROLE}
++    reason_registry = {}
++    for raw in request["reason_links"]:
++        path = "reason_links"
++        fields = ("role", "view_id", "generation", "context", "member_ref", "kind", "reason_ref", "source_ref", "origin_generation")
++        _record(raw, fields, path)
++        role = _enum(raw["role"], set(_VIEW_ROLE), path + ".role")
++        view = views[_VIEW_ROLE[role]]
++        _bound_context(raw["context"], context, path + ".context")
++        for field in ("view_id", "generation", "reason_ref", "source_ref", "origin_generation"):
++            _id(raw[field], path + "." + field)
++        if raw["view_id"] != view["view_id"] or raw["generation"] != view["generation"]:
++            _bad("reason-view-mismatch", path)
++        member = _id(raw["member_ref"], path + ".member_ref", 64)
++        kind = _enum(raw["kind"], {"membership", "declaration"}, path + ".kind")
++        if member not in sets[role].get("members", ()):
++            _bad("reason-member-mismatch", path)
++        key = (kind, raw["reason_ref"])
++        association = (member, raw["source_ref"], raw["origin_generation"])
++        if key in reason_registry and reason_registry[key] != association:
++            _bad("conflicting-reason-binding", path)
++        reason_registry[key] = association
++        # Attachment coordinates were validated above, and are not provenance.
++        semantic_reason = (member, kind, raw["reason_ref"], raw["source_ref"], raw["origin_generation"])
++        reasons[role].setdefault(member, set()).add(semantic_reason)
++    for role in _VIEW_ROLE:
++        if coverage[role] == "declared-complete" and set(reasons[role]) != set(sets[role]["members"]):
++            _bad("incomplete-declared-reasons", "reason_coverage." + role)
++    def history_validator(value, path):
++        fields = ("mode", "completeness", "approval_epoch", "h_generation", "prior_generation", "history_basis_ref")
++        _record(value, fields, path)
++        out = {"mode": _id(value["mode"], path + ".mode"),
++               "completeness": _enum(value["completeness"], {"complete", "partial", "unknown"}, path + ".completeness"),
++               "approval_epoch": _knowledge(value["approval_epoch"], _epoch, path + ".approval_epoch")}
++        for field in ("h_generation", "prior_generation", "history_basis_ref"):
++            out[field] = _knowledge(value[field], _id, path + "." + field)
++        epoch = _value(out["approval_epoch"])
++        if epoch is not None:
++            if epoch["approval_id"] in epoch_registry and epoch_registry[epoch["approval_id"]] != epoch["epoch_id"]:
++                _bad("conflicting-epoch", path + ".approval_epoch")
++            if _value(root_epoch) is not None and epoch != _value(root_epoch):
++                _bad("epoch-mismatch", path + ".approval_epoch")
++        hgen = _value(out["h_generation"])
++        if hgen is not None and "generation" in sets["H"] and hgen != sets["H"]["generation"]:
++            _bad("history-generation-mismatch", path + ".h_generation")
++        pgen = _value(out["prior_generation"])
++        if pgen is not None and pgen != views["prior"]["generation"]:
++            _bad("history-prior-mismatch", path + ".prior_generation")
++        return out
++    history = _knowledge(request["history"], history_validator, "history")
++    quality = {}
++    _record(request["quality"], ("freshness", "provenance", "sync"), "quality")
++    judgments = {"freshness": {"acceptable", "stale", "unknown"},
++                 "provenance": {"complete", "incomplete", "unknown"},
++                 "sync": {"healthy", "degraded", "unknown"}}
++    for field in judgments:
++        def quality_validator(value, path):
++            _record(value, ("judgment", "judgment_ref", "assessor_basis_ref", "assessed_at", "view_id", "generation"), path)
++            out = {"judgment": _enum(value["judgment"], judgments[field], path + ".judgment"),
++                   "assessed_at": _instant(value["assessed_at"], path + ".assessed_at")}
++            for key in ("judgment_ref", "assessor_basis_ref", "view_id", "generation"):
++                out[key] = _id(value[key], path + "." + key)
++            if out["view_id"] != views["candidate"]["view_id"] or out["generation"] != views["candidate"]["generation"]:
++                _bad("quality-view-mismatch", path)
++            return out
++        quality[field] = _knowledge(request["quality"][field], quality_validator, "quality." + field)
++    parameters = {role: _knowledge(request[role], _parameters, role) for role in ("b2", "b5")}
++    def calendar_validator(value, path):
++        fields = ("calendar_ref", "calendar_generation", "basis", "completeness", "coverage", "evaluation_instant", "view_id", "generation", "applicability_version", "windows")
++        _record(value, fields, path)
++        out = {key: _id(value[key], path + "." + key) for key in ("calendar_ref", "calendar_generation", "view_id", "generation", "applicability_version")}
++        out.update(basis=_basis(value["basis"], path + ".basis"),
++                   completeness=_enum(value["completeness"], {"complete", "partial", "unknown"}, path + ".completeness"),
++                   coverage=_interval(value["coverage"], path + ".coverage"),
++                   evaluation_instant=_instant(value["evaluation_instant"], path + ".evaluation_instant"))
++        candidate = views["candidate"]
++        if out["view_id"] != candidate["view_id"] or out["generation"] != candidate["generation"] or out["evaluation_instant"] != candidate["observed_at"]:
++            _bad("calendar-view-mismatch", path)
++        if type(value["windows"]) is not list:
++            _bad("expected-collection", path + ".windows")
++        windows_by_id = {}
++        for raw in value["windows"]:
++            wp = path + ".windows"
++            _record(raw, ("window_ref", "generation", "start", "end", "parameters"), wp)
++            item = _interval({k: raw[k] for k in ("start", "end")}, wp)
++            item.update({key: _id(raw[key], wp + "." + key) for key in ("window_ref", "generation")})
++            item["parameters"] = _parameters(raw["parameters"], wp + ".parameters")
++            if item["start"] < out["coverage"]["start"] or item["end"] > out["coverage"]["end"]:
++                _bad("window-outside-coverage", wp)
++            key = (item["window_ref"], item["generation"])
++            if key in windows_by_id and windows_by_id[key] != item:
++                _bad("conflicting-calendar-window", wp)
++            windows_by_id[key] = item
++        out["windows"] = [windows_by_id[key] for key in sorted(windows_by_id)]
++        return out
++    calendar = _knowledge(request["calendar"], calendar_validator, "calendar")
++    return {"context": context, "approval_epoch": root_epoch, "views": views, "sets": sets,
++            "reason_coverage": dict(coverage), "reasons": reasons, "history": history,
++            "quality": quality, "calendar": calendar, **parameters}
++
++
++def _known(value):
++    return {"status": "known", "value": value}
++
++
++def _ne(*reasons):
++    return {"status": "not_evaluated", "reasons": tuple(sorted(set(reasons)))}
++
++
++def _or(left, right):
++    if any(x["status"] == "known" and x["value"] is True for x in (left, right)):
++        return _known(True)
++    if all(x["status"] == "known" and x["value"] is False for x in (left, right)):
++        return _known(False)
++    return _ne("unknown-or-component")
++
++
++def _seed(ref, guard):
++    p, q, absolute = _SEEDS[ref]
++    return {"comparator_version": _COMPARATORS[guard],
++            "ratio": {"numerator": p, "denominator": q},
++            "absolute_limit": absolute, "parameter_generation": "registry-D048",
++            "basis": {"kind": "ratified", "basis_ref": ref},
++            "basis_for_evaluator": "ratified"}
++
++
++def _direction(d, n, parameters):
++    p, q = parameters["ratio"]["numerator"], parameters["ratio"]["denominator"]
++    percentage = _ne("zero-denominator") if n == 0 else _known(d * q > n * p)
++    absolute = _known(d > parameters["absolute_limit"])
++    return {"delta_count": d, "baseline_count": n, "percentage_exceeds": percentage,
++            "absolute_exceeds": absolute, "or_exceeds": _or(percentage, absolute)}
++
++
++def _b2(parameters, added, removed, n):
++    if parameters is None:
++        return _ne("unknown-b2-parameters")
++    if parameters["comparator_version"] != _COMPARATORS["b2"]:
++        return _ne("unsupported-b2-comparator")
++    if added is None:
++        return _ne("incomplete-delta")
++    return _known({"addition": _direction(len(added), n, parameters),
++                   "removal": _direction(len(removed), n, parameters),
++                   "parameters": parameters, "scope": "directional-arithmetic-only"})
++
++
++def _calendar_selection(calendar):
++    if calendar is None:
++        return _ne("unknown-calendar")
++    if calendar["applicability_version"] != "calendar-applicability-v1":
++        return _ne("unsupported-calendar-applicability")
++    if calendar["completeness"] != "complete":
++        return _ne("incomplete-calendar")
++    if calendar["basis"]["kind"] != "ratified":
++        return _ne("unratified-calendar-applicability")
++    instant = calendar["evaluation_instant"]
++    if not calendar["coverage"]["start"] <= instant < calendar["coverage"]["end"]:
++        return _ne("uncovered-calendar-instant")
++    for window in calendar["windows"]:
++        params = window["parameters"]
++        if params["comparator_version"] != _COMPARATORS["b2"] or params["basis"] != {"kind": "ratified", "basis_ref": "D048-row20"}:
++            return _ne("unsupported-calendar-window-rule")
++    containing = [w for w in calendar["windows"] if w["start"] <= instant < w["end"]]
++    if len(containing) > 1:
++        return _ne("ambiguous-calendar-window")
++    ref = "D048-row20" if containing else "D048-row6"
++    return _known({"seed_ref": ref, "calendar_ref": calendar["calendar_ref"],
++                   "calendar_generation": calendar["calendar_generation"],
++                   "qualification": "caller-declared-applicability-not-authenticated"})
++
++
++def _history_binding(data):
++    history = _value(data["history"])
++    if history is None:
++        return _ne("unknown-history")
++    if history["mode"] != _HISTORY:
++        return _ne("unsupported-history")
++    if history["completeness"] != "complete":
++        return _ne("incomplete-history")
++    root = _value(data["approval_epoch"])
++    epochs = [_value(v["approval_epoch"]) for v in data["views"].values()]
++    epochs.append(_value(history["approval_epoch"]))
++    if root is None or any(e is None for e in epochs):
++        return _ne("unknown-history-epoch-binding")
++    if any(e != root for e in epochs):
++        return _ne("history-epoch-not-bound")
++    for field in ("h_generation", "prior_generation", "history_basis_ref"):
++        if _value(history[field]) is None:
++            return _ne("unknown-history-generation-or-basis")
++    h_generation = data["sets"]["H"].get("generation")
++    if h_generation is None:
++        return _ne("unknown-accounting-generation")
++    if data["sets"]["H"]["completeness"] != "complete":
++        return _ne("incomplete-accounting-history")
++    return _known({"mode": _HISTORY, "approval_epoch": root,
++                   "h_generation": h_generation,
++                   "prior_generation": _value(history["prior_generation"]),
++                   "history_basis_ref": _value(history["history_basis_ref"]),
++                   "qualification": "declared-complete-history-not-authenticated"})
++
++
++def _compare(left, right):
++    lvalue, rvalue = _value(left), _value(right)
++    if lvalue is None or rvalue is None:
++        return _ne("unknown-comparison-operand")
++    return _known(lvalue == rvalue)
++
++
++def _reasons_in(value):
++    result = set()
++    if type(value) is dict:
++        if value.get("status") == "not_evaluated":
++            result.update(value["reasons"])
++        for child in value.values():
++            result.update(_reasons_in(child))
++    elif type(value) in (tuple, list):
++        for child in value:
++            result.update(_reasons_in(child))
++    return result
++
++
++def _calculate(data):
++    sets, views = data["sets"], data["views"]
++    complete = {role: item["completeness"] == "complete" for role, item in sets.items()}
++    supplied = {role: set(item["members"]) if "members" in item else None for role, item in sets.items()}
++    cardinalities = {}
++    set_binding = {}
++    for role, item in sets.items():
++        if complete[role]:
++            cardinalities[role] = _known(len(supplied[role]))
++        elif item["completeness"] == "partial":
++            cardinalities[role] = {"status": "partial", "supplied_count": len(supplied[role])}
++        else:
++            cardinalities[role] = _ne("unknown-set")
++        binding = {key: value for key, value in item.items() if key != "members"}
++        if role in _VIEW_ROLE:
++            view = views[_VIEW_ROLE[role]]
++            binding.update(view_id=view["view_id"], view_generation=view["generation"])
++        set_binding[role] = binding
++    added = removed = None
++    n = None
++    if complete["P"] and complete["C"]:
++        added = supplied["C"] - supplied["P"]
++        removed = supplied["P"] - supplied["C"]
++        n = len(supplied["P"])
++        delta = _known({"additions": tuple(sorted(added)),
++                        "proposed_removals": tuple(sorted(removed)),
++                        "retained": tuple(sorted(supplied["P"] & supplied["C"])),
++                        "gross": len(added) + len(removed), "net": len(added) - len(removed),
++                        "scope": "declared-complete-proposal-only"})
++    elif supplied["P"] is not None and supplied["C"] is not None:
++        delta = {"status": "partial", "scope": "supplied-collection-difference-only",
++                 "supplied_additions": tuple(sorted(supplied["C"] - supplied["P"])),
++                 "supplied_omissions": tuple(sorted(supplied["P"] - supplied["C"]))}
++    else:
++        delta = _ne("unknown-delta-input")
++    provenance = _ne("unknown-provenance-universe")
++    if supplied["P"] is not None and supplied["C"] is not None:
++        changes = {}
++        for member in sorted(supplied["P"] & supplied["C"]):
++            if data["reason_coverage"]["P"] == data["reason_coverage"]["C"] == "declared-complete":
++                left = data["reasons"]["P"][member]
++                right = data["reasons"]["C"][member]
++                changes[member] = _known("equal" if left == right else "different")
++            else:
++                changes[member] = _ne("incomplete-provenance-coverage")
++        provenance = {"status": "known" if complete["P"] and complete["C"] else "partial",
++                      "scope": "supplied-common-members", "members": changes}
++    comparisons = {}
++    for field, name in (("graph_ref", "graph_same"), ("ontology_ref", "ontology_same"),
++                        ("criteria_ref", "criteria_same"), ("content_ref", "content_same"),
++                        ("window", "window_same"), ("approval_epoch", "approval_epoch_same")):
++        comparisons[name] = _compare(views["approval"][field], views["candidate"][field])
++    selection = _calendar_selection(_value(data["calendar"]))
++    seeds = {ref: _b2(_seed(ref, "b2"), added, removed, n) for ref in ("D048-row6", "D048-row20")}
++    applicable = _ne("unknown-b2-applicability")
++    if selection["status"] == "known":
++        applicable = seeds[selection["value"]["seed_ref"]]
++    history = _history_binding(data)
++    b5 = _ne("incomplete-envelope-input")
++    params = _value(data["b5"])
++    if params is None:
++        b5 = _ne("unknown-b5-parameters")
++    elif params["comparator_version"] != _COMPARATORS["b5"]:
++        b5 = _ne("unsupported-b5-comparator")
++    elif not all(complete[r] for r in ("B", "P", "C", "H")):
++        b5 = _ne("incomplete-envelope-input")
++    elif history["status"] != "known":
++        b5 = _ne("unknown-envelope-history")
++    else:
++        cumulative = supplied["H"] | added
++        baseline = len(supplied["B"])
++        growth = len(cumulative) - baseline
++        p, q = params["ratio"]["numerator"], params["ratio"]["denominator"]
++        percentage = _ne("zero-denominator") if baseline == 0 else _known(growth * q <= baseline * p)
++        absolute = _known(growth <= params["absolute_limit"])
++        b5 = _known({"cumulative_count": len(cumulative), "growth": growth,
++                     "baseline_count": baseline, "percentage_within": percentage,
++                     "absolute_within": absolute, "or_within": _or(percentage, absolute),
++                     "parameters": params, "history": history,
++                     "qualification": "envelope-arithmetic-only-not-contact-permission"})
++    contacts = {}
++    for role, field in (("E", "endpoint_suppressed_additions"), ("W", "withdrawn_additions")):
++        contacts[field] = _known(tuple(sorted(added & supplied[role]))) if added is not None and complete[role] else _ne("incomplete-contact-qualifier")
++    policy_reasons = ["operational-denominator-not-settled", "mixed-direction-policy-not-settled"]
++    if n == 0:
++        policy_reasons.append("zero-baseline-policy-not-settled")
++    result = {
++        "binding": {"spec_version": _SPEC, "context": data["context"],
++                    "views": views, "approval_epoch": data["approval_epoch"],
++                    "sets": set_binding, "history": data["history"],
++                    "guard_parameters": {"b2": data["b2"], "b5": data["b5"]},
++                    "calendar": data["calendar"],
++                    "qualification": "declared-inputs-unverified-currentness"},
++        "cardinalities": cardinalities, "delta": delta,
++        "provenance_changes": provenance, "version_comparisons": comparisons,
++        "quality_declarations": {"judgments": data["quality"], "qualification": "caller-declared-not-independently-verified"},
++        "calendar_selection": selection, "b2_seed_diagnostics": seeds,
++        "b2_supplied_diagnostics": _b2(_value(data["b2"]), added, removed, n),
++        "b2_applicable_directional": applicable, "b2_full_policy": _ne(*policy_reasons),
++        "history_binding": history, "b5_diagnostic": b5, "contact_qualifiers": contacts,
++    }
++    limitations = _reasons_in(result)
++    limitations.update(("not_authorization", "not_durable_evidence", "not_currentness_proof"))
++    for role, item in sets.items():
++        if item["completeness"] != "complete":
++            limitations.add("set-" + role + "-" + item["completeness"])
++    for field, good in (("freshness", "acceptable"), ("provenance", "complete"), ("sync", "healthy")):
++        quality = _value(data["quality"][field])
++        if quality is None or quality["judgment"] == "unknown":
++            limitations.add("quality-" + field + "-unknown")
++        elif quality["judgment"] != good:
++            limitations.add("quality-" + field + "-adverse")
++    for guard in ("b2", "b5"):
++        params = _value(data[guard])
++        if params is not None and params["basis_for_evaluator"] != "ratified":
++            limitations.add(guard + "-" + params["basis_for_evaluator"] + "-basis")
++    result["limitations"] = tuple(sorted(limitations))
++    return Diagnostic(result)
++
++
++def evaluate(request: dict) -> Diagnostic:
++    """Evaluate a stable, primitive, explicitly declared in-memory input view.
++
++    No returned field establishes authority, live consistency, a complete B2
++    policy, application of a removal, or eligibility to contact a member.
++    Validation failures contain only fixed codes and schema paths.
++    """
++    try:
++        owned = _copy(request)
++    except RuntimeError:
++        # A concurrently mutated caller collection violates the input contract.
++        raise DiagnosticError("unstable-input-snapshot", "request") from None
++    return _calculate(_validate(owned))
+diff --git a/packages/spine/notify/reassess.py b/packages/spine/notify/reassess.py
+index 56635f38..e1f47845 100644
+--- a/packages/spine/notify/reassess.py
++++ b/packages/spine/notify/reassess.py
+@@ -38,6 +38,27 @@ unseen is reachable — but any future band-aware fence MUST NOT trust
+ these rows without the set-diff upgrade (over the sealed people lists);
+ that trust would be a P0.
+ 
++**2026-09-28 — PR-66, correction to the historical count ceiling above.**
++For unchanged criteria this function now recovers the exact approved people
++from the immutable approval's bound snapshot references, including superseded
++memberships and revoked declarations. Missing, ambiguous or inconsistent
++identity evidence refuses; it is never guessed from a count. ANY approved
++person absent from the actual fresh assessment re-touches, including equal-count
++and net-positive swaps. Only additions-only changes reach the unchanged band.
++Criteria changes still invalidate before identity interpretation. The fresh
++assessment seals independently before a later identity refusal; this is not a
++whole-call rollback. Existing send fences and the rides branch's separate
++concurrency ceiling are unchanged; no band-aware sending or full B-5 is claimed.
++
++**PR-67 — recording-order correction to the PR-66 limit above.**
++Every branch now holds the existing parent-first notice lock and revalidates
++its exact original approval through recording. Replacement/withdrawal before
++that lock refuses a stale rides claim; a later ending waits for the earlier
++record. Assessment stays outside this short lock. This does not add parent
++base/protect predicates, deduplicate repeated rides, alter the send fence or
++claim arbitrary isolation/lock-order guarantees. Caller-owned transactions
++still control the durability of nested assessment and recording work.
++
+ **NOT BUILT (named, G-21-gated):** the `notice_active` → `corrected`
+ REVISION branch. Nothing can reach `notice_active` until delivery exists,
+ so building it now would be dead code no witness can reach through real
+@@ -66,6 +87,9 @@ from __future__ import annotations
+ 
+ import json
+ from datetime import datetime
++from uuid import UUID
++
++from packages.spine.criteria.people import assert_active_card
+ 
+ from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+ from packages.spine.notify.lifecycle import complete_protect
+@@ -73,6 +97,80 @@ from packages.spine.notify.locking import lock_notice_parent
+ from packages.spine.tenancy import assert_session_tenant
+ 
+ 
++
++def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
++    """Recover complete historical identities inside the caller's card context.
++
++    Every trace is one person, every reason must resolve exactly once across
++    both source tables. Source-row cardinality survives even a same-person UUID
++    collision. Supersession/revocation changes today's set, not whom an earlier
++    approval named. Failure text intentionally contains no person or reason ID.
++    """
++    refusal = "approved audience identity evidence is unavailable or inconsistent"
++    if (type(count) is not int or count < 0 or type(traces) is not list
++            or len(traces) != count):
++        raise ValueError(refusal)
++    reasons = []
++    for trace in traces:
++        if type(trace) is not dict:
++            raise ValueError(refusal)
++        refs, size = trace.get("reason_refs"), trace.get("reason_count")
++        if (type(refs) is not list or not refs or type(size) is not int
++                or size != len(refs)):
++            raise ValueError(refusal)
++        normalized = []
++        for ref in refs:
++            if type(ref) is not str:
++                raise ValueError(refusal)
++            try:
++                normalized.append(str(UUID(ref)))
++            except ValueError:
++                raise ValueError(refusal) from None
++        reasons.append(normalized)
++    if not reasons:  # Only the explicitly known-empty count/trace pair.
++        return set()
++    refs = sorted({ref for trace in reasons for ref in trace})
++    cur.execute(
++        "SELECT membership_id::text, member_ref FROM spine.memberships "
++        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) UNION ALL "
++        "SELECT dep_id::text, member_ref FROM spine.declared_dependencies "
++        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
++        (tenant_id, refs, tenant_id, refs))
++    resolved = {ref: [] for ref in refs}
++    for ref, member in cur.fetchall():
++        if ref not in resolved or type(member) is not str or not member.strip():
++            raise ValueError(refusal)
++        resolved[ref].append(member)
++    if any(len(members) != 1 for members in resolved.values()):
++        raise ValueError(refusal)
++    people = set()
++    for trace in reasons:
++        members = {resolved[ref][0] for ref in trace}
++        if len(members) != 1:
++            raise ValueError(refusal)
++        people.update(members)
++    if len(people) != count:
++        raise ValueError(refusal)
++    return people
++
++
++def _candidate_people(assessed) -> set[str]:
++    """Use only the actual independently sealed assessment's deduped people."""
++    refusal = "candidate audience identity evidence is unavailable or inconsistent"
++    count = assessed.get("recipient_count")
++    people = getattr(assessed.get("audience"), "people", None)
++    if (type(count) is not int or count < 0 or type(people) not in (tuple, list)
++            or len(people) != count):
++        raise ValueError(refusal)
++    members = [getattr(person, "member_ref", None) for person in people]
++    if any(type(member) is not str or not member.strip() for member in members):
++        raise ValueError(refusal)
++    identities = set(members)
++    if len(identities) != count:
++        raise ValueError(refusal)
++    return identities
++
++
+ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+                     entities: list[str], now: datetime,
+                     criteria_version: str = CRITERIA_VERSION) -> dict:
+@@ -124,33 +222,39 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+                 "founder's open fork, recorded in fix_plan, not a remedy "
+                 "this guard may promise")
+         cur.execute(
+-            "SELECT n.state, n.approval_id, s.criteria_version, "
+-            "s.recipient_count "
+-            "FROM spine.notices n "
+-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+-            "JOIN spine.impact_snapshots s "
+-            # census R5: the approvals join above is held by a composite
+-            # FK (0006); this one was not — the tenant leg is the belt
+-            # that FK would be.
+-            "  ON s.tenant_id = n.tenant_id "
+-            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
++            "SELECT n.state, n.approval_id, a.card_id, a.artifact "
++            "FROM spine.notices n LEFT JOIN spine.approvals a "
++            "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+             "WHERE n.tenant_id = %s AND n.notice_id = %s",
+             (tenant_id, notice_id))
+         row = cur.fetchone()
+-    if row is None:
+-        # the notice exists (bound above) but joins no approval: a
+-        # draft/pending notice has no approved baseline, and reassessment
+-        # is ABOUT an approval.
+-        with conn.cursor() as cur:
+-            cur.execute("SELECT state FROM spine.notices WHERE "
+-                        "tenant_id = %s AND notice_id = %s",
+-                        (tenant_id, notice_id))
+-            state = cur.fetchone()[0]
+-        raise ValueError(
+-            f"notice {notice_id!r} is {state!r} with no approved baseline — "
+-            "reassessment diffs against an APPROVAL; run assess_and_draft "
+-            "for a first look")
+-    state, baseline_approval, approved_criteria, previous_count = row
++        if row is None or row[1] is None:
++            # No current ceremony: do not substitute a newest snapshot.
++            state = row[0] if row is not None else "unavailable"
++            raise ValueError(
++                f"notice {notice_id!r} is {state!r} with no approved baseline — "
++                "reassessment diffs against an APPROVAL; run assess_and_draft "
++                "for a first look")
++        state, baseline_approval, approval_card, artifact = row
++        refusal = "approved baseline binding is unavailable or inconsistent"
++        if (str(approval_card) != str(card_id) or type(artifact) is not dict
++                or type(artifact.get("snapshot_id")) is not str):
++            raise ValueError(refusal)
++        try:
++            snapshot_id = str(UUID(artifact["snapshot_id"]))
++        except ValueError:
++            raise ValueError(refusal) from None
++        # Snapshot ID is validated before SQL casts, and both bindings are
++        # explicit. The current approval's immutable artifact is the basis.
++        cur.execute(
++            "SELECT criteria_version, recipient_count, inclusion_traces, "
++            "card_id, harm_correction FROM spine.impact_snapshots "
++            "WHERE tenant_id = %s AND snapshot_id = %s",
++            (tenant_id, snapshot_id))
++        snapshot = cur.fetchone()
++        if snapshot is None or str(snapshot[3]) != str(card_id) or snapshot[4]:
++            raise ValueError(refusal)
++        approved_criteria, previous_count, approved_traces = snapshot[:3]
+     if state == "notice_active":
+         raise ValueError(
+             "the notice is ACTIVE: its second look is the corrected-REVISION "
+@@ -169,41 +273,49 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+                        entities=entities, now=now,
+                        criteria_version=criteria_version)
+     new_count = assessed["recipient_count"]
+-    delta = new_count - previous_count
+ 
+     if criteria_version != approved_criteria:
++        # Binding is required; identity evidence and delta arithmetic are not.
+         classification = "invalidated"
+         cause = (f"criteria changed {approved_criteria!r} → "
+                  f"{criteria_version!r}")
+-    elif delta < 0:
+-        # 0007: a removal cannot ride unratified — the approver re-sees.
+-        classification = "retouch"
+-        cause = f"audience shrank by {-delta} (removals never ride)"
+-    elif delta <= max(int(previous_count * 0.10), 20):
+-        # §7d row 7's band: within +10% OR +20 members. int() floors:
+-        # banker's round() admitted a 1-member overrun past BOTH prongs
+-        # at half-boundaries (door P3).
+-        classification = "rides"
+-        cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
+     else:
+-        classification = "retouch"
+-        cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
++        with conn.cursor() as cur:
++            assert_session_tenant(cur, tenant_id)
++            assert_active_card(cur, tenant_id, card_id)
++            approved = _approved_people(cur, tenant_id=tenant_id,
++                                        traces=approved_traces, count=previous_count)
++        candidate = _candidate_people(assessed)
++        removed = approved - candidate
++        delta = new_count - previous_count
++        if removed:
++            # 0007: ANY removal re-touches, including net-positive churn.
++            classification = "retouch"
++            cause = f"audience removed {len(removed)} (removals never ride)"
++        elif delta <= max(int(previous_count * 0.10), 20):
++            # Existing literal band, including its known-zero behavior.
++            classification = "rides"
++            cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
++        else:
++            classification = "retouch"
++            cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
+ 
+     with conn.transaction():
+         with conn.cursor() as cur:
++            # PR-67: every recorded result must still name its standing ceremony.
++            # PR-38: assessment remains outside the parent lock. Its
++            # baseline must still be this notice's current ceremony.
++            try:
++                locked = lock_notice_parent(cur, tenant_id=tenant_id,
++                                            notice_id=notice_id)
++            except LookupError as exc:
++                raise ValueError(str(exc)) from exc
++            if (locked.card_id != str(card_id) or locked.harm_correction
++                    or locked.audience_idx != bound[2]
++                    or locked.state != "approved"
++                    or str(locked.approval_id) != str(baseline_approval)):
++                raise ValueError(f"notice {notice_id!r} changed under this reassessment")
+             if classification in ("invalidated", "retouch"):
+-                # PR-38: assessment remains outside the parent lock. Its
+-                # baseline must still be this notice's current ceremony.
+-                try:
+-                    locked = lock_notice_parent(cur, tenant_id=tenant_id,
+-                                                notice_id=notice_id)
+-                except LookupError as exc:
+-                    raise ValueError(str(exc)) from exc
+-                if (locked.card_id != str(card_id) or locked.harm_correction
+-                        or locked.audience_idx != bound[2]
+-                        or locked.state != "approved"
+-                        or str(locked.approval_id) != str(baseline_approval)):
+-                    raise ValueError(f"notice {notice_id!r} changed under this reassessment")
+                 # THE CAS — the approval is re-seen, never silently kept.
+                 # the CAS pins the APPROVAL, not just the state (door
+                 # P3, live since F3 opened re-approval): a classification
+diff --git a/packages/spine/tests/test_audience_delta.py b/packages/spine/tests/test_audience_delta.py
+new file mode 100644
+index 00000000..873c9c92
+--- /dev/null
++++ b/packages/spine/tests/test_audience_delta.py
+@@ -0,0 +1,402 @@
++"""PR64 failure witnesses defined by the independent A-only specification.
++
++These test an UNUSED pure evaluator, not the current reassess caller, an
++applicable complete B2 policy, a send, or G-A14-a completion. Literal expected
++sets/booleans come from the reviewed finite cases, not implementation helpers.
++Named one-hunk sabotage evidence is separate; absence/import failure alone is
++not a numerical red. No incumbent assertion or public entry point is replaced.
++"""
++import copy
++import io
++import json
++import pickle
++import unittest
++from contextlib import redirect_stderr, redirect_stdout
++
++from packages.spine.notify.audience_delta import DiagnosticError, evaluate
++
++
++def known(value):
++    return {"kind": "known", "value": value}
++
++
++def unknown(reason="unprovided"):
++    return {"kind": "unknown", "reason": reason}
++
++
++def members(n):
++    return [f"f{i:04d}" for i in range(1, n + 1)]
++
++
++def parameters(guard, widened=False, provisional=False):
++    # Deliberate literals independent of the production seed/comparator helpers.
++    p, absolute = (15, 75) if widened else ((5, 25) if guard == "b2" else (10, 20))
++    ref = "D048-row20" if widened else ("D048-row6" if guard == "b2" else "D048-row7")
++    return {"comparator_version": "b2-directional-strict-v1" if guard == "b2" else "b5-cumulative-inclusive-v1",
++            "ratio": {"numerator": p, "denominator": 100}, "absolute_limit": absolute,
++            "parameter_generation": "fixture-parameters-v1",
++            "basis": {"kind": "provisional" if provisional else "ratified",
++                      "basis_ref": "proposal-fixture" if provisional else ref}}
++
++
++def put_set(request, role, values=None, completeness="complete", coverage=None):
++    context = copy.deepcopy(request["context"])
++    view_role = {"B": "approval", "P": "prior", "C": "candidate"}.get(role)
++    generation = request["views"][view_role]["generation"] if view_role else role + "-generation"
++    if completeness == "unknown":
++        request["sets"][role] = {"context": context, "completeness": "unknown", "reason": "unavailable"}
++    else:
++        request["sets"][role] = {"context": context, "completeness": completeness,
++                                 "generation": generation, "members": list(values or [])}
++    if not view_role:
++        return
++    request["reason_links"] = [r for r in request["reason_links"] if r["role"] != role]
++    request["reason_coverage"][role] = coverage or {"complete": "declared-complete", "partial": "declared-partial", "unknown": "unknown"}[completeness]
++    if completeness != "unknown":
++        for member in sorted(set(values or [])):
++            request["reason_links"].append({"role": role, "view_id": request["views"][view_role]["view_id"],
++                "generation": generation, "context": copy.deepcopy(context), "member_ref": member,
++                "kind": "membership", "reason_ref": "reason-" + member,
++                "source_ref": "sis-fictional-fixture", "origin_generation": "batch-one"})
++
++
++def fixture(n=100):
++    context = {"tenant_id": "fictional-tenant", "card_id": "fictional-card",
++               "notice_id": "fictional-notice", "audience_idx": 0, "lineage": "ordinary"}
++    epoch = {"approval_id": "fictional-approval", "epoch_id": "approval-epoch-one"}
++    now = "2026-01-02T12:00:00.000000Z"
++    window = {"window_id": "impact-window", "generation": "window-one",
++              "start": "2026-01-01T00:00:00.000000Z", "end": "2026-02-01T00:00:00.000000Z"}
++    views = {}
++    for role in ("approval", "prior", "candidate"):
++        views[role] = {"view_id": role + "-view", "generation": role + "-generation",
++                      "context": copy.deepcopy(context), "observed_at": now,
++                      "approval_epoch": known(copy.deepcopy(epoch)), "window": known(copy.deepcopy(window))}
++        for key in ("graph_ref", "ontology_ref", "criteria_ref", "content_ref", "source_generation"):
++            views[role][key] = known(key + "-fixture-v1")
++    result = {"spec_version": "audience-diagnostic-v1", "context": context,
++              "approval_epoch": known(epoch), "views": views, "sets": {}, "reason_links": [],
++              "reason_coverage": {}, "b2": known(parameters("b2")), "b5": known(parameters("b5")),
++              "history": known({"mode": "complete-distinct-identities-unchanged-epoch-v1", "completeness": "complete",
++                  "approval_epoch": known(copy.deepcopy(epoch)), "h_generation": known("H-generation"),
++                  "prior_generation": known("prior-generation"), "history_basis_ref": known("fictional-accounting-history")}),
++              "quality": {}, "calendar": known({"calendar_ref": "fictional-academic-calendar", "calendar_generation": "calendar-one",
++                  "basis": {"kind": "ratified", "basis_ref": "fictional-calendar-ratification"}, "completeness": "complete",
++                  "coverage": {"start": "2026-01-01T00:00:00.000000Z", "end": "2027-01-01T00:00:00.000000Z"},
++                  "evaluation_instant": now, "view_id": "candidate-view", "generation": "candidate-generation",
++                  "applicability_version": "calendar-applicability-v1", "windows": []})}
++    for role in ("B", "P", "C", "H"):
++        put_set(result, role, members(n))
++    for role in ("E", "W"):
++        put_set(result, role, [])
++    for key, judgment in (("freshness", "acceptable"), ("provenance", "complete"), ("sync", "healthy")):
++        result["quality"][key] = known({"judgment": judgment, "judgment_ref": key + "-judgment",
++            "assessor_basis_ref": "fictional-quality-basis", "assessed_at": now,
++            "view_id": "candidate-view", "generation": "candidate-generation"})
++    return result
++
++
++def components(direction, ending):
++    # None means not evaluated, never false.
++    answer = []
++    for name in ("percentage_", "absolute_", "or_"):
++        cell = direction[name + ending]
++        answer.append(cell["value"] if cell["status"] == "known" else None)
++    return tuple(answer)
++
++
++class AudienceDiagnosticContract(unittest.TestCase):
++    def refused(self, request, code):
++        with self.assertRaises(DiagnosticError) as captured:
++            evaluate(request)
++        self.assertEqual(captured.exception.code, code)
++        return captured.exception
++
++    def test_strict_directional_and_inclusive_cumulative_boundaries(self):
++        cases = [(100, 5, (False, False, False), (True, True, True)),
++                 (100, 6, (True, False, True), (True, True, True)),
++                 (1000, 25, (False, False, False), (True, False, True)),
++                 (1000, 26, (False, True, True), (True, False, True)),
++                 (100, 20, (True, False, True), (False, True, True)),
++                 (100, 21, (True, False, True), (False, False, False)),
++                 (255, 25, (True, False, True), (True, False, True)),
++                 (255, 26, (True, True, True), (False, False, False))]
++        for size, additions, b2, b5 in cases:
++            with self.subTest(size=size, additions=additions):
++                request = fixture(size)
++                put_set(request, "C", members(size + additions))
++                result = evaluate(request)
++                self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
++                self.assertEqual(components(result["b5_diagnostic"]["value"], "within"), b5)
++                self.assertEqual(result["b5_diagnostic"]["value"]["growth"], additions)
++                self.assertEqual(result["b2_full_policy"]["status"], "not_evaluated")
++
++    def test_identity_swaps_and_provenance_have_different_meanings(self):
++        request = fixture()
++        put_set(request, "C", members(100)[1:] + ["f0101"])
++        result = evaluate(request)
++        delta = result["delta"]["value"]
++        self.assertEqual(tuple(delta["additions"]), ("f0101",))
++        self.assertEqual(tuple(delta["proposed_removals"]), ("f0001",))
++        self.assertEqual((delta["gross"], delta["net"], len(delta["retained"])), (2, 0, 99))
++        self.assertEqual(result["b5_diagnostic"]["value"]["growth"], 1)
++        # Different P/C attachment generations must not invent provenance churn.
++        self.assertEqual(evaluate(fixture())["provenance_changes"]["members"]["f0001"]["value"], "equal")
++        request = fixture()
++        link = next(r for r in request["reason_links"] if r["role"] == "C" and r["member_ref"] == "f0001")
++        request["reason_links"].append(copy.deepcopy(link))
++        self.assertEqual(evaluate(request)["provenance_changes"]["members"]["f0001"]["value"], "equal")
++        request["reason_links"][-1]["reason_ref"] = "different-fictional-reason"
++        result = evaluate(request)
++        self.assertEqual(result["provenance_changes"]["members"]["f0001"]["value"], "different")
++        self.assertEqual(result["delta"]["value"]["gross"], 0)
++        put_set(request, "C", members(100)[1:] + ["F0001"])
++        self.assertEqual(tuple(evaluate(request)["delta"]["value"]["additions"]), ("F0001",))
++
++    def test_withdrawal_and_narrower_live_set_cannot_replenish_history(self):
++        request = fixture()
++        put_set(request, "H", members(120))
++        put_set(request, "W", members(120)[100:])
++        put_set(request, "C", members(100) + ["f0121"])
++        result = evaluate(request)
++        self.assertEqual(result["b5_diagnostic"]["value"]["growth"], 21)
++        self.assertEqual(components(result["b5_diagnostic"]["value"], "within"), (False, False, False))
++        request["history"] = unknown()
++        result = evaluate(request)
++        self.assertEqual(tuple(result["delta"]["value"]["additions"]), ("f0121",))
++        self.assertEqual(result["b5_diagnostic"]["status"], "not_evaluated")
++        request = fixture()
++        put_set(request, "H", members(120))
++        put_set(request, "W", ["f0110"])
++        put_set(request, "C", members(100) + ["f0110"])
++        result = evaluate(request)
++        self.assertEqual(result["b5_diagnostic"]["value"]["growth"], 20)
++        self.assertEqual(tuple(result["contact_qualifiers"]["withdrawn_additions"]["value"]), ("f0110",))
++        put_set(request, "E", ["f0110"])
++        put_set(request, "W", completeness="unknown")
++        result = evaluate(request)
++        self.assertEqual(tuple(result["contact_qualifiers"]["endpoint_suppressed_additions"]["value"]), ("f0110",))
++        self.assertEqual(result["contact_qualifiers"]["withdrawn_additions"]["status"], "not_evaluated")
++
++    def test_unknown_operand_cannot_hide_a_known_subset_contradiction(self):
++        request = fixture(2)
++        put_set(request, "H", ["f0001"])
++        put_set(request, "P", completeness="unknown")
++        request["history"] = unknown()
++        self.refused(request, "B-not-subset-H")
++        request = fixture(2)
++        put_set(request, "B", completeness="unknown")
++        put_set(request, "H", ["f0001"])
++        put_set(request, "P", ["f0002"])
++        self.refused(request, "P-not-subset-H")
++        for role in ("E", "W"):
++            request = fixture(1)
++            put_set(request, role, ["f0002"])
++            put_set(request, "B", completeness="unknown")
++            self.refused(request, role + "-not-subset-H")
++
++    def test_empty_partial_unknown_and_coverage_are_distinct(self):
++        request = fixture()
++        put_set(request, "C", [])
++        result = evaluate(request)
++        self.assertEqual(result["delta"]["value"]["net"], -100)
++        self.assertEqual(result["b5_diagnostic"]["value"]["growth"], 0)
++        self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["removal"], "exceeds"), (True, True, True))
++        for values in (["f0001"], []):
++            put_set(request, "C", values, "partial")
++            result = evaluate(request)
++            self.assertEqual(result["delta"]["status"], "partial")
++            self.assertNotIn("proposed_removals", result["delta"])
++            self.assertEqual(result["b5_diagnostic"]["status"], "not_evaluated")
++        put_set(request, "C", completeness="unknown")
++        result = evaluate(request)
++        self.assertEqual(result["delta"]["status"], "not_evaluated")
++        self.assertEqual(result["cardinalities"]["B"]["value"], 100)
++        for completeness in ("partial", "unknown"):
++            request = fixture()
++            put_set(request, "C", ["f0001"], completeness, "declared-complete")
++            self.refused(request, "contradictory-reason-coverage")
++
++    def test_zero_denominators_retain_known_absolute_information(self):
++        for additions, b2, b5 in [(26, (None, True, True), (None, False, None)),
++                                   (5, (None, False, None), (None, True, True))]:
++            request = fixture(0)
++            put_set(request, "C", members(additions))
++            result = evaluate(request)
++            self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
++            self.assertEqual(components(result["b5_diagnostic"]["value"], "within"), b5)
++            self.assertIn("zero-baseline-policy-not-settled", result["b2_full_policy"]["reasons"])
++
++    def test_calendar_selection_never_erases_hypothetical_or_cumulative_results(self):
++        request = fixture()
++        put_set(request, "C", members(106))
++        request["calendar"] = unknown()
++        result = evaluate(request)
++        self.assertEqual(result["calendar_selection"]["status"], "not_evaluated")
++        self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), (True, False, True))
++        self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row20"]["value"]["addition"], "exceeds"), (False, False, False))
++        request["calendar"] = fixture()["calendar"]
++        calendar = request["calendar"]["value"]
++        window = {"window_ref": "fictional-churn", "generation": "one",
++                  "start": "2026-01-02T12:00:00.000000Z", "end": "2026-01-03T12:00:00.000000Z",
++                  "parameters": parameters("b2", widened=True)}
++        calendar["windows"] = [window, copy.deepcopy(window)]
++        result = evaluate(request)
++        self.assertEqual(result["calendar_selection"]["value"]["seed_ref"], "D048-row20")
++        self.assertEqual(result["b5_diagnostic"]["value"]["parameters"]["absolute_limit"], 20)
++        calendar["windows"].append({**copy.deepcopy(window), "window_ref": "second-fictional-window"})
++        self.assertEqual(evaluate(request)["calendar_selection"]["status"], "not_evaluated")
++        calendar["windows"] = [window]
++        for basis in ("unverified", "provisional"):
++            calendar["basis"]["kind"] = basis
++            self.assertEqual(evaluate(request)["calendar_selection"]["status"], "not_evaluated")
++        calendar["basis"]["kind"] = "ratified"
++        calendar["evaluation_instant"] = request["views"]["candidate"]["observed_at"] = window["end"]
++        self.assertEqual(evaluate(request)["calendar_selection"]["value"]["seed_ref"], "D048-row6")
++        calendar["completeness"] = "partial"
++        self.assertEqual(evaluate(request)["calendar_selection"]["status"], "not_evaluated")
++
++    def test_known_mismatch_survives_unrelated_unknown_and_future_versions(self):
++        request = fixture()
++        request["views"]["candidate"]["criteria_ref"] = known("changed-criteria")
++        request["quality"]["freshness"] = unknown()
++        request["b2"]["value"]["comparator_version"] = "future-v2"
++        result = evaluate(request)
++        self.assertIs(result["version_comparisons"]["criteria_same"]["value"], False)
++        self.assertEqual(result["b2_supplied_diagnostics"]["status"], "not_evaluated")
++        self.assertEqual(result["b2_seed_diagnostics"]["D048-row6"]["status"], "known")
++        self.assertIn("quality-freshness-unknown", result["limitations"])
++        request["b2"] = known(parameters("b2", provisional=True))
++        self.assertEqual(evaluate(request)["b2_supplied_diagnostics"]["value"]["parameters"]["basis_for_evaluator"], "provisional")
++        request["views"]["candidate"]["graph_ref"] = unknown()
++        self.assertEqual(evaluate(request)["version_comparisons"]["graph_same"]["status"], "not_evaluated")
++
++    def test_exact_types_known_seed_conflicts_and_structural_refusals(self):
++        for key, bad_value in (("absolute_limit", True), ("absolute_limit", -1), ("absolute_limit", 5.0),
++                               ("comparator_version", ""), ("comparator_version", "bad\nversion")):
++            request = fixture(1)
++            request["b2"] = known(parameters("b2", provisional=True))
++            request["b2"]["value"][key] = bad_value
++            with self.assertRaises(DiagnosticError):
++                evaluate(request)
++        for value in (0, False, float("nan"), "100"):
++            request = fixture(1)
++            request["b2"]["value"]["ratio"]["denominator"] = value
++            with self.assertRaises(DiagnosticError):
++                evaluate(request)
++        request = fixture(1)
++        request["b2"]["value"]["ratio"]["numerator"] = 15
++        request["b2"]["value"]["absolute_limit"] = 75
++        self.refused(request, "conflicting-known-basis")
++        request = fixture(1)
++        request["sets"]["C"]["count"] = 1
++        self.refused(request, "missing-or-extra-field")
++        request = fixture(1)
++        del request["context"]["notice_id"]
++        self.refused(request, "missing-or-extra-field")
++
++    def test_set_reason_history_and_epoch_bindings_are_checked(self):
++        request = fixture(2)
++        request["sets"]["C"]["generation"] = "stale-set"
++        self.refused(request, "stale-set-attachment")
++        for key in ("view_id", "generation"):
++            request = fixture(2)
++            request["reason_links"][0][key] = "wrong-view"
++            self.refused(request, "reason-view-mismatch")
++        request = fixture(2)
++        request["reason_links"][-1]["reason_ref"] = "reason-f0001"
++        self.refused(request, "conflicting-reason-binding")
++        request = fixture(2)
++        request["history"]["value"]["h_generation"] = known("stale-history")
++        put_set(request, "P", completeness="unknown")
++        self.refused(request, "history-generation-mismatch")
++        request = fixture(2)
++        request["views"]["candidate"]["approval_epoch"]["value"]["epoch_id"] = "different-epoch"
++        self.refused(request, "conflicting-epoch")
++        request = fixture(2)
++        request["views"]["candidate"]["window"]["value"]["end"] = "2026-03-01T00:00:00.000000Z"
++        self.refused(request, "conflicting-window")
++
++    def test_owned_results_are_independent_immutable_and_order_independent(self):
++        request = fixture(2)
++        original = copy.deepcopy(request)
++        first = evaluate(request)
++        self.assertEqual(request, original)
++        request["sets"]["C"]["members"].clear()
++        request["context"]["tenant_id"] = "changed-by-caller"
++        self.assertEqual(first["cardinalities"]["C"]["value"], 2)
++        self.assertEqual(first["binding"]["context"]["tenant_id"], "fictional-tenant")
++        with self.assertRaises(TypeError):
++            first._data = {}
++        with self.assertRaises(TypeError):
++            first["delta"]["value"]["retained"]._items = ()
++        reordered = copy.deepcopy(original)
++        reordered["reason_links"].reverse()
++        reordered["sets"]["C"]["members"].reverse()
++        reordered["b2"]["value"]["ratio"] = {"numerator": 1, "denominator": 20}
++        self.assertEqual(first, evaluate(reordered))
++
++    def test_normal_errors_representations_and_serialization_do_not_dump_inputs(self):
++        request = fixture(2)
++        stream = io.StringIO()
++        with redirect_stdout(stream), redirect_stderr(stream):
++            result = evaluate(request)
++        self.assertEqual(stream.getvalue(), "")
++        for obj in (result, result["binding"], result["delta"]["value"]["retained"], result["provenance_changes"]["members"]):
++            self.assertEqual(repr(obj), "<AudienceDiagnostic: sensitive diagnostic data omitted>")
++            for serializer in (json.dumps, pickle.dumps):
++                with self.assertRaises(TypeError) as captured:
++                    serializer(obj)
++                self.assertNotIn("fictional-tenant", str(captured.exception))
++                self.assertNotIn("f0001", str(captured.exception))
++        request["reason_links"][0]["context"]["tenant_id"] = "fictional-sensitive-identifier"
++        error = self.refused(request, "context-mismatch")
++        self.assertNotIn("fictional-sensitive-identifier", repr(error))
++        hooks = []
++        class Hook:
++            def __repr__(self):
++                hooks.append("repr")
++                return "fictional-sensitive-identifier"
++            def __iter__(self):
++                hooks.append("iter")
++                return iter(())
++        request = fixture(1)
++        request["context"]["tenant_id"] = Hook()
++        self.refused(request, "unsupported-object")
++        self.assertEqual(hooks, [])
++
++
++    def test_partial_accounting_never_claims_complete_history_binding(self):
++        self.assertEqual(evaluate(fixture(1))["history_binding"]["status"], "known")
++        for supplied in (["f0001"], []):
++            with self.subTest(supplied=supplied):
++                request = fixture(1)
++                put_set(request, "H", supplied, "partial")
++                result = evaluate(request)
++                self.assertEqual(result["history_binding"]["status"], "not_evaluated")
++                self.assertEqual(result["b5_diagnostic"]["status"], "not_evaluated")
++                self.assertEqual(result["delta"]["status"], "known")
++                self.assertEqual(result["binding"]["sets"]["H"]["completeness"], "partial")
++                self.assertEqual(result["binding"]["history"]["value"]["completeness"], "complete")
++        request = fixture(1)
++        put_set(request, "H", completeness="unknown")
++        self.assertEqual(evaluate(request)["history_binding"]["status"], "not_evaluated")
++
++    def test_normal_attribute_deletion_is_refused_and_results_stay_usable(self):
++        for kind in ("mapping", "sequence"):
++            with self.subTest(kind=kind):
++                result = evaluate(fixture(2))
++                target = result if kind == "mapping" else result["delta"]["value"]["retained"]
++                before = len(target)
++                with self.assertRaisesRegex(TypeError, "^immutable diagnostic$"):
++                    if kind == "mapping":
++                        del target._data
++                    else:
++                        del target._items
++                self.assertEqual(len(target), before)
++                self.assertEqual(result["cardinalities"]["C"]["value"], 2)
++                self.assertEqual(tuple(result["delta"]["value"]["retained"]), ("f0001", "f0002"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/packages/spine/tests/test_reassess_identity.py b/packages/spine/tests/test_reassess_identity.py
+new file mode 100644
+index 00000000..58b9f2a2
+--- /dev/null
++++ b/packages/spine/tests/test_reassess_identity.py
+@@ -0,0 +1,392 @@
++"""Approved-person identity, through real fictional assessment ceremonies.
++
++Ordinary cases use actual graph, membership/declaration, seal, draft, approval
++and reassessment producers. Malformed-reference cases explicitly enter at the
++lower sealer boundary with an in-memory Audience; they are not normal graph
++acquisition. No immutable row is rewritten. A wire control authorizes only the
++fictional boundary; no provider is called. Incumbent Q-19 tests are unchanged.
++"""
++import json
++import unittest
++from dataclasses import replace
++from datetime import timedelta
++from uuid import uuid4
++
++from packages.spine.criteria.people import dedupe, seal_assessment
++from packages.spine.notify import reassess as product
++from packages.spine.notify.compose import record_approval
++from packages.spine.notify.dispatch import (
++    EpochStale, claim_for_send, current_epoch, proceed_to_wire)
++from packages.spine.notify.draft import (
++    CRITERIA_VERSION, NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS,
++    _assess, assess_and_draft)
++from packages.spine.tests import db_util, test_reassess as fixture
++
++T1, NOW, RELEASE = fixture.T1, fixture.NOW, fixture.RELEASE
++
++
++class ReassessIdentity(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        fixture.Reassess.setUpClass.__func__(cls)
++        cls.addClassCleanup(cls.conn.close)
++        cls.serial = 0
++
++    def _member(self, space, ref, source="sis.housing"):
++        return str(self.conn.execute(
++            "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, "
++            "relation, valid_from, source, as_of, mirrored_at) "
++            "VALUES (%s,%s,%s,'residence',%s,%s,%s,%s) RETURNING membership_id",
++            (T1, ref, space, NOW-timedelta(days=30), source,
++             NOW-timedelta(hours=1), NOW)).fetchone()[0])
++
++    def _declare(self, space, ref):
++        return str(self.conn.execute(
++            "INSERT INTO spine.declared_dependencies (tenant_id, member_ref, "
++            "target_ref, target_kind, relation, placed_at) "
++            "VALUES (%s,%s,%s,'space','I depend on this space',%s) RETURNING dep_id",
++            (T1, ref, space, NOW-timedelta(days=5))).fetchone()[0])
++
++    def _make(self, refs=("member-a", "member-b", "member-c"), *,
++              declarations=False, approve=True):
++        type(self).serial += 1
++        space = f"space-identity-{self.serial}"
++        self.conn.execute(
++            "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
++            "ontology_release, node_id, node_type, label, epistemic_class, "
++            "provenance) VALUES (%s,%s,%s,%s,'space','Identity Hall',"
++            "'asserted_fact',%s)",
++            (T1, RELEASE, self.ontology, space, json.dumps({"source_document": "plan.pdf"})))
++        card = str(self.conn.execute(
++            "INSERT INTO spine.cards (tenant_id,base) VALUES (%s,'triaged') "
++            "RETURNING card_id", (T1,)).fetchone()[0])
++        insert = self._declare if declarations else self._member
++        ids = {ref: insert(space, ref) for ref in refs}
++        drafted = assess_and_draft(self.conn, tenant_id=T1, card_id=card,
++                                  entities=[space], owner_ref="ops-lead", now=NOW)
++        case = dict(card=card, space=space, notice=drafted["notice_id"], ids=ids)
++        if approve:
++            self._approve(case)
++        return case
++
++    def _approve(self, case):
++        case["approval"] = record_approval(
++            self.conn, tenant_id=T1, notice_id=case["notice"],
++            approver_ref="ops-lead", reason="reviewed the fictional outage")
++        case["artifact"] = self.conn.execute(
++            "SELECT artifact FROM spine.approvals WHERE tenant_id=%s "
++            "AND approval_id=%s", (T1, case["approval"])).fetchone()[0]
++        case["snapshot"] = case["artifact"]["snapshot_id"]
++        case["sealed"] = self._snapshot(case["snapshot"])
++
++    def _snapshot(self, sid):
++        return self.conn.execute(
++            "SELECT recipient_count,inclusion_traces,memberships_digest "
++            "FROM spine.impact_snapshots WHERE tenant_id=%s AND snapshot_id=%s",
++            (T1, sid)).fetchone()
++
++    def _supersede(self, case, ref):
++        self.conn.execute("UPDATE spine.memberships SET superseded_at=%s "
++                          "WHERE tenant_id=%s AND membership_id=%s",
++                          (NOW, T1, case["ids"][ref]))
++
++    def _reassess(self, case, **kwargs):
++        return product.reassess_notice(
++            self.conn, tenant_id=T1, card_id=case["card"],
++            notice_id=case["notice"], entities=[case["space"]], now=NOW, **kwargs)
++
++    def _sealed_people(self, sid):
++        count, traces, _ = self._snapshot(sid)
++        self.assertEqual(count, len(traces))
++        people = set()
++        for trace in traces:
++            members = set()
++            self.assertEqual(trace["reason_count"], len(trace["reason_refs"]))
++            for ref in trace["reason_refs"]:
++                rows = self.conn.execute(
++                    "SELECT member_ref FROM spine.memberships "
++                    "WHERE tenant_id=%s AND membership_id=%s UNION ALL "
++                    "SELECT member_ref FROM spine.declared_dependencies "
++                    "WHERE tenant_id=%s AND dep_id=%s", (T1, ref, T1, ref)).fetchall()
++                self.assertEqual(len(rows), 1)
++                members.add(rows[0][0])
++            self.assertEqual(len(members), 1)
++            people.update(members)
++        self.assertEqual(count, len(people))
++        return people
++
++    def _assert_outcome(self, case, out, expected, classification="retouch"):
++        self.assertEqual(set(out), {"classification", "snapshot_id",
++                                   "recipient_count", "previous_count"})
++        self.assertEqual(out["classification"], classification)
++        self.assertEqual(out["recipient_count"], len(expected))
++        self.assertEqual(out["previous_count"], case["sealed"][0])
++        self.assertEqual(self._sealed_people(out["snapshot_id"]), set(expected))
++        self.assertEqual(self._snapshot(case["snapshot"]), case["sealed"])
++        self.assertEqual(self.conn.execute(
++            "SELECT artifact FROM spine.approvals WHERE tenant_id=%s AND approval_id=%s",
++            (T1, case["approval"])).fetchone()[0], case["artifact"])
++        state, approval = self.conn.execute(
++            "SELECT state,approval_id::text FROM spine.notices "
++            "WHERE tenant_id=%s AND notice_id=%s", (T1, case["notice"])).fetchone()
++        rows = self.conn.execute(
++            "SELECT direction,ratified_by,delta FROM spine.impact_deltas "
++            "WHERE tenant_id=%s AND card_id=%s", (T1, case["card"])).fetchall()
++        if classification == "rides":
++            self.assertEqual((state, approval), ("approved", str(case["approval"])))
++            self.assertEqual(len(rows), 1)
++            self.assertEqual(rows[0][:2], ("addition", None))
++            self.assertEqual(rows[0][2]["current"], len(expected))
++        else:
++            self.assertEqual((state, approval), ("pending_approval", None))
++            self.assertEqual(rows, [])
++        events = self.conn.execute(
++            "SELECT payload FROM spine.event_staging WHERE tenant_id=%s "
++            "AND card_id=%s AND literal='impact.reassessed'", (T1, case["card"])).fetchall()
++        self.assertEqual(len(events), 1)
++        payload = events[0][0]
++        self.assertEqual(payload["classification"], classification)
++        self.assertEqual(payload["snapshot_id"], out["snapshot_id"])
++        self.assertEqual(payload["recipient_count"], len(expected))
++        self.assertTrue(all(ref not in json.dumps(payload) for ref in expected))
++
++    def test_equal_count_swap_requires_a_new_approval(self):
++        case = self._make()
++        self._supersede(case, "member-c")
++        self._member(case["space"], "member-d")
++        out = self._reassess(case)
++        self._assert_outcome(case, out, {"member-a", "member-b", "member-d"})
++
++    def test_net_positive_swap_requires_a_new_approval(self):
++        case = self._make()
++        self._supersede(case, "member-c")
++        for ref in ("member-d", "member-e"):
++            self._member(case["space"], ref)
++        self._assert_outcome(case, self._reassess(case),
++                             {"member-a", "member-b", "member-d", "member-e"})
++
++    def test_pure_removal_retouches_and_real_reapproval_reopens_wire_boundary(self):
++        case = self._make()
++        self._supersede(case, "member-c")
++        out = self._reassess(case)
++        self._assert_outcome(case, out, {"member-a", "member-b"})
++        with self.assertRaises(EpochStale):
++            current_epoch(self.conn, tenant_id=T1, notice_id=case["notice"])
++        approval = record_approval(self.conn, tenant_id=T1, notice_id=case["notice"],
++                                   approver_ref="ops-lead", reason="re-seen after removal")
++        self.assertNotEqual(str(approval), str(case["approval"]))
++        box = str(self.conn.execute(
++            "INSERT INTO spine.outbox (tenant_id,side_effect_type,payload_ref) "
++            "VALUES (%s,'notice.dispatch',%s) RETURNING outbox_id",
++            (T1, json.dumps({"notice_id": case["notice"]}))).fetchone()[0])
++        claim_for_send(self.conn, tenant_id=T1, outbox_id=box,
++                       claimant="identity-worker", lease_seconds=60)
++        epoch = proceed_to_wire(self.conn, tenant_id=T1, outbox_id=box,
++                                claimant="identity-worker")
++        self.assertEqual(epoch["approval"]["approval_id"], str(approval))
++        self.assertEqual(epoch["approval"]["signed_snapshot_id"], out["snapshot_id"])
++
++    def test_genuine_addition_rides_but_the_existing_send_fence_refuses(self):
++        case = self._make()
++        self._member(case["space"], "member-d")
++        self._assert_outcome(case, self._reassess(case),
++                             {"member-a", "member-b", "member-c", "member-d"}, "rides")
++        box = str(self.conn.execute(
++            "INSERT INTO spine.outbox (tenant_id,side_effect_type,payload_ref) "
++            "VALUES (%s,'notice.dispatch',%s) RETURNING outbox_id",
++            (T1, json.dumps({"notice_id": case["notice"]}))).fetchone()[0])
++        claim_for_send(self.conn, tenant_id=T1, outbox_id=box,
++                       claimant="identity-worker", lease_seconds=60)
++        with self.assertRaises(EpochStale):
++            proceed_to_wire(self.conn, tenant_id=T1, outbox_id=box,
++                            claimant="identity-worker")
++
++    def test_same_person_new_reason_and_multiple_reasons_do_not_churn(self):
++        case = self._make()
++        self._supersede(case, "member-c")
++        self._member(case["space"], "member-c", source="sis.registrar")
++        self._member(case["space"], "member-a", source="sis.registrar")
++        out = self._reassess(case)
++        self._assert_outcome(case, out, {"member-a", "member-b", "member-c"}, "rides")
++        self.assertIn(2, [t["reason_count"] for t in self._snapshot(out["snapshot_id"])[1]])
++
++    def test_declaration_swap_recovers_the_revoked_approved_reference(self):
++        case = self._make(declarations=True)
++        self.conn.execute("UPDATE spine.declared_dependencies SET revoked_at=%s "
++                          "WHERE tenant_id=%s AND dep_id=%s",
++                          (NOW, T1, case["ids"]["member-c"]))
++        self._declare(case["space"], "member-d")
++        self._assert_outcome(case, self._reassess(case),
++                             {"member-a", "member-b", "member-d"})
++
++    def test_mixed_reasons_for_one_person_are_not_two_people(self):
++        case = self._make(approve=False)
++        self._declare(case["space"], "member-c")
++        _assess(self.conn, tenant_id=T1, card_id=case["card"],
++                entities=[case["space"]], now=NOW)
++        self._approve(case)
++        self.assertIn(2, [t["reason_count"] for t in case["sealed"][1]])
++        self._supersede(case, "member-c")
++        self._assert_outcome(case, self._reassess(case),
++                             {"member-a", "member-b", "member-c"}, "rides")
++
++    def test_known_empty_approval_keeps_the_existing_zero_baseline_band(self):
++        # Lower producer ceremony: initial nonempty draft, then a real empty
++        # assessment before its FIRST approval. assess_and_draft(0) drafts none.
++        case = self._make(refs=("member-temporary",), approve=False)
++        self._supersede(case, "member-temporary")
++        empty = _assess(self.conn, tenant_id=T1, card_id=case["card"],
++                        entities=[case["space"]], now=NOW)
++        self.assertEqual(empty["recipient_count"], 0)
++        self._approve(case)
++        self.assertEqual(case["sealed"][:2], (0, []))
++        for i in range(20):
++            self._member(case["space"], f"member-new-{i}")
++        self._assert_outcome(case, self._reassess(case),
++                             {f"member-new-{i}" for i in range(20)}, "rides")
++
++    def _malformed_reference_baseline(self):
++        # Explicit malformed producer-input boundary. Real sealer/approval;
++        # never pretend that the ordinary graph producer yielded this UUID.
++        case = self._make(refs=("member-a",), approve=False)
++        observed = _assess(self.conn, tenant_id=T1, card_id=case["card"],
++                           entities=[case["space"]], now=NOW)["audience"]
++        recipients = tuple(replace(r, membership_ref=str(uuid4()))
++                           for r in observed.recipients)
++        malformed = dedupe(replace(observed, recipients=recipients, people=None))
++        seal_assessment(self.conn, audience=malformed, criteria_version=CRITERIA_VERSION,
++                        registry_thresholds={"magnitude_seeds": NO_MAGNITUDE_SEEDS,
++                                             "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
++        self._approve(case)
++        return case
++
++    def test_unresolvable_approved_identity_refuses_without_a_success_fact(self):
++        case = self._malformed_reference_baseline()
++        before = self.conn.execute("SELECT count(*) FROM spine.impact_snapshots "
++                                   "WHERE tenant_id=%s AND card_id=%s", (T1, case["card"])).fetchone()[0]
++        with self.assertRaisesRegex(ValueError, "approved audience identity"):
++            self._reassess(case)
++        self.assertEqual(self.conn.execute(
++            "SELECT state,approval_id::text FROM spine.notices WHERE tenant_id=%s "
++            "AND notice_id=%s", (T1, case["notice"])).fetchone(),
++            ("approved", str(case["approval"])))
++        for relation, predicate in (("impact_deltas", ""),
++                                     ("event_staging", " AND literal='impact.reassessed'")):
++            self.assertEqual(self.conn.execute(
++                f"SELECT count(*) FROM spine.{relation} WHERE tenant_id=%s AND card_id=%s"+predicate,
++                (T1, case["card"])).fetchone()[0], 0)
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.impact_snapshots "
++                         "WHERE tenant_id=%s AND card_id=%s", (T1, case["card"])).fetchone()[0], before+1)
++
++    def test_criteria_invalidation_precedes_even_unresolvable_identity(self):
++        case = self._malformed_reference_baseline()
++        self._supersede(case, "member-a")
++        self._member(case["space"], "member-d")
++        self._assert_outcome(case, self._reassess(case, criteria_version="criteria/identity-v2"),
++                             {"member-d"}, "invalidated")
++
++    def test_another_cards_approval_is_not_this_notices_baseline(self):
++        import psycopg
++        signed, other = self._make(), self._make()
++        # The immutable-content guard forbids replacing an existing signature.
++        # Keep that measured protection; never disable it to forge the fixture.
++        with self.assertRaises(psycopg.errors.RaiseException):
++            self.conn.execute("UPDATE spine.notices SET approval_id=%s WHERE "
++                              "tenant_id=%s AND notice_id=%s",
++                              (other["approval"], T1, signed["notice"]))
++        # Malformed association at the mutable draft boundary, using an actual
++        # other-card approval. This SQL fixture is not a normal approval act.
++        case = self._make(approve=False)
++        self.conn.execute("UPDATE spine.notices SET state='approved', approval_id=%s "
++                          "WHERE tenant_id=%s AND notice_id=%s",
++                          (other["approval"], T1, case["notice"]))
++        before = self.conn.execute("SELECT count(*) FROM spine.impact_snapshots "
++                                  "WHERE tenant_id=%s AND card_id=%s", (T1, case["card"])).fetchone()[0]
++        with self.assertRaisesRegex(ValueError, "approved baseline binding"):
++            self._reassess(case)
++        self.assertEqual(self.conn.execute("SELECT count(*) FROM spine.impact_snapshots "
++                         "WHERE tenant_id=%s AND card_id=%s", (T1, case["card"])).fetchone()[0], before)
++        self.assertEqual(self.conn.execute("SELECT state,approval_id::text FROM spine.notices "
++                         "WHERE tenant_id=%s AND notice_id=%s", (T1, case["notice"])).fetchone(),
++                         ("approved", str(other["approval"])))
++
++
++class IdentityEvidenceBoundary(unittest.TestCase):
++    """Pure malformed-input contracts; explicit rows, not organic acquisition.
++
++    The row fixture keeps duplicate source rows. Real SQL tenant/card behavior
++    is exercised separately above; this fixture does not prove database RLS.
++    """
++    A = "00000000-0000-4000-8000-000000001001"
++    B = "00000000-0000-4000-8000-000000001002"
++
++    class Rows:
++        def __init__(self, rows):
++            self.rows = rows
++            self.queries = []
++
++        def execute(self, query, params):
++            self.queries.append((query, params))
++
++        def fetchall(self):
++            return self.rows
++
++    def _trace(self, *refs):
++        return {"reason_refs": list(refs), "reason_count": len(refs)}
++
++    def test_ambiguous_missing_and_inconsistent_history_cannot_be_a_known_set(self):
++        good = self._trace(self.A)
++        cases = [
++            (None, 1, [(self.A, "member-a")]),
++            ([], 1, []),
++            ([good], True, [(self.A, "member-a")]),
++            ([good], -1, [(self.A, "member-a")]),
++            ([{}], 1, []),
++            ([self._trace()], 1, []),
++            ([self._trace("not-a-uuid")], 1, []),
++            ([{"reason_refs": [self.A], "reason_count": True}], 1, []),
++            ([{"reason_refs": [self.A], "reason_count": 2}], 1, []),
++            ([good], 1, []),  # missing or foreign-only reference
++            ([good], 1, [(self.A, "member-a"), (self.A, "member-a")]),
++            ([good], 1, [(self.A, "member-a"), (self.A, "member-b")]),
++            ([self._trace(self.A, self.B)], 1,
++             [(self.A, "member-a"), (self.B, "member-b")]),
++            ([good, self._trace(self.B)], 2,
++             [(self.A, "member-a"), (self.B, "member-a")]),
++            ([good], 1, [(self.A, "")]),
++        ]
++        for idx, (traces, count, rows) in enumerate(cases):
++            with self.subTest(case=idx), self.assertRaisesRegex(
++                    ValueError, "approved audience identity"):
++                product._approved_people(self.Rows(rows), tenant_id=T1,
++                                         traces=traces, count=count)
++
++    def test_known_empty_repeated_reasons_and_exact_case_keep_their_meanings(self):
++        empty = self.Rows([])
++        self.assertEqual(product._approved_people(empty, tenant_id=T1, traces=[], count=0), set())
++        self.assertEqual(empty.queries, [])
++        rows = self.Rows([(self.A, "Member-a"), (self.B, "Member-a")])
++        self.assertEqual(product._approved_people(
++            rows, tenant_id=T1, traces=[self._trace(self.A, self.A, self.B)], count=1),
++            {"Member-a"})
++        self.assertEqual(product._approved_people(
++            self.Rows([(self.A, "Member-a"), (self.B, "member-a")]), tenant_id=T1,
++            traces=[self._trace(self.A), self._trace(self.B)], count=2),
++            {"Member-a", "member-a"})
++
++    def test_candidate_unknown_duplicates_and_wrong_counts_refuse(self):
++        from types import SimpleNamespace
++        person = lambda ref: SimpleNamespace(member_ref=ref)
++        for people, count in ((None, 0), ((person("a"),), True),
++                              ((person("a"),), 2), ((person("a"), person("a")), 2),
++                              ((person(""),), 1), ((person(1),), 1)):
++            with self.subTest(count=count, people=people), self.assertRaisesRegex(
++                    ValueError, "candidate audience identity"):
++                product._candidate_people({"audience": SimpleNamespace(people=people),
++                                           "recipient_count": count})
++        self.assertEqual(product._candidate_people(
++            {"audience": SimpleNamespace(people=()), "recipient_count": 0}), set())
++        self.assertEqual(product._candidate_people(
++            {"audience": SimpleNamespace(people=(person("A"), person("a"))),
++             "recipient_count": 2}), {"A", "a"})
+diff --git a/packages/spine/tests/test_reassess_rides_order.py b/packages/spine/tests/test_reassess_rides_order.py
+new file mode 100644
+index 00000000..8f8552d6
+--- /dev/null
++++ b/packages/spine/tests/test_reassess_rides_order.py
+@@ -0,0 +1,209 @@
++"""Rides records belong to the approval that still stands at recording.
++
++Two real autocommit connections and actual SQL progress barriers establish the
++orders. No query result, lock or producer is substituted. Independent assessment
++is retained on a late refusal. Caller-owned transaction rollback is a separate
++profile. Direct-SQL inconsistent parents and broad isolation claims are excluded.
++"""
++import json
++import threading
++import unittest
++import uuid
++from datetime import timedelta
++
++import psycopg
++
++from packages.spine.notify.compose import record_approval
++from packages.spine.notify.lifecycle import complete_protect, withdraw_from_approved_notice
++from packages.spine.notify.reassess import reassess_notice
++from packages.spine.protect import discharge_audience
++from packages.spine.tests import test_writer_order as fixture
++
++T1, NOW = fixture.T1, fixture.NOW
++
++
++class ReassessRidesOrder(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        fixture.WriterOrder.setUpClass.__func__(cls)
++
++    # Reuse only existing helpers, never inherit/discover their test methods.
++    setUp = fixture.WriterOrder.setUp
++    _close = fixture.WriterOrder._close
++    _conn = fixture.WriterOrder._conn
++    _start = fixture.WriterOrder._start
++    _pause = fixture.WriterOrder._pause
++    _wait_or_done = fixture.WriterOrder._wait_or_done
++    _join = fixture.WriterOrder._join
++    _drafted = fixture.WriterOrder._drafted
++    _record = fixture.WriterOrder._record
++
++    def _case(self):
++        notice, card, _ = self._drafted("res", routed=True)
++        approval = record_approval(self.conn, tenant_id=T1, notice_id=notice,
++                                   approver_ref="ops-lead", reason="the fictional hall is dark")
++        self.conn.execute(
++            "INSERT INTO spine.memberships (tenant_id,member_ref,entity_ref,relation,"
++            "valid_from,source,as_of,mirrored_at) VALUES "
++            "(%s,%s,'space-d6-res','residence',%s,'sis.housing',%s,%s)",
++            (T1, "rides-"+uuid.uuid4().hex, NOW-timedelta(days=30),
++             NOW-timedelta(hours=1), NOW))
++        return notice, card, str(approval)
++
++    def _rides(self, conn, notice, card):
++        return reassess_notice(conn, tenant_id=T1, card_id=card, notice_id=notice,
++                               entities=["space-d6-res"], now=NOW)
++
++    def _withdraw(self, conn, notice):
++        return withdraw_from_approved_notice(
++            conn, tenant_id=T1, notice_id=notice, actor_ref="ops-lead",
++            reason="the fictional guidance is no longer approved")
++
++    def _readback(self, card):
++        got = fixture.WriterOrder._readback(self, card)
++        got["deltas"] = self.conn.execute(
++            "SELECT kind,direction,delta,cause,ratified_by FROM spine.impact_deltas "
++            "WHERE tenant_id=%s AND card_id=%s ORDER BY delta_id", (T1, card)).fetchall()
++        got["reassessments"] = self.conn.execute(
++            "SELECT payload FROM spine.event_staging WHERE tenant_id=%s "
++            "AND card_id=%s AND literal='impact.reassessed' ORDER BY staging_seq",
++            (T1, card)).fetchall()
++        return got
++
++    def _stale_loses(self, winner):
++        notice, card, original = self._case()
++        writer = self._conn()
++        reached, release = self._pause(
++            writer, "SELECT membership_id::text, member_ref FROM spine.memberships",
++            when="after_sql")
++        thread, result = self._start(lambda: self._rides(writer, notice, card))
++        self.assertTrue(reached.wait(8), "real approved-people query was not reached")
++        assessed = self._readback(card)
++        self.assertEqual(assessed["snapshots"], 2)
++        self.assertEqual(assessed["deltas"], [])
++        self.assertEqual(assessed["reassessments"], [])
++        if winner == "approval":
++            reassess_notice(self.conn, tenant_id=T1, card_id=card, notice_id=notice,
++                            entities=["space-d6-res"], now=NOW,
++                            criteria_version="criteria/rides-new-ceremony")
++            newer = record_approval(self.conn, tenant_id=T1, notice_id=notice,
++                                    approver_ref="ops-lead", reason="the newer audience was reviewed")
++            self.assertNotEqual(original, str(newer))
++        else:
++            self._withdraw(self.conn, notice)
++            if winner == "completion":
++                discharge_audience(self.conn, tenant_id=T1, card_id=card,
++                                   audience_idx=0, actor_ref="ops-lead",
++                                   reason="no guidance remains owed for the fictional hall")
++        before = self._readback(card)
++        if winner == "approval":
++            self.assertEqual(before["notices"], [("approved", str(newer))])
++            self.assertEqual(len(before["reassessments"]), 1)
++        else:
++            self.assertEqual(before["notices"], [("withdrawn", None)])
++        if winner == "completion":
++            self.assertEqual(before["state"][1], "protect_complete")
++            self.assertEqual(before["audiences"], [(0, "discharged")])
++        release.set()
++        self._join(thread)
++        got = self._record("rides_loses_"+winner, "after_actual_identity_query",
++                           {"older_rides": result}, card)
++        self.assertIsInstance(result.get("error"), ValueError)
++        self.assertIn("changed under this reassessment", str(result["error"]))
++        self.assertEqual(got, before, "stale classification appended after the winner")
++
++    def test_rides_cannot_record_against_a_replaced_approval(self):
++        self._stale_loses("approval")
++
++    def test_rides_cannot_record_after_a_named_withdrawal(self):
++        self._stale_loses("withdrawal")
++
++    def test_lawful_withdrawal_and_discharge_win_before_rides_recording(self):
++        self._stale_loses("completion")
++
++    def test_rides_holds_parent_before_later_withdrawal_then_both_commit(self):
++        notice, card, _ = self._case()
++        writer, later = self._conn(), self._conn()
++        reached, release = self._pause(
++            writer, "SELECT base, protect FROM spine.cards", when="after_sql")
++        first, old = self._start(lambda: self._rides(writer, notice, card))
++        self.assertTrue(reached.wait(8), "rides did not acquire the real parent lock")
++        second, ended = self._start(lambda: self._withdraw(later, notice))
++        progress = self._wait_or_done(later, writer, ended)
++        release.set()
++        self._join(first, second)
++        got = self._record("rides_wins_then_withdrawal", progress,
++                           {"rides": old, "withdrawal": ended}, card)
++        self.assertEqual(progress, "blocked_by_first")
++        self.assertNotIn("error", old)
++        self.assertNotIn("error", ended)
++        self.assertEqual(old["value"]["classification"], "rides")
++        self.assertEqual(got["notices"], [("withdrawn", None)])
++        self.assertEqual(len(got["deltas"]), 1)
++        self.assertEqual(got["deltas"][0][:2], ("reassessed", "addition"))
++        self.assertEqual(len(got["reassessments"]), 1)
++        self.assertEqual(got["reassessments"][0][0]["classification"], "rides")
++
++    def test_parent_evaluation_then_withdrawal_blocks_and_refuses_rides_in_both_roles(self):
++        for role in ("postgres", "spine_app"):
++            with self.subTest(role=role):
++                notice, card, _ = self._case()
++                writer, parent = self._conn(role), self._conn(role)
++                reached, release = self._pause(
++                    writer, "SELECT membership_id::text, member_ref FROM spine.memberships",
++                    when="after_sql")
++                a, older = self._start(lambda: self._rides(writer, notice, card))
++                self.assertTrue(reached.wait(8))
++                ready, go = threading.Event(), threading.Event()
++                self.releases.append(go)
++
++                def parent_first():
++                    with parent.transaction(), parent.cursor() as cur:
++                        self.assertFalse(complete_protect(cur, tenant_id=T1, card_id=card))
++                        ready.set()
++                        self.assertTrue(go.wait(10))
++                        return self._withdraw(parent, notice)
++
++                b, winner = self._start(parent_first)
++                self.assertTrue(ready.wait(8))
++                release.set()
++                progress = self._wait_or_done(writer, parent, older)
++                go.set()
++                self._join(a, b)
++                got = self._record("rides_parent_first_"+role, progress,
++                                   {"rides": older, "parent": winner}, card)
++                self.assertEqual(progress, "blocked_by_first")
++                self.assertNotIn("error", winner)
++                self.assertIsInstance(older.get("error"), ValueError)
++                self.assertEqual(got["notices"], [("withdrawn", None)])
++                self.assertEqual(got["snapshots"], 2)
++                self.assertEqual(got["deltas"], [])
++                self.assertEqual(got["reassessments"], [])
++
++    def test_caller_owned_transaction_controls_commit_and_rollback(self):
++        for commit in (False, True):
++            with self.subTest(commit=commit):
++                notice, card, approval = self._case()
++                writer = self._conn()
++                before = self._readback(card)
++                with writer.transaction():
++                    out = self._rides(writer, notice, card)
++                    self.assertEqual(out["classification"], "rides")
++                    # The other connection sees neither new record before commit.
++                    self.assertEqual(self._readback(card), before)
++                    self.assertEqual(writer.execute(
++                        "SELECT count(*) FROM spine.impact_deltas WHERE tenant_id=%s "
++                        "AND card_id=%s", (T1, card)).fetchone()[0], 1)
++                    if not commit:
++                        raise psycopg.Rollback()
++                got = self._record("rides_outer_commit" if commit else "rides_outer_rollback",
++                                   "caller_transaction", {"returned": {"value": out}}, card)
++                if not commit:
++                    self.assertEqual(got, before)
++                else:
++                    self.assertEqual(got["notices"], [("approved", approval)])
++                    self.assertEqual(got["snapshots"], before["snapshots"]+1)
++                    self.assertEqual(len(got["deltas"]), 1)
++                    self.assertEqual(len(got["reassessments"]), 1)
++                    self.assertEqual(got["deltas"][0][2]["snapshot_id"], out["snapshot_id"])
++                    self.assertEqual(got["reassessments"][0][0]["snapshot_id"], out["snapshot_id"])

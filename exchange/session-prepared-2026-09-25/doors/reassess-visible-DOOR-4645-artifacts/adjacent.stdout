@@ -1,0 +1,35 @@
+{
+  "scope": "pure supplied boundary values, not DB-ingestion or all-Unicode rendering guarantee",
+  "cases": [
+    {
+      "case": "control-only",
+      "boundary": "approved",
+      "result": "refused-fixed-text"
+    },
+    {
+      "case": "control-only",
+      "boundary": "candidate",
+      "result": "refused-fixed-text"
+    },
+    {
+      "case": "combining-mark",
+      "boundary": "approved",
+      "result": "accepted-exact"
+    },
+    {
+      "case": "combining-mark",
+      "boundary": "candidate",
+      "result": "accepted-exact"
+    },
+    {
+      "case": "visible-with-control",
+      "boundary": "approved",
+      "result": "accepted-exact"
+    },
+    {
+      "case": "visible-with-control",
+      "boundary": "candidate",
+      "result": "accepted-exact"
+    }
+  ]
+}

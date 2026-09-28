@@ -1,0 +1,151 @@
+*Landed copy: 29 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/preserve-fixture-review-and-candidate-red.py",
+      "bytes": 4282,
+      "sha256": "139c8b2ce52ea0648602cbbf4b768f73dcd904ca85b4dda60c46d7f4045c6693"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/correct-visible-fixture-name.py",
+      "bytes": 3851,
+      "sha256": "cff73af848d44999d6b493ae87db408ba352558c9d24e4a50d0cf792f84a7176"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/reassess-visible-fixture-DOOR-4645.md",
+      "bytes": 2474,
+      "sha256": "3fdb9c3e9d74ce697a76554e0085de4599be4d922fff035907f26235d5ab4363"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/all-five.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/all-five.json",
+      "bytes": 347,
+      "sha256": "10b643cefb1ca600661ee30b6ce24e646bf96317695ef4d894de1d4e78c43bf8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/green.stderr",
+      "bytes": 4078,
+      "sha256": "cf476f7edb15bd9a2545bfb6cf61c90160ba3958b451b42729bf8d9f00f47e6a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/diff.json",
+      "bytes": 317,
+      "sha256": "31f0cd5e3bd10fa0fc5f098d0dfd1dc6df5379b943613b1306dd490faf5a98f9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/red.json",
+      "bytes": 273,
+      "sha256": "83a26717c39c7bfe36789daed0b41d63122d1131ee6f7e65a33c9fa09d141cde"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/result.json",
+      "bytes": 2341,
+      "sha256": "bc5f4803c6b2d7072a82e73ea811024c2787e661018b9b82f97df265a5ef355f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/map.stdout",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/diff.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/diff.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/map.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/green.json",
+      "bytes": 464,
+      "sha256": "3b690e5b25882da0e384c99ba859749dc8a47233f0d9f932ad126e5136c0c820"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/all-five.stdout",
+      "bytes": 770,
+      "sha256": "f0f52e2a3565290fcb50475722bf332598b9d2dc8e81774660c7a6d08f6bae9b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/green.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit.json",
+      "bytes": 448,
+      "sha256": "767e932eed20730668d2f7e4505e9110d441af96036bab43a26747f1d6515230"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit-message.txt",
+      "bytes": 599,
+      "sha256": "6e51aa989fb0b35d92bf8f546e0e09bddadabf98ff7d50c3e718c1a0e7b80c67"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/red.stderr",
+      "bytes": 2099,
+      "sha256": "866e9fa4aa2867edda88cb1f97019b261b8a957971daf076620c1c4ef4249de7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/red.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit.stdout",
+      "bytes": 155,
+      "sha256": "03c1c50aaa289d4c67a90f94d3bcbf374fabbe0e0807773f3619152e73840f8f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/map.json",
+      "bytes": 227,
+      "sha256": "1a2055a7a875d09c74c1558258987a2d6f748c55c393191b6af4a7d881d1b094"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-red-r1/stdout.txt",
+      "bytes": 412,
+      "sha256": "551969c6c39bbd26754278a98911fa0f394054497c34b6a339a30ed63c7edfab"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-red-r1/observations.jsonl",
+      "bytes": 538,
+      "sha256": "e2b70caf989d8ac50e1bd334ce83806d2574ec22eabcc4c13df94048fabfba25"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-red-r1/result.json",
+      "bytes": 1469,
+      "sha256": "93dcc9f650846c7d19c115d19a88e230729381f61abeb95c18d38511adfc5623"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-red-r1/pre-cleanup.json",
+      "bytes": 493,
+      "sha256": "a97b62ba8edc83b60eb47592740983b337a96a23fa257498a6801122b9e638df"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-red-r1/stderr.txt",
+      "bytes": 8393,
+      "sha256": "d709979a28ccddfbc7f84da80e13918a95d2719dd6aa34f0d94c66e8c1257f44"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/living-candidate-predecessor-red-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "bff85e080f8b086d04484a5bd84e1df9254923c1cd5a9adc3306480f0c6806ca"
+    }
+  ]
+}

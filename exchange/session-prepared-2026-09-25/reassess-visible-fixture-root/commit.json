@@ -1,0 +1,19 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "label": "commit",
+  "argv": [
+    "git",
+    "-C",
+    "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "-c",
+    "user.name=Codex",
+    "-c",
+    "user.email=[an address-shaped token the person-data guard refuses, redacted]",
+    "commit",
+    "-F",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-visible-fixture-root/commit-message.txt"
+  ],
+  "exit": 0,
+  "wall_seconds": 0.04041141600464471
+}

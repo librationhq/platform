@@ -1,0 +1,14 @@
+{
+  "source": "ee39139f7518002d002ef31a820c6a086024d850",
+  "tree": "719949f61991a02f72b0c6af1fcc4f42a99d6527",
+  "counts": {
+    "units": 29,
+    "source_picks": 74,
+    "ancestor_commits": 77
+  },
+  "at": "2026-09-28 21:22:16 IST",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n3\t2\tpackages/spine/notify/reassess.py\n73\t0\tpackages/spine/tests/test_reassess_identity_visible.py\n",
+  "source_clean": true,
+  "invoked": false,
+  "scope": "Exact reviewed source selection and one exclusive runtime release; not a result."
+}

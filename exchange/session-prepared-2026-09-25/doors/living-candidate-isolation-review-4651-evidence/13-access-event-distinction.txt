@@ -1,0 +1,74 @@
+a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:db/migrations/0002_sealed_store.sql
+whole blob SHA256 784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476
+96:   ('degrade.exited','degrade','v0',NULL),
+97:   ('restore.performed','restore','v0',NULL),
+98:   ('anchor.superseded','anchor','v0',NULL),
+99:   ('access.member_view','access','v0',NULL),
+100:   ('access.export_generated','access','v0',NULL),
+101:   ('access.export_superseded','access','v0',NULL),
+102:   ('access.audience_viewed','access','v0',NULL),
+103:   ('access.door_answered','access','v0',NULL),
+104:   ('access.holder_registered','access','v0',NULL),
+105:   ('card.proof_finalized','card','act-2026-07-31',
+106:    'THE VERSIONED SCHEMA ACT (X-16 path): X-11''s universal terminal-proof seal; proposed at G-4 (D-079, the refinement map''s one disclosed proposal), admitted by this migration''s act under the founder''s standing completion command; the office''s next report sees this row.');
+107: 
+108: -- ── the sealed event log (INSERT-only, hash-chained per tenant) ─────────────
+
+a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/statespec/model.py
+whole blob SHA256 cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06
+750:     # mints. No card-machine action reaches it — the act happens BEFORE the
+751:     # card this model starts from exists — so it is a closed-table member
+752:     # with no REFINEMENT row, exactly like `report.received`.
+753:     "quarantine.readmitted",
+754:     "anchor.superseded",
+755:     "access.member_view", "access.export_generated", "access.export_superseded",
+756:     "access.audience_viewed", "access.door_answered", "access.holder_registered",
+757: })
+758: 
+759: #: Literals the model NEEDS that the closed table lacks — each is a DISCLOSED
+760: #: versioned-schema-act proposal (X-16's own path), never used as if real
+761: #: (door F-2). The proposal lands with migration zero's schema act or is
+762: #: withdrawn there.
+
+a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/notify/compose.py
+whole blob SHA256 ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452
+49: assessed population rather than this notice's recipients. **This used
+50: to say "latent today (nothing writes `audience_idx > 0`)", and that
+51: stopped being true the day C1b landed:** every confession seats a FRESH
+52: slot at `MAX(audience_idx) + 1` (`notify/confession.py`), so a corrected
+53: card carries two audiences as a matter of course. What keeps the gap
+54: from biting is the LINEAGE (0086), not the absence of a second slot —
+55: the two audiences on such a card are in different lineages, and each
+56: approval derives the newest snapshot of its own. A second ORDINARY
+57: audience on one card would still show both approvers one count; nothing
+58: writes one yet. It is a gap in the schema, not a slip in this module.
+59: 
+60: **ALSO NOT HERE:** the console does not exist, so S3-10's
+61: byte-derivability oracle has nothing to assert against; and SEC-14's
+62: `access.audience_viewed{by, card, approval_context}` seal fires at
+63: FULL-LIST RENDER, a surface this repo does not yet have.
+64: """
+65: from __future__ import annotations
+66: 
+67: import json
+68: from collections import Counter
+
+a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/criteria/people.py
+whole blob SHA256 2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808
+12: mirror has the opposite shape: `0051` forbids **any relation anywhere**
+13: from depending on it at any depth, precisely so that the only path is
+14: the criteria engine's typed joins — *this* module. A view here would
+15: break the law; a direct read is the law.
+16: 
+17: **AN ACTIVE CARD IS A REQUIRED PARAMETER.** §5.5's anti-locating guard
+18: has three clauses and this repo had built one: *"person-membership reads
+19: outside an active card context are access-logged anomalies (§7.4)"* was
+20: absent everywhere. **`card_id` is now required by the signature**, so
+21: this reader cannot run outside a card context at all — the strongest
+22: half. **THE OTHER HALF IS STILL MISSING AND IS SAID HERE RATHER THAN
+23: IMPLIED: there is no access log and no anomaly surface in this
+24: schema** (measured: no `spine.*` table named for access, audit or
+25: anomaly exists), so a read that happens by some other path is logged
+26: nowhere. Building an anomaly log to satisfy a sentence would be
+27: inventing a surface ahead of the §7.4 work that owns it.
+28: 

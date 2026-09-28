@@ -1,0 +1,23 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T15:17:19.948517+00:00",
+  "runtime_acquired": false,
+  "new_resource_probe": false,
+  "worktrees": [
+    {
+      "path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "head": "b7f67b8a6a5f91b23826306ae8e1ca43da71e095",
+      "tree": "d76500fad3874c3e38be1287d1ba7665f84d6b32",
+      "branch": "codex/reviewed-local-integration-r11",
+      "status": ""
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+      "branch": "codex/approved-reassess-identity-root-r2",
+      "status": ""
+    }
+  ]
+}

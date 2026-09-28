@@ -1,0 +1,9 @@
+{
+  "r12_lease_closed": true,
+  "worker": 81,
+  "name": "spine-intake-test-pg-81",
+  "port": 5582,
+  "source": "3d067a4617c6bf95efbb98208d57e70c41c13f8e",
+  "at": "2026-09-28T16:11:03.874458+00:00",
+  "scope": "One root historical predecessor collision; local existing image,600s child, immediate observed ID/Created/volume journal and owned cleanup only. No competing DB. No production implementation until actual semantic failure; no test missing-import RED credit."
+}

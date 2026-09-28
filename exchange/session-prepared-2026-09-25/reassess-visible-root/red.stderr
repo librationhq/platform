@@ -1,0 +1,115 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) ... 
+  test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8203,)) ... FAIL
+  test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8205,)) ... FAIL
+  test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279,)) ... FAIL
+  test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288)) ... FAIL
+test_approved_visible_identities_keep_exact_spelling (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_visible_identities_keep_exact_spelling) ... ok
+test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) ... 
+  test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8203,)) ... FAIL
+  test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8205,)) ... FAIL
+  test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279,)) ... FAIL
+  test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288)) ... FAIL
+test_candidate_visible_identities_keep_exact_spelling (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_visible_identities_keep_exact_spelling) ... ok
+test_no_module_gates_emptiness_on_strip (packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip.test_no_module_gates_emptiness_on_strip) ... FAIL
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8203,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 48, in test_approved_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(8205,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 48, in test_approved_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 48, in test_approved_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_approved_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_approved_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 48, in test_approved_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8203,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(8205,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279,))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_candidate_invisible_only_identity_refuses_without_values (packages.spine.tests.test_reassess_identity_visible.ReassessIdentityVisible.test_candidate_invisible_only_identity_refuses_without_values) (codepoints=(65279, 8203, 8205, 12288))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity_visible.py", line 56, in test_candidate_invisible_only_identity_refuses_without_values
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_no_module_gates_emptiness_on_strip (packages.spine.tests.test_reason_visible.NoGateMayGoBackToStrip.test_no_module_gates_emptiness_on_strip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reason_visible.py", line 1498, in test_no_module_gates_emptiness_on_strip
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        sorted(set(offenders)), [],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        "the same question, asked of the Unicode character database: "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        + str(sorted(set(offenders))))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['notify/reassess.py:141', 'notify/reassess.py:166'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'notify/reassess.py:141'
+
+- ['notify/reassess.py:141', 'notify/reassess.py:166']
++ [] : AN EMPTINESS GATE IS SPELLED `.strip()` AGAIN. `.strip()` is a whitespace routine and U+200B / U+200D / U+FEFF are not whitespace, so this asks whether a line was stated and cannot see that it was not. Call `packages.spine.reasons.has_visible_character` instead — it is the same question, asked of the Unicode character database: ['notify/reassess.py:141', 'notify/reassess.py:166']
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.201s
+
+FAILED (failures=9)

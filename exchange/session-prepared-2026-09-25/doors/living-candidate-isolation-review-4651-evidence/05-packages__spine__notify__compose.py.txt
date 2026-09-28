@@ -1,0 +1,32 @@
+Source a074ff4954224bd325c1e7c9dd2ed7b0bfefdb01:packages/spine/notify/compose.py
+Whole bytes 53354 SHA256 ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452
+Selected numbered lines, not byte-identical whole source.
+
+110: NEWEST_SNAPSHOT = (
+111:     "SELECT snapshot_id, recipient_count FROM spine.impact_snapshots "
+112:     "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+113:     "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1")
+114: 
+739:         cur.execute(NEWEST_SNAPSHOT, (tenant_id, card_id, harm_correction))
+740:         snap = cur.fetchone()
+741:         if snap is None:
+742:             raise ValueError(
+743:                 f"card {card_id!r} has no sealed assessment in the "
+744:                 f"{'harm_correction' if harm_correction else 'ordinary'} "
+745:                 f"lineage: §5.6 binds the approval to the recipient SET, "
+746:                 f"and there is no set of this notice's kind")
+747:         snapshot_id = str(snap[0])
+748:         if state not in ("draft", "pending_approval"):
+749:             # `pending_approval` is approvable too (Q-19 door F3): after a
+750:             # reassess re-touch/invalidation the approval was CLEARED and
+751:             # the ruled "fresh gate" is exactly this act — the statespec's
+752:             # own lawful exit. Re-signing something already IN FLIGHT
+753:             # (approved/dispatching/active/terminal) stays refused: that
+754:             # would record a ceremony that did not happen.
+755:             raise ValueError(
+756:                 f"notice {notice_id!r} is {state!r}: an approval MOVES a "
+757:                 f"draft or a re-touched pending_approval, and re-signing "
+758:                 f"something already in flight would record a ceremony "
+759:                 f"that did not happen")
+760:     artifact = rendering_artifact(conn, tenant_id=tenant_id,
+761:                                   snapshot_id=snapshot_id,
