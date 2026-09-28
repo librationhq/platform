@@ -1,0 +1,9 @@
+{
+  "old_sha256": "89ba7758669d3e8cb3924677b94bd8fd51fa588d6a21ebf1339c91dafa3a1d90",
+  "new_sha256": "ad07f885e0e5c4abf3f82a00247a6d3aa4b012968e5e96a32f35fcf2e165148f",
+  "only_changes": [
+    "exact source b9a4",
+    "artifact suffix cure"
+  ],
+  "prior19expectations_unchanged": true
+}

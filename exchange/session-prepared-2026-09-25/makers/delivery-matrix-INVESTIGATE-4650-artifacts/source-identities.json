@@ -1,0 +1,282 @@
+[
+  {
+    "path": "exchange/CAPABILITY_LEDGER.md",
+    "git_blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+    "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+    "bytes": 122608,
+    "selected_lines": [
+      [
+        1,
+        118
+      ],
+      [
+        139,
+        139
+      ],
+      [
+        164,
+        164
+      ]
+    ]
+  },
+  {
+    "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+    "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+    "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+    "bytes": 18678,
+    "selected_lines": [
+      [
+        1,
+        55
+      ]
+    ]
+  },
+  {
+    "path": "exchange/RULINGS_2026-09-24.md",
+    "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+    "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+    "bytes": 116281,
+    "selected_lines": [
+      [
+        390,
+        424
+      ]
+    ]
+  },
+  {
+    "path": "GROUNDWORK.md",
+    "git_blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b",
+    "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+    "bytes": 65621,
+    "selected_lines": [
+      [
+        206,
+        236
+      ]
+    ]
+  },
+  {
+    "path": "ARCHITECTURE.md",
+    "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+    "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+    "bytes": 155474,
+    "selected_lines": [
+      [
+        810,
+        890
+      ]
+    ]
+  },
+  {
+    "path": "fix_plan.md",
+    "git_blob": "6d5b52bfacbefef8b67d3063da0a15cf332dea78",
+    "sha256": "711a0a2ff12e4e698c2e266274e2f971efa677edb8228d4530833ea438f10b15",
+    "bytes": 1532809,
+    "selected_lines": [
+      [
+        9451,
+        9495
+      ]
+    ]
+  },
+  {
+    "path": "db/migrations/0006_approvals_and_projections.sql",
+    "git_blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+    "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+    "bytes": 10667,
+    "selected_lines": [
+      [
+        111,
+        145
+      ]
+    ]
+  },
+  {
+    "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+    "git_blob": "df4f628a9384b8abf5b87629a2aecfa916c46264",
+    "sha256": "7565760c2f81cb15f76c4edaa58623531ccaaa80c4e06ceece51b67138029ace",
+    "bytes": 6655,
+    "selected_lines": [
+      [
+        1,
+        150
+      ]
+    ]
+  },
+  {
+    "path": "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+    "git_blob": "d005d5884e94695c5eb048c680c6812647d828ca",
+    "sha256": "f2eb72859366dd8d6e89266abf692c887de8917b409b88eb1c10a8ae4c12f9e7",
+    "bytes": 4297,
+    "selected_lines": [
+      [
+        1,
+        70
+      ]
+    ]
+  },
+  {
+    "path": "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+    "git_blob": "2a6473c193a87299f63df0bc931944c26b9e76ae",
+    "sha256": "7e78463570e6b0448168ed5014e879626a25c9d62bebfbca79ab52532476ec27",
+    "bytes": 4537,
+    "selected_lines": [
+      [
+        1,
+        120
+      ]
+    ]
+  },
+  {
+    "path": "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+    "git_blob": "c5a77b260aefe3cc18a8c2fccfbbec24882cb43d",
+    "sha256": "ed00b5a5ae506ae8fd6ada2a90f0685b2168c529d3bc01d77339385870f218c1",
+    "bytes": 5863,
+    "selected_lines": [
+      [
+        1,
+        39
+      ]
+    ]
+  },
+  {
+    "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+    "git_blob": "f25c65a4bad3f7cbfabe7af959cb846c6aaae956",
+    "sha256": "99d9be2b82c9b836d7d1bb6e4534b34c1125a4129050d567b334a66ef5d8fc1e",
+    "bytes": 8931,
+    "selected_lines": [
+      [
+        1,
+        163
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/notify/send.py",
+    "git_blob": "afeccdfb183177de0b8155a938bc511ff295ba02",
+    "sha256": "c75f048801fc910b142a7f0e90e47eba015cb77a4183c3f53aaa7874451c82ca",
+    "bytes": 99368,
+    "selected_lines": [
+      [
+        1,
+        105
+      ],
+      [
+        130,
+        251
+      ],
+      [
+        1009,
+        1046
+      ],
+      [
+        1408,
+        1501
+      ],
+      [
+        1504,
+        1731
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/notify/provider.py",
+    "git_blob": "fb995e85d754405a9c9ef8186a00689385ad8dd9",
+    "sha256": "0aaeadccf933ae794e6c60abb362d40ca602f18da0356982d9458ec92a56f67e",
+    "bytes": 1411,
+    "selected_lines": [
+      [
+        1,
+        31
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/notify/email.py",
+    "git_blob": "5652fc5c9a9d7bd5e8390204592658fbcb8397d6",
+    "sha256": "b7bc321c68619594b6d3d786aeed1852ca6d665073038c5f730fbfa078ce934f",
+    "bytes": 3133,
+    "selected_lines": [
+      [
+        1,
+        100
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/notify/sms.py",
+    "git_blob": "36ab494c4f61c3b8eb99d5ee56644548369f3615",
+    "sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659",
+    "bytes": 2506,
+    "selected_lines": [
+      [
+        1,
+        100
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/api/app.py",
+    "git_blob": "802f3c4463628128dbf6c28f358343dfbf0dd107",
+    "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+    "bytes": 85938,
+    "selected_lines": [
+      [
+        824,
+        908
+      ],
+      [
+        1164,
+        1218
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_send_worker.py",
+    "git_blob": "770bde4f639422a084cbd2f4f386f6cb83f76f76",
+    "sha256": "90bf234953ef20f70d9b373ed99e87b37e9004ef3e26804844092a0bc01a04b6",
+    "bytes": 57842,
+    "selected_lines": [
+      [
+        220,
+        303
+      ],
+      [
+        596,
+        641
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_cascade_cancel.py",
+    "git_blob": "81e4c5423840d22b52dded9f1db3e2fe85bd58f0",
+    "sha256": "9b4974cdad95e83520e997269303230c7bb411c2058aa754043c840f7d27d475",
+    "bytes": 52840,
+    "selected_lines": [
+      [
+        388,
+        531
+      ],
+      [
+        586,
+        723
+      ],
+      [
+        893,
+        940
+      ]
+    ]
+  },
+  {
+    "path": "packages/spine/tests/db_util.py",
+    "git_blob": "ef0a37a89084d7ffb2a5a3367fadbe41826e9873",
+    "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "bytes": 3843,
+    "selected_lines": [
+      [
+        1,
+        82
+      ]
+    ]
+  }
+]

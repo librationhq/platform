@@ -1,0 +1,89 @@
+*Landed copy: 17 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/all-five.log",
+    "bytes": 1169,
+    "sha256": "99eed52d81ecd8cb09afde4a4b531985cdc4add5f008e4d71fd5884e32bf1b9b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/check-results.json",
+    "bytes": 1266,
+    "sha256": "c4bccedc6f36f6424fc4064bc32bb509d405454b23a3df89f890ce7cf5207601"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/commit-metadata.txt",
+    "bytes": 1413,
+    "sha256": "509c6aa1127034f842297d8f4a1c21178d47ea78d38117612087e32de56e5c76"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/count-boundaries.json",
+    "bytes": 242,
+    "sha256": "231c4bbbbb395e7e37c263c822043cfb0c3c13ff896d8b8b26d272877f339233"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/diff-check.log",
+    "bytes": 413,
+    "sha256": "3a3014d7cbd4d7554f59f006c78875bc5ba005c22479659fda3e31719ecf6dac"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/finalize-account.py",
+    "bytes": 22486,
+    "sha256": "a04140f61d0404af297d5e6cdb68d4252354fc003331ecb906a54dc6f29fac56"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/focused.log",
+    "bytes": 3965,
+    "sha256": "dfe7c86ffad8457491e10bbdf2b8ca48e57f270020fc34a5d8607526baee0744"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/input-receipts.json",
+    "bytes": 2801,
+    "sha256": "5626a9a808e3bc6a4a10dc10848c0dbe1c1348e51b9cd8736c6f56b1a9185a8b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/map.log",
+    "bytes": 353,
+    "sha256": "b5e04cdb41c6a762b746c36bede1dbf0228defb824123fe99bc28c3f2d06153a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/numstat.txt",
+    "bytes": 146,
+    "sha256": "0107a28725b217c98ad6c5f9846c3f5744c6ba11a2c76ef90739ba9c051f2adf"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/ordinary-observations.json",
+    "bytes": 19709,
+    "sha256": "470708d710b901d19c70becf991146cb675750c81a3fb426d0903e62f9f5caca"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/ordinary-probe.py",
+    "bytes": 2366,
+    "sha256": "51b5097baa56aff7637e8b3fcb3d562cd3e57d0cc829f733520d9c3e6dc59700"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/release.json",
+    "bytes": 1721,
+    "sha256": "23e591977a4e997f535ac1efd46e844f268d1b5c632e1355ce77c448c3098b70"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/run-checks.py",
+    "bytes": 1464,
+    "sha256": "ce1830cbda6134c79de983c852bf032af17ab49484c1e7517ec58ae6290905de"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/source-audit.json",
+    "bytes": 22608,
+    "sha256": "5a9b0c15a03b6bf3be207ce905b4acbcdb1c748f26204955f1ccf14c9ce20a2b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/source-audit.py",
+    "bytes": 2848,
+    "sha256": "207219b70e3f433e60e151539bc59e21f4985a3f8ad83f184166f4edc7d7c3bd"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645-artifacts/source.diff",
+    "bytes": 29056,
+    "sha256": "fd6762a53c2c73301a5221f49853cc00f4b675dba37ab77a21b2001d23f5f5df"
+  }
+]

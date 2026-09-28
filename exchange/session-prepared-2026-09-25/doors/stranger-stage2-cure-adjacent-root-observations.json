@@ -1,0 +1,64 @@
+{
+  "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+  "cases": [
+    {
+      "case": "plan_metadata_numeric",
+      "refused": true,
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ]
+    },
+    {
+      "case": "plan_shards_float",
+      "refused": true,
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ]
+    },
+    {
+      "case": "ledger_line_float",
+      "refused": true,
+      "refusals": [
+        "claims: Refused: source ledger/residues changed"
+      ]
+    },
+    {
+      "case": "claim_line_float",
+      "refused": true,
+      "refusals": [
+        "claims: Refused: claim identity/state/promotion"
+      ]
+    },
+    {
+      "case": "original_reference_float",
+      "refused": true,
+      "refusals": [
+        "copy: Refused: original/derivative identity changed"
+      ]
+    },
+    {
+      "case": "stage1_false_float",
+      "refused": true,
+      "refusals": [
+        "identity: Refused: Stage1 scope promotion"
+      ]
+    },
+    {
+      "case": "stage_exit_bool",
+      "refused": true,
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ]
+    }
+  ],
+  "original19case_rerun_mismatches": [],
+  "lawful_and_arbitrary_operational_declarations_explicitly_unverified": true,
+  "declared_anchor_now_refused": true,
+  "old_tests_and_docs_exact_prefixes": true,
+  "exact_changed_paths": [
+    "packages/spine/tests/test_stranger_ceremony.py",
+    "tools/STRANGER_STAGE2.md",
+    "tools/stranger_ceremony.py"
+  ],
+  "scope": "Seven new public-function adjacent controls using the original independent literal-model inputs; no maker factory or backend/runtime. Plus checks of retained original19 outputs under PR56 declared scope."
+}

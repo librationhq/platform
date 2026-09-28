@@ -1,0 +1,96 @@
+{
+  "base": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+  "head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "changed_paths": [
+    "packages/spine/tests/test_stranger_namespace.py",
+    "tools/STRANGER_NAMESPACE.md",
+    "tools/stranger_namespace.py"
+  ],
+  "old_doc_exact_prefix": true,
+  "all_old_test_definitions_exact": [
+    "model",
+    "payload",
+    "receipt",
+    "NamespaceRecordTest",
+    "test_independent_positive_is_consistency_not_runtime_qualification",
+    "test_rehashed_lifecycle_corruptions_are_refused",
+    "test_rehashed_identity_status_and_terminal_corruptions_are_refused",
+    "test_receipt_and_outer_binding_corruptions_are_refused",
+    "test_public_file_boundary_refuses_missing_truncated_and_duplicate_json",
+    "test_cli_keeps_model_unqualified_and_refuses_wrong_source_or_host",
+    "test_actual_supervisor_refuses_this_host_before_any_output"
+  ],
+  "three_original_scenario_assignment_ast_exact": true,
+  "held_program_parsed_not_executed": true,
+  "held_program_bytes_literals": [
+    "b'READY\\n'",
+    "b'GO\\n'"
+  ],
+  "all14bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457"
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c"
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf"
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a"
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  ],
+  "all_other_tracked_paths_unchanged_by_git_diff": true,
+  "map_unchanged": true,
+  "preserved_refs": {
+    "codex/stranger-namespace-4651": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+    "codex/stranger-namespace-cure-4651": "452bc9c79443b44a71e70373ec014683884e6b08",
+    "codex/stranger-explain-verdict-cure-4651": "77475881def7f3594806c7e94623d0ab50b100c8",
+    "codex/as-recorded-ledger-door-4651": "7ef5c855734d926c152624986eb66adfa2ca677c"
+  },
+  "clean": true
+}

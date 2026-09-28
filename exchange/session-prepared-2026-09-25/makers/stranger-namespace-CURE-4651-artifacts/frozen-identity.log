@@ -1,0 +1,17 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 3c87ab3010ea5fb821c30ec1fb8584010eae588b
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:03:51 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:03:51 2026 +0530
+
+    fix: type namespace start identities and add held qualification protocol
+    
+    PR57 source/pure-only cure of independently refused24438. Apply strict identity validation to the start supervisor. Add one fixed held-child acknowledgement/release profile, exact typed marker and journal-prefix binding, atomic no-replace publication, owned file identity checks and finite readiness/release/reap deadlines. No actual namespace, child tree, Docker/image probe or runtime qualification occurred. Validation remains consistency only, never authenticated execution or Stage2 completion.
+    
+    Work manifest: tools/stranger_namespace.py; additive packages/spine/tests/test_stranger_namespace.py; dated append tools/STRANGER_NAMESPACE.md. Generated map unchanged. Every old test definition, original scenario assignment, old doc prefix and all14 Stage1 bindings conserved. Exact24438 red:3 wrong-type failures plus17 absent-feature errors, explicitly distinct. Candidate21 pure/static tests pass. Deterministic positive/supervisor-loss/journal-path-loss plan is unexecuted and awaits separate runtime lease. Independent ordinary/bypass and admission remain pending.
+    
+    Landing-Basis: unattended · PR57 and ruling100 · bounded namespace source/pure cure; independent review and runtime qualification pending
+    Codex-Session: maker4651 · stranger-namespace-cure · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

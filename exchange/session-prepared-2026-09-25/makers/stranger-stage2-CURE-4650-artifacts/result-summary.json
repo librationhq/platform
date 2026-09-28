@@ -1,0 +1,19 @@
+{
+  "red": {
+    "tests": 5,
+    "unittest_seconds": 19.923,
+    "failures": 15,
+    "exit": 1,
+    "observations": 25,
+    "accepted": 15
+  },
+  "final": {
+    "tests": 56,
+    "unittest_seconds": 81.382,
+    "exit": 0,
+    "observations": 25,
+    "accepted": 1
+  },
+  "same_new_tests_red_to_green": true,
+  "all_real_flags_false_in_50_recorded_observations": true
+}

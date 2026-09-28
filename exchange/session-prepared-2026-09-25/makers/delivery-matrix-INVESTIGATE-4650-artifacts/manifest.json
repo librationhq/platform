@@ -1,0 +1,43 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_utc": "2026-09-28T09:38:15.064221+00:00",
+  "kind": "read-only investigation companions, not runtime evidence",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650-artifacts/condition-search.json",
+      "bytes": 9774,
+      "sha256": "d97391154eb777cf051f33dad470e34aebe12fdd3d8901585e1f8fb32e96f6a4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650-artifacts/source-excerpts.txt",
+      "bytes": 153377,
+      "sha256": "12bc098cf05662caf35a1a8491af2dd203d443b1837041f5bcebf82537594b30"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650-artifacts/source-identities.json",
+      "bytes": 6297,
+      "sha256": "7076e1f7cc4f2a4d7b3b903756e7b98a96f9af603359291039a28cee065988c1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650-artifacts/static-census.json",
+      "bytes": 9123,
+      "sha256": "f181b67838553cb000f87f06c936b86700ec82b30dc3ec77c36682624c9cb19d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650-artifacts/workspace-state.json",
+      "bytes": 433,
+      "sha256": "b5f29fa2950be893b6c28e88f7cec624c0da14776d93f9867ba8dd1670be06c9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650.md",
+      "bytes": 28293,
+      "sha256": "19d9d8819102640f83bc327d059238a91c8ffeba412d28c42952739718352aea"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/delivery-matrix-source-audit-4650.py",
+      "bytes": 6354,
+      "sha256": "b32208573585c4b16b0dda9196effac7e18e18861e07a4ca3d58ca1af3404a04"
+    }
+  ]
+}

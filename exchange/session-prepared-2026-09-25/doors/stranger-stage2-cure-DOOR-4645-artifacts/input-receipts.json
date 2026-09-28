@@ -1,0 +1,39 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/stranger-stage2-cure-DOOR-4645.md",
+    "bytes": 2904,
+    "sha256": "95721716a891df518cae737bd284593fc9df29c9181112eb6dd08362b9fb042d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650.md",
+    "bytes": 9395,
+    "sha256": "ac1b2b715eebd9383a4ff11d00882bff2f168e4e4ce5441baf62c25743239da9"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/manifest.json",
+    "bytes": 8354,
+    "sha256": "86ffd534e5d2f70737c5d923e1bb971092074b1b1895146fd026fcfc4f8a9f47"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/register-revert-supplement-DRAFT.md",
+    "bytes": 1883,
+    "sha256": "d699b6e94e6da4962a22822f1d56c5dbc0c90c94b8457bb4bc6172a832af85bb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-synthetic-DOOR-4645.md",
+    "bytes": 15647,
+    "sha256": "4e6abe89813a4e7213f15c7fe9f5f5eb0560cea0c7f7c70d082335a8c80300b1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-synthetic-DOOR-4645-artifacts/manifest.json",
+    "bytes": 5159,
+    "sha256": "5617e3fb67852dc62e2953d69681d4b9200fd9b36bc5bb78991e422a6cbf9c98"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645.md",
+    "bytes": 20410,
+    "sha256": "f38129b8c9383892c7bcebf575cb1b7a011fd1608f4c2900c2dd27878978de8a"
+  }
+]

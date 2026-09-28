@@ -1,0 +1,375 @@
+{
+  "kind": "static source census, NOT executed tests or independent expected oracle",
+  "commit": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "states": [
+    "queued",
+    "sending",
+    "dispatched",
+    "gateway_accepted",
+    "carrier_delivered",
+    "confirmed_read",
+    "outcome_ambiguous",
+    "endpoint_suppressed",
+    "failed"
+  ],
+  "nonidentity_store_edges": [
+    [
+      "queued",
+      "sending"
+    ],
+    [
+      "queued",
+      "endpoint_suppressed"
+    ],
+    [
+      "sending",
+      "dispatched"
+    ],
+    [
+      "sending",
+      "gateway_accepted"
+    ],
+    [
+      "sending",
+      "failed"
+    ],
+    [
+      "sending",
+      "outcome_ambiguous"
+    ],
+    [
+      "gateway_accepted",
+      "carrier_delivered"
+    ],
+    [
+      "gateway_accepted",
+      "failed"
+    ],
+    [
+      "gateway_accepted",
+      "confirmed_read"
+    ],
+    [
+      "carrier_delivered",
+      "confirmed_read"
+    ],
+    [
+      "dispatched",
+      "gateway_accepted"
+    ],
+    [
+      "dispatched",
+      "failed"
+    ],
+    [
+      "dispatched",
+      "confirmed_read"
+    ],
+    [
+      "dispatched",
+      "outcome_ambiguous"
+    ]
+  ],
+  "nonidentity_store_edge_count": 14,
+  "channels_from_0006": [
+    "in_app",
+    "sms",
+    "push",
+    "email",
+    "voice"
+  ],
+  "phase1_channels_from_ruling71": [
+    "sms",
+    "email"
+  ],
+  "admissible_sms_email_states": [
+    "queued",
+    "sending",
+    "dispatched",
+    "gateway_accepted",
+    "carrier_delivered",
+    "outcome_ambiguous",
+    "endpoint_suppressed",
+    "failed"
+  ],
+  "store_valid_ordered_pairs_per_channel": 64,
+  "store_legal_pairs_per_channel": 19,
+  "store_refused_valid_pairs_per_channel": 45,
+  "confirmed_read_update_attempts_per_channel": 8,
+  "confirmed_read_illegal_origin_grid_cells_per_channel": 9,
+  "accept_state": {
+    "sms": "gateway_accepted",
+    "email": "dispatched"
+  },
+  "dlr_moves": [
+    {
+      "channel": "sms",
+      "event": "delivered",
+      "from": "gateway_accepted",
+      "to": "carrier_delivered"
+    },
+    {
+      "channel": "sms",
+      "event": "failed",
+      "from": "gateway_accepted",
+      "to": "failed"
+    },
+    {
+      "channel": "email",
+      "event": "delivered",
+      "from": "dispatched",
+      "to": "gateway_accepted"
+    },
+    {
+      "channel": "email",
+      "event": "delivered",
+      "from": "gateway_accepted",
+      "to": "gateway_accepted"
+    },
+    {
+      "channel": "email",
+      "event": "failed",
+      "from": "dispatched",
+      "to": "failed"
+    },
+    {
+      "channel": "email",
+      "event": "failed",
+      "from": "gateway_accepted",
+      "to": "failed"
+    },
+    {
+      "channel": "email",
+      "event": "failed",
+      "from": "failed",
+      "to": "failed"
+    },
+    {
+      "channel": "email",
+      "event": "complaint",
+      "from": "dispatched",
+      "to": "failed"
+    },
+    {
+      "channel": "email",
+      "event": "complaint",
+      "from": "gateway_accepted",
+      "to": "failed"
+    },
+    {
+      "channel": "email",
+      "event": "complaint",
+      "from": "failed",
+      "to": "failed"
+    }
+  ],
+  "dlr_attempt_bound": 3,
+  "old_dlr_nonidentity_cells": 7,
+  "old_dlr_identity_cells": 3,
+  "old_test_methods": {
+    "packages/spine/tests/test_send_worker.py": [
+      {
+        "class": "SendWorker",
+        "method": "test_the_HAPPY_path_dispatches_and_DLRs_confirm",
+        "line": 220
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED",
+        "line": 253
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_REFUSAL_is_failed_never_dressed_as_delivered",
+        "line": 304
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_TRANSPORT_DEATH_is_outcome_ambiguous",
+        "line": 314
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_NO_ENDPOINT_or_opt_out_is_SUPPRESSED_and_sealed",
+        "line": 361
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_the_FENCE_still_governs_frozen_means_NOTHING_sends",
+        "line": 387
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_DECLARED_ONLY_person_is_ROWED_the_whole_shield",
+        "line": 412
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_MID_LOOP_freeze_STOPS_the_next_send_typed",
+        "line": 470
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_the_CEILING_holds_an_sms_row_can_never_claim_read",
+        "line": 511
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_REVOKED_declaration_is_WITHHELD_and_recorded",
+        "line": 524
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_the_CEILING_survives_the_TWO_STEP_bypass",
+        "line": 596
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields",
+        "line": 625
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link",
+        "line": 653
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_the_LITERAL_is_GONE_from_the_send_module",
+        "line": 724
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line",
+        "line": 776
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE",
+        "line": 796
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_RE_POINTED_approval_is_refused_by_the_WIRE_BELT",
+        "line": 828
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_seam_that_declares_NO_WIRE_is_refused_BEFORE_THE_FENCE",
+        "line": 893
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_RESUME_and_RELEASE_ask_the_seams_FIRST_too",
+        "line": 970
+      },
+      {
+        "class": "SendWorker",
+        "method": "test_a_BLANK_wire_is_NO_wire_refused_by_name",
+        "line": 1036
+      }
+    ],
+    "packages/spine/tests/test_cascade_cancel.py": [
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_DELIVERED_primary_CANCELS_the_held_fallback",
+        "line": 237
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_FAILED_primary_does_NOT_cancel_the_fallback",
+        "line": 256
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_sibling_AT_THE_WIRE_is_NOT_cancelled",
+        "line": 267
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed",
+        "line": 283
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row",
+        "line": 292
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_an_ESP_COMPLAINT_SUPPRESSES_the_ENDPOINT_and_FAILS_the_row",
+        "line": 324
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_COMPLAINT_AFTER_A_BOUNCE_still_SUPPRESSES",
+        "line": 359
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW",
+        "line": 388
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING",
+        "line": 415
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN",
+        "line": 443
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL",
+        "line": 471
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA",
+        "line": 503
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling",
+        "line": 531
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_the_WEBHOOK_IS_NOT_AN_ENUMERATION_ORACLE",
+        "line": 560
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal",
+        "line": 586
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS",
+        "line": 649
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY",
+        "line": 724
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_a_BAD_BODY_is_refused_422_with_nothing_echoed_under_a_root_path_too",
+        "line": 812
+      },
+      {
+        "class": "CascadeCancel",
+        "method": "test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones",
+        "line": 881
+      },
+      {
+        "class": "TheExhaustionBoundIsPinned",
+        "method": "test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound",
+        "line": 927
+      }
+    ]
+  }
+}

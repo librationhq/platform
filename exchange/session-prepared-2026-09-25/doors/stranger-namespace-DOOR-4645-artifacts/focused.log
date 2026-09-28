@@ -1,0 +1,32 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["/opt/homebrew/opt/python@3.14/bin/python3.14", "-m", "unittest", "packages.spine.tests.test_stranger_namespace", "packages.spine.tests.test_suite_integrity", "packages.spine.tests.test_tenancy_guard.CensusDetectionTest", "-v"], "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform", "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65", "scope": "pure/static; no namespace child, DB, Docker or probe"}
+test_actual_supervisor_refuses_this_host_before_any_output (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_actual_supervisor_refuses_this_host_before_any_output) ... ok
+test_cli_keeps_model_unqualified_and_refuses_wrong_source_or_host (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_cli_keeps_model_unqualified_and_refuses_wrong_source_or_host) ... ok
+test_independent_positive_is_consistency_not_runtime_qualification (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_independent_positive_is_consistency_not_runtime_qualification) ... ok
+test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) ... ok
+test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) ... ok
+test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) ... ok
+test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) ... ok
+test_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)
+**THE AXIS THE SET CONVERSION DROPPED — and it needs its own ... ok
+test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)
+**v1.20 makes skipping an existing check a campaign P0, and ... ~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+ok
+test_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)
+**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+test_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)
+The reachability half. A glob that matched nothing, or a scan ... ok
+test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED)
+A real reader whose query filters `tenant_id = %(t)s` never ... ok
+test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject)
+A reword of prose must not change the verdict. When the only ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 27.865s
+
+OK

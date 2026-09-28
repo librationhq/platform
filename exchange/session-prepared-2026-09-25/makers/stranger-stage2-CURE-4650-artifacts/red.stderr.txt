@@ -1,0 +1,160 @@
+*Landed copy: 15 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) ... 
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='index-bool') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='index-float') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='stage1-int') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='stage1-float') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='metadata-int') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='alternates-int') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='filters-int') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='gitlinks-int') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='shared-int') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='shards-float') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='ledger-line-float') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='claim-line-float') ... FAIL
+  test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='original-length-float') ... FAIL
+test_pr56_existing_strict_type_neighbors_remain_refused (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_existing_strict_type_neighbors_remain_refused) ... ok
+test_pr56_declared_anchor_symlink_refuses (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_declared_anchor_symlink_refuses) ... FAIL
+test_pr56_arbitrary_operational_bytes_are_explicitly_unverified (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_arbitrary_operational_bytes_are_explicitly_unverified) ... FAIL
+test_pr56_identity_public_artifacts_and_lawful_model_preserved (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_identity_public_artifacts_and_lawful_model_preserved) ... ok
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='index-bool')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : index-bool
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='index-float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : index-float
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='stage1-int')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : stage1-int
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='stage1-float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : stage1-float
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='metadata-int')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : metadata-int
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='alternates-int')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : alternates-int
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='filters-int')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : filters-int
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='gitlinks-int')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : gitlinks-int
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='shared-int')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : shared-int
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='shards-float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : shards-float
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='ledger-line-float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : ledger-line-float
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='claim-line-float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : claim-line-float
+
+======================================================================
+FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='original-length-float')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 269, in test_pr56_exact_json_types_and_adjacent_equalities
+    self.assertFalse(result['model_valid'], name)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : original-length-float
+
+======================================================================
+FAIL: test_pr56_declared_anchor_symlink_refuses (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_declared_anchor_symlink_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 303, in test_pr56_declared_anchor_symlink_refuses
+    self.assertFalse(result['model_valid'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_pr56_arbitrary_operational_bytes_are_explicitly_unverified (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_arbitrary_operational_bytes_are_explicitly_unverified)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 314, in test_pr56_arbitrary_operational_bytes_are_explicitly_unverified
+    self.assertIs(result.get('operational_redactions_verified'), False)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not False
+
+----------------------------------------------------------------------
+Ran 5 tests in 19.923s
+
+FAILED (failures=15)

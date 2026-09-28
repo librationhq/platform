@@ -1,0 +1,679 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+  "files": [
+    {
+      "path": "doors/stranger-stage2-cure-BYPASS-root.md",
+      "bytes": 3800,
+      "sha256": "9dded18cea07138fc07a1d4ce1966c1e74dc5eb7290b39859b4b10d743b81cfa"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root.py",
+      "bytes": 8937,
+      "sha256": "ad07f885e0e5c4abf3f82a00247a6d3aa4b012968e5e96a32f35fcf2e165148f"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root.log",
+      "bytes": 5652,
+      "sha256": "dc1cad34a1c6606eef26a0548c7f4676d032cf251d007a60405b750e501f8f2f"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-observations.json",
+      "bytes": 5652,
+      "sha256": "dc1cad34a1c6606eef26a0548c7f4676d032cf251d007a60405b750e501f8f2f"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-derivation.json",
+      "bytes": 289,
+      "sha256": "edf13cd2a7d149d18701ecbadb4dd47b966df2c51d260e2ecb9176c0b86d669c"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root.py",
+      "bytes": 4283,
+      "sha256": "d62f913705e5e1e8da58a83018ee7737c44a8e7224aaa7a594c9b1e0c6c5ad98"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root.log",
+      "bytes": 1821,
+      "sha256": "df3d422829ba5925c5a625daaf19b647b9c4bb5718b24eca3070ba6e2061dceb"
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-observations.json",
+      "bytes": 1821,
+      "sha256": "df3d422829ba5925c5a625daaf19b647b9c4bb5718b24eca3070ba6e2061dceb"
+    }
+  ],
+  "reconstructible_fixture_inventory": [
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/arbitrary_redaction_label/derivative/trace.txt",
+      "bytes": 30,
+      "sha256": "1acd78eeb97339d812c0d8ffd637fc61fbaa3c4d6b1e3ef90a6ffe6d16e4634c",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/arbitrary_redaction_label/input-report.json",
+      "bytes": 14031,
+      "sha256": "16c6d84b779e30f42fd8d28a5641a23ce756dbb5ea306e1970e1f28eaada3ef2",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/arbitrary_redaction_label/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/arbitrary_redaction_label/result.json",
+      "bytes": 727,
+      "sha256": "38896338d6bf50af7c11d9ceb3cdd117accd0b3c4b4e18c8aa21fd265b3ce1b5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/bool_index/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/bool_index/input-report.json",
+      "bytes": 14035,
+      "sha256": "ce85e06646d7c93c1fca06e4c88c44dc3056719a4504d0d4d68ee8eb4e6a19c9",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/bool_index/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/bool_index/result.json",
+      "bytes": 807,
+      "sha256": "40c13288db06c6f42da37c07cd92b25e7dece7101ed680f4b20452142c32bc5e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/lawful/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/lawful/input-report.json",
+      "bytes": 14031,
+      "sha256": "aec2b39c8ad58364f77829467fc3156b5ca76cebce29810f7712cad94c61c691",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/lawful/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/lawful/result.json",
+      "bytes": 727,
+      "sha256": "38896338d6bf50af7c11d9ceb3cdd117accd0b3c4b4e18c8aa21fd265b3ce1b5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/nonstory_promoted/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/nonstory_promoted/input-report.json",
+      "bytes": 14027,
+      "sha256": "633c76d2f85189d12a2b8b2cf196c83bcfc7226bf13678e4fdefc5ff33f925c6",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/nonstory_promoted/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/nonstory_promoted/result.json",
+      "bytes": 726,
+      "sha256": "b7315df0d8609e92e9117eac587bcf17e5c90b318cab461f4f3bb3e165ec6495",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/numeric_stage1_false/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/numeric_stage1_false/input-report.json",
+      "bytes": 14027,
+      "sha256": "1a17eeccb52f4f97fd22db48a3b78560623a95bd34df593952e224b1794f2677",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/numeric_stage1_false/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/numeric_stage1_false/result.json",
+      "bytes": 779,
+      "sha256": "b13e7efe7cec174dd27dbf498a16677513a54fa9e1414bf140b4de6785e78303",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/payload-anchor-link",
+      "kind": "symlink",
+      "target": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-cure-bypass-root-artifacts/symlink_anchor",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/public_ca_changed/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/public_ca_changed/input-report.json",
+      "bytes": 14027,
+      "sha256": "8631401c469231ce639b11a7bd741a389ad4b63783ae9fe5153ad0764865212e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/public_ca_changed/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/public_ca_changed/result.json",
+      "bytes": 704,
+      "sha256": "fe8dcd2ea592751739db05be62ada3fb8666d33b0cf6d676c4887355ced11f1b",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/raw_truncation/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/raw_truncation/input-report.json",
+      "bytes": 14031,
+      "sha256": "aec2b39c8ad58364f77829467fc3156b5ca76cebce29810f7712cad94c61c691",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/raw_truncation/raw/trace.txt",
+      "bytes": 9,
+      "sha256": "227b1c2e53cfd4a3dc1cc26c83b9c4fccef2130f905aef3123fdc3dc2c9e4df6",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/raw_truncation/result.json",
+      "bytes": 694,
+      "sha256": "a91bdf56ec3135f6baf11d1f0457e99f0a7cdf6715fe6843b6bc1ecccdb47e1e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/receipt_numeric_ack/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/receipt_numeric_ack/input-report.json",
+      "bytes": 14028,
+      "sha256": "de4c6212cdfeeed46c525553525d16ea4dd84088e6d4285ab098aebbf5362e4e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/receipt_numeric_ack/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/receipt_numeric_ack/result.json",
+      "bytes": 697,
+      "sha256": "b515dcfd410d1b506303a03d36a354feda20264bc806cae3a3973bcecf115b8d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_cleanup_failure/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_cleanup_failure/input-report.json",
+      "bytes": 14071,
+      "sha256": "416f2fbaceb2aa55e5473cce9706072cb4eadbadd5294287f753cf52e8276d45",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_cleanup_failure/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_cleanup_failure/result.json",
+      "bytes": 808,
+      "sha256": "ea0d1f0e6aaa668ceae8c48f9e3962ef4a6b5db9c0b834c65e08156b8c59925b",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_unknown/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_unknown/input-report.json",
+      "bytes": 14031,
+      "sha256": "a3c2a96bb2186b9e86e52a831f2d523d7f5f8bf0ed9e5903063f1dd0ade5a2cb",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_unknown/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/resource_unknown/result.json",
+      "bytes": 786,
+      "sha256": "dc77c80c31006ab6c0922de24e4f359b5a859d70c2f6bc4ac1586334adfdf298",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/row_state_promoted/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/row_state_promoted/input-report.json",
+      "bytes": 14031,
+      "sha256": "cee293b49c4f436b9bb7a38ca71ce61fe0a415539f6e01187f2f8a6c7857c837",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/row_state_promoted/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/row_state_promoted/result.json",
+      "bytes": 714,
+      "sha256": "11fdce44fe7fd12c3c98c22877588ec8224a9ceeeb8a4d57bff44470aa1bd3e9",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/source_drift/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/source_drift/input-report.json",
+      "bytes": 14031,
+      "sha256": "2550611b465f620283fa5b23b15e56c5123568a9a4309d6c28903d5ee28b0636",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/source_drift/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/source_drift/result.json",
+      "bytes": 922,
+      "sha256": "47929e50afc48ff4397b0a631c4314b7455a8c065c37095e5ce5a0338cf75a74",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage1_promotion/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage1_promotion/input-report.json",
+      "bytes": 14030,
+      "sha256": "eb52d840cb5e8a6687ff2d8c9820569f7d84e63ee867164b9d6a941c466bccbf",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage1_promotion/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage1_promotion/result.json",
+      "bytes": 779,
+      "sha256": "b13e7efe7cec174dd27dbf498a16677513a54fa9e1414bf140b4de6785e78303",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_duplicate/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_duplicate/input-report.json",
+      "bytes": 14747,
+      "sha256": "4e0dcdbbd8ccc61e6466425a7f6d3fd309abd06efa68fa437626a32b07773817",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_duplicate/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_duplicate/result.json",
+      "bytes": 789,
+      "sha256": "7aa59d627b2537b5b2d4968dcb5eda9013b815e6dbab04c45110fc026ad2b51d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_failed/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_failed/input-report.json",
+      "bytes": 14032,
+      "sha256": "d5daba69ae66e8fa9b9e9f02c7ad45238b89c1d45b284aacccc5065ac334460b",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_failed/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_failed/result.json",
+      "bytes": 808,
+      "sha256": "f1da747f5dac82c63102c7e3b0fae615ecdc150df31aafb5ccad400da6fba54f",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_missing/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_missing/input-report.json",
+      "bytes": 13426,
+      "sha256": "f4d48c8fc369dda882aef0eef10f8dc46a6564834b312284ce2ce999fc594295",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_missing/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/stage_missing/result.json",
+      "bytes": 775,
+      "sha256": "31568b6b6e1dbe3de4912ab74836bf3d3718d08b4bffee38f67a5e9ecba7d2a0",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/summary_promotion/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/summary_promotion/input-report.json",
+      "bytes": 14030,
+      "sha256": "758165ca87577670a6b8cdce46d50062ba9a81de7c0a694e13ae2ee724bb0ff6",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/summary_promotion/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/summary_promotion/result.json",
+      "bytes": 808,
+      "sha256": "9ae41b09e4b512f336fb6c2d0c9a0f72b1bcc906ae71c0a30275b0d5e566f588",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/symlink_anchor/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/symlink_anchor/input-report.json",
+      "bytes": 14031,
+      "sha256": "aec2b39c8ad58364f77829467fc3156b5ca76cebce29810f7712cad94c61c691",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/symlink_anchor/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/symlink_anchor/result.json",
+      "bytes": 696,
+      "sha256": "695deb581b8768895c70f8430d5366db69b4807f559442f98407c0b3f712459a",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/wrong_run_receipt/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/wrong_run_receipt/input-report.json",
+      "bytes": 14018,
+      "sha256": "bb41bf1172d70699c195e5d7841db568fc18709117b05606a059491d61031f8e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/wrong_run_receipt/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-bypass-root-artifacts/wrong_run_receipt/result.json",
+      "bytes": 708,
+      "sha256": "be5e91bc9d87a0d484449577451d9fa3d70c3c1ad2a6b375e4d58006733cbd29",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/claim_line_float/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/claim_line_float/input-report.json",
+      "bytes": 14033,
+      "sha256": "3240318cde321e8290dd8289a7a2033cc317e31bd298470cce3fe400c2dc74d4",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/claim_line_float/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/claim_line_float/result.json",
+      "bytes": 714,
+      "sha256": "11fdce44fe7fd12c3c98c22877588ec8224a9ceeeb8a4d57bff44470aa1bd3e9",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/ledger_line_float/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/ledger_line_float/input-report.json",
+      "bytes": 14033,
+      "sha256": "7a8756f095ff6b943542a3355bce842eff2d9dd0246dfa35714badcf1258f9bc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/ledger_line_float/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/ledger_line_float/result.json",
+      "bytes": 714,
+      "sha256": "f8652f50879ff51e3a458d24823ed69a2427c8abdccdf13360ba66d5ea131431",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/original_reference_float/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/original_reference_float/input-report.json",
+      "bytes": 14033,
+      "sha256": "28ca8463127c293b9cffe4e0c0fdb55d4438a984d613808c49670eb61b88f6ab",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/original_reference_float/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/original_reference_float/result.json",
+      "bytes": 710,
+      "sha256": "d561a8569673a4ad55818299242d129dae628c9b26f94a29426307f01dc356ca",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_metadata_numeric/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_metadata_numeric/input-report.json",
+      "bytes": 14028,
+      "sha256": "4b7130c6e69c2bd677b74113f9f772dd9c2ece33009e8ca1212d0222aac3d24b",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_metadata_numeric/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_metadata_numeric/result.json",
+      "bytes": 807,
+      "sha256": "40c13288db06c6f42da37c07cd92b25e7dece7101ed680f4b20452142c32bc5e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_shards_float/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_shards_float/input-report.json",
+      "bytes": 14033,
+      "sha256": "3171eb321635810b9dd25acac5686a310357c8ecff6d14750afa98ddc04ea289",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_shards_float/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/plan_shards_float/result.json",
+      "bytes": 807,
+      "sha256": "40c13288db06c6f42da37c07cd92b25e7dece7101ed680f4b20452142c32bc5e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage1_false_float/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage1_false_float/input-report.json",
+      "bytes": 14029,
+      "sha256": "c9d96417c173b6f8d75f21efa3657baff4ad6d820dbd01eb7e406dcd13395c19",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage1_false_float/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage1_false_float/result.json",
+      "bytes": 779,
+      "sha256": "b13e7efe7cec174dd27dbf498a16677513a54fa9e1414bf140b4de6785e78303",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage_exit_bool/derivative/trace.txt",
+      "bytes": 29,
+      "sha256": "ecf796e56d4bd737c972b5709fa85c670ad1b9d64f4c5ef0ab5b8286f898fe11",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage_exit_bool/input-report.json",
+      "bytes": 14035,
+      "sha256": "42b501683654e3a11a58b389acc0dc421605af6113324ca280300f45fca4f4fc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage_exit_bool/raw/trace.txt",
+      "bytes": 36,
+      "sha256": "6bd9fbfba6284dfa5ab80b37a0ddc0bb051b869f94d5f9aa452cc266543c061d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-stage2-cure-adjacent-root-artifacts/stage_exit_bool/result.json",
+      "bytes": 811,
+      "sha256": "d407e76f008f367213ac0d152a297a124d6962f05d3ba94fe6111124b067b655",
+      "copied": false
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "path": "packages/spine/tests/test_stranger_namespace.py",
+    "bytes": 16762,
+    "lines": 293,
+    "sha256": "dc4a94997fb8b6e8dda9b432d47b4c01a2a61001ea1cb396d85a98c38477a987"
+  },
+  {
+    "path": "tools/STRANGER_NAMESPACE.md",
+    "bytes": 14845,
+    "lines": 223,
+    "sha256": "7934959c435e18d57c3019913927df843db02ac9fc5064459c5b3ab425d464b9"
+  },
+  {
+    "path": "tools/stranger_namespace.py",
+    "bytes": 21094,
+    "lines": 457,
+    "sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"
+  }
+]

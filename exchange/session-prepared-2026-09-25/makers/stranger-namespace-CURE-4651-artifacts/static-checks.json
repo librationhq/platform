@@ -1,0 +1,94 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "--head",
+      "3c87ab3010ea5fb821c30ec1fb8584010eae588b"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.4756008329859469
+  },
+  {
+    "name": "map-check",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 1.039465707988711
+  },
+  {
+    "name": "diff-check",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--check",
+      "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "3c87ab3010ea5fb821c30ec1fb8584010eae588b"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.017783707997296005
+  },
+  {
+    "name": "frozen-diff",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "3c87ab3010ea5fb821c30ec1fb8584010eae588b"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.018113583006197587
+  },
+  {
+    "name": "frozen-numstat",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--numstat",
+      "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "3c87ab3010ea5fb821c30ec1fb8584010eae588b"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.017060209007468075
+  },
+  {
+    "name": "frozen-identity",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "show",
+      "-s",
+      "--format=fuller",
+      "3c87ab3010ea5fb821c30ec1fb8584010eae588b"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.017388832988217473
+  },
+  {
+    "name": "frozen-status",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "status",
+      "--porcelain"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.035831083019729704
+  }
+]

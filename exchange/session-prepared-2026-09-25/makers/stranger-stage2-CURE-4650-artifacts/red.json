@@ -1,0 +1,18 @@
+{
+  "base": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities",
+    "packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_existing_strict_type_neighbors_remain_refused",
+    "packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_declared_anchor_symlink_refuses",
+    "packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_arbitrary_operational_bytes_are_explicitly_unverified",
+    "packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_identity_public_artifacts_and_lawful_model_preserved"
+  ],
+  "exit": 1,
+  "start_unix": 1790586378.532419,
+  "elapsed_seconds": 20.015034914016724,
+  "tool_sha256": "a75e6772b98706fb0368015c707a686788c6eb8b9593bda5ececaabfe8a8ea84"
+}

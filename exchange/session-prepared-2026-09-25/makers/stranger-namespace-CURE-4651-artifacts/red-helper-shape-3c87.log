@@ -1,0 +1,108 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) ... 
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='source_sha256', value=1) ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='source_sha256', value='short') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='attempt', value=True) ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='namespace', value='invalid') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='schema') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='source_sha256') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='nonce') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='prefix_records') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='prefix_bytes') ... FAIL
+  test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='namespace') ... FAIL
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='source_sha256', value=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 279, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='source_sha256', value='short')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 279, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='attempt', value=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 279, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (field='namespace', value='invalid')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 279, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='schema')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 289, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='source_sha256')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 289, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='nonce')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 289, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='prefix_records')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 289, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='prefix_bytes')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 289, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_marker_helpers_refuse_malformed_shapes_even_in_matching_context (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context) (release_field='namespace')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 289, in test_marker_helpers_refuse_malformed_shapes_even_in_matching_context
+    with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+FAILED (failures=10)

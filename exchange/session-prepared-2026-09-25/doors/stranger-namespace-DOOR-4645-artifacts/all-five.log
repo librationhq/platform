@@ -1,0 +1,14 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["/opt/homebrew/opt/python@3.14/bin/python3.14", "evals/check_landing.py", "--base", "77475881def7f3594806c7e94623d0ab50b100c8", "--head", "24438a0fbbb0a73fbee6b84e607e085f858b1b65"], "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform", "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65", "scope": "pure/static; no namespace child, DB, Docker or probe"}
+check_landing: base 77475881def7  head 24438a0fbbb0  1 commit(s)  4 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 1 commit(s), parsed by `git interpret-trailers --parse`
+  · 24438a0 declares: unattended · PR55 and ruling100 · source-only namespace qualification 
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 507 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

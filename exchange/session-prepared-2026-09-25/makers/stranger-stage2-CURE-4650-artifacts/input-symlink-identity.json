@@ -1,0 +1,13 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "entries": [
+    {
+      "path": "doors/stranger-stage2-bypass-root-artifacts/payload-anchor-link",
+      "kind": "symlink",
+      "target": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-bypass-root-artifacts/symlink_anchor",
+      "copied": false
+    }
+  ],
+  "targets_match_without_following": true
+}

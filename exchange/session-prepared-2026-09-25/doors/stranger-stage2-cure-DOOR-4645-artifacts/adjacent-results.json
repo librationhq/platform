@@ -1,0 +1,156 @@
+{
+  "comparator_cases": [
+    {
+      "case": "null",
+      "actual": null,
+      "expected_value": null,
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "bool",
+      "actual": false,
+      "expected_value": false,
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "int",
+      "actual": 0,
+      "expected_value": 0,
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "float",
+      "actual": 0.0,
+      "expected_value": 0.0,
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "string",
+      "actual": "0",
+      "expected_value": "0",
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "dict-order",
+      "actual": {
+        "a": 1,
+        "b": [
+          false,
+          null
+        ]
+      },
+      "expected_value": {
+        "b": [
+          false,
+          null
+        ],
+        "a": 1
+      },
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "empty-list",
+      "actual": [],
+      "expected_value": [],
+      "equal_expected": true,
+      "equal_actual": true
+    },
+    {
+      "case": "bool-int",
+      "actual": false,
+      "expected_value": 0,
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "int-float",
+      "actual": 0,
+      "expected_value": 0.0,
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "bool-float",
+      "actual": false,
+      "expected_value": 0.0,
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "list-order",
+      "actual": [
+        1,
+        2
+      ],
+      "expected_value": [
+        2,
+        1
+      ],
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "nested-bool",
+      "actual": {
+        "x": [
+          0
+        ]
+      },
+      "expected_value": {
+        "x": [
+          false
+        ]
+      },
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "extra-key",
+      "actual": {
+        "x": 1,
+        "y": 2
+      },
+      "expected_value": {
+        "x": 1
+      },
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "list-length",
+      "actual": [
+        1,
+        2
+      ],
+      "expected_value": [
+        1
+      ],
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "different-value",
+      "actual": 1,
+      "expected_value": 2,
+      "equal_expected": false,
+      "equal_actual": false
+    },
+    {
+      "case": "string-number",
+      "actual": "1",
+      "expected_value": 1,
+      "equal_expected": false,
+      "equal_actual": false
+    }
+  ],
+  "six_original_probe_expectations_pass": true,
+  "five_real_flags_false_in_all_six": true,
+  "disclosure_success_and_copy_failure_boundaries_pass": true,
+  "lawful_public_identity_cli_empty_list_not_redaction_proof": true
+}

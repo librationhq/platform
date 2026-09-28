@@ -1,0 +1,4 @@
+2	1	ARCHITECTURE_MAP.md
+159	0	packages/spine/tests/test_stranger_namespace.py
+111	0	tools/STRANGER_NAMESPACE.md
+235	0	tools/stranger_namespace.py

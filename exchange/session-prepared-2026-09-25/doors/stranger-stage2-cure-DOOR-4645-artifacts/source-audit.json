@@ -1,0 +1,297 @@
+*Landed copy: 30 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+  "head": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+  "tree": "b2e8e0c5dbefb4dcbd93bfcf45158d59a4baee87",
+  "parents": [
+    "b0208d8bd7ca400d7a0b82512598effb931a0d4f"
+  ],
+  "old_tracked_paths": 1469,
+  "unchanged_paths": 1466,
+  "changed": [
+    "packages/spine/tests/test_stranger_ceremony.py",
+    "tools/STRANGER_STAGE2.md",
+    "tools/stranger_ceremony.py"
+  ],
+  "no_added_or_deleted_paths": true,
+  "map_unchanged": true,
+  "prefixes": [
+    {
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "old_bytes": 13949,
+      "new_bytes": 20417,
+      "exact_old_prefix": true
+    },
+    {
+      "path": "tools/STRANGER_STAGE2.md",
+      "old_bytes": 6987,
+      "new_bytes": 9006,
+      "exact_old_prefix": true
+    }
+  ],
+  "old_functions_byte_identical": 15,
+  "bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "unchanged": true
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "unchanged": true
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "unchanged": true
+    }
+  ],
+  "maker_manifest_verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/all-five.log",
+      "bytes": 772,
+      "sha256": "dda492b8cc0e12278da10391aa8315d2e4ffc60b0c3bc50d42f3d4a8ff41d721"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/audit_source.py",
+      "bytes": 2663,
+      "sha256": "47640ccb7e67eb26d1eabda2faca232ba7b4772d946d27d05f902f8b42b8c66f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/bypass-input-verification.json",
+      "bytes": 21702,
+      "sha256": "76f212af377b0f0b49b406bb3f4fdf8f8f9b8c46ab898fe3988509926fa9cc5e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/commit-message.txt",
+      "bytes": 1522,
+      "sha256": "09fbd900bc6b4ba2f73174eb10b0c8c229392283539d4c4f773cb4df43450fa5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/diff.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final-observations.json",
+      "bytes": 25066,
+      "sha256": "bada26d94a09661c2009e092fb0338accdcca381097bff4b285833ee8a56a320"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final.json",
+      "bytes": 446,
+      "sha256": "d6d8d8b7ff97d42a428b3242277dd95f627ed0c34d0336cabf33e09e6ab65359"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final.stderr.txt",
+      "bytes": 11256,
+      "sha256": "6f1f0ee36a19b511d985baec626b5673dd0f37b97a54941cd89ec104d33a670e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final.stdout.txt",
+      "bytes": 16534,
+      "sha256": "72dcffbab6d91498ef42db5cdf894b1a1d339dd0f1453484827e9035858b7797"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen-commit.txt",
+      "bytes": 1779,
+      "sha256": "e6b1c0f70ec735efa4b1c2f948d60cf40416b842cb0e41290754c4d7778719fb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen-numstat.txt",
+      "bytes": 115,
+      "sha256": "f0bc76630a36ed71f254e1d855cdd4396a33aec99e186ae944ae45dd30e23bb1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen-status.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen.diff",
+      "bytes": 15639,
+      "sha256": "04b07d209282294319646210b3785c229172f23e0adbbe7f285cd3048a3481df"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/green-source-before-run.json",
+      "bytes": 440,
+      "sha256": "ecb5670448597f147c335a89fc770a8ea0fb19814558d2da5a824a4079bc62e3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/green-tests.py",
+      "bytes": 20417,
+      "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/green-tool.py",
+      "bytes": 16547,
+      "sha256": "62839f76cd3470a68f4d51de42c4c1dc8048096a3013dd0c2009ee9d62a88618"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/input-symlink-identity.json",
+      "bytes": 377,
+      "sha256": "bb19233ebba46852a03ca6a3f94f857a770b0de980e24c160f618dd641c8adef"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/map.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/ordinary-input-verification.json",
+      "bytes": 5159,
+      "sha256": "5617e3fb67852dc62e2953d69681d4b9200fd9b36bc5bb78991e422a6cbf9c98"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red-observations.json",
+      "bytes": 19731,
+      "sha256": "7845afe36724a9c527b61cf5fb339c6ec657fb0fea26e1f8e642c31f946b3858"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red-tests.py",
+      "bytes": 20417,
+      "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red-tool.py",
+      "bytes": 15481,
+      "sha256": "a75e6772b98706fb0368015c707a686788c6eb8b9593bda5ececaabfe8a8ea84"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red.json",
+      "bytes": 904,
+      "sha256": "419ec546b3440ca0e4d90efe9ead5c036ad634d742a947534726c312f2e69811"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red.stderr.txt",
+      "bytes": 14320,
+      "sha256": "d5481693a5cda3de6730bbdcf10650a8f879fd95b6cce260a72d31a1117c5402"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red.stdout.txt",
+      "bytes": 12563,
+      "sha256": "7dd1c390bc1a15b5ecd2346e38abf209f3625b5cfac09869d84ab3223865c3e4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/register-revert-supplement-DRAFT.md",
+      "bytes": 1883,
+      "sha256": "d699b6e94e6da4962a22822f1d56c5dbc0c90c94b8457bb4bc6172a832af85bb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/result-summary.json",
+      "bytes": 368,
+      "sha256": "1314e03fbe765cb340511eddf77179e54d3c523a4120bffe93675a99ee76d962"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/source-audit.log",
+      "bytes": 428,
+      "sha256": "f535838178a20bccea39d07a3cd5b78a463f158b174e568dcc9c953bb1af9a46"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/source-conservation.json",
+      "bytes": 79018,
+      "sha256": "dcd96a5688924de68083ce3829b7f652a435cf1a19115559292e10bd81072ff2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/static-checks.json",
+      "bytes": 1103,
+      "sha256": "e5a77dbfc91cac8a4fad63b383f8a96915bdcdb98b93fecb2e2fed3009c027b2"
+    }
+  ],
+  "red_and_green_test_bytes_identical": true,
+  "red_source_matches_b020": true,
+  "green_source_matches_candidate": true,
+  "historical_red_summary": [
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='index-bool')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='index-float')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='stage1-int')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='stage1-float')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='metadata-int')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='alternates-int')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='filters-int')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='gitlinks-int')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='shared-int')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='shards-float')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='ledger-line-float')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='claim-line-float')",
+    "FAIL: test_pr56_exact_json_types_and_adjacent_equalities (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_exact_json_types_and_adjacent_equalities) (case='original-length-float')",
+    "FAIL: test_pr56_declared_anchor_symlink_refuses (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_declared_anchor_symlink_refuses)",
+    "FAIL: test_pr56_arbitrary_operational_bytes_are_explicitly_unverified (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_pr56_arbitrary_operational_bytes_are_explicitly_unverified)",
+    "Ran 5 tests in 19.923s",
+    "FAILED (failures=15)"
+  ],
+  "inventory": [
+    {
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "bytes": 20417,
+      "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+    },
+    {
+      "path": "tools/STRANGER_STAGE2.md",
+      "bytes": 9006,
+      "sha256": "4297b6b2beda058c955b36cf972171dc26a1f1ce347be5b4afb33722afc599ea"
+    },
+    {
+      "path": "tools/stranger_ceremony.py",
+      "bytes": 16547,
+      "sha256": "62839f76cd3470a68f4d51de42c4c1dc8048096a3013dd0c2009ee9d62a88618"
+    }
+  ]
+}

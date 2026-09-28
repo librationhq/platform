@@ -1,0 +1,13 @@
+{
+  "base": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+  "head": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+  "tree": "b2e8e0c5dbefb4dcbd93bfcf45158d59a4baee87",
+  "all_old_path_count": 1469,
+  "outside_allowlist_conserved_count": 1465,
+  "old_test_module_exact_prefix": true,
+  "docs_exact_prefix": true,
+  "bindings_actual_match": 14,
+  "old_branch_preserved": true,
+  "real_node_modules_preserved": true,
+  "clean": true
+}

@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-09-28T09:49:34.111Z",
+  "info": {
+    "total_token_usage": {
+      "input_tokens": 202154121,
+      "cached_input_tokens": 196962048,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 907796,
+      "reasoning_output_tokens": 291519,
+      "total_tokens": 203061917
+    },
+    "last_token_usage": {
+      "input_tokens": 110250,
+      "cached_input_tokens": 109824,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 912,
+      "reasoning_output_tokens": 516,
+      "total_tokens": 111162
+    },
+    "model_context_window": 258400
+  }
+}

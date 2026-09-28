@@ -1,0 +1,11 @@
+{
+  "captured_utc": "2026-09-28T09:34:15.427956+00:00",
+  "source_read_commit": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "workspace_head": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+  "workspace_tree": "b2e8e0c5dbefb4dcbd93bfcf45158d59a4baee87",
+  "branch": "codex/stranger-stage2-cure-4650",
+  "status_porcelain": "",
+  "no_project_imports": true,
+  "no_db_runtime": true,
+  "dependency_files_not_accessed_or_mutated": true
+}

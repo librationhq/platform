@@ -1,0 +1,14 @@
+{
+  "tools/stranger_ceremony.py": {
+    "bytes": 16547,
+    "sha256": "62839f76cd3470a68f4d51de42c4c1dc8048096a3013dd0c2009ee9d62a88618"
+  },
+  "packages/spine/tests/test_stranger_ceremony.py": {
+    "bytes": 20417,
+    "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+  },
+  "tools/STRANGER_STAGE2.md": {
+    "bytes": 9006,
+    "sha256": "4297b6b2beda058c955b36cf972171dc26a1f1ce347be5b4afb33722afc599ea"
+  }
+}

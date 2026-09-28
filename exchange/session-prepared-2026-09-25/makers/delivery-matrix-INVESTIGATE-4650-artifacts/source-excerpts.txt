@@ -1,0 +1,2364 @@
+
+FILE exchange/CAPABILITY_LEDGER.md AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: # THE CAPABILITY LEDGER — what the platform can do, row by row, and what it cannot yet (v1, 2026-09-25)
+2: 
+3: *Ruling 107 of 2026-09-25 put this file here; ruling 108 seals the completion claim once no row is RED; ruling 113 added the member's standing surface to Phase 1 and multilingual intake to Phase 5. The design is `THE_MEASURING_SYSTEM-2026-09-25.md` §2.1 and §2.9 (adopted by the founder the same day). The ledger is refused by `packages/spine/tests/test_capability_ledger.py`, which rides the `spine-statespec` shards: when a row claims more than the tree holds, the oracle goes red.*
+4: 
+5: **The first content.** The loop, AC, journey, integration, scope and gap rows were transcribed from the capability-to-acceptance map of investigator 4526, taken at `origin/main` `2a52b6a9` (`exchange/investigations/capability-map-INV-4526.md`, sha256 beginning `2483f33da7a73bfb`); the scope rows add ruling 113's two. The refusal rows were composed from the E\* and carve-out lists of investigator 4507's testing inventory (`exchange/investigations/testing-inventory-INV-4507.md` §3b and §4). Both files are cited here by the path they take when they land with the seventh records landing of 2026-09-25. Until then they are not in this tree, and a row's own `evidence` names only tracked paths, because the test refuses any other.
+6: 
+7: **What counts as an E\* witness.** E\* is the inventory's 171 tests (§3b) plus the tests admitted by a dated append to `exchange/TESTING_DOCTRINE.md` §8. E\* grows only that way. Today §8.7 admits one: `test_living_loop.py::LivingLoop::test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT`, which makes 172. That append lands with the same records landing. The carve-outs are the inventory's §4 rules. A row may also list an isolated witness, or a witness a door could not verify, beside an E\* or carve-out one. Such a witness does not count toward GREEN; it only shows where else the capability is exercised. I-5's `test_worker_seams` witness is one of these (doctrine §8.7).
+8: 
+9: **What a door report proves, as evidence.** It shows the witness's module run green at the door's own tree. The oracle on `main` re-runs every witness on every landing, in CI's six `spine-statespec` shards. The test's static witness check shows the witness's `def` is on this tree. A GREEN row's evidence must contain a line that names each witness module by its full name, as a whole token, beside a green run marker in the same segment of the line, on a line that reports no failure, error, skip or empty run (the test's rule 13; the short name without `test_` is not read, door 4533's A13; doors 4535 and 4536). The trees the cited doors ran:
+10: - 4426 (Journey 2): `9c4fcac5`
+11: - 4430 (the scanner cure): `3d713137`
+12: - 4447 (U2–U2c): `68351ac5`
+13: - 4448 (N2): `e42126ca`
+14: - 4450 (U11d): `5e44bab4`
+15: - 4454 (N1): `34e859fe`
+16: - 4455 (U2e): `8f831ce3`
+17: - 4464 (N2c): `298078c5`
+18: - 4470 (U11e): `701a7d00`
+19: - 4471 (U11g): `92bed13b`
+20: - 4472 (U2g): `2964a05c`
+21: - 4482 (U11h): `8f821b5d`
+22: - 4493 (U11e-c): `a49ce80e`
+23: - 4495 (U11j): `85c43276`
+24: - 4506 (P-2c): `f143af81`
+25: - 4510 (P-2d): `435a85d9`
+26: - 4514 (W-1b): `4ba676ce`
+27: - 4522 (R-1): `64b004d7`. This tree is not an ancestor of `main`: R-1 landed re-cut as `1ff71846`, and the proof-chain landings came after it.
+28: 
+29: *Correction, 2026-09-26 04:03 IST (records part 9; the co-founder account's cross-check B4 and B5, verified by the hand). The header's sentence that the capability map and the testing inventory are not in this tree was true at the ledger's first content and is not now — both are on main under exchange/investigations/ since the seventh records landing. The bullet above that singles out door 4522's tree as not an ancestor of main is true of every one of the eighteen trees listed — each landing was re-cut and rebased — so the sentence stands for all eighteen, not for 4522 alone.*
+30: - The August records (`evals/records/redoor-d122-2026-08-24.md`, `redoor-d124-2026-08-25.md`, `redoor-d127-2026-08-25.md`, `door-page-lane-2026-08-28.md`, `door-dispatch-lane-2026-08-29.md`) do not pin their trees in their text. Door 4533 checked that each witness `def` they are cited for predates the run.
+31: 
+32: **One door's could-not-verify, applied uniformly.** Doors 4506 and 4510 could not verify the verifier path on CI's OpenSSL 3.0.x (`ubuntu-latest`). Door 4506 said "OpenSSL 3.0.x (CI's)". Door 4510 said "The gate on Linux / CI `ubuntu-latest` … A real Ubuntu binary was not run". A row is not GREEN when every witness it names drives that path:
+33: - the loop-ends test;
+34: - `test_third_party_verifier`;
+35: - `test_proof_verify`;
+36: - `test_tsa_charter`;
+37: - `test_worker_seams`.
+38: 
+39: The test pins this list as `HEDGED`. CI runs these witnesses on `ubuntu-latest` on every landing, but no record of those runs is in this tree, so the hedge stands until a door records one.
+40: 
+41: *Correction, 2026-09-26 04:30 IST (maker 4585, on door 4579's record; a checker change under ruling 64). The hedge above is lifted. Door 4579 ran the five `HEDGED` witnesses (the loop-ends test by name, `test_third_party_verifier`, `test_proof_verify`, `test_tsa_charter` and `test_worker_seams`) at its tree `e04556f5` on ubuntu 24.04 with OpenSSL 3.0.13 (package `3.0.13-0ubuntu3.15`, the runner readme's string) and Python 3.12.14 (in door 4579's words "CI's own interpreter build": the `actions/python-versions` 3.12.14 tarball setup-python installs; its byte-equality with CI's tool-cache copy is in door 4579's could-not-verify), each alone and the five in one process (`Ran 58 tests in 285.381s`, `OK`), and ran the published CLI by hand GREEN (`evidence/doors/hedged-linux-run-2026-09-26/DOOR-4579.md`). Its residue stands, in its words (A2): the run was the amd64 userland under emulation on an arm64 host, "I know of no mechanism by which emulation would change `openssl ts` results, but I did not measure it", and a native x64 run needs the sealed workflow to print `openssl version`, which is the founder's act; and no CI log prints CI's own OpenSSL at test time (its could-not-verify). `HEDGED` is empty from this landing, its mechanism kept. Sixteen rows named the hedge: five return to GREEN (L-S1, L-S3, L-S4, I-5, R-S8.egress); ten keep AMBER for their own reasons, each row saying which (L-S8, I-11, J-1, J-2, J-3, J-4, J-5, G-J4-d, R-S8.tamper, R-S8.truncation); L-S5 stays GREEN and no longer says its loop-ends witness is `HEDGED`. A row whose witness that run did not include names it. The reconciling clause (4590 A3), the hand's reading under SR-7, reversible by the founder, as the hand recorded it at 05:41 IST and corrected at 05:55 IST in `exchange/DOCKET-2026-09-26.md`: the law "a door's could-not-verify keeps a row AMBER" governs a could-not-verify of the witnessed behaviour; door 4579 verified the behaviour the hedge waited on (the published verifier's OpenSSL path at 3.0.13) and could not verify the reproduction's provenance (emulation, the readme's version string, the Python build, pip's resolution, CI's per-module lines) — the emulation and the readme's version string are named in every moved row, the Python build, pip's resolution and CI's per-module lines in door 4579's report and the header's correction — residues, not a hedge on the witnesses; the founder may read it the other way and the digest puts it before him in the doors' words (4589 A4).*
+42: 
+43: *Note, 2026-09-25 (records door 4537, A7): `exchange/investigations/capability-map-INV-4526.md` lands with two restoration notes at its head (the reboot of 07:30 IST); the pinned digest `2483f33da7a73bfb…` is of its body, lines 3–770; the whole file hashes `f70824a4b17de7f4…`.*
+44: 
+45: ## What a row is
+46: 
+47: One row is one committed capability. There are six classes:
+48: - `loop`: the loop's eight steps, and the protect track.
+49: - `ac`: the sixteen acceptance criteria, and the gaps that serve them.
+50: - `journey`: the five roles' journeys, which are also the five essential journeys, and one sub-row per failure path.
+51: - `integration`: every integration the tree claims. Each is named by its own code's word, set as a `[tag]` at the head of the capability. The tag must be a word the named module's docstring uses.
+52: - `refusal`: the refusals a capability must make, by class and never by value, each with its witness.
+53: - `scope`: the committed scope beyond Phase 1, plus the Phase-1 items the other classes do not hold.
+54: 
+55: A row's class is the one its id names, and the test refuses any other: `AC-`, `G-A`, `G-FM-` are `ac`; `L-`, `G-LS-` are `loop`; `J-`, `G-J` are `journey`; `I-`, `G-I-` are `integration`; `R-` is `refusal`; `SC-` is `scope`.
+56: 
+57: The map's 67 gaps are rows `G-<gap id>`. They are the build's queue from this landing on.
+58: 
+59: The columns are fixed: `id · class · capability · mechanism · witness · floor · evidence · state`.
+60: - **mechanism**: `module::symbol` (importable), `route:<METHOD> <path>` (served by the app), `organ:<name>` (run by `worker.beat`) or `migration:<file>`. Several are separated by `;`. A `—` means nothing exists yet.
+61: - **witness**: `tests/<module>.py::<Class>::<test>`, with several separated by `;`. The test checks the names by syntax tree.
+62: - **floor**: `AC-n: <value> measured <date> box=<name> record=evidence/floors/<record>`, or `UNMEASURED`, or `n/a`. No floor record exists yet, so every `ac` row reads `UNMEASURED`. A loop, journey, integration or refusal row carries `n/a` because its floor is carried by the AC row it serves.
+63: - **evidence**: tracked files (a door report, a map, a record), separated by `;`. The files are listed by `git ls-files`: a directory, an untracked file or a walled path is refused. It may be empty. It may be `unsettled: <reason>` when the record cannot settle the state.
+64: 
+65: ## The state vocabulary (closed; each word is earned by the row's own columns, and the test checks each)
+66: 
+67: - **GREEN**: every one of these holds:
+68:   - the mechanism is named and exists;
+69:   - at least one witness is E\* or carve-out and is not `HEDGED`;
+70:   - the floor is measured or `n/a`;
+71:   - `evidence` holds a tracked door report whose text shows each witness module run green.
+72: 
+73:   The test checks the mechanism, the witness, the floor, the evidence and the hedge. It does not check E\* membership, which is the door's reading (the test's ceiling (a)).
+74: - **AMBER**: the mechanism and a witness are named, so the row is at least partly built. Its capability says which of these holds:
+75:   - the witness is isolated, or on a stand-in;
+76:   - the floor is `UNMEASURED`;
+77:   - a door's could-not-verify stands;
+78:   - only part is built.
+79: 
+80:   An AMBER row whose mechanism is `—` is admitted only as `unsettled: <reason>` in `evidence`, when the record cannot settle the state, and only on the rows the test pins as `UNSETTLED` (the three the record left unsettled; the set only shrinks).
+81: - **RED**: the mechanism is `—`, so it is not built on `main`. A row whose capability says its unit is in flight or doored but not landed may also be RED. **RED over AMBER:** an unbuilt `ac` row reads RED even though its floor is `UNMEASURED`.
+82: - **WAITS-FOUNDER**: blocked on the founder's own act. It is allowed only for the map's thirteen F-gated gaps, which the test pins as `WAITS_FOUNDER`.
+83: - **SCOPE-PHASE-n** (n from 2 to 5): committed scope for a later phase. It is never allowed for a row the rulings put in Phase 1. The test pins `SC-standing`, which ruling 113 put in Phase 1, and refuses it on every `ac`, `loop`, `journey` and `refusal` row, on every map gap (`G-`), and on an `SC-P<n>.` row naming a phase other than its id's.
+84: - **SUPERSEDED→id**: a later row replaced this one. `evidence` names the landing that did it, and the row it points at says `supersedes <this id>` in its capability and is neither RED nor itself superseded.
+85: 
+86: ## The law
+87: 
+88: - **Append-only in spirit.** A row is never deleted. A superseded row keeps its id, its state becomes `SUPERSEDED→<id>`, and its `evidence` names the landing that superseded it.
+89: - **A state changes only by a landing whose door cites the witness.**
+90: - **GREEN only by evidence a stranger can open.**
+91: - **The hedge is never promoted.** A door's could-not-verify keeps a row AMBER.
+92: - **Figures are copied from the measurement record, never summarised.**
+93: - **A capability cell never restates a date, a count or a run that a cited record carries; it names the record.** (Added 2026-09-26, records part 11, on the co-founder account's proposal P4 — accepted by the hand under ruling 33; enforced at consolidation once §3's mode exists. The first cures: AC-6, L-S2, G-J4-d.)
+94: - **The counts below are generated, never typed.** After any row change, run `python3 -m packages.spine.tests.test_capability_ledger` and paste its output as the block.
+95: - **Completion is a state of this table.** Design §0 says, verbatim:
+96: 
+97:   > **Functional completion** = the capability ledger (§2.1) has no red row within the committed scope (GROUNDWORK §6 Phases 1–5 as software; simulators named as such), on the current main, by the oracle.
+98: 
+99:   **The scope is an open question, named here.** Is "the committed scope" Phase 1 alone, or all of §6's functional software (Phases 1–5)? That is the capability map's §5 item 26, and it is his. Ruling 113's "not built before the completion claim", on multilingual intake, points to Phase 1 first. The `SCOPE-PHASE-n` rows carry the difference either way, and this ledger does not decide it.
+100: 
+101:   **Readiness for the examination** is design §0's full set: "the ledger green, the floors held (measured on the pinned box for Phase 1), every claimed integration with current evidence, the full oracle green, the required independent reviews complete, the five roles' journeys walked — and the stranger's clone (§2.6) reproduces all of it from the tree alone."
+102: 
+103: ## Counts
+104: ```text
+105: rows: 212
+106: class loop: 16
+107: class ac: 72
+108: class journey: 25
+109: class integration: 19
+110: class refusal: 63
+111: class scope: 17
+112: state GREEN: 59
+113: state AMBER: 59
+114: state RED: 64
+115: state WAITS-FOUNDER: 12
+116: state SCOPE-PHASE-2: 12
+117: state SCOPE-PHASE-4: 2
+118: state SCOPE-PHASE-5: 3
+139: | AC-3 | ac | Delivery states never coerce upward: the lawful-move trigger (0089) and the honesty ceiling, with the wire sealed on every move. The schema admits an email row at `gateway_accepted` (docket A3) | migration:0089_the_accept_moment_stops_moving.sql; packages.spine.notify.send::record_dlr | tests/test_send_worker.py::SendWorker::test_the_CEILING_holds_an_sms_row_can_never_claim_read; tests/test_cascade_cancel.py::CascadeCancel::test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row | UNMEASURED | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | AMBER |
+164: | G-A3 | ac | Per channel, a generator over the 0089 edge list: every ordered pair, 1,000 seeded sequences, and the 12 named conditions | — |  | UNMEASURED |  | RED |
+
+FILE exchange/MERGED_FLOORS_PROPOSAL.md AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: # MERGED FLOORS — the two-basis ratification artifact for §7b item 19
+2: 
+3: **Status: RATIFIED BY THE FOUNDER 2026-07-28 (D-058) — the floor of
+4: record. All five ★ ruled at first recommendation: AC-6 = 824 + the
+5: grading law · AC-7 = full manual depth + CDC ≥90 · AC-11 = two-tier
+6: 2k/20k · AC-12 = crisis bar + contention · AC-14 = 12 lanes + the
+7: operational legs.** · **Bases:** two
+8: independent external proposals from the same foreign model family under
+9: OPPOSITE information sets — `sealed-lane/DIRECTED_FLOORS.md` (vault-free,
+10: package-only) and `founder-lane/DIRECTED_FLOORS.md` (maximal knowledge) ·
+11: **Merger:** the accountable hand, per the founder's 2026-07-28 ruling 3
+12: (D-056) · **Date:** 2026-07-28
+13: 
+14: **How to read this.** Where the two lanes CONVERGE, the number stands on the
+15: strongest ground an external basis can give — two independent examiners,
+16: different context, same conclusion; ratification there is near-mechanical.
+17: Where they DIVERGE (marked **★**), the divergence itself is information:
+18: those are the floors where judgment is genuinely load-bearing, and each ★
+19: carries my recommendation with the reasoning. Nothing here amends canon by
+20: appearing here; on ratification the merged floor becomes the build-oracle
+21: floor of record, and the lane files remain the unedited evidence.
+22: 
+23: **The shared measurement law (both lanes converge; union of the two):**
+24: 
+25: 1. Zero tolerance in the gate for structural harms — an unapproved send,
+26:    wrong recipient, shield leak, false proof, dropped obligation, or
+27:    fabricated record answer is never a percentage (founder-lane law 1,
+28:    sealed "no mean hides a zero in a safety stratum").
+29: 2. Every run records code SHA, schema/release IDs, model + serving
+30:    metadata, dependency versions, seeds, UTC bounds, environment, raw
+31:    counts, failures, retries, latency histogram, artifact hashes. A summary
+32:    without raw denominators is not evidence (founder-lane law 2; sealed
+33:    seed/fault/verdict retention).
+34: 3. A "case" is a semantically independent fixture — paraphrases and reseeds
+35:    of the same semantic condition do not count (sealed); generated tests
+36:    report SATISFYING cases only, and every discovered failure becomes a
+37:    permanent fixture (both).
+38: 4. Timed/load tests: separate load generator, production-shaped staging,
+39:    warm-up, preloaded data at scale, three runs with the worst complete run
+40:    graded (founder-lane law 4; sealed §4 environment pinning).
+41: 5. The `3/n` binomial approximation sizes samples; it never converts a
+42:    finite test into a safety guarantee (founder-lane law 5; sealed uses the
+43:    same arithmetic honestly).
+44: 6. Fictional institutions and people only (both; D-018).
+45: 7. Floors are minima, not targets: exceeding needs no ceremony; lowering
+46:    one requires a founder-recorded amendment with the evidence that made
+47:    the lower number safer (sealed ruling; founder-lane concurs in FW-1).
+48: 
+49: ## The merged floor table
+50: 
+51: | Gate | Sealed lane | Founder lane | MERGED FLOOR (recommendation) |
+52: |---|---|---|---|
+53: | **AC-1** | 8 distinct end-to-end golden scenarios varying phrasing, location, dependency, shield direction, verification response | 30/30 consecutive clean-seed runs from a fresh fictional tenant, separate-process verifier, no manual edits, zero flakes | **Both dimensions: 8 distinct scenarios (variation) × clean-seed repetition to ≥30 total runs, zero flakes; fresh-tenant seeding; verifier invoked as a separate process over only the export + public material. PLUS the D-057 negative leg: reject/withdraw every draft on a card with a ratified audience — completion is red (FX-1) — and the D-059 extension leg: a late `closed_not_campus` disposition ending a ratified audience with neither final update nor discharge seal is red.** The lanes attack different gaming paths (special-casing one fixture vs flaky nondeterminism); the merged floor closes both. |
+54: | **AC-2** | 18 negatives = 6 governed send classes × 3 locks, attacked lock genuinely bypassed | 54 negatives = 9 authorization mutations × 3 locks × 2 channels + 200 worker-race trials per channel (invalidate between claim and wire) | **The union: the 9-mutation × 3-lock × 2-channel matrix (54) AND the 6-send-class × 3-lock matrix (18, deduped where cells coincide) + 200×2 race trials binding to the AUTHORIZATION EPOCH (D-057). Zero provider calls, zero dispatch records, on every one.** The mutation axis and the send-class axis are orthogonal; each lane saw one. |
+55: | **AC-3** | 24 traces = 12 per channel, enumerated conditions (replay, out-of-order, forged higher state, demotion, honesty ceiling) | 100% of the ordered state-pair matrix per channel + 1,000 randomized valid event sequences per channel; zero upward coercions; every state and guard visited | **Founder-lane shape (exhaustive pair matrix + 1,000 sequences/channel — the state sets are small, so exhaustive is cheap) with the sealed lane's 12 named per-channel conditions asserted as mandatory members of the generated coverage.** |
+
+FILE exchange/RULINGS_2026-09-24.md AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+390: ## 71 · AC-1'S TWO PHASE-1 CHANNELS ARE SMS AND EMAIL, AS PIVOTED AND AS BUILT — RULED 2026-09-24
+391: 
+392: **Asked:** "D-7 · AC-1's floor reads "at least one approved notice dispatched on both Phase-1
+393: channels with delivery states present in the export". GROUNDWORK §6 (append-only, unedited)
+394: names the in-app inbox plus SES email and makes "no SMS/push" a non-goal. Your channel pivot
+395: of 2026-08-07 (fix_plan.md:9284-9330; cited in intake.py and migration 0078) says "SMS/MMS IS
+396: THE PRIMARY CHANNEL … EMAIL IS THE FALLBACK … IN-APP is demand-driven", and the code follows
+397: the pivot (SMS and email seams exist; no in-app path). Which pair does the floor read?"
+398: 
+399: **Selected:** "A — SMS + email, as pivoted and built (Recommended)" — "Phase 1 demonstrates
+400: both on the ruled fake wires (an SMS row reaching gateway_accepted, an email row dispatched:
+401: honest states of a fake, present in the export). Real reach waits on your items: a Twilio
+402: account with toll-free verification and the SES test-mail domain. The in-app inbox joins
+403: when a pilot demands it. Cost: one sentence; nothing is re-built."
+404: 
+405: **Not selected:**
+406: - "B — in-app inbox + SES email, as §6 is written" — "Builds the in-app channel the pivot
+407:   made demand-driven; SMS, the pivot's primary, then carries no Phase-1 delivery evidence at
+408:   all."
+409: - "C — email only in Phase 1" — "A floor amendment by your hand, with evidence, narrowing
+410:   AC-1 to one channel."
+411: 
+412: **Amends or narrows:** AC-1's floor phrase "both Phase-1 channels" is read as SMS and email.
+413: `GROUNDWORK.md` §6's channel sentence (the in-app inbox plus SES email; "no SMS/push" as a
+414: non-goal) is superseded on that point by his channel pivot of 2026-08-07 for Phase 1; §6 is
+415: append-only and is not edited — this ruling is its reading. Phase 1 demonstrates on the
+416: ruled fake wires with their states disclosed as a fake's states in the export; the Twilio
+417: account with toll-free verification and the SES test-mail domain remain his items, and no
+418: real wire is connected without his word (ruling 20; the never-line). The in-app inbox is
+419: demand-driven, as the pivot says. Closes F-2 of
+420: `evidence/maps/skeleton-critical-path-2026-09-24.md` §6.
+421: 
+422: **Interest:** not named to him. The hand's interest is that AC-1 becomes demonstrable on
+423: what is built.
+424: 
+
+FILE GROUNDWORK.md AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+206: **Phase 1 · THE WALKING SKELETON** — one ADA/access-outage report through all
+207: eight steps, honestly, on the synthetic campus (T0/T1 throughout).
+208: *First commit:* §22 materialization + oracle wiring (D-009). *Scope:* member
+209: web report → typed intake → U1–U8 on pinned models → evidence-bearing operator
+210: console → routing from a ratified synthetic graph release → work order in our
+211: own store (CMMS adapter built to the contract, stubbed at the wire) → manual
+212: assignment + ack/stale clocks → criteria engine v1 (deterministic, synthetic
+213: memberships incl. declared dependencies) → composition + the three-lock
+214: approval invariant → delivery on the **member web surface's inbox** (the
+215: in-app channel, web read semantics — D-019) + real email via **SES to a
+216: designated test-mail domain we own** (sandboxed mailboxes; fictional persons
+217: stay fictional; `example.edu` remains fixtures-only) with per-channel honest
+218: states → per-tenant hash chain + per-card Merkle index + TSA anchoring +
+219: verifier v0 (D-014) → sealed proof-report export. **Tenant-scoped schema +
+220: FORCE RLS from the first migration, one synthetic tenant seeded — RLS is
+221: never a retrofit** (D-019). *Explicit non-goals:* no real campus data, no
+222: SMS/push, no live CMMS, no SSO (local auth), no Perception.
+223: *Acceptance criteria (each an oracle check; navigational note per FX-11:
+224: D-016 committed AC-1..12 as the walking-skeleton set — the crucible and
+225: exchange waves added AC-13..16, and **the committed set of record is
+226: AC-1..16** (successor statement recorded in D-056; D-016 unedited per the
+227: append-only law). **The quantitative floors for every AC are RATIFIED
+228: (item 19, D-058): `exchange/MERGED_FLOORS_PROPOSAL.md` is the floor of
+229: record** — minima, never targets; lowering one requires a founder-recorded
+230: amendment with evidence):*
+231: 
+232: | ID | Property proven | Negative test | Source cure |
+233: |---|---|---|---|
+234: | AC-1 | One synthetic report runs the whole loop to `resolved` + `protect_complete`; the shipped verifier validates the sealed export end-to-end (≥1 U-pass · both channels dispatched with delivery states · reporter ride-back, not attestation) | Protect completing on draft disposal alone is red; a late `closed_not_campus` ending a ratified audience without the corrected final update or the per-audience discharge seal is red | D-016 · BP-3 · FX-1/D-057 · D-059 |
+235: | AC-2 | Dispatch without approval is impossible at all three locks | Refusal proven at type, schema, AND worker layers | D-016 |
+236: | AC-3 | Delivery states never coerce upward | Per-channel upward-coercion bite tests refused | D-016 (§5.6a) |
+
+FILE ARCHITECTURE.md AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+810: the raw receipt reference.
+811: 
+812: **Provider-boundary honesty (cures S3-9):** the provider hop is at-least-once
+813: — no major messaging API accepts idempotency keys. The law: **duplicates over
+814: drops** for guidance (E5.4's duplicate-send harm is mitigated, not inverted
+815: into silent non-delivery); a worker crash between provider-accept and record
+816: leaves the projection in an explicit **`outcome_ambiguous`** state, reconciled
+817: post-recovery via provider message-list APIs; a poison event (crashes its
+818: worker repeatedly) **quarantines and pages** rather than retrying forever.
+819: **Precedence & clock (cures B-14):** an `outcome_ambiguous` projection waits
+820: one reconciliation window (Registry seed: 15 min) for the provider message-list
+821: API before the duplicates-over-drops law forces a resend; if the evidence
+822: source is itself degraded, the bound STILL HOLDS FOR EVERY RECIPIENT (cures
+823: X-13 — the old override let an ordinary recipient wait forever behind a
+824: dead message-list API): at the reconciliation window's expiry the
+825: duplicates-over-drops law FIRES REGARDLESS — resend, on the failover channel
+826: where one exists, sealed as `delivery.resent_on_ambiguity`; bounded retries
+827: then an operator task; an indefinite visible hold is a drop with a
+828: dashboard entry, and this machine does not take that trade for anyone —
+829: a duplicate is a tolerated harm, a drop is not, high-need or not.
+830: 
+831: #### 5.6a The delivery-honesty law, per channel
+832: 
+833: Every notice fans out into
+834: per-recipient-per-channel **delivery projections** (typed sub-objects of the
+835: card). Each projection advances through the three honest states only on the
+836: evidence that channel can actually give; states never coerce upward, and no
+837: aggregate counts a lower state as a higher one. What each state may be grounded
+838: in — the machine's evidence table:
+839: 
+840: | Channel | dispatched | gateway-accepted | confirmed-read | Honesty ceiling notes |
+841: |---|---|---|---|---|
+842: | In-app inbox | server write | client sync ACK | **first-party read event** | the only channel where confirmed-read is fully measurable; "opened detail" is the read bar, not "rendered in list" |
+843: | SMS | provider API accept | carrier DLR `delivered` (carrier-asserted; handset-level only where available) | **never** — link-tap proxy only, bot-filtered, branded short domain | read does not exist on SMS; DLR fidelity varies by carrier — measured empirically at pilot |
+844: | Push (APNs/FCM) | API submit | service accept (APNs 200 = Apple's server only) | **receipt AND open, conjunctively** — our NSE/SDK delivery receipt alone is *delivered*, never read; only the open event upgrades it | no per-device receipt exists without our own instrumentation; lock-screen display is never claimable |
+845: | Email | ESP accept | recipient MX SMTP 250 (bounces demote) | **never claimed** — opens are structurally corrupted (MPP ≈49% of opens); link-click = engagement floor, bot-filtered | the honest ceiling is "accepted by their mail server" |
+846: | Voice | call initiated | answered (AMD-qualified) | **DTMF acknowledgment** — the strongest affirmative confirm of any broadcast channel | reserved for high-need escalation |
+847: | Web outage page / signage (CAP) | published | — | — | broadcast surfaces: no per-person state exists, and none is ever invented |
+848: 
+849: **Consequences wired into the machine:** a recipient with no projection at
+850: gateway-accepted-or-better within the channel-timeout (a §18 Registry value,
+851: founder-ratified with the SLOs) is **unreached** — a
+852: failure to drive, logged as such; an unreached **high-need** recipient opens an
+853: escalation task routed to a named human who works the last inch (Goal §4.7).
+854: **Escalation clustering (cures B-13):** a provider-wide DLR brownout that trips
+855: many timeouts at once does NOT fan out one task per recipient — the
+856: channel-failure-cluster detector collapses them into a single operator
+857: incident with the affected cohort attached — **holding per-recipient timers
+858: only when the evidence says delivery likely succeeded and receipts are dark
+859: (a DLR/status brownout); when submits themselves are failing, per-recipient
+860: channel failover for high-need recipients stays LIVE (cures W4-P3a: a
+861: visibility outage and a delivery outage are different nights)** — so a
+862: status-API stall
+863: cannot bury the lone business-hours human under 400 tasks; genuine
+864: per-recipient last-inch work spawns as the cohort is worked down. **The
+865: damper is general, not channel-scoped (cures W3-4):** the same
+866: cluster-detector logic covers **pre-track stale-escalation storms** — a model
+867: brownout or queue-wedge that floods `received`, `routing_exception`, or
+868: `triage_review` (W13-2; example list completed per W14A-3) and later breaches those cards' B-18
+869: clocks *together* collapses to one incident with the cohort attached (per-card
+870: timers held while the shared cause is live), on the same principle: when the
+871: failure is the dependency, the escalation names the dependency once, not the
+872: operator four hundred times.
+873: The per-channel evidence grounding for every state transition is recorded in
+874: the proof log with the raw callback/receipt reference — "sent" can never
+875: quietly mean "reached."
+876: 
+877: **Compliance posture carried by this stage** (evidence S5): 10DLC under the
+878: standard Higher-Education/Account-Notifications use classes, institution-blessed
+879: sending identity, branded short domain; enrollment-time informational consent
+880: (never the emergency exception — routine notices are expressly not emergencies
+881: per the FCC's school ruling); opt-out honored ≤10 business days by automation;
+882: campus-subdomain email sending under the 2024+ bulk-sender rules.
+883: 
+884: ### 5.7 Prove — the sealed spine
+885: 
+886: #### Store physics
+887: 
+888: Every event:
+889: `{id, card_id, actor(human_id | ai_run_id | system_job), payload, prev_hash,
+890: row_hash, recorded_at}` on the sealed store: INSERT-only by privilege +
+
+FILE fix_plan.md AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+9451: > **⏱⏱ FOUNDER STRATEGIC RULING — 2026-08-07 (interactive; supersedes the
+9452: > G-21 channel fork and sets the NEXT CAMPAIGN). THE CHANNEL PIVOT:
+9453: > "use Messages for reporting incidents and for receiving incidents, with
+9454: > fallback to emails; email and in-app solutions if they ask us to."**
+9455: > Ruled on the card, all four:
+9456: > ① **SMS/MMS IS THE PRIMARY CHANNEL, BOTH DIRECTIONS** (iMessage/RCS =
+9457: > later upgrades, named honestly as SMS at pilot): members REPORT by
+9458: > texting the campus number (zero-install, works on every phone — the
+9459: > access statement) and RECEIVE notices the same way; EMAIL IS THE
+9460: > FALLBACK (SES adapter still ships in slice 1); IN-APP is demand-driven.
+9461: > **The tokenized NOTICE LANDING PAGE ships IN slice 1 as delivery
+9462: > infrastructure**: carrier DLRs prove hand-off, not eyes — the page-open
+9463: > is OUR witnessed event, the PROOF-OF-READ for every external channel,
+9464: > folding into the proof chain.
+9465: > ② **TWILIO + TOLL-FREE VERIFIED** for the pilot (DLR fidelity, MMS
+9466: > intake, days-not-weeks verification); 10DLC/short code at scale.
+9467: > Registration starts NOW with his business details (his hand).
+9468: > ③ **FALLBACK POLICY IS CLASS-DEPENDENT**: urgent/safety-adjacent →
+9469: > SMS + email in PARALLEL; routine → CASCADE (email only if no
+9470: > carrier-delivery within a window — the exact window value is a §7d-style
+9471: > seed HE ratifies; 15min was the example, not yet ratified). Quiet hours
+9472: > interact.
+9473: > ④ **LIVE MODEL: YES, NOW, BUDGETED** — real Anthropic calls in the
+9474: > understand pipeline; he sets the monthly ceiling + provides the key;
+9475: > prompt-hygiene review FIRST (no person-data outbound — the pii law
+9476: > extends to prompts); §5.1's protections get proven against reality
+9477: > BEFORE delivery depends on them.
+9478: > **ALSO RULED EARLIER THIS SESSION (the first card): the next arc is
+9479: > BOTH-TRACKS** — delivery grinds autonomously; the SURFACE design loop
+9480: > (PULSE→real frontend) runs between firings on his taste ("Locked —
+9481: > build it" law).
+9482: > **CONSENT BECOMES FIRST-CLASS MACHINERY** (fits the covenant): TCPA
+9483: > consent per person per channel from the SIS mirror, STOP/HELP, quiet
+9484: > hours — recorded facts; fictional 555-01xx numbers in every fixture;
+9485: > the tier vocabulary extends honestly (phone_matched). The §5.1a 911
+9486: > law translates to SMS (auto-reply footer + elevation under an open
+9487: > breaker).
+9488: > **STILL NEEDED FROM HIS HAND (blocks only the live-wire edges, not the
+9489: > build):** Twilio account + business details (TF verification) · the
+9490: > Anthropic key + monthly ceiling · the SES fallback DOMAIN · the
+9491: > fallback WINDOW value · the E9.2 SECOND-APPROVER rule · the A–E value
+9492: > rulings (Q-18 literals · Q-20 six send classes · Q-23 freshness 48h ·
+9493: > Q-24 runner cap 1800s · Q-25 kill-switch policy) · the CONSOLE
+9494: > placement fork (the named human's room) · the surface design lock.
+9495: > Everything to the SEAM is buildable now against local fake providers
+
+FILE db/migrations/0006_approvals_and_projections.sql AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+111:     recipient_ref text NOT NULL,
+112:     channel       text NOT NULL CHECK (channel IN
+113:                   ('in_app','sms','push','email','voice')),
+114:     state         text NOT NULL DEFAULT 'dispatched' CHECK (state IN (
+115:         'dispatched','gateway_accepted','confirmed_read',
+116:         'outcome_ambiguous','endpoint_suppressed','failed')),
+117:     receipt_ref   text,
+118:     updated_at    timestamptz NOT NULL DEFAULT now(),
+119:     FOREIGN KEY (tenant_id, notice_id)
+120:         REFERENCES spine.notices (tenant_id, notice_id),
+121:     -- 5.6a's HONESTY CEILING (states never coerce upward): read does not
+122:     -- exist on SMS; email opens are structurally corrupted — only the
+123:     -- channels with real first-party evidence may ever claim it.
+124:     CONSTRAINT delivery_honesty_ceiling CHECK (
+125:         state <> 'confirmed_read' OR channel IN ('in_app','push','voice'))
+126: );
+127: 
+128: ALTER TABLE spine.delivery_projections ENABLE ROW LEVEL SECURITY;
+129: ALTER TABLE spine.delivery_projections FORCE ROW LEVEL SECURITY;
+130: CREATE POLICY tenant_isolation ON spine.delivery_projections
+131:     USING (tenant_id = spine.current_tenant());
+132: 
+133: CREATE TABLE spine.impact_snapshots (
+134:     snapshot_id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+135:     tenant_id          uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+136:     card_id            uuid NOT NULL,
+137:     criteria_version   text NOT NULL,
+138:     graph_release_ref  text NOT NULL REFERENCES spine.releases (release_id),
+139:     memberships_digest bytea NOT NULL,
+140:     threshold_versions jsonb NOT NULL,
+141:     recipient_count    integer NOT NULL,
+142:     inclusion_traces   jsonb NOT NULL DEFAULT '[]',
+143:     created_at         timestamptz NOT NULL DEFAULT now(),
+144:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id)
+145: );
+
+FILE db/migrations/0070_one_delivery_truth_with_its_guards.sql AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: -- 0070 — the D1 door's cure at the schema: ONE delivery truth, guarded.
+2: --
+3: -- F5 (the incumbent I never found): 0006 already ratified
+4: -- `spine.delivery_projections` — per notice×recipient×channel WITH §5.6a's
+5: -- honesty ceiling (confirmed_read ONLY where first-party evidence exists:
+6: -- in_app/push/voice — SMS and email may NEVER claim read). 0069's
+7: -- `spine.deliveries` stood beside it as a parallel truth for exactly one
+8: -- commit. CONSOLIDATION: the incumbent gains the worker's pre-wire states
+9: -- and operational columns; the parallel table is DROPPED before any real
+10: -- row ever lived in it.
+11: --
+12: -- THE CHECK WIDENING IS A DECLARED L6 ACT (ALLOWED_WEAKENINGS['0070'] +
+13: -- the named= re-witness in db/apply_harness.py): the state list gains
+14: -- `queued`/`sending` (pre-wire honesty: bytes move only after
+15: -- queued→sending COMMITS, so a crash leaves evidence, never a guess) and
+16: -- `carrier_delivered` (the DLR's hand-off fact — DISTINCT from
+17: -- confirmed_read: a carrier's "delivered" is not eyes). The ceiling is
+18: -- RE-STATED VERBATIM — nothing about who may claim `confirmed_read`
+19: -- changes.
+20: --
+21: -- F4 (the guard shape carried, per 0051/0054/0055/0056):
+22: --   * delivery_projections: an UPDATE may only walk the worker's lawful
+23: --     edges (the honest-state machine IS the schema now); no DELETE; no
+24: --     TRUNCATE. INSERTs stay free — the incumbent's own harness inserts
+25: --     terminal in_app states directly, and creation-state freedom is its
+26: --     ratified grain.
+27: --   * member_contacts: supersede-ENFORCED (an UPDATE may ONLY set
+28: --     superseded_at — endpoint/opted_out rewrites are refused; a STOP or
+29: --     a new number is a NEW row); one LIVE contact per (member, channel)
+30: --     (the 0056 shape — no planner-chosen endpoint); no TRUNCATE.
+31: 
+32: BEGIN;
+33: 
+34: -- ── F5: extend the incumbent ─────────────────────────────────────────
+35: ALTER TABLE spine.delivery_projections
+36:     ADD COLUMN endpoint      text,
+37:     ADD COLUMN detail        text,
+38:     ADD COLUMN attempt_count integer NOT NULL DEFAULT 0,
+39:     ADD COLUMN created_at    timestamptz NOT NULL DEFAULT now();
+40: 
+41: ALTER TABLE spine.delivery_projections
+42:     DROP CONSTRAINT delivery_projections_state_check;
+43: ALTER TABLE spine.delivery_projections ADD CONSTRAINT
+44:     delivery_projections_state_check CHECK (state IN (
+45:         'queued','sending','dispatched','gateway_accepted',
+46:         'carrier_delivered','confirmed_read','outcome_ambiguous',
+47:         'endpoint_suppressed','failed'));
+48: 
+49: -- one row per person per channel per notice — retries move ONE row.
+50: ALTER TABLE spine.delivery_projections ADD CONSTRAINT
+51:     delivery_one_row_per_person_channel
+52:     UNIQUE (tenant_id, notice_id, recipient_ref, channel);
+53: 
+54: -- ── F4: the honest-state machine IS the schema ───────────────────────
+55: CREATE FUNCTION spine.delivery_moves_are_lawful() RETURNS trigger
+56: LANGUAGE plpgsql AS $$
+57: BEGIN
+58:     IF (OLD.state, NEW.state) IN (
+59:         ('queued','sending'),
+60:         ('sending','gateway_accepted'), ('sending','failed'),
+61:         ('sending','outcome_ambiguous'),
+62:         ('gateway_accepted','carrier_delivered'),
+63:         ('gateway_accepted','failed'),
+64:         ('gateway_accepted','confirmed_read'),
+65:         ('carrier_delivered','confirmed_read'),
+66:         ('dispatched','gateway_accepted'), ('dispatched','failed'),
+67:         ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous')
+68:     ) OR OLD.state = NEW.state THEN
+69:         RETURN NEW;
+70:     END IF;
+71:     RAISE EXCEPTION 'delivery % may not move % → %: the honest-state '
+72:         'machine has no such edge — a record that walked it would be '
+73:         'dressing one fact as another', OLD.delivery_id, OLD.state,
+74:         NEW.state;
+75: END $$;
+76: 
+77: CREATE TRIGGER delivery_moves_are_lawful
+78:     BEFORE UPDATE OF state ON spine.delivery_projections
+79:     FOR EACH ROW EXECUTE FUNCTION spine.delivery_moves_are_lawful();
+80: ALTER TABLE spine.delivery_projections
+81:     ENABLE ALWAYS TRIGGER delivery_moves_are_lawful;
+82: 
+83: CREATE FUNCTION spine.a_per_person_record_is_kept() RETURNS trigger
+84: LANGUAGE plpgsql AS $$
+85: BEGIN
+86:     RAISE EXCEPTION 'a delivery row is the per-person record of what the '
+87:         'machine did toward a human — it is never deleted';
+88: END $$;
+89: 
+90: CREATE TRIGGER delivery_projections_no_delete
+91:     BEFORE DELETE ON spine.delivery_projections
+92:     FOR EACH ROW EXECUTE FUNCTION spine.a_per_person_record_is_kept();
+93: ALTER TABLE spine.delivery_projections
+94:     ENABLE ALWAYS TRIGGER delivery_projections_no_delete;
+95: 
+96: CREATE TRIGGER delivery_projections_no_truncate
+97:     BEFORE TRUNCATE ON spine.delivery_projections
+98:     FOR EACH STATEMENT EXECUTE FUNCTION spine.a_per_person_record_is_kept();
+99: ALTER TABLE spine.delivery_projections
+100:     ENABLE ALWAYS TRIGGER delivery_projections_no_truncate;
+101: 
+102: -- ── F4: contacts — supersede-ENFORCED, one live, no truncate ─────────
+103: CREATE FUNCTION spine.a_contact_changes_by_supersession() RETURNS trigger
+104: LANGUAGE plpgsql AS $$
+105: BEGIN
+106:     IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+107:        OR NEW.member_ref IS DISTINCT FROM OLD.member_ref
+108:        OR NEW.channel IS DISTINCT FROM OLD.channel
+109:        OR NEW.endpoint IS DISTINCT FROM OLD.endpoint
+110:        OR NEW.opted_out IS DISTINCT FROM OLD.opted_out
+111:        OR NEW.source IS DISTINCT FROM OLD.source
+112:        OR NEW.as_of IS DISTINCT FROM OLD.as_of
+113:        OR NEW.mirrored_at IS DISTINCT FROM OLD.mirrored_at THEN
+114:         RAISE EXCEPTION 'a mirrored contact changes by SUPERSESSION only '
+115:             '(a new row + superseded_at on the old): an in-place rewrite '
+116:             'of endpoint or opted_out is a silently changed belief';
+117:     END IF;
+118:     RETURN NEW;
+119: END $$;
+120: 
+121: CREATE TRIGGER member_contacts_supersede_only
+122:     BEFORE UPDATE ON spine.member_contacts
+123:     FOR EACH ROW EXECUTE FUNCTION spine.a_contact_changes_by_supersession();
+124: ALTER TABLE spine.member_contacts
+125:     ENABLE ALWAYS TRIGGER member_contacts_supersede_only;
+126: 
+127: CREATE TRIGGER member_contacts_no_truncate
+128:     BEFORE TRUNCATE ON spine.member_contacts
+129:     FOR EACH STATEMENT
+130:     EXECUTE FUNCTION spine.a_contact_belief_is_not_deleted();
+131: ALTER TABLE spine.member_contacts
+132:     ENABLE ALWAYS TRIGGER member_contacts_no_truncate;
+133: 
+134: CREATE UNIQUE INDEX contacts_one_live_per_member_channel
+135:     ON spine.member_contacts (tenant_id, member_ref, channel)
+136:     WHERE superseded_at IS NULL;
+137: 
+138: -- ── F5: the parallel truth dies before any real row lived in it ──────
+139: DROP TABLE spine.deliveries;
+140: 
+141: INSERT INTO spine.schema_migrations (version, file_sha256)
+142: VALUES ('0070', '(computed by the apply harness at apply time)');
+143: 
+144: COMMIT;
+
+FILE db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: -- 0071 — the D1 re-door's P2/P3 parity cures at the schema.
+2: --
+3: -- P2 (the transition guard compared ONE COLUMN): 0070's trigger fired
+4: -- `BEFORE UPDATE OF state`, so the row's other truth-bearing columns were
+5: -- rewritable in place — `endpoint` (the address we ACTUALLY messaged, the
+6: -- very thing 0069 guards on the contact side) and `receipt_ref` (what
+7: -- `record_dlr` matches a carrier's answer against). 0051/0054/0055 compare
+8: -- the WHOLE TUPLE; this now does too:
+9: --   * `endpoint` is immutable after insert — what we messaged is history;
+10: --   * `receipt_ref` may fill ONCE (NULL → value) and never change again —
+11: --     a forged or swapped receipt would let a DLR land on another row.
+12: --
+13: -- P3 (contacts parity vs the cited precedents): a SUPERSEDED contact could
+14: -- be resurrected (0051 refuses exactly this — "already superseded and is
+15: -- closed"), the PK was rewritable, and a FUTURE-DATED `superseded_at` hid a
+16: -- live contact immediately (the shape 0055 refuses for revocations).
+17: 
+18: BEGIN;
+19: 
+20: DROP TRIGGER delivery_moves_are_lawful ON spine.delivery_projections;
+21: 
+22: CREATE OR REPLACE FUNCTION spine.delivery_moves_are_lawful() RETURNS trigger
+23: LANGUAGE plpgsql AS $$
+24: BEGIN
+25:     IF NEW.endpoint IS DISTINCT FROM OLD.endpoint THEN
+26:         RAISE EXCEPTION 'delivery %: the endpoint is the address this '
+27:             'machine ACTUALLY messaged — it is history, not a field',
+28:             OLD.delivery_id;
+29:     END IF;
+30:     IF OLD.receipt_ref IS NOT NULL
+31:        AND NEW.receipt_ref IS DISTINCT FROM OLD.receipt_ref THEN
+32:         RAISE EXCEPTION 'delivery %: the provider receipt is what a '
+33:             'carrier answer is matched against — it fills once and never '
+34:             'moves', OLD.delivery_id;
+35:     END IF;
+36:     IF (OLD.state, NEW.state) IN (
+37:         ('queued','sending'),
+38:         ('sending','gateway_accepted'), ('sending','failed'),
+39:         ('sending','outcome_ambiguous'),
+40:         ('gateway_accepted','carrier_delivered'),
+41:         ('gateway_accepted','failed'),
+42:         ('gateway_accepted','confirmed_read'),
+43:         ('carrier_delivered','confirmed_read'),
+44:         ('dispatched','gateway_accepted'), ('dispatched','failed'),
+45:         ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous')
+46:     ) OR OLD.state = NEW.state THEN
+47:         RETURN NEW;
+48:     END IF;
+49:     RAISE EXCEPTION 'delivery % may not move % → %: the honest-state '
+50:         'machine has no such edge — a record that walked it would be '
+51:         'dressing one fact as another', OLD.delivery_id, OLD.state,
+52:         NEW.state;
+53: END $$;
+54: 
+55: -- the WHOLE row now, not just its state column.
+56: CREATE TRIGGER delivery_moves_are_lawful
+57:     BEFORE UPDATE ON spine.delivery_projections
+58:     FOR EACH ROW EXECUTE FUNCTION spine.delivery_moves_are_lawful();
+59: ALTER TABLE spine.delivery_projections
+60:     ENABLE ALWAYS TRIGGER delivery_moves_are_lawful;
+61: 
+62: CREATE OR REPLACE FUNCTION spine.a_contact_changes_by_supersession()
+63: RETURNS trigger LANGUAGE plpgsql AS $$
+64: BEGIN
+65:     IF NEW.contact_id IS DISTINCT FROM OLD.contact_id
+66:        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+67:        OR NEW.member_ref IS DISTINCT FROM OLD.member_ref
+68:        OR NEW.channel IS DISTINCT FROM OLD.channel
+69:        OR NEW.endpoint IS DISTINCT FROM OLD.endpoint
+70:        OR NEW.opted_out IS DISTINCT FROM OLD.opted_out
+
+FILE db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: -- 0072 — the D1 door's F8: "the whole tuple" meant TWO COLUMNS, and the
+2: -- ceiling fell in two statements.
+3: --
+4: -- 0071 claimed 0051/0054/0055's whole-tuple discipline and compared
+5: -- `endpoint` and `receipt_ref` — 2 of 12. The door probed the gap: on a
+6: -- real worker-written SMS row, `UPDATE … SET channel='in_app'` then
+7: -- `UPDATE … SET state='confirmed_read'` both PASSED, so an SMS delivery
+8: -- read as *"a human confirmed they read it"* with the phone number still
+9: -- sitting in `endpoint`. The direct one-step move was refused; the
+10: -- two-step was not — and §5.6a's honesty ceiling is exactly what the
+11: -- slice stakes its name on. `recipient_ref` was rewritable too: the
+12: -- per-person record of WHO the machine messaged, reassignable in place.
+13: --
+14: -- SO THE LIST IS INVERTED. Instead of naming what may not change (and
+15: -- forgetting ten), this names what MAY — every other column is immutable
+16: -- by construction, and a column added later is immutable until someone
+17: -- deliberately widens this list:
+18: --   * `state`      — through the edge list, and only there;
+19: --   * `detail`     — the recorded reason, appended by the mover;
+20: --   * `receipt_ref`— fills ONCE (NULL → value) and never moves;
+21: --   * `attempt_count`, `updated_at` — the mover's own bookkeeping.
+22: -- Everything else — `delivery_id`, `tenant_id`, `notice_id`,
+23: -- `recipient_ref`, `channel`, `endpoint`, `created_at` — is history.
+24: --
+25: -- P3 (same commit): `member_contacts` gated INSERT too — a contact could
+26: -- be born already-superseded-in-the-future (the shape 0071 closed on
+27: -- UPDATE) or with a future `as_of` (0050 refuses that for memberships).
+28: 
+29: BEGIN;
+30: 
+31: CREATE OR REPLACE FUNCTION spine.delivery_moves_are_lawful() RETURNS trigger
+32: LANGUAGE plpgsql AS $$
+33: BEGIN
+34:     IF NEW.delivery_id   IS DISTINCT FROM OLD.delivery_id
+35:        OR NEW.tenant_id  IS DISTINCT FROM OLD.tenant_id
+36:        OR NEW.notice_id  IS DISTINCT FROM OLD.notice_id
+37:        OR NEW.recipient_ref IS DISTINCT FROM OLD.recipient_ref
+38:        OR NEW.channel    IS DISTINCT FROM OLD.channel
+39:        OR NEW.endpoint   IS DISTINCT FROM OLD.endpoint
+40:        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+41:         RAISE EXCEPTION 'delivery %: who was messaged, on what channel, at '
+42:             'what address, under which notice — all history, not fields. '
+43:             'Only state (through the edge list), detail, the once-filled '
+44:             'receipt, and the mover''s bookkeeping may change',
+45:             OLD.delivery_id;
+46:     END IF;
+47:     IF OLD.receipt_ref IS NOT NULL
+48:        AND NEW.receipt_ref IS DISTINCT FROM OLD.receipt_ref THEN
+49:         RAISE EXCEPTION 'delivery %: the provider receipt is what a '
+50:             'carrier answer is matched against — it fills once and never '
+51:             'moves', OLD.delivery_id;
+52:     END IF;
+53:     IF (OLD.state, NEW.state) IN (
+54:         ('queued','sending'),
+55:         ('sending','gateway_accepted'), ('sending','failed'),
+56:         ('sending','outcome_ambiguous'),
+57:         ('gateway_accepted','carrier_delivered'),
+58:         ('gateway_accepted','failed'),
+59:         ('gateway_accepted','confirmed_read'),
+60:         ('carrier_delivered','confirmed_read'),
+61:         ('dispatched','gateway_accepted'), ('dispatched','failed'),
+62:         ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous')
+63:     ) OR OLD.state = NEW.state THEN
+64:         RETURN NEW;
+65:     END IF;
+66:     RAISE EXCEPTION 'delivery % may not move % → %: the honest-state '
+67:         'machine has no such edge — a record that walked it would be '
+68:         'dressing one fact as another', OLD.delivery_id, OLD.state,
+69:         NEW.state;
+70: END $$;
+71: 
+72: CREATE FUNCTION spine.a_contact_is_born_present() RETURNS trigger
+73: LANGUAGE plpgsql AS $$
+74: BEGIN
+75:     IF NEW.superseded_at IS NOT NULL AND NEW.superseded_at > now() THEN
+76:         RAISE EXCEPTION 'a contact cannot be born superseded in the '
+77:             'FUTURE: it would hide a live belief now and claim it closed '
+78:             'later';
+79:     END IF;
+80:     IF NEW.as_of > now() THEN
+81:         RAISE EXCEPTION 'a mirrored contact cannot be as-of the FUTURE: a '
+82:             'belief the source has not yet formed is not a belief';
+83:     END IF;
+84:     RETURN NEW;
+85: END $$;
+86: 
+87: CREATE TRIGGER member_contacts_born_present
+88:     BEFORE INSERT ON spine.member_contacts
+89:     FOR EACH ROW EXECUTE FUNCTION spine.a_contact_is_born_present();
+90: ALTER TABLE spine.member_contacts
+91:     ENABLE ALWAYS TRIGGER member_contacts_born_present;
+92: 
+93: INSERT INTO spine.schema_migrations (version, file_sha256)
+94: VALUES ('0072', '(computed by the apply harness at apply time)');
+95: 
+96: COMMIT;
+
+FILE db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: -- 0088 — THE EMAIL LADDER: the one inbound edge `dispatched` never had.
+2: --
+3: -- §5.6a's per-channel evidence table (ARCHITECTURE.md:799) grounds each
+4: -- honest state in the evidence that channel can actually give, and for
+5: -- EMAIL it reads: `dispatched` = ESP accept · `gateway_accepted` =
+6: -- recipient MX SMTP 250 (bounces demote) · confirmed-read = **never
+7: -- claimed**. `dispatched` is 0006's state — and 0006's column DEFAULT,
+8: -- so an INSERT could always be born there — but 0070's EDGE LIST gave it
+9: -- FOUR ways OUT (`gateway_accepted`, `failed`, `confirmed_read`,
+10: -- `outcome_ambiguous`) and NO WAY IN: no lawful MOVE could reach it. So
+11: -- the rung canon assigns to an ESP's "yes" was unreachable by any state
+12: -- machine walk, and the send worker recorded that "yes" at
+13: -- `gateway_accepted` — one rung above canon, claiming the recipient's own
+14: -- mail server had spoken when only the ESP had. The repo's own docket
+15: -- admits it (fix_plan.md, D3 residual (c)); `notify/email.py`'s docstring
+16: -- says it in prose. **A COMMENT IS NOT A GUARD, AND PROSE IS NOT A RUNG.**
+17: --
+18: -- **THIS MIGRATION ADDS EXACTLY ONE EDGE: `sending → dispatched`.** It is
+19: -- the fourteenth, and it invents no vocabulary: `dispatched` has been in
+20: -- 0070's ratified state CHECK since the day the CHECK was widened, and
+21: -- every edge leading OUT of it was ratified in the same statement. What
+22: -- was missing was the door in.
+23: --
+24: -- **THE BODY IS 0077's, AND THAT CLAIM WAS MECHANICALLY DERIVED RATHER
+25: -- THAN ASSERTED** — 0077's own header claimed "byte-for-byte" of 0075 and
+26: -- was WRONG (it silently dropped two comment blocks; the correction is
+27: -- recorded in `ALLOWED_WEAKENINGS['0077']`). This body was produced by
+28: -- reading 0077's function text and substituting one anchor, and the
+29: -- reviewer can check it the same way: a unified diff of the two function
+30: -- bodies is FIVE ADDED LINES — four of comment, one of edge — and ZERO
+31: -- removed. Every other byte, including all thirteen prior edges and all
+32: -- five refusal sentences, is 0077's.
+33: --
+34: -- WHAT THIS MIGRATION DELIBERATELY DOES NOT DO: it does not make
+35: -- `dispatched` reachable for SMS. Nothing writes it there — a Twilio
+36: -- accept IS the gateway rung on that channel, per the same table — and
+37: -- the guard is an edge list, not a channel policy, so the CHANNEL law
+38: -- lives where the channel is known: `notify/send.py`.
+39: 
+
+FILE db/migrations/0089_the_accept_moment_stops_moving.sql AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: -- 0089 — THE ACCEPT MOMENT: an anchor that does not move.
+2: --
+3: -- **THE DEFECT IS THIS REPO'S OWN DOCKET, IN ITS OWN WORDS.** Q-28 (ruled
+4: -- 2026-08-07) gives the notice page a prefetch-suppression window of TEN
+5: -- SECONDS: a link fetch inside it is a handset's preview, not a person,
+6: -- and must not fill the record. The window was implemented against the
+7: -- only timestamp the row then had — `state = 'gateway_accepted' AND
+8: -- updated_at > now() - N` — and `api/app.py`'s own docstring records what
+9: -- that costs: *"it reads a state that moves, so a fast DLR closes the
+10: -- window early, and the ruled cure is to anchor on a moment that does not
+11: -- move (the accept timestamp, recordable AT the move)"*. This migration
+12: -- is that column.
+13: --
+14: -- TWO MEASURED DEFECTS, ONE ANCHOR:
+15: --   (a) THE WINDOW ENDED ON THE PROVIDER'S CLOCK. A carrier DLR two
+16: --       seconds after the accept moves the row to `carrier_delivered`,
+17: --       the one-state predicate goes false, and the founder's ten seconds
+18: --       are over whenever the carrier happened to answer.
+19: --   (b) EMAIL WAS NEVER IN THE WINDOW AT ALL, AND THEN WAS IN IT TWICE.
+20: --       0088 landed §5.6a's email rung: an ESP accept is `dispatched`, a
+21: --       word the one-state predicate does not name — so EVERY fetch on an
+22: --       email token counted, on the one channel where Gmail's image proxy,
+23: --       Outlook SafeLinks and corporate scanners fetch links with no human
+24: --       anywhere near them. Then the MX answers, the webhook writes
+25: --       `dispatched → gateway_accepted`, `updated_at` moves to the
+26: --       WEBHOOK's arrival, and the window RE-OPENS hours late: a real tap
+27: --       inside it is silently dropped. Overcount, then undercount, from
+28: --       the same moving anchor.
+29: --
+30: -- **THE RULING IS UNTOUCHED.** N is still ten seconds and still the
+31: -- ratified `page_fetch_suppression` policy row, byte for byte. Nothing
+32: -- here widens what is suppressed or narrows it; only the moment it is
+33: -- measured from stops moving. The filter that reads this column drops its
+34: -- state predicate entirely (`api/app.py`), which is what covers email at
+35: -- `dispatched` AND after the MX answers, without naming a channel: an
+36: -- anchor that never moves needs no state to tell it when it is valid.
+37: --
+38: -- **FILLS ONCE, AND THAT IS THE WHOLE POINT — 0071's receipt law, one
+39: -- column over.** `accepted_at` is stamped by the FIRST accept-class move
+40: -- (sms `gateway_accepted`, email `dispatched` — `notify/send.py`'s
+41: -- `_ACCEPT_STATE`, §5.6a's own table) and never again. Email's second
+42: -- accept-class move, `dispatched → gateway_accepted`, is exactly the
+43: -- re-stamp that would re-create defect (b), so the guard below refuses it
+44: -- at the schema and `_move`'s COALESCE never attempts it. A cure that let
+45: -- the anchor be re-dated would be the defect it just fixed, wearing the
+46: -- new column's name (0044's lesson, by name).
+47: --
+48: -- **WHAT THIS DOES NOT DO:** it does not backfill. Rows that reached an
+49: -- accept rung before this migration carry `accepted_at IS NULL` — and a
+50: -- NULL anchor COUNTS the fetch (the filter's `IS NULL OR ...` leg), which
+51: -- is the same fail-toward-the-plain-fact direction the missing-policy-row
+52: -- case already takes: suppression is the added feature, so its absence
+53: -- must not become a silent drop. Inventing an accept moment for a row that
+54: -- never recorded one would be fabricating the very evidence this column
+55: -- exists to be honest about.
+56: --
+57: -- THE BODY IS 0088's, AND THE CLAIM IS MECHANICALLY DERIVED RATHER THAN
+58: -- ASSERTED (0077's header claimed byte-for-byte and was wrong; 0088 fixed
+59: -- the method, not just the instance). This body was produced by adding one
+60: -- element to the mutable array and one guard block to 0088's function
+61: -- text, and the diff was then MEASURED rather than described: a unified
+62: -- diff of the two function bodies is THIRTEEN ADDED LINES — one the
+63: -- mutable array re-spelled one element longer, five of comment, seven of
+64: -- guard — and ONE REMOVED, that same array line's prior spelling. Every
+65: -- other byte, including all fourteen edges and all five prior refusal
+66: -- sentences, is 0088's, and a reviewer can check it the same way.
+67: 
+68: BEGIN;
+69: 
+70: ALTER TABLE spine.delivery_projections
+71:     ADD COLUMN accepted_at timestamptz;
+72: 
+73: COMMENT ON COLUMN spine.delivery_projections.accepted_at IS
+74:     'The moment this row reached its own channel''s ACCEPT rung (sms: '
+75:     'gateway_accepted; email: dispatched, per §5.6a). Fills once, never '
+76:     'moves — it is the anchor Q-28''s prefetch window measures from, and '
+77:     'an anchor that moves is the defect 0089 cured. NULL means no accept '
+78:     'was ever recorded (including every row that predates 0089), and a '
+79:     'NULL anchor counts the fetch.';
+80: 
+81: CREATE OR REPLACE FUNCTION spine.delivery_moves_are_lawful() RETURNS trigger
+82: LANGUAGE plpgsql AS $$
+83: DECLARE
+84:     mutable text[] := ARRAY['state', 'detail', 'receipt_ref',
+85:                             'attempt_count', 'updated_at',
+86:                             'first_fetched_at', 'fetch_count',
+87:                             'deferred_until', 'accepted_at'];
+88: BEGIN
+89:     IF (to_jsonb(NEW) - mutable) IS DISTINCT FROM (to_jsonb(OLD) - mutable)
+90:     THEN
+91:         RAISE EXCEPTION 'delivery %: who was messaged, on what channel, at '
+92:             'what address, under which notice, and the capability token '
+93:             'that addresses their page — all history, not fields. Only '
+94:             'state (through the edge list), detail, the once-filled '
+95:             'receipt, the fetch record, the deferral clock, and the '
+96:             'mover''s bookkeeping may change', OLD.delivery_id;
+97:     END IF;
+98:     IF OLD.receipt_ref IS NOT NULL
+99:        AND NEW.receipt_ref IS DISTINCT FROM OLD.receipt_ref THEN
+100:         RAISE EXCEPTION 'delivery %: the provider receipt is what a '
+101:             'carrier answer is matched against — it fills once and never '
+102:             'moves', OLD.delivery_id;
+103:     END IF;
+104:     -- 0089's ONE addition: the accept moment is the anchor Q-28's
+105:     -- prefetch window measures from, and an anchor that can be re-dated
+106:     -- is the defect that migration cured. Email reaches an accept-class
+107:     -- rung TWICE (`dispatched`, then `gateway_accepted` when the MX
+108:     -- answers) — the second one dies here.
+109:     IF OLD.accepted_at IS NOT NULL
+110:        AND NEW.accepted_at IS DISTINCT FROM OLD.accepted_at THEN
+111:         RAISE EXCEPTION 'delivery %: the accept moment was % — it is the '
+112:             'anchor a suppression window measures from and it fills once, '
+113:             'because a later provider event is not a second accept',
+114:             OLD.delivery_id, OLD.accepted_at;
+115:     END IF;
+116:     IF OLD.first_fetched_at IS NOT NULL
+117:        AND NEW.first_fetched_at IS DISTINCT FROM OLD.first_fetched_at THEN
+118:         RAISE EXCEPTION 'delivery %: the first fetch already happened at % '
+119:             '— a later tap is counted, never re-dated', OLD.delivery_id,
+120:             OLD.first_fetched_at;
+121:     END IF;
+122:     IF NEW.fetch_count < OLD.fetch_count THEN
+123:         RAISE EXCEPTION 'delivery %: fetches are counted forward only',
+124:             OLD.delivery_id;
+125:     END IF;
+126:     IF OLD.deferred_until IS NOT NULL AND NEW.deferred_until IS NOT NULL
+127:        AND NEW.deferred_until > OLD.deferred_until THEN
+128:         RAISE EXCEPTION 'delivery %: a deferral may be lifted or brought '
+129:             'forward, never pushed back — a hold that can always be '
+130:             'extended is a drop with a clock on it', OLD.delivery_id;
+131:     END IF;
+132:     IF (OLD.state, NEW.state) IN (
+133:         ('queued','sending'),
+134:         -- D6's ONE addition: a held row ends WITH its notice — withdrawn
+135:         -- before sending, its reason in detail, the human's act sealed
+136:         -- beside it as notice.resolved/expired.
+137:         ('queued','endpoint_suppressed'),
+138:         -- 0088's ONE addition: the ESP accept's own rung. `dispatched`
+139:         -- had four ways OUT and no way IN, so §5.6a's email row was
+140:         -- unreachable and an ESP's "accepted" was recorded at the rung
+141:         -- only the recipient's MX can grant.
+142:         ('sending','dispatched'),
+143:         ('sending','gateway_accepted'), ('sending','failed'),
+144:         ('sending','outcome_ambiguous'),
+145:         ('gateway_accepted','carrier_delivered'),
+146:         ('gateway_accepted','failed'),
+147:         ('gateway_accepted','confirmed_read'),
+148:         ('carrier_delivered','confirmed_read'),
+149:         ('dispatched','gateway_accepted'), ('dispatched','failed'),
+150:         ('dispatched','confirmed_read'), ('dispatched','outcome_ambiguous')
+151:     ) OR OLD.state = NEW.state THEN
+152:         RETURN NEW;
+153:     END IF;
+154:     RAISE EXCEPTION 'delivery % may not move % → %: the honest-state '
+155:         'machine has no such edge — a record that walked it would be '
+156:         'dressing one fact as another', OLD.delivery_id, OLD.state,
+157:         NEW.state;
+158: END $$;
+159: 
+160: INSERT INTO spine.schema_migrations (version, file_sha256)
+161: VALUES ('0089', '(computed by the apply harness at apply time)');
+162: 
+163: COMMIT;
+
+FILE packages/spine/notify/send.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: """G-23 slice D1 — THE SEND WORKER: authorized wire → honest per-person record.
+2: 
+3: `run_send` is the first machinery that would actually reach people, and its
+4: whole design is that every step is either REFUSED by an existing law or
+5: RECORDED per person:
+6: 
+7:   1. THE FENCE, UNTOUCHED: `claim_for_send` → `proceed_to_wire` (§5.7's
+8:      epoch fence — approval, signed snapshot, freeze, cap, release; a
+9:      refusal releases the claim and nothing below runs).
+10:   2. THE NOTICE MOVES LAWFULLY: `approved → dispatching` is the statespec's
+11:      own `notice_dispatch` transition, performed under CAS, sealed with the
+12:      ratified `notice.dispatched` IN THE SAME TRANSACTION (§5.7 atomicity).
+13:   3. THE SIGNED AUDIENCE, NEVER THE NEWEST: recipients come from the
+14:      approval's own sealed snapshot (`inclusion_traces`) — the exact people
+15:      the named human signed for.
+16:   4. PER-PERSON HONEST STATES on the RATIFIED incumbent
+17:      (`spine.delivery_projections`, 0006 — §5.6a's honesty ceiling holds
+18:      by schema: SMS/email may NEVER claim `confirmed_read`): `queued →
+19:      sending →` **the rung that channel's accept actually earns** (or
+20:      `failed` on a clean refusal, `outcome_ambiguous` on a transport
+21:      death — bytes-left-then-death cannot be distinguished from
+22:      never-arrived, so the row says UNKNOWN), every move sealed as
+23:      `delivery.state_changed`. A person with no consented endpoint is
+24:      `endpoint_suppressed` + sealed — a recorded fact, never a silent
+25:      skip.
+26:      **THE RUNG IS PER CHANNEL, AND THIS LINE USED TO SAY
+27:      `gateway_accepted` FOR BOTH (0088).** §5.6a's evidence table
+28:      (ARCHITECTURE.md:799) grounds each state in what the channel can
+29:      actually give: an SMS provider's accept IS the gateway rung, but an
+30:      ESP's accept is `dispatched` — "our vendor took it" — and
+31:      `gateway_accepted` belongs to the RECIPIENT MX's own SMTP 250,
+32:      which arrives later on a webhook or never. `_ACCEPT_STATE` below
+33:      holds that table; `record_dlr` holds the moves above it.
+34:   5. `dispatching → notice_active` when the dispatch act completes (every
+35:      row terminal-or-accepted). **INTERPRETIVE CHOICE, STATED:** this CAS
+36:      stages no event of its own — `notice.dispatched` + the per-row
+37:      `delivery.state_changed` seals ARE the act's record, and activation is
+38:      their computed consequence; §5.7's atomicity law forbids splitting a
+39:      mutation from its event, not minting redundant ones. A door may refuse
+40:      this reading.
+41: 
+42: The ADAPTER IS A SEAM (`sms.py`): no provider, credential, or network
+43: exists behind it in this repo — the real Twilio adapter lands at the wire
+44: gate. `record_dlr` is the PROVIDER's half — the carrier's DLR on SMS and
+45: the ESP's bounce/delivery event on email, each moved to the rung ITS OWN
+46: channel earns. Email's half now has a door: `POST /webhooks/email/events`
+47: in `api/app.py` translates the ESP's event names into this function's
+48: ratified words (SMS's inbound DLR callback lands with the real Twilio
+49: adapter at the wire gate).
+50: 
+51: **THE THREE CRASH SCHEDULES, ALL NAMED, ALL RECOVERABLE (the D1 door's
+52: F3):** (i) a worker death mid-loop leaves rows `queued` and the notice
+53: `dispatching` — `resume_send` picks them up and finishes activation;
+54: (ii) a death between `proceed_to_wire` and the dispatch transaction
+55: leaves the outbox `executed` with nothing done — `resume_send` on the
+56: notice covers it too (the notice is still `approved`: it refuses loudly
+57: and the operator re-runs via a fresh outbox row; a `dispatching` notice
+58: resumes directly); (iii) a death between the wire and the record leaves
+59: a row `sending` — `mark_ambiguous` sweeps it to `outcome_ambiguous`.
+60: **`mark_ambiguous`'s OPERATIONAL FLOOR: `older_than_seconds` must exceed
+61: the adapter's slowest possible call**, or the sweeper steals a row whose
+62: provider may still answer — the threshold is the operator's promise, and
+63: the docstring says so because a comment is a specification.
+64: 
+65: **THE BODY IS THE SIGNED ONE (D-086 clause (2), piece 2).** `_drive_queued`
+66: sources subject+body from the approval's signed artifact — recomputing
+67: `artifact_hash` against `approvals.rendering_hash`, refusing a legacy or
+68: tampered seal by name, and holding the artifact's content fields to the
+69: notice's own frozen columns (the belt against a re-pointed approval) —
+70: and appends each recipient's own
+71: capability link (`{base}/n/{page_token}`) outside the signed bytes
+72: (F-A45-7 fork (a)). The old literal is gone from this module, and a
+73: witness greps for it.
+74: 
+75: NOT DONE (named): the email fallback cascade (D3); consent webhooks (D4);
+76: late carrier contradiction after `carrier_delivered` (refused loudly
+77: today — recordability is D4's question).
+78: 
+79: **NO OPERATOR EVER LEARNS OF A SUPPRESSION OR A STRANDING FROM THIS
+80: MODULE.** Every one is sealed and rowed, and `spine.delivery_projections`
+81: holds the per-person truth — but §5.6a's own promise is that *"an
+82: indefinite visible hold is a drop with a dashboard entry"*, and the §8.1
+83: page that would SHOW these does not exist (`dispatch.py` names the same
+84: gap for stranded claims). The record is honest; the human is not yet
+85: told, and that is a gap, not a design.
+86: 
+87: **THE CEILING PROTECTS THE CHANNEL, NOT THE PERSON — say it here, because
+88: 0072 reads as if it were total.** §5.6a's ceiling makes `confirmed_read`
+89: unreachable for sms/email on every path (direct, two-step, and INSERT —
+90: all probed by a door). What it cannot stop is an INSERT of a NEW row on any
+91: READ-CAPABLE channel — `in_app`, `push`, or `voice`, all three (a door
+92: probed each; the first version of this sentence said only `in_app`, one
+93: channel wide where the residual is three). The uniqueness is per
+94: (notice, person, CHANNEL), so a fabricated read-capable row can sit
+95: beside a real sms row for the same person — even carrying their phone
+96: number in `endpoint`. INSERT-at-terminal is
+97: deliberately ungated (the ratified 0006 harness witness inserts terminal
+98: rows, and gating it would break a law older than this slice), so the
+99: honest sentence is the one above: a reader must not take the ceiling for
+100: a guarantee about a PERSON's record, only about what a CHANNEL may claim.
+101: 
+102: **THE RECONCILE WORKER'S MOVE IS CURRENTLY FORBIDDEN BY THE SCHEMA.**
+103: `delivery.resent_on_ambiguity` is ratified, but `0070`'s transition guard
+104: makes `outcome_ambiguous` TERMINAL — that worker will need its own
+105: declared L6 widening, and this sentence exists so the next hand meets the
+130: 
+131: _ACTOR = {"type": "system_job", "ref": "notify.send"}
+132: 
+133: #: §5.6a'S EVIDENCE TABLE AT THE ACCEPT (ARCHITECTURE.md:799): what a
+134: #: provider's "yes" GROUNDS, per channel. This is one line of code and a
+135: #: whole rung of honesty.
+136: #:
+137: #:   * SMS — "provider API accept" IS the gateway-accepted cell. Twilio
+138: #:     taking the message is that channel's gateway fact; the rung above
+139: #:     it (`carrier_delivered`) is the carrier's DLR, and `record_dlr`
+140: #:     is where it is earned.
+141: #:   * EMAIL — "ESP accept" is the DISPATCHED cell, and the
+142: #:     gateway-accepted cell reads "recipient MX SMTP 250 (bounces
+143: #:     demote)". Two different mail servers, and only the second is the
+144: #:     recipient's. A returned SES message id proves the first alone —
+145: #:     bounces arrive minutes or hours later, long after the call
+146: #:     returned success — so recording it at `gateway_accepted` said the
+147: #:     recipient's own mail server had answered when nothing had.
+148: #:
+149: #: A channel absent from this table raises KeyError, LOUDLY: the rung a
+150: #: new channel's accept earns is a canon question, and defaulting it
+151: #: would answer that question by accident (the same fail-loud discipline
+152: #: the policy reads in `run_send` carry).
+153: _ACCEPT_STATE = {"sms": "gateway_accepted", "email": "dispatched"}
+154: 
+155: 
+156: def _seal(cur, tenant_id, card_id, literal, payload):
+157:     cur.execute(
+158:         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+159:         "payload) VALUES (%s,%s,%s,%s)",
+160:         (tenant_id, card_id, literal,
+161:          json.dumps({**payload, "_actor": _ACTOR})))
+162: 
+163: 
+164: def _move(conn, *, tenant_id, card_id, delivery_id, expect, to,
+165:           detail=None, provider_ref=None, wire=None, channel=None):
+166:     """One honest state move + its seal, in ONE transaction; refuses when
+167:     the row is not where the caller believed (the CAS discipline).
+168: 
+169:     **THE SEAL SAYS WHICH WIRE ANSWERED (N2b; ruling 71; door 4448 A1),
+170:     AND WHICH WIRE THE ROW WAS HANDED TO (N2c; door 4457 A1).**
+171:     `_drive_queued` passes `wire` + `channel` on every move it makes INTO
+172:     and OUT OF `sending` — the hand-off `queued → sending`, then the
+173:     wire's own answer: accept, refusal, ambiguity — and they ride the
+174:     PAYLOAD, so an export read alone says "a fake took it" where it used
+175:     to read exactly like a provider's accept. The move IN carries them
+176:     because a row can stop there: a worker that dies between the wire
+177:     and the record strands it `sending`, and the sweep out of it holds no
+178:     seam. Never `_actor`: the fold quarantines any `_actor` that is not
+179:     exactly `{type, ref}` (`store/fold.py`). No migration:
+180:     `delivery.state_changed` carries no ruled payload band (0002's
+181:     literal row, note NULL). `mark_ambiguous`'s sweep passes neither —
+182:     its move is the sweeper's inference, not a wire's answer.
+183: 
+184:     **THE FREEZE RIDES THE SENDING MOVE ITSELF (the D1 door's F2):** the
+185:     kill switch fences AUTHORIZATION at the outbox — but the worker
+186:     writes to the DB between every two wire calls, and that is exactly
+187:     where an emergency stop must bite. The `queued → sending` UPDATE
+188:     carries the same freeze legs as the outbox fence (a missing global
+189:     row reads FROZEN, fail-closed), so a freeze thrown MID-LOOP stops
+190:     the next person's send; already-authorized bytes for the CURRENT
+191:     person are the per-item boundary §5.7's two-transaction design
+192:     rules. Recording a carrier's DLR or an ambiguity during a freeze is
+193:     NOT a send and is not blocked.
+194: 
+195:     **THE ACCEPT MOMENT IS STAMPED HERE, AND ONLY THE FIRST ONE (0089).**
+196:     Q-28's prefetch window has to measure from the moment the bytes left,
+197:     and every timestamp on the row before this one MOVED: `updated_at` is
+198:     the mover's clock, and the state the old filter keyed on is a state
+199:     the record leaves. So the first move to an accept-class rung —
+200:     `_ACCEPT_STATE`'s own values, `gateway_accepted` for sms and
+201:     `dispatched` for email — records `accepted_at`, and the COALESCE means
+202:     email's SECOND accept-class rung (`dispatched → gateway_accepted`,
+203:     when the MX answers) cannot re-date it. The schema refuses a re-stamp
+204:     too; this expression simply never asks."""
+205:     freeze_legs = ""
+206:     if to == "sending":
+207:         freeze_legs = (
+208:             " AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
+209:             "FROM spine.send_policy p "
+210:             "WHERE p.policy_key = 'global_send_freeze'), true) "
+211:             "AND NOT COALESCE((SELECT f.frozen "
+212:             "FROM spine.tenant_send_freeze f "
+213:             "WHERE f.tenant_id = %(t)s), false)")
+214:     with conn.transaction():
+215:         with conn.cursor() as cur:
+216:             cur.execute(
+217:                 "UPDATE spine.delivery_projections SET state = %(to)s, "
+218:                 "detail = COALESCE(%(detail)s, detail), "
+219:                 "receipt_ref = COALESCE(%(ref)s, receipt_ref), "
+220:                 "accepted_at = COALESCE(accepted_at, CASE WHEN "
+221:                 "%(to)s = ANY(%(accept)s) THEN now() END), "
+222:                 "attempt_count = attempt_count + CASE WHEN "
+223:                 "%(to)s = 'sending' THEN 1 ELSE 0 END, updated_at = now() "
+224:                 "WHERE tenant_id = %(t)s AND delivery_id = %(d)s "
+225:                 "AND state = %(expect)s" + freeze_legs,
+226:                 {"to": to, "detail": detail, "ref": provider_ref,
+227:                  "accept": sorted(set(_ACCEPT_STATE.values())),
+228:                  "t": tenant_id, "d": delivery_id, "expect": expect})
+229:             if cur.rowcount != 1:
+230:                 if to == "sending":
+231:                     cur.execute(
+232:                         "SELECT state FROM spine.delivery_projections "
+233:                         "WHERE tenant_id = %s AND delivery_id = %s",
+234:                         (tenant_id, delivery_id))
+235:                     still = cur.fetchone()
+236:                     if still and still[0] == "queued":
+237:                         from packages.spine.notify.dispatch import EpochStale
+238:                         raise EpochStale(
+239:                             "the send FREEZE engaged mid-loop: this and "
+240:                             "every remaining recipient stays honestly "
+241:                             "queued for `resume_send` after the thaw")
+242:                 from packages.spine.notify.dispatch import EpochStale
+243:                 raise EpochStale(
+244:                     f"delivery {delivery_id!r} was not in {expect!r} — "
+245:                     "something else moved it (a concurrent resumer or "
+246:                     "sweeper), and this worker must not write over "
+247:                     "whatever that was")
+248:             _seal(cur, tenant_id, card_id, "delivery.state_changed",
+249:                   {"delivery_id": str(delivery_id), "from": expect,
+250:                    "to": to, "detail": detail,
+251:                    **({"wire": wire, "channel": channel} if wire else {})})
+1009:         if channel == "email":
+1010:             # RULING 116: every email carries its own opt-out link — the
+1011:             # first one and every later one — after the page link and,
+1012:             # like it, outside the signed bytes (`compose.LINK_RULE`).
+1013:             body += EMAIL_STOP_LINES.format(
+1014:                 link=f"{base}{EMAIL_STOP_PATH}"
+1015:                      f"{email_stop_token(tenant_id, delivery_id)}")
+1016:         said = {"wire": wires[channel], "channel": channel}
+1017:         _move(conn, tenant_id=tenant_id, card_id=card_id,
+1018:               delivery_id=delivery_id, expect="queued", to="sending",
+1019:               **said)
+1020:         try:
+1021:             if channel == "email":
+1022:                 ref = seam.send(endpoint=endpoint, subject=subject,
+1023:                                 body=body, client_ref=str(delivery_id))
+1024:             else:
+1025:                 ref = seam.send(endpoint=endpoint, body=body,
+1026:                                 client_ref=str(delivery_id))
+1027:         except SendRefused as exc:
+1028:             counts["failed"] += 1
+1029:             _move(conn, tenant_id=tenant_id, card_id=card_id,
+1030:                   delivery_id=delivery_id, expect="sending", to="failed",
+1031:                   detail=str(exc), **said)
+1032:         except SendAmbiguous as exc:
+1033:             counts["ambiguous"] += 1
+1034:             _move(conn, tenant_id=tenant_id, card_id=card_id,
+1035:                   delivery_id=delivery_id, expect="sending",
+1036:                   to="outcome_ambiguous", detail=str(exc), **said)
+1037:         else:
+1038:             counts["accepted"] += 1
+1039:             # THE ACCEPT LANDS ON ITS OWN CHANNEL'S RUNG (§5.6a, via
+1040:             # `_ACCEPT_STATE`) — `accepted` counts a row DRIVEN, which is
+1041:             # not the same fact as a row REACHED, and the two channels
+1042:             # prove different amounts with the same API call.
+1043:             _move(conn, tenant_id=tenant_id, card_id=card_id,
+1044:                   delivery_id=delivery_id, expect="sending",
+1045:                   to=_ACCEPT_STATE[channel], provider_ref=ref, **said)
+1046:     return counts
+1408: #: table (ARCHITECTURE.md:799) read as a state machine.
+1409: #:
+1410: #: **THE TWO WORDS ARE THE SAME ON BOTH CHANNELS AND PROVE DIFFERENT
+1411: #: THINGS, WHICH IS THE TABLE'S WHOLE POINT.** No status vocabulary is
+1412: #: invented here: `delivered`/`failed` are the ratified DLR words this
+1413: #: function has always taken, and the CHANNEL — read off the row, never
+1414: #: off the caller — decides the rung. On SMS a carrier's "delivered" is
+1415: #: the hand-off fact `carrier_delivered`. On EMAIL the same notification
+1416: #: is the recipient MX's SMTP 250, which canon puts at `gateway_accepted`
+1417: #: and calls the honest ceiling — *"accepted by their mail server"* — with
+1418: #: NOTHING above it, ever. The provider's own event names (SES's
+1419: #: `Delivery`/`Bounce`/`Complaint`) are translated at the webhook, where
+1420: #: the provider's shape belongs; `api/app.py` carries that map beside its
+1421: #: Twilio-shaped sibling.
+1422: #:
+1423: #: The three EMAIL moves are the three §5.6a licenses, and no more:
+1424: #:   * `dispatched → gateway_accepted` — the MX answered 250;
+1425: #:   * `dispatched → failed` — it bounced before any MX ever accepted it;
+1426: #:   * `gateway_accepted → failed` — the ASYNC bounce, which is what the
+1427: #:     table's *"(bounces demote)"* means: this record moves DOWN when
+1428: #:     the evidence does, or `gateway_accepted` would stand forever for a
+1429: #:     person nothing ever reached.
+1430: #: And one identity move, which is not a move at all: an MX answering
+1431: #: twice is one fact told twice (see the idempotence leg below).
+1432: #:
+1433: #: **AND `complaint` IS THE THIRD WORD, RULED 2026-08-11 (founder ruling
+1434: #: 7).** A complaint is not evidence about any mail server: it is the
+1435: #: RECIPIENT's own act — *"this is spam"* said to their provider instead
+1436: #: of to us — and the ruling honors it exactly like the STOP it is. Two
+1437: #: consequences, and the record makes both: the endpoint is suppressed in
+1438: #: `channel_suppressions` (source='complaint', the one store — founder
+1439: #: ruling 5), and the row lands `failed` down its own ratified edge. It
+1440: #: was refused BY NAME until this ruling, which was the honest posture
+1441: #: while the question was open and would be a silent drop the day it was
+1442: #: answered. The suppression is not a silence: the ratified Q-38 band
+1443: #: (safety_adjacent · urgent · critical) still overrides it at the mint,
+1444: #: exactly as it overrides a texted STOP — an opt-out governs the comfort
+1445: #: feature, never the life-safety one. **WITH ONE CLASS HELD OUT SINCE
+1446: #: R1 (2026-08-12): a `harm_correction` never rides the band through a
+1447: #: suppression** — see the mint's own comment. An apology is not an
+1448: #: evacuation, and the person it is owed to said stop.
+1449: #:
+1450: #: A triple absent from this table is REFUSED BY NAME. That is where a
+1451: #: bounce arriving after `carrier_delivered` dies: no such edge exists in
+1452: #: the schema either (0070's list), and a late contradiction to a
+1453: #: reported delivery is a recordability question nobody has ruled.
+1454: #:
+1455: #: **THE IDENTITY TRIPLES ARE LOAD-BEARING, NOT DECORATION (lens A's
+1456: #: F1).** A provider retries, and the retry reads a row already carrying
+1457: #: its answer: `to == state` takes the silent idempotent return below.
+1458: #: The duplicate DELIVERY had that key from the start; the duplicate
+1459: #: BOUNCE did not, so it fell through to the loud refusal and the
+1460: #: webhook logged that this bounce is NOT on the record — about a bounce
+1461: #: that is on the record, by this function's own hand. Noise on the one
+1462: #: line an operator reads to learn a provider is answering about sends we
+1463: #: do not have, arriving with every real SNS retry.
+1464: #: **THE SAME SHAPE IS STILL OPEN ON SMS AND IS DELIBERATELY NOT CLOSED
+1465: #: HERE:** ("sms","delivered","carrier_delivered") and
+1466: #: ("sms","failed","failed") are absent, so a duplicate carrier DLR takes
+1467: #: the loud refusal too. No door reaches it today — the SMS DLR path is
+1468: #: library-only, with no inbound route — so nothing is measured, and
+1469: #: widening a canon-derived table on a defect nobody has seen is how a
+1470: #: table stops meaning what §5.6a says. Docketed, not fixed by guess.
+1471: _DLR_MOVE = {
+1472:     ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
+1473:     ("sms", "failed", "gateway_accepted"): "failed",
+1474:     ("email", "delivered", "dispatched"): "gateway_accepted",
+1475:     ("email", "delivered", "gateway_accepted"): "gateway_accepted",
+1476:     ("email", "failed", "dispatched"): "failed",
+1477:     ("email", "failed", "gateway_accepted"): "failed",
+1478:     ("email", "failed", "failed"): "failed",
+1479:     ("email", "complaint", "dispatched"): "failed",
+1480:     ("email", "complaint", "gateway_accepted"): "failed",
+1481:     ("email", "complaint", "failed"): "failed",
+1482: }
+1483: 
+1484: #: THE CHANNELS WHOSE COMPLAINT LAW IS RATIFIED — derived from the table
+1485: #: above so the SUPPRESSION can never outrun the MOVES. Founder ruling 7
+1486: #: is about an ESP complaint; `_dlr_row` finds a row by its provider ref
+1487: #: and does not care which door the event came through, so without this
+1488: #: an SMS receipt posted to the email webhook would stop a PHONE on a
+1489: #: ruling that never mentioned one — a consent act invented at an
+1490: #: unauthenticated port. A complaint on a channel with no ratified law
+1491: #: suppresses nothing and refuses loudly, which is what "unruled" means.
+1492: _COMPLAINT_CHANNELS = frozenset(
+1493:     channel for channel, status, _state in _DLR_MOVE if status == "complaint")
+1494: 
+1495: #: HOW MANY TIMES A LOST RACE IS RE-DECIDED before the record gives up.
+1496: #: Two provider events answering about one send settle in ONE extra pass
+1497: #: — the loser re-reads what the winner wrote and asks `_DLR_MOVE`
+1498: #: again. The bound is what stops a webhook thread from spinning under
+1499: #: pathological contention, and exhausting it is not a silent outcome:
+1500: #: the sentence raised there says the answer did NOT land.
+1501: _DLR_ATTEMPTS = 3
+1504: def _dlr_row(conn, *, tenant_id, provider_ref):
+1505:     """The ONE delivery a provider ref answers about, or the refusal that
+1506:     says why there is not one. Re-read on EVERY attempt: after a lost CAS
+1507:     the row is no longer what this thread read, and re-deciding against
+1508:     the stale read is exactly how a losing answer gets thrown away."""
+1509:     with conn.cursor() as cur:
+1510:         assert_session_tenant(cur, tenant_id)
+1511:         cur.execute(
+1512:             "SELECT d.delivery_id, n.card_id, d.notice_id, "
+1513:             "       d.recipient_ref, d.channel, d.state, d.endpoint "
+1514:             "FROM spine.delivery_projections d "
+1515:             "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+1516:             "AND n.notice_id = d.notice_id "
+1517:             "WHERE d.tenant_id = %s AND d.receipt_ref = %s",
+1518:             (tenant_id, provider_ref))
+1519:         rows = cur.fetchall()
+1520:     if not rows:
+1521:         raise ValueError(
+1522:             f"no delivery carries ref {provider_ref!r} — "
+1523:             "a DLR for a send this record does not know is refused, "
+1524:             "never absorbed")
+1525:     if len(rows) > 1:
+1526:         # A receipt fills once and never moves (0071's law, schema-held),
+1527:         # so two rows answering to one ref is a provider or an ingestion
+1528:         # bug — and moving an arbitrary one of them would write a
+1529:         # provider's answer onto some other person's record.
+1530:         raise ValueError(
+1531:             f"{len(rows)} deliveries carry ref {provider_ref!r} — refusing "
+1532:             "to guess which person this answer is about")
+1533:     return rows[0]
+1534: 
+1535: 
+1536: def record_dlr(conn, *, tenant_id: str, provider_ref: str,
+1537:                status: str) -> None:
+1538:     """The PROVIDER's half (webhook-shaped): `delivered` or `failed` for a
+1539:     row that is still answerable, moved to the rung ITS OWN CHANNEL earns
+1540:     (`_DLR_MOVE`). Anything else refuses — an unknown status must never be
+1541:     guessed into a state, and a known one must never be guessed into the
+1542:     wrong channel's rung.
+1543: 
+1544:     **THIS FUNCTION WAS SMS-SHAPED IN EVERY JOINT AND TOOK EMAIL ANYWAY.**
+1545:     It hard-filtered `state='gateway_accepted'` and carried NO channel
+1546:     predicate, so an email "delivered" fed to it wrote `carrier_delivered`
+1547:     — a carrier hand-off fact on a channel with no carrier, one rung above
+1548:     the ceiling §5.6a states in the table's own last column — while an
+1549:     email row at its honest `dispatched` rung was invisible to it
+1550:     entirely. Both halves are cured by reading the channel off the row.
+1551: 
+1552:     **A HARD BOUNCE LANDS AT `failed` WITH ITS DETAIL AND WRITES NO
+1553:     SUPPRESSION — the interim posture, RE-RULED rather than inherited.**
+1554:     Founder ruling 6 (2026-08-11) settles the eventual policy — hard →
+1555:     failed + endpoint suppression, soft → failed + detail and retryable,
+1556:     no suppression, the diagnostic sealed with the row — and leaves the
+1557:     INTERIM exactly as it stands, because the hard-vs-soft evidence it
+1558:     turns on does not exist yet: `EmailEventIn` refuses extra fields by
+1559:     design and `bounceType` arrives with the real SES adapter at
+1560:     wire-gate 2c. So the record says the send FAILED and only that
+1561:     (detail 'dlr:failed'), and no address is retired on a guess.
+1562: 
+1563:     **A COMPLAINT IS THE OTHER ANSWER, AND IT LANDS (founder ruling 7,
+1564:     2026-08-11).** *"This is spam"* is not evidence about a mail server;
+1565:     it is the recipient's own STOP, said to a third party, and it is
+1566:     honored like one: the endpoint is suppressed in
+1567:     `channel_suppressions` (source='complaint' — ruling 5's one store)
+1568:     and the row moves to `failed` down its own ratified edge, detail
+1569:     'dlr:complaint' so the seal says WHICH fact ended it. A complaint and
+1570:     a hard bounce are different things about a person and the record does
+1571:     not blur them into one word. THE SUPPRESSION IS WRITTEN FIRST AND
+1572:     OUTSIDE THE MOVE'S CAS, deliberately: it is the consumer-protection
+1573:     half, it is idempotent by construction, and behind the identity
+1574:     return it would be LOST for the complaint that arrives after a
+1575:     bounce already parked the row at `failed`. THE BAND STILL OVERRIDES
+1576:     IT — Q-38 (ratified 2026-08-08): safety_adjacent, urgent and critical
+1577:     reach a suppressed endpoint anyway, so a complaint about a routine
+1578:     notice never silences an evacuation — EXCEPT for a `harm_correction`,
+1579:     which R1 (2026-08-12) holds out of the band entirely. And the port is still
+1580:     unauthenticated in the sandbox (SES/SNS signature = wire gate 2c),
+1581:     which this ruling makes worth restating: a spoofer who already knows
+1582:     a provider ref can now suppress that endpoint for ROUTINE mail. The
+1583:     band is why that is bounded, and the signature is why it ends.
+1584: 
+1585:     **A LOST CAS IS RE-DECIDED HERE, BECAUSE TWO PROVIDER EVENTS CAN
+1586:     CARRY DIFFERENT FACTS (the email re-door's F1-half).** A Delivery and
+1587:     a Bounce both read `dispatched`; the Delivery wins the CAS and the
+1588:     Bounce's `_move` refuses. Treating that refusal as a duplicate — the
+1589:     route's anti-oracle 200, correct when both racers carry the SAME word
+1590:     — STOPS the ESP's retries, so the bounce is gone forever and the row
+1591:     claims the recipient's mail server accepted a message that bounced.
+1592:     So the loser re-reads what the winner wrote and asks `_DLR_MOVE`
+1593:     again, bounded by `_DLR_ATTEMPTS`. Three outcomes, every one of them
+1594:     already law: the winner wrote OUR answer (identity — the idempotent
+1595:     return below), a lawful move still exists (the losing bounce lands
+1596:     `gateway_accepted → failed`, the ratified async-bounce edge), or the
+1597:     table has no key for the state the winner left (the loud refusal
+1598:     below, now saying so). Only exhaustion reaches the route's backstop
+1599:     — and it says, in the log, that the answer did not land. This is the
+1600:     RECORD's half, not the route's, so the SMS DLR path inherits it.
+1601: 
+1602:     **WHAT THE TWO SENTENCES ACTUALLY CARRY — the commit that shipped
+1603:     them claimed more than they say (lens A's F2, corrected here because
+1604:     the log cannot be).** That commit body reads *"both DLR sentences
+1605:     carry from → attempted → now-reads"*. They do not. Only the
+1606:     EXHAUSTION sentence can: it names the state it read, the rung it
+1607:     attempted, and what the row reads now. The REFUSAL sentence has no
+1608:     attempted rung to name — it is raised precisely because the table had
+1609:     no key, so nothing was ever attempted — and it carries the channel,
+1610:     the state the row reads NOW, and the provider's word, plus the tail
+1611:     clause naming ANOTHER PROVIDER EVENT when a race put it there. That
+1612:     is enough to tell a destroyed fact from a harmless duplicate, which
+1613:     was the point; it is not what the commit said."""
+1614:     if status not in ("delivered", "failed", "complaint"):
+1615:         raise ValueError(f"unknown DLR status {status!r} — refusing to "
+1616:                          "guess what the carrier meant")
+1617:     if status == "complaint":
+1618:         # **FOUNDER RULING 7's FIRST HALF, AND IT RUNS BEFORE THE MOVE.**
+1619:         # The suppression is the consequence the ruling is ABOUT; the
+1620:         # state move is bookkeeping beside it. Ordering it first is not
+1621:         # style: a complaint arriving after a bounce already parked the
+1622:         # row at `failed` takes the identity return below and never
+1623:         # reaches a line after it, so a suppression written there would
+1624:         # be silently dropped for exactly the person who asked hardest.
+1625:         # It is idempotent by construction (supersede-then-insert on
+1626:         # CHANGE only), so running it on every retry writes nothing new.
+1627:         _, _, _, _, channel, _, endpoint = _dlr_row(
+1628:             conn, tenant_id=tenant_id, provider_ref=provider_ref)
+1629:         if endpoint and channel in _COMPLAINT_CHANNELS:
+1630:             with conn.transaction(), conn.cursor() as cur:
+1631:                 record_endpoint_suppression(
+1632:                     cur, tenant_id=tenant_id, channel=channel,
+1633:                     endpoint=endpoint, suppressed=True, source="complaint")
+1634:     lost = None
+1635:     for _ in range(_DLR_ATTEMPTS):
+1636:         (delivery_id, card_id, notice_id, recipient_ref, channel,
+1637:          state, _endpoint) = _dlr_row(conn, tenant_id=tenant_id,
+1638:                                       provider_ref=provider_ref)
+1639:         to = _DLR_MOVE.get((channel, status, state))
+1640:         if to is None:
+1641:             raise ValueError(
+1642:                 f"a {channel!r} delivery at {state!r} has no lawful move "
+1643:                 f"for a provider {status!r} — §5.6a licenses no such rung, "
+1644:                 "and a late contradiction to a state already recorded is "
+1645:                 "refused loudly rather than written over"
+1646:                 + ("" if lost is None else
+1647:                    " — and ANOTHER PROVIDER EVENT put the row at "
+1648:                    f"{state!r} while this one was deciding, so this "
+1649:                    f"{status!r} is NOT on the record"))
+1650:         if to == state:
+1651:             # **IDEMPOTENT, AND THE REASON IS NOT TIDINESS.** ESPs retry,
+1652:             # and a same-state move is LAWFUL in the schema (`OLD.state =
+1653:             # NEW.state` returns NEW) — so without this line every retry
+1654:             # would rewrite the row and seal another
+1655:             # `delivery.state_changed`, handing anything that can reach
+1656:             # the webhook port an unbounded chain-append primitive.
+1657:             # `api/app.py` carries the same law twice already
+1658:             # (`_sms_consent`'s `IS DISTINCT FROM`, the notice page's
+1659:             # first-counted-fetch-only seal); this is the third door.
+1660:             # It is ALSO the whole answer for the racer that lost to
+1661:             # another event carrying the SAME word.
+1662:             return
+1663:         try:
+1664:             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+1665:                   delivery_id=delivery_id, expect=state, to=to,
+1666:                   detail=f"dlr:{status}")
+1667:         except EpochStale as exc:
+1668:             # THE ROW MOVED UNDER US — re-read and re-decide against what
+1669:             # the winner wrote. `_move`'s own sentence names a resumer or
+1670:             # a sweeper, which cannot be true here (neither can touch a
+1671:             # row at a DLR-answerable rung); the exhaustion sentence
+1672:             # below names who it really was.
+1673:             lost = exc
+1674:             continue
+1675:         break
+1676:     else:
+1677:         now = _dlr_row(conn, tenant_id=tenant_id,
+1678:                        provider_ref=provider_ref)[5]
+1679:         raise EpochStale(
+1680:             f"delivery {delivery_id!r} lost {_DLR_ATTEMPTS} races to "
+1681:             f"ANOTHER PROVIDER EVENT: {state!r} → attempted {to!r}, the "
+1682:             f"row now reads {now!r} — this {channel!r} {status!r} is NOT "
+1683:             "on the record") from lost
+1684:     if to == "carrier_delivered":
+1685:         # **THE CASCADE FINALLY CANCELS ITS FALLBACK (D3 docket d).** The
+1686:         # stagger holds the fallback channel behind the primary by the
+1687:         # policy window; if the primary is CONFIRMED delivered while the
+1688:         # fallback still waits, the person already has this notice and the
+1689:         # second copy is noise. A still-`queued` sibling of the same
+1690:         # (notice, recipient) is cancelled — withdrawn-not-sent, its
+1691:         # reason on the row (0077's edge), each cancellation sealed. A
+1692:         # sibling already at the wire (`sending`/`gateway_accepted`) is
+1693:         # NOT touched: its bytes may already be out, and canon's
+1694:         # duplicates-over-drops tolerates that — the cancel prevents a
+1695:         # send that has not happened, never unsends one that has.
+1696:         #
+1697:         # **KEYED ON THE RUNG REACHED, NOT ON THE WORD RECEIVED — AND
+1698:         # EMAIL DELIBERATELY DOES NOT REACH IT.** This test read
+1699:         # `status == "delivered"`, which the day email learned this
+1700:         # function would have silently extended the law: an MX 250 would
+1701:         # have cancelled a queued SMS. It must not. Canon's ceiling for
+1702:         # email is *"accepted by their mail server"* — not a person — and
+1703:         # the mailbox can still bounce afterwards, which is precisely why
+1704:         # the demote edge above exists. Cancelling on that evidence trades
+1705:         # a DUPLICATE (canon: a tolerated harm) for a possible DROP
+1706:         # (canon: *"this machine does not take that trade for anyone"*),
+1707:         # backwards. `carrier_delivered` is the only rung in the whole
+1708:         # table that means a network handed the message to the person's
+1709:         # own device, and it is the only one that may cancel.
+1710:         with conn.transaction(), conn.cursor() as cur:
+1711:             cur.execute(
+1712:                 "UPDATE spine.delivery_projections SET "
+1713:                 "state = 'endpoint_suppressed', "
+1714:                 "detail = COALESCE(detail || ' — ', '') || %s, "
+1715:                 "updated_at = now() "
+1716:                 "WHERE tenant_id = %s AND notice_id = %s "
+1717:                 "AND recipient_ref = %s AND channel <> %s "
+1718:                 "AND state = 'queued' "
+1719:                 "RETURNING delivery_id, channel",
+1720:                 (f"cancelled: {channel} delivered first", tenant_id,
+1721:                  notice_id, recipient_ref, channel))
+1722:             for sib_id, sib_channel in cur.fetchall():
+1723:                 # (the same dead caller-supplied `_actor` was deleted here —
+1724:                 # `_seal`'s own `_ACTOR` has always won the spread, so the
+1725:                 # chain reads `notify.send` and now the source does too.)
+1726:                 _seal(cur, tenant_id, str(card_id),
+1727:                       "delivery.endpoint_suppressed",
+1728:                       {"notice_id": str(notice_id),
+1729:                        "member_ref": recipient_ref, "channel": sib_channel,
+1730:                        "why": "sibling_delivered"})
+1731: 
+
+FILE packages/spine/notify/provider.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: """The PROVIDER BOUNDARY's shared vocabulary — one set of exceptions for
+2: every channel, because the worker must catch one set and not two.
+3: 
+4: D1 defined these inside `sms.py` when SMS was the only seam. D3 adds
+5: email, and two same-named-but-distinct exception classes would be a real
+6: hazard rather than a tidiness complaint: `send.py` catches by type, so a
+7: second `SendRefused` living in another module is an `except` clause that
+8: silently does not match — a provider death handled for one channel and
+9: unhandled for the next. They live here now; `sms.py` re-exports them so
+10: every existing import keeps working and nothing had to be touched to
+11: prove it.
+12: 
+13: The split is load-bearing (§5.7's provider boundary) and is the same for
+14: any transport:
+15: 
+16:   * `SendRefused` — the provider SAID NO, cleanly, before accepting. The
+17:     delivery is `failed`; nothing may dress it as delivered.
+18:   * `SendAmbiguous` — the transport DIED after the bytes left and before
+19:     an answer. Accept-vs-never-arrived cannot be known, so the delivery is
+20:     `outcome_ambiguous` — the only honest state; a reconcile pass decides
+21:     later, never the worker in the moment.
+22: """
+23: from __future__ import annotations
+24: 
+25: 
+26: class SendRefused(Exception):
+27:     """The provider refused before accepting — the send FAILED, cleanly."""
+28: 
+29: 
+30: class SendAmbiguous(Exception):
+31:     """The transport died after the bytes left — the outcome is UNKNOWN."""
+
+FILE packages/spine/notify/email.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: """The EMAIL adapter SEAM (G-23 D3) — the fallback channel's boundary.
+2: 
+3: Mirrors `sms.py` deliberately: the worker takes any object with this
+4: `send` shape, and NOTHING in this repo can reach a mailbox. The real SES
+5: adapter lands at the wire gate (founder credentials + a verified domain),
+6: and will be witnessed the understand-client way against a local fake that
+7: stalls, refuses, and dies mid-call.
+8: 
+9: **WHAT AN EMAIL PROVIDER'S "YES" IS WORTH, WHICH IS LESS THAN SMS's.** A
+10: returned message id means the provider ACCEPTED the message for delivery,
+11: nothing more — SES bounces arrive asynchronously, minutes or hours later,
+12: long after this call returned success. So an accepted email is
+13: `dispatched`, §5.6a's own cell for "ESP accept" (ARCHITECTURE.md:799),
+14: and never anything stronger. **THIS PARAGRAPH USED TO SAY
+15: `gateway_accepted`, AND THE WORKER OBEYED THE PARAGRAPH.** That rung
+16: belongs to the RECIPIENT MX's SMTP 250 — their mail server, not our
+17: vendor's — and it is earned later, at `record_dlr`, off the bounce/DLR
+18: webhook, where a bounce can also DEMOTE the row back to `failed`.
+19: Migration 0088 gave `dispatched` the inbound edge it had never had (0006
+20: minted the state as the column DEFAULT; 0070's edge list gave it four
+21: ways out and no way in, which is how a rung canon assigns can sit
+22: unreachable for eighteen migrations while prose asserts a different one).
+23: §5.6a is blunter still for this channel than for SMS: confirmed-read is
+24: **"never claimed"** for email (SMS at least has the link-tap proxy).
+25: 0006's honesty ceiling already refuses `confirmed_read` on an email row
+26: in the database, and the apply harness witnesses that refusal by name —
+27: this docstring is not the guard, the CHECK is.
+28: 
+29: **A SUBJECT IS PART OF THE MESSAGE, SO IT IS PART OF THE SEAM.** An email
+30: with no subject line reads as junk and gets filtered, which would make the
+31: fallback channel a fallback in name only. The subject is passed
+32: separately rather than folded into the body because a provider needs it
+33: separately, and because the day the founder rules on notice CONTENT
+34: (still a named founder item) the two will be composed under the same
+35: minimality law and must stay distinguishable.
+36: """
+37: from __future__ import annotations
+38: 
+39: from typing import Protocol
+40: 
+41: # The provider-boundary vocabulary is shared across channels — see
+42: # `provider.py` for why one set of exception types is a correctness
+43: # requirement and not a tidiness preference.
+44: from packages.spine.notify.provider import (  # noqa: F401
+45:     SendAmbiguous, SendRefused)
+46: 
+47: 
+48: class EmailAdapter(Protocol):
+49:     #: WHICH WIRE THIS IS (ruling 71; N2b) — `sms.py`'s rule: `"fake"` on
+50:     #: a fake, `"ses"` on the real SES adapter when it lands at the wire
+51:     #: gate; declared, never defaulted.
+52:     wire: str
+53: 
+54:     def send(self, *, endpoint: str, subject: str, body: str,
+55:              client_ref: str) -> str:
+56:         """Deliver `body` to `endpoint`; return the provider's message ref.
+57:         Raise `SendRefused` on a clean refusal, `SendAmbiguous` on a
+58:         transport death after dispatch. The returned ref means ACCEPTED,
+59:         never delivered and never read."""
+60:         ...
+
+FILE packages/spine/notify/sms.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: """The SMS adapter SEAM (G-23 D1) — the boundary where bytes would leave.
+2: 
+3: The worker (`send.py`) takes any object with this `send` shape. The REAL
+4: Twilio adapter lands at the wire gate (founder credentials + the runway) —
+5: and will be witnessed the understand-client way, against a local fake HTTP
+6: server that stalls, refuses, and dies mid-call. Until then NOTHING in this
+7: repo can reach a phone: there is no provider, no credential, no network
+8: call anywhere behind this Protocol.
+9: 
+10: The two exception types are the seam's honest vocabulary, and the split is
+11: load-bearing (§5.7's provider boundary):
+12: 
+13:   * `SendRefused` — the provider SAID NO, cleanly, before accepting. The
+14:     delivery is `failed`; nothing may dress it as delivered.
+15:   * `SendAmbiguous` — the transport DIED after the bytes left and before
+16:     an answer. Accept-vs-never-arrived cannot be known, so the delivery is
+17:     `outcome_ambiguous` — the only honest state; a reconcile pass
+18:     (`delivery.resent_on_ambiguity` is its ratified literal) decides
+19:     later, never the worker in the moment.
+20: """
+21: from __future__ import annotations
+22: 
+23: from typing import Protocol
+24: 
+25: # **THESE MOVED, AND THE RE-EXPORT IS THE POINT.** D1 defined both here
+26: # when SMS was the only seam. D3 added email, and `send.py` catches by
+27: # TYPE — so a second `SendRefused` defined in another module would be an
+28: # `except` clause that silently fails to match, leaving a provider death
+29: # handled for one channel and unhandled for the next. One definition, in
+30: # `provider.py`; re-exported here so every existing import keeps working
+31: # and nothing had to be edited to prove it.
+32: from packages.spine.notify.provider import (  # noqa: F401
+33:     SendAmbiguous, SendRefused)
+34: 
+35: 
+36: class SmsAdapter(Protocol):
+37:     #: WHICH WIRE THIS IS, sealed on every answer out of `sending` so the
+38:     #: export says who answered (ruling 71; N2b): `"fake"` on a fake, and
+39:     #: `"twilio"` on the real Twilio adapter when it lands at the wire
+40:     #: gate. Declared, never defaulted — a seam without it is refused
+41:     #: before any row moves (`send._drive_queued`), and a default HERE
+42:     #: would be inherited by any fake that subclassed this Protocol,
+43:     #: sealing "twilio" over a fake's accept.
+44:     wire: str
+45: 
+46:     def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
+47:         """Deliver `body` to `endpoint`; return the provider's message ref.
+48:         Raise `SendRefused` on a clean refusal, `SendAmbiguous` on a
+49:         transport death after dispatch."""
+50:         ...
+
+FILE packages/spine/api/app.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+824: @app.post("/webhooks/email/events", response_model=EmailEventOut)
+825: def email_events(body: EmailEventIn) -> EmailEventOut:
+826:     """THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
+827:     rung its own recipient's mail server grants it.
+828: 
+829:     §5.6a (ARCHITECTURE.md:799) splits two facts that vendor dashboards
+830:     blur: our ESP ACCEPTING a message (`dispatched`) and the RECIPIENT's
+831:     MX answering SMTP 250 (`gateway_accepted`, and *"bounces demote"*).
+832:     The first happens in the adapter call `run_send` makes; the second —
+833:     and every bounce — arrives here, minutes or hours later, and until
+834:     this door existed the second fact could not be recorded at all. The
+835:     mapping itself is `record_dlr`'s (`notify/send.py`), which reads the
+836:     CHANNEL off the row; this route only translates the provider's own
+837:     event names into the record's ratified words.
+838: 
+839:     **UNAUTHENTICATED IN THE SANDBOX** — see `EmailEventIn`; the SES/SNS
+840:     signature check is WIRE_GATE_CHECKLIST **2c**, beside **2b**'s Twilio
+841:     signature validation for the SMS door. Three consequences, all
+842:     deliberate:
+843: 
+844:       * **NO ENUMERATION ORACLE.** An event about a ref this record has
+845:         never seen answers byte-for-byte like one it knows. The refusal
+846:         is real — it is raised, and logged — but it is never spoken to
+847:         the caller, because a differing answer would let anyone with a
+848:         socket walk the id space and learn which sends exist. Same law as
+849:         the notice page's flat 404.
+850:       * **A RETRY CHANGES NOTHING.** ESPs redeliver; `record_dlr` returns
+851:         without a write when the row is already where the answer would
+852:         put it, so no retry storm can grow the row's history or the
+853:         chain.
+854:       * **AN UNREADABLE EVENT IS LOUD, AND WORD-KEYED.** The refusal
+855:         below happens BEFORE any lookup, so refusing cannot leak a ref's
+856:         existence either — the caller already knows the word it sent.
+857: 
+858:     The status code is what an ESP acts on: 200 stops its retries, 422
+859:     does not. So a refusal retrying can never resolve (a word this record
+860:     does not know) says 422 and shows up in the operator's own ESP
+861:     console as a failed delivery — a VISIBLE gap. A ref we cannot match
+862:     says 200: retrying will not make it matchable, and the anti-oracle
+863:     forbids saying more.
+864: 
+865:     **THE COMPLAINT USED TO BE THE SECOND 422, AND SINCE FOUNDER RULING 7
+866:     (2026-08-11) IT IS AN ORDINARY 200.** It was refused by name while
+867:     there was no ruling for it — the honest posture then, a silent drop
+868:     the day it was answered. Now it lands where the ruling puts it: the
+869:     endpoint suppressed in `channel_suppressions` and the row `failed`.
+870:     """
+871:     tenant_id = os.environ["SPINE_TENANT_ID"]
+872:     status = ESP_EVENTS.get(body.event.strip().lower())
+873:     if status is None:
+874:         raise HTTPException(
+875:             422, "unknown ESP event — this record knows only "
+876:                  f"{', '.join(ESP_EVENTS)}, and refuses to guess what a "
+877:                  "provider meant about a person's message")
+878:     with _conn() as conn:
+879:         with conn.cursor() as cur:
+880:             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+881:                         (tenant_id,))
+882:         try:
+883:             record_dlr(conn, tenant_id=tenant_id,
+884:                        provider_ref=body.provider_ref, status=status)
+885:         except (ValueError, EpochStale) as exc:
+886:             # EpochStale rides here since the email-ladder door's F1:
+887:             # two CONCURRENT retries both read the row, one loses the
+888:             # CAS inside record_dlr, and a 500 for that would be an
+889:             # enumeration oracle — only a REAL ref can lose a race.
+890:             # **BUT A LOST RACE IS NOT AUTOMATICALLY THE SAME FACT AS
+891:             # THE IDENTITY-RETURN, AND THIS COMMENT USED TO SAY IT WAS
+892:             # (the re-door's F1-half).** Two DIFFERENT provider events —
+893:             # a Delivery and a Bounce — race too, and answering the
+894:             # losing bounce 200 stops the ESP's retries and destroys it.
+895:             # The resolution belongs to the RECORD, so `record_dlr` now
+896:             # re-decides a lost CAS against what the winner wrote; what
+897:             # reaches here is the bounded-retry EXHAUSTION backstop
+898:             # (pathological contention), and its sentence says plainly
+899:             # that the answer did not land.
+900:             # THE ANTI-ORACLE'S PRICE, PAID HERE AND NOWHERE ELSE: an
+901:             # unmatched ref, or a row whose state has no lawful move for
+902:             # this answer, is refused in the record and INVISIBLE to the
+903:             # caller. It is not invisible to us — the reason is logged in
+904:             # full, which is the only place an operator can learn that a
+905:             # provider is answering about sends we do not have.
+906:             logging.getLogger(__name__).warning(
+907:                 "email webhook: %s event refused — %s", status, exc)
+908:     return EmailEventOut(disposition="accepted")
+1164:     What the window still does NOT do is make `fetch_count` reach: a
+1165:     forwarded link is fetched by someone who is not the recipient, and a
+1166:     prefetcher slower than the window still counts.
+1167: 
+1168:     **THE FIRST COUNTED FETCH SEALS `delivery.page_fetched` (Q-27,
+1169:     ratified 2026-08-07)** with the ruled band — delivery_id, fetch_count,
+1170:     first_fetched_at, and NOTHING about the requester: no user-agent, no
+1171:     IP, no geo. First-counted-only, because a per-fetch seal would hand
+1172:     any stranger holding the URL an unbounded chain-append primitive, and
+1173:     the row already carries the running count.
+1174: 
+1175:     The first fetch is a moment; later fetches are counted. `COALESCE`
+1176:     re-evaluates against the updated row after the lock releases, so a
+1177:     concurrent second fetch sees the first's value and re-dates nothing,
+1178:     and no increment is lost — and `RETURNING` tells THIS caller whether
+1179:     it was the one that filled the moment.
+1180:     """
+1181:     # §5.7: the domain mutation and its proof-event staging commit in ONE
+1182:     # transaction — two autocommit statements left a counted fetch the
+1183:     # chain never learned, and made "was not added" false after the count
+1184:     # committed (the door's P2-5, the fourth way the sentence could lie).
+1185:     with conn.transaction(), conn.cursor() as cur:
+1186:         cur.execute(
+1187:             "UPDATE spine.delivery_projections d SET "
+1188:             "first_fetched_at = COALESCE(d.first_fetched_at, now()), "
+1189:             "fetch_count = d.fetch_count + 1 "
+1190:             "WHERE d.tenant_id = %s AND d.delivery_id = %s "
+1191:             # THE ANCHOR, NULL-SAFE AND STATELESS (0089). Written as
+1192:             # `IS NULL OR <=` rather than `NOT (> ...)` because a NULL
+1193:             # anchor makes the negated form NULL — which no row matches —
+1194:             # and every pre-0089 row would have had its fetches silently
+1195:             # dropped by three-valued logic. The absence of an accept
+1196:             # counts the fetch, like the absence of the policy row does.
+1197:             "AND (d.accepted_at IS NULL OR d.accepted_at <= "
+1198:             "  now() - make_interval(secs => COALESCE((SELECT "
+1199:             "    (p.value->>'seconds')::numeric FROM spine.send_policy p "
+1200:             "    WHERE p.policy_key = 'page_fetch_suppression'), 0))) "
+1201:             "RETURNING d.fetch_count, d.first_fetched_at",
+1202:             (tenant_id, delivery_id))
+1203:         counted = cur.fetchone()
+1204:         if counted is None:
+1205:             return False
+1206:         fetch_count, first_at = counted
+1207:         if fetch_count == 1:
+1208:             cur.execute(
+1209:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+1210:                 "literal, payload) VALUES (%s, %s, "
+1211:                 "'delivery.page_fetched', %s)",
+1212:                 (tenant_id, card_id, json.dumps({
+1213:                     "delivery_id": str(delivery_id),
+1214:                     "fetch_count": fetch_count,
+1215:                     "first_fetched_at": first_at.isoformat(),
+1216:                     "_actor": {"type": "system_job",
+1217:                                "ref": "api.notice_page"}})))
+1218:         return True
+
+FILE packages/spine/tests/test_send_worker.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+220:     def test_the_HAPPY_path_dispatches_and_DLRs_confirm(self):
+221:         card, notice, outbox = self._authorized("ok")
+222:         adapter = FakeAdapter()
+223:         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+224:                        claimant="w-d1", adapter=adapter)
+225:         self.assertEqual(out["accepted"], 3, out)
+226:         rows = self._deliveries(notice)
+227:         self.assertEqual([s for _, s, _ in rows], ["gateway_accepted"] * 3)
+228:         self.assertTrue(all(pr for _, _, pr in rows),
+229:                         "an accepted send carries no provider_ref")
+230:         with self.conn.cursor() as cur:
+231:             cur.execute("SELECT state FROM spine.notices WHERE notice_id=%s",
+232:                         (notice,))
+233:             self.assertEqual(cur.fetchone()[0], "notice_active",
+234:                              "the dispatch act did not advance the notice")
+235:             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+236:                         "card_id=%s AND literal='notice.dispatched'", (card,))
+237:             self.assertEqual(cur.fetchone()[0], 1,
+238:                              "notice.dispatched must seal exactly once")
+239:             cur.execute("SELECT count(*) FROM spine.event_staging WHERE "
+240:                         "card_id=%s AND literal='delivery.state_changed'",
+241:                         (card,))
+242:             self.assertGreaterEqual(cur.fetchone()[0], 6,
+243:                                     "the per-recipient moves are not sealed")
+244:         # the carrier confirms two, denies one — honest, per recipient.
+245:         for _, _, pr in rows[:2]:
+246:             record_dlr(self.conn, tenant_id=T1, provider_ref=pr,
+247:                        status="delivered")
+248:         record_dlr(self.conn, tenant_id=T1, provider_ref=rows[2][2],
+249:                    status="failed")
+250:         self.assertEqual([s for _, s, _ in self._deliveries(notice)],
+251:                          ["carrier_delivered", "carrier_delivered", "failed"])
+252: 
+253:     def test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED(self):
+254:         """**§5.6a's EMAIL ROW, FINALLY WALKED (ARCHITECTURE.md:799).**
+255:         The canon table grounds each honest state in the evidence its
+256:         channel can actually give, and it separates two facts email
+257:         people conflate: `dispatched` = **ESP accept** ("our provider
+258:         took it"), `gateway_accepted` = **recipient MX SMTP 250** ("their
+259:         own mail server answered"). An adapter call that returns a
+260:         message id can only prove the first — SES bounces arrive minutes
+261:         or hours later, on a webhook — so recording it at
+262:         `gateway_accepted` claimed the recipient's mail server had spoken
+263:         when only the ESP had. One rung, and it is the rung the whole
+264:         unreached-SLA clock is measured against.
+265: 
+266:         **SMS IS THE CONTROL, IN THE SAME SEND.** A Twilio accept IS that
+267:         channel's gateway rung per the same table, so the sms leg must
+268:         not move a millimetre because email learned to be honest — and a
+269:         witness that ran email alone could not tell a per-channel law
+270:         from a global demotion.
+271: 
+272:         Urgent, so the cascade fires both legs in parallel: the two rungs
+273:         are then read off ONE send, side by side."""
+274:         card, notice, outbox = self._authorized("mail", people=1)
+275:         with self.conn.cursor() as cur:
+276:             cur.execute(
+277:                 "INSERT INTO spine.member_contacts (tenant_id, member_ref, "
+278:                 "channel, endpoint, source, as_of, mirrored_at) VALUES "
+279:                 "(%s,'d1-mail-00','email','d1-mail-00@example.edu',"
+280:                 "'sis.contacts',%s,%s)",
+281:                 (T1, NOW - timedelta(hours=1), NOW))
+282:             cur.execute("UPDATE spine.notices SET urgency = 'urgent' "
+283:                         "WHERE notice_id = %s", (notice,))
+284:         sms, email = FakeAdapter(), FakeEmailAdapter()
+285:         out = run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+286:                        claimant="w-mail", adapter=sms, email_adapter=email)
+287:         self.assertEqual(out["accepted"], 2, out)
+288:         self.assertEqual(len(email.sent), 1, "the email leg never went")
+289:         with self.conn.cursor() as cur:
+290:             cur.execute("SELECT channel, state, receipt_ref FROM "
+291:                         "spine.delivery_projections WHERE notice_id = %s "
+292:                         "ORDER BY channel", (notice,))
+293:             rows = cur.fetchall()
+294:         self.assertEqual(
+295:             [(c, s) for c, s, _ in rows],
+296:             [("email", "dispatched"), ("sms", "gateway_accepted")],
+297:             "an ESP accept was recorded at the recipient-MX rung (or the "
+298:             "sms leg was demoted with it) — §5.6a gives each channel its "
+299:             "own evidence, and neither may borrow the other's")
+300:         self.assertTrue(all(r for _, _, r in rows),
+301:                         "an accepted send carries no provider ref, so no "
+302:                         "webhook could ever be matched back to it")
+303: 
+596:     def test_the_CEILING_survives_the_TWO_STEP_bypass(self):
+597:         """F8 (the door's probe, now the law's witness): the ceiling is
+598:         channel-dependent, so a guard that did not freeze `channel` let
+599:         an SMS row become an in_app row and THEN claim `confirmed_read`
+600:         — a human confirmed-read on a message we only know a carrier
+601:         accepted, with the phone number still in `endpoint`. 0072
+602:         freezes every column that is history; the bypass dies at step
+603:         one, and `recipient_ref` (WHO we messaged) is frozen with it."""
+604:         card, notice, outbox = self._authorized("byp", people=1)
+605:         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+606:                  claimant="w-byp", adapter=FakeAdapter())
+607:         for column, value in (("channel", "in_app"),
+608:                               ("recipient_ref", "d1-someone-else"),
+609:                               ("notice_id", str(notice))):
+610:             with self.assertRaises(psycopg.errors.RaiseException,
+611:                                    msg=f"{column} was rewritable"):
+612:                 with self.conn.cursor() as cur:
+613:                     cur.execute(
+614:                         f"UPDATE spine.delivery_projections SET {column} = "
+615:                         "%s WHERE notice_id = %s AND recipient_ref = "
+616:                         "'d1-byp-00'", (value if column != "notice_id"
+617:                                         else str(uuid.uuid4()), notice))
+618:         with self.conn.cursor() as cur:   # the two-step, end to end
+619:             cur.execute("SELECT state, channel FROM "
+620:                         "spine.delivery_projections WHERE notice_id = %s",
+621:                         (notice,))
+622:             self.assertEqual(cur.fetchone(), ("gateway_accepted", "sms"),
+623:                              "the row moved despite the guard")
+624: 
+625:     def test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields(self):
+626:         """0071 (the re-door's P2): the transition guard compared ONE
+627:         column, so the address we actually messaged and the receipt a
+628:         carrier answer matches on were both rewritable in place."""
+629:         card, notice, outbox = self._authorized("tup", people=1)
+630:         run_send(self.conn, tenant_id=T1, outbox_id=outbox,
+631:                  claimant="w-tuple", adapter=FakeAdapter())
+632:         with self.assertRaises(psycopg.errors.RaiseException):
+633:             with self.conn.cursor() as cur:
+634:                 cur.execute("UPDATE spine.delivery_projections SET "
+635:                             "endpoint='+15559999' WHERE notice_id=%s",
+636:                             (notice,))
+637:         with self.assertRaises(psycopg.errors.RaiseException):
+638:             with self.conn.cursor() as cur:
+639:                 cur.execute("UPDATE spine.delivery_projections SET "
+640:                             "receipt_ref='SM-forged' WHERE notice_id=%s",
+641:                             (notice,))
+
+FILE packages/spine/tests/test_cascade_cancel.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+388:     def test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW(self):
+389:         """SNS retries. The endpoint is already stopped and the row is
+390:         already `failed`, so a second complaint must add no second
+391:         suppression row — the store is UNDELETABLE, so churn from an
+392:         unauthenticated port is permanent — and seal no second state
+393:         change (`_sms_consent`'s lesson and the notice page's
+394:         first-counted-fetch-only seal, the same law a third time)."""
+395:         notice, ref, receipt = self._email_leg("cmpidem", "dispatched",
+396:                                                endpoint="idem@example.edu")
+397:         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+398:                    status="complaint")
+399:         seals = self._state_seals()
+400:         for _ in range(3):
+401:             record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+402:                        status="complaint")
+403:         self.assertEqual(self._state_seals(), seals,
+404:                          "a retried complaint sealed another state change "
+405:                          "— the record churns on the provider's retry "
+406:                          "schedule")
+407:         with self.conn.cursor() as cur:
+408:             cur.execute("SELECT count(*) FROM spine.channel_suppressions "
+409:                         "WHERE tenant_id = %s AND endpoint = %s",
+410:                         (T1, "idem@example.edu"))
+411:             self.assertEqual(cur.fetchone()[0], 1,
+412:                              "the retries grew the suppression store, "
+413:                              "which cannot be pruned afterwards")
+414: 
+415:     def test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING(self):
+416:         """**A CONSENT ACT MUST NOT BE INVENTED AT AN UNAUTHENTICATED
+417:         PORT.** Ruling 7 is about an ESP complaint; `_dlr_row` finds a row
+418:         by its PROVIDER REF and does not care which door the event came
+419:         through. So an SMS receipt posted to the email webhook would stop
+420:         a PHONE on a ruling that never mentioned one — unless the
+421:         suppression is gated on the channels whose complaint law actually
+422:         exists, which is derived from `_DLR_MOVE` itself so it can never
+423:         outrun the moves. An unruled complaint suppresses nothing and
+424:         refuses loudly: that is what unruled means."""
+425:         notice, ref = self._active_notice("smscmp")
+426:         with self.conn.cursor() as cur:
+427:             cur.execute(
+428:                 "INSERT INTO spine.delivery_projections (tenant_id, "
+429:                 "notice_id, recipient_ref, channel, endpoint, state, "
+430:                 "receipt_ref) VALUES (%s,%s,%s,'sms','+15550151',"
+431:                 "'gateway_accepted','SM-smscmp')", (T1, notice, ref))
+432:         with self.assertRaises(ValueError) as caught:
+433:             record_dlr(self.conn, tenant_id=T1, provider_ref="SM-smscmp",
+434:                        status="complaint")
+435:         self.assertIn("no lawful move", str(caught.exception))
+436:         self.assertEqual(
+437:             self._live_suppression("+15550151", channel="sms"), [],
+438:             "an ESP-shaped complaint stopped a PHONE — no ruling covers "
+439:             "that, and the store cannot be un-written")
+440:         self.assertEqual(self._state(notice, ref, "sms"), "gateway_accepted",
+441:                          "the unruled complaint moved the row anyway")
+442: 
+443:     def test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN(self):
+444:         """**LENS A's F1: THE TAIL CLAUSE TOLD A DUPLICATE ITS FACT WAS
+445:         LOST.** A retried Bounce reads a row already `failed` — the same
+446:         fact told twice, exactly like the retried Delivery its twin
+447:         witness covers. But `_DLR_MOVE` carried no
+448:         ("email","failed","failed") key, so the duplicate fell through to
+449:         the LOUD refusal and the webhook logged that this bounce is NOT
+450:         on the record — about a bounce that IS on the record, by this
+451:         function's own hand. That line is the only place an operator
+452:         learns a provider is answering about sends we do not have, and
+453:         every real SNS retry would have filled it with noise.
+454: 
+455:         So the log silence is asserted, not just the state: a witness
+456:         that only checked the row would pass while the operator's one
+457:         signal drowned."""
+458:         notice, ref, receipt = self._email_leg("dupbnc", "dispatched",
+459:                                                endpoint="dup@example.edu")
+460:         self.assertEqual(self._hook(receipt, "Bounce").status_code, 200)
+461:         self.assertEqual(self._state(notice, ref, "email"), "failed")
+462:         seals = self._state_seals()
+463:         with self.assertNoLogs("packages.spine.api.app", level="WARNING"):
+464:             self.assertEqual(self._hook(receipt, "Bounce").status_code, 200,
+465:                              "a duplicate bounce answered outside the "
+466:                              "anti-oracle 200")
+467:         self.assertEqual(self._state_seals(), seals,
+468:                          "the duplicate bounce grew the chain")
+469:         self.assertEqual(self._state(notice, ref, "email"), "failed")
+470: 
+471:     def test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL(self):
+472:         """**AN UNAUTHENTICATED PORT MUST NOT BE AN UNBOUNDED
+473:         CHAIN-APPEND PRIMITIVE** — `_sms_consent`'s lesson (`opted_out IS
+474:         DISTINCT FROM`) and the notice page's first-counted-fetch-only
+475:         seal, both in `api/app.py`, are the same law. ESPs retry; a
+476:         same-state move is LAWFUL in the schema (`OLD.state = NEW.state`
+477:         returns NEW), so without a guard every retry would rewrite the
+478:         row and seal another `delivery.state_changed` forever."""
+479:         notice, ref, receipt = self._email_leg("idem", "dispatched")
+480:         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+481:                    status="delivered")
+482:         after_first = self._state_seals()
+483:         with self.conn.cursor() as cur:
+484:             cur.execute("SELECT updated_at FROM spine.delivery_projections "
+485:                         "WHERE notice_id = %s AND channel = 'email'",
+486:                         (notice,))
+487:             stamp = cur.fetchone()[0]
+488:         record_dlr(self.conn, tenant_id=T1, provider_ref=receipt,
+489:                    status="delivered")
+490:         self.assertEqual(self._state(notice, ref, "email"),
+491:                          "gateway_accepted")
+492:         self.assertEqual(self._state_seals(), after_first,
+493:                          "a retried delivery event sealed a second state "
+494:                          "change — the record churns on the provider's "
+495:                          "retry schedule")
+496:         with self.conn.cursor() as cur:
+497:             cur.execute("SELECT updated_at FROM spine.delivery_projections "
+498:                         "WHERE notice_id = %s AND channel = 'email'",
+499:                         (notice,))
+500:             self.assertEqual(cur.fetchone()[0], stamp,
+501:                              "the retry rewrote the row's clock")
+502: 
+503:     def test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA(self):
+504:         """`carrier_delivered → failed` is not in the edge list and this
+505:         slice does not add it: a late contradiction after a carrier said
+506:         DELIVERED is a recordability question nobody has ruled (the send
+507:         worker's docstring names it as open). It must fail LOUDLY rather
+508:         than quietly rewrite a delivery that was reported as made — and
+509:         both doors are witnessed: the SCHEMA refuses the move by its own
+510:         sentence, and `record_dlr` never even attempts it, because a
+511:         terminal row is outside every channel's answerable set."""
+512:         notice, ref = self._active_notice("cd")
+513:         with self.conn.cursor() as cur:
+514:             cur.execute(
+515:                 "INSERT INTO spine.delivery_projections (tenant_id, "
+516:                 "notice_id, recipient_ref, channel, endpoint, state, "
+517:                 "receipt_ref) VALUES (%s,%s,%s,'sms','+15550153',"
+518:                 "'carrier_delivered','SM-cd')", (T1, notice, ref))
+519:         with self.assertRaises(psycopg.errors.RaiseException) as caught:
+520:             with self.conn.cursor() as cur:
+521:                 cur.execute("UPDATE spine.delivery_projections SET "
+522:                             "state = 'failed' WHERE notice_id = %s",
+523:                             (notice,))
+524:         self.assertIn("no such edge", str(caught.exception))
+525:         with self.assertRaises(ValueError):
+526:             record_dlr(self.conn, tenant_id=T1, provider_ref="SM-cd",
+527:                        status="failed")
+528:         self.assertEqual(self._state(notice, ref, "sms"),
+529:                          "carrier_delivered")
+530: 
+531:     def test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling(self):
+586:     def test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal(self):
+587:         """THE EMAIL-LADDER DOOR'S F1, made a witness: two SIMULTANEOUS
+588:         retries both read the row, one loses record_dlr's CAS and
+589:         surfaces EpochStale — and before the cure that escaped the route
+590:         as HTTP 500, reachable ONLY for a ref that exists (the door
+591:         measured 7 of 8 racers at 500). A 500 is an enumeration oracle
+592:         on an unauthenticated port AND an ESP-retry amplifier (a 500
+593:         does not stop the retries; it breeds them). Now every racer
+594:         gets the identical anti-oracle 200 and exactly ONE
+595:         delivery.state_changed is sealed — the CAS refuses the losers,
+596:         the route treats a lost race as the same fact as the sequential
+597:         identity-return.
+598: 
+599:         **AND THIS WITNESS USED TO GO RED THE WRONG WAY, WHICH THE
+600:         COMMIT THAT SHIPPED IT NARRATED WRONG (the re-door's P2).** It
+601:         ran on the default `TestClient`, which RE-RAISES the route's
+602:         exception in the racer's own thread rather than answering the
+603:         500 a real socket would: the loser died silently, `results`
+604:         came back SHORT, and the sabotage read `Lists differ` on
+605:         LENGTH — never a status code. It never "read 500s". So the
+606:         race clients are `raise_server_exceptions=False`, the count is
+607:         pinned FIRST and separately, and the codes are compared after:
+608:         a hollowing refactor cannot pass this on an empty list."""
+609:         import threading
+610:         notice, ref, receipt = self._email_leg("hookrace", "dispatched")
+611:         n = 8
+612:         barrier = threading.Barrier(n)
+613:         results = []
+614: 
+615:         def racer():
+616:             barrier.wait()
+617:             results.append(
+618:                 self._hook(receipt, "Delivery", client=self.raw).status_code)
+619: 
+620:         threads = [threading.Thread(target=racer) for _ in range(n)]
+621:         for t in threads:
+622:             t.start()
+623:         for t in threads:
+624:             t.join()
+625:         self.assertEqual(len(results), n,
+626:                          "a racer never answered at all — the witness may "
+627:                          "only be red about STATUS CODES, never about a "
+628:                          "thread that died before recording one")
+629:         self.assertEqual(results, [200] * n,
+630:                          "a concurrent retry answered something other "
+631:                          "than the anti-oracle 200 — only a real ref can "
+632:                          "lose a race, so any other answer walks the id "
+633:                          "space")
+634:         self.assertEqual(self._state(notice, ref, "email"),
+635:                          "gateway_accepted", "the record did not land")
+636:         with self.conn.cursor() as cur:
+637:             cur.execute(
+638:                 "SELECT count(*) FROM spine.event_staging "
+639:                 "WHERE literal = 'delivery.state_changed' "
+640:                 "AND payload->>'delivery_id' = ("
+641:                 "  SELECT delivery_id::text FROM spine.delivery_projections"
+642:                 "  WHERE receipt_ref = %s) "
+643:                 "AND payload->>'to' = 'gateway_accepted'", (receipt,))
+644:             n_seals = cur.fetchone()[0]
+645:         self.assertEqual(n_seals, 1,
+646:                          "the racers grew the chain — the CAS must admit "
+647:                          "exactly one winner")
+648: 
+649:     def test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS(self):
+650:         """**THE LOST RACE IS THE SAME FACT ONLY WHEN BOTH RACERS CARRY
+651:         THE SAME WORD, AND SES SENDS TWO WORDS.** A Delivery and a Bounce
+652:         both read `dispatched`; the Delivery wins the CAS and the
+653:         Bounce's move refuses. Answer that refusal like a duplicate and
+654:         the harm is total, not cosmetic: the 200 STOPS SNS's retries, so
+655:         the bounce is gone FOREVER, the row claims the recipient's own
+656:         mail server accepted a message that bounced, no restore-reach
+657:         opens for the person nothing reached, and a hard bounce never
+658:         reaches the suppression it was supposed to feed.
+659: 
+660:         So `record_dlr` RE-DECIDES a lost race against what the winner
+661:         wrote: the losing bounce reads `gateway_accepted` and lands the
+662:         ratified demote edge `gateway_accepted → failed`. Two dozen
+663:         rows, each racing ONE Delivery against ONE Bounce on its own
+664:         barrier: whichever racer wins, EVERY row must end `failed`.
+665:         Before the cure roughly half of them end `gateway_accepted` with
+666:         the bounce eaten, and every racer still answers 200 — which is
+667:         exactly why nothing downstream could ever notice.
+668: 
+669:         **THE ROWS RACE ONE AT A TIME, AND THAT IS WHAT MAKES THE
+670:         WITNESS DISCRIMINATE.** Releasing all forty-eight threads at
+671:         once spends the timing budget on GIL and connect jitter, and the
+672:         pairs drift apart — the door's first pass at this collided on
+673:         only half the rows. Two threads per round collide nearly every
+674:         time, so a regression is caught by TWO DOZEN independent chances
+675:         (one per row, `n` below), not by luck."""
+676:         import threading
+677:         notice, ref = self._active_notice("hookbnc")
+678:         n = 24
+679:         receipts = [f"SES-hookbnc-{i}" for i in range(n)]
+680:         with self.conn.cursor() as cur:
+681:             for i, receipt in enumerate(receipts):
+682:                 cur.execute(
+683:                     "INSERT INTO spine.delivery_projections (tenant_id, "
+684:                     "notice_id, recipient_ref, channel, endpoint, state, "
+685:                     "receipt_ref) VALUES (%s,%s,%s,'email','m@example.edu',"
+686:                     "'dispatched',%s)", (T1, notice, f"{ref}-{i}", receipt))
+687:         answers = {}
+688: 
+689:         def racer(receipt, event, gate):
+690:             gate.wait()
+691:             answers[(receipt, event)] = self._hook(
+692:                 receipt, event, client=self.raw).status_code
+693: 
+694:         for receipt in receipts:
+695:             gate = threading.Barrier(2)
+696:             pair = [threading.Thread(target=racer,
+697:                                      args=(receipt, event, gate))
+698:                     for event in ("Delivery", "Bounce")]
+699:             for t in pair:
+700:                 t.start()
+701:             for t in pair:
+702:                 t.join()
+703:         self.assertEqual(len(answers), 2 * n,
+704:                          "a racer never answered — the witness may only be "
+705:                          "red about the RECORD and the codes, never about "
+706:                          "a thread that died before recording one")
+707:         self.assertEqual(sorted(set(answers.values())), [200],
+708:                          f"a racer answered outside the anti-oracle 200: "
+709:                          f"{sorted(set(answers.values()))}")
+710:         with self.conn.cursor() as cur:
+711:             cur.execute("SELECT receipt_ref, state FROM "
+712:                         "spine.delivery_projections WHERE notice_id = %s",
+713:                         (notice,))
+714:             landed = dict(cur.fetchall())
+715:         eaten = sorted(r for r in receipts if landed[r] != "failed")
+716:         self.assertEqual(
+717:             eaten, [],
+718:             f"{len(eaten)} of {n} bounces were EATEN by a lost CAS "
+719:             f"({[landed[r] for r in eaten]}): the Bounce read the same "
+720:             "`dispatched` as the Delivery, lost the race, and was answered "
+721:             "200 — so SNS stops retrying and the record now says their "
+722:             "mail server accepted a message that bounced")
+723: 
+893: 
+894: class TheExhaustionBoundIsPinned(unittest.TestCase):
+895:     """**LENS A's F4: THE 3-ATTEMPT BOUND IS DERIVED, SO PIN WHAT IT IS
+896:     DERIVED FROM.** `record_dlr` re-decides a lost CAS against what the
+897:     winner wrote, bounded by `_DLR_ATTEMPTS`. Exhausting that bound is
+898:     NOT a harmless outcome: the route answers the anti-oracle 200, which
+899:     stops the ESP's retries, so the answer that did not land is gone —
+900:     exactly the destroyed-bounce failure the re-decide loop exists to
+901:     close. Today exhaustion is unreachable, and the reason is structural
+902:     rather than lucky: `_DLR_MOVE`'s non-identity moves form an ACYCLIC
+903:     chain at most two edges long (`dispatched → gateway_accepted →
+904:     failed`), so a caller can lose at most twice before the table has no
+905:     key left to re-decide with.
+906: 
+907:     That is a property of the TABLE, and the table is edited whenever a
+908:     channel learns a new provider word — this piece added three
+909:     complaint keys to it. So the property is measured here, from the
+910:     table itself, and a future retry edge that made a three-loss walk
+911:     possible goes RED on the day it lands instead of on the day an
+912:     operator loses a bounce. No DB: the law is in the data structure."""
+913: 
+914:     def _chain(self):
+915:         edges = {}
+916:         for (_channel, _status, frm), to in send_mod._DLR_MOVE.items():
+917:             if to != frm:                       # identities are not walks
+918:                 edges.setdefault(frm, set()).add(to)
+919: 
+920:         def longest(state, seen):
+921:             return max((1 + longest(nxt, seen | {nxt})
+922:                         for nxt in edges.get(state, ())
+923:                         if nxt not in seen), default=0)
+924: 
+925:         return max((longest(s, {s}) for s in edges), default=0)
+926: 
+927:     def test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound(self):
+928:         walk = self._chain()
+929:         self.assertGreater(walk, 0,
+930:                            "no non-identity move was found — the pin is "
+931:                            "measuring an empty table and would pass "
+932:                            "against any bound at all")
+933:         self.assertLess(
+934:             walk, send_mod._DLR_ATTEMPTS,
+935:             f"the longest non-identity walk through _DLR_MOVE is {walk} "
+936:             f"moves and the retry bound is {send_mod._DLR_ATTEMPTS}: a "
+937:             "caller can now lose every attempt and reach the exhaustion "
+938:             "backstop, which answers 200 and destroys the provider's "
+939:             "answer. Raise _DLR_ATTEMPTS in the same edit that lengthens "
+940:             "the chain, or the bound is a guess again")
+
+FILE packages/spine/tests/db_util.py AT 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1
+1: # Test-side Docker protocol (the db-apply harness's Live-rule pattern,
+2: # duplicated minimally on purpose — the harness stays the gate, tests stay
+3: # tests; drift between them is caught by both running migration zero).
+4: # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
+5: import os
+6: import subprocess
+7: import time
+8: from pathlib import Path
+9: 
+10: IMAGE = "pgvector/pgvector:pg18"
+11: 
+12: #: **THE ONE-TEST-PROCESS LAW, KEPT BY GIVING EACH PROCESS ITS OWN DATABASE.**
+13: #: The law's intent is DB isolation per process — never a global lock on the
+14: #: number of processes. A worker index names a container and a port, so N
+15: #: worker processes are still exactly ONE process per database; nothing is
+16: #: shared and nothing races. `evals/statespec_shards.py` sets this per worker
+17: #: (the founder's ruled lever 2, 2026-08-11).
+18: #:
+19: #: **Worker 0 — the default, i.e. an UNSET env var — is the legacy identity
+20: #: byte for byte**, so `python3 -m unittest discover -s packages/spine/tests`
+21: #: run by hand is unchanged: same container name, same 5501. The shard runner
+22: #: numbers its workers from 1 precisely so it can never collide with a
+23: #: hand-run legacy suite on the same machine.
+24: WORKER = int(os.environ.get("SPINE_TEST_WORKER", "0"))
+25: CONTAINER = "spine-intake-test-pg" + (f"-{WORKER}" if WORKER else "")
+26: PORT = 5501 + WORKER
+27: DSN = f"postgresql://postgres:test@127.0.0.1:{PORT}/postgres"
+28: REPO = Path(__file__).resolve().parents[3]
+29: MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
+30: 
+31: TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
+32: 
+33: 
+34: def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
+35:     return subprocess.run(args, input=stdin, capture_output=True,
+36:                           timeout=timeout)
+37: 
+38: 
+39: #: **`-v` — AND ITS ABSENCE WAS A REAL LEAK, MEASURED.** `docker rm -f`
+40: #: without it removes the container and ORPHANS its anonymous volume, and
+41: #: every one of these containers has one: the postgres image declares
+42: #: `/var/lib/postgresql/data` as a VOLUME, so each `docker run` mints an
+43: #: anonymous volume holding the whole PGDATA. Two call sites, ~64
+44: #: `start_db()` sites across the suite, six shards, every gate run — on
+45: #: 2026-08-15 this machine carried **3,649 orphaned volumes, 164.7 GB**,
+46: #: none of them reachable by any container. `-v` removes the volume with
+47: #: the container it belonged to, which is the whole fix: nothing else in
+48: #: this file wanted that data to survive, and nothing anywhere reads it.
+49: _RM = ("docker", "rm", "-f", "-v")
+50: 
+51: 
+52: def start_db() -> None:
+53:     _run(*_RM, CONTAINER)
+54:     # timeout 600: a cold CI runner's first image pull rides this call
+55:     # (the pass-1 door's F6).
+56:     # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
+57:     # create races on one correlation key, each on its own connection —
+58:     # the default 100 cap (minus reserved slots) would make the witness
+59:     # flake on connect instead of measuring the lease.
+60:     r = _run("docker", "run", "-d", "--name", CONTAINER,
+61:              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
+62:              "-c", "max_connections=150",
+63:              timeout=600)
+64:     if r.returncode != 0:
+65:         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+66:     for _ in range(60):
+67:         if _run("docker", "exec", CONTAINER, "pg_isready", "-U",
+68:                 "postgres").returncode == 0:
+69:             break
+70:         time.sleep(1)
+71:     else:
+72:         raise RuntimeError("postgres never became ready")
+73:     time.sleep(2)
+74:     for mig in MIGRATIONS:
+75:         r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+76:                  "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.read_bytes())
+77:         if r.returncode != 0:
+78:             raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+79: 
+80: 
+81: def stop_db() -> None:
+82:     _run(*_RM, CONTAINER)

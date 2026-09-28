@@ -1,0 +1,1108 @@
+[
+  {
+    "kind": "PR56_TRANSFORM",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": true,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_ANCHOR",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "copy: Refused: symlink payload anchor"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": []
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "index-bool",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "index-float",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "stage1-int",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "identity: Refused: Stage1 scope promotion"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "stage1-float",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "identity: Refused: Stage1 scope promotion"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "metadata-int",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "alternates-int",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "filters-int",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "gitlinks-int",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "shared-int",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "shards-float",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "ledger-line-float",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": false,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "claims: Refused: source ledger/residues changed"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {},
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "claim-line-float",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": false,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "claims: Refused: claim identity/state/promotion"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {},
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_TYPE",
+    "case": "original-length-float",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "copy: Refused: original/derivative identity changed"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": []
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "schema",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "identity: Refused: source, mode, finalization or summary claim differs"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "exit",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ],
+      "stage_exits": [
+        false,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "finalized",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "identity: Refused: source, mode, finalization or summary claim differs"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "reproduced",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": false,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "claims: Refused: claim identity/state/promotion"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {},
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "continuous",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "resources: Refused: unknown/imported/lost observation or cleanup error"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "owned",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "resources: Refused: unknown or unresolved object"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "absent",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "resources: Refused: unknown or unresolved object"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": [
+        {
+          "path": "operation.txt",
+          "transform": "redact-paths-v1"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "acknowledged",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "copy: Refused: unknown acknowledgement"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": []
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "raw-bytes",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "copy: Refused: payload bytes differ"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": []
+    }
+  },
+  {
+    "kind": "PR56_EXISTING",
+    "case": "derivative-bytes",
+    "result": {
+      "operation": "simulated bookkeeping validation",
+      "model_valid": false,
+      "required_measurements_complete": false,
+      "claims_accounted_for": true,
+      "observed_resource_absence": false,
+      "normal_run_closure": false,
+      "ceremony_complete": false,
+      "readiness_claimed": false,
+      "production_refusals": [
+        "unsupported resource backend"
+      ],
+      "refusals": [
+        "copy: Refused: payload bytes differ"
+      ],
+      "stage_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_counts": {
+        "rows": 2,
+        "selectors": 2,
+        "story": 1,
+        "nonstory": 1
+      },
+      "operational_redactions_verified": false,
+      "unverified_operational_transforms": []
+    }
+  }
+]

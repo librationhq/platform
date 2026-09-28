@@ -1,0 +1,288 @@
+*Landed copy: 25 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "head": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+  "tree": "9b92916cc4257bc7498e088d70f5cc930f40108a",
+  "parents": [
+    "77475881def7f3594806c7e94623d0ab50b100c8"
+  ],
+  "all_old_paths": 1466,
+  "old_paths_unchanged": 1465,
+  "only_old_changed": [
+    "ARCHITECTURE_MAP.md"
+  ],
+  "added": [
+    "packages/spine/tests/test_stranger_namespace.py",
+    "tools/STRANGER_NAMESPACE.md",
+    "tools/stranger_namespace.py"
+  ],
+  "existing_recursive_test_files": 141,
+  "source_inventory": [
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "bytes": 84770,
+      "sha256": "3fae3515b1e4b458787bc750755dc8de7fc026f38880e17f2d300162650cfbe4"
+    },
+    {
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "bytes": 8550,
+      "sha256": "a9061ef62f8e9c77e024f70f93728adfae6d7ec2aaf9900af83e2a5b9f611187"
+    },
+    {
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "bytes": 6948,
+      "sha256": "e0f9e432653ff07e1e650575babe98a600134b593b3829d6582f2ab3408f59f0"
+    },
+    {
+      "path": "tools/stranger_namespace.py",
+      "bytes": 11513,
+      "sha256": "7f696cb375d3c92c4c577a401200093a6f1925faceb329e3c4e349a43c50e311"
+    }
+  ],
+  "bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "unchanged": true
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "unchanged": true
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "unchanged": true
+    }
+  ],
+  "maker_manifest_verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/STRANGER_NAMESPACE.md",
+      "bytes": 6948,
+      "sha256": "e0f9e432653ff07e1e650575babe98a600134b593b3829d6582f2ab3408f59f0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/all-five.log",
+      "bytes": 764,
+      "sha256": "37b44e34a18630fd19159464b76000677453700b04a1dcd1dbcb3c08c25c296e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/approval-resolution.txt",
+      "bytes": 594,
+      "sha256": "3e6345b442fabe9e5375ea1cb58fd273379cbe57ed8f0d3b4d61a5358680c48b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/commit-message.txt",
+      "bytes": 1164,
+      "sha256": "b03fa616aae7c5e65a1c01bc45fba6555257c8ddc78c944c85e9aa4c9311a4f4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/diff-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/final-cli-pure-static.log",
+      "bytes": 3522,
+      "sha256": "edb79124676fabf23b04b98249a5d17e931a781311f57d043e24d842e1fa88af"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/final-pure-static.log",
+      "bytes": 3316,
+      "sha256": "9f15ff15eb6f7e33fadd93cc07c46f3e7577244ce0ca3c08b830d1d3dfb53c2a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/frozen-diff.log",
+      "bytes": 29056,
+      "sha256": "fd6762a53c2c73301a5221f49853cc00f4b675dba37ab77a21b2001d23f5f5df"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/frozen-identity.log",
+      "bytes": 1413,
+      "sha256": "509c6aa1127034f842297d8f4a1c21178d47ea78d38117612087e32de56e5c76"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/frozen-numstat.log",
+      "bytes": 146,
+      "sha256": "0107a28725b217c98ad6c5f9846c3f5744c6ba11a2c76ef90739ba9c051f2adf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/frozen-source-hashes.json",
+      "bytes": 625,
+      "sha256": "6fd0cd3340aec9c1bd4faa2b7ae42ce593b4e91f4c460a798525a6e1d2f69181"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/frozen-status.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/green-pure.log",
+      "bytes": 1276,
+      "sha256": "53c4ecba35a0fc1e8605db56febc5d1215fb9d2d3366ebfb0f55ac0bc4624684"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/map-check.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/phaseA-command-classification.json",
+      "bytes": 1126,
+      "sha256": "f6ac9791f06317058d9497056664b709b41362928c99b4d4e640c149ace5d7cc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/qualification-handshake-PROPOSAL.md",
+      "bytes": 3324,
+      "sha256": "827df04fc04840009b9be774ad36826c500ce7b8c8f8d9022783f5fbaa486b90"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/red-full.log",
+      "bytes": 44856,
+      "sha256": "745d0213f7b040f1ca667ebb63e14969d22e42d3563f8c827f6db557c854009a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/red-test-original.py",
+      "bytes": 6811,
+      "sha256": "de2495886f2493a41dc2dfbed168abf1d4f97fec26848d158b4f8b39c550099b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/red_stub.py",
+      "bytes": 577,
+      "sha256": "abcec508a9b9158540059f0dbd5ae8fb729de0d41a0346d9c91c8c54b48b1dd8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/register-revert-DRAFT.md",
+      "bytes": 1388,
+      "sha256": "8527456d299df89246b39c9331e03f76383f5d34eaa5f596ee1dfface8ab20c8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/source-conservation.json",
+      "bytes": 270,
+      "sha256": "66d6d283230296828dfad9bb3f4bbca09aa9c2c7bbac5279fbfd4c3ebf9e7400"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/source-write-rejection-1.txt",
+      "bytes": 772,
+      "sha256": "800aaa53903c39780cac29fb3bf63e9cb4bee40e3dc848d3223134b29208000a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/static-results.json",
+      "bytes": 1628,
+      "sha256": "86f8e0146d8fc5e99d37fc7933dc6ca9f3e41c5d95dff31fd2c6adf332642ea2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/stranger_namespace.py",
+      "bytes": 11513,
+      "sha256": "7f696cb375d3c92c4c577a401200093a6f1925faceb329e3c4e349a43c50e311"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-MAKER-4651-artifacts/test_stranger_namespace.py",
+      "bytes": 8550,
+      "sha256": "a9061ef62f8e9c77e024f70f93728adfae6d7ec2aaf9900af83e2a5b9f611187"
+    }
+  ],
+  "historical_red_summary": [
+    "FAIL: test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{\"attempt\": \"fictional-attempt')",
+    "FAIL: test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{\"attempt\": \"fictional-attempt')",
+    "FAIL: test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{\"attempt\": \"fictional-attempt')",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'failed'})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 100, 'outcome': 'complete'})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 0, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'foreign', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': True, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete', 'extra': 1})",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='container_id')",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='created')",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='image_id')",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='namespace')",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='source_sha256')",
+    "FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='extra')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='supervisor')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='namespace')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='scenario')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=1, field='identity')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='identity')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='exit_code')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='exit_code')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='identity')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=5, field='basis')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=5, field='launching_closed')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=2, field='attempt')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='source_sha256')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='seq')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=6, field='synthetic')",
+    "FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='exit_code')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-start')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-leader')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-launch-close')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-leader-reap')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='empty-before-reaps')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='complete-before-empty')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-complete')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='duplicate-reap')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='event-after-complete')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='foreign-kind')",
+    "FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='failure')",
+    "Ran 6 tests in 0.008s",
+    "FAILED (failures=42)"
+  ]
+}

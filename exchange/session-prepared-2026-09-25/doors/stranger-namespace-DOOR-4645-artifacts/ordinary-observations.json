@@ -1,0 +1,605 @@
+{
+  "scope": "independent literal fictional history; no maker model or runtime supervisor invocation",
+  "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+  "observations": [
+    {
+      "case": "lawful",
+      "accepted": true,
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "error": null,
+      "events": [
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 0,
+          "kind": "start",
+          "scenario": "fast-orphan",
+          "namespace": "pid:[3210]",
+          "supervisor": {
+            "pid": 1,
+            "start_ticks": 50
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 1,
+          "kind": "leader",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 2,
+          "kind": "launching_closed"
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 3,
+          "kind": "reaped",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 4,
+          "kind": "reaped",
+          "identity": {
+            "pid": 3,
+            "start_ticks": 90
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 5,
+          "kind": "empty",
+          "basis": "waitid-ECHILD",
+          "launching_closed": true
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 6,
+          "kind": "complete"
+        }
+      ],
+      "receipt": {
+        "schema": 1,
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_bytes": 1358,
+        "events_sha256": "4ff1172663b27e4a2f3927df4e5c8527d5b75a248b35dad27756e6f61e47a901",
+        "record_count": 7,
+        "outcome": "complete"
+      },
+      "binding": {
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scenario": "fast-orphan",
+        "namespace": "pid:[3210]",
+        "supervisor": {
+          "pid": 1,
+          "start_ticks": 50
+        },
+        "container_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created": "2026-09-28T00:00:00Z",
+        "image_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "container_state": "exited",
+        "container_exit_code": 0,
+        "oom_killed": false
+      }
+    },
+    {
+      "case": "start_pid_bool",
+      "accepted": true,
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "error": null,
+      "events": [
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 0,
+          "kind": "start",
+          "scenario": "fast-orphan",
+          "namespace": "pid:[3210]",
+          "supervisor": {
+            "pid": true,
+            "start_ticks": 50
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 1,
+          "kind": "leader",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 2,
+          "kind": "launching_closed"
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 3,
+          "kind": "reaped",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 4,
+          "kind": "reaped",
+          "identity": {
+            "pid": 3,
+            "start_ticks": 90
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 5,
+          "kind": "empty",
+          "basis": "waitid-ECHILD",
+          "launching_closed": true
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 6,
+          "kind": "complete"
+        }
+      ],
+      "receipt": {
+        "schema": 1,
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_bytes": 1361,
+        "events_sha256": "d57093d06d07a902cd64050ab643dfdd08e6a751c135dd33f1455a71aadced60",
+        "record_count": 7,
+        "outcome": "complete"
+      },
+      "binding": {
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scenario": "fast-orphan",
+        "namespace": "pid:[3210]",
+        "supervisor": {
+          "pid": 1,
+          "start_ticks": 50
+        },
+        "container_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created": "2026-09-28T00:00:00Z",
+        "image_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "container_state": "exited",
+        "container_exit_code": 0,
+        "oom_killed": false
+      }
+    },
+    {
+      "case": "start_pid_float",
+      "accepted": true,
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "error": null,
+      "events": [
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 0,
+          "kind": "start",
+          "scenario": "fast-orphan",
+          "namespace": "pid:[3210]",
+          "supervisor": {
+            "pid": 1.0,
+            "start_ticks": 50
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 1,
+          "kind": "leader",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 2,
+          "kind": "launching_closed"
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 3,
+          "kind": "reaped",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 4,
+          "kind": "reaped",
+          "identity": {
+            "pid": 3,
+            "start_ticks": 90
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 5,
+          "kind": "empty",
+          "basis": "waitid-ECHILD",
+          "launching_closed": true
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 6,
+          "kind": "complete"
+        }
+      ],
+      "receipt": {
+        "schema": 1,
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_bytes": 1360,
+        "events_sha256": "afb36e580a30362be69d1fe63636eba7548635c283f546c93e7884932dc2ba21",
+        "record_count": 7,
+        "outcome": "complete"
+      },
+      "binding": {
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scenario": "fast-orphan",
+        "namespace": "pid:[3210]",
+        "supervisor": {
+          "pid": 1,
+          "start_ticks": 50
+        },
+        "container_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created": "2026-09-28T00:00:00Z",
+        "image_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "container_state": "exited",
+        "container_exit_code": 0,
+        "oom_killed": false
+      }
+    },
+    {
+      "case": "start_ticks_float",
+      "accepted": true,
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "error": null,
+      "events": [
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 0,
+          "kind": "start",
+          "scenario": "fast-orphan",
+          "namespace": "pid:[3210]",
+          "supervisor": {
+            "pid": 1,
+            "start_ticks": 50.0
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 1,
+          "kind": "leader",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 2,
+          "kind": "launching_closed"
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 3,
+          "kind": "reaped",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 4,
+          "kind": "reaped",
+          "identity": {
+            "pid": 3,
+            "start_ticks": 90
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 5,
+          "kind": "empty",
+          "basis": "waitid-ECHILD",
+          "launching_closed": true
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 6,
+          "kind": "complete"
+        }
+      ],
+      "receipt": {
+        "schema": 1,
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_bytes": 1360,
+        "events_sha256": "97b8706fc4b74e8fd63b742cdb430a1a799afc5b09a4ed73cb347fe8195ff842",
+        "record_count": 7,
+        "outcome": "complete"
+      },
+      "binding": {
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scenario": "fast-orphan",
+        "namespace": "pid:[3210]",
+        "supervisor": {
+          "pid": 1,
+          "start_ticks": 50
+        },
+        "container_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created": "2026-09-28T00:00:00Z",
+        "image_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "container_state": "exited",
+        "container_exit_code": 0,
+        "oom_killed": false
+      }
+    },
+    {
+      "case": "start_extra_field",
+      "accepted": false,
+      "result": null,
+      "error": "ValueError: start binding",
+      "events": [
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 0,
+          "kind": "start",
+          "scenario": "fast-orphan",
+          "namespace": "pid:[3210]",
+          "supervisor": {
+            "pid": 1,
+            "start_ticks": 50,
+            "extra": 1
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 1,
+          "kind": "leader",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 2,
+          "kind": "launching_closed"
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 3,
+          "kind": "reaped",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 4,
+          "kind": "reaped",
+          "identity": {
+            "pid": 3,
+            "start_ticks": 90
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 5,
+          "kind": "empty",
+          "basis": "waitid-ECHILD",
+          "launching_closed": true
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 6,
+          "kind": "complete"
+        }
+      ],
+      "receipt": {
+        "schema": 1,
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_bytes": 1370,
+        "events_sha256": "6571d0d113c204ab74ee191034120eecb4f3d1b1a6cba0a8d26ef88ebd2e996b",
+        "record_count": 7,
+        "outcome": "complete"
+      },
+      "binding": {
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scenario": "fast-orphan",
+        "namespace": "pid:[3210]",
+        "supervisor": {
+          "pid": 1,
+          "start_ticks": 50
+        },
+        "container_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created": "2026-09-28T00:00:00Z",
+        "image_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "container_state": "exited",
+        "container_exit_code": 0,
+        "oom_killed": false
+      }
+    },
+    {
+      "case": "start_changed_ticks",
+      "accepted": false,
+      "result": null,
+      "error": "ValueError: start binding",
+      "events": [
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 0,
+          "kind": "start",
+          "scenario": "fast-orphan",
+          "namespace": "pid:[3210]",
+          "supervisor": {
+            "pid": 1,
+            "start_ticks": 51
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 1,
+          "kind": "leader",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          }
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 2,
+          "kind": "launching_closed"
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 3,
+          "kind": "reaped",
+          "identity": {
+            "pid": 2,
+            "start_ticks": 70
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 4,
+          "kind": "reaped",
+          "identity": {
+            "pid": 3,
+            "start_ticks": 90
+          },
+          "exit_code": 0
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 5,
+          "kind": "empty",
+          "basis": "waitid-ECHILD",
+          "launching_closed": true
+        },
+        {
+          "attempt": "fictional-door-4645",
+          "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "seq": 6,
+          "kind": "complete"
+        }
+      ],
+      "receipt": {
+        "schema": 1,
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "events_bytes": 1358,
+        "events_sha256": "244416401caa85fa7cd4be98951473e6ff06e0a0227580ff92d5417f2a3f0a09",
+        "record_count": 7,
+        "outcome": "complete"
+      },
+      "binding": {
+        "attempt": "fictional-door-4645",
+        "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "scenario": "fast-orphan",
+        "namespace": "pid:[3210]",
+        "supervisor": {
+          "pid": 1,
+          "start_ticks": 50
+        },
+        "container_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "created": "2026-09-28T00:00:00Z",
+        "image_id": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "container_state": "exited",
+        "container_exit_code": 0,
+        "oom_killed": false
+      }
+    }
+  ]
+}

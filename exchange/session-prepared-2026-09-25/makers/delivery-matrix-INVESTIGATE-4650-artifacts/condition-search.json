@@ -1,0 +1,138 @@
+{
+  "commit": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "pattern": "AC[- ]?3|G-A3|12.{0,40}(?:conditions?|channel)|twelve.{0,40}(?:conditions?|channel)",
+  "scope": [
+    "DECISIONS.md",
+    "FORKS.md",
+    "GROUNDWORK.md",
+    "ARCHITECTURE.md",
+    "fix_plan.md",
+    "exchange/CAPABILITY_LEDGER.md",
+    "exchange/MERGED_FLOORS_PROPOSAL.md",
+    "exchange/MERGED_DRAFTS_PROPOSAL.md",
+    "exchange/PRESUMED_RULINGS.md",
+    "exchange/FOUNDER-DECISIONS-2026-09-24.md",
+    "exchange/DECISION-BRIEF-2026-09-24.md",
+    "exchange/investigations/capability-map-INV-4526.md",
+    "exchange/investigations/testing-inventory-INV-4507.md",
+    "exchange/RULINGS_2026-09-02.md",
+    "exchange/RULINGS_2026-09-03.md",
+    "exchange/RULINGS_2026-09-05.md",
+    "exchange/RULINGS_2026-09-08.md",
+    "exchange/RULINGS_2026-09-12.md",
+    "exchange/RULINGS_2026-09-13.md",
+    "exchange/RULINGS_2026-09-15.md",
+    "exchange/RULINGS_2026-09-23.md",
+    "exchange/RULINGS_2026-09-24.md",
+    "exchange/RULINGS_2026-09-25.md",
+    "exchange/RULINGS_2026-09-26.md"
+  ],
+  "results": [
+    {
+      "path": "GROUNDWORK.md",
+      "line": 236,
+      "text": "| AC-3 | Delivery states never coerce upward | Per-channel upward-coercion bite tests refused | D-016 (\u00a75.6a) |"
+    },
+    {
+      "path": "GROUNDWORK.md",
+      "line": 271,
+      "text": "**AC-3** \u2014 delivery states never coerce upward (bite tests per channel);"
+    },
+    {
+      "path": "fix_plan.md",
+      "line": 1555,
+      "text": "> `1a46ac31c9c68999`, `code-door-cure` `1a7b85fc35b1c04f`, `code-door-model`"
+    },
+    {
+      "path": "fix_plan.md",
+      "line": 4230,
+      "text": "> DRAFTS (`SEATING_DRAFTS_2026-09-02.md` \u2014 twelve condition-specific ride-back"
+    },
+    {
+      "path": "fix_plan.md",
+      "line": 19689,
+      "text": "> claim now cited in its post-D-122 conditional form \u2014 the sentence was"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "line": 139,
+      "text": "| AC-3 | ac | Delivery states never coerce upward: the lawful-move trigger (0089) and the honesty ceiling, with the wire sealed on every move. The schema admits an email row at `gateway_accepted` (docket A3) | migration:0089_the_accept_moment_stops_moving.sql; packages.spine.notify.send::record_dlr | tests/test_send_worker.py::SendWorker::test_the_CEILING_holds_an_sms_row_can_never_claim_read; tests/test_cascade_cancel.py::CascadeCancel::test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row | UNMEASURED | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | AMBER |"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "line": 164,
+      "text": "| G-A3 | ac | Per channel, a generator over the 0089 edge list: every ordered pair, 1,000 seeded sequences, and the 12 named conditions | \u2014 |  | UNMEASURED |  | RED |"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "line": 184,
+      "text": "| G-A10-d | ac | The kill harness: 12 durable boundaries \u00d7 250, \u22651,000 per channel, with the seeds kept | \u2014 |  | UNMEASURED |  | RED |"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "line": 290,
+      "text": "| R-S7.ceiling | refusal | A delivery row never claims more than its channel can know: an SMS row can never claim read, and a bounce demotes. The witnesses are isolated; the exhaustive matrix is G-A3 | packages.spine.notify.send::record_dlr; migration:0089_the_accept_moment_stops_moving.sql | tests/test_send_worker.py::SendWorker::test_the_CEILING_holds_an_sms_row_can_never_claim_read; tests/test_cascade_cancel.py::CascadeCancel::test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row | n/a | evidence/doors/r1-engine-unit-2026-09-24/DOOR-4522.md | AMBER |"
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "line": 55,
+      "text": "| **AC-3** | 24 traces = 12 per channel, enumerated conditions (replay, out-of-order, forged higher state, demotion, honesty ceiling) | 100% of the ordered state-pair matrix per channel + 1,000 randomized valid event sequences per channel; zero upward coercions; every state and guard visited | **Founder-lane shape (exhaustive pair matrix + 1,000 sequences/channel \u2014 the state sets are small, so exhaustive is cheap) with the sealed lane's 12 named per-channel conditions asserted as mandatory members of the generated coverage.** |"
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "line": 62,
+      "text": "| **AC-10** | 3,000 iterations = 12 durable boundaries \u00d7 250, \u22651,000 per channel, deterministic failpoints + random kills, seeds retained | 1,000 = 5 kill points \u00d7 2 channels \u00d7 100 + **100 concurrent CMMS search/create races on one correlation key** + 15-minute ambiguity reconciliation window | **Sealed's 12-boundary \u00d7 250 = 3,000 matrix (the 5 founder kill points are a subset of the 12) + the founder lane's 100 CMMS-race leg (lane-unique; proves the per-card create LEASE) + the 15-minute `outcome_ambiguous` reconcile-or-escalate assertion.** |"
+    },
+    {
+      "path": "exchange/DECISION-BRIEF-2026-09-24.md",
+      "line": 64,
+      "text": "| 3 | Delivery states never coerce upward | exhaustive ordered state-pair matrix + 1,000 randomized sequences per channel, 12 named conditions each | **partial** \u2014 the 0070/0089 trigger and the honesty ceiling exist; no matrix, no sequences |"
+    },
+    {
+      "path": "exchange/DECISION-BRIEF-2026-09-24.md",
+      "line": 517,
+      "text": "| **L4 \u00b7 The channels** (after D-7 and the SES domain) | this hand | the in-app inbox delivery path (D-019 read semantics) \u00b7 the SES adapter to the sandboxed test-mail domain \u00b7 `main()` passes both adapters \u00b7 the `reassess_notice` caller \u00b7 the type lock onto the send path | AC-1's \"both channels dispatched with delivery states\" on the fictional campus; AC-2's matrices begun (54 + 18 + 200\u00d72); AC-3's pair matrix and 1,000 sequences per channel |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 204,
+      "text": "| AC-3 | delivery states never coerce upward (`:271`) | the exhaustive ordered pair matrix + 1,000 sequences per channel, with 12 named conditions (`:55`) |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 312,
+      "text": "| **S7 Notify** | approve `POST /notices/{id}/approve` `console_api.py:1691` \u2192 `record_approval` `:1759`. Arm: `_arm_approved` `worker.py:818`. Organ `dispatch` `:1462` \u2192 `run_send` `:822` \u2192 `claim_for_send`/`proceed_to_wire` (`notify/send.py:540-542`). Moves under `spine.delivery_moves_are_lawful()` (0089). `/n/{token}` `app.py:887`. ESP webhook `app.py:733` \u2192 `record_dlr` `:792`. Organs `last_inch` `:1466` and `lifecycle` `:1457`. Freeze `:2326` / lift `:2383`. **`main()` passes no wire:** \"wires unconfigured \u2014 sms (no provider), email (no provider)\" (`worker.py:2124`); the organ is `unconfigured` without the SMS seam (`:1462-1465`) | **E\\* on a stand-in: fake wires** (lawful for Phase-1 demonstration, ruling 71). Every move out of `sending` seals `wire = \"fake\"` (`test_living_loop.py:1133-1137`); `notice.dispatched` is in the verified chain (`:2572`). `test_notice_page` has 15 E\\* | AC-2 and AC-3 (\u00a72.2) | **WITNESSED ON A STAND-IN.** No real wire exists | cnv: 4448 `:193` \"Any real provider's behaviour. None exists.\"; 4471 `:414`, 4482 `:264`, 4495 `:314` (no real wire) |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 339,
+      "text": "| **AC-3** | 0089 trigger + the honesty-ceiling CHECK. `_move`, `record_dlr`. Wire sealed on every move (N2b/N2c) | `test_send_worker`, `test_cascade_wire`, `test_cascade_cancel` (3 E\\* refusals), `test_notice_page` (15 E\\*) | Pair matrix + 1,000 sequences/channel: **NOT MEASURED**. `grep -rlE \"itertools.product\\|product\\(\" packages/spine/tests` finds nothing | **PARTIAL** | cnv: 4448 `:192` (the per-channel conditions not opened). Docket `:27` A3: the schema admits an email row at `gateway_accepted` |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 402,
+      "text": "| I-10 Pager | `paging.py` (seam, 0120 CHECK `channel = 'seam'`) | `test_paging` | none | **SEAM ONLY** | \u2014 |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 477,
+      "text": "| A3 | Per channel, a generator over the 0089 edge list: every ordered pair + 1,000 seeded sequences, with the 12 named conditions as members | AC-3 floor | M | \u2014 |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 497,
+      "text": "| A10-d | The kill harness: 12 durable boundaries \u00d7 250, \u22651,000 per channel, seeds kept | AC-10 floor | L | A10-c |"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "line": 555,
+      "text": "  - AC-1: 2 \u00b7 AC-2: 4 \u00b7 AC-3: 1 \u00b7 AC-4: 4 \u00b7 AC-5: 0 (its gap is FM-1)"
+    },
+    {
+      "path": "exchange/investigations/testing-inventory-INV-4507.md",
+      "line": 499,
+      "text": "| AC-3 | per-channel delivery state machine (replay, out-of-order, forged higher state, demotion, honesty ceiling) | no test names AC-3; by subject: `test_cascade_cancel` (DLR moves; the `_DLR_MOVE` walk bound, `test_cascade_cancel.py:925`), `test_notice_page` (a fetch is never a state move \u2014 the honesty ceiling), `test_send_worker` | several | \u2014 ; the exhaustive pair matrix + 1,000 sequences/channel: **no witness** |"
+    }
+  ],
+  "claim": "Scoped public text search only; not proof of global absence; forbidden lane files not opened."
+}

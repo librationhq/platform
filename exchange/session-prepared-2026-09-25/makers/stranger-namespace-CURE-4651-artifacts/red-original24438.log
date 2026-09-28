@@ -1,0 +1,210 @@
+*Landed copy: 20 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_acknowledgement_and_deadline_controls_are_not_fake_readiness (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_acknowledgement_and_deadline_controls_are_not_fake_readiness) ... ERROR
+test_held_lifecycle_and_prefix_corruptions_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_held_lifecycle_and_prefix_corruptions_refuse_after_rehashing) ... ok
+test_independent_held_model_requires_original_markers (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_independent_held_model_requires_original_markers) ... ERROR
+test_publication_is_no_replace_and_owned_path_is_identity_bound (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_publication_is_no_replace_and_owned_path_is_identity_bound) ... ERROR
+test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) ... 
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='schema') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='attempt') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='nonce') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='source_sha256') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='scenario') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='phase') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='namespace') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='supervisor') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='leader') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='prefix_bytes') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='prefix_records') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='prefix_sha256') ... ERROR
+  test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='extra') ... ERROR
+test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) ... ERROR
+test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) ... 
+  test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) (field='pid', value=True) ... FAIL
+  test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) (field='pid', value=1.0) ... FAIL
+  test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) (field='start_ticks', value=10.0) ... FAIL
+
+======================================================================
+ERROR: test_acknowledgement_and_deadline_controls_are_not_fake_readiness (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_acknowledgement_and_deadline_controls_are_not_fake_readiness)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 264, in test_acknowledgement_and_deadline_controls_are_not_fake_readiness
+    ns.accept_ack(b"READY\n", True)
+    ^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'accept_ack'
+
+======================================================================
+ERROR: test_independent_held_model_requires_original_markers (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_independent_held_model_requires_original_markers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 192, in test_independent_held_model_requires_original_markers
+    ns.validate_ready(ready, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_publication_is_no_replace_and_owned_path_is_identity_bound (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_publication_is_no_replace_and_owned_path_is_identity_bound)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 251, in test_publication_is_no_replace_and_owned_path_is_identity_bound
+    ns.publish_once(target, b"fictional-ready\n")
+    ^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'publish_once'
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='schema')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='attempt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='nonce')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='source_sha256')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='scenario')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='phase')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='namespace')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='supervisor')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='leader')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='prefix_bytes')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='prefix_records')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='prefix_sha256')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings) (field='extra')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 218, in test_ready_and_release_exact_schema_types_and_bindings
+    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
+    ^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_ready'. Did you mean: 'validate_records'?
+
+======================================================================
+ERROR: test_ready_and_release_exact_schema_types_and_bindings (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_ready_and_release_exact_schema_types_and_bindings)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 224, in test_ready_and_release_exact_schema_types_and_bindings
+    with self.assertRaises(ValueError): ns.validate_release(bad, ready, ready_raw)
+                                        ^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'tools.stranger_namespace' has no attribute 'validate_release'. Did you mean: 'validate_records'?
+
+======================================================================
+FAIL: test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) (field='pid', value=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 188, in test_three_original_start_identity_types_refuse_after_rehashing
+    with self.assertRaises(ValueError): ns.validate_records(raw, receipt(raw), binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) (field='pid', value=1.0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 188, in test_three_original_start_identity_types_refuse_after_rehashing
+    with self.assertRaises(ValueError): ns.validate_records(raw, receipt(raw), binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_three_original_start_identity_types_refuse_after_rehashing (packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_three_original_start_identity_types_refuse_after_rehashing) (field='start_ticks', value=10.0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 188, in test_three_original_start_identity_types_refuse_after_rehashing
+    with self.assertRaises(ValueError): ns.validate_records(raw, receipt(raw), binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.005s
+
+FAILED (failures=3, errors=17)

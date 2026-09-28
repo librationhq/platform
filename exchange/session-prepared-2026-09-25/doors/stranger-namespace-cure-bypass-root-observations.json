@@ -1,0 +1,228 @@
+{
+  "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "tool_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+  "scope": "Independent literal public-record model; no maker factory, process, child tree, Docker or runtime qualification. Every semantic corruption rehashed.",
+  "cases": [
+    {
+      "case": "lawful",
+      "accepted": true,
+      "expected": true,
+      "matches": true,
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "error": null
+    },
+    {
+      "case": "missing_start",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: start first"
+    },
+    {
+      "case": "missing_reap",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: empty before leader reap"
+    },
+    {
+      "case": "duplicate_reap",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: duplicate/stale identity"
+    },
+    {
+      "case": "reap_after_complete",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: event after completion"
+    },
+    {
+      "case": "close_after_reap",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: close launches before waits"
+    },
+    {
+      "case": "unknown_event",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: unknown event"
+    },
+    {
+      "case": "bad_exit",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: bad child exit"
+    },
+    {
+      "case": "signal_exit",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: bad child exit"
+    },
+    {
+      "case": "wrong_source",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: foreign event"
+    },
+    {
+      "case": "foreign_namespace",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: start binding"
+    },
+    {
+      "case": "stale_identity",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: leader predates init"
+    },
+    {
+      "case": "changed_leader",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: leader identity changed"
+    },
+    {
+      "case": "false_seq",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: event order"
+    },
+    {
+      "case": "float_seq",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: event order"
+    },
+    {
+      "case": "false_exit",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: bad child exit"
+    },
+    {
+      "case": "float_exit",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: bad child exit"
+    },
+    {
+      "case": "false_receipt_schema",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: schema"
+    },
+    {
+      "case": "numeric_oom",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: outer container did not exit normally"
+    },
+    {
+      "case": "container_running",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: outer container did not exit normally"
+    },
+    {
+      "case": "container_signal",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: outer container did not exit normally"
+    },
+    {
+      "case": "truncated",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: truncated history"
+    },
+    {
+      "case": "duplicate_key",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: duplicate JSON key"
+    },
+    {
+      "case": "bool_start_pid",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types"
+    },
+    {
+      "case": "float_start_ticks",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types"
+    },
+    {
+      "case": "float_start_pid",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types"
+    },
+    {
+      "case": "extra_start_identity",
+      "accepted": false,
+      "expected": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity fields"
+    }
+  ],
+  "mismatches": []
+}

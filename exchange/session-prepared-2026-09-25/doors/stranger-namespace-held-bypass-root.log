@@ -1,0 +1,367 @@
+{
+  "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "tool_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+  "scope": "Independent literal held models and pure helpers only; no child execution/Docker/runtime. Rehash all altered complete logs. Exploratory opaque prefix is not a completed lifecycle claim.",
+  "child_bytes_constants_hex": [
+    "52454144590a",
+    "474f0a"
+  ],
+  "cases": [
+    {
+      "case": "records-lawful",
+      "expected": true,
+      "accepted": true,
+      "matches": true,
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "error": null,
+      "seconds": 0.0003913329856004566
+    },
+    {
+      "case": "records-no_ready",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: held readiness next",
+      "seconds": 8.808300481177866e-05
+    },
+    {
+      "case": "records-no_release",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: held release next",
+      "seconds": 8.783300290815532e-05
+    },
+    {
+      "case": "records-duplicate_ready",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: held release next",
+      "seconds": 0.00010508298873901367
+    },
+    {
+      "case": "records-release_before_ready",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: held readiness next",
+      "seconds": 6.695900810882449e-05
+    },
+    {
+      "case": "records-release_after_reap",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: held release next",
+      "seconds": 8.308302494697273e-05
+    },
+    {
+      "case": "records-wrong_nonce",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker binding",
+      "seconds": 7.562499376945198e-05
+    },
+    {
+      "case": "records-wrong_prefix_hash",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker binding",
+      "seconds": 7.558299694210291e-05
+    },
+    {
+      "case": "records-wrong_prefix_size",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker binding",
+      "seconds": 7.558299694210291e-05
+    },
+    {
+      "case": "records-wrong_prefix_count",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready prefix position",
+      "seconds": 6.562500493600965e-05
+    },
+    {
+      "case": "records-float_ready_schema",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready schema",
+      "seconds": 6.416699034161866e-05
+    },
+    {
+      "case": "records-bool_ready_count",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready prefix position",
+      "seconds": 6.483300239779055e-05
+    },
+    {
+      "case": "records-float_leader_ticks",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types",
+      "seconds": 5.7290977565571666e-05
+    },
+    {
+      "case": "records-bool_supervisor_pid",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types",
+      "seconds": 5.295799928717315e-05
+    },
+    {
+      "case": "records-wrong_ready_phase",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready scenario/phase",
+      "seconds": 6.716599455103278e-05
+    },
+    {
+      "case": "records-extra_ready_field",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready fields",
+      "seconds": 6.374999065883458e-05
+    },
+    {
+      "case": "records-wrong_release_hash",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker binding",
+      "seconds": 0.00010737497359514236
+    },
+    {
+      "case": "records-wrong_release_nonce",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker binding",
+      "seconds": 0.00010012497659772635
+    },
+    {
+      "case": "records-float_release_size",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker JSON type",
+      "seconds": 9.833299554884434e-05
+    },
+    {
+      "case": "records-missing_release_field",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: marker fields",
+      "seconds": 9.716700878925622e-05
+    },
+    {
+      "case": "records-duplicate_marker_key",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: duplicate JSON key",
+      "seconds": 3.691698657348752e-05
+    },
+    {
+      "case": "records-missing_leader_reap",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: empty before leader reap",
+      "seconds": 9.908300125971437e-05
+    },
+    {
+      "case": "helper-attempt",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: attempt",
+      "seconds": 5.707988748326898e-06
+    },
+    {
+      "case": "helper-nonce",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: nonce",
+      "seconds": 5.958980182185769e-06
+    },
+    {
+      "case": "helper-source_sha256",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: source_sha256",
+      "seconds": 5.790992872789502e-06
+    },
+    {
+      "case": "helper-namespace",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: namespace",
+      "seconds": 6.750022293999791e-06
+    },
+    {
+      "case": "helper-scenario",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready scenario/phase",
+      "seconds": 6.624992238357663e-06
+    },
+    {
+      "case": "helper-schema",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready schema",
+      "seconds": 2.874992787837982e-06
+    },
+    {
+      "case": "helper-prefix_records",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready prefix position",
+      "seconds": 2.916989615187049e-06
+    },
+    {
+      "case": "helper-prefix_bytes",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: ready prefix size",
+      "seconds": 2.9999937396496534e-06
+    },
+    {
+      "case": "helper-supervisor",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types",
+      "seconds": 2.167013008147478e-06
+    },
+    {
+      "case": "helper-leader",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: process identity types",
+      "seconds": 2.6659981813281775e-06
+    },
+    {
+      "case": "ack-exact",
+      "expected": true,
+      "accepted": true,
+      "matches": true,
+      "result": null,
+      "error": null,
+      "seconds": 2.040993422269821e-06
+    },
+    {
+      "case": "ack-partial",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: child readiness/EOF/bytes",
+      "seconds": 1.916982000693679e-06
+    },
+    {
+      "case": "ack-literal-slash",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: child readiness/EOF/bytes",
+      "seconds": 1.500011421740055e-06
+    },
+    {
+      "case": "ack-extra",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: child readiness/EOF/bytes",
+      "seconds": 1.333013642579317e-06
+    },
+    {
+      "case": "ack-dead",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: child readiness/EOF/bytes",
+      "seconds": 1.4590041246265173e-06
+    },
+    {
+      "case": "ack-numeric-live",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "result": null,
+      "error": "ValueError: child readiness/EOF/bytes",
+      "seconds": 1.3329845387488604e-06
+    },
+    {
+      "case": "exploratory-opaque-prefix",
+      "expected": null,
+      "accepted": true,
+      "matches": null,
+      "result": null,
+      "error": null,
+      "seconds": 1.704200985841453e-05
+    }
+  ],
+  "mismatches": []
+}

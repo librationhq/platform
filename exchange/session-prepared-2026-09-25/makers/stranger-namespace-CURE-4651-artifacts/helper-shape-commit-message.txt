@@ -1,0 +1,11 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: enforce namespace marker shape at standalone helper boundaries
+
+PR57 bounded source/pure follow-up to intermediate 3c87ab3010ea5fb821c30ec1fb8584010eae588b. Validate ready marker exact fields and JSON types before matching caller context, and validate original ready shape before accepting release. Matching malformed context must not turn malformed markers into valid ones; correlation remains separate from authority.
+
+Work manifest: tools/stranger_namespace.py; additive packages/spine/tests/test_stranger_namespace.py; append tools/STRANGER_NAMESPACE.md. Ten new malformed-helper controls fail against 3c87; final 22 namespace/pure-static guard tests pass in 27.983 seconds. Original tests, original three scenario strings, original docs and all14 Stage1 source bindings remain. No runtime namespace, child tree, Docker, database, actual replay or external action; no qualification or ceremony claim. Original refusal and intermediate history remain. Independent ordinary/bypass and landing conditions are pending.
+
+Landing-Basis: unattended · PR57 and ruling100 · bounded source/pure marker correction; independent review and runtime qualification pending
+Codex-Session: maker4651 · stranger-namespace-cure · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

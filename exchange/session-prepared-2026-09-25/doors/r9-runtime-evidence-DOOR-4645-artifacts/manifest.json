@@ -1,0 +1,29 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r9-runtime-evidence-DOOR-4645-artifacts/audit-results.json",
+    "bytes": 56912,
+    "sha256": "669d35a4024ad5ba4da784ff9fd8011da3ac5b0b3754adacab6f613d96a0eb8d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r9-runtime-evidence-DOOR-4645-artifacts/audit.py",
+    "bytes": 9962,
+    "sha256": "fe828cd186a120a35c82e107d84bcdd40548dc950447dbdce8844a059e359b6b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r9-runtime-evidence-DOOR-4645-artifacts/finalize.py",
+    "bytes": 16382,
+    "sha256": "3baaab51285e0a79d9b8bde41c91efe7d2fb08cd91603db5ec81a9bbe290f2a6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r9-runtime-evidence-DOOR-4645-artifacts/input-receipts.json",
+    "bytes": 5291,
+    "sha256": "12b2ed79a29376bf997137801220ee1c76b4ac5a1a437de09b251243302c6863"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r9-runtime-evidence-DOOR-4645-artifacts/release.json",
+    "bytes": 1816,
+    "sha256": "2b87533dd3ab364ad75a1623c72019fd2183c83b1445cacc92af8ad4b7d8f877"
+  }
+]

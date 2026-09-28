@@ -1,0 +1,25 @@
+{
+  "head": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+  "files": [
+    {
+      "path": "tools/stranger_namespace.py",
+      "bytes": 20040,
+      "sha256": "a82d5a2de96146f5ee160c5be6fdfce03ea1c4b61a62e05b43a0801db7e92d1e"
+    },
+    {
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "bytes": 14496,
+      "sha256": "a616d69acd973a79b307af20b5901cc09683018bb60454e4a87bcf9fdaf93b38"
+    },
+    {
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "bytes": 15546,
+      "sha256": "5c13090410fb7bbfa4d4ecc4d62a1788ac723a9b1c52cf8d23a4709b5ac5a143"
+    },
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "bytes": 84770,
+      "sha256": "3fae3515b1e4b458787bc750755dc8de7fc026f38880e17f2d300162650cfbe4"
+    }
+  ]
+}

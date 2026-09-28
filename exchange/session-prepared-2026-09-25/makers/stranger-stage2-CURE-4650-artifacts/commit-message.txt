@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: enforce exact simulated ceremony boundaries
+
+PR56, T2 instrument near proof truth. Preserve original refusedb020. Use exact JSON type/value comparisons at demonstrated finite stage, Stage1 false, canonical row and original-reference boundaries. Reject a symlink at the expressly supplied payload anchor while retaining descendant/traversal checks. Expose operational_redactions_verified=false and per-path unverified transform declarations; no redaction engine or real-completion capability is introduced.
+
+Work manifest: narrow tool correction, five additive regression methods with all previous test bytes preserved, dated append-only documentation correction. Generated map is unchanged. No Stage1 helper/driver/contract/parser/verifier, dependency, DB/backend or source-ledger change.
+
+Semantic red on exactb020 tool: five methods19.923s,15 failures covering13 rehashed wrong-type acceptances, supplied-anchor symlink and missing transform disclosure; existing strict neighbors and lawful/public identity controls passed. Final focused changed/model/Stage1/integrity/static census:56 tests81.382s OK. Original refusals and source evidence retained. Independent ordinary and distinct bypass review, register/revert and integration remain owed; no self-SAFE or admission.
+
+Landing-Basis: unattended · PR56 and ruling100 · narrow correction of refused Stage2 synthetic predicate; independent reviews pending
+Codex-Session: maker4650 · stranger-stage2-cure · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

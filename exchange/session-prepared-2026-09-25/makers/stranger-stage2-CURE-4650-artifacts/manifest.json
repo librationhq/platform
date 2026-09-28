@@ -1,0 +1,154 @@
+*Landed copy: 30 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/all-five.log",
+    "bytes": 772,
+    "sha256": "dda492b8cc0e12278da10391aa8315d2e4ffc60b0c3bc50d42f3d4a8ff41d721"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/audit_source.py",
+    "bytes": 2663,
+    "sha256": "47640ccb7e67eb26d1eabda2faca232ba7b4772d946d27d05f902f8b42b8c66f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/bypass-input-verification.json",
+    "bytes": 21702,
+    "sha256": "76f212af377b0f0b49b406bb3f4fdf8f8f9b8c46ab898fe3988509926fa9cc5e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/commit-message.txt",
+    "bytes": 1522,
+    "sha256": "09fbd900bc6b4ba2f73174eb10b0c8c229392283539d4c4f773cb4df43450fa5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/diff.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final-observations.json",
+    "bytes": 25066,
+    "sha256": "bada26d94a09661c2009e092fb0338accdcca381097bff4b285833ee8a56a320"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final.json",
+    "bytes": 446,
+    "sha256": "d6d8d8b7ff97d42a428b3242277dd95f627ed0c34d0336cabf33e09e6ab65359"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final.stderr.txt",
+    "bytes": 11256,
+    "sha256": "6f1f0ee36a19b511d985baec626b5673dd0f37b97a54941cd89ec104d33a670e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/final.stdout.txt",
+    "bytes": 16534,
+    "sha256": "72dcffbab6d91498ef42db5cdf894b1a1d339dd0f1453484827e9035858b7797"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen-commit.txt",
+    "bytes": 1779,
+    "sha256": "e6b1c0f70ec735efa4b1c2f948d60cf40416b842cb0e41290754c4d7778719fb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen-numstat.txt",
+    "bytes": 115,
+    "sha256": "f0bc76630a36ed71f254e1d855cdd4396a33aec99e186ae944ae45dd30e23bb1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen-status.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/frozen.diff",
+    "bytes": 15639,
+    "sha256": "04b07d209282294319646210b3785c229172f23e0adbbe7f285cd3048a3481df"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/green-source-before-run.json",
+    "bytes": 440,
+    "sha256": "ecb5670448597f147c335a89fc770a8ea0fb19814558d2da5a824a4079bc62e3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/green-tests.py",
+    "bytes": 20417,
+    "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/green-tool.py",
+    "bytes": 16547,
+    "sha256": "62839f76cd3470a68f4d51de42c4c1dc8048096a3013dd0c2009ee9d62a88618"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/input-symlink-identity.json",
+    "bytes": 377,
+    "sha256": "bb19233ebba46852a03ca6a3f94f857a770b0de980e24c160f618dd641c8adef"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/map.log",
+    "bytes": 59,
+    "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/ordinary-input-verification.json",
+    "bytes": 5159,
+    "sha256": "5617e3fb67852dc62e2953d69681d4b9200fd9b36bc5bb78991e422a6cbf9c98"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red-observations.json",
+    "bytes": 19731,
+    "sha256": "7845afe36724a9c527b61cf5fb339c6ec657fb0fea26e1f8e642c31f946b3858"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red-tests.py",
+    "bytes": 20417,
+    "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red-tool.py",
+    "bytes": 15481,
+    "sha256": "a75e6772b98706fb0368015c707a686788c6eb8b9593bda5ececaabfe8a8ea84"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red.json",
+    "bytes": 904,
+    "sha256": "419ec546b3440ca0e4d90efe9ead5c036ad634d742a947534726c312f2e69811"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red.stderr.txt",
+    "bytes": 14320,
+    "sha256": "d5481693a5cda3de6730bbdcf10650a8f879fd95b6cce260a72d31a1117c5402"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/red.stdout.txt",
+    "bytes": 12563,
+    "sha256": "7dd1c390bc1a15b5ecd2346e38abf209f3625b5cfac09869d84ab3223865c3e4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/register-revert-supplement-DRAFT.md",
+    "bytes": 1883,
+    "sha256": "d699b6e94e6da4962a22822f1d56c5dbc0c90c94b8457bb4bc6172a832af85bb"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/result-summary.json",
+    "bytes": 368,
+    "sha256": "1314e03fbe765cb340511eddf77179e54d3c523a4120bffe93675a99ee76d962"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/source-audit.log",
+    "bytes": 428,
+    "sha256": "f535838178a20bccea39d07a3cd5b78a463f158b174e568dcc9c953bb1af9a46"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/source-conservation.json",
+    "bytes": 79018,
+    "sha256": "dcd96a5688924de68083ce3829b7f652a435cf1a19115559292e10bd81072ff2"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650-artifacts/static-checks.json",
+    "bytes": 1103,
+    "sha256": "e5a77dbfc91cac8a4fad63b383f8a96915bdcdb98b93fecb2e2fed3009c027b2"
+  }
+]

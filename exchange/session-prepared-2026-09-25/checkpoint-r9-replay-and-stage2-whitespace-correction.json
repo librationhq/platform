@@ -1,0 +1,8 @@
+{
+  "source_script_sha256": "74d1b89dba23feb678fcdce57fa015c2112927e973744b582caae37e8710df45",
+  "new_script_sha256": "89e59a092d92cca85b428cf6c16e8f911368d96ef8a6262860a7566102433190",
+  "extra_exact_raw_path": "exchange/session-prepared-2026-09-25/checkpoint-r9-reviewed-units-initial-whitespace.log",
+  "raw_sha256": "89e164353a7865d737205254436f86b46997d0c6fb474814758131a955497c3a",
+  "repository_raw_byte_identical": true,
+  "reason": "Prior preserved complete whitespace diagnostic itself includes unchanged whitespace. Permit this exact raw log only; no artifacts or production checks edited."
+}

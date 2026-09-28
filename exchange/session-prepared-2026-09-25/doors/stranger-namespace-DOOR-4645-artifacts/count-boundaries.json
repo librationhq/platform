@@ -1,0 +1,5 @@
+{
+  "all_paths_under_packages_spine_tests": 163,
+  "paths_under_that_directory_named_test_star_py": 141,
+  "basis": "git ls-tree -r base774; tracked directory files versus test-named Python files; both completely conserved by source-audit"
+}

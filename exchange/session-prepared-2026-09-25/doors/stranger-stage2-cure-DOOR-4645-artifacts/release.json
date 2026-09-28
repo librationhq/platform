@@ -1,0 +1,30 @@
+{
+  "head": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+  "tree": "b2e8e0c5dbefb4dcbd93bfcf45158d59a4baee87",
+  "branch": "codex/stranger-stage2-cure-door-4645",
+  "status_porcelain": "",
+  "preserved_refs": [
+    "codex/late-preflight-door-4645 cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+    "codex/late-session-recheck-4645 ae19132e9342c684167a677b56b9b5387204d11e",
+    "codex/preflight-word-docket-bypass-4645 4345687966cc149979484ee284f62b080d3c0cf8",
+    "codex/reviewed-integration-r7-door-4645 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "codex/reviewed-local-integration-r9-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "codex/server-language-door-4645 f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "codex/stopped-beat-bypass-4645 1296b7a713ce12330c27061ddc690c1bc7cdef22",
+    "codex/store-r7-integration-door-4645 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "codex/store-terminal-fence-door-4645 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "codex/store-terminal-red-door-4645 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "codex/stranger-cure-door-4645 cc50e961636cac641338655e141c9eab8302ec02",
+    "codex/stranger-explain-verdict-door-4645 77475881def7f3594806c7e94623d0ab50b100c8",
+    "codex/stranger-namespace-door-4645 24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+    "codex/stranger-stage1-door-4645 3a1c4021734d4eb02f7c47e78657bf5be7237631",
+    "codex/stranger-stage2-cure-door-4645 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+    "codex/stranger-stage2-synthetic-door-4645 b0208d8bd7ca400d7a0b82512598effb931a0d4f"
+  ],
+  "source_edits": false,
+  "runtime_lease": false,
+  "db_docker_namespace_backend_or_child_tree_probe": false,
+  "own_invoked_commands_complete": true,
+  "own_background_work_remaining": false,
+  "scope": "Source/synthetic only. Normal command completion, not universal descendant/daemon closure evidence."
+}

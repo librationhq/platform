@@ -1,0 +1,83 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": {
+    "commit": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+    "tree": "b2e8e0c5dbefb4dcbd93bfcf45158d59a4baee87",
+    "bindings": {
+      "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "packages/spine/tests/test_journey_1_member_reports.py": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "packages/spine/tests/test_journey_3_recipient_guided.py": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "packages/spine/tests/test_journey_5_verifier_establishes.py": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "packages/spine/tests/test_living_loop.py": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  },
+  "scope": "fictional simulated files and no measured stages/backend; no raw archive",
+  "results": [
+    {
+      "name": "valid_simulated_cli_verify",
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/tools/stranger_ceremony.py",
+        "verify",
+        "--report",
+        "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j/model.json",
+        "--payload-root",
+        "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j"
+      ],
+      "exit": 2,
+      "stdout": "{\n  \"operation\": \"simulated bookkeeping validation\",\n  \"model_valid\": true,\n  \"required_measurements_complete\": false,\n  \"claims_accounted_for\": true,\n  \"observed_resource_absence\": false,\n  \"normal_run_closure\": false,\n  \"ceremony_complete\": false,\n  \"readiness_claimed\": false,\n  \"production_refusals\": [\n    \"unsupported resource backend\"\n  ],\n  \"refusals\": [],\n  \"stage_exits\": [\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0\n  ],\n  \"source_counts\": {\n    \"rows\": 212,\n    \"selectors\": 168,\n    \"story\": 5,\n    \"nonstory\": 163\n  },\n  \"operational_redactions_verified\": false,\n  \"unverified_operational_transforms\": []\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "truncated_cli_report",
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/tools/stranger_ceremony.py",
+        "verify",
+        "--report",
+        "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j/model.json",
+        "--payload-root",
+        "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j"
+      ],
+      "exit": 1,
+      "stdout": "{\"ceremony_complete\": false, \"readiness_claimed\": false, \"refusal\": \"JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "unsupported_production_run",
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/tools/stranger_ceremony.py",
+        "run",
+        "--output",
+        "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j/run-refusal.json"
+      ],
+      "exit": 2,
+      "stdout": "{\"reason\": \"unsupported resource backend\", \"attempted_stages\": [], \"ceremony_complete\": false, \"readiness_claimed\": false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "existing_run_output",
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "~/.codex/worktrees/records-part14/Libration AI Platform/tools/stranger_ceremony.py",
+        "run",
+        "--output",
+        "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j/run-refusal.json"
+      ],
+      "exit": 1,
+      "stdout": "{\"ceremony_complete\": false, \"readiness_claimed\": false, \"refusal\": \"FileExistsError: [Errno 17] File exists: '/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/pr56-cli-model-hrlbxr8j/run-refusal.json'\"}\n",
+      "stderr": ""
+    }
+  ]
+}

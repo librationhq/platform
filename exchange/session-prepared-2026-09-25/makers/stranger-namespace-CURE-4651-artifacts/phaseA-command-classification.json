@@ -1,0 +1,99 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "environment_overlay": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "source_only_rule": "Only pure namespace models, immediate host refusal, static suite-integrity and CensusDetectionTest; never whole tenancy or any real namespace/Docker/DB/child-tree command.",
+  "tests": [
+    {
+      "phase": "original24438 semantic+absent feature red",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_stranger_namespace.NamespaceCureTest"
+      ],
+      "tool_source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "test_snapshot": "red-tests-exact.py",
+      "log": "red-original24438.log",
+      "exit": 1,
+      "tests": 6,
+      "seconds": 0.005,
+      "failures": 3,
+      "errors": 17
+    },
+    {
+      "phase": "first implemented candidate",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_stranger_namespace"
+      ],
+      "tool_snapshot": "first-tested-tool.py",
+      "log": "first-pure.log",
+      "exit": 0,
+      "tests": 13,
+      "seconds": 0.012
+    },
+    {
+      "phase": "intermediate3c87",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_stranger_namespace",
+        "packages.spine.tests.test_suite_integrity",
+        "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+      ],
+      "tool_source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "log": "pure-static-final.log",
+      "exit": 0,
+      "tests": 21,
+      "seconds": 27.673
+    },
+    {
+      "phase": "standalone helper red against3c87",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_stranger_namespace.NamespaceCureTest.test_marker_helpers_refuse_malformed_shapes_even_in_matching_context"
+      ],
+      "tool_source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "tool_snapshot": "helper-red-3c87-tool.py",
+      "test_snapshot": "helper-red-tests-exact.py",
+      "log": "red-helper-shape-3c87.log",
+      "exit": 1,
+      "tests": 1,
+      "seconds": 0.002,
+      "failures": 10
+    },
+    {
+      "phase": "final source",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_stranger_namespace",
+        "packages.spine.tests.test_suite_integrity",
+        "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+      ],
+      "same_bytes_as_commit": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "log": "pure-static-shape-final.log",
+      "exit": 0,
+      "tests": 22,
+      "seconds": 27.983
+    }
+  ],
+  "qualification_run": false,
+  "runtime_resources_created": false,
+  "note": "No claim that unrelated inherited environment variables were scrubbed. Whole raw test outputs are preserved. Final test source bytes were committed without modification; final-static-checks.json captures exact postcommit checks."
+}

@@ -1,0 +1,109 @@
+*Landed copy: 21 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/r9-runtime-evidence-DOOR-4645.md",
+    "bytes": 3098,
+    "sha256": "f43de173f9f835f58a0c3c5050678209db78fa198ced41ab519e8508e20d5bf1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r9-oracle.log",
+    "bytes": 2334,
+    "sha256": "a9e3472a5d7f3fdac943ee009210adef1d89b3c242f2afe822fd86285248f945"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r9-resources.jsonl",
+    "bytes": 35803,
+    "sha256": "51dfc9f17563f0b979f1caab2518de94b360cda0080ebbd1eabb3fa6705899a5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r9-closure.json",
+    "bytes": 117648,
+    "sha256": "04a6e85962cad9edf14865c7bdc156e64d6e6d5fd48234c773892cf28e1a1584"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r9-parent-closure-audit.json",
+    "bytes": 490,
+    "sha256": "6d29116de58da72ae8a510bda5257e5c5d42c06684f90dc76c43144a07b0e399"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r9-stage1-replay.log",
+    "bytes": 405,
+    "sha256": "650213e6d97021ab3d764864e65768ae220a0039c0ceeb0a5c7252b4ca3aae1e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r9-stage1-replay-resources.jsonl",
+    "bytes": 1844,
+    "sha256": "d8ecaab734107217a448f2377d85f293c3973e16aff58a227fc03b10ee17dc8f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r9-stage1-replay-closure.json",
+    "bytes": 5060,
+    "sha256": "087a61c0c797b8c9000810931635d703643bbc01dcbe12f608455fe50491abee"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r9-stage1-parent-audit.json",
+    "bytes": 22699,
+    "sha256": "cec731304769800e2e42e6292e416799de44709b0891a00db1f6809946fe8c8d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r9-stage1-repository-derivatives.json",
+    "bytes": 32613,
+    "sha256": "274547abbd59eb4244f82110dc6f8c1467001e724e244b8a090faad45ee7c439"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r9.py",
+    "bytes": 5251,
+    "sha256": "0769fe848399b1364d796b8c31a6860a5808a1f068146ed3b8d8de01bf07b7c6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-r9-stage1-replay.py",
+    "bytes": 6282,
+    "sha256": "ad3f122b889a7d70bc6fb10cdf526991d5986182a312c5a65db00e8c2c45d563"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audit-r9-oracle-closure.py",
+    "bytes": 1615,
+    "sha256": "39a3522adf92217d813cc7a519d59de7634953e8e4a80502b6b758b1772dd579"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audit-r9-replay-and-preserve-raw.py",
+    "bytes": 4722,
+    "sha256": "114a3ba9d38f67cd7a71f84629b2d6cdbf63b5238f409e2bfbf1a35531b897bf"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/copy-report.py",
+    "bytes": 5015,
+    "sha256": "9d74f2352c96903b26d1b87ee753f27d4d2c76a786ffaeb7501988a10693307c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r8-stage1-replay/result.json",
+    "bytes": 12348,
+    "sha256": "7737922175a9c7e8346c3109542dbaeb583df97ac00d73f173a3ed029b3b4726"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r8-stage1-replay/supervisor.json",
+    "bytes": 218,
+    "sha256": "0bfe47f5097cfbc4ed48c9c5330dfac006f4b6bdbf9af29a6c03131c976ed22a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reviewed-local-integration-r9-DOOR-4645.md",
+    "bytes": 14898,
+    "sha256": "68ef73b292e3085b55f9217aca2da0afb99207939280353f21ace5541dbd0732"
+  },
+  {
+    "path": "~/.codex/worktrees/records-part14/Libration AI Platform/tools/stranger.py",
+    "bytes": 13678,
+    "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5"
+  },
+  {
+    "path": "~/.codex/worktrees/records-part14/Libration AI Platform/tools/stranger_sources.json",
+    "bytes": 2603,
+    "sha256": "4c27bd33c6fe8c9ded0fe9ca0164d392e3b4a3091ddf5c0fcb968a2242aac2ac"
+  },
+  {
+    "path": "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/stranger_capture.py",
+    "bytes": 28317,
+    "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+  }
+]

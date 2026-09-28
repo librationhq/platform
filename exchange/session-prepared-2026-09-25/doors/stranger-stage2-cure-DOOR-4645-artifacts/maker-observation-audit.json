@@ -1,0 +1,628 @@
+{
+  "scope": "read/hash checked maker raw artifacts; not own historical execution",
+  "five_real_flags_false_in_all_50": true,
+  "observations": {
+    "red": [
+      {
+        "kind": "PR56_TYPE",
+        "case": "index-bool",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "index-float",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "stage1-int",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "stage1-float",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "metadata-int",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "alternates-int",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "filters-int",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "gitlinks-int",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "shared-int",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "shards-float",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "ledger-line-float",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "claim-line-float",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "original-length-float",
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "schema",
+        "model_valid": false,
+        "refusals": [
+          "identity: Refused: source, mode, finalization or summary claim differs"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "exit",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "finalized",
+        "model_valid": false,
+        "refusals": [
+          "identity: Refused: source, mode, finalization or summary claim differs"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "reproduced",
+        "model_valid": false,
+        "refusals": [
+          "claims: Refused: claim identity/state/promotion"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "continuous",
+        "model_valid": false,
+        "refusals": [
+          "resources: Refused: unknown/imported/lost observation or cleanup error"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "owned",
+        "model_valid": false,
+        "refusals": [
+          "resources: Refused: unknown or unresolved object"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "absent",
+        "model_valid": false,
+        "refusals": [
+          "resources: Refused: unknown or unresolved object"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "acknowledged",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: unknown acknowledgement"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "raw-bytes",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: payload bytes differ"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "derivative-bytes",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: payload bytes differ"
+        ],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_ANCHOR",
+        "case": null,
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      },
+      {
+        "kind": "PR56_TRANSFORM",
+        "case": null,
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": false,
+        "unverified_flag": null,
+        "unverified_list": null
+      }
+    ],
+    "final": [
+      {
+        "kind": "PR56_TRANSFORM",
+        "case": null,
+        "model_valid": true,
+        "refusals": [],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_ANCHOR",
+        "case": null,
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: symlink payload anchor"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": []
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "index-bool",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "index-float",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "stage1-int",
+        "model_valid": false,
+        "refusals": [
+          "identity: Refused: Stage1 scope promotion"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "stage1-float",
+        "model_valid": false,
+        "refusals": [
+          "identity: Refused: Stage1 scope promotion"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "metadata-int",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "alternates-int",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "filters-int",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "gitlinks-int",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "shared-int",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "shards-float",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "ledger-line-float",
+        "model_valid": false,
+        "refusals": [
+          "claims: Refused: source ledger/residues changed"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "claim-line-float",
+        "model_valid": false,
+        "refusals": [
+          "claims: Refused: claim identity/state/promotion"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_TYPE",
+        "case": "original-length-float",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: original/derivative identity changed"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": []
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "schema",
+        "model_valid": false,
+        "refusals": [
+          "identity: Refused: source, mode, finalization or summary claim differs"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "exit",
+        "model_valid": false,
+        "refusals": [
+          "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "finalized",
+        "model_valid": false,
+        "refusals": [
+          "identity: Refused: source, mode, finalization or summary claim differs"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "reproduced",
+        "model_valid": false,
+        "refusals": [
+          "claims: Refused: claim identity/state/promotion"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "continuous",
+        "model_valid": false,
+        "refusals": [
+          "resources: Refused: unknown/imported/lost observation or cleanup error"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "owned",
+        "model_valid": false,
+        "refusals": [
+          "resources: Refused: unknown or unresolved object"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "absent",
+        "model_valid": false,
+        "refusals": [
+          "resources: Refused: unknown or unresolved object"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": [
+          {
+            "path": "operation.txt",
+            "transform": "redact-paths-v1"
+          }
+        ]
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "acknowledged",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: unknown acknowledgement"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": []
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "raw-bytes",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: payload bytes differ"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": []
+      },
+      {
+        "kind": "PR56_EXISTING",
+        "case": "derivative-bytes",
+        "model_valid": false,
+        "refusals": [
+          "copy: Refused: payload bytes differ"
+        ],
+        "unverified_flag_present": true,
+        "unverified_flag": false,
+        "unverified_list": []
+      }
+    ]
+  }
+}
