@@ -190,7 +190,11 @@ SHORT_SENTENCE_PCT = 95.0
 #: this module measures BOTH readings, asserts the pooled one as a floor,
 #: and holds the per-surface one open as a named debt — because the
 #: distributive reading is the one every qualified source actually writes.
-DOCKETED_UNDER_FLOOR = {"member": 2}
+# 2026-09-28 correction to the historical allowance above: the independently
+# added outage heading is one extracted member sentence, taking39 to40 and
+# 94.8718% to95%. The same two long sentences remain. Retire the allowance;
+# no extractor, floor, assertion or product copy changes in this correction.
+DOCKETED_UNDER_FLOOR = {}
 
 _JSX_COMMENT = re.compile(r"\{\s*/\*.*?\*/\s*\}", re.S)
 _BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
