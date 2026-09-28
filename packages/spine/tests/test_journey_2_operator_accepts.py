@@ -151,6 +151,8 @@ import sys
 import tempfile
 import time
 import unittest
+
+from packages.spine.tests import stranger_capture as capture
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -807,7 +809,10 @@ class OperatorAccepts(unittest.TestCase):
                         "WHERE tenant_id = %s", (T1,))
             head_seq, head_hash = cur.fetchone()
         self._sign_in(DISPATCHER)
-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+        capture_before = capture.before_response(self, T1)
+        captured_response = self.client.get(f"/api/console/cards/{card}/export")
+        capture.response(self, "secondary", captured_response, ca_path, capture_before)
+        bundle = captured_response.json()
         forged_bundle = copy.deepcopy(bundle)
         [mine] = [e for e in forged_bundle["events"] if e["card_id"] == card
                   and e["literal"] == "assign.acknowledged"]
@@ -817,10 +822,12 @@ class OperatorAccepts(unittest.TestCase):
         path = os.path.join(work, "re-attributed.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(forged_bundle, f)
+        capture.before_invocation(self, "rewrite", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
         refused = subprocess.run(
             [sys.executable, VERIFIER, path, "--ca", ca_path,
              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
             capture_output=True, text=True, timeout=600)
+        capture.invocation(self, "rewrite", refused)
         self.assertEqual(refused.returncode, 1,
                          refused.stdout + refused.stderr)
         self.assertTrue(refused.stdout.startswith("RED [canonical]"),
