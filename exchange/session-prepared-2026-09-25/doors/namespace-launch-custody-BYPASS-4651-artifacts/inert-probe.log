@@ -1,0 +1,7 @@
+{
+  "count": 19,
+  "mismatches": [],
+  "elapsed_seconds": 0.0006939589802641422,
+  "scope": "Only exact selected exception/return/preflight AST with inert process/path/hash objects. No launcher/controller import or real acquisition/runtime.",
+  "runtime_qualified": false
+}

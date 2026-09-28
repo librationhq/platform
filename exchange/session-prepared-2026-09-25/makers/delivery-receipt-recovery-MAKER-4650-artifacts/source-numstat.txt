@@ -1,0 +1,4 @@
+3	1	ARCHITECTURE_MAP.md
+19	2	packages/spine/notify/send.py
+53	0	packages/spine/tests/delivery_receipt_model.py
+498	0	packages/spine/tests/test_delivery_receipt_matrix.py

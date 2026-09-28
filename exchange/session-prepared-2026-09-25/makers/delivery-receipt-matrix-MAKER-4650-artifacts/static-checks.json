@@ -1,0 +1,53 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "label": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "--head",
+      "e676fb82bc8238feb1aa0bac975b8d278de42829"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.6663725420075934
+  },
+  {
+    "label": "map-check",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 1.0440458339871839
+  },
+  {
+    "label": "diff-check",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "diff",
+      "--check",
+      "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "e676fb82bc8238feb1aa0bac975b8d278de42829"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.018203374987933785
+  },
+  {
+    "label": "tenant-census",
+    "argv": [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.18121045801672153
+  }
+]

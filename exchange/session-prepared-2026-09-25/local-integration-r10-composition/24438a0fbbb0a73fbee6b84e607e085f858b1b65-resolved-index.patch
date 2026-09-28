@@ -1,0 +1,544 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index 1429e9ee..fb8c2e0d 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -911,7 +911,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**150 files** (`*.py` directly under the directory; 142 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**152 files** (`*.py` directly under the directory; 144 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -1045,6 +1045,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_store_terminal_holds.py`
+ - `test_stranger.py`
+ - `test_stranger_ceremony.py`
++- `test_stranger_namespace.py`
+ - `test_suite_integrity.py`
+ - `test_taxonomy.py`
+ - `test_tenancy_guard.py`
+diff --git a/packages/spine/tests/test_stranger_namespace.py b/packages/spine/tests/test_stranger_namespace.py
+new file mode 100644
+index 00000000..23ad4dc9
+--- /dev/null
++++ b/packages/spine/tests/test_stranger_namespace.py
+@@ -0,0 +1,159 @@
++"""Pure models only: no child, namespace, Docker or runtime qualification."""
++import contextlib
++import io
++import hashlib
++import json
++import tempfile
++import unittest
++from pathlib import Path
++
++from tools import stranger_namespace as ns
++
++
++def model():
++    # Independently written finite history, not emitted by the supervisor.
++    common = {"attempt": "fictional-attempt", "source_sha256": "a" * 64}
++    leader = {"pid": 2, "start_ticks": 20}
++    rows = [
++        {"kind": "start", "scenario": "fast-orphan", "namespace": "pid:[1234]",
++         "supervisor": {"pid": 1, "start_ticks": 10}},
++        {"kind": "leader", "identity": leader},
++        {"kind": "launching_closed"},
++        {"kind": "reaped", "identity": leader, "exit_code": 0},
++        {"kind": "reaped", "identity": {"pid": 3, "start_ticks": 30}, "exit_code": 0},
++        {"kind": "empty", "basis": "waitid-ECHILD", "launching_closed": True},
++        {"kind": "complete"},
++    ]
++    events = [{**common, "seq": i, **row} for i, row in enumerate(rows)]
++    binding = {**common, "scenario": "fast-orphan", "namespace": "pid:[1234]",
++               "supervisor": {"pid": 1, "start_ticks": 10},
++               "container_id": "b" * 64, "created": "2026-09-28T00:00:00Z",
++               "image_id": "sha256:" + "c" * 64, "container_state": "exited",
++               "container_exit_code": 0, "oom_killed": False}
++    return events, binding
++
++
++def payload(events):
++    return b"".join((json.dumps(row, sort_keys=True) + "\n").encode() for row in events)
++
++
++def receipt(raw):
++    # Rehash every mutated history: these negatives challenge semantics.
++    return {"schema": 1, "attempt": "fictional-attempt", "source_sha256": "a" * 64,
++            "events_bytes": len(raw), "events_sha256": hashlib.sha256(raw).hexdigest(),
++            "record_count": len(raw.splitlines()), "outcome": "complete"}
++
++
++class NamespaceRecordTest(unittest.TestCase):
++    def test_independent_positive_is_consistency_not_runtime_qualification(self):
++        events, binding = model()
++        raw = payload(events)
++        self.assertEqual(ns.validate_records(raw, receipt(raw), binding),
++                         {"bounded_record_consistent": True, "runtime_qualified": False,
++                          "ceremony_complete": False})
++
++    def test_rehashed_lifecycle_corruptions_are_refused(self):
++        original, binding = model()
++        mutations = {
++            "missing-start": original[1:],
++            "missing-leader": [original[0], *original[2:]],
++            "missing-launch-close": original[:2] + original[3:],
++            "missing-leader-reap": original[:3] + original[4:],
++            "empty-before-reaps": original[:3] + [original[5]] + original[3:5] + [original[6]],
++            "complete-before-empty": original[:5] + [original[6], original[5]],
++            "missing-complete": original[:-1],
++            "duplicate-reap": original[:5] + [original[4]] + original[5:],
++            "event-after-complete": original + [original[4]],
++            "foreign-kind": original[:3] + [{**original[3], "kind": "unknown"}] + original[4:],
++            "failure": original[:5] + [{**original[5], "kind": "failure", "reason": "timeout"}],
++        }
++        for name, rows in mutations.items():
++            with self.subTest(name=name):
++                rows = [{**row, "seq": i} for i, row in enumerate(rows)]
++                raw = payload(rows)
++                with self.assertRaises(ValueError):
++                    ns.validate_records(raw, receipt(raw), binding)
++
++    def test_rehashed_identity_status_and_terminal_corruptions_are_refused(self):
++        changes = [(0, "supervisor", {"pid": 9, "start_ticks": 10}),
++                   (0, "namespace", "pid:[9876]"), (0, "scenario", "unknown"),
++                   (1, "identity", {"pid": 1, "start_ticks": 10}),
++                   (3, "identity", {"pid": 2, "start_ticks": 999}),
++                   (3, "exit_code", 1), (4, "exit_code", -9),
++                   (4, "identity", {"pid": 3, "start_ticks": 0}),
++                   (5, "basis", "empty-ps"), (5, "launching_closed", False),
++                   (2, "attempt", "foreign"), (4, "source_sha256", "d" * 64),
++                   (3, "seq", 100), (6, "synthetic", True),
++                   (3, "exit_code", False)]
++        for index, field, value in changes:
++            with self.subTest(index=index, field=field):
++                events, binding = model(); events[index][field] = value
++                raw = payload(events)
++                with self.assertRaises(ValueError):
++                    ns.validate_records(raw, receipt(raw), binding)
++
++    def test_receipt_and_outer_binding_corruptions_are_refused(self):
++        events, binding = model(); raw = payload(events)
++        bad_receipts = [{**receipt(raw), field: value} for field, value in
++                        [("outcome", "failed"), ("record_count", 100), ("events_bytes", 0),
++                         ("events_sha256", "d" * 64), ("attempt", "foreign"),
++                         ("source_sha256", "d" * 64), ("schema", True), ("extra", 1)]]
++        for bad in bad_receipts:
++            with self.subTest(receipt=bad):
++                with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
++        for field, value in [("container_id", "short"), ("created", "naive"),
++                             ("image_id", "python:3.12-slim"), ("namespace", "pid:[0]"),
++                             ("source_sha256", "short"), ("extra", 1),
++                             ("container_exit_code", 137), ("container_exit_code", False),
++                             ("container_state", "running"), ("oom_killed", True)]:
++            with self.subTest(binding_field=field):
++                with self.assertRaises(ValueError):
++                    ns.validate_records(raw, receipt(raw), {**binding, field: value})
++
++    def test_public_file_boundary_refuses_missing_truncated_and_duplicate_json(self):
++        events, binding = model(); raw = payload(events)
++        with tempfile.TemporaryDirectory() as name:
++            root = Path(name)
++            (root / "events.jsonl").write_bytes(raw)
++            (root / "receipt.json").write_text(json.dumps(receipt(raw)))
++            self.assertTrue(ns.validate_directory(root, binding)["bounded_record_consistent"])
++            (root / "receipt.json").unlink()
++            with self.assertRaises((ValueError, OSError)): ns.validate_directory(root, binding)
++            (root / "receipt.json").write_text('{"schema":1,')
++            with self.assertRaises(ValueError): ns.validate_directory(root, binding)
++        for corrupt in [raw[:-1], raw + b"\n", raw.replace(b'"seq": 0', b'"seq": 8, "seq": 0', 1)]:
++            with self.subTest(raw=corrupt[:30]):
++                with self.assertRaises(ValueError):
++                    ns.validate_records(corrupt, receipt(corrupt), binding)
++
++    def test_cli_keeps_model_unqualified_and_refuses_wrong_source_or_host(self):
++        events, binding = model()
++        actual = ns.source_digest()
++        binding["source_sha256"] = actual
++        for row in events: row["source_sha256"] = actual
++        raw = payload(events); final = receipt(raw); final["source_sha256"] = actual
++        with tempfile.TemporaryDirectory() as name:
++            root = Path(name)
++            (root / "events.jsonl").write_bytes(raw)
++            (root / "receipt.json").write_text(json.dumps(final))
++            bind = root / "binding.json"; bind.write_text(json.dumps(binding))
++            stdout, stderr = io.StringIO(), io.StringIO()
++            args = ["validate-records", "--output", str(root), "--binding", str(bind)]
++            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
++                self.assertEqual(ns.main(args), 0)
++                binding["source_sha256"] = "d" * 64; bind.write_text(json.dumps(binding))
++                self.assertEqual(ns.main(args), 2)
++                self.assertEqual(ns.main(["supervise", "--attempt", "fictional-attempt",
++                                          "--scenario", "direct", "--output", str(root / "never")]), 2)
++            self.assertFalse((root / "never").exists())
++            result = json.loads(stdout.getvalue())
++            self.assertFalse(result["runtime_qualified"])
++            self.assertFalse(result["ceremony_complete"])
++
++    def test_actual_supervisor_refuses_this_host_before_any_output(self):
++        # Only the early host guard runs; no Popen/child/probe is permitted.
++        with self.assertRaises(ValueError): ns.require_namespace_init()
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/STRANGER_NAMESPACE.md b/tools/STRANGER_NAMESPACE.md
+new file mode 100644
+index 00000000..dde1cf2e
+--- /dev/null
++++ b/tools/STRANGER_NAMESPACE.md
+@@ -0,0 +1,111 @@
++# Bounded namespace qualification candidate
++
++PR55 Phase A is source and pure models only. This is not an available Stage2
++backend. Production Stage2 remains unsupported; no ceremony integration occurs.
++The stdlib tool accepts only three fixed toy scenarios, not an arbitrary command.
++Its actual path requires Linux PID1, the Docker marker and a proc PID namespace.
++The marker is a preflight hint, not authentication or a security boundary. The
++outer owner must independently inspect a dedicated container with private PID
++mode, no privileged flag, namespace handles, injected execs or host PID sharing.
++Never invoke the supervisor as host init. No Docker API is used by this tool.
++
++The supervisor records its namespace and PID/start ticks before launch, records
++the direct child, closes further launches, then uses waitid(WNOWAIT) to retain a
++terminated child's /proc identity before waitpid reaps it. Adopted descendants
++remain inside the namespace across setsid and parent exit. Normal completion
++requires a successful leader, successful reaped children, and terminal ECHILD
++with launching closed. A five-second deadline refuses instead of hanging.
++Failure exits PID1; namespace teardown is containment, never success. No PID
++number alone is used to kill or clean anything. This is not a full fork history.
++
++The fixed profiles are `direct`, `nested` (setsid plus double fork), and
++`fast-orphan` (leader exits before a short-lived adopted descendant). All use
++stdlib and finite subsecond sleeps. Descendants that finish too quickly need not
++appear in a historical fork census; observed/reaped identities are recorded.
++Known limits include malicious privileged escape, external namespace attachment,
++host/daemon loss and daemon-created sibling resources. This qualifies no database
++resource observer and gives no Docker socket to a child.
++
++## Public validation boundary
++
++`validate-records` reads `events.jsonl`, `receipt.json` and an outer binding.
++It refuses unknown/extra/duplicate fields, missing/reordered lifecycle events,
++foreign identities, unsuccessful child or container exits, OOM, incomplete
++terminal records, stale leader identity, changed source, hash/length/count drift,
++and truncated JSON. The outer binding names attempt, scenario, source SHA256,
++namespace, supervisor `{pid,start_ticks}`, container ID, Created, image ID,
++container state `exited`, exit code0 and `oom_killed:false`. The CLI additionally
++requires its own source digest. Outer values must be retained from actual owned
++container inspection, not copied from an untrusted attempt summary. Namespace
++and PID1 identity originate in the bound start event; they are not independently
++observed from macOS's process table. The outer private-PID-mode inspection is
++therefore essential and distinct.
++
++A zero validator exit means only `bounded_record_consistent:true`;
++`runtime_qualified:false` and `ceremony_complete:false` remain explicit. A
++fabricated, fully consistent model can pass structural validation: neither a
++hash nor an imported binding authenticates execution. Separate ordinary/bypass
++review of original runtime/outer identity evidence is required for qualification.
++No CLI flag or receipt promotes synthetic data to measured success. Supervisor
++exit0 is only its bounded toy-run result; loss of its final receipt, nonzero outer
++exit, timeout, failed journal or incomplete external closure forbids qualification.
++
++## Phase B: gated plan, not execution authority
++
++A parent must first explicitly release the prior runtime reservation and grant a
++unique runner/output lease. Elapsed time does not release it. Read-only pin the
++already-local `python:3.12-slim` full image ID and RepoDigests, OS and architecture;
++missing image refuses, never pulls. Preserve exact tool digest and source commit.
++No build/install/credential/home/source-repository mounts are needed. For each
++case use a new owned name and new external output parent, never `--rm`, so final
++state and identity survive inspection. Mount only the exact supervisor file
++read-only and that case's output parent read-write. The supervisor creates its
++new `run` child directory. Before any create, the read-only pin command is:
++
++```
++docker image inspect python:3.12-slim --format '{{.Id}} {{json .RepoDigests}} {{.Os}} {{.Architecture}}'
++```
++
++A nonzero result stops; no pull. Example argument template after lease substitution:
++
++```
++docker create --name <leased-unique-name> --network none --cap-drop ALL \
++  --security-opt no-new-privileges --pids-limit 32 --memory 128m --cpus 1 \
++  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
++  --mount type=bind,src=<exact-tool>,dst=/supervisor.py,readonly \
++  --mount type=bind,src=<new-case-output-parent>,dst=/evidence \
++  --entrypoint python3 <immutable-local-image-id> -I /supervisor.py supervise \
++  --attempt <unique-attempt> --scenario <direct|nested|fast-orphan> \
++  --output /evidence/run
++docker inspect <returned-container-id>
++docker start <returned-container-id>
++docker wait <returned-container-id>
++docker logs <returned-container-id>
++docker inspect <returned-container-id>
++python3 <exact-tool> validate-records --output <case-output-parent>/run \
++  --binding <outer-observation-binding.json>
++```
++
++No socket, ports, DB, host PID, privilege, network, settings, provider or private
++keys. Pre-start inspect must bind returned full ID, Created, image and mount /
++namespace / security configuration; refuse unexpected identity or configuration.
++The inspected private PID mode and declared source are prerequisites not checked
++by the purely structural validator. Record any actual volume IDs and inspect
++them after removal; do not assume the base image creates none. Never remove a
++pre-existing or unowned resource. After live ID+Created recheck, outer owner alone
++may remove the exact owned ID with `docker rm -f -v <id>`, retaining return status
++and positive exact-ID/actual-volume absence. No generic cleanup is implemented.
++
++Qualification controls: direct child; nested sessions; fast parent/adopted child;
++leader exits while descendant remains; successful descendant exit followed by
++ECHILD. Compare lifecycle ordering, direct leader identity/status and terminal
++receipt. Separately interrupt the owned supervisor before completion and disrupt
++its owned journal output: missing/failed records must refuse even after teardown.
++A deterministic loss injection must be reviewed before execution; do not infer
++that racing a subsecond sleep hit the intended phase. Retain the exact injection
++point and observer status. Reject a stale outer identity without manufacturing
++host-wide PID churn. Rehashed record corruption is supplementary pure evidence,
++not a real loss injection. If precise loss control needs a bounded supervisor
++handshake, propose that small addition before Phase B rather than hiding a
++production synthetic-success flag. No ordinary positive here grants a full
++backend, resource-continuity guarantee, M5 completion or real-use permission.
+diff --git a/tools/stranger_namespace.py b/tools/stranger_namespace.py
+new file mode 100644
+index 00000000..9db45316
+--- /dev/null
++++ b/tools/stranger_namespace.py
+@@ -0,0 +1,235 @@
++#!/usr/bin/env python3
++"""Finite PID1 toy supervisor; record consistency is not runtime qualification."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import time
++from datetime import datetime
++
++SCENARIOS = {
++    "direct": "import time; time.sleep(0.05)",
++    "nested": ("import os,time; p=os.fork(); "
++               "os._exit(0) if p else None; os.setsid(); q=os.fork(); "
++               "os._exit(0) if q else None; time.sleep(0.15)"),
++    "fast-orphan": ("import os,time; p=os.fork(); "
++                    "os._exit(0) if p else None; os.setsid(); time.sleep(0.2)"),
++}
++COMMON = {"seq", "kind", "attempt", "source_sha256"}
++FIELDS = {"start": {"scenario", "namespace", "supervisor"},
++          "leader": {"identity"}, "launching_closed": set(),
++          "reaped": {"identity", "exit_code"},
++          "empty": {"basis", "launching_closed"}, "complete": set()}
++
++
++def require(condition, message):
++    if not condition:
++        raise ValueError(message)
++
++
++def strict_json(text):
++    def unique(pairs):
++        result = {}
++        for key, value in pairs:
++            require(key not in result, "duplicate JSON key")
++            result[key] = value
++        return result
++    return json.loads(text, object_pairs_hook=unique)
++
++
++def identity(value, *, init=False):
++    require(isinstance(value, dict) and set(value) == {"pid", "start_ticks"},
++            "process identity fields")
++    require(type(value["pid"]) is int and type(value["start_ticks"]) is int,
++            "process identity types")
++    require((value["pid"] == 1 if init else value["pid"] > 1)
++            and value["start_ticks"] > 0, "process identity range")
++    return value["pid"], value["start_ticks"]
++
++
++def source_digest():
++    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
++
++
++def validate_records(raw, receipt, binding):
++    """Check externally bound records; hashes do not authenticate observations."""
++    require(isinstance(binding, dict) and set(binding) == {
++        "attempt", "source_sha256", "scenario", "namespace", "supervisor",
++        "container_id", "created", "image_id", "container_state",
++        "container_exit_code", "oom_killed"}, "outer binding fields")
++    require(isinstance(binding["attempt"], str) and re.fullmatch(
++        r"[A-Za-z0-9_-]{1,64}", binding["attempt"]), "attempt")
++    for key, pattern in [("source_sha256", r"[0-9a-f]{64}"),
++                         ("container_id", r"[0-9a-f]{64}"),
++                         ("image_id", r"sha256:[0-9a-f]{64}"),
++                         ("namespace", r"pid:\[[1-9][0-9]*\]")]:
++        require(isinstance(binding[key], str) and re.fullmatch(pattern, binding[key]), key)
++    require(isinstance(binding["scenario"], str) and binding["scenario"] in SCENARIOS, "scenario")
++    require(binding["container_state"] == "exited"
++            and type(binding["container_exit_code"]) is int
++            and binding["container_exit_code"] == 0 and binding["oom_killed"] is False,
++            "outer container did not exit normally")
++    require(isinstance(binding["created"], str), "created type")
++    created = datetime.fromisoformat(binding["created"])
++    require(created.tzinfo is not None and created.utcoffset() is not None, "created timezone")
++    _, supervisor_start = identity(binding["supervisor"], init=True)
++    require(isinstance(receipt, dict) and set(receipt) == {
++        "schema", "attempt", "source_sha256", "events_bytes", "events_sha256",
++        "record_count", "outcome"}, "receipt fields")
++    require(type(receipt["schema"]) is int and receipt["schema"] == 1, "schema")
++    for key in ("attempt", "source_sha256"):
++        require(receipt[key] == binding[key], "receipt binding")
++    require(receipt["outcome"] == "complete", "unsuccessful receipt")
++    require(type(receipt["events_bytes"]) is int and receipt["events_bytes"] == len(raw), "length")
++    require(receipt["events_sha256"] == hashlib.sha256(raw).hexdigest(), "digest")
++    require(raw and raw.endswith(b"\n"), "truncated history")
++    rows = [strict_json(line) for line in raw.decode("utf-8").splitlines()]
++    require(type(receipt["record_count"]) is int and receipt["record_count"] == len(rows), "count")
++    state, leader, reaped, leader_done = "start", None, set(), False
++    for index, row in enumerate(rows):
++        require(isinstance(row, dict), "event object")
++        kind = row.get("kind")
++        require(isinstance(kind, str) and kind in FIELDS, "unknown event")
++        require(set(row) == COMMON | FIELDS[kind], "event fields")
++        require(type(row["seq"]) is int and row["seq"] == index, "event order")
++        require(all(row[k] == binding[k] for k in ("attempt", "source_sha256")), "foreign event")
++        if state == "start":
++            require(kind == "start", "start first")
++            require(all(row[k] == binding[k] for k in FIELDS[kind]), "start binding")
++            state = "leader"
++        elif state == "leader":
++            require(kind == "leader", "leader next")
++            leader = identity(row["identity"])
++            require(leader[1] >= supervisor_start, "leader predates init")
++            state = "close"
++        elif state == "close":
++            require(kind == "launching_closed", "close launches before waits")
++            state = "wait"
++        elif state == "wait":
++            if kind == "reaped":
++                who = identity(row["identity"])
++                require(who not in reaped and who[1] >= supervisor_start, "duplicate/stale identity")
++                require(type(row["exit_code"]) is int and row["exit_code"] == 0, "bad child exit")
++                require(who[0] != leader[0] or who == leader, "leader identity changed")
++                reaped.add(who)
++                leader_done = leader_done or who == leader
++            else:
++                require(kind == "empty" and leader_done, "empty before leader reap")
++                require(row["basis"] == "waitid-ECHILD" and row["launching_closed"] is True,
++                        "terminal basis")
++                state = "complete"
++        elif state == "complete":
++            require(kind == "complete", "terminal receipt required")
++            state = "end"
++        else:
++            raise ValueError("event after completion")
++    require(state == "end", "unfinished history")
++    return {"bounded_record_consistent": True, "runtime_qualified": False,
++            "ceremony_complete": False}
++
++
++def validate_directory(root, binding):
++    root = Path(root)
++    return validate_records((root / "events.jsonl").read_bytes(),
++                            strict_json((root / "receipt.json").read_bytes()), binding)
++
++
++def require_namespace_init():
++    require(sys.platform == "linux" and os.getpid() == 1,
++            "actual supervisor requires Linux namespace PID1")
++    require(Path('/.dockerenv').is_file(), "Docker qualification container required")
++    require(Path('/proc/self/ns/pid').is_symlink(), "missing PID namespace identity")
++
++
++def process_identity(pid):
++    # stat field22 is starttime; comm may contain spaces or parentheses.
++    fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
++    return {"pid": pid, "start_ticks": int(fields[19])}
++
++
++def supervise(output, attempt, scenario, timeout=5.0):
++    """Only fixed finite toy children; never run a supplied command or clean Docker."""
++    require_namespace_init()  # before output or child acquisition
++    require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", attempt), "attempt")
++    require(scenario in SCENARIOS and 0 < timeout <= 30, "bounded scenario/timeout")
++    output = Path(output)
++    output.mkdir(exist_ok=False)
++    digest = source_digest()
++    sequence, child, outcome = 0, None, "failed"
++    with (output / "events.jsonl").open("xb") as stream:
++        def emit(kind, **fields):
++            nonlocal sequence
++            row = {"seq": sequence, "kind": kind, "attempt": attempt,
++                   "source_sha256": digest, **fields}
++            stream.write((json.dumps(row, sort_keys=True) + "\n").encode())
++            stream.flush(); os.fsync(stream.fileno()); sequence += 1
++        try:
++            emit("start", scenario=scenario, namespace=os.readlink('/proc/self/ns/pid'),
++                 supervisor=process_identity(1))
++            child = subprocess.Popen([sys.executable, "-I", "-c", SCENARIOS[scenario]])
++            leader = process_identity(child.pid)
++            emit("leader", identity=leader)
++            emit("launching_closed")
++            deadline, leader_done = time.monotonic() + timeout, False
++            while True:
++                require(time.monotonic() < deadline, "timeout")
++                try:
++                    info = os.waitid(os.P_ALL, 0, os.WEXITED | os.WNOHANG | os.WNOWAIT)
++                except ChildProcessError:
++                    require(leader_done, "ECHILD without leader status")
++                    emit("empty", basis="waitid-ECHILD", launching_closed=True)
++                    emit("complete"); outcome = "complete"; break
++                if info is None:
++                    time.sleep(.01); continue
++                who = process_identity(info.si_pid)  # zombie retained by WNOWAIT
++                pid, status = os.waitpid(info.si_pid, 0)
++                code = os.waitstatus_to_exitcode(status)
++                if pid == child.pid:
++                    require(who == leader, "leader identity changed")
++                    child.returncode = code; leader_done = True
++                emit("reaped", identity=who, exit_code=code)
++                require(code == 0, "bad child exit")
++        except Exception as exc:
++            # A broken journal may also refuse this write; no receipt then.
++            emit("failure", reason=type(exc).__name__ + ": " + str(exc))
++    raw = (output / "events.jsonl").read_bytes()
++    receipt = {"schema": 1, "attempt": attempt, "source_sha256": digest,
++               "events_bytes": len(raw), "events_sha256": hashlib.sha256(raw).hexdigest(),
++               "record_count": sequence, "outcome": outcome}
++    with (output / "receipt.json").open("x") as stream:
++        json.dump(receipt, stream, sort_keys=True); stream.write("\n")
++        stream.flush(); os.fsync(stream.fileno())
++    # No numeric-PID kill: failure of namespace PID1 is containment teardown,
++    # never a successful measurement. Outer owner must inspect/close its ID.
++    return 0 if outcome == "complete" else 2
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    sub = parser.add_subparsers(dest="operation", required=True)
++    run = sub.add_parser("supervise")
++    run.add_argument("--output", required=True)
++    run.add_argument("--attempt", required=True)
++    run.add_argument("--scenario", choices=SCENARIOS, required=True)
++    check = sub.add_parser("validate-records")
++    check.add_argument("--output", required=True)
++    check.add_argument("--binding", required=True)
++    args = parser.parse_args(argv)
++    try:
++        if args.operation == "supervise":
++            return supervise(args.output, args.attempt, args.scenario)
++        binding = strict_json(Path(args.binding).read_bytes())
++        require(binding.get("source_sha256") == source_digest(), "validator source binding")
++        print(json.dumps(validate_directory(args.output, binding), sort_keys=True))
++        return 0
++    except (ValueError, OSError, KeyError, TypeError) as exc:
++        print("namespace operation refused: " + str(exc), file=sys.stderr)
++        return 2
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())

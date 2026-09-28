@@ -1,0 +1,179 @@
+{
+  "resources": [
+    {
+      "phase": "red",
+      "id": "989377551ccb2619aa6d5e15cf7945e3185cb408ddf12c41e3c54d8b7c6168fd",
+      "created": "2026-09-28T10:21:15.686790875Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "8cf382d607a7d6e3611f357422d46ce0b920d424864c43dcbcea95367cd125e6"
+      ],
+      "captured_at": "2026-09-28T10:21:15.885381+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "989377551ccb2619aa6d5e15cf7945e3185cb408ddf12c41e3c54d8b7c6168fd",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "8cf382d607a7d6e3611f357422d46ce0b920d424864c43dcbcea95367cd125e6",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:21:31.219149+00:00"
+    },
+    {
+      "phase": "final",
+      "id": "b3771c11d6ef77241c3f815f0d447d4cf4ff584772217a06e1b191db1be8b3f7",
+      "created": "2026-09-28T10:21:53.156259587Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "1936afbebf59e8b36974eac2f1269db65bd5ec8c81e21c7a4857fc1780d81c7b"
+      ],
+      "captured_at": "2026-09-28T10:21:53.319379+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "b3771c11d6ef77241c3f815f0d447d4cf4ff584772217a06e1b191db1be8b3f7",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "1936afbebf59e8b36974eac2f1269db65bd5ec8c81e21c7a4857fc1780d81c7b",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:22:09.370920+00:00"
+    },
+    {
+      "phase": "final",
+      "id": "ceee84cb5af706ade52b68b3764d4a526ba71e666319f233d6a8b7c5640a039d",
+      "created": "2026-09-28T10:22:09.466067887Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "64de6a207ba2c9be38b4605d71291faf825c8de504395210e954cc16807b0fa0"
+      ],
+      "captured_at": "2026-09-28T10:22:09.608071+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "ceee84cb5af706ade52b68b3764d4a526ba71e666319f233d6a8b7c5640a039d",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "64de6a207ba2c9be38b4605d71291faf825c8de504395210e954cc16807b0fa0",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:22:25.282214+00:00"
+    },
+    {
+      "phase": "final",
+      "id": "486844922b7879853adfe8f4afaa5856d3637a6a33720d62f9a87e4b6443d30e",
+      "created": "2026-09-28T10:22:25.347021171Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "bb03cf4955f6f7f8994e5f13c4a1d2b1e211f0c4d2d0b9257215569fb92261e7"
+      ],
+      "captured_at": "2026-09-28T10:22:25.614007+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "486844922b7879853adfe8f4afaa5856d3637a6a33720d62f9a87e4b6443d30e",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "bb03cf4955f6f7f8994e5f13c4a1d2b1e211f0c4d2d0b9257215569fb92261e7",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:22:42.031609+00:00"
+    },
+    {
+      "phase": "final",
+      "id": "95b2352a0912a2d109d1d9a51fcd8b98425175b2f9ca41c78541dbaa65e96161",
+      "created": "2026-09-28T10:22:42.116294221Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "a0867b7188889ab06a2740ef618630d33bf94d5c1bbb2f596b49642550f9d63f"
+      ],
+      "captured_at": "2026-09-28T10:22:42.358841+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "95b2352a0912a2d109d1d9a51fcd8b98425175b2f9ca41c78541dbaa65e96161",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "a0867b7188889ab06a2740ef618630d33bf94d5c1bbb2f596b49642550f9d63f",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:22:58.298204+00:00"
+    },
+    {
+      "phase": "final",
+      "id": "4e7141cee027e96b84a3dbdd4a5ae01e7d8ca167cab19b2f2a54da91705ac051",
+      "created": "2026-09-28T10:22:58.499092798Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "6beb37e8e59d897ef32a00578b64b3206e61ba985e53d4c3205eb77c042962ca"
+      ],
+      "captured_at": "2026-09-28T10:22:58.739428+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "4e7141cee027e96b84a3dbdd4a5ae01e7d8ca167cab19b2f2a54da91705ac051",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "6beb37e8e59d897ef32a00578b64b3206e61ba985e53d4c3205eb77c042962ca",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:23:45.724361+00:00"
+    },
+    {
+      "phase": "boundary",
+      "id": "bd04c783695120e8e587e0dfab163e54633381e4b56dd2945000d810b6589529",
+      "created": "2026-09-28T10:24:41.069288554Z",
+      "name": "spine-intake-test-pg-4645",
+      "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+      "volumes": [
+        "824cbaa6e52fb245100ad17761f662f40c29041516470323462dc280c634c985"
+      ],
+      "captured_at": "2026-09-28T10:24:41.249533+00:00",
+      "closure": [
+        {
+          "kind": "container",
+          "id": "bd04c783695120e8e587e0dfab163e54633381e4b56dd2945000d810b6589529",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "824cbaa6e52fb245100ad17761f662f40c29041516470323462dc280c634c985",
+          "absent": true
+        }
+      ],
+      "closed_at": "2026-09-28T10:24:56.395683+00:00"
+    }
+  ],
+  "container_count": 7,
+  "volume_count": 7,
+  "all_positive_absence_in_owned_raw_logs": true,
+  "final_name_absent": true,
+  "final_port_free": 10146,
+  "lease_released_at": "2026-09-28T10:24:56.460318+00:00",
+  "new_probe_after_release": false
+}

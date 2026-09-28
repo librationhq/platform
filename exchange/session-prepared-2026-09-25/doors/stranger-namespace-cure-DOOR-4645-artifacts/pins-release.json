@@ -1,0 +1,11 @@
+{
+  "CARD_SHA256_lines": [
+    "CARD_SHA256 = \"e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a\"",
+    "    if h == CARD_SHA256:",
+    "| 2026-07-30 | COVENANT MIRROR (\u00a70 Card) + LAW (E17.1 \u00b7 E16.2 \u00b7 E16.4 \u00b7 E2.1) + Registry (\u00a718) + charter + guard | **v1.17 \u2014 the covenant slate (the arc review's cures + the Card ceremony).** THE CARD'S STOP reworded to harm-alone with the written-path continuation (the arc review's F4: the Card had mirrored the pre-Amendment-1 conjunctive stop since 07-15 while every health-check certified it; E1.1 mirror move, founder-commanded; CARD_SHA256 re-pinned everywhere in this same act). THE ARC-CLOSE LAW seated (an arc opens in the record and closes AT its review \u2014 the review comes last; review-free cures land drafted text verbatim or they are semantic; the damping ask never lapses an owed duty). Cliff 8 gains the Vision by name. E16.4's second-control sentence de-contradicted. The disclosure duty gains stated dispositions. The lock idiom swept (sovereign/discipline, not locked). The stall runner gains its vesting tripwire. The witness charter amended per its own named-change rule (triggers + steps aligned to the current regime) and its hash TRULY pinned in \u00a718 for the first time. Vision pin re-seated post-Amendment-3. | The arc review (`audits/2026-07-29-arc-review.md`, `b2013548\u2026`) + the triggered witness run (`e1bd6c19\u2026`) + the founder's four ratifications in session | Founder (ratified) + delegated hand |",
+    "- Card source of truth: \u00a70 above; its sha256 is pinned in \u00a722's oracle (`evals/run_evals.py`, CARD_SHA256) and verified in the master and every copy. Vision copies verify against the covenant file pin above."
+  ],
+  "vision_sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+  "checkout_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "status": ""
+}

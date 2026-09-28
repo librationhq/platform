@@ -1,0 +1,103 @@
+{
+  "controller_sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917",
+  "scope": "No whole module import/execution. Only six selected pure helpers and one case function with inert commands/wall/records; scratch directory creation only. Fault injection is a control-flow model, never measured process closure.",
+  "prefix_cases": [
+    {
+      "case": "lawful",
+      "expected": true,
+      "accepted": true,
+      "matches": true,
+      "error": null,
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "opaque",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "input": "opaque\nopaque\nopaque\n"
+    },
+    {
+      "case": "bool_seq",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "prefix lifecycle",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": false, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "float_ticks",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "identity integer types",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11.0}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "stale_leader",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "leader predates init",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 9}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "wrong_order",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "prefix lifecycle",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"launching_closed\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "unknown_field",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "prefix exact fields",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"extra\": null, \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "duplicate_key",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "duplicate JSON key",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 9, \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "case": "wrong_source",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "prefix source",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\"}\n"
+    },
+    {
+      "case": "noncanonical",
+      "expected": false,
+      "accepted": false,
+      "matches": true,
+      "error": "prefix canonical raw bytes",
+      "input": "{\"attempt\": \"root-controller-fictional\", \"kind\": \"start\", \"namespace\": \"pid:[2026]\", \"nonce\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"scenario\": \"held\", \"seq\":0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 10}}\n{\"attempt\": \"root-controller-fictional\", \"identity\": {\"pid\": 4, \"start_ticks\": 11}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"root-controller-fictional\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    }
+  ],
+  "prefix_mismatches": [],
+  "closure_fault_model": {
+    "started_unix": 1790589992.768276,
+    "case": 1,
+    "scenario": "direct",
+    "control": "positive",
+    "attempt": "pr57-inert-only-1",
+    "runtime_qualified": false,
+    "ceremony_complete": false,
+    "case_expectation_met": false,
+    "closure_confirmed": true,
+    "failure": "RuntimeError: simulated pre-create CLI timeout with unresolved owned CLI",
+    "total_case_and_closure_seconds": 1.5375000657513738e-05,
+    "cli_unclosed": true
+  },
+  "required_result": "closure_confirmed must be false when the owned CLI closure is unresolved",
+  "qualified": false
+}

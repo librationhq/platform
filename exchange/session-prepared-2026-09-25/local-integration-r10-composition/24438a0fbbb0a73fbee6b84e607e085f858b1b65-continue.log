@@ -1,0 +1,6 @@
+[codex/reviewed-local-integration-r10 9b4f87e2] feat: prepare bounded PID namespace qualification candidate
+ Date: Mon Sep 28 14:31:58 2026 +0530
+ 4 files changed, 507 insertions(+), 1 deletion(-)
+ create mode 100644 packages/spine/tests/test_stranger_namespace.py
+ create mode 100644 tools/STRANGER_NAMESPACE.md
+ create mode 100644 tools/stranger_namespace.py

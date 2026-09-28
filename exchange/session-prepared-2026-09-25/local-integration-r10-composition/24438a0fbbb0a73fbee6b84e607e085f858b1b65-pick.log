@@ -1,0 +1,10 @@
+Auto-merging ARCHITECTURE_MAP.md
+CONFLICT (content): Merge conflict in ARCHITECTURE_MAP.md
+error: could not apply 24438a0f... feat: prepare bounded PID namespace qualification candidate
+hint: After resolving the conflicts, mark them with
+hint: "git add/rm <pathspec>", then run
+hint: "git cherry-pick --continue".
+hint: You can instead skip this commit with "git cherry-pick --skip".
+hint: To abort and get back to the state before "git cherry-pick",
+hint: run "git cherry-pick --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"

@@ -1,0 +1,172 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+test_NO_ENDPOINT_or_opt_out_is_SUPPRESSED_and_sealed (packages.spine.tests.test_send_worker.SendWorker.test_NO_ENDPOINT_or_opt_out_is_SUPPRESSED_and_sealed) ... ok
+test_RESUME_and_RELEASE_ask_the_seams_FIRST_too (packages.spine.tests.test_send_worker.SendWorker.test_RESUME_and_RELEASE_ask_the_seams_FIRST_too)
+**N2c (door 4457 A2): the other two doors into the drive ask ... ok
+test_a_BLANK_wire_is_NO_wire_refused_by_name (packages.spine.tests.test_send_worker.SendWorker.test_a_BLANK_wire_is_NO_wire_refused_by_name)
+**N2c (door 4457 A4): a `wire` no reader can see would seal a ... ok
+test_a_DECLARED_ONLY_person_is_ROWED_the_whole_shield (packages.spine.tests.test_send_worker.SendWorker.test_a_DECLARED_ONLY_person_is_ROWED_the_whole_shield)
+F1: a declaration-only person (step-4 high_need — §5.5's ... ok
+test_a_MID_LOOP_freeze_STOPS_the_next_send_typed (packages.spine.tests.test_send_worker.SendWorker.test_a_MID_LOOP_freeze_STOPS_the_next_send_typed)
+F2: the kill switch bites between two wire calls — the ... ok
+test_a_REFUSAL_is_failed_never_dressed_as_delivered (packages.spine.tests.test_send_worker.SendWorker.test_a_REFUSAL_is_failed_never_dressed_as_delivered) ... ok
+test_a_REVOKED_declaration_is_WITHHELD_and_recorded (packages.spine.tests.test_send_worker.SendWorker.test_a_REVOKED_declaration_is_WITHHELD_and_recorded)
+F7 (the re-door's new P1): a member who REVOKED their own ... ok
+test_a_RE_POINTED_approval_is_refused_by_the_WIRE_BELT (packages.spine.tests.test_send_worker.SendWorker.test_a_RE_POINTED_approval_is_refused_by_the_WIRE_BELT)
+**THE DOOR'S BLOCKING FINDING, THE WIRE'S OWN LAYER.** A ... ok
+test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE (packages.spine.tests.test_send_worker.SendWorker.test_a_TAMPERED_artifact_fails_the_hash_AT_THE_WIRE)
+What makes the seal a SEAL at the wire: `_drive_queued` ... ok
+test_a_TRANSPORT_DEATH_is_outcome_ambiguous (packages.spine.tests.test_send_worker.SendWorker.test_a_TRANSPORT_DEATH_is_outcome_ambiguous) ... ok
+test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line (packages.spine.tests.test_send_worker.SendWorker.test_a_notice_with_NO_signed_words_REFUSES_never_a_generic_line)
+A LEGACY seal — sealed before piece 2, artifact without the ... ok
+test_a_seam_that_declares_NO_WIRE_is_refused_BEFORE_THE_FENCE (packages.spine.tests.test_send_worker.SendWorker.test_a_seam_that_declares_NO_WIRE_is_refused_BEFORE_THE_FENCE)
+**N2b (ruling 71; door 4448 A1): the export says which wire ... ok
+test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED (packages.spine.tests.test_send_worker.SendWorker.test_an_EMAIL_ACCEPT_lands_at_DISPATCHED_and_SMS_IS_UNMOVED)
+**§5.6a's EMAIL ROW, FINALLY WALKED (ARCHITECTURE.md:799).** ... ok
+test_the_CEILING_holds_an_sms_row_can_never_claim_read (packages.spine.tests.test_send_worker.SendWorker.test_the_CEILING_holds_an_sms_row_can_never_claim_read)
+F5: §5.6a's ratified honesty ceiling, now schema-held over the ... ok
+test_the_CEILING_survives_the_TWO_STEP_bypass (packages.spine.tests.test_send_worker.SendWorker.test_the_CEILING_survives_the_TWO_STEP_bypass)
+F8 (the door's probe, now the law's witness): the ceiling is ... ok
+test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields (packages.spine.tests.test_send_worker.SendWorker.test_the_ENDPOINT_and_the_RECEIPT_are_history_not_fields)
+0071 (the re-door's P2): the transition guard compared ONE ... ok
+test_the_FENCE_still_governs_frozen_means_NOTHING_sends (packages.spine.tests.test_send_worker.SendWorker.test_the_FENCE_still_governs_frozen_means_NOTHING_sends) ... ok
+test_the_HAPPY_path_dispatches_and_DLRs_confirm (packages.spine.tests.test_send_worker.SendWorker.test_the_HAPPY_path_dispatches_and_DLRs_confirm) ... ok
+test_the_LITERAL_is_GONE_from_the_send_module (packages.spine.tests.test_send_worker.SendWorker.test_the_LITERAL_is_GONE_from_the_send_module)
+The grep-witness the spec names: the literal string exists ... ok
+test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link (packages.spine.tests.test_send_worker.SendWorker.test_the_WIRE_carries_the_SIGNED_body_plus_each_PERSONAL_link)
+The happy path, byte-exact: every SMS body is the artifact's ... ok
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_CONCURRENT_ESP_retries_all_get_200_and_ONE_seal)
+THE EMAIL-LADDER DOOR'S F1, made a witness: two SIMULTANEOUS ... ok
+test_a_BAD_BODY_is_refused_422_with_nothing_echoed_under_a_root_path_too (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BAD_BODY_is_refused_422_with_nothing_echoed_under_a_root_path_too)
+Door 4455 A5: `{"d4455": "\ud800"}` answered 500, because ... ok
+test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BOUNCE_AFTER_carrier_delivered_dies_LOUDLY_at_the_SCHEMA)
+`carrier_delivered → failed` is not in the edge list and this ... ok
+test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BOUNCE_BEFORE_the_MX_EVER_ANSWERED_is_failed)
+The ESP took it and the mailbox refused it — the message never ... ok
+test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_BOUNCE_LOSING_ITS_RACE_TO_A_DELIVERY_STILL_LANDS)
+**THE LOST RACE IS THE SAME FACT ONLY WHEN BOTH RACERS CARRY ... email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+ok
+test_a_COMPLAINT_AFTER_A_BOUNCE_still_SUPPRESSES (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_COMPLAINT_AFTER_A_BOUNCE_still_SUPPRESSES)
+**THE ORDERING LAW, HELD (the arc-B door's P2-1).** The ... ok
+test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_COMPLAINT_about_an_SMS_row_SUPPRESSES_NOTHING)
+**A CONSENT ACT MUST NOT BE INVENTED AT AN UNAUTHENTICATED ... ok
+test_a_DELIVERED_primary_CANCELS_the_held_fallback (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_DELIVERED_primary_CANCELS_the_held_fallback) ... ok
+test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_DUPLICATE_BOUNCE_takes_the_SILENT_IDENTITY_RETURN)
+**LENS A's F1: THE TAIL CLAUSE TOLD A DUPLICATE ITS FACT WAS ... ok
+test_a_FAILED_primary_does_NOT_cancel_the_fallback (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_FAILED_primary_does_NOT_cancel_the_fallback)
+The whole point of a fallback: if the primary FAILED, the ... ok
+test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_REPEATED_COMPLAINT_writes_NOTHING_NEW)
+SNS retries. The endpoint is already stopped and the row is ... ok
+test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_REPEATED_delivery_event_CHANGES_NOTHING_AT_ALL)
+**AN UNAUTHENTICATED PORT MUST NOT BE AN UNBOUNDED ... ok
+test_a_sibling_AT_THE_WIRE_is_NOT_cancelled (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_a_sibling_AT_THE_WIRE_is_NOT_cancelled)
+A sibling already sending/accepted may have bytes out; ... ok
+test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_ASYNC_BOUNCE_AFTER_the_MX_accepted_DEMOTES_the_row)
+**"BOUNCES DEMOTE" IS THE TABLE'S OWN PHRASE**, and this is the ... ok
+test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_EMAIL_MX_ACCEPT_does_NOT_cancel_a_queued_SMS_sibling)
+**THE CANCEL IS KEYED ON THE RUNG REACHED, NOT THE WORD ... ok
+test_an_ESP_COMPLAINT_SUPPRESSES_the_ENDPOINT_and_FAILS_the_row (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_ESP_COMPLAINT_SUPPRESSES_the_ENDPOINT_and_FAILS_the_row)
+**FOUNDER RULING 7 (2026-08-11): THE COMPLAINT LANDS.** A ... ok
+test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_an_UNKNOWN_event_word_is_refused_by_naming_the_KNOWN_ones)
+Door 4466 A6: this refusal quoted the caller's word back ... ok
+test_the_WEBHOOK_IS_NOT_AN_ENUMERATION_ORACLE (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_the_WEBHOOK_IS_NOT_AN_ENUMERATION_ORACLE)
+An event about a ref this record has never seen answers BYTE ... email webhook: delivered event refused — no delivery carries ref 'SES-nothing-here' — a DLR for a send this record does not know is refused, never absorbed
+ok
+test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY (packages.spine.tests.test_cascade_cancel.CascadeCancel.test_the_WEBHOOK_is_IDEMPOTENT_on_the_ESPs_RETRY) ... ok
+test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound (packages.spine.tests.test_cascade_cancel.TheExhaustionBoundIsPinned.test_the_LONGEST_walk_is_SHORTER_than_the_attempt_bound) ... ok
+test_a_FIRST_EMAIL_carries_a_WORKING_link_and_so_does_the_NEXT (packages.spine.tests.test_notice_page.EmailStopLink.test_a_FIRST_EMAIL_carries_a_WORKING_link_and_so_does_the_NEXT) ... ok
+test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING (packages.spine.tests.test_notice_page.EmailStopLink.test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING) ... SPINE_SESSION_SECRET is unset — signing operator sessions with an EPHEMERAL per-process key. Sessions will not survive a restart, and this is NOT for production; set SPINE_SESSION_SECRET at deploy.
+ok
+test_a_SESSION_signature_never_reads_as_a_STOP_link (packages.spine.tests.test_notice_page.EmailStopLink.test_a_SESSION_signature_never_reads_as_a_STOP_link)
+Domain separation (door 4612's A5, its sD). The stop MAC and the ... ok
+test_the_link_withholds_ROUTINE_EMAIL_to_that_address_and_NOTHING_ELSE (packages.spine.tests.test_notice_page.EmailStopLink.test_the_link_withholds_ROUTINE_EMAIL_to_that_address_and_NOTHING_ELSE) ... ok
+test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat (packages.spine.tests.test_notice_page.EmailStopLink.test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat)
+A double-submit (door 4612's A1; its D8/E2): both POSTs pass the ... ok
+test_the_page_map_COVERS_the_whole_ratified_lifecycle (packages.spine.tests.test_notice_page.LifecycleMap.test_the_page_map_COVERS_the_whole_ratified_lifecycle) ... ok
+test_the_split_matches_the_RATIFIED_terminal_set (packages.spine.tests.test_notice_page.LifecycleMap.test_the_split_matches_the_RATIFIED_terminal_set)
+Second, independent cross-check: `statespec/model.py` is the ... ok
+test_RE_FETCHES_are_counted_and_never_RE_DATE_the_first (packages.spine.tests.test_notice_page.NoticePage.test_RE_FETCHES_are_counted_and_never_RE_DATE_the_first) ... ok
+test_a_BOGUS_token_is_a_flat_404_no_enumeration_oracle (packages.spine.tests.test_notice_page.NoticePage.test_a_BOGUS_token_is_a_flat_404_no_enumeration_oracle) ... ok
+test_a_FAST_DLR_does_NOT_END_the_window_EARLY (packages.spine.tests.test_notice_page.NoticePage.test_a_FAST_DLR_does_NOT_END_the_window_EARLY)
+**Q-28's DOCKETED DEFECT: THE ANCHOR MOVED.** The filter read ... ok
+test_a_PREFETCH_inside_the_ruled_window_is_NOT_COUNTED (packages.spine.tests.test_notice_page.NoticePage.test_a_PREFETCH_inside_the_ruled_window_is_NOT_COUNTED)
+Q-28, ruled 2026-08-07: fetches within 10 seconds of the ... ok
+test_a_notice_CLOSED_BY_STATE_is_over_even_with_a_LIVE_CLOCK (packages.spine.tests.test_notice_page.NoticePage.test_a_notice_CLOSED_BY_STATE_is_over_even_with_a_LIVE_CLOCK)
+**THE REACHABLE INSTANCE THE FIRST CURE MISSED.** A notice ends ... ok
+test_a_notice_with_NO_EXPIRY_never_says_None (packages.spine.tests.test_notice_page.NoticePage.test_a_notice_with_NO_EXPIRY_never_says_None)
+`spine.notices.expiry` is nullable — `expiry_in_flight` (0006) ... ok
+test_an_EMAIL_row_at_DISPATCHED_is_INSIDE_the_window_TOO (packages.spine.tests.test_notice_page.NoticePage.test_an_EMAIL_row_at_DISPATCHED_is_INSIDE_the_window_TOO)
+**THE HOLE 0088 OPENED, ON THE CHANNEL WHERE IT MATTERS ... ok
+test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING (packages.spine.tests.test_notice_page.NoticePage.test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING)
+A notice that is over cannot accrue more evidence about a ... ok
+test_an_EXPIRED_notice_STILL_RENDERS_and_says_so (packages.spine.tests.test_notice_page.NoticePage.test_an_EXPIRED_notice_STILL_RENDERS_and_says_so) ... ok
+test_an_UNRECOGNISED_state_claims_NEITHER_live_nor_over (packages.spine.tests.test_notice_page.NoticePage.test_an_UNRECOGNISED_state_claims_NEITHER_live_nor_over)
+Neither default is safe: guessing LIVE shows a closed notice as ... ok
+test_the_FIRST_counted_fetch_SEALS_page_fetched_with_the_band (packages.spine.tests.test_notice_page.NoticePage.test_the_FIRST_counted_fetch_SEALS_page_fetched_with_the_band)
+Q-27, ratified 2026-08-07: `delivery.page_fetched` joins the ... ok
+test_the_MX_ANSWER_does_NOT_RE_OPEN_the_window (packages.spine.tests.test_notice_page.NoticePage.test_the_MX_ANSWER_does_NOT_RE_OPEN_the_window)
+**THE SAME DEFECT'S OTHER DIRECTION — AN UNDERCOUNT.** The ... ok
+test_the_PAGE_SURVIVES_a_failed_fetch_RECORD (packages.spine.tests.test_notice_page.NoticePage.test_the_PAGE_SURVIVES_a_failed_fetch_RECORD)
+The record never costs the reader the page. Everything the ... notice page: the fetch record failed for delivery 1bfd6e85-0a0b-4fb9-b05c-db75c8274909; the page was served anyway
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/api/app.py", line 1099, in notice_page
+    counted = _record_fetch(conn, tenant_id, delivery_id,
+                            card_id)
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_notice_page.py", line 356, in <lambda>
+    appmod._record_fetch = lambda *a, **k: (_ for _ in ()).throw(
+                                           ~~~~~~~~~~~~~~~~~~~~~^
+        psycopg.errors.ReadOnlySqlTransaction("standby"))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_notice_page.py", line 356, in <genexpr>
+    appmod._record_fetch = lambda *a, **k: (_ for _ in ()).throw(
+psycopg.errors.ReadOnlySqlTransaction: standby
+ok
+test_the_TOKEN_is_a_capability_the_schema_freezes (packages.spine.tests.test_notice_page.NoticePage.test_the_TOKEN_is_a_capability_the_schema_freezes) ... ok
+test_the_page_RENDERS_the_triad_and_RECORDS_a_fetch_never_a_read (packages.spine.tests.test_notice_page.NoticePage.test_the_page_RENDERS_the_triad_and_RECORDS_a_fetch_never_a_read) ... ok
+test_the_page_carries_NO_OTHER_PERSONS_ANYTHING (packages.spine.tests.test_notice_page.NoticePage.test_the_page_carries_NO_OTHER_PERSONS_ANYTHING)
+An SMS URL is inherently shareable — forwarded, screenshotted, ... ok
+test_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)
+**THE AXIS THE SET CONVERSION DROPPED — and it needs its own ... ok
+test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)
+**v1.20 makes skipping an existing check a campaign P0, and ... ok
+test_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)
+**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+test_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)
+The reachability half. A glob that matched nothing, or a scan ... ok
+test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED)
+A real reader whose query filters `tenant_id = %(t)s` never ... ok
+test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject)
+A reword of prose must not change the verdict. When the only ... ok
+
+----------------------------------------------------------------------
+Ran 84 tests in 112.199s
+
+OK
+DOOR_RESULT {"binding": {"all_production_and_tests": "2e140b58cd1e5432bf1260c780740799262f2356"}, "closed_count": 5, "completed": "2026-09-28T10:23:45.809551+00:00", "env": {"PYTHONDONTWRITEBYTECODE": "1", "SPINE_TEST_WORKER": "4645"}, "errors": 0, "failures": 0, "final_name_absent": true, "final_port_free": 10146, "head": "2e140b58cd1e5432bf1260c780740799262f2356", "image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a", "owned_count": 5, "phase": "final", "preflight_name_absent": true, "preflight_port_free": 10146, "source": "2e140b58cd1e5432bf1260c780740799262f2356", "started": "2026-09-28T10:21:53.048442+00:00", "status": "", "success": true, "test_names": ["packages.spine.tests.test_delivery_receipt_matrix", "packages.spine.tests.test_send_worker", "packages.spine.tests.test_cascade_cancel", "packages.spine.tests.test_notice_page", "packages.spine.tests.test_suite_integrity", "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"], "test_seconds": 112.1991611669946, "tests": 84}

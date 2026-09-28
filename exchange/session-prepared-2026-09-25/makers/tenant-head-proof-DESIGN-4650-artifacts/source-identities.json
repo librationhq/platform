@@ -1,0 +1,93 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "tree": "e2dcebb6c6c61ee819e8a638e0d8f62f0fd97bb1",
+  "sources": [
+    {
+      "path": "packages/spine/store/anchor.py",
+      "blob": "fba54b743461d537d7be4ea4db8c47ded2e61942",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7"
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0"
+    },
+    {
+      "path": "packages/spine/proof/verify.py",
+      "blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+      "bytes": 34415,
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "blob": "05497c422d2d878f5ee8fcccb832a22db96d7d00",
+      "bytes": 6099,
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "blob": "e9be423cb54eeb083fa634b2d56119b0fe6708d6",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "blob": "ccb80d14ca240933382efb91809b98556ff916bb",
+      "bytes": 118406,
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a"
+    },
+    {
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "blob": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+      "bytes": 28919,
+      "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22"
+    },
+    {
+      "path": "packages/spine/tests/test_schema_immutability.py",
+      "blob": "67f315b8b394bed1f1ff612f76c8cc03b411eebc",
+      "bytes": 28530,
+      "sha256": "863404a3370c535d4f807fd5be26463edfc7bdce670e7d481598007d1ee9097a"
+    },
+    {
+      "path": "tools/stranger_sources.json",
+      "blob": "1441a68bbb1c00bc1d365f7b16ca0997407083cd",
+      "bytes": 2603,
+      "sha256": "4c27bd33c6fe8c9ded0fe9ca0164d392e3b4a3091ddf5c0fcb968a2242aac2ac"
+    }
+  ],
+  "previous_complete_source_manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/manifest.json"
+}

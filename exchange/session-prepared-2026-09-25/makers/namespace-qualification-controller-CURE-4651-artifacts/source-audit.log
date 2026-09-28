@@ -1,0 +1,121 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "original": {
+    "bytes": 25017,
+    "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917"
+  },
+  "r2": {
+    "bytes": 26249,
+    "lines": 442,
+    "sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174"
+  },
+  "changed_existing_functions": [
+    "ready_capture",
+    "case"
+  ],
+  "new_pure_functions": [
+    "ready_in_budget",
+    "validate_positive_flags",
+    "validate_ready_suffix"
+  ],
+  "all_other_existing_definitions_byte_exact": [
+    "need",
+    "digest",
+    "canonical",
+    "strict",
+    "save",
+    "record",
+    "wall",
+    "Commands",
+    "process_identity",
+    "prefix_records",
+    "inspect_scope",
+    "snapshot",
+    "main"
+  ],
+  "nondefinition_top_level_ast_exact": true,
+  "pure_guard_calls": [
+    {
+      "function": "ready_capture",
+      "line": 232,
+      "expression": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "function": "ready_capture",
+      "line": 243,
+      "expression": "validate_ready_suffix(journal, prefix, attempt, ready)"
+    },
+    {
+      "function": "ready_capture",
+      "line": 253,
+      "expression": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "function": "ready_capture",
+      "line": 234,
+      "expression": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "function": "case",
+      "line": 345,
+      "expression": "validate_positive_flags(validation)"
+    },
+    {
+      "function": "case",
+      "line": 307,
+      "expression": "ready_in_budget(ready_until, time.monotonic())"
+    },
+    {
+      "function": "case",
+      "line": 323,
+      "expression": "ready_in_budget(ready_until, time.monotonic())"
+    },
+    {
+      "function": "case",
+      "line": 316,
+      "expression": "ready_in_budget(ready_until, time.monotonic())"
+    }
+  ],
+  "immediately_guarded_prospective_operations": [
+    {
+      "operation": "kill",
+      "line": 308,
+      "guard_line": 307
+    },
+    {
+      "operation": "ns.publish_once",
+      "line": 324,
+      "guard_line": 323
+    },
+    {
+      "operation": "os.rename",
+      "line": 317,
+      "guard_line": 316
+    }
+  ],
+  "verified_prior_manifests": [
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-MANIFEST.json",
+      "sha256": "61fcf7f4a419a83f3a7900c5c0cde0228f3024acc9ea4df3b49514b8717cc467",
+      "verified_entries": 5
+    },
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/manifest.json",
+      "sha256": "24fa9653f2781d422a8017295fdd59ffaad621330b65ff05acfa799224c80088",
+      "verified_entries": 9
+    },
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-controller-BYPASS-root-manifest.json",
+      "sha256": "3aa1ade8506f9aa5197a82269399e55f3731bf3a2ff0a6b997d033934ac6d039",
+      "verified_entries": 4
+    }
+  ],
+  "ordinary_report_bytes": 18668,
+  "ordinary_report_sha256": "f1e381d8d96576aab5c6951113d6f12c84d5a9592ee2ac9fa424066f0010f987",
+  "frozen_supervisor_bytes_exact": true,
+  "w2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "w2_status_porcelain": "",
+  "no_controller_import_or_execution": true,
+  "no_Docker_image_process_probe": true
+}

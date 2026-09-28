@@ -1,0 +1,36 @@
+220: FORCE RLS from the first migration, one synthetic tenant seeded — RLS is
+221: never a retrofit** (D-019). *Explicit non-goals:* no real campus data, no
+222: SMS/push, no live CMMS, no SSO (local auth), no Perception.
+223: *Acceptance criteria (each an oracle check; navigational note per FX-11:
+224: D-016 committed AC-1..12 as the walking-skeleton set — the crucible and
+225: exchange waves added AC-13..16, and **the committed set of record is
+226: AC-1..16** (successor statement recorded in D-056; D-016 unedited per the
+227: append-only law). **The quantitative floors for every AC are RATIFIED
+228: (item 19, D-058): `exchange/MERGED_FLOORS_PROPOSAL.md` is the floor of
+229: record** — minima, never targets; lowering one requires a founder-recorded
+230: amendment with evidence):*
+231: 
+232: | ID | Property proven | Negative test | Source cure |
+233: |---|---|---|---|
+234: | AC-1 | One synthetic report runs the whole loop to `resolved` + `protect_complete`; the shipped verifier validates the sealed export end-to-end (≥1 U-pass · both channels dispatched with delivery states · reporter ride-back, not attestation) | Protect completing on draft disposal alone is red; a late `closed_not_campus` ending a ratified audience without the corrected final update or the per-audience discharge seal is red | D-016 · BP-3 · FX-1/D-057 · D-059 |
+235: | AC-2 | Dispatch without approval is impossible at all three locks | Refusal proven at type, schema, AND worker layers | D-016 |
+236: | AC-3 | Delivery states never coerce upward | Per-channel upward-coercion bite tests refused | D-016 (§5.6a) |
+237: | AC-4 | Emergency-like reports redirect, seal the deflection, and hold the card open until confirmed handoff | A close before confirmed handoff is red | D-016 (§5.8) |
+238: | AC-5 | Model-down degradation lands raw reports with the operator ≤ 5 s | Breaker open, >5 s to operator is red | D-016 |
+239: | AC-6 | The eval harness runs a first golden set in CI | Golden-set regression is red in CI | D-005 |
+240: | AC-7 | Accessibility floor on both surfaces: axe + E15.3 budgets AND named critical tasks completed keyboard-only and by screen reader (focus-order/recovery · async announcements · zoom/reflow) | An axe-clean page that drops focus on route change or never announces an async approval result is red — automation is the necessary layer, never the sufficient one | D-008 · FX-9 |
+241: | AC-8 | Full oracle green including floors + PII-lint, with all six GATE_CHECKS proven EXECUTED | A not-found gate command is a FAILURE (never a warning) absent a founder-dated per-check waiver | BP-2 |
+242: | AC-9 | "What did the system know about card X at time T?" answered mechanically, as-recorded | An unanswerable time-T question is red | D-002/§6.6 |
+243: | AC-10 | Mid-fan-out crash replay: no drops, duplicates-over-drops, `outcome_ambiguous` reconciles | Workers killed during dispatch; any drop or unreconciled ambiguity is red | D-014/§5.6 |
+244: | AC-11 | Property-based suites over routing and recipient resolution | A property counterexample in the wrong-recipient class is red | E11.3 |
+245: | AC-12 | The sequencer sustains the D-014 events/sec budget; the verifier detects tampering | A withheld card, or a substituted content blob behind an intact chain (salted-commitment check), undetected is red | D-014 · D-022 |
+246: | AC-13 | The unwarned person's un-anchored appeal routes to the named human and closes with a sealed answer; the departed-member door works; post-shred answers stay honest | Recycled-handle alone passing a sensitive-audience case is red (proofing-failure shape uniform); a post-shred fabricated yes/no is red (`record-expired` only) | CF-1 · W7-3/W8-P2c |
+247: | AC-14 | The emergency floor holds without the model: tripwire redirect fires breaker-open and seals the deflection; forced refusal routes to the emergency screen; over-magnitude recompute deltas park for ratification | Any of the three legs proceeding as if the model were alive is red | D-026 · B-2 |
+248: | AC-15 | The worst-night composition trace: one multi-week synthetic incident through §5.9 with every cure armed — no cure defeats another — including in-gap shred re-execution, in-gap hold re-performance, the two W7-P3a legs, and the tenant-exit carve-out | Silent narrowing · lost obligation across the merge · notice deadlock · false-green verifier after restore · send beyond the approved envelope · a resurrected DEK · a ceremony notarizing its own spoliation · a confession ordering that is theater or deadlock — each is red | A1 · W4-2 · W7-P3a · W8-1 |
+249: | AC-16 | The reporter shield holds end to end at every surface; retro-elevation fires on own-chain + person-implicating; the named backup can resolve; content side channels are sealed | A reporter-identifying field reachable from any foreign projection is red; a pure condition-report elevating is red (TCR-1); elevated content rendering to implicated-chain roles via U5 panels, merge history, or semantic recall is red | CF-4 · TCR-1 · W4 |
+250: 
+251: *(The table is the index; the full statements below remain the normative
+252: text, unchanged at this restructure except the list-marker prefix —
+253: narrative demoted to footnotes per §8c item 3.)*
+254: 
+255: **AC-1** — a synthetic report reaches card `resolved` (resolve track at

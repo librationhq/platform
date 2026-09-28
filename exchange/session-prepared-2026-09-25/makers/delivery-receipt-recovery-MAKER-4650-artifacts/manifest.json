@@ -1,0 +1,132 @@
+*Landed copy: 25 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650.md",
+      "bytes": 18246,
+      "sha256": "ed4a8df4c6b6f0902b041fe0eaee2c54d1e7138d3246538dbe17ccb08abb2ffa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/PR58-derivation.patch",
+      "bytes": 16299,
+      "sha256": "15b88bca726e077b54cba3a7a565d1b8ea2f2eaf93d784f1eadc174320228b18"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/all-five.log",
+      "bytes": 964,
+      "sha256": "2bf4477546d656c13182209e18f6966bbeff79de61c402b945de6f3ce1901ed7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/audit_source.py",
+      "bytes": 5120,
+      "sha256": "9b96e88b1cb57d67bade3ef7bc72d48e2d94cad2c46047d8b57910e774f20fa5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/candidate-full.log",
+      "bytes": 158025,
+      "sha256": "4e2cf23c325795cbaec2b4e82cf436d1066a3e24c45007fe2611da01ceeed30a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/candidate-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/candidate-observations.json",
+      "bytes": 153735,
+      "sha256": "1332114996c74578bd22acd7ead0945c71e47a972735168049f041fcb8b5d47a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/candidate-owned.json",
+      "bytes": 1368,
+      "sha256": "497faff6583c5b934ff1b36c46efddaafbe249fda8a530189ed7acb1e6b816b5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/candidate-result.json",
+      "bytes": 3864,
+      "sha256": "71cbd774fbf0c76ac6299aca5af44a2e528c9fa631851f6ae77a14a692882579"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/diff-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/environment.json",
+      "bytes": 470,
+      "sha256": "89bc1b91f904a64b736710ba771336fbd9f3bef3e508daaaa4166eb4e1dfb128"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/isolated-red-full.log",
+      "bytes": 12420,
+      "sha256": "8b58fdc79d038f7a5591d14f91cbe1501a8456da1f1b56e73e65bfb9f1c3380b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/isolated-red-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/isolated-red-observations.json",
+      "bytes": 10732,
+      "sha256": "839ca7ff575b23c688dcd594609315d8d8e54537e96acd86435a8fe48829bae3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/isolated-red-owned.json",
+      "bytes": 275,
+      "sha256": "dbda773f735ea43891908a094dea17b5682eebe69854a4c2b577aca4d05e9295"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/isolated-red-result.json",
+      "bytes": 1716,
+      "sha256": "e3ac21bf7bbfc7d1b56438ed9a2f3ef769adc21d6c26bbda1aebd7ebdd2d905f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/map-check.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/observation-summary.json",
+      "bytes": 2395,
+      "sha256": "93ab19366b16cec6d0b7a403a7c3697fcce716a1f65b6460d12beaa3b8fd0fec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/resource-summary.json",
+      "bytes": 6491,
+      "sha256": "1c2fc9ee9e22e6c25d0cf3288b46e53594bea8a9ae7908ef2acc2eaa5281066a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/run_owned.py",
+      "bytes": 3313,
+      "sha256": "43054093d365f8cf1569f9b41eee86df92f9bef6bfbbc35fed77717ccdc3a89d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt",
+      "bytes": 2931,
+      "sha256": "a4ace5790f13d83ff828031b8653dc199613eab6b394b45710cbde00f7b97f4f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-conservation.json",
+      "bytes": 78969,
+      "sha256": "cf286003034aae76379aeed6cfd158e5f744f0c96862aef761f8dde1daf23f24"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-diff.patch",
+      "bytes": 36099,
+      "sha256": "0c8bc649ff465cd06e26e0f0c3e0c7b44c278997b822d060d6e4bf441b1ae054"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-numstat.txt",
+      "bytes": 170,
+      "sha256": "b2bcf98d6dd23073af7fe239dd9e825428b148265fb162adab3f844f869e57e6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650-artifacts/static-checks.json",
+      "bytes": 825,
+      "sha256": "a727a7601260681bea9e469319e7235b6627765f20a303f3aa32d8273353d11c"
+    }
+  ]
+}

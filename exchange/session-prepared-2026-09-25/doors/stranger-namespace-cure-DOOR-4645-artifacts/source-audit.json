@@ -1,0 +1,261 @@
+*Landed copy: 4 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "base": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+  "head_tree": "f126ce78b3c0ef08f5b4e8fca9ff38fa59e45445",
+  "commits": [
+    "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+    "452bc9c79443b44a71e70373ec014683884e6b08"
+  ],
+  "old_paths": 1469,
+  "new_paths": 1469,
+  "changed": [
+    "packages/spine/tests/test_stranger_namespace.py",
+    "tools/STRANGER_NAMESPACE.md",
+    "tools/stranger_namespace.py"
+  ],
+  "numstat": "134\t0\tpackages/spine/tests/test_stranger_namespace.py\n112\t0\ttools/STRANGER_NAMESPACE.md\n245\t23\ttools/stranger_namespace.py\n",
+  "identities": "452bc9c79443b44a71e70373ec014683884e6b08\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\n3c87ab3010ea5fb821c30ec1fb8584010eae588b\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+  "doc_prefix_exact": true,
+  "old_test_definitions_exact": {
+    "model": true,
+    "payload": true,
+    "receipt": true,
+    "NamespaceRecordTest": true,
+    "test_independent_positive_is_consistency_not_runtime_qualification": true,
+    "test_rehashed_lifecycle_corruptions_are_refused": true,
+    "test_rehashed_identity_status_and_terminal_corruptions_are_refused": true,
+    "test_receipt_and_outer_binding_corruptions_are_refused": true,
+    "test_public_file_boundary_refuses_missing_truncated_and_duplicate_json": true,
+    "test_cli_keeps_model_unqualified_and_refuses_wrong_source_or_host": true,
+    "test_actual_supervisor_refuses_this_host_before_any_output": true
+  },
+  "test_prefix_before_main_exact": true,
+  "original_SCENARIOS_assignment_exact": true,
+  "binding_contract_exact": true,
+  "fourteen_bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "old_new_equal": true,
+      "actual_sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "contract_declared_sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "old_new_equal": true,
+      "actual_sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "contract_declared_sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "old_new_equal": true,
+      "actual_sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "contract_declared_sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457"
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "old_new_equal": true,
+      "actual_sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "contract_declared_sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "old_new_equal": true,
+      "actual_sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "contract_declared_sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "old_new_equal": true,
+      "actual_sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "contract_declared_sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "old_new_equal": true,
+      "actual_sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "contract_declared_sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "old_new_equal": true,
+      "actual_sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "contract_declared_sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "old_new_equal": true,
+      "actual_sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "contract_declared_sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "old_new_equal": true,
+      "actual_sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "contract_declared_sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c"
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "old_new_equal": true,
+      "actual_sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "contract_declared_sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf"
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "old_new_equal": true,
+      "actual_sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "contract_declared_sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a"
+    },
+    {
+      "path": "tools/stranger.py",
+      "old_new_equal": true,
+      "actual_sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "contract_declared_sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "old_new_equal": true,
+      "actual_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "contract_declared_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  ],
+  "changed_file_hashes": [
+    {
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "bytes": 16762,
+      "sha256": "dc4a94997fb8b6e8dda9b432d47b4c01a2a61001ea1cb396d85a98c38477a987"
+    },
+    {
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "bytes": 14845,
+      "sha256": "7934959c435e18d57c3019913927df843db02ac9fc5064459c5b3ab425d464b9"
+    },
+    {
+      "path": "tools/stranger_namespace.py",
+      "bytes": 21094,
+      "sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"
+    }
+  ],
+  "maker_companions_verified": 48,
+  "maker_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651.md",
+    "bytes": 14851,
+    "sha256": "630c902aadc169fe1695e20aca3e738146b71456ad91fe314ebe285aec937b0c"
+  },
+  "maker_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/manifest.json",
+    "bytes": 13727,
+    "sha256": "e84aa8ade5fbb1b5aad8dd08e62254f89e53434fafb812bf21e02f65cf307b41"
+  },
+  "maker_snapshots": {
+    "old_tool": true,
+    "old_tests": true,
+    "intermediate_tool": true,
+    "first_red_tests": true,
+    "helper_red_tests": true,
+    "final_tool": true,
+    "final_tests": true,
+    "final_docs": true
+  },
+  "prior_refusals": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645.md",
+      "bytes": 20410,
+      "sha256": "f38129b8c9383892c7bcebf575cb1b7a011fd1608f4c2900c2dd27878978de8a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-synthetic-DOOR-4645.md",
+      "bytes": 15647,
+      "sha256": "4e6abe89813a4e7213f15c7fe9f5f5eb0560cea0c7f7c70d082335a8c80300b1"
+    }
+  ],
+  "refs": [
+    "refs/heads/codex/accessibility-matrix 7eb613638f5528fc7c4924041c3501348a40de1d",
+    "refs/heads/codex/approval-review-regression 7b2f5f7a5f1c230373f133936f296d798b8226d1",
+    "refs/heads/codex/as-recorded-ledger-4650 7ef5c855734d926c152624986eb66adfa2ca677c",
+    "refs/heads/codex/as-recorded-ledger-door-4651 7ef5c855734d926c152624986eb66adfa2ca677c",
+    "refs/heads/codex/buildout-decisions-20260914 eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "refs/heads/codex/checkpoint-platform-20260923 c484288d93b029e7efeb4d3fe08cf7b5a3459622",
+    "refs/heads/codex/console-session-reads 10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+    "refs/heads/codex/console-session-reads-door-4650 b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+    "refs/heads/codex/console-session-reads-standalone b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+    "refs/heads/codex/delivery-receipt-matrix-4650 b07fb448ebde754a1b52ecf04bf65afe1f27f6a9",
+    "refs/heads/codex/entrance-resolve-road ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "refs/heads/codex/exchange-handoff 22df7d6082050f40cfb45e223501c7feef813193",
+    "refs/heads/codex/intake-outage-guidance 6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+    "refs/heads/codex/land-records-14-2026-09-28 77d43ebf090ad83777b8907e699f87f3fa5c7718",
+    "refs/heads/codex/land-reviewed-local-integration-2026-09-28 13c941292faa727de504ee7fa9b85c95543c9622",
+    "refs/heads/codex/land-reviewed-local-integration-r2-2026-09-28 8db08f0631516cd9a1425981f29379c7cf0db9b9",
+    "refs/heads/codex/land-reviewed-local-integration-r3-2026-09-28 c56d148b758566e0b74798f7722cb38a9351adc3",
+    "refs/heads/codex/land-reviewed-local-integration-r4-2026-09-28 72f6452b38bcc5a8df219edfcb6fd89d7dca0697",
+    "refs/heads/codex/land-reviewed-local-integration-r5-2026-09-28 7e3afcb876bfcc952b2ae9b8ce07183adfcb832c",
+    "refs/heads/codex/land-reviewed-local-integration-r6-2026-09-28 643c7e7812c0cff6bead1323b431435b8241fe20",
+    "refs/heads/codex/land-reviewed-local-integration-r7-2026-09-28 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "refs/heads/codex/land-tripwire-anchor-source-only-2026-09-28 6c05c5890437d40736b3ebd56471a41e771b4398",
+    "refs/heads/codex/land-walked-reach-source-only-2026-09-28 dce1a1b6dfd3afc595ff0d15d291c0de71269980",
+    "refs/heads/codex/land-worker-fixture-stability-2026-09-28 bf4cde6bda23a462ebc1230219882676919df852",
+    "refs/heads/codex/land-worker-fixture-stability-r2-2026-09-28 9ded1f9cf49db8291a8d3da0068306ba2ac8c791",
+    "refs/heads/codex/land-worker-seams-cleanup-2026-09-28 3d8eec6debb9a6fa1fbc31ad0e9bdbef548defe1",
+    "refs/heads/codex/late-disposition-preflight ae19132e9342c684167a677b56b9b5387204d11e",
+    "refs/heads/codex/late-preflight-door-4645 cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+    "refs/heads/codex/late-session-recheck-4645 ae19132e9342c684167a677b56b9b5387204d11e",
+    "refs/heads/codex/migration-fixture-init 37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+    "refs/heads/codex/migration-host-docs c94da15509e55c16388408bbdad90bb8a08a98c1",
+    "refs/heads/codex/overflow-app-role-investigation ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "refs/heads/codex/preflight-pending-word-docket e9f0c061452e8f1518cb71adc3a9173848b4a3d6",
+    "refs/heads/codex/preflight-pending-word-docket-r2 4345687966cc149979484ee284f62b080d3c0cf8",
+    "refs/heads/codex/preflight-tenant-guard 67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+    "refs/heads/codex/preflight-tenant-guard-door-4651 67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+    "refs/heads/codex/preflight-word-docket-bypass-4645 4345687966cc149979484ee284f62b080d3c0cf8",
+    "refs/heads/codex/preflight-word-docket-door-4651 4345687966cc149979484ee284f62b080d3c0cf8",
+    "refs/heads/codex/process-export-witness dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+    "refs/heads/codex/r9-runtime-evidence-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "refs/heads/codex/readability-allowance-retirement 5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+    "refs/heads/codex/reviewed-integration-r4-boundary-4651 72f6452b38bcc5a8df219edfcb6fd89d7dca0697",
+    "refs/heads/codex/reviewed-integration-r7-door-4645 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "refs/heads/codex/reviewed-local-integration-r9 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "refs/heads/codex/reviewed-local-integration-r9-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "refs/heads/codex/send-type-authority 1feb333b1ee4de77662d788a01ca6dbd6f883f7d",
+    "refs/heads/codex/send-type-authority-r2 ee64eed10b929eb0dd4154276876b1540dee39ed",
+    "refs/heads/codex/server-document-language f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "refs/heads/codex/server-language-door-4645 f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "refs/heads/codex/sms-help-card 8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+    "refs/heads/codex/stopped-beat-bypass-4645 1296b7a713ce12330c27061ddc690c1bc7cdef22",
+    "refs/heads/codex/stopped-beat-watch e956e6bea110c7aca1cac93701923a1b8abb0d2f",
+    "refs/heads/codex/stopped-beat-watch-cure-4650 1296b7a713ce12330c27061ddc690c1bc7cdef22",
+    "refs/heads/codex/store-r7-cure-root-bypass 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "refs/heads/codex/store-r7-integration-cure-4650 65ca7236b5f95469ed33d7004e7de91b423fed3f",
+    "refs/heads/codex/store-r7-integration-cure-4650-attribution 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "refs/heads/codex/store-r7-integration-door-4645 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "refs/heads/codex/store-r7-investigation-4650 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "refs/heads/codex/store-terminal-fence 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "refs/heads/codex/store-terminal-fence-door-4645 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "refs/heads/codex/store-terminal-holds-plan ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "refs/heads/codex/store-terminal-parent-door-20260928 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "refs/heads/codex/store-terminal-red-door-4645 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "refs/heads/codex/store-writer-order 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "refs/heads/codex/stranger-cure-door-4645 cc50e961636cac641338655e141c9eab8302ec02",
+    "refs/heads/codex/stranger-explain-bypass 77475881def7f3594806c7e94623d0ab50b100c8",
+    "refs/heads/codex/stranger-explain-verdict-cure-4651 77475881def7f3594806c7e94623d0ab50b100c8",
+    "refs/heads/codex/stranger-explain-verdict-door-4645 77475881def7f3594806c7e94623d0ab50b100c8",
+    "refs/heads/codex/stranger-namespace-4651 24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+    "refs/heads/codex/stranger-namespace-cure-4651 452bc9c79443b44a71e70373ec014683884e6b08",
+    "refs/heads/codex/stranger-namespace-cure-door-4645 452bc9c79443b44a71e70373ec014683884e6b08",
+    "refs/heads/codex/stranger-namespace-door-4645 24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+    "refs/heads/codex/stranger-r6-binding-door-4650 543f302c7a07b93ed4c2079790d105482acde332",
+    "refs/heads/codex/stranger-replay-stage1 cc50e961636cac641338655e141c9eab8302ec02",
+    "refs/heads/codex/stranger-reviewed-r6-binding 543f302c7a07b93ed4c2079790d105482acde332",
+    "refs/heads/codex/stranger-stage1-door-4645 3a1c4021734d4eb02f7c47e78657bf5be7237631",
+    "refs/heads/codex/stranger-stage2-cure-4650 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+    "refs/heads/codex/stranger-stage2-cure-door-4645 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+    "refs/heads/codex/stranger-stage2-synthetic-4650 b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+    "refs/heads/codex/stranger-stage2-synthetic-door-4645 b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+    "refs/heads/codex/tripwire-exact-anchor 82dce495b6a2b238075d8cdc61611c46000b4da7",
+    "refs/heads/codex/walked-reach 25dc69f71d4402d7a98899a92683f7039a46b3bd",
+    "refs/heads/codex/walked-reach-fixture-owner 3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+    "refs/heads/codex/worker-seams-cleanup 989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+    "refs/heads/codex/writer-order-parent-door 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "refs/heads/codex/writer-order-parent-red ac26388c7d8173a6d0942dbbfb351a58ace913b3"
+  ]
+}

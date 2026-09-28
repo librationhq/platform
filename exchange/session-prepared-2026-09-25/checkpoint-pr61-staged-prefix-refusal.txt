@@ -1,0 +1,1 @@
+The r2 recorder refused at its staged-versus-working equality guard for exchange/DOCKET-2026-09-26.md. The prior attempt had staged the record; the later disclosed raw-evidence correction append extended it. Root verified working bytes retain the exact staged prefix before staging that same append. No source/report/history change or relaxed guard.

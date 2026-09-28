@@ -1,0 +1,54 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/stranger-namespace-cure-DOOR-4645.md",
+    "bytes": 4116,
+    "sha256": "2bb45204c13afbda32a0bb9c491dd19835737a85321297e37ff6a72e14091762"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651.md",
+    "bytes": 14851,
+    "sha256": "630c902aadc169fe1695e20aca3e738146b71456ad91fe314ebe285aec937b0c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/manifest.json",
+    "bytes": 13727,
+    "sha256": "e84aa8ade5fbb1b5aad8dd08e62254f89e53434fafb812bf21e02f65cf307b41"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-DOOR-4645.md",
+    "bytes": 20410,
+    "sha256": "f38129b8c9383892c7bcebf575cb1b7a011fd1608f4c2900c2dd27878978de8a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/red-original24438.log",
+    "bytes": 20741,
+    "sha256": "9e003f9edb57f8ebf16acc9300ffcd438bc9f9cbf247fff44a910740dce4847e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/red-helper-shape-3c87.log",
+    "bytes": 10543,
+    "sha256": "3f7d824b653e7b66e59d5658c56b5c8de9517c0fac2138aacd54e82954309b57"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/pure-static-shape-final.log",
+    "bytes": 4902,
+    "sha256": "09f93063a81307c0265803334c42fedf5e335a01b4619ae5ac678ade97c81f97"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/register-revert-DRAFT.md",
+    "bytes": 2436,
+    "sha256": "a15e3c119055a3ed8492dbae0a704d3f584474a5c2ee43a28c9a27e30fb38a40"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/future-phaseB-plan-UNEXECUTED.md",
+    "bytes": 4225,
+    "sha256": "2aaa75e08b813ff7367b98eb12709c7eb0ec42e4786bce10a8cca00754183438"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/phaseA-command-classification.json",
+    "bytes": 3074,
+    "sha256": "99f323dc32c3b9f8327e135a4de709148b4a49719dde1d955e6d5d1a58eaf0c0"
+  }
+]

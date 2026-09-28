@@ -1,0 +1,25 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+    {
+        "Name": "desktop-linux",
+        "Metadata": {
+            "Description": "Docker Desktop",
+            "GODEBUG": "x509negativeserial=1",
+            "otel": {
+                "OTEL_EXPORTER_OTLP_ENDPOINT": "unix://~/.docker/run/user-analytics.otlp.grpc.sock"
+            }
+        },
+        "Endpoints": {
+            "docker": {
+                "Host": "unix://~/.docker/run/docker.sock",
+                "SkipTLSVerify": false
+            }
+        },
+        "TLSMaterial": {},
+        "Storage": {
+            "MetadataPath": "~/.docker/contexts/meta/fe9c6bd7a66301f49ca9b6a70b217107cd1284598bfc254700c989b916da791e",
+            "TLSPath": "~/.docker/contexts/tls/fe9c6bd7a66301f49ca9b6a70b217107cd1284598bfc254700c989b916da791e"
+        }
+    }
+]

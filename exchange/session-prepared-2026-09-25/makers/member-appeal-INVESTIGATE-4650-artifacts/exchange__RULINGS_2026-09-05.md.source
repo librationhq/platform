@@ -1,0 +1,84 @@
+# THE FOUNDER'S RULINGS — 2026-09-05 (recorded the minute they were made)
+
+*The day the campaign was made harness-agnostic. Rulings 1 and 2 were made while the
+Codex handoff was being built; 3, 4 and 5 when he ordered a true harness-agnostic
+architecture — pause in one tool, resume in another from exactly the same point.*
+
+## Round 1 — the Codex handoff
+
+1. **THE ROLE OF A CODEX SESSION — RULED: THE ACCOUNTABLE HAND, BY HIS CHARTER IN THE BOOT COMMAND.**
+   `AGENTS.md` is sealed and its LAWS make a foreign-lineage tool report-only, writing only
+   under `exchange/`, stopping after it orients. `CLAUDE.md`'s decision D-074 makes a session
+   under his direct in-session command the accountable hand, able to edit canon under his
+   word — and in the same breath calls any foreign-lineage tool report-only, closing *when in
+   doubt, you are report-only — stop and ask*. A Codex session running this campaign is both
+   cases at once. The hand put the collision to him with three options and their consequences;
+   he ruled the first. The charter grants that one role; every other law of `AGENTS.md` binds
+   unchanged. **Superseded in scope by ruling 5 below, which generalises it.**
+
+2. **THE SANDBOX POSTURE — RULED: FULL AUTONOMY, NO SANDBOX, NO APPROVALS.**
+   `-s danger-full-access -a never`. The option he chose carried, in its own text, Codex's own
+   help calling the equivalent switch *"EXTREMELY DANGEROUS… Intended solely for running in
+   environments that are externally sandboxed"*, and the fact that this is his own machine,
+   which is not one. The reason is that the landing ceremony needs `gh`, `gh` needs network,
+   and every weaker posture strands a hand between a green gate and a merge. **What it makes
+   true, and the record says so plainly: the campaign's own refusals are the only boundary
+   between this work and his machine.**
+
+## Round 2 — the harness-agnostic architecture
+
+3. **THE CAMPAIGN'S EVIDENCE — RULED: MOVE ALL OF IT INTO THE REPOSITORY, UNDER `evidence/`.**
+   The gate captures, the door reports and the drafted briefs lived in
+   `~/Work/libration-campaign`, outside version control, so a harness on another machine or a
+   fresh clone had none of them and the campaign's own checker asserted against files it could
+   not see. All of it lands. The hand greps every file for credentials and person-data before
+   the landing.
+
+4. **`CLAUDE.md` AND `AGENTS.md` — RULED: MIRRORED, AND HE GRANTS PERMISSION TO EDIT THE SEALED FILE.**
+   In his words: *"Make CLAUDE.md and AGENTS.md identical or nearly identical and make a rule
+   that they remain identical - any change in one will be made in the other also unless that
+   edit talks about someone thing super harness specific. And I allow you to edit AGENTS.md
+   (you have my permission)."* `AGENTS.md` is read-only canon — but **not** one of §22's five
+   content-hashed executable blocks, a distinction this campaign has now had to
+   make three times; **this ruling is the
+   founder's written word admitting one change, in the same shape as ruling 6 of 2026-09-03**,
+   and the commit that carries it names his permission. The two files become one canonical
+   body with a single marked harness-specific block each; the rule that they stay identical
+   outside that block is carried in both files and **enforced by an instrument**, not by
+   memory.
+
+5. **THE ROLE OF ANY HARNESS — RULED: A SESSION UNDER HIS DIRECT COMMAND IS THE ACCOUNTABLE HAND, WHATEVER THE TOOL.**
+   The rule keys on his live command, not on the tool's lineage. Any harness he is personally
+   driving may edit canon under his word and land through the ceremony; anything delegated,
+   scheduled, or unattended stays report-only. This generalises ruling 1 and removes the need
+   for a per-harness charter. **D-074's closing sentence survives unchanged: when in doubt, you
+   are report-only — stop and ask.**
+   **Amended 2026-09-08, recorded 2026-09-09 — see `exchange/RULINGS_2026-09-08.md` ruling 4.**
+
+## Round 3 — the guard that caught what two sweeps had cleared
+
+6. **THE FICTIONAL REGISTER AND THE EVIDENCE — RULED: PIN THE ONE ADDRESS UNDER `evidence/` ONLY.**
+   The evidence landing went RED on `pii-lint`, the gate the founder himself wired by
+   written amendment (v1.21, 2026-08-19, anchor-branch Q-10): 33 of the 163 files carry
+   **the vendor's no-reply commit-trailer address**, quoted inside gate captures and
+   door reports, and the register admits only `example.edu`, `example.com`,
+   `example.org` and `example.net`. *(The literal value is deliberately not written
+   here, and this file would not have been landable if it were: `exchange/` is
+   outside the one directory his ruling exempts, so a record of the ruling that
+   reproduced the address would be refused by the guard the ruling is about. It is
+   recorded authoritatively where it belongs — in `_COMMIT_TRAILER` in
+   `packages/spine/tests/test_fictional_register.py`, which is the only place that
+   needs it. The standing rule, adopted 2026-09-05 after this caught three documents
+   in one evening: **a document about a person-data violation names the class and the
+   cure, never the value.**)* **Both the migration's own sweep and its banner
+   door had read that address and classed it a safe prose hit; the guard disagreed and
+   was right to.** He ruled the narrowest of three options: exempt **that one address,
+   under that one directory**, in the shape the file already uses for another office's
+   sealed record — whose stated ground is that this hand may not edit someone else's
+   record to make its own test green, and whose stated purpose is that a real leak
+   there still fires, loudly, and routes to the founder rather than to a cure. Every
+   other address anywhere still fires, **including any other address inside
+   `evidence/`**, and the exemption carries a witness proving it. The two options he
+   refused: redacting the address in 33 landed transcripts, which is the thing the
+   evidence README warns against; and dropping the 33 files, which would have taken
+   eight of fourteen door reports and twenty-four of forty-two landing records.

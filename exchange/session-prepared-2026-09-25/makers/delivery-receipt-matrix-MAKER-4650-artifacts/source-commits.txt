@@ -1,0 +1,57 @@
+*Landed copy: 12 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit e676fb82bc8238feb1aa0bac975b8d278de42829
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:24:45 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:24:45 2026 +0530
+
+    fix: acknowledge already recorded SMS receipt outcomes
+    
+    PR58: after committed independent witnesses reproduced both organic completed-call retries and finite matrix/concurrency refusals, add only delivered/carrier_delivered and failed/failed SMS identities. Preserve the historical account and explicitly exclude interrupted sibling-cancellation recovery. No transaction, state policy, migration, authentication, adapter, old test or admission changes.
+    
+    Landing-Basis: unattended · PR58 and ruling100 · bounded completed SMS receipt replay cure after real red; independent reviews pending
+    Codex-Session: maker4650 · delivery-receipt-matrix · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit b07fb448ebde754a1b52ecf04bf65afe1f27f6a9
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:23:12 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:23:12 2026 +0530
+
+    test: retain the legacy null acceptance-anchor positive control
+    
+    Add an explicit legacy email dispatched/null-accepted_at fixture: real MX event fills the first anchor once, repeat preserves it and all history. This keeps the measured pre-cure first-fill behavior visible beside the accepted-origin matrix correction. No production changes.
+    
+    Landing-Basis: unattended · PR58 and ruling100 · additive witness-first positive control; reviews pending
+    Codex-Session: maker4650 · delivery-receipt-matrix · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit d7010d8f6f2bee3fecdd50758fd86086c1bedbcb
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:22:28 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:22:28 2026 +0530
+
+    test: seat receipt matrix fixtures with honest identifiers and accept history
+    
+    Preserve ba48 baseline: 10 tests, six failures/four errors, including both organic SMS replay reds. Alphabetic fictional identifiers avoid accidental phone-shaped strings. Accepted store-origin fixture rows carry their existing acceptance moment, so MX progress measures preservation rather than the lawful first fill of a null legacy anchor. Production and all old tests remain unchanged. Re-run red before cure.
+    
+    Landing-Basis: unattended · PR58 and ruling100 · new witness fixture correction before production change; reviews pending
+    Codex-Session: maker4650 · delivery-receipt-matrix · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit ba48aea881686474b71105500a68101dd870905a
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:20:03 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:20:03 2026 +0530
+
+    test: define completed receipt replay and finite channel matrix
+    
+    PR58 T2 cliff-adjacent source unit. Commit independent public-evidence model and real-store witnesses before production changes. Define 64 schema-origin cells, organic fake SMS completed replay, receipt/context/concurrency controls and a separate committed-state interrupted-cancellation boundary. The full AC3 pair/guard/1000-sequence/twelve-condition floor remains outstanding. Production bytes and all old tests unchanged; generated map refreshed. Runtime red and independent review still owed.
+    
+    Landing-Basis: unattended · PR58 and ruling100 · bounded witness-first source preparation; independent reviews pending
+    Codex-Session: maker4650 · delivery-receipt-matrix · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

@@ -1,0 +1,15 @@
+{
+  "released_at": "2026-09-28T10:46:40.267060+00:00",
+  "basis": "PR61 and user continuous fictional/local build authority; separate source ordinary and bypass complete",
+  "lease": "pr61-root-r1",
+  "sole_runtime_owner": "root",
+  "controller_sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+  "launcher_sha256": "9adea08aadc35cc378f8bd0bcd2d7682c0fc6c8007f1fd9c232a43d32fbf6aee",
+  "prior_last_lease_release": "2026-09-28T10:24:56.460318+00:00",
+  "other_workers": "4650 source-only design;4645/4651 complete source-only accounts, no resources; no root exec session remains",
+  "scope": "One fixed six-case attempt, stop first unmet expectation; no retries/pull/installation/broad cleanup",
+  "runtime_qualified": false,
+  "ceremony_complete": false,
+  "outer_time_scope": "420+5 are communicate/reap parameters, not universal full-wall/filesystem/host-loss guarantee",
+  "execution_not_yet_claimed": true
+}

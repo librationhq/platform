@@ -1,0 +1,263 @@
+diff --git a/packages/spine/notify/send.py b/packages/spine/notify/send.py
+index 12f33beb..1b8860d4 100644
+--- a/packages/spine/notify/send.py
++++ b/packages/spine/notify/send.py
+@@ -1469,10 +1469,15 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
+ #: library-only, with no inbound route — so nothing is measured, and
+ #: widening a canon-derived table on a defect nobody has seen is how a
+ #: table stops meaning what §5.6a says. Docketed, not fixed by guess.
++#: PR58 TWO-KEY-ONLY ACCOUNT, RETAINED:
+ #: PR58 measured both completed-call SMS retries against the real store.
+ #: The identity entries below now acknowledge those already recorded facts
+ #: without rewriting their rows or seals. They do NOT repair interruption
+ #: between the carrier-state commit and the separate sibling cancellation.
++#: PR59 (2026-09-28) corrects that boundary: a carrier-delivered identity
++#: now retries the existing current-queued sibling cancellation below,
++#: without another primary move or seal. Recovery still requires a retry;
++#: this is not whole-call atomicity or a new reconciliation worker.
+ _DLR_MOVE = {
+     ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
+     ("sms", "failed", "gateway_accepted"): "failed",
+@@ -1664,8 +1669,13 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
+             # `api/app.py` carries the same law twice already
+             # (`_sms_consent`'s `IS DISTINCT FROM`, the notice page's
+             # first-counted-fetch-only seal); this is the third door.
+-            # It is ALSO the whole answer for the racer that lost to
+-            # another event carrying the SAME word.
++            # PRIOR ACCOUNT: this was the whole answer for a racer that
++            # lost to another event carrying the SAME word. PR59: the
++            # primary fact is complete, but its separate queued-sibling
++            # cancellation may have been interrupted. Reuse that same
++            # conditional transaction without moving or sealing it again.
++            if to == "carrier_delivered":
++                break
+             return
+         try:
+             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
+diff --git a/packages/spine/tests/delivery_receipt_model.py b/packages/spine/tests/delivery_receipt_model.py
+index 8e286515..2e43365a 100644
+--- a/packages/spine/tests/delivery_receipt_model.py
++++ b/packages/spine/tests/delivery_receipt_model.py
+@@ -1,6 +1,8 @@
+ """Independent public receipt contract; no production imports or edge census.
+ 
+-PR58 is completed-call replay, not full AC3. Ruling71 (2026-09-24)
++PR59 retains the PR58 public model; receipt replay is not full AC3.
++Carrier-delivered replay also retries the existing queued-sibling consequence;
++that separate side effect is asserted at the real-store boundary. Ruling71 (2026-09-24)
+ selects SMS/email fake wires and their accept states. Email MX evidence,
+ bounce demotion, and consent-first complaints retain the existing public
+ contract. The older ARCHITECTURE SMS label history is not renamed here.
+diff --git a/packages/spine/tests/test_delivery_receipt_matrix.py b/packages/spine/tests/test_delivery_receipt_matrix.py
+index 09d51c97..bc4ff47a 100644
+--- a/packages/spine/tests/test_delivery_receipt_matrix.py
++++ b/packages/spine/tests/test_delivery_receipt_matrix.py
+@@ -1,12 +1,14 @@
+-"""PR58: real-store receipt matrix and completed SMS replay, not full AC3.
++"""PR59: real-store receipt replay and queued-sibling recovery, not full AC3.
+ 
+ 64 producer cells are eight lawful store origins x two Phase1 channels x
+ four event words. They are not the ordered state-pair floor, 1000 seeded
+ sequences/channel, or the unavailable twelve mandatory conditions. New
+ expectations live in a plain independent model, never in _DLR_MOVE.
+ Organic fake sends witness the two red replays separately from seeded
+-store-origin cells. The interrupted-cancellation test deliberately retains
+-an unresolved boundary; it does not claim whole-call atomicity or recovery.
++store-origin cells. Positive retry witnesses replace the refused PR58 non-repair requirement.
++That original remains on its preserved branch and in raw history. This unit
++claims recovery only upon an explicit delivered-receipt retry, not whole-call
++atomicity, automatic recovery, or the full crash matrix.
+ """
+ import itertools
+ import json
+@@ -119,7 +121,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
+                 outbox = None
+         return card, notice, ref, outbox
+ 
+-    def _insert(self, notice, channel, state, ref=None, receipt=None, legacy_accept=False):
++    def _insert(self, notice, channel, state, ref=None, receipt=None, legacy_accept=False, tenant=T1):
+         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
+         ref = ref or key
+         receipt = receipt or "seed-"+key
+@@ -128,7 +130,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
+             cur.execute("INSERT INTO spine.delivery_projections (tenant_id,notice_id,"
+                         "recipient_ref,channel,endpoint,state,receipt_ref,accepted_at) "
+                         "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING delivery_id",
+-                        (T1, notice, ref, channel, endpoint, state, receipt,
++                        (tenant, notice, ref, channel, endpoint, state, receipt,
+                          NOW if not legacy_accept and state in (
+                              "dispatched", "gateway_accepted", "carrier_delivered") else None))
+             delivery = str(cur.fetchone()[0])
+@@ -332,37 +334,6 @@ class DeliveryReceiptMatrix(unittest.TestCase):
+                 self._observe("completed-sibling", origin=sibling_state,
+                               delivery=snapshot[0], sibling=snapshot[1])
+ 
+-    def test_interrupted_cancellation_is_explicitly_not_repaired_by_identity(self):
+-        card, notice, ref, _ = self._notice()
+-        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
+-        sibling, _, _ = self._insert(notice, "email", "queued", ref=ref)
+-        real_move = send._move
+-        class Interruption(RuntimeError):
+-            pass
+-        def after_real_commit(*args, **kwargs):
+-            real_move(*args, **kwargs)
+-            raise Interruption("after real carrier commit, before sibling cancellation")
+-        before = self._events(card)
+-        with mock.patch.object(send, "_move", side_effect=after_real_commit):
+-            with self.assertRaises(Interruption):
+-                send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
+-        with psycopg.connect(db_util.DSN, autocommit=True) as reader:
+-            reader.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+-            self.assertEqual(self._row(delivery, reader)["state"], "carrier_delivered")
+-            self.assertEqual(self._row(sibling, reader)["state"], "queued")
+-            self.assertEqual(len(self._events(card, reader))-len(before), 1)
+-        committed = [self._row(delivery), self._row(sibling), self._events(card)]
+-        error = None
+-        try:
+-            send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
+-        except ValueError as exc:
+-            error = str(exc)
+-            self.assertIn("no lawful move", error)
+-        self._observe("interrupted-cancellation-unrepaired", replay_error=error,
+-                      delivery=self._row(delivery), sibling=self._row(sibling),
+-                      event_delta=len(self._events(card))-len(before))
+-        self.assertEqual([self._row(delivery), self._row(sibling), self._events(card)], committed)
+-
+     def test_sms_and_email_never_claim_read_or_rewrite_receipt(self):
+         card, notice, _, _ = self._notice()
+         for channel in CHANNELS:
+@@ -394,3 +365,134 @@ class DeliveryReceiptMatrix(unittest.TestCase):
+         self.assertEqual(self._events(card), events)
+         self._observe("legacy-email-null-anchor", row=first, first_event_delta=1,
+                       replay_event_delta=0)
++
++    def _interrupt_after_carrier_commit(self, card, delivery, receipt, sibling=None):
++        before = self._events(card)
++        real_move = send._move
++        class Interruption(RuntimeError):
++            pass
++        def after_real_commit(*args, **kwargs):
++            real_move(*args, **kwargs)
++            raise Interruption("after real carrier commit, before sibling cancellation")
++        with mock.patch.object(send, "_move", side_effect=after_real_commit):
++            with self.assertRaises(Interruption):
++                send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++        with psycopg.connect(db_util.DSN, autocommit=True) as reader:
++            reader.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++            self.assertEqual(self._row(delivery, reader)["state"], "carrier_delivered")
++            if sibling is not None:
++                self.assertEqual(self._row(sibling, reader)["state"], "queued")
++            self.assertEqual(len(self._events(card, reader))-len(before), 1)
++        self._observe("durable-interruption", primary=self._row(delivery),
++                      sibling=self._row(sibling) if sibling else None,
++                      primary_event_delta=1)
++
++    def _foreign_queued(self, ref):
++        # A lawful unrelated store fixture, not an organic provider send.
++        with self.conn.cursor() as cur:
++            cur.execute("INSERT INTO spine.tenants (tenant_id,slug,display_name,synthetic) "
++                        "VALUES (%s,'receipt-foreign','Cedar Fixture University',true) "
++                        "ON CONFLICT DO NOTHING", (T2,))
++            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T2,))
++        try:
++            with self.conn.cursor() as cur:
++                cur.execute("INSERT INTO spine.cards (tenant_id,base) VALUES "
++                            "(%s,'triaged') RETURNING card_id", (T2,))
++                card = str(cur.fetchone()[0])
++                cur.execute("INSERT INTO spine.audiences "
++                            "(tenant_id,card_id,audience_idx,status) "
++                            "VALUES (%s,%s,0,'unserved')", (T2, card))
++                cur.execute("INSERT INTO spine.notices "
++                            "(tenant_id,card_id,audience_idx,state,owner_ref,expiry) "
++                            "VALUES (%s,%s,0,'draft','fictional-ops',now()+interval '1 day') "
++                            "RETURNING notice_id", (T2, card))
++                notice = str(cur.fetchone()[0])
++            delivery, _, _ = self._insert(notice, "email", "queued", ref=ref, tenant=T2)
++            return card, delivery
++        finally:
++            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++
++    def _assert_only_one_cancellation(self, card, before, delivery, primary):
++        self.assertEqual(self._row(delivery), primary)
++        delta = [e for e in self._events(card) if e not in before]
++        self.assertEqual(len(delta), 1)
++        self.assertEqual(delta[0]["literal"], "delivery.endpoint_suppressed")
++        self.assertEqual(delta[0]["payload"]["why"], "sibling_delivered")
++        self.assertEqual(delta[0]["payload"]["channel"], "email")
++        return delta
++
++    def test_retry_recovers_only_same_notice_recipient_queued_sibling(self):
++        card, notice, ref, _ = self._notice()
++        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
++        sibling, _, _ = self._insert(notice, "email", "queued", ref=ref)
++        other_person, _, _ = self._insert(notice, "email", "queued")
++        other_card, other_notice, _, _ = self._notice()
++        other_notice_row, _, _ = self._insert(other_notice, "email", "queued", ref=ref)
++        foreign_card, foreign_row = self._foreign_queued(ref)
++        others = [other_person, other_notice_row, foreign_row]
++        before_others = [self._row(d) for d in others]
++        other_events = [self._events(c) for c in (other_card, foreign_card)]
++        self._interrupt_after_carrier_commit(card, delivery, receipt, sibling)
++        primary = self._row(delivery)
++        committed = self._events(card)
++        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++        self._observe("positive-recovery", primary=self._row(delivery),
++                      sibling=self._row(sibling), other_rows=[self._row(d) for d in others],
++                      event_delta=len(self._events(card))-len(committed))
++        self.assertEqual(self._row(sibling)["state"], "endpoint_suppressed")
++        delta = self._assert_only_one_cancellation(card, committed, delivery, primary)
++        self.assertEqual(delta[0]["payload"]["notice_id"], str(notice))
++        self.assertEqual(delta[0]["payload"]["member_ref"], ref)
++        self.assertEqual([self._row(d) for d in others], before_others)
++        self.assertEqual([self._events(c) for c in (other_card, foreign_card)], other_events)
++        all_after = [self._row(d) for d in [delivery, sibling, *others]], self._events(card)
++        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++        self.assertEqual(([self._row(d) for d in [delivery, sibling, *others]],
++                          self._events(card)), all_after)
++
++    def test_concurrent_recovery_cancels_once_without_second_primary_seal(self):
++        card, notice, ref, _ = self._notice()
++        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
++        sibling, _, _ = self._insert(notice, "email", "queued", ref=ref)
++        self._interrupt_after_carrier_commit(card, delivery, receipt, sibling)
++        primary = self._row(delivery)
++        committed = self._events(card)
++        barrier = threading.Barrier(4, timeout=10)
++        answers = []
++        def race():
++            try:
++                with psycopg.connect(db_util.DSN, autocommit=True) as conn:
++                    conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++                    barrier.wait()
++                    send.record_dlr(conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++                answers.append("returned")
++            except Exception as exc:
++                answers.append(type(exc).__name__+": "+str(exc))
++        threads = [threading.Thread(target=race) for _ in range(4)]
++        for thread in threads:
++            thread.start()
++        for thread in threads:
++            thread.join(timeout=20)
++        self.assertFalse(any(t.is_alive() for t in threads))
++        self._observe("concurrent-recovery", answers=answers, primary=self._row(delivery),
++                      sibling=self._row(sibling), event_delta=len(self._events(card))-len(committed))
++        self.assertEqual(len(answers), 4)
++        self.assertEqual(answers, ["returned"]*4)
++        self.assertEqual(self._row(sibling)["state"], "endpoint_suppressed")
++        self._assert_only_one_cancellation(card, committed, delivery, primary)
++        after = [self._row(delivery), self._row(sibling), self._events(card)]
++        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++        self.assertEqual([self._row(delivery), self._row(sibling), self._events(card)], after)
++
++    def test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff(self):
++        card, notice, ref, _ = self._notice()
++        delivery, receipt, _ = self._insert(notice, "sms", "gateway_accepted", ref=ref)
++        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++        primary = self._row(delivery)
++        committed = self._events(card)
++        sibling, _, _ = self._insert(notice, "email", "queued", ref=ref)
++        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
++        self._observe("later-current-queued", primary=self._row(delivery),
++                      sibling=self._row(sibling), event_delta=len(self._events(card))-len(committed))
++        self.assertEqual(self._row(sibling)["state"], "endpoint_suppressed")
++        self._assert_only_one_cancellation(card, committed, delivery, primary)

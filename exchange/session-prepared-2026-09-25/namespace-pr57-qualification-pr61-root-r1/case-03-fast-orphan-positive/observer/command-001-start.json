@@ -1,0 +1,1 @@
+{"argv": ["docker", "--context", "desktop-linux", "container", "ls", "--all", "--no-trunc", "--filter", "name=^/libration-pr57-pr61-root-r1-3$", "--format", "{{.ID}}"], "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection", "monotonic": 203192.719297166, "timeout_seconds": 5.0, "utc_unix": 1790592435.725064}

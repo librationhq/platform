@@ -1,0 +1,1 @@
+{"argv": ["docker", "--context", "desktop-linux", "logs", "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"], "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection", "monotonic": 203192.510372375, "timeout_seconds": 5.0, "utc_unix": 1790592435.51614}

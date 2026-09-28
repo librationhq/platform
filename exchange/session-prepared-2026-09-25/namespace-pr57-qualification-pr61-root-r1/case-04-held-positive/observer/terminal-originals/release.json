@@ -1,0 +1,3 @@
+*Derived display copy: measured numeric PID-namespace labels use stable aliases to avoid phone-shaped tokens. Original evidence and its hashes are preserved separately; this display is not validator input.*
+
+{"attempt": "pr57-pr61-root-r1-4", "leader": {"pid": 7, "start_ticks": 396}, "namespace": "pid:[observed-namespace-1]", "nonce": "cf3c105356fe724a6bf215aca80777c3", "phase": "release-held-child", "prefix_bytes": 641, "prefix_records": 3, "prefix_sha256": "a307689b81006cbb35921eea4963d394e9b2fdd1b3213b78d508abdba3191dca", "ready_sha256": "6216b409b31d44ace291650ead2bbcab5e037a5beca3242dcb06fe45349c1e14", "scenario": "held", "schema": 1, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88", "supervisor": {"pid": 1, "start_ticks": 380}}

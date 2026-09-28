@@ -1,0 +1,1495 @@
+# THE FOUNDER'S RULINGS OF 2026-09-24 — rulings 63 onward, given in one sitting, in batches
+
+**THE RECORD.** His rulings, recorded by the hand the same day on the pushed work branch
+`claude/checkpoint-continuation-20260923`, batch by batch, each batch in its own commit so
+the time each was given is retrievable from the branch's history. Its numbers run from 63,
+continuing 53–62 of 2026-09-23 (whose record, `RULINGS_2026-09-23.md`, is in the other
+hand's `build/rulings-0923/` package and not yet on `main`); cite them by number and date.
+This file is append-only: a later batch is added below an earlier one and never edits it.
+
+**Provenance, per entry:** every ruling below is **RULED** — he was asked a closed question
+in session, the first option was the hand's recommendation and was marked so, and he
+selected one. The question and every option are reproduced verbatim, the options in the
+order he saw them. Where he added words of his own they appear under **His words**; where
+that heading is absent he added none. The reasoning behind each question — evidence with
+paths, the options at their strongest, the first and second recommendations, the cost and
+the reversibility, and what the hand would do on his silence — is in
+`exchange/DECISION-BRIEF-2026-09-24.md` at commit `b2970af9` (its §4 decision numbers D-1,
+D-2 … and its §5 rule numbers SR-1 … SR-11 are the ones each entry cites). Each **Amends or
+narrows** line, each **The hand's reading** and each **Executed** note is the hand's, written
+after he ruled and not put to him. Where the hand's interest in an outcome was named to him
+inside the question, the entry says so; where it was not, the entry names it now.
+
+**The occasion.** He opened the session with his full attention for as long as it takes,
+asked for the work first and the questions after, in small batches answerable in a
+sentence, and asked to be challenged where the evidence says an earlier ruling costs more
+than it protects. The hand rebuilt the whole picture, delivered the brief, and put batch 1
+at about 03:30 IST; he answered it at about 03:40 IST.
+
+**Verification.** What a reader checks: the commit that added each batch (`git log
+--follow -- exchange/RULINGS_2026-09-24.md`), its `Landing-Basis` trailer as `git
+interpret-trailers --parse` reads it, and `sha256sum exchange/RULINGS_2026-09-24.md` at
+that commit. That he gave these rulings is NOT ESTABLISHED by anything in this repository:
+this file is the hand's record of them, and the session in which he gave them is outside it.
+
+---
+
+## BATCH 1 — the scan rule, the landing rule, the hands — answered 2026-09-24 ~03:40 IST
+
+## 63 · THE UNMODIFIED SCANNER MAY READ EVERY TRACKED PATH BY MACHINE — RULED 2026-09-24
+
+**Asked:** "D-1 · May the repository's unmodified person-data scanner read the 43 never-open
+files by machine as part of the oracle, reporting only file names and violation classes (no
+hand ever reads, prints or relays what it scanned)? Your own sealed CI already runs this scan
+on every pull request; under the conservative reading no hand has been able to land anything
+for ten days."
+
+**Selected:** "A — narrow machine exception (Recommended)" — "The unmodified scanner may read
+every tracked path by machine and report names and classes only; changing the scanner stays a
+checker change. Cost: one sentence. Reversible by ruling. Makes rulings 19 and 27 executable
+as written."
+
+**Not selected:**
+- "B — CI is the oracle of record" — "Hands never run the scanner locally; the local gate
+  runs a labelled reduced scope; your sealed CI on the PR is the complete oracle. Needs a
+  ceremony amendment (land.sh gates locally today) and widens the local-vs-CI interpreter
+  gap."
+- "C — I run the complete oracle myself" — "You run scripts/land.sh for every landing. Keeps
+  the literal reading of ruling 20; every landing waits on your keyboard, which ruling 33
+  exists to end."
+
+**Amends or narrows:** Ruling 20 of 2026-09-13 (`exchange/STANDING_AUTHORITY.md`), in its
+clause "opens the never-open set or the vault", is narrowed for one actor only: the
+repository's unmodified person-data scanner (`test_fictional_register.py` and the oracle
+that runs it), run by machine, may read every tracked path, the 43 never-open files
+included, and reports file names and violation classes only. The hand still never opens,
+reads, prints or relays their contents, and a scan's output that quoted a byte of them
+would be a defect to refuse, not a report to read. Changing the scanner is a checker change
+and lands under 64. This settles Q13, put to him by the Codex lineage on 2026-09-14 and open
+since (`exchange/FORK_Q13_2026-09-24.md`;
+`exchange/decision-enactment-2026-09-14/oracle-scope-review.md`).
+
+**Interest:** not named to him in the question. The hand's interest is that every landing it
+intends runs the complete oracle locally first; without this ruling none could.
+
+**Executed:** nothing yet. The first use will be the first local complete-oracle run on this
+branch, and that landing's basis will cite 63.
+
+## 64 · INSTRUMENT CHANGES LAND BY THE HAND UNDER A THIRD DOOR, A REGISTER, A REVERT PATH AND HIS DIGEST — RULED 2026-09-24
+
+**Asked:** "D-2 / SR-1 · Do changes to instruments (checkers, gates, guards, workflows,
+tools/) land by the hand — with a mandatory THIRD door of different vantage ("enumerate every
+check before and after; does any weaken or gain a bypass?"), an append-only checker-change
+register, a revert path, and your after-the-fact digest — while the five §22 blocks, the
+Card, the Vision, the contract manifest, check_pins.py and branch protection stay yours?
+Measured: the restraint took eleven days and 45 deltas under your merge; 79 % of refusals
+were on prose. Flagged: this is the grant that most reduces how often my errors reach you
+before they are fixed."
+
+**Selected:** "A — SR-1 as written (Recommended)" — "Instrument changes land by the hand
+under the third door + register + revert + digest. Reversible: you may withdraw the grant;
+any landing reverts by PR. Nothing is live (your ruling 12)."
+
+**Not selected:**
+- "B — batched delegation weekly" — "You delegate named instrument landings in batches at a
+  weekly sitting, as ruling 54 did for three. The wait shrinks to a week; the register is
+  still kept."
+- "C — keep ruling 27's exception" — "Every checker change stays your merge, one at a time.
+  The 2026-09-13 bypass (two checkers cleared it, a third caught it) is the reason it exists;
+  SR-1(c) makes that third vantage mandatory instead."
+
+**Amends or narrows:** Ruling 27 of 2026-09-13's EXCEPT ("any landing that adds or changes a
+checker is merged by him") no longer reserves those merges to him where all four of SR-1's
+conditions hold: (a) ruling 27's own floor — a green oracle, a declared and retrievable
+basis, no refusal from a checker that judged, at least two checkers that built none of it;
+(b) a third door of a different vantage from the first two, whose written charge is
+"enumerate every check before and after; does any weaken or gain a bypass?" and whose
+verdict is one word; (c) an entry in an append-only checker-change register in this
+repository, created by the first use, naming the landing, its basis, the three doors by
+report path, and the revert path; (d) his after-the-fact digest, which ruling 13 of
+2026-09-12 already provides for. Answer 29 of 2026-09-14 (the reserved checker-change
+landing: "gate/reviewer machinery, acceptance rules or thresholds, required-check selection,
+and anything weakening or replacing a safeguard") and the closing sentence of ruling 54 of
+2026-09-23 ("Every other checker change is still his to merge") are narrowed the same way.
+"Instruments" means what the question said: checkers, gates, guards, workflows and `tools/`.
+NOT amended, and named in the question as staying his: the five §22 blocks, the Card, the
+Vision, the contract manifest, `check_pins.py`, branch protection — and, by ruling 20, every
+sealed file. Whether this is an amendment under `STANDING_AUTHORITY.md` §AMENDMENT is D-4's
+question, still open when this batch was recorded.
+
+**Interest:** named to him in the question.
+
+**Executed:** nothing yet. The first instrument landing under 64 creates the register.
+
+## 65 · ONE ACCOUNTABLE HAND PER REPOSITORY AT A TIME, ONE DOCKET, AND P0 GOES NEXT AFTER DOCTRINE-MIN — RULED 2026-09-24
+
+**Asked:** "D-3 / SR-9 · The Codex lineage has landed nothing on main; since 2026-09-14 the
+two hands produced two landings against six closed PRs and 159 preserved packets; the law
+requires a different agent, not a different lineage; and every migration waits on P0, which
+sits behind two landings it does not depend on. Do you want one accountable hand per
+repository at a time (the other lineage as independent doors and the witness office), one
+merged docket, and P0 moved to next-after-doctrine-min in your other session's queue?"
+
+**Selected:** "A — one hand; P0 next (Recommended)" — "The campaign lineage finishes its
+ceremony queue with P0 moved ahead of the amendment and stamp, then one build hand owns one
+docket; the other lineage checks. Flagged: this makes THIS session the build hand unless you
+name the other; the argument does not depend on which."
+
+**Not selected:**
+- "B — two hands, disjoint lanes; P0 next" — "Two symmetric hands with declared disjoint
+  lanes (product vs ceremony/records) in a shared LANES file, the same worktree/lock/ledger
+  rules, and P0 moved next. Keeps two makers; the record shows the lanes collide on the same
+  files and one machine."
+- "C — status quo, worktree rule only" — "Both hands and both dockets continue as ruled; P0
+  stays behind the amendment and stamp; only worktrees-outside-checkouts changes."
+
+**Amends or narrows:** The two-docket arrangement and the queue order recorded in the other
+hand's `RESUME-2026-09-23.md` (records-0923 → doctrine-min → amendment → stamp → P0 → item 1
+→ evidence → the thirteen-file cure), which no numbered ruling had fixed, are changed: P0
+goes next after doctrine-min, ahead of the amendment and the stamp. Ruling 5 of 2026-09-05
+(an accountable hand is a session he drives) is applied, not amended: at any one time one
+such session is the build hand for this repository and owns the one docket; the other
+lineage serves as independent doors and as the witness office, which keeps maker ≠ checker
+by agent exactly as before. Rulings 44 of 2026-09-15 (0124 is P0's), 54 and 59 of
+2026-09-23 are unchanged.
+
+**The hand's reading, not put to him:** the question's flag said that selecting A makes this
+session the build hand unless he names the other. He named neither. The hand therefore reads
+65 as: the campaign lineage completes its own ceremony queue with P0 moved next, and from
+the moment that queue is landed this session is the build hand and the campaign lineage is
+the checking lineage. If he means the other, his word governs and this reading is wrong; the
+hand puts the reading to him in the preface of batch 2 so a word can correct it.
+
+**Interest:** named to him in the question.
+
+**Executed:** relayed verbatim to the other session on this machine, "Groundwork for
+Libration AI Platform ⑂", immediately after this batch was committed and pushed, as that
+session had been promised. The other hand's queue is that hand's to reorder; this hand
+opened no pull request and touched none of the parked packages.
+
+## WHAT BATCH 1 DOES NOT CHANGE
+
+`exchange/STANDING_AUTHORITY.md` is not edited; whether 63 and 64 are amendments under its
+§AMENDMENT is his to rule (D-4). Ruling 20's other clauses stand whole: the hand never opens
+the never-open set or the vault (63 speaks of the scanner, not the hand), never runs the
+freeze or the stamp, never changes branch protection or repository settings, never edits a
+sealed file, never rules a fork, never touches anything reaching a real person or real data,
+never deletes or rewrites history or evidence, never pushes to `main`. The width of the
+vault clause is D-4's, still open. Nothing in batch 1 makes anything live, and nothing in it
+is a landing basis for a landing that has not yet cited it.
+
+---
+
+## BATCH 2 — the enactment shape, the door clause, the vault's width, the words — answered 2026-09-24 ~03:50 IST
+
+*Preface put to him with this batch:* "One reading to correct if wrong: ruling 65 as you
+selected it makes this session the build hand once your other session lands its ceremony
+queue with P0 moved next. Say so if you mean the other session." He said nothing to it. His
+silence is not a ruling; the reading stays the hand's, recorded under 65.
+
+## 66 · ONE ENACTING COMMIT BY HIM TODAY; AFTER IT, HIS SELECTION IN SESSION ENACTS — RULED 2026-09-24
+
+**Asked:** "D-4 / SR-8 · Answer 30 (2026-09-14) approved the R1/R2 addenda "for enactment",
+but STANDING_AUTHORITY §AMENDMENT says "Only a commit authored by him enacts it", which no
+instrument can verify (PR-2: #168 was refused five times on that shape) and which has left
+the addenda, rulings 53–62 and ruling 60's cure unenacted for ten days. Rulings 63 and 64 of
+today narrow rulings 20 and 27 and raise the same question. How is a standing amendment
+enacted from now on?"
+
+**Selected:** "A — you commit once today; SR-8 after (Recommended)" — "You author one
+enacting commit yourself today (a fresh branch; git log names you) carrying the R1/R2
+addenda and the standing-authority amendment. From then on your selection in session, plus
+the hand's commit carrying your words verbatim and the session reference, enacts a standing
+amendment; the Vision, the Card and §22 stay your hand. Cost: about ten minutes at a
+terminal today. Reversible."
+
+**Not selected:**
+- "B — SR-8 only, from now" — "No founder-authored commit. The hand's commit carrying your
+  selection verbatim enacts, from this batch onward; the addenda's enactment cites answer 30
+  and today's ruling. Cheapest for you; the record replaces an unverifiable shape with
+  another hand-written one rather than with one verifiable act of yours."
+- "C — keep §AMENDMENT as written" — "Every standing amendment waits for a commit authored
+  by you, whenever your calendar allows. The addenda, rulings 53–65 and ruling 60's cure
+  stay approved-and-unenacted until then; the hand works under answer 2 and ruling 33
+  meanwhile."
+
+**Amends or narrows:** `exchange/STANDING_AUTHORITY.md` §AMENDMENT ("Only a commit authored
+by him enacts it"), in two steps. First, one commit authored by him today enacts the R1/R2
+addenda approved by answer 30 of 2026-09-14 and the standing-authority amendment that
+records today's rulings; that commit is the "genuine founder-authored standing amendment"
+answer 30 listed as an outstanding act. Second, from that commit on, a standing amendment is
+enacted by his selection in session plus the hand's commit carrying his words verbatim and
+the session reference (SR-8); the Vision, the Card and the five §22 blocks stay his own hand.
+The hand drafts the amendment's text for him to ratify in his own words and never writes
+his authorship for him.
+
+**Interest:** not named to him in the question. The hand's interest is that after his one
+commit no standing amendment waits on his keyboard again.
+
+**Executed:** nothing yet. The hand prepares the enacting package (the addenda with 67's
+substitution disclosed, the amendment text, a fresh branch and the commands) for him to
+read, edit and commit himself once the batches of today are answered, so that one commit
+carries everything of today.
+
+## 67 · R2 IS ENACTED WITH THE DOOR-IDENTITY SENTENCE STRUCK AND RULING 13'S RULE IN ITS PLACE — RULED 2026-09-24
+
+**Asked:** "D-4, clause 1 · The R2 addendum you approved (answer 30) says "Delegated or
+unattended landings retain the required independent libration-door approval identity", and
+answer 2 selected the same requirement. Yet rulings 12 and 13 of 2026-09-12 retired the
+door's approving review as the substitute for your presence, ruling 61 of 2026-09-23
+confirmed it, and evals/check_landing.py on main requires no review for unattended landings.
+Enacting R2 as approved would contradict the checker on main the same day. What is enacted?"
+
+**Selected:** "A — strike it; ruling 13's rule instead (Recommended)" — "R2 is enacted with
+that sentence replaced by ruling 13's rule (a declared basis plus a non-builder checker),
+and the substitution is disclosed in the enacting commit. Cost: one sentence. Reversible."
+
+**Not selected:**
+- "B — enact R2 as approved" — "The sentence is enacted verbatim. The standing authority
+  and the checker on main then disagree until one is changed, which is a checker change
+  under ruling 64."
+- "C — revive the door's approve" — "The door-identity requirement is restored in the
+  checker for unattended landings (a checker change under 64), reversing rulings 12 and 13
+  on that point. The hand does not recommend it: the door was retired because an approving
+  review of unattended work proves nothing a declared basis does not."
+
+**Amends or narrows:** The R2 addendum approved by answer 30 of 2026-09-14 is enacted (under
+66) with its sentence "Delegated or unattended landings retain the required independent
+`libration-door` approval identity" struck and ruling 13 of 2026-09-12's rule in its place
+(a declared basis plus a checker that built none of it); the substitution is disclosed in
+his enacting commit. Answer 2 of 2026-09-14's phrase "the required independent door identity
+for unattended landings" is superseded on that point. Rulings 12, 13 and 61 are confirmed;
+`evals/check_landing.py` on `main` is unchanged. The authority inventory's contradiction §4.1
+(`evidence/maps/authority-inventory-2026-09-24.md`) is closed by this ruling.
+
+**Interest:** not named to him. The hand has none beyond consistency: the checker on `main`
+already behaves this way.
+
+## 68 · THE SESSION HE DRIVES READS THE WHOLE VAULT, READ-ONLY; DELEGATED AGENTS RECEIVE NO VAULT PATH — RULED 2026-09-24
+
+**Asked:** "D-4, clause 2 · Three of your texts give the vault three widths: ruling 20
+("never … opens the never-open set or the vault"); the charter ("read-only, forever;
+hold-close NEVER enters an agent prompt or reading list"); D-053 and LAW 1 ("the ENTIRE
+vault is readable … maximal knowledge"). Today you gave the widest ("you may read the vault,
+read-only, as INITIATE allows"), and the hand read it. Which one width is the rule?"
+
+**Selected:** "A — your session reads all; agents none (Recommended)" — "The session you
+personally drive may read the whole vault read-only. Delegated agents receive no vault path
+in any brief. Hold-close never enters the repository or a report except cited by path and
+section. Ruling 20's clause then reads "the never-open set" alone. Cost: one sentence.
+Reversible."
+
+**Not selected:**
+- "B — ruling 20 literal" — "No session reads the vault; you carry hold-close context into
+  a session in your own words when it is needed. Today's readings are the last. Safest wall;
+  every strategy question then waits on your telling."
+- "C — INITIATE literal, every agent" — "Any agent may read the vault read-only when its
+  brief names a path; hold-close still never enters the repository or a report. Widest. The
+  hand does not recommend it: report-only agents' transcripts are not walled the way this
+  session is."
+
+**Amends or narrows:** Ruling 20 of 2026-09-13's clause "opens the never-open set or the
+vault" is narrowed to "opens the never-open set" for the session he personally drives,
+which may read the whole vault read-only and writes nothing in it, ever. The charter's
+sentence "hold-close NEVER enters an agent prompt or reading list" is read as governing
+every delegated agent: no brief the hand writes names a vault path, and no agent the hand
+dispatches reads the vault. D-053 and LAW 1 ("the ENTIRE vault is readable") are read as
+speaking of that one session. Unchanged and absolute: hold-close (`2_Internal`, `5_Axis`,
+`2_Business`, `3_Data_Governance` and the business directories) never enters this
+repository or any report except cited by path and section; the never-open set stays closed
+to every hand. The authority inventory's contradiction §4.3 is closed by this ruling.
+
+**Interest:** not named to him. The hand's interest is that its reading of the vault today,
+done under his live word, is confirmed as within the rule.
+
+## 69 · HE SEATS THE RIDE-BACK AND DISPOSITION WORDS NOW, THEN WEEKLY — RULED 2026-09-24
+
+**Asked:** "D-5 / SR-5 · The ride-back sentence (what a member reads when told whether it is
+fixed) and the disposition sentences (where a non-campus report went) do not exist: the
+lexicon maps those events to null, and your seating act has been owed since 2026-09-02
+(ruling 8; ruling 5 of 09-03 ratifies drafts as v0 for strike-and-amend; ruling 10 of 09-12
+holds item 14 on it). AC-1's reporter ride-back cannot be met without them, and the covenant
+is right that a machine never authors what a frightened person reads. When do you seat them,
+and what turnaround applies after?"
+
+**Selected:** "A — sit now, then weekly (Recommended)" — "In this session you read the
+drafted sentences (exchange/SEATING_DRAFTS_2026-09-02.md) and seat, strike or amend each in
+your own words; the hand records them on the sheet's shape. After that, SR-5: new drafts go
+to you in one weekly batch, and builds proceed on drafts marked "DRAFT — not seated", never
+reachable by a real person. Cost: one reading tonight, one short sitting a week. Reversible:
+you strike any sentence at any time."
+
+**Not selected:**
+- "B — weekly only, from the next sitting" — "The hand brings the first batch at the next
+  weekly sitting; until then builds run on marked drafts and AC-1's ride-back stays "not met"
+  on the words alone."
+- "C — delegate non-emergency classes" — "The hand finalises the non-emergency classes under
+  the D10 classifier; emergency and harm classes stay yours. The hand does not recommend it:
+  ride-back words reach a person at the moment they most need to trust the system."
+
+**Amends or narrows:** Nothing of his is amended: ruling 8 of 2026-09-02 (the hand drafts,
+he ratifies), ruling 5 of 2026-09-03 (strike-and-amend) and ruling 10 of 2026-09-12 (item 14
+waits on the seating act) are applied. It adds a turnaround (SR-5): after today's sitting,
+drafts reach him in one weekly batch, and until seated a draft is marked `DRAFT — not
+seated`, is used by fictional builds only, and reaches no real person. The words themselves
+remain his and only his.
+
+**Interest:** not named to him. The hand's interest is that AC-1's ride-back can be built
+and demonstrated without an unbounded wait.
+
+**Executed:** nothing yet. The sitting is put to him after the remaining decision batches,
+so that every fork bearing on the words is ruled before he reads them.
+
+## WHAT BATCH 2 DOES NOT CHANGE
+
+`exchange/STANDING_AUTHORITY.md` is not edited by the hand; 66 says how it will be, by him,
+once, today. The never-open set stays closed to every hand (68 speaks of the vault, not of
+it). The hand still never rules a fork, never acts where a finding collides with a ruling,
+and never writes his authorship for him. No sentence a real person could read is seated by
+anything in this batch.
+
+---
+
+## BATCH 3 — the D10 guard, the channels, the numbers, the re-forecast — answered 2026-09-24 ~04:00 IST
+
+## 70 · D10 v3 IS ENACTED NOW AND LANDS BY THE HAND UNDER 64 — RULED 2026-09-24
+
+**Asked:** "D-6 · The only integrated product change in the record (G-1: notice approval
+bound to an authenticated reviewed artifact; migration 0125) has a RED oracle because the
+console-sentence guard refuses one sentence, and six other packets carry new console copy
+behind the same guard. D10 v3 (two readers: SAFE TO LAND within scope) has waited on your
+enactment since 2026-09-14 (answer 31: a guard is a checker). Under ruling 64 a guard change
+now lands by the hand with the third door. What happens to D10?"
+
+**Selected:** "A — enact D10 v3 now, under 64 (Recommended)" — "The v3 guard lands by the
+hand under 64's four conditions (a third door charged with the bypass question, the
+register, a revert path, your digest). G-1 is then re-doored on a green oracle and lands
+after P0. Cost: one word. Reversible by revert."
+
+**Not selected:**
+- "B — reword the one refused sentence" — "G-1's sentence is rewritten to text the current
+  guard accepts and G-1 is re-doored; the six other packets stay blocked until v3 is
+  enacted separately."
+- "C — leave G-1 RED" — "Nothing changes; the approval-integrity cure stays preserved and
+  unlanded."
+
+**Amends or narrows:** Answer 31 of 2026-09-14 ("the initial guard change is your enactment
+and merge") is narrowed: the D10 v3 wording guard (`exchange/wording-enactment-2026-09-14/`,
+its v3 and its two readers) is enacted by this ruling and lands by the hand under 64's four
+conditions, as the first instrument landing under 64 and the first entry in the
+checker-change register. Routine console and operator copy in the W1–W6 classes thereafter
+lands under 64 with the classifier's two doors examining classification and truthfulness
+(the first sentence of SR-5); member-facing outward sentences stay his (69).
+
+**Interest:** not named to him. The hand's interest is that G-1, the one integrated product
+change in the record, can go green.
+
+**Executed:** nothing yet. Order of use: D10 v3 lands first (third door, register), then
+G-1 is re-doored on the green oracle and lands after P0 (65).
+
+## 71 · AC-1'S TWO PHASE-1 CHANNELS ARE SMS AND EMAIL, AS PIVOTED AND AS BUILT — RULED 2026-09-24
+
+**Asked:** "D-7 · AC-1's floor reads "at least one approved notice dispatched on both Phase-1
+channels with delivery states present in the export". GROUNDWORK §6 (append-only, unedited)
+names the in-app inbox plus SES email and makes "no SMS/push" a non-goal. Your channel pivot
+of 2026-08-07 (fix_plan.md:9284-9330; cited in intake.py and migration 0078) says "SMS/MMS IS
+THE PRIMARY CHANNEL … EMAIL IS THE FALLBACK … IN-APP is demand-driven", and the code follows
+the pivot (SMS and email seams exist; no in-app path). Which pair does the floor read?"
+
+**Selected:** "A — SMS + email, as pivoted and built (Recommended)" — "Phase 1 demonstrates
+both on the ruled fake wires (an SMS row reaching gateway_accepted, an email row dispatched:
+honest states of a fake, present in the export). Real reach waits on your items: a Twilio
+account with toll-free verification and the SES test-mail domain. The in-app inbox joins
+when a pilot demands it. Cost: one sentence; nothing is re-built."
+
+**Not selected:**
+- "B — in-app inbox + SES email, as §6 is written" — "Builds the in-app channel the pivot
+  made demand-driven; SMS, the pivot's primary, then carries no Phase-1 delivery evidence at
+  all."
+- "C — email only in Phase 1" — "A floor amendment by your hand, with evidence, narrowing
+  AC-1 to one channel."
+
+**Amends or narrows:** AC-1's floor phrase "both Phase-1 channels" is read as SMS and email.
+`GROUNDWORK.md` §6's channel sentence (the in-app inbox plus SES email; "no SMS/push" as a
+non-goal) is superseded on that point by his channel pivot of 2026-08-07 for Phase 1; §6 is
+append-only and is not edited — this ruling is its reading. Phase 1 demonstrates on the
+ruled fake wires with their states disclosed as a fake's states in the export; the Twilio
+account with toll-free verification and the SES test-mail domain remain his items, and no
+real wire is connected without his word (ruling 20; the never-line). The in-app inbox is
+demand-driven, as the pivot says. Closes F-2 of
+`evidence/maps/skeleton-critical-path-2026-09-24.md` §6.
+
+**Interest:** not named to him. The hand's interest is that AC-1 becomes demonstrable on
+what is built.
+
+## 72 · PROVISIONAL SETTINGS ARE THE HAND'S TO SET AND HIS TO RATIFY WEEKLY; THE 4 s → 6 s LINE RIDES IN HIS COMMIT TODAY — RULED 2026-09-24
+
+**Asked:** "D-8 / SR-4 · ARCHITECTURE.md still says "(Registry seed: 4s)" where pipeline.py
+carries the ratified 6.0 s, an amendment your hand has owed since 2026-09-03 (ruling 26,
+item 4). Three more numbers on the emergency path are unratified (the retry ladder's contact
+cadence, the standing-artifact re-ratification cadence, SEC-5's limit;
+ARCHITECTURE.md:1309-1340). SR-4: the hand sets such a number, marks it PROVISIONAL in the
+row and in a register, and brings it to your weekly batch; a ratified value replaces the
+provisional row. Do you grant SR-4, and does the one-line 4 s → 6 s amendment ride in your
+enacting commit today?"
+
+**Selected:** "A — SR-4, and the amendment today (Recommended)" — "Both. The 4 s → 6 s line
+rides in the one commit you author today (ruling 66); after that no unratified number blocks
+a build. Cost: one line today, one weekly batch after. Reversible: a ratified value replaces
+a provisional row."
+
+**Not selected:**
+- "B — SR-4 only" — "The hand marks provisional numbers and brings them weekly; the 4 s
+  text stays wrong in canon until you amend it."
+- "C — ratify each number as it arises" — "Every number waits for your word before it is
+  used; the hand brings each one as it comes."
+
+**Amends or narrows:** Grants SR-4: any numeric clock, threshold, budget or deadline the
+build needs and no ruling has ratified is set by the hand, marked `PROVISIONAL` in the row
+and in an append-only `exchange/PROVISIONAL_SETTINGS.md` (value, reason, what would change
+it), never blocks a build, and comes to him in the weekly batch for ratification or
+replacement. Ruling 26 of 2026-09-03, item 4 (the 4 s → 6 s line in `ARCHITECTURE.md`) is
+discharged by the line riding in his enacting commit (66); the hand prepares it, he
+commits it. Nothing ratified is changed by a provisional row; a provisional row never
+replaces a ratified value.
+
+**Interest:** not named to him. The hand's interest is plain: no unratified number blocks
+its build again.
+
+**Executed:** nothing yet. `exchange/PROVISIONAL_SETTINGS.md` is created by the first
+provisional number; the 4 s → 6 s line goes into the enacting package.
+
+## 73 · PHASE 1 IS RE-BASELINED TO THE CRITICAL PATH, SIZED IN LANDINGS, WITH THE FLOORS UNCHANGED — RULED 2026-09-24
+
+**Asked:** "D-9 · The plan of record is the 16-week, gates-sovereign Phase 1 (D-061;
+GROUNDWORK §7e) with "an honest re-forecast checkpoint at week 8". The build opened
+2026-07-31; today ends week 8. Against it: 0 of 16 floors met and 8 partial; no product code
+has landed on main since 2026-09-02; of the calendared founder acts, only the mind's
+Fireworks run of 2026-08-25 is in the record. What is the re-forecast?"
+
+**Selected:** "A — re-baseline to the critical path; floors unchanged (Recommended)" —
+"Phase 1 is re-baselined to the brief's §3 critical path, sized in landings not weeks; the
+capability-to-acceptance map becomes the plan of record; the date bends to the gate, never
+the floor. Cost: nothing from you today."
+
+**Not selected:**
+- "B — A, plus the one narrowing both lanes accepted" — "As A, and AC-6's 824 is read as
+  240 for the first pass and 824 by the phase gate, by one recorded amendment in your
+  commit today."
+- "C — narrow more floors by amendment" — "AC-6, AC-11's CI depth and any other you name
+  are narrowed by your recorded amendment; the hand brings the list with evidence before
+  you sign."
+- "D — keep the 16-week shape and dates" — "The plan's dates stand as written; the hand
+  reports the miss against them weekly."
+
+**Amends or narrows:** `GROUNDWORK.md` §7e's week-8 re-forecast checkpoint is exercised:
+the 16-week shape's dates (D-061) are superseded by a plan sized in landings along the
+critical path of `exchange/DECISION-BRIEF-2026-09-24.md` §3 and
+`evidence/maps/skeleton-critical-path-2026-09-24.md`; the sixteen floors and the
+gates-sovereign principle are unchanged; the capability-to-acceptance map, once published
+by the hand, is the plan of record and the date bends to the gate. AC-6 stays at 824. The
+sixteen-week text in `GROUNDWORK.md` is append-only and is not edited.
+
+**Interest:** not named to him. The hand has one: it is measured against landings it can
+make, not dates it cannot.
+
+**Executed:** nothing yet. The capability-to-acceptance map is published as the first act
+of the execution plan.
+
+## WHAT BATCH 3 DOES NOT CHANGE
+
+No floor is narrowed. No real wire is connected: 71 speaks of fakes disclosed as fakes; the
+Twilio account, its toll-free verification and the SES domain are his. `GROUNDWORK.md` is
+not edited (71, 73 are readings). No ratified number is changed by 72; the one line it
+discharges is his commit, not the hand's. `ARCHITECTURE.md` is edited by no one but him.
+
+---
+
+## BATCH 4 — the routed-unassigned clock, elevated cards, which report walks, the three locks — answered 2026-09-24 ~04:10 IST
+
+## 74 · THE ROUTED-UNASSIGNED CLOCK IS THE SEALED ack_deadline; OVERRIDE-ROUTED CARDS FALL TO THE 240-MINUTE ROW — RULED 2026-09-24
+
+**Asked:** "D-9b · A routed card that no dispatcher assigns has no clock on main: it sits at
+(active, owner_assigned) until a human notices. The arm is engineering (a fourth arm in
+escalation.sweep_stale on an existing literal; no migration). The clock's value is yours by
+the code's own record ("widening a ratified clock's scope over a pre-existing population
+needs his word", escalation.py:82-83). Which clock runs?"
+
+**Selected:** "(i) the sealed ack_deadline; the 240-min row for overrides (Recommended)" —
+"route_card already seals ack_deadline per urgency at routing from the graph's policy node
+(§5.2: "acknowledgment clocks start at assignment"); the arm escalates where it has passed;
+no migration; the sealed value gets its first reader. Override-routed cards carry no sealed
+deadline and fall to the ratified 240-minute row, named in the payload as the clock that
+ran. It stands on the sealed-versus-typed ack_deadline mark on your sheet
+(assign/store.py:207-213), so it is a reading of §5.2. Reversible: the arm's WHERE clause is
+the only line that differs."
+
+**Not selected:**
+- "(ii) widen the ratified 240-minute row" — "waiting_card_escalation (240 min, migration
+  0115) widened to (active, owner_assigned) by birth age. A ratified number, no migration;
+  blind to urgency: an urgent card waits four hours where seed #12 says thirty minutes."
+- "(iii) a new policy key" — "A new number and a migration behind 0124; doubly gated, and
+  the slowest to reach main."
+
+**Amends or narrows:** Gives the word `escalation.py:82-83` (the 4AM council's R-1)
+requires: the `ack_deadline` that `route_card` seals in `route.resolved` is the clock of a
+routed card nobody assigns, and the fourth arm of `sweep_stale` escalates on it
+(`kind='card_waiting_owner_assigned'`, literal `report.stale_escalated`); an override-routed
+card, which carries no sealed deadline, falls to the ratified `waiting_card_escalation` row
+of migration 0115 (240 min), and the payload names which clock ran. This is his reading of
+§5.2 for this arm; the sealed-versus-typed `ack_deadline` mark on his sheet is his and is
+not touched by the hand. No ratified number changes; no migration. Design:
+`exchange/journey2-wiring-2026-09-24/DESIGN-INVESTIGATION.md` §3.2, §5.
+
+**Interest:** not named to him. The hand's interest is that Journey 2's arm can ship armed.
+
+## 75 · THE WORK-ORDER ORGAN WITHHOLDS ELEVATED CARDS AND COUNTS THEM — RULED 2026-09-24
+
+**Asked:** "D-9c · On the machine path an elevated card never reaches routing (it is refused
+into routing_exception); it reaches active only by a named human's override. §5.0(iii) says
+non-urgent elevated pushes are timing-decorrelated to the campus's work-order cadence and
+urgent ones fall to shield-officer judgment; neither the cadence value nor the seat exists
+in any migration, and elevated sits on the routine clock by your D-136 boundary. Does the
+work-order organ draft for elevated cards now?"
+
+**Selected:** "(b) hold; count them and make the wait visible (Recommended)" — "The organ
+withholds and counts elevated cards; the routed-unassigned clock (D-9b) makes the wait
+visible to a named human; nothing about such a case leaves our store on that path until the
+cadence and the seat exist. The count is in every beat."
+
+**Not selected:**
+- "(a) draft the minimal packet now" — "Reads the human override as the "recorded human
+  ruling" the urgent branch names, on the view that our own store is not one the implicated
+  chain reads on a Phase-1 campus. Faster; stands on a reading of §5.0(iii) the hand is not
+  sure of."
+
+**Amends or narrows:** Nothing: §5.0(iii) and the D-136 boundary are applied. The ninth
+worker organ (`_draft_work_orders`) withholds every elevated card, counts the withheld in
+each beat's record, and drafts nothing for them until the work-order cadence value and the
+shield-officer seat exist in a migration — both his to create, neither asked today.
+
+**Interest:** not named to him. The hand has none; (b) is the smaller build.
+
+## 76 · THE ACCESSIBLE-ENTRANCE OPENER WALKS THE SKELETON; THE ASPEN ELEVATOR IS ONE OF AC-1'S EIGHT — RULED 2026-09-24
+
+**Asked:** "D-9d · GROUNDWORK §6 says "one ADA/access-outage report" walks the skeleton, and
+AC-1 says "reporter-ride-back verification (not operator attestation)". Two lawful scenarios
+exist on the seeded campus: (α) the Aspen elevator, the golden case
+(tests/golden/aspen_elevator.json), leaf access.vertical_transport, whose ratified
+verification class is affected_sample (migration 0005); (β) the accessible-entrance opener,
+leaf access.entrance, class reporter_ride_back, the only shape that meets AC-1's words
+literally. Which walks the skeleton?"
+
+**Selected:** "β walks it; α is one of AC-1's eight (Recommended)" — "The entrance opener is
+the skeleton's one report and meets the floor's words; the elevator stays one of AC-1's
+eight scenarios with its sample class. Cost: one sentence."
+
+**Not selected:**
+- "α walks it; the sample class meets the intent" — "The golden case walks the skeleton and
+  the affected-sample class is read as satisfying AC-1. The hand does not recommend it: the
+  floor's words are the covenant's ("where a person can be asked")."
+
+**Amends or narrows:** Reads `GROUNDWORK.md` §6's "one ADA/access-outage report" as a
+report on leaf `access.entrance` (verification class `reporter_ride_back`, migration 0005),
+which is the report every demonstration of the walking skeleton uses; the Aspen elevator
+golden case (leaf `access.vertical_transport`, class `affected_sample`) stays one of AC-1's
+eight scenarios. No migration and no ratified class changes. Closes F-3 of
+`evidence/maps/skeleton-critical-path-2026-09-24.md` §6.
+
+**Interest:** not named to him. The hand has none.
+
+## 77 · HE AMENDS §5.6'S LOCK-1 SENTENCE TO NAME THE TREE'S MECHANISM; THE TYPE CHECK THEN GOES ON THE SEND PATH AS ENGINEERING — RULED 2026-09-24
+
+**Asked:** "D-9e · ARCHITECTURE.md §5.6's lock 1 names symbols the tree does not carry
+(there is no dispatch(); the fence takes no token), and its own text says "Reconciling this
+sentence's words with the symbols the tree carries is the founder's"
+(ARCHITECTURE.md:537-553). AC-2's type lock is off the send path today for exactly this
+reason. Which way?"
+
+**Selected:** "A — amend the sentence to name the tree's mechanism (Recommended)" — "Your
+one line of canon names the authorization-epoch fence at claim_for_send / proceed_to_wire
+as the first lock, the schema trigger the second and the worker fence the third; it rides
+in your commit today (ruling 66). The hand then puts the type check on the send path as
+engineering under that reading. Cost: one line in your hand."
+
+**Not selected:**
+- "B — build the token into the send path first" — "A production minter and a load_token on
+  run_send, then amend the words after. More code on the send path before the words say
+  what it is."
+
+**Amends or narrows:** `ARCHITECTURE.md` §5.6, lock 1, by his hand: the sentence will name
+the authorization-epoch fence at `claim_for_send` / `proceed_to_wire` as the first lock, the
+schema trigger as the second and the worker fence as the third. The hand drafts the line;
+it rides in his enacting commit (66); he may write it otherwise. After it, putting AC-2's
+type check on the send path is engineering under that reading, landed under 64/27 as an
+ordinary change. Closes F-8 of `evidence/maps/skeleton-critical-path-2026-09-24.md` §6.
+
+**Interest:** not named to him. The hand's interest is that AC-2 becomes buildable without
+a token minter the tree does not need.
+
+**Executed:** nothing yet. The drafted line goes into the enacting package.
+
+## WHAT BATCH 4 DOES NOT CHANGE
+
+No ratified number, class or migration changes. The sealed-versus-typed `ack_deadline` mark
+on his sheet is untouched (74 is a reading of §5.2 for one arm). The work-order cadence and
+the shield-officer seat do not exist and are not created (75). `ARCHITECTURE.md` is edited
+by him alone (77). Nothing in this batch reaches a real person.
+
+---
+
+## BATCH 5 — the four facts nobody had asked: pilot, people, budget, depth or breadth — answered 2026-09-24 ~04:20 IST
+
+*What this batch records, and what it does not.* These four were put as facts only he
+holds, each with the promise that the record carries the build decision the fact implies
+and never the fact's particulars: no campus, person, date to the day, conversation, cost or
+runway. That promise is kept below; the particulars, if any, are his and the vault's.
+
+## 78 · A FIRST CONVERSATION EXISTS AND HAS NO DATE; PHASE-2 ITEMS MOVE UP BEHIND THE SKELETON — RULED 2026-09-24
+
+**Asked:** "D-9, fact 1 · Ruling 10 of 2026-09-03 says "no pilot campus and no date; build
+to the program". Is that still true? Your answer is recorded only as the build order it
+implies: never a campus name, a person, a date to the day, or a conversation."
+
+**Selected:** "A first conversation is live; no date" — "Phase-2 items move up behind the
+skeleton, and the skeleton's honest stand-ins are shaped as a shadow pilot's. The record
+says only "a conversation exists"."
+
+**Not selected:**
+- "Still true: build to the program" — "The walking skeleton is the whole Phase-1 target;
+  the inference lane's depth is the right spend after it; Phase-2 items (SSO, a CMMS
+  adapter, HECVAT/VPAT) stay in Phase 2."
+- "A pilot with a date" — "Recorded as a quarter, never a day; the plan of record gains a
+  Phase-2 exit target behind the skeleton, and Phase-2 items are sized now."
+
+**Amends or narrows:** Ruling 10 of 2026-09-03 ("no pilot campus and no date; build to the
+program") is narrowed: a first conversation exists and has no date. The build order
+changes in one way: Phase-2 items (SSO, a CMMS adapter for the pilot's system, HECVAT and
+VPAT) are placed directly behind the walking skeleton in the plan of record, and the
+skeleton's honest stand-ins are shaped as a shadow pilot's would be. The floors are
+unchanged (73). Nothing about the conversation is recorded anywhere in this repository
+beyond this sentence.
+
+**Interest:** not named to him. The hand has none.
+
+## 79 · NO SECOND ENGINEER WITHIN NINETY DAYS; THE PLAN IS SIZED TO ONE BUILD HAND — RULED 2026-09-24
+
+**Asked:** "D-9, fact 2 · Does a second engineer join within ninety days (the plan's
+month-4 hire)? Recorded only as its consequence for the ceremony (a human maker under the
+same doors) and for ruling 65's one-hand arrangement."
+
+**Selected:** "No hire within ninety days" — "Ruling 65 stands as ruled; the hand sizes the
+plan to one build hand and one checking lineage."
+
+**Not selected:**
+- "Likely within ninety days" — "The hand prepares the onboarding shape now: a human maker
+  under the same doors, trailers and never-line; the ceremony documents gain a human-maker
+  section. No date recorded."
+- "Certain; date known to you" — "As above, and the plan of record reserves the first two
+  weeks after arrival for the join. The date stays outside the repository."
+
+**Amends or narrows:** Nothing; 65 is confirmed and the plan of record is sized to one
+build hand and one checking lineage through 2026-12-23. No human-maker section is written.
+
+**Interest:** not named to him. The hand has none.
+
+## 80 · A SECOND SEAT OR PLAN IS COMING; PARALLELISM IS SIZED TO TWO SEATS FROM THE DAY IT EXISTS — RULED 2026-09-24
+
+**Asked:** "D-9, fact 3 · The contract's token budget is its one ⚠ OPEN field, and the
+weekly usage limit stopped both makers on 2026-09-19 for four days. A number lets the hand
+size parallelism instead of discovering the ceiling by hitting it. That number belongs in
+the contract's own field and is not hold-close; money and runway stay outside the
+repository. How is parallelism sized?"
+
+**Selected:** "A second seat or plan is coming" — "The hand sizes to two lineages' limits
+from the day it exists; recorded as "two seats" and nothing about cost."
+
+**Not selected:**
+- "Size to the plan's weekly limit; park when hit (Recommended)" — "Parallelism is sized so
+  the week's landings finish before the plan's usage limit; if the limit is hit anyway the
+  hand parks with a record and resumes at the reset, never asking. The contract's field is
+  filled with "the plan's weekly limit" and the reset day."
+- "You give a weekly number" — "Type it as Other, in tokens or in sessions; the hand
+  records it in the contract's field and sizes to it."
+
+**Amends or narrows:** The contract's ⚠ OPEN token-budget field (`CAMPAIGN_CONTRACT.md`)
+will read "two seats: each lineage sized to its own plan's weekly limit" from the day the
+second seat exists; the hand fills it then, under 66's second step, and records nothing
+about cost. Until that day the hand's own default governs, stated here so it is not
+mistaken for his word: parallelism is sized so the week's landings finish inside the one
+plan's weekly limit, and if the limit is hit anyway the hand parks with a record and
+resumes at the reset, never asking.
+
+**Interest:** not named to him. The hand's interest is that a hit limit is a parked record,
+not a four-day silence.
+
+## 81 · THE SKELETON FIRST; THE HORIZON IS TWO QUARTERS OR MORE — RULED 2026-09-24
+
+**Asked:** "D-9, fact 4 · Answer 1 chose the full functional build before the adversarial
+pass; it did not choose between depth and breadth in the next ninety days. If only one can
+be had by year end, which comes first: the demonstrable skeleton on fictional data (Phase 1)
+or a shadow-ready system for one real campus (Phase 2 exit)? Your planning horizon is
+recorded only as "one quarter" or "two or more"."
+
+**Selected:** "Skeleton first; horizon two quarters or more (Recommended)" — "Phase 1's
+sixteen floors on fictional data first; the inference lane's qualification second; Phase-2
+exit after the gate. The plan is sized to two quarters or more."
+
+**Not selected:**
+- "Skeleton first; horizon one quarter" — "As above, and the hand cuts the inference lane's
+  depth and every non-floor lane to reach the gate inside one quarter; what is cut is
+  listed in the plan of record."
+- "Shadow-ready for one campus first" — "Phase-2 items (SSO, CMMS adapter, HECVAT/VPAT, real
+  wires behind your word) are pulled ahead of floors that a real campus would not see
+  first; the hand brings the re-ordered floor list before building."
+
+**Amends or narrows:** Settles what answer 1 of 2026-09-14 left open: the order is Phase
+1's sixteen floors on fictional data, then the inference lane's qualification, then the
+Phase-2 exit, with 78's Phase-2 items placed directly behind the skeleton inside that
+order. The plan of record is sized to a horizon of two quarters or more; nothing is cut for
+a one-quarter horizon.
+
+**Interest:** not named to him. The hand has none.
+
+## WHAT BATCH 5 DOES NOT CHANGE
+
+No floor, number or ruling of the build is changed by a fact; each entry records the
+decision, not the fact. Nothing hold-close entered this file: no campus, person, date,
+conversation, cost or runway is named, and none will be. The contract's field is filled
+only when the second seat exists, by the hand under 66's second step.
+
+---
+
+## BATCH 6 — the witness offices, ratification recovery, Q11/Q12, the accounts — answered 2026-09-24 ~04:30 IST
+
+## 82 · THE WITNESS OFFICES ARE REVIVED ON CADENCE, RUN BY THE CHECKING LINEAGE — RULED 2026-09-24
+
+**Asked:** "D-10 · The two AI witness offices vested 2026-07-31 (E19.8; monthly cadence,
+E16.5) have had no run since 2026-08-21 (1_Truth/audits/, cited by path), and the
+contract's renewal condition names "witness findings ≤P2 open". What happens to them?"
+
+**Selected:** "A — revive on cadence, run by the checking lineage (Recommended)" — "The
+offices run monthly as AI offices by the checking lineage (ruling 65), their reports
+landing under the evidence rule (SR-6). The first consolidation is a report and lands
+nothing constitutional."
+
+**Not selected:**
+- "B — fold into the weekly digest and the crucible pass" — "E16.5 is amended by your hand;
+  the offices' questions are asked in the weekly digest and answered at the crucible pass."
+- "C — leave lapsed" — "No run; the renewal condition is reported as unmet in every digest."
+
+**Amends or narrows:** Nothing; E19.8 and E16.5 are applied. The two AI witness offices run
+monthly, by the checking lineage of 65 (never by the build hand, whose work they witness);
+their reports land under the evidence rule (rulings 18 of 2026-09-12 and 56 of 2026-09-23;
+SR-6 if granted). The first act is a consolidation report of what lapsed since 2026-08-21;
+it lands nothing constitutional, and the vault's audit files are his alone to write.
+
+**Interest:** not named to him. The hand has none; the offices witness it.
+
+## 83 · RATIFICATION RECOVERY PROCEEDS BY BOUNDED CURRENT REPLACEMENT — RULED 2026-09-24
+
+**Asked:** "D-11 · The ratification-recovery question (asked 2026-09-19;
+RATIFICATION-RECOVERY-DECISION.md with its advisory review): may a present operator's
+judgment, bound to the reviewed sources and never backdating the earlier act, replace an
+earlier ratification (bounded current replacement), or does each earlier act need your
+individual disposition? It gates recovery discharge (M-6/M-7), not today's critical path."
+
+**Selected:** "A — bounded current replacement (Recommended)" — "As proposed: a present
+operator's judgment bound to the reviewed sources; the earlier act is never backdated; the
+replacement is recorded as its own dated act."
+
+**Not selected:**
+- "B — your dispositions for terminal-quarantine only" — "Bounded replacement for the rest;
+  each terminal-quarantine item comes to you individually."
+- "C — your disposition for every item" — "Every earlier act waits for your word, one by
+  one."
+
+**Amends or narrows:** Settles the question of 2026-09-19 as
+`RATIFICATION-RECOVERY-DECISION.md` (digest beginning `26b290b6`) proposed: a present
+operator's judgment, bound to the reviewed sources, replaces the earlier ratification as
+its own dated act; the earlier act is never backdated or rewritten. Recovery discharge
+(M-6/M-7) may proceed on it when its lane reaches it; it is not on the critical path.
+
+**Interest:** not named to him. The hand has none today.
+
+## 84 · Q11 AND Q12 STAY DEFERRED — RULED 2026-09-24
+
+**Asked:** "D-12 · Q11 (hidden-evaluation custody) and Q12 (people, access, review windows,
+procurement) were deferred by you on 2026-09-14. They gate qualification acceptance and
+human language review, not engineering. Is there anything in either you would regret not
+having decided this quarter?"
+
+**Selected:** "Nothing; both stay deferred (Recommended)" — "As you said on 09-14; the hand
+keeps both from becoming a fork and brings them in the phase-gate digest."
+
+**Not selected:**
+- "Q11 at the next weekly sitting" — "The hand brings the custody options for the hidden
+  evaluation set, with evidence, at the next sitting."
+- "Q12 at the next weekly sitting" — "The hand brings the roles-and-access shape (who
+  reviews language, who holds which key, which windows) at the next sitting."
+- "Both at the next weekly sitting" — "Both briefs at the next sitting."
+
+**Amends or narrows:** Nothing; his deferral of 2026-09-14 is confirmed. Both return in the
+phase-gate digest; the hand keeps neither from becoming a fork by building nothing that
+presumes an answer.
+
+**Interest:** not named to him. The hand has none.
+
+## 85 · THE SES TEST-MAIL DOMAIN THIS WEEK, BY HIM; TWILIO WHEN THE PILOT SHAPE NEEDS IT; AWS/ECS STAYS PHASE 2 — RULED 2026-09-24
+
+**Asked:** "D-13 · The calendared founder acts were AWS (week 2), Anthropic (week 5), SES
+plus a test-mail domain (week 9) and the key ceremony (week 12); answer 40 chose local now
+and AWS/ECS later with no purchase now; only the mind's Fireworks run is in the record. For
+Phase 1 the hand needs only the SES test-mail domain and, for real SMS reach, a Twilio
+account with toll-free verification (ruling 71); the demonstration runs on fakes without
+them. Which do you do, and when?"
+
+**Selected:** "SES domain this week; Twilio when the pilot shape needs it (Recommended)" —
+"You register the test-mail domain and verify it in SES this week (the hand writes the
+exact steps; no key ever enters the repository); Twilio waits for the conversation to
+become a pilot; AWS/ECS stays Phase 2."
+
+**Not selected:**
+- "Both this week" — "SES and Twilio both; the hand writes both step lists tonight."
+- "Neither yet" — "Phase 1 demonstrates on fakes disclosed as fakes; AC-1 stays "not met"
+  on real reach until you say."
+
+**Amends or narrows:** Answer 40 of 2026-09-14 (local now, AWS/ECS later, no purchase now)
+is confirmed for compute. The SES test-mail domain is his act this week, on his own
+accounts; the hand writes the step list as a document in `exchange/` naming no key, no
+account identifier and no domain, and the domain's name enters the repository only as a
+configuration value he places outside the tree (`.env`, never opened by the hand). Twilio
+waits for the pilot shape (78). Until his domain exists, the email channel demonstrates on
+the ruled fake wire (71).
+
+**Interest:** not named to him. The hand's interest is that AC-1's email channel can be
+demonstrated on a real wire without its own hand touching an account.
+
+## WHAT BATCH 6 DOES NOT CHANGE
+
+No real wire is connected by anything here; 85 is his act on his accounts, and the hand
+never sees a key. The vault's audit files stay his (82). No earlier ratification is
+backdated (83). Q11 and Q12 remain open and unbuilt-upon (84).
+
+---
+
+## BATCH 7 — consolidation, the small acts — answered 2026-09-24 ~04:40 IST
+
+*Noted, not renumbered:* at 04:09 IST he also ruled in his other session (the campaign
+lineage), which recorded those selections in its own `RESUME-2026-09-23.md`; this hand
+verified that record. One of them, the one-review landing process, meets rulings 61 and 64;
+its reconciliation was put to him here and is ruling 89. On the standing rules he did not
+select in this batch but asked the hand for its recommendation on each; that is batch 8.
+
+## 86 · THE CONSOLIDATION INVENTORY IS THE CHECKING LINEAGE'S REPORT; HE RULES ON THE TARGET TREE AT A SITTING — RULED 2026-09-24
+
+**Asked:** "D-14 · Under your leanness ruling (ruling 8 of 2026-09-12: inventory first, no
+deletion before a ruling) the campaign directory holds 9,542 files under build/ and 8,156
+outside it; 14 worktrees exist; three lineages of records. Ruling 65 merges the dockets.
+What of the rest?"
+
+**Selected:** "A — inventory by the checking lineage; you rule at a sitting (Recommended)"
+— "The inventory is a report (nothing deleted); you rule on the target tree at a weekly
+sitting; the worktree rule (worktrees only outside checkouts) applies from now."
+
+**Not selected:**
+- "B — defer until Phase 1 exits" — "Nothing deleted and no inventory; the worktree rule
+  still applies."
+
+**Amends or narrows:** Nothing; ruling 8 of 2026-09-12 is applied. Nothing is deleted
+before his ruling at a sitting on the inventory the checking lineage produces. From now, a
+worktree of this repository is created only outside every checkout.
+
+**Interest:** not named to him. The hand has none.
+
+## 87 · THE FOUR SMALL ACTS: ALL FOUR, EACH BROUGHT AS A FINAL WORD AFTER THE HAND'S WORK IS DONE — RULED 2026-09-24
+
+**Asked:** "D-15 · Five small acts are yours alone. Tick each you want done today or made
+standing by this selection; whatever is unticked stays docketed with its evidence."
+
+**Selected, all four:**
+- "section22-count re-seal today" — "3_Engineering.md's bootstrap sentence says four blocks
+  where five exist (FORK_SECTION22_2026-09-05.md); you re-seal the sealed canon with the
+  count corrected in your commit today."
+- "pii-report-gap rule, standing" — ""A document about a person-data violation names the
+  class and the cure, never the value" becomes standing by this selection (proposed by the
+  maker, endorsed by the hand; SR-6's sibling)."
+- "co-keeper Vision text in your commit today" — "Answer 36 chose the seat and the trigger;
+  the hand prepares the exact 1_Vision.md text tonight for your enacting commit, your hand
+  only, with the vault's pin ceremony after."
+- "vault owed rows: yours, not today" — "The master §18 seal row, the E4.1 amendment MX-03
+  and the E4.4 traveler budget (1_Truth/audits/flags.md, by path) stay yours for another
+  day; nothing is built on them."
+
+**His words, added to the selection:** that he selected all four, and that for each the
+hand is to do every piece of work that needs no hand of his first, and then bring him one
+final word naming exactly the step he takes or the thing he does.
+
+**Amends or narrows:** The pii-report-gap rule is standing from this selection: a document
+about a person-data violation names the class and the cure, never the value. The
+section22-count correction and the co-keeper Vision text are his acts in his enacting
+commit (66), on texts the hand prepares; the letter forks return at their arcs as ruled;
+the vault's owed rows stay his for another day.
+
+**Interest:** not named to him. The hand has none.
+
+**Executed:** nothing yet. The final words go into the enacting package.
+
+---
+
+## BATCH 8 — the standing rules, the one-review process — answered 2026-09-24 ~04:50 IST
+
+## 88 · SR-2(ii), SR-2(iii), SR-3, SR-6, SR-7, SR-10 AND SR-11 ARE GRANTED AS RECOMMENDED — RULED 2026-09-24
+
+**Asked:** "My recommendation on the seven, at highest discretion: grant all seven, with two
+clarifications. SR-2(ii) and (iii), SR-3 and SR-6 are engineering hygiene no ruling of
+yours ever reserved, and each has a measured cost today (your other session's RED came from
+the scanner walking my worktree; a scanner exemption was asked per record; migration numbers
+wait on P0; evidence landings ran to 465 MB). SR-11 is answer 1's own words made a
+checklist. SR-10 is how you review after the fact (ruling 13) without reading transcripts:
+a one-page digest daily at 09:00 IST, the weekly batch carried in Monday's digest and
+answered whenever you sit, a phase-gate digest, a page only for a P0 or a never-line
+collision. SR-7 is the one that extends my own discretion, and I say so: ruling 33 already
+says the hand never blocks on you, and the presumed-rulings ledger exists; SR-7 adds a
+72-hour clock that starts at the digest naming the fork, and a low-reversal-cost test (a
+revert restores the prior state, nothing reaches a person, no anchor moves, no never-line
+item is touched). Under your 04:09 directive to remove every block on the build, I recommend
+granting it; without it every collision waits for you by default. Do you grant?"
+
+**Selected:** "Grant all seven as recommended (Recommended)" — "SR-2(ii), SR-2(iii), SR-3,
+SR-6, SR-7 with the clock starting at the digest, SR-10 with 09:00 IST and Monday, SR-11 as
+written."
+
+**Not selected:**
+- "All but SR-7" — "Collisions with a ruling always wait for your word; the hand continues
+  every independent lane meanwhile."
+- "All but SR-7 and SR-10" — "No fixed digest hour; the hand reports when it has something;
+  collisions wait for you."
+
+**Amends or narrows:** The seven rules are granted with the text of
+`exchange/DECISION-BRIEF-2026-09-24.md` §5 at `b2970af9` and the two clarifications above.
+SR-2(ii): the scanner's subject is the tracked tree of the commit under test, never the
+filesystem — a checker change, landed under 89. SR-2(iii): raw rehearsal records stay on
+pushed evidence branches, pinned by digest from the landed report, never on `main`, and no
+per-record exemption is ever asked. SR-3: migration numbers are allocated at landing time
+by the landing hand; ruling 44's 0124 stays P0's; never a founder act. SR-6: rulings 18 of
+2026-09-12 and 56 of 2026-09-23 are standing. SR-7 extends ruling 33 of 2026-09-13: on a
+collision the hand files the fork and takes the conservative reading; after 72 hours from
+the digest that names it, and only where a revert restores the prior state, nothing reaches
+a person, no anchor moves and no never-line item is touched, the hand proceeds under its
+first recommendation as a PRESUMED RULING in the ledger and says so in the digest; the
+never-line is never crossed by silence. SR-10: a one-page digest daily at 09:00 IST; the
+weekly batch in Monday's digest, answered when he sits; a phase-gate digest; a page only
+for a P0 or a never-line collision. SR-11: the three stages of "done" as written.
+
+**Interest:** named to him in the question (SR-7).
+
+**Executed:** nothing yet. The first digest is due 2026-09-24 09:00 IST.
+
+## 89 · THE LIGHTER PROCESS FOR EVERY LANDING; INSTRUMENT CHANGES KEEP THE BYPASS DOOR — RULED 2026-09-24
+
+**Asked:** "Your other session recorded at 04:09 IST, and I verified against its record:
+"Now, lighter process": required CI stays (the oracle and the checker, three trailers); one
+independent review, and only behaviour or security findings block; the CI door advisory; a
+short commit body and a one-line log entry; the build hand merges on green. Rulings 61
+(always two checkers) and 64 of today (two checkers plus a third door for instruments) say
+more. Which applies to this build hand from now?"
+
+**Selected:** "Lighter process for all; instruments keep the bypass door (Recommended)" —
+"Product and records landings: green CI plus one independent review by a non-builder
+(behaviour or security findings block), and the build hand merges. Instrument changes
+(checkers, gates, guards, workflows, tools/): the same, plus one more door charged only
+with the bypass question, the register, the revert path and your digest. The two-checker
+floor of rulings 61 and 64 is narrowed to one for the build phase."
+
+**Not selected:**
+- "Lighter process for everything, no exception" — "One review for instrument changes too;
+  the register is still kept. The 2026-09-13 lesson (two cleared a bypass, a third vantage
+  caught it) is set aside for speed."
+- "Lighter for product; 64 as written for instruments" — "Product and records landings on
+  one review; instrument changes keep two checkers plus the third door."
+
+**Amends or narrows:** For the build phase, the two-checker floor of ruling 27 of
+2026-09-13, ruling 61 of 2026-09-23 and ruling 64 of today is narrowed to one: a product or
+records landing needs green CI (the oracle and the deterministic checker, three trailers),
+one review by an agent that built none of it in which only a behaviour or security finding
+blocks, a declared basis, a short commit body and a one-line log entry, and the build hand
+merges on green; the CI door is advisory. An instrument change (a checker, gate, guard,
+workflow or `tools/` instrument) needs the same and one more door charged only with the
+bypass question, its entry in the append-only checker-change register, a revert path and
+his after-the-fact digest. This is consistent with his selection of 04:09 IST in the other
+session and states how it meets 61 and 64. Maker ≠ checker by agent is unchanged; the
+sealed set, branch protection, the freeze and the stamp stay his (ruling 20).
+
+**Interest:** not named to him in the question. The hand's interest is the plain one: fewer
+doors per landing.
+
+## WHAT BATCHES 7 AND 8 DO NOT CHANGE
+
+Nothing is deleted (86). No sealed file is touched by the hand (87: his acts, his commit).
+The never-line is untouched by SR-7 (88): silence never crosses it. No landing has fewer
+than one independent non-builder review (89), and no instrument change lands without the
+bypass door and the register.
+
+---
+
+## BATCH 9 — the seating sitting — answered 2026-09-24 ~05:00 IST
+
+## 90 · THE RIDE-BACK, SAMPLE, DISPOSITION AND CONSOLE SENTENCES ARE SEATED AS DRAFTED — RULED 2026-09-24
+
+**Asked, in four questions, one per section of `exchange/SEATING_DRAFTS_2026-09-02.md`:**
+§1 the ride-back (the carrying SMS, the page's lead, the twelve per-leaf questions with YES
+= the fix held and NO = it did not and "I can't tell from here" sealing nothing, the three
+buttons, the closing line); §2 the affected sample (the carrying SMS, the page's lead and
+question, the three answers); §3 the reporter's return (six dispositions and the appeal);
+§4 the two verification headlines on the console and the three class phrasings (the
+reporter's word · a sample of those affected · an operator's attestation). Each question
+quoted the sentences and offered "seat all as drafted", "seat all but these", or "I will
+write them in my own words".
+
+**Selected:** "Seat all of §1 as drafted"; "Seat all of §2 as drafted"; "Seat all of §3 as
+drafted"; "Seat both headlines and the three class phrasings as drafted".
+
+**Amends or narrows:** Discharges the seating act owed since ruling 8 of 2026-09-02, for
+every sentence in §1–§4 of the drafts; item 14 of ruling 10 of 2026-09-12 is released. The
+seated register is `exchange/SEATED_SENTENCES_2026-09-24.md`, the drafts' §1–§4 copied
+byte-for-byte; he strikes or amends by a dated line appended there or at a sitting (69).
+Where his own lane already holds a leaf's question, his stands. The D-02 tripwire stems are
+not seated (drafts §5) and remain his.
+
+**Interest:** not named to him. The hand's interest is that AC-1's ride-back can be built
+on seated words.
+
+**Executed:** the register created and committed with this batch. No sentence is wired
+into code by this record; that is a landing under 89.
+
+---
+
+## A CORRECTION OF THE BATCH TIMES — appended 2026-09-24 04:35 IST, never edited above
+
+The "~HH:MM IST" labels on batches 2–9 above are the hand's estimates and overran the
+clock: the session's clock read 03:42 IST just after batch 1 was answered and 04:33 IST
+just after batch 9 was answered, so all nine batches were given between about 03:35 and
+04:30 IST. The order of the batches and everything else in each entry is unaffected; the
+labels stand as written because this file is append-only, and this note governs.
+
+---
+
+## 91 · THE MIND AT THE TOP, THE HANDS BELOW — GIVEN 2026-09-24 ~04:45 IST, IN HIS OWN WORDS
+
+**What it is.** A standing principle for all work in the Claude Code harness, given by him
+in session as a written statement, not a selection. Its full text, in his words, is
+recorded durably outside this repository, in his harness instructions (`~/.claude/CLAUDE.md`,
+section "The mind at the top, the hands below") and in the hand's memory; it governs how
+the hand spends judgment and compute, not what the platform is, so it is summarised here
+and not reproduced.
+
+**In substance.** The orchestrating session (Claude Fable 5.1 at maximum reasoning) holds
+the picture, decides, briefs, delegates, verifies and is accountable to him; every maker,
+checker, investigator, door and witness is by default a Claude Opus 5.5 sub-agent at
+extra-high effort; if Fable's limits are hit, the orchestrator falls back to Opus 5.5 at
+maximum reasoning. Briefs are complete and self-contained; every report is a claim the
+orchestrator verifies against the bytes; makers and checkers stay separate by agent; the
+orchestrator does a task itself only when delegating would cost more, and says so; a
+Fable sub-agent is spawned only on his word or for a checker whose mandate is a genuinely
+different vantage, each exception named with its reason; cost is measured and reported;
+process is not work; the laws are never eroded for autonomy; a contradicting harness
+setting, agent definition or skill is reported to him, never silently obeyed; and before a
+session's first delegation the hand asks once whether it is the best use of the mind at
+the top and of the hands below.
+
+**Exceptions named, with the reason.** Four agents were dispatched between ~04:10 and
+~04:30 IST, before this principle arrived, on the harness default (the orchestrator's own
+model, Claude Fable 5.1): worker 4422 (the Journey-2 organ-and-arm maker), 4423 (the
+acceptance-map investigator), 4424 (the instrument maker: D10 v3 and the scanner cure) and
+4425 (the door on the records landing). They were left to finish rather than re-dispatched,
+because their work was under way and a restart would have spent more than it saved; their
+outputs are verified as any other's. One further agent, a harness-documentation lookup
+(how agent definitions set model and effort; whether a fallback and per-agent cost are
+configurable), runs on its own definition's model, because its mandate is the harness, not
+the platform. Every dispatch after this entry names Opus 5.5 at extra-high effort unless
+this entry's rule for exceptions is met and the exception is recorded.
+
+**Executed.** His global harness instructions and the hand's memory carry the full text;
+the agent definitions that make the default mechanical are written as soon as the harness
+lookup returns the exact keys; any setting the harness cannot make automatic (the
+fallback of the orchestrator's own model, if it cannot) is reported to him as such.
+
+---
+
+## A NOTE FROM THE RECORDS DOOR — appended 2026-09-24 ~05:05 IST, never edited above
+
+The door on the records landing (worker 4425) read seven rulings whole against their quoted
+selections and found no Amends line that contradicts its selection, and four that go
+beyond the selected words in labelled or minor ways, named here so his eye can find them:
+78's Amends line enumerates the Phase-2 items from the unselected option's text and adds
+"for the pilot's system"; 79's states a date to the day (2026-12-23) as the arithmetic of
+"ninety days"; 80's states the hand's interim default, labelled as the hand's; 87's names
+the letter forks (the brief's fifth small act, "nothing to decide today") as "as ruled"
+though they were not an option. Each is the hand's reading, not his word, as this file's
+rule says; he may strike any of them.
+
+---
+
+## BATCH 10 — D10 v3 and G-1, and the §22 seal — answered 2026-09-24 ~05:25 IST
+
+## 92 · D10 v3 AND G-1 LAND JOINTLY, AS ONE UNIT, AFTER THE RECORDS LANDING — RULED 2026-09-24
+
+**Asked:** "Two facts from the instrument maker, which I verified in its report: the D10 v3
+guard's copy catalog is bound to the bytes of G-1's CaseRoom with the product cure applied,
+so on main without G-1 the guard is RED (nine failures) and it is GREEN only on the
+combination the two readers approved. Ruling 70's selected text put D10 v3 first and G-1
+after. Do they land jointly?"
+
+**Selected:** "A — jointly, one landing (Recommended)" — "G-1, the product cure and the guard
+land as one unit after the records landing, under 89 with the bypass door and the register
+entry for the guard. Reversible by one revert. Ruling 70's sequence is read as satisfied by
+the joint landing; nothing else changes."
+
+**Not selected:**
+- "B — re-derive the catalog against main" — "The catalog is re-bound to main's CaseRoom,
+  holding your six W1–W6 entries and re-binding the machine entry; a fresh two-reader pass;
+  the guard's own assertion changes; the entries are re-seated when G-1 lands later."
+- "C — G-1 alone first, sentence reworded" — "G-1 lands first with its one refused sentence
+  reworded to pass the current guard (ruling 70's option B); D10 v3 lands after, re-bound
+  then."
+
+**Amends or narrows:** Ruling 70's sequence ("D10 v3 lands first … then G-1 is re-doored on
+the green oracle and lands after P0") is read as satisfied by one joint landing of G-1
+(sixteen files, migration 0125), the D10 product cure and the D10 v3 guard, after the
+records landing and after P0 (landed as `555d21e4`); the guard within it is an instrument
+change under 64 and 89 (the bypass door, the register's first entry, a revert path, his
+digest). The finding that made the question — the catalog's binding to G-1's bytes — is
+`exchange/instruments-2026-09-24/MAKER-REPORT-4424.md` §1.6 on branch
+`claude/instruments-2026-09-24`.
+
+**Interest:** not named to him. The hand's interest is one landing instead of two.
+
+## 93 · THE §22 WORKFLOW SEAL IS HIS ACT 10 IN HIS ENACTING COMMIT TODAY — RULED 2026-09-24
+
+**Asked:** "The guard's TypeScript extractor needs the locked web toolchain inside the Python
+CI shards, and the sealed §22 workflow has no Node step, so every shard REDs on the guard
+until the sealed workflow gains Node 22 and npm ci. That change is yours alone (cliff 8;
+E4.2, E17.1, E19.7). It was prepared on 2026-09-14 as a two-file supplement
+(3_Engineering.md's §22 workflow block and §18 registry row; check_pins.py's two seal
+constants) plus the materialized workflow from the D10 candidate patch, doored twice
+(APPROVE, bounded; SAFE, bounded mechanical), the twelve seal tests passing on the overlay.
+When do you seal it?"
+
+**Selected:** "A — in your enacting commit today, as act 10 (Recommended)" — "The hand
+prepares the exact steps (apply the supplement and the workflow, run the seal tests and the
+pin check, the vault §18 row and the master's template afterwards by your hand); one commit
+of yours carries everything; G-1 and D10 land right after it."
+
+**Not selected:**
+- "B — a separate commit of yours this week" — "Today's enacting commit stays as prepared;
+  the §22 seal is a second commit when your calendar allows; G-1 and D10 wait on it."
+- "C — not yet" — "The seal waits; D10 v3 stays preserved and G-1 is handled under the
+  first question's option C or stays preserved too."
+
+**Amends or narrows:** Nothing of his; ruling 20 (the sealed set is his) is applied: the
+§22 workflow block, the §18 registry row, the two seal constants in `evals/check_pins.py`
+and the materialized `.github/workflows/ai-code-gates.yml` change by his hand only, in his
+enacting commit of today (66), from the preparation of 2026-09-14
+(`exchange/wording-enactment-2026-09-14/section22-preparation/` and the D10
+evidence-candidate's workflow hunk). The vault's §18 row and the master's template are his
+acts after the merge. The hand prepares the steps and touches no sealed byte in any tree.
+
+**Interest:** not named to him. The hand's interest is that the D10 guard can be green in CI.
+
+**Executed:** nothing yet. Act 10 is prepared into the enacting package.
+
+---
+
+## HIS RULINGS OF 2026-09-24 GIVEN IN THE CAMPAIGN SESSION — RELAYED AND VERIFIED, NOT RENUMBERED (appended 05:50 IST)
+
+The campaign session (the other hand) ended at about 05:40 IST on his selection "Message
+build hand, then end (Recommended)". It recorded his selections of the day in its own
+`RESUME-2026-09-23.md` (under `~/Work/libration-campaign/`, outside this repository) and
+relayed them to this hand at its close. This hand verified each against that record; where
+a relayed phrase is not found there, it is said. They are his rulings given there; this file
+lists them so the platform's record is whole, and does not renumber them.
+
+- **~03:40 IST — "Ready + product, lean rules (Recommended)"**, verbatim in that record:
+  "Land #175, doctrine-min and the amendment, then P0 and item 1. Park the stamp, evidence
+  archive, 13-file cleanup and handoff note. One code + one text review; only behaviour or
+  security findings block; 2 rounds, then land or ask you." (Not selected: "Only what's
+  ready now"; "Stop now"; "Keep the full queue".) Verified at that record's 03:40 entry.
+- **~03:45 IST — "Ready first; P0 never waits (Recommended)"**: relayed as "Land the
+  amendment now while P0 is finished. P0 goes the moment it's ready and never waits on
+  anything else." Not found under that phrase in the record read by this hand; the relay
+  itself says it was superseded in effect by the 04:09 parking of the amendment.
+- **~04:09 IST — four selections** (verified at the 04:09 entry): Q1 "Park it
+  (Recommended)" — the ceremony amendment is parked (its signed R17f stays revivable in the
+  campaign workspace); Q2 "I fix the two, no re-review (Recommended)" — P0's two false text
+  sentences fixed by that hand without re-review; Q3 "Hand it to the build hand
+  (Recommended)" — item 1 is this hand's; Q4 "Now, lighter process (Recommended)" — carried
+  here as ruling 89.
+- **~05:17 IST — the clean-up of the campaign workspace** (verified at the 05:17 entry):
+  "Delete as planned, keep reports (Recommended)"; "No archive"; "Delete all dead refs
+  (Recommended)"; "Keep both (Recommended)". Dead branches were deleted only where each
+  commit equalled GitHub's `refs/pull/N/head`.
+- **~05:34 IST — "Message build hand, then end (Recommended)"** (verified at the 05:34
+  entry): the campaign session ended after its hand-over message.
+
+**What these park, stated so `main`'s law is not read as still promising them.** Rulings
+50–52 of 2026-09-15 and 56 and 60 of 2026-09-23 promised landings — the ceremony amendment
+carrying 51/52's enforcement, the evidence landing, and the thirteen-file cure — that his
+selections of 03:40 and 04:09 today PARK. Nothing on `main` says so yet; this entry does.
+The parked packages stay untouched by this hand (their status is his; the amendment's
+R17e and R17f hunks may be cut into an instrument landing under 64/89 only as new work,
+doored afresh).
+
+**The merge method.** Ruling 57 of 2026-09-23 (`gh pr merge <N> --rebase --delete-branch`
+for single-commit landings, because a squash moves the co-author line and `main` then
+parses no `Landing-Basis`) is what this hand uses; `exchange/THE_HANDOFF.md:1129` and
+`scripts/land.sh:612` still teach `--squash` and are corrected when next touched.
+
+---
+
+## BATCH 11 — THE NOW SITTING'S SELECTIONS, put with THE LIST — answered 2026-09-24 ~06:30 IST
+
+## 94 · THE ADDENDA ARE ENACTED VERBATIM, WITH 67'S SUBSTITUTION AND DATED READ-WITH NOTES — RULED 2026-09-24
+
+**Asked:** "N4(a) · Answer 30 approved the R1/R2 addenda BY DIGEST (contract-addendum.md
+c5de9fac…, standing-addendum.md 18f25e79…). Since then, your rulings 66, 67 and 89 and the
+parking of the packages changed what four of their sentences say. How are they enacted in
+your commit today?"
+
+**Selected:** "A — verbatim + 67's substitution + dated READ-WITH notes (Recommended)" —
+"The approved words unchanged; the one sentence you struck by ruling 67 replaced as you
+ruled; after each addendum a dated note in your voice listing what 66, 89, the landed
+doctrine-min and the parked packages did to it. Your approval by digest stays true; nothing
+needs re-approval."
+
+**Not selected:**
+- "B — edit the texts to today's law" — "The four sentences rewritten to match 66, 89 and
+  the parkings. A new text: it needs your re-approval and a fresh door before it is
+  enacted."
+
+**Amends or narrows:** Nothing; it fixes the shape of 66's first step. The two files answer
+30 bound by digest are enacted word for word (the applier refuses any other bytes), with
+exactly the one substitution ruling 67 ordered, and after each a dated READ-WITH note that
+names what later rulings did to its sentences (66's second step; 89's one review; the
+narrowing of the checker-change exception by 64 and 89; the landed doctrine-min and the
+parked packages' status; the resolution of the contract addendum's citation; and that
+SR-7 of ruling 88 supplies no answer to a question reserved to him). The notes change no
+approved word.
+
+**Interest:** not named to him. The hand's interest is that its first attempt drafted the
+wrong text, and the sweep that caught it is why this question was asked.
+
+## 95 · SR-12: A TEXT HE RATIFIED BY DIGEST IS ENACTED BY THE HAND'S COMMIT, WITH A DOOR AND THE MECHANICAL PIN RE-SEAT — RULED 2026-09-24
+
+**Asked:** "N4(b) · Six of the stretch's landings (U5, N11a–c, U10, N9a) wait only for canon
+enactments of texts you already ratified by digest: Q5's twelve-clause amendment
+(9968ea75…), Q6's untimed-confirmation design addendum (1b6823a4…) and its control labels
+(be3b4529…), E-1's schema, and the contract's token-budget words (ruling 80). Each is today
+an act of your hand. Do you grant SR-12: a text you ratified by digest is enacted by the
+hand's commit under 66's second step, with one independent door and the pin re-seat done
+mechanically by the same script your commit uses (the seven Vision sites, CONTRACT_SHA256,
+VISION_SHA_PREFIX)? Not covered: the covenant, the Card, §22's blocks and seal,
+FLOORS_SHA256 and any floor narrowing. Flagged: this makes my work easier; it removes six
+founder-gated landings and the two pin constants from your desk."
+
+**Selected:** "A — grant SR-12 as stated (Recommended)" — "Ratified-by-digest texts are
+enacted by the hand with a door and the mechanical pin re-seat; the READ-WITH discipline
+holds (no ratified word edited). Reversible: revert, or withdraw the grant."
+
+**Not selected:**
+- "B — grant for ARCHITECTURE.md only" — "Q5, Q6's design addendum and E-1 by the hand;
+  the contract's words and check_pins.py's constants stay your commit (a founder act each
+  time the token field or a contract row changes)."
+- "C — keep every canon enactment mine" — "The hand prepares each as an act in a package
+  like today's; six landings wait on your next sitting."
+
+**Amends or narrows:** Extends ruling 66's second step and narrows ruling 64's reservation of
+`evals/check_pins.py` and the hand's own reading of 72 ("ARCHITECTURE.md is edited by no one
+but him"): a text he ratified by digest in session (today: answers 34 and 35 of 2026-09-14
+and their bound files; E-1's schema when its text is bound; the contract's token-budget
+words of 80) is enacted by the hand's commit carrying the ratified bytes verbatim, the
+session reference and a dated READ-WITH note where later rulings bear on it, reviewed by
+one independent door, with the pin constants the enactment moves (`VISION_SHA256`,
+`CONTRACT_SHA256`, `VISION_SHA_PREFIX`, the seven Vision pin sites) re-seated by the same
+script his own commit uses. NOT covered, and still his hand: `1_Vision.md`, the Card, the
+five §22 blocks and their seal, `FLOORS_SHA256` and any narrowing of a floor (floors law 7).
+
+**Interest:** named to him in the question.
+
+## 96 · FLOORS LAW 4 IS AMENDED FOR PHASE 1: THE TIMED FLOORS RUN ON THE PINNED SMALL BOX, AND AGAIN ON STAGING AT PHASE 2'S EXIT — RULED 2026-09-24
+
+**Asked:** "N4(c) · A fork nobody had asked: floors law 4 says timed floors (AC-5's 200 runs,
+AC-12's 2,000 ev/s × 60 min, AC-15's restore leg) run on "production-shaped staging", which
+is Gate A's cloud; your ruling 85 keeps AWS/ECS in Phase 2 and ruling 81 puts Phase 1's
+sixteen floors first. As ruled, the phase gate cannot be met inside Phase 1. Which way?"
+
+**Selected:** "B — amend law 4: Phase 1 runs them on the pinned small box (Recommended)" —
+"Your recorded amendment (floors law 7): for Phase 1 the timed floors run on a pinned
+container on this machine (the "pinned small box" AC-12's own words name), the cloud runs
+repeated at Phase 2's exit. One line of yours, no money, reversible; the numbers keep their
+floors."
+
+**Not selected:**
+- "A — bring Gate A's infrastructure into Phase 1" — "AWS org and ECS staging now, on your
+  accounts and money; the timed floors run on the cloud inside Phase 1."
+- "C — let the phase gate fall to Phase 2's exit" — "Phase 1 closes on the fourteen
+  non-timed floors and the three timed ones are met at Phase 2's exit; the plan of record
+  says so."
+
+**Amends or narrows:** `exchange/MERGED_FLOORS_PROPOSAL.md` law 4, by his recorded amendment
+under its law 7, enacted by his own hand (the floors' pin `FLOORS_SHA256` is his; 95 does
+not cover it): for Phase 1, the timed and load floors (AC-5, AC-12's throughput and
+freshness legs, AC-15's restore leg) run on the pinned small box — one container on the
+build machine with pinned CPU and memory, the pins recorded in every run's record, the
+separate load generator, warm-up, preloaded data at scale and three runs with the worst
+complete run graded kept as law 4 says — and are run again on production-shaped staging at
+Phase 2's exit before any real use. No floor number changes. The amendment's text is
+prepared by the hand as act 11 of his enacting commit; he writes it as he would.
+
+**Interest:** not named to him. The hand's interest is that Phase 1's gate becomes reachable
+on this machine.
+
+## 97 · THE SES ADAPTER MAY SEND FICTIONAL MAIL TO HIS OWN VERIFIED RECIPIENT ONCE HIS DOMAIN IS VERIFIED — RULED 2026-09-24
+
+**Asked:** "N4(d) · When your SES test-mail domain is verified this week: may the hand connect
+the SES adapter for FICTIONAL sends to your own verified recipient only, the key living in
+your .env and read by the app process (the hand never sees, holds or prints it; ruling 32),
+so AC-1's email channel gains its first real-wire `dispatched` row in the export?"
+
+**Selected:** "A — yes, bounded to the sandbox and my verified recipient (Recommended)" —
+"One fictional send per rehearsal to your verified address; SES stays in its sandbox;
+nothing to any other address; the row is disclosed as a real wire in the export."
+
+**Not selected:**
+- "B — not yet; fakes only" — "The adapter lands behind the seam; no real send until a
+  later word from you."
+
+**Amends or narrows:** A bounded grant under ruling 20's clause "touches anything reaching
+a real person or real data": the one real wire it opens is Amazon SES in its sandbox,
+sending fictional notices to his own verified recipient address and to no other, the key
+in his `.env` read by the application process only (ruling 32: the hand never holds a
+credential), each such row disclosed in the export as a real-wire `dispatched` state. It
+takes effect on his word "the SES domain is verified" (85). Twilio and every other wire stay
+closed.
+
+**Interest:** not named to him. The hand's interest is AC-1's email channel on a real wire.
+
+## WHAT BATCH 11 DOES NOT CHANGE
+
+No approved word of the addenda is edited (94). The covenant, the Card, §22's blocks and
+seal, `FLOORS_SHA256` and every floor's number stay his (95, 96). No wire but SES's sandbox
+to his own verified address opens, and only on his word (97). Nothing reaches a real
+person.
+
+---
+
+## TWO NOTES FROM THE DOOR ON THE SECOND RECORDS LANDING — appended 2026-09-24 09:35 IST, never edited above
+
+1. **Ruling 97's Amends line dropped a bound the selected option carries.** The option he
+selected reads "One fictional send per rehearsal to your verified address"; the Amends line
+speaks of fictional sends without the per-rehearsal bound. The grant is one fictional send
+per rehearsal, as selected; the Amends line is not a widening, and the SES adapter's maker
+and door are briefed on that bound.
+2. **Two more time labels ran ahead of the clock.** Batch 10's "~05:25 IST" and the relayed
+section's "05:50 IST" are later than the commits that recorded them (05:02:41 and 05:35:42
+IST by the branch's own history); the digest of 09:00 IST said the labels had been corrected
+by dated notes, which was true only of batches 2–9. The labels stand as written; the commit
+times govern.
+
+## 98 · THE SUPERVISED ONE-TIME EXCEPTION FOR THE ENACTING COMMIT — RULED 2026-09-24, in session, by remote control
+
+**Asked by him first (verbatim):** "Of all the things that you need me to do, which seem like 11 acts, can you do any or ideally all of them on your own if I give you a special exemption and my blessing? You will perform those carefully under my name while I watch."
+
+**The hand's counsel (its reply, in substance):** not under his name — his own instruction "never write my authorship for me", the §AMENDMENT clause ("only a commit authored by him enacts") and ruling 20 (the hand never edits a sealed file; ruled permanently) all say so, and the seal tests check pins, not authors, so the law is the only guard; everything short of that, yes: one paste-ready block per step with the hand verifying each output.
+
+**His ruling (verbatim):** "I'm away from my computer and connected to this session through remote control. I can watch everything you do in real time and will step in if something looks wrong, but I won't be back at the machine for a while. So that our work isn't blocked, I'm granting you a one-time exception for this task: run the steps yourself, in order, from start to finish. This is a supervised exception, not a new default. Why this is the better path: if a command fails or produces unexpected output, you can diagnose, research, and fix it on the spot. If I ran the commands instead, you'd have to wait for me to relay every output back to you, and that back-and-forth would slow us down considerably. How to work while I'm watching: Go one step at a time. Before each command, state in one line what you're about to run and why. After each command, check the output against what you expected before moving on. If something fails, diagnose and fix it, then tell me briefly what went wrong and what you changed. Pause and ask me before anything destructive or hard to reverse: deleting data, force-pushing, dropping or migrating databases, changing credentials or production settings. When you're done, give me a short summary of what ran, what you fixed, and if the task(s) is/are complete. You have my go-ahead. Start with step one."
+
+**Amends:** rulings 20 and 66 for this one sitting only — the hand runs the enacting package's steps (acts 1–11, one commit) in his checkout, under his live watch by remote control; it is not a new default and does not touch the never-line otherwise (no force-push, no `--admin`, no push to `main`; the merge waits for his word; the vault acts wait for his word, since the vault may auto-publish). **The words stay his:** the commit message's wording is adopted or dictated by him in the session before the commit is made; the commit's body discloses that the hand executed under this ruling; the commit is authored under his git identity in his own checkout.
+
+**Executed:** by the hand, in this session, starting 15:24 IST, step by step, each step's output checked against the preparers' dry runs (4433, 4440, 4441) before the next.
+
+*Dated note under ruling 98, 15:26 IST: step 0 (act 10, `apply_section22.py`) was refused by the Claude Code auto-mode classifier before any edit — reason given: Self-Modification, because the applier rewrites `CLAUDE.md` and `.github/workflows/ai-code-gates.yml`, files the harness treats as its own instruction files. The harness told the hand not to pursue the same outcome by any other route, and the hand did not. Nothing changed: the enactment worktree `founder/enactment-2026-09-24` stands at main's tip 829dc8de, clean. The sitting waits for his own hand at the machine (the paste-ready blocks stand), or for a permission rule only he can set; the law and the harness point the same way.*
+
+*Second dated note under ruling 98, 15:37 IST — his words (verbatim): "I am lifting the auto mode classifier. So now you can start from step zero again and your edits will not be blocked. Perform the complete list of tasks from start to finish in a highly disciplined, careful, and meticulous manner. You have elevated responsibility." The hand proceeds from step 0 under ruling 98's conditions; no other landing merges to `main` until his enacting pull request is in.*
+
+*Third dated note under ruling 98, 15:44 IST — his word on the commit message, verbatim: "adopt". The two changes offered were: "each read and amended by me before this commit" → "each read to me and accepted by me before this commit"; and a closing paragraph "Executed by the accountable hand under my supervised one-time exception, ruling 98 of 2026-09-24, while I watched by remote control; the words are mine." The drafts stand as read.*
+
+*Fourth dated note under ruling 98, 15:48 IST — his word, verbatim: "merge". Given while pull request 203's shards and its CI door were still running and its dispatched door (worker 4492) had not reported; the hand executes the rebase merge when the door says SAFE and CI is green, and not before. The vault acts still wait for his separate word.*
+
+*Fifth dated note under ruling 98, 16:07 IST: the CI records door REFUSED pull request 203 (commit 263fca86) on four grounds — F-3.1 the commit body's list of standing-authority entries was four short (94–97 landed unlisted; the draft message predated their addition to the package); F-3.2 ARCHITECTURE.md now reads a 6.0 s first-progress budget inside a sentence that twice promises a landing "inside the ≤5s promise" (6.0 > 5) — an unreconciled sentence, his to word; F-8.1 twelve landed sites say "by the founder's own hand/commit" while the commit body discloses execution by the hand — the keystroke admission is owed at those sites; F-8.2 ruling 98 was not on main (unretrievable to the door), outside the "63–97" range the landed text names, and absent from the Landing-Basis trailer, and the standing addendum's own words say an agent-authored commit does not supply authorship. The hand does not merge (ruling 28: a refusing checker blocks the hands, with no override below him). Cure planned: ruling 98 lands on main first; the package's texts gain the admission at every site, the full entry list, "63–98" and the trailer's 98; F-3.2 by his word; then the enactment is re-made clean from step 0 on the new main, under his adoption, as one commit.*
+
+*Sixth dated note under ruling 98, 16:23 IST (door 4497 A1): the hold in the second note — "no other landing merges to main until his enacting pull request is in" — is the hand's own undertaking, and the hand narrows it once, on the record before the act: pull request 204 alone passes, because it carries ruling 98 onto main, which the CI records door's F-8.2 requires before the re-made enacting commit can be judged; every other landing stays held until the re-made enactment is in. Pull request 203 is superseded, not merged; it is closed with a pointer when the new one is open.*
+
+*Seventh dated note under ruling 98, 16:36 IST: the re-made enactment's step 0 (`apply_section22.py`, on the fresh worktree `founder-enactment-2026-09-24-b` at f2bdb7b7) was refused a second time by the Claude Code auto-mode classifier, before any edit — the same reason as the first note, Self-Modification, because the applier rewrites `CLAUDE.md` and `.github/workflows/ai-code-gates.yml`. The worktree is untouched (zero changed paths, checked after the refusal). The denial's own terms forbid pursuing the outcome through another tool, a sub-agent or a split command, and the hand does not: the enactment waits for his word, exactly as after the first note. The cured package (preparer 4498; door 4492's A5 folded in) is committed on the evidence branch at 169164bd, so the step, when he clears it, runs from committed bytes. Everything that does not depend on step 0 proceeds: P-2b's door, T-1's door, the records.*
+
+*Eighth dated note under ruling 98, 16:45 IST — his words, verbatim: "Classifier lifted". The hand re-ran step 0 at once in `founder-enactment-2026-09-24-b` on f2bdb7b7 from the committed package (169164bd): the seal tests "Ran 12 tests in 0.309s · OK", every pin row and drift guard ✓, the seal `ae2e290f…` equal to the 2026-09-14 derivation, three files touched (the workflow, `3_Engineering.md`, `evals/check_pins.py`). The harness also lists the `door` and `maker` agent types again; door 4501 (P-2b) had already been dispatched as the general-purpose type on Opus and runs on.*
+
+*Ninth dated note under ruling 98, 16:50 IST — his word on the re-made words, verbatim: "adopt". Offered for adoption and adopted: the commit message with five changes against the message adopted at 15:44 (rulings 63–98; "to D-078 in DECISIONS.md"; the twelve entries listed; the ARCHITECTURE bullet naming the per-card landing deadline and the AS BUILT quote's label; the basis trailer gaining 70 and 98), the message otherwise as adopted, "Enacted by my own hand" and the closing paragraph included (the hand offered an opening that admits the execution; he did not take it); and the enacted words that changed since he accepted the drafts: entry 98 in STANDING_AUTHORITY, the admission at fourteen attribution sites, the ARCHITECTURE sentence reconciled with D-135 (the 4.5 s per-card deadline lands the card; the 6.0 s budget bounds one call), the AS BUILT quote carrying "Type lock", the Vision line's "placed by his hand after this lands", and the contract pin's comment ladder in `evals/check_pins.py` extended (door 4492, A5). The commit was made at once in `founder-enactment-2026-09-24-b`: `03c90be224302ec717fab733e4db38d884ad21d6`, parent f2bdb7b7 (origin/main), author and committer his git identity, thirteen files (+318 −24), the three trailers parsed, the message byte-equal to the adopted file. Steps 0–3 had run green on the committed package (169164bd): the seal tests "Ran 12 tests … OK", every pin row ✓, the mirror test "Ran 9 tests … OK", both PIN rows PASS, no deleted line carrying ⌁ or ⚑, no never-open path, no person-data shape on an added line. Post-act pins: VISION_SHA256 `512407f882187748…`, CONTRACT_SHA256 `58bcff0f366c56d8…`, FLOORS_SHA256 `a82123745586a55f…`, the seal unchanged at `ae2e290f…`, `evals/check_pins.py` `93b66c7a197db67f…`.*
+
+*Tenth dated note under ruling 98, 16:54 IST: steps 4 and 5 done — the enacting commit `03c90be2` pushed as `founder/enactment-2026-09-24-b`; pull request 205 opened against `main` (runs created 11:22:31Z; the deterministic checker and the console witnesses already green; the six shards and the CI records door pending); door 4502 (Opus 5.5, the door type, xhigh by its definition) dispatched under the E17.1 charter with door 4492's report on 263fca86 as evidence to re-run; pull request 203 closed with a pointer to 205, not merged. The hand's next act is the merge, on his word, when door 4502 says SAFE and CI is green; his "merge" of 15:48 named pull request 203, so the hand asks once whether it carries to 205 rather than presume it. The vault acts wait for his separate word.*
+
+*Eleventh dated note under ruling 98, 16:56 IST — his word for pull request 205, verbatim: "merge". The hand executes `gh pr merge 205 --rebase --delete-branch` when door 4502 says SAFE and CI is green (the six shards, the console witnesses, the deterministic checker; the CI records door advisory under ruling 89, its refusal holding under ruling 28), and not before; no `--admin`, no `--auto`. The vault acts wait for his separate word after the merge.*
+
+*Twelfth dated note under ruling 98, 17:13 IST — his words, verbatim: "I will run it myself." (the vault acts: the master Vision and the covenant pin row, the ceremony's constant, act 10's §18 row and the template block, act 5's word, the declaration; `vault-mirror.py` from the package on the evidence branch, run by him at a checkout of the merged main). The hand's part of the exception therefore ends at the merge of pull request 205; ruling 68 is not touched. He also asked whether the auto-mode classifier still needed lifting; the hand answered no — only the act-10 applier (sealed files) needed it, and it is done — and the classifier may be restored.*
+
+*Thirteenth dated note under ruling 98, 17:24 IST: pull request 205 MERGED by rebase at 11:53:24Z on his word (eleventh note), after door 4502 (SAFE; bypass NO; no blocking finding; the tree replayed from the committed package equals the commit) and green CI (eleven checks; the CI records door APPROVED, "RECORDS SAFE"). `main` is now `bd1f50a901e94d0493436b7d26143ff5c2d472e4`, parent f2bdb7b7, author and committer his identity, its tree byte-equal to `03c90be2`'s; the remote branch deleted; no `--admin`, no `--auto`. The hand's part of the exception ends here; the vault acts are his, by his own hand (twelfth note). On door 4502's A2: his word "adopt" was given in the session before the commit was made (the session's order: his message, then the commit at 16:49:34 IST); the ninth note recording it was committed 45 s after the commit, so the bytes show the note after the act — the lesson the hand takes is to write the note first when the order of word and act matters, as was done for 263fca86. On A3: the ninth note's "fourteen attribution sites" counted the sites in the package's three scripts (preparer 4498's list); the door counts sixteen admission phrases in the tree (eight long, eight short); the tree's count is the door's. On A19 (whether the two makings, 65 minutes apart, are one sitting): his to say; the hand acted on his fresh words for the second making and records the question.*
+
+*Twelfth dated note under ruling 98, 17:55 IST — his words, verbatim: "I will run it myself." The vault acts after the merge (the master Vision mirror, the covenant pin row, the pin ceremony's constant, act 10's §18 row and template, act 5's word, the declaration) are his: the hand never runs `vault-mirror.py` and writes nothing in the vault; ruling 68 stands untouched by this exception. He also asked whether the auto-mode classifier still needs lifting; the hand answered no — it was needed for step 0 alone, which is done — and recommended restoring it.*
+
+*Fourteenth dated note under ruling 98, 18:00 IST — a correction of the record: the note above labelled "Twelfth dated note … 17:55 IST" is the fourteenth by position and repeats the twelfth (17:13 IST). The founder had restored the hand's conversation to an earlier point (he said so at 17:5x IST); the hand, no longer holding the stretch from 17:09 to 17:55 in its live context, re-recorded his words "I will run it myself." as if new. Nothing in the 17:55 note is new; the record of what happened in that stretch is the docket's entries 17:13–17:52 and the thirteenth note, all written by the hand at the time. The same repetition stands in the docket at 17:55 IST.*
+
+*Fifteenth dated note under ruling 98, 18:08 IST — his word, given in session, in person at the machine, recorded before the hand acts on it, verbatim and whole:*
+
+> I am at the machine now, in person, and I have read the steps you asked of me. I do not want to be the relay between you and the work. Every time I have carried your commands by hand, something in them needed reading, deciphering and diagnosing that only the one running them could do, and I was the slower and lossier path. So: you drive, from the first step to the last, and I watch and approve.
+> 
+> This is my word, given in session, and I want it recorded before you act on it, in the same words. The supervised one-time exception of ruling 98 continues in this sitting, the same sitting as the enactment (that answers door 4502's question), and for this sitting only it reaches the vault acts and sets aside ruling 68's "the hand writes nothing in the vault". It is not a new default. It ends when the vault commit is recorded.
+> 
+> How you work: one step at a time. Before each command, one line on what you are about to run and why, and what output you expect. After it, check the output against that expectation before you move on. When something fails, diagnose it, fix it, and tell me briefly what went wrong and what you changed. Paste evidence; assert nothing. Re-derive every pin from the bytes, never from a note. Where the order of word and act matters, write the record first and act second.
+> 
+> Think past the script. Before the first write, tell me what the mirror does not do (act 5's word, act 10's row and the template block, the declaration) and how you will do each. Check whether the vault's own tooling is watching the tree and will publish the moment you write; if it is, plan the writes and the commit as one motion and say so. Confirm the vault's `1_Truth/` is clean and every anchor occurs exactly once. Keep the prior pins in each row's history. Put the same admission in the vault that the platform carries: my ruling, your keystrokes.
+> 
+> Pause and ask me before anything irreversible: the vault commit, anything that publishes, anything that deletes or rewrites. Show me the diff and wait for my "commit".
+> 
+> One step stays mine, and you tell me when it comes: the declaration. Those words are my authorship. Draft nothing as mine; I will write it, or dictate it and adopt it word by word, and only then do you place it.
+> 
+> Leave the SES test-mail domain for later. Everything else, carry to completion: `verify-pins.sh` green, the diff read, the vault commit sha in ruling 98's notes, and a short account at the end of what ran, what failed, what you changed, and whether the enactment is complete end to end, with what still waits on the witness office named as waiting, not as done.
+> 
+> You have my go-ahead. Start with step one.
+
+*The hand reads it so: the exception of ruling 98 continues in this sitting and, for this sitting only, reaches the vault acts and sets aside ruling 68's "the hand writes nothing in the vault"; it ends when the vault commit is recorded; the declaration is his authorship and is placed only after he writes or dictates and adopts it; the vault commit and anything that publishes wait for his "commit" after he has read the diff; the SES domain is left for later. This supersedes the twelfth note's "the vault acts are his, by his own hand" for the keystrokes only: the ruling is his, the keystrokes the hand's, and the vault's records say so.*
+
+*Sixteenth dated note under ruling 98, 18:37 IST — his words on the declaration, verbatim: first "I read through the vision and the declaration and I approve it." (having read the master `1_Truth/1_Vision.md` and the hand's labelled draft at the addresses the hand gave), then, on the final text shown to him whole — the draft with the hand's framing removed, the title in the precedent's form, the three placeholders filled from the bytes (commit `bd1f50a9…`, the pin `512407f8…`, the ceremony's line) and the witness line written as waiting — his word "adopt". The adopted text, 29 lines, sha256 `97c68dcddc592319882ddaaa2e876fb3b86c661ebb6f29d9e5ec5b442dfc92cd`, is placed by the hand at `1_Truth/decisions/2026-09-24-vision-amendment-4.md` under the fifteenth note; the words are his by adoption, the keystrokes the hand's.*
+
+*Seventeenth dated note under ruling 98, 18:40 IST — his word on the vault commit, verbatim: "commit", given after the full diff of `1_Truth/` was shown to him (three modified files, +15 −3, and the new declaration file); the message adopted as proposed. The hand now commits exactly those four paths in the vault, nothing else; the push waits for his separate word.*
+
+*Eighteenth dated note under ruling 98, 18:40 IST — the vault commit is recorded, and with it the exception of the fifteenth note ends: `15246b266098d6174bfb2c9058a8552f1a683c32` on the vault's `main`, author and committer his git identity, 2026-09-24 18:40 IST, four files (+44 −3): `1_Truth/1_Vision.md` (the master covenant at `512407f882187748…`, re-derived from its bytes), `1_Truth/3_Engineering.md` (the §18 covenant pin re-seated with its priors kept; the platform's 2026-09-24 §22 seal entry mirrored beneath the master's `a9a1127f…` row), `1_Truth/hooks/verify-pins.sh` (VISION_SHA re-seated, priors kept), `1_Truth/decisions/2026-09-24-vision-amendment-4.md` (his adopted declaration, sha256 `97c68dcd…`). The pre-commit hook ran the pin ceremony at the commit: "✓ canon pins verified (card · vision · machinery · charters · initiation · markers · refresh-proposer)". `1_Truth/` is clean; the commit is unpushed (local main one ahead of origin/main `76bc44d`); the push is his word. From this note on, ruling 68 binds the hand again in full: it writes nothing in the vault. The master's "four template files" sentence and its workflow template stand untouched by his decision. What still waits: the witness office's attestation of this record at its next run (ruling 82) — waiting, not done.*
+
+*Nineteenth dated note under ruling 98, 18:43 IST — his word, verbatim: "push". The hand pushes the vault's `main` (15246b26, one commit ahead of origin/main 76bc44d) to its origin; a fast-forward push, no force; nothing else.*
+
+*Twentieth dated note under ruling 98, 18:43 IST — the push done: `76bc44d..15246b2 main -> main` to `https://github.com/DeepankerSeth/Libration-Docs.git`; the remote head re-read after the push is `15246b26`. With this the vault acts of the enactment of 2026-09-24 are complete: the master covenant mirrored, the covenant pin and the ceremony's constant re-seated, act 10's §18 entry mirrored, the declaration placed, committed and published. Still waiting, named as waiting: the witness office's attestation of this record at its next run (ruling 82); act 5's word and the template's Node step, left untouched by his decision. The hand's keystrokes in the vault end here; ruling 68 binds in full.*
+
+## 99 · THE BLESSING TO COMPLETION AND THE TESTING DOCTRINE — given 2026-09-24, 18:54 IST, in session, in person at the machine, in his own words (verbatim and whole; sha256 of the text as given: `2d503190e8ffac5b6493ffcb0843b07f585b8ca05127e445c423ae000fb806d3`)
+
+> I bless you to take the Libration AI Platform from the point where it is paused and carry it to completion. I say this with care: for the people it will serve, for the company that will be judged by it, and for what we leave behind. This blessing raises your responsibility; it does not loosen it. Work with discipline, oversight, management, orchestration and accountability, and with zero redundancy in what is built. Bring me a platform I can share with institutions and put into the real world with pride — knowing that "the real world" comes only after the separate adversarial examination and my explicit authorization, and that functional completion, examination readiness and real-use authorization stay three distinct claims, never blurred.
+> 
+> The laws do not bend, and my blessing does not reach them: hold-close never enters the repository; fictional data only; history is append-only; makers are never checkers; the sealed set, the never-line and the vault are mine; nothing reaches a real person or real data without my word; the freeze and the stamp wait for me. The standing principle holds: you are the mind at the top — you hold the whole picture, decide what is true, brief, verify and integrate — and every maker, checker, investigator and door is an Opus 5.5 sub-agent at extra-high effort, each with a complete, self-contained brief. Every report is a claim; you verify the load-bearing ones against the bytes yourself. Agents check one another's work; you check the final work. Report the cost of each piece of work in agents and tokens, and what you deliberately did not delegate and why.
+> 
+> Begin from the record, not from memory: the docket, the rulings, the plan, the resume note. Sequence by the critical path. Parallelize independent work and assign one owner per unit before it starts. Stop redundant work; never spawn agents to manage agents. Do small or tightly coupled work yourself and say so. Settle ordinary engineering yourself; bring me consequential decisions in small batches with evidence, a recommendation and the exact judgment needed, in the daily digest and Monday's batch. Come to me at once for a P0, a never-line collision, or a finding that collides with a ruling.
+> 
+> Lean is a law of the tree, measured, not a mood. Every file, abstraction, dependency, option and document earns its place or goes; reuse before you consolidate, and consolidate before you create; prefer clear names, direct flow and small coherent functions. Report lines and files added and removed per unit. Lean never removes validation at trust boundaries, security measures, error handling that prevents loss, or the evidence that makes a claim verifiable. The records under exchange/ and evidence/ grow by their own law — append-only, indexed, never deleted. The one thing that is not lean is the hands: use as many as the work needs, and no more.
+> 
+> On testing, I am changing the doctrine, and I want it done as an engineering program with guardrails, not as a sweep:
+> 
+> 1. Define "signal" before touching a test: a test has signal only if a sabotage of the code it covers turns it red AND no end-to-end test already refuses that sabotage. Write the definition down first, with the method, so any reader can re-derive every verdict.
+> 2. Fan investigators out across the test modules in parallel. Each returns a per-test disposition — keep, delete, or fold into an end-to-end witness — with the sabotage evidence and, for every deletion, the name of the end-to-end test that catches what it caught. Nothing is deleted on opinion.
+> 3. Carve out what is never deleted: the guards that are themselves the law (the person-data scanner, the seal and pin tests, the mirror test, the drift and Card guards), any test that witnesses a security refusal or a privacy boundary, and any test that is the only witness of a ratified floor.
+> 4. Deletions are checker changes: makers delete in batches on branches; each batch gets one ordinary door and one door charged only with the bypass question, a register entry, a revert path, and a line in my digest. The oracle stays green throughout; runtime and flake rate are measured before and after, and reported by definition.
+> 5. The rules for every future agent, in this form:
+>    - Enumerate the ways a thing can fail before writing it; then write the code; then the witness that bites — red first, then green.
+>    - End-to-end tests are the primary verdict on whether a feature works. Every end-to-end run ends in a verifiable, repeatable artifact — the export a stranger can verify with our published verifier is the model.
+>    - A test that exercises a part in isolation exists only as the named witness of a written failure mode, written before the code. No test is written after the fact to decorate finished code.
+>    Put these rules where the hand may write them now — the campaign's doctrine under exchange/ and every agent definition — and prepare the one-line pointer for AGENTS.md and CLAUDE.md as my act, which I will enact in my own commit as a change to the sealed set.
+> 
+> Completion means each committed capability demonstrated against its acceptance criteria, every remaining dependency and unestablished claim disclosed, the essential journeys walked end to end with their failure paths, and a record a stranger can follow. Continue until it is demonstrable or until progress needs my action; while blocked, do the independent work that is authorized and serves the goal best.
+
+*The hand reads it so: the blessing raises responsibility and reaches no law; the standing principle (91) holds; the queue and the plan continue by the critical path; the testing doctrine is an engineering program — the definition of "signal" written first with its method, investigators fanned across the test modules with per-test dispositions and sabotage evidence, the carve-outs never deleted, deletions landed as checker changes in batches with two doors, a register entry, a revert path and a digest line, runtime and flake rate measured before and after; the three rules for every future agent go now into the campaign's doctrine under exchange/ and every agent definition, and the one-line pointer for AGENTS.md and CLAUDE.md is prepared as his act on the sealed set. Consequential decisions go to the daily digest and Monday's batch; a P0, a never-line collision or a collision with a ruling comes to him at once. Functional completion, examination readiness and real-use authorization stay three claims.*

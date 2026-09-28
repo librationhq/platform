@@ -1,0 +1,408 @@
+{
+  "qualification": "AST and textual source census only; no imports, no runtime route resolution; declared router prefixes are not composed",
+  "production_python_files": 93,
+  "literal_and_shred_hits": [
+    {
+      "path": "packages/spine/statespec/model.py",
+      "line": 733,
+      "text": "    \"appeal.opened\", \"appeal.routed\", \"appeal.answered\","
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "line": 756,
+      "text": "    \"access.audience_viewed\", \"access.door_answered\", \"access.holder_registered\","
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "line": 84,
+      "text": "def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:"
+    }
+  ],
+  "route_decorators": [
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 413,
+      "function": "deflection_rendered",
+      "method": "post",
+      "declared_path": "/api/reports/{report_id}/deflection-rendered"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 516,
+      "function": "report_read",
+      "method": "get",
+      "declared_path": "/api/reports/{report_id}"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 560,
+      "function": "console_queue",
+      "method": "get",
+      "declared_path": "/api/console/queue"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 588,
+      "function": "console_card_evidence",
+      "method": "get",
+      "declared_path": "/api/console/cards/{card_id}/evidence"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 617,
+      "function": "create_report",
+      "method": "post",
+      "declared_path": "/api/reports"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 699,
+      "function": "sms_inbound",
+      "method": "post",
+      "declared_path": "/webhooks/sms/inbound"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 825,
+      "function": "email_events",
+      "method": "post",
+      "declared_path": "/webhooks/email/events"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 979,
+      "function": "notice_page",
+      "method": "get",
+      "declared_path": "/n/{token}"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 1371,
+      "function": "email_stop_confirm",
+      "method": "get",
+      "declared_path": "/stop-email/{token}"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 1396,
+      "function": "email_stop_record",
+      "method": "post",
+      "declared_path": "/stop-email/{token}"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 1414,
+      "function": "intake_safety_posture",
+      "method": "get",
+      "declared_path": "/api/intake/safety-posture"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 1447,
+      "function": "healthz",
+      "method": "get",
+      "declared_path": "/healthz"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "line": 1553,
+      "function": "console_spa",
+      "method": "get",
+      "declared_path": "/{spa_path:path}"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 389,
+      "function": "console_send_posture",
+      "method": "get",
+      "declared_path": "/send-posture"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 544,
+      "function": "console_health",
+      "method": "get",
+      "declared_path": "/health"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 623,
+      "function": "console_escalations",
+      "method": "get",
+      "declared_path": "/escalations"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 692,
+      "function": "console_quarantine",
+      "method": "get",
+      "declared_path": "/quarantine"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 778,
+      "function": "console_readmit_quarantined",
+      "method": "post",
+      "declared_path": "/quarantine/{quarantine_id}/readmit"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 896,
+      "function": "console_card_ledger",
+      "method": "get",
+      "declared_path": "/cards/{card_id}/ledger"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 934,
+      "function": "console_card_ledger_as_recorded",
+      "method": "get",
+      "declared_path": "/cards/{card_id}/ledger/as-recorded"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 963,
+      "function": "console_card_notices",
+      "method": "get",
+      "declared_path": "/cards/{card_id}/notices"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1082,
+      "function": "console_handoff_confirmed",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/handoff-confirmed"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1113,
+      "function": "console_ratify_card",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/ratify"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1203,
+      "function": "console_route_card_manually",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/route"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1250,
+      "function": "console_dispose_not_campus",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/not-campus"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1311,
+      "function": "console_stale_tasks",
+      "method": "get",
+      "declared_path": "/stale"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1331,
+      "function": "console_resolve_stale",
+      "method": "post",
+      "declared_path": "/stale/{task_id}/resolve"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1374,
+      "function": "console_late_disposition",
+      "method": "get",
+      "declared_path": "/cards/{card_id}/late-disposition"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1388,
+      "function": "console_card_holds",
+      "method": "get",
+      "declared_path": "/cards/{card_id}/holds"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1425,
+      "function": "console_discharge_audience",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/audiences/{audience_idx}/discharge"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1497,
+      "function": "console_card_export",
+      "method": "get",
+      "declared_path": "/cards/{card_id}/export"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1608,
+      "function": "console_withdraw_notice",
+      "method": "post",
+      "declared_path": "/notices/{notice_id}/withdraw"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1678,
+      "function": "console_resolve_notice",
+      "method": "post",
+      "declared_path": "/notices/{notice_id}/resolve"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1766,
+      "function": "console_approve_notice",
+      "method": "post",
+      "declared_path": "/notices/{notice_id}/approve"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1862,
+      "function": "console_reject_notice",
+      "method": "post",
+      "declared_path": "/notices/{notice_id}/reject"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 1994,
+      "function": "console_set_notice_instruction",
+      "method": "post",
+      "declared_path": "/notices/{notice_id}/instruction"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2119,
+      "function": "console_resolve_escalation",
+      "method": "post",
+      "declared_path": "/escalations/{task_id}/resolve"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2401,
+      "function": "console_throw_freeze",
+      "method": "post",
+      "declared_path": "/send-posture/freeze"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2458,
+      "function": "console_lift_freeze",
+      "method": "post",
+      "declared_path": "/send-posture/freeze/lift"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2550,
+      "function": "console_issue_correction",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/corrections"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2657,
+      "function": "console_authorize_confession",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/confessions"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2758,
+      "function": "console_reopen_for_correction",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/reopen"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2808,
+      "function": "console_dispatch",
+      "method": "get",
+      "declared_path": "/dispatch"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2850,
+      "function": "console_acknowledge_page",
+      "method": "post",
+      "declared_path": "/pages/{page_id}/acknowledge"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2934,
+      "function": "console_assign_card",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/assign"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 2996,
+      "function": "console_acknowledge_assignment",
+      "method": "post",
+      "declared_path": "/assignments/{assignment_id}/acknowledge"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 3115,
+      "function": "console_reassign_assignment",
+      "method": "post",
+      "declared_path": "/assignments/{assignment_id}/reassign"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 3208,
+      "function": "console_acknowledge_on_behalf",
+      "method": "post",
+      "declared_path": "/assignments/{assignment_id}/acknowledge-on-behalf"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 3307,
+      "function": "console_attest_verification",
+      "method": "post",
+      "declared_path": "/cards/{card_id}/attest-verification"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "line": 3398,
+      "function": "console_close_work_order",
+      "method": "post",
+      "declared_path": "/work-orders/{wo_id}/close"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "line": 630,
+      "function": "login",
+      "method": "post",
+      "declared_path": "/session/login"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "line": 698,
+      "function": "whoami",
+      "method": "get",
+      "declared_path": "/session/whoami"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "line": 727,
+      "function": "oidc_start",
+      "method": "get",
+      "declared_path": "/session/oidc/start"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "line": 777,
+      "function": "oidc_callback",
+      "method": "get",
+      "declared_path": "/session/oidc/callback"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "line": 862,
+      "function": "logout",
+      "method": "post",
+      "declared_path": "/session/logout"
+    }
+  ]
+}

@@ -1,0 +1,592 @@
+# THE FOUNDER'S RULINGS — 2026-09-08, RATIFIED AND EXTENDED 2026-09-09 (recorded by the hand on 2026-09-09)
+
+*Provenance, stated plainly because this file is not like its sibling. The rulings
+of 2026-09-05 were written down the minute they were made, in the session they were
+made in. **These were not.** They were made on 2026-09-08 in a Claude Code session
+with the coordinator, where the founder answered four choice questions — each put to
+him with a recommended option first and the reasoning bare — and the coordinator
+recorded his selections in that session's own transcript. This file is the hand
+writing those selections into the repository on 2026-09-09, a day later, so that a
+ruling the campaign now runs under has a source text a later reader can retrieve.
+`evidence/README.md` states the reason it must exist: **"a ruling whose source text
+is not retrievable cannot be re-examined."***
+
+*What that means for every line below. The words in quotation marks attributed to
+the founder are **as the coordinator recorded them**, not as he typed them into this
+repository; no other copy of them existed anywhere in this tree or the campaign
+directory when this file was written, which is why it was written. Each ruling
+therefore carries its own ratification status in plain words. On 2026-09-09 the
+four selections were read back to him, the amendment quoted verbatim, and he
+ratified the record as written; two further rulings were made the same day and are
+recorded below with their questions. Nothing here is his signature. It is the
+hand's account of his selections, read back to him and ratified.*
+
+*One further instruction of his, dated 2026-09-09 and recorded the same way, because
+it governs how the hand proceeds after these rulings rather than settling any of
+them:* **"Don't ask me for permission every time. I'm granting you permission to use
+your highest discretion and go with the recommended route. Stop only when the entire
+architecture is built and ready, and we can continue with the Libration AI Platform
+build out."** *and* **"Now moving forward, I want you to move fast. So use whatever
+techniques you think are the best and compliant with the way we work…"** *That is a
+grant of discretion inside the way the campaign already works. It is not a grant to
+edit a sealed file, and item 5 below turns on exactly that distinction.*
+
+---
+
+## Round 1 — the order of work
+
+1. **THE LANDING IN FLIGHT, AND THE ORDER OF THE FOUR PHASES — RULED: STRIP THE
+   LANDING TO SUBSTANCE AND SEND IT THROUGH THE SAME DOOR; THEN IDENTITY, THEN THE
+   VAULT, THEN RULING 5.**
+   Two things were put to him and he settled both. On the landing then held: his
+   selection was **"Strip to substance, same door"** — the banner is cut back to what
+   the change actually is and re-doored by the door that refused it, rather than
+   argued past or routed to a fresh door. On the order of the work that followed, he
+   fixed four phases and their shapes, and every phase after the first is a
+   precondition of the next:
+
+   - **Phase 1 — the cursor fix.** Landed at `00864bf` (#138).
+   - **Phase 2 — the agent identity.** Shape locked by ruling 2 below.
+   - **Phase 3 — the vault, tiered.** Shape locked by ruling 3 below.
+   - **Phase 4 — the amendment to ruling 5.** Shape locked by ruling 4 below, and it
+     lands last **because a rule that points at a mechanism which does not yet exist
+     is worse than the clause it replaces.** `build/identity/RUNBOOK.md` step 10 states
+     the same precondition in the operational register: the next real landing must
+     pass the door in CI and merge on its review before phase 4 may land.
+
+   **RATIFIED IN TEXT: 2026-09-09** — his selection, as recorded: **"Ratified as written"**, given to the question whether he ratifies this record in text, the amendment quoted to him verbatim. Recorded by the hand from the session of
+   2026-09-08; phases 1 through 3 have since been built against this order, so a
+   correction to it is a correction to landed work and should be said out loud.
+
+## Round 2 — the two mechanisms
+
+2. **THE AGENT IDENTITY — RULED: A GITHUB APP, WITH THE DOOR'S JUDGEMENT RUNNING IN
+   CI. NO MACHINE-USER ACCOUNT, NO SEAT.**
+   In his selection as recorded: **"GitHub App, judgement in CI."** The fork as it was
+   put to him is written out in `build/identity/DESIGN.md` under *"THE FORK, AS IT WAS
+   PUT TO HIM"* — Option A, a GitHub App whose private key lives only in the
+   repository's Actions secrets, against Option B, a machine-user account
+   (`libration-door`) holding a personal access token and costing one enterprise seat.
+   Both make maker ≠ checker mechanical. They differ in seat cost and, the ground the
+   recommendation actually rested on, in **whether the maker can borrow the door's
+   credential**: an App key that never touches this laptop cannot be borrowed by a
+   shell running on it, while a token in a keychain can, which would make the door
+   covenantal again — the exact property he asked to remove.
+
+   What this ruling does **not** claim, said here because a mechanism reads as more
+   than it is: it makes maker ≠ checker mechanical against **accident and drift**. It
+   is not a defence against a maker that is hostile and controls its own source. A
+   maker with write access can propose a workflow that reads secrets; that proposal
+   must itself pass the door, which closes the loop against carelessness, not against
+   intent. And it delivers the **attesting** half — posting a verdict under an
+   identity the maker cannot wear — not the **judging** half; independence of judgement
+   remains a property of running the door as a fresh agent with no maker context.
+
+   **The landing.** `tools/door.py`, `.github/workflows/door.yml` and
+   `packages/spine/tests/test_door_verdict.py` landed at `dac8ebf` (#140), silent until
+   the founder's three Actions secrets exist. The steps that create the App, hold its key
+   and set the secrets are his hand alone and are written out in
+   `build/identity/RUNBOOK.md` (steps 1 to 7); the private key must never pass
+   through the hand's shell, which is the whole point of the identity.
+
+   **RATIFIED IN TEXT: 2026-09-09** — his selection, as recorded: **"Ratified as written"**, given to the question whether he ratifies this record in text, the amendment quoted to him verbatim. The choice is corroborated by a second
+   retrievable record — `build/identity/DESIGN.md`, *"THE FOUNDER'S CHOICE,
+   2026-09-08"* — written the day of the session. Of the four selections here, this is
+   the only one that has one.
+
+3. **THE VAULT'S TIER 0 — RULED: ACCEPT AS-IS, WITH A WRITTEN RISK ACCEPTANCE.**
+   In his selection as recorded: **"Accept as-is, written risk acceptance."** The two
+   alternatives put to him and refused: encrypt `sheets/` with `age`; or move Tier 0
+   out of the repository altogether. The full classification, the measurement it rests
+   on, and the risk in the founder's own frame are recorded in
+   `exchange/VAULT_TIERS_2026-09-09.md`, which is the authority for this ruling's
+   content; this entry records only that he chose it and what he chose over.
+
+   Three grounds were put to him for accepting, stated here as the canon file states
+   them after a banner door corrected the hand's first wording: `sheets/` is read in
+   CI by the two whole-tree person-data scans, so encrypting it puts the key in the CI
+   runner, which removes it from clones and nothing else; the hand may never open his
+   sheets (`THE_HANDOFF.md` §2.2 — not the §22 seal, which is twelve other paths), so
+   converting their bytes to ciphertext is an act only his hand can perform; and an
+   `age` key has no recovery, so material not sensitive enough to justify a key that
+   must never be lost is better left readable and covenant-bound.
+
+   **The acceptance is not unconditional, and the file says what reopens it** — a
+   second human collaborator; a cloud agent with a persistent clone outside
+   GitHub-hosted runners; or his own judgement that any Tier 0 file names a person
+   whose exposure would harm them. `infra/secrets.tf` is not Tier 0: it declares
+   containers and no value, and its long strings were counted, not opened — every one a
+   `description` field, none credential-shaped.
+
+   **RATIFIED IN TEXT: 2026-09-09** — his selection, as recorded: **"Ratified as written"**, given to the question whether he ratifies this record in text, the amendment quoted to him verbatim.
+
+## Round 3 — the ruling this record exists to amend
+
+4. **RULING 5 OF 2026-09-05 — AMENDED, BY SUBSTITUTION. THE DOOR IDENTITY STANDS IN
+   FOR HIS PRESENCE.**
+
+   **The three shapes put to him, and the one he chose.** On 2026-09-08 the hand put
+   three ways of amending ruling 5 to the founder, recommendation first:
+
+   - **(a) A substitution rule** *(recommended, and his selection: **"Substitution
+     rule"**)* — name a thing that stands in for his live presence, and let a
+     delegated, scheduled or unattended session be the accountable hand exactly when
+     that thing is present at its landing. The bar survives; what changes is that it
+     now has a second way to be satisfied.
+   - **(b) An allowlist of named cloud identities** — enumerate the identities that
+     may act unattended. Refused. It keys the role on *who the tool is*, which is the
+     lineage test ruling 5 retired, and it goes stale every time an identity is added.
+   - **(c) A blanket extension of the accountable hand to any unattended session** —
+     refused. It deletes the guarantee rather than transferring it: accountability
+     needs a second party, and this shape names none.
+
+   **Why the bar was not simply deleted.** The barring clause is ruling 5's own
+   positive content, not a remnant of the lineage test it retired. Its logic is that
+   accountability needs a second party, and in the ruling as written that party is the
+   founder's live presence. Deleting the clause removes the guarantee; extending it
+   means naming what stands in for him.
+
+   **RULED — the amendment, in the words that become law when it lands:**
+
+   > **RULING 5, AMENDED — THE DOOR IDENTITY STANDS IN FOR HIS PRESENCE.** A session
+   > under his direct command remains the accountable hand, whatever the tool. A
+   > delegated, scheduled, or unattended session is the accountable hand **only when
+   > its landing carries an approving review posted by the door identity**, an
+   > identity the maker cannot wear: its judgement runs where the maker's hand cannot
+   > reach, and its approval is the substitute for his live presence. Absent that
+   > review, an unattended session stays report-only, exactly as before. Nothing in
+   > this amendment weakens the ceremony a landing must pass; it names who may stand
+   > at the end of it when he is not there. **D-074's closing sentence survives
+   > unchanged: when in doubt, you are report-only — stop and ask.**
+
+   The closing sentence is carried through deliberately. It was the one sentence
+   ruling 5 of 2026-09-05 left standing word for word from D-074, and this amendment
+   leaves it standing too: the substitution is a second way to satisfy the bar, never
+   a licence to guess.
+
+   **What "the door identity" means, so the rule is checkable.** Each of the five
+   below is a fact about a mechanism, and each says when it is true:
+
+   - It is a GitHub App installed on `librationhq/platform`, named `libration-door`,
+     not a user account and not a seat.
+   - Its private key lives in the repository's Actions secrets. No copy exists on the
+     founder's machine or any maker's, from the moment RUNBOOK step 7 deletes the
+     downloaded `.pem` — the secrets set in step 6 are then its only home. Between
+     steps 2 and 7 the key is a file on his disk and the hand's exclusion is covenant;
+     after step 7 it is mechanism, and the RUNBOOK says so in those words.
+   - Its judgement — reading the landing's artifacts and deciding SAFE or REFUSED —
+     runs as a workflow, with the model call made from CI. The maker's shell has no
+     path to the App's key or to the model key.
+   - Its SAFE verdict posts as an approving pull-request review under the App's own
+     identity. **That a pull request's author may not approve their own pull request
+     is the vendor's behaviour, not this campaign's rule** — GitHub's documentation
+     says approvals must come from people with write or admin permissions and is
+     silent on whether a GitHub App's review counts, so the campaign does not read it
+     from documentation: `build/identity/prove-on-throwaway.sh` (RUNBOOK step 5) settles it
+     empirically on a throwaway repository in the same organisation, run from the
+     founder's own shell, and did so on 2026-09-10. The proof is an `APPROVED`
+     read back from the API and a merge on that review alone, not a document.
+   - `main` requires that review — `required_approving_review_count: 1` — **since
+     RUNBOOK step 9 was run on 2026-09-10**. Before that date the requirement did
+     not exist on the server and the campaign's `reviews = 0` precondition was a
+     convention held by the hand; from that date it is a rule GitHub enforces.
+
+   **What this amendment does not claim.**
+
+   - It does not make the door's judgement infallible. A door is a check, not an
+     oracle; this campaign's own record shows doors refusing on grounds later
+     withdrawn.
+   - It does not defend against a maker that is hostile and controls its own source. A
+     maker with write access can propose a workflow that reads secrets; that proposal
+     must itself pass the door, which closes the loop against accident and drift, not
+     against intent.
+   - **It does not extend the vault, and it grants an unattended session no secret it
+     did not already lack.** A cloud session holds at most the three GitHub Actions
+     secrets `exchange/VAULT_TIERS_2026-09-09.md` names — the App's identifier, the
+     door identity's private key and one model key — and **no OIDC role, no AWS
+     credential, and no Secrets
+     Manager read is granted to any agent.** The measurement behind that sentence is
+     `evidence/cloud/VAULT-inventory.md` §3, §4 and §7, which lands in phase 3
+     alongside `exchange/VAULT_TIERS_2026-09-09.md`; the count of `evidence/` files
+     it rests on is re-derived rather than typed, by
+     `git ls-tree -r --name-only origin/main | grep -c '^evidence/'`.
+
+   **Where this amendment reaches, and where it deliberately does not.** The ruling of
+   2026-09-05 keeps its own text unchanged in `exchange/RULINGS_2026-09-05.md`, which
+   gains only a pointer to this file; the amendment is appended here rather than
+   rewritten there, so both texts stay retrievable. Every open document that restates
+   the barring clause is amended in the same landing — `exchange/THE_HANDOFF.md`,
+   `START_HERE.md`, `.cursor/rules/libration-campaign.mdc`, `session/STATE.toml`,
+   `tools/session.py`'s comment, the eight `session/harness/*.md` adapters, and
+   `.github/workflows/door.yml`'s comment. The sealed pair, `AGENTS.md` and its
+   mirror `CLAUDE.md`, is amended in the same landing under the permission recorded
+   in item 5 below, and `tools/session.py`'s `NEVER_OPEN` gains the sealed lane
+   under item 6.
+
+   **RATIFIED IN TEXT: 2026-09-09** — his selection, as recorded: **"Ratified as written"**, given to the question whether he ratifies this record in text, the amendment quoted to him verbatim. This is the one item of the four with no
+   corroborating record anywhere in the repository or the campaign directory other
+   than this file and the draft it was cured from. It is the reason this file was
+   written.
+
+## Round 4 — what is not ruled
+
+5. **THE SEALED RESTATEMENT — FORK, NOT RULED.**
+   Two files restate the barring clause and are not amended by this record.
+
+   `AGENTS.md` is **sealed** — one of the twelve paths in `tools/session.py`'s `SEALED`
+   constant, the founder's hand only. `CLAUDE.md` is open, but the two are
+   **byte-identical outside a single marked harness block**, a property enforced by an
+   instrument inside the gate (`packages/spine/tests/test_door_files.py` applying
+   `tools/mirror_check.py`), and the paragraph restating ruling 5 sits **outside** that
+   block in both. So amending it in the open file forces the identical edit in the
+   sealed one, or the gate goes red. **That is not a hand's call.**
+
+   Permission to edit the sealed file has been granted before, and the shape it takes
+   is ruling 4 of 2026-09-05: his own written words admitting one named change, quoted
+   in the ruling, and the commit that carries it naming his permission. **Until he
+   gives it in that shape, both files carry the unamended text and this record
+   governs.** An agent reading `AGENTS.md` or `CLAUDE.md` alone will find the barring
+   clause stated as an absolute; it is not, and this file is where the amendment lives.
+
+   **HIS DECISION, 2026-09-09: PERMISSION GRANTED.** His selection, as recorded:
+   **"Grant permission"**, to the question whether the hand may edit that one
+   paragraph in both files under his written permission recorded as a ruling, in
+   the shape ruling 4 of 2026-09-05 took. The two things the hand had noted for the
+   decision stand as the reasons it was recommended: leaving the pair unamended is a
+   standing divergence between the canon a cold arrival reads first and the rule
+   that governs, and amending it is one edit to one paragraph in two files, with the
+   instrument that would refuse a half-done job already in the gate.
+
+   **RULED: the hand may edit the ruling-5 paragraph of `AGENTS.md` and its mirror
+   in `CLAUDE.md`, once, in the landing that carries this record, and the commit
+   names this permission.** This is the founder's written word admitting one change
+   to a sealed file; it admits no other.
+
+## Round 5 — 2026-09-09, the lane the inventory flagged
+
+6. **`exchange/sealed-lane/` — RULED: HIS, IN THE §2.2 SENSE. NAME IT, NEVER OPEN IT.**
+   `evidence/cloud/VAULT-inventory.md` §1.3 flagged the directory — six tracked
+   files carrying the same four names as `exchange/founder-lane/` plus
+   `MANIFEST.sha256` and `ORIENTATION.md` — as covered by no rule, and
+   `tools/session.py`'s `NEVER_OPEN` did not name it. Put to him on 2026-09-09 with
+   three shapes (never-open; ordinary canon; leave the hedge), his selection as
+   recorded: **"Yes, never-open"**. `exchange/VAULT_TIERS_2026-09-09.md` lists the
+   lane under Tier 0 on this word, and `NEVER_OPEN` gains `"/exchange/sealed-lane/"`
+   in the landing that carries this record. The hand has not opened it.
+
+   **RATIFIED IN TEXT: 2026-09-09** — made and recorded the same day.
+
+## Round 6 — 2026-09-10, the door's model
+
+7. **THE MODEL THE DOOR JUDGES WITH — RULED: THE MOST CAPABLE MODEL AVAILABLE TO
+   THE HARNESS, AT THE HIGHEST OR SECOND-HIGHEST REASONING EFFORT, NEVER
+   HARD-CODED.**
+   Put to him on 2026-09-10 as a choice between keeping `tools/door.py`'s default
+   (`claude-opus-4-8`, D-015's pinned escalation tier) and a cheaper model, he
+   chose neither and ruled the rule instead. His words, as recorded: **"This model
+   should be the most capable model available for the harness that we are
+   running. For example, in Claude Code, this model should be Claude Fable 5.1
+   with extra high or max reasoning effort as of right now. And for Codex, this
+   model should be GPT-6 Astra Max Reasoning, and the same goes for other
+   harnesses. Now the models keep changing. The models change every few months,
+   so we cannot have a hard-coded model. But the general rule of thumb is — the
+   best model available at the time with the highest or the second to highest
+   reasoning effort."**
+
+   What this rules, and what it does not: the door that runs in CI calls the
+   Anthropic API and is therefore bound to the most capable Claude model available
+   there, at high or maximum effort; a door run inside another harness is bound to
+   that harness's most capable model. No file may pin the door's model as a
+   permanent fact. The mechanism that honours this is a repository variable
+   (`DOOR_MODEL`, and `DOOR_EFFORT` once the seam carries effort) re-pointed by the
+   hand when a more capable model ships, with the program's fallback set to the
+   most capable model known when the program was last landed and named as such —
+   a fallback, not a pin — and every records door checking, as one of its facts,
+   that the variable names the most capable model available on the day.
+
+   **RATIFIED IN TEXT: 2026-09-10** — his own words, the day they were said.
+
+8. **THE PROOF RUN BY THE HAND — DIRECTED, AND THE KEY TO BE ROTATED AFTER.**
+   The RUNBOOK made the throwaway proof the founder's own step, because it needs
+   the App's private key on disk and the hand's shell must never hold that key.
+   On 2026-09-10, after his own three attempts stopped at the script's pre-flight
+   (a model key not exported; a key path typed without its `.pem`), he directed
+   the hand to run it. His words, as recorded: **"number five, which is run the
+   proof from terminal, is still pending, and I want you to go ahead and do this
+   task because I tried and I couldn't do it. The private key is already downloaded
+   in the downloads folder … Do the rest."** The hand said what this costs — the
+   key passes through the maker's shell once — and proceeded on his word. What
+   keeps the separation honest afterwards: the hand ran the mechanics half only
+   (Q1) and set the App's identifier and private key on `platform` from that
+   shell; the judging half (Q2) is proven on `platform` itself by the flip's
+   pre-flight, which demands a verdict by the App; the model key never entered
+   the hand's shell; and **the founder generates a fresh private key on the App's
+   page after the campaign parks and sets it himself, so the key the hand touched
+   is revoked.** Until that rotation, the key's exclusion from the maker's shell is
+   covenant, not mechanism, and this record says so.
+
+   **RECORDED 2026-09-10** from his instruction of that day.
+
+9. **THE APP'S APPROVAL DID NOT COUNT WITH `contents: read` — RULED: GRANT
+   `contents: write` AND RE-PROVE, RATHER THAN REQUIRE THE DOOR'S CHECK.**
+   The proof ran on 2026-09-10 (`evidence/identity/proof-run-20260909T213121Z.txt`):
+   on a throwaway repository with `required_approving_review_count: 1` and
+   `enforce_admins: true`, the App's own token posted an `APPROVED` review, and
+   `reviewDecision` stayed `REVIEW_REQUIRED`; the merge was refused; the rollback
+   then removed the rule as designed. GitHub's documentation, read in three places,
+   says only that approvals count from "reviewers with write permissions" and is
+   silent on Apps; the App held `contents: read`. Two routes were put to him: grant
+   the App `contents: write` and re-run the proof, keeping the ruled shape — a
+   principal whose approval is visible in every pull request — at the cost that a
+   leaked door key could push and merge (the key lives only in Actions secrets and
+   is rotated); or make the door's CI job a required status check, no permission
+   widened, the enforcing thing a job's green rather than an identity's approval,
+   and the ratified amendment's "approving review" re-ratified. His selection, as
+   recorded: **"Grant the App Contents write; re-prove"**. If the re-run still does
+   not count, the second route is taken and this record says so.
+
+   **The re-run counted.** On 2026-09-10, minutes after the installation reported
+   `contents: write`, the proof ran again from the hand's shell
+   (`evidence/identity/proof-run-20260909T225355Z.txt`): the App's own token posted
+   `APPROVED` on the throwaway's pull request, `reviewDecision` read `APPROVED`,
+   `mergeStateStatus` `CLEAN`, the pull request merged on that review alone, the
+   rollback removed the rule, and the throwaway was deleted. The marker
+   `proof-passed.marker` records it. Contents write is therefore the permission the
+   ruled shape needs, and the second route is not taken.
+
+   **What the scripts door measured after that choice, and the cure taken.** A
+   `pull_request` workflow runs from the pull request's own ref, so a pull request
+   that edits `.github/workflows/door.yml` mints the App's token on its own terms;
+   with `contents: write` and `pull_requests: write` such a pull request could
+   write, approve and merge itself, and no key need leak for it. The threat class
+   — a maker that controls its own source — was already outside the defended set,
+   but the degree changed with the permission, and the record says so here rather
+   than letting a banner claim less. The cure is known and **not taken in this
+   campaign**: run the judgement from `main`'s copy of the workflow
+   (`pull_request_target`, or a `workflow_run` from the default branch), so the
+   App's token is minted only by a workflow that has itself passed the door. It is
+   deferred because those triggers attach the workflow's check run to the base
+   commit rather than the pull request's head, which the ceremony's §4.5 count and
+   any required status check read from; whether the pull request still carries the
+   run must be settled by an experiment on a throwaway before the ceremony is
+   changed to match. Until then the door workflow's own comment names the hole,
+   and the founder decides when the experiment runs. This is the first open item
+   the buildout inherits.
+
+   **RECORDED 2026-09-10** from his selection of that day.
+
+## Round 7 — 2026-09-10, the door's harness and the rotated key
+
+10. **THE MODEL KEY — DENIED, AND THE DENIAL IS A RULING: THE DOOR JUDGES THROUGH
+    A HARNESS ON THE SUBSCRIPTION HE ALREADY PAYS FOR, WITH NO PER-TOKEN BILLING.**
+    After the ceremony landed (#142) the hand gave him three steps: widen the
+    App's permission, set `ANTHROPIC_API_KEY` on `platform` so the door could
+    judge in CI, and rotate the App's key. He did the first and the third (item
+    11) and refused the second. His words, as recorded: **"Step 2 is denied, and
+    the denial is a ruling. Record it in my words. You asked me for an Anthropic
+    API key so the door can judge in CI. I am not providing an Anthropic key or
+    an OpenAI key. Running these models at API cost for every pull request is
+    extremely expensive, and I already pay for two subscriptions, Claude Code and
+    Codex, whose makers build tools for exactly this use case: checking code on
+    GitHub. The door must judge through one of those harnesses, on the
+    subscription I already pay for, with no per-token billing. When I ruled on
+    2026-09-10 that the door uses 'the most capable model available for the
+    harness that we are running', this is the harness I meant. Treat this the
+    way you treat every ruling of mine: carry it verbatim, trace every
+    consequence, and never soften it into 'when the key arrives'."** And, of the
+    reason: **"I am not withholding the key out of distrust; I am asking you to
+    build the door on the ground I actually stand on, and I am trusting you to
+    find the way that is right rather than the way that is easy."**
+
+    What this rules, traced: (i) no Anthropic or OpenAI API key is ever set on
+    `platform`, so `tools/door.py`'s direct call to the Anthropic API is retired
+    as the judging path and the door landing's "silent until the founder's
+    secrets exist" (#140) never resolves by a key; (ii) item 7 binds the door to
+    the most capable model the chosen harness offers on his plan, at the highest
+    or second-highest effort that harness exposes, never hard-coded; (iii) the
+    ruled shape of item 2 — the verdict posted as the App `libration-door`, the
+    flip's pre-flight demanding a verdict by the App, the ceremony's §4.6
+    condition 3 reading the App's most recent review — stands unchanged if the
+    harness judges and the App still posts, and is amended by the smallest
+    honest sentence if it cannot; (iv) the harness's credential is his personal
+    subscription token and takes the private key's laws — set by his hand, never
+    opened, never printed, never in a transcript, rotated as the App key was —
+    met in shape by minting a new token and setting it, and not in strength: no
+    Anthropic page the research fetched documents revoking a setup token
+    directly, so the old one expires rather than dies (a banner door named this
+    gap on 2026-09-10 beside his words, and the record carries it);
+    (v) the reason is recorded as a number: at the model rule of item 7 on the
+    API route (`claude-fable-5-1`, effort `max`, a 64,000-token cap) one judged
+    pull request would have cost $5.23 as the harness itself reported it when
+    the hand ran pull request #142's real brief through Claude Code on
+    2026-09-10 (115,726 input tokens, 58,341 output tokens with thinking; the
+    estimate from the pricing page had said $2.90 at 3.5 characters a token) and
+    a month at the measured landing rate of 149 pull-request events in 22 days,
+    about 203 a month, roughly $1,060 (`build/harness/research/api-cost.md` and
+    `live-judgement.md`, both 2026-09-10). What he asked the hand to do before
+    designing — read the live documentation of both harnesses' GitHub
+    integrations, measure the cost, keep the identity architecture if it can be
+    kept, re-derive the landing order, compare the two harnesses without favour,
+    and say plainly whether an independent subscription-billed judge in CI is
+    achievable today — is done in `build/harness/` and its outcome is recorded
+    in the landing that carries it.
+
+    **RECORDED 2026-09-10** from his ruling of that day.
+
+11. **THE APP'S KEY — ROTATED BY HIS HAND BEFORE THE CAMPAIGN PARKED, AND THE NEW
+    KEY GRANTED TO THE HAND FOR EVERY USE THE IDENTITY NEEDS.**
+    Item 8 said the founder would generate a fresh key after the campaign parks.
+    He did it the same day, on his own account. His words, as recorded: **"I
+    rotated the App's key just now. The new private key is the only
+    `libration-door` key in my Downloads folder; the old key is removed from the
+    App on GitHub, so the `DOOR_APP_PRIVATE_KEY` secret set on 2026-09-09 is dead
+    and must be re-set from the new file. I give you my blessing and my
+    permission to use the new key for every use you need it for: setting the
+    secret, re-running the proof if you need to, anything else the identity
+    requires. The laws stay: find it by name, pass it by path, never open it,
+    never print it."** What follows: the key the hand's shell touched on
+    2026-09-09 is revoked, so the separation item 8 called covenant is now
+    mechanism; the secret on `platform` is re-set by the hand from the new file,
+    by path, once the file is found by name; the proof marker of 2026-09-09
+    stands as the record of that day's mechanics (Q1 was a question about the
+    App's permission, not its key) and the flip's live pre-flight, not the
+    marker, is what proves the new key works. When the hand looked, on
+    2026-09-10, no such file was anywhere under his home directory; finding it
+    is his step, and until it is done the door's token-minting step would fail
+    on the dead secret — loud, since the job is red when the mint fails.
+
+    **RECORDED 2026-09-10** from his instruction of that day.
+
+## Round 8 — 2026-09-10, the mechanism's first day
+
+12. **THE MECHANISM'S FIRST DAY — RECORDED, NOT RULED.**
+    Nothing in this item is a ruling of his. It is the hand's record of what the
+    mechanism the items above name actually did on the day it first ran, set
+    down here because the rulings will be read long after the runs have scrolled
+    away, and because each fact below has a file a later reader can retrieve.
+
+    **The harness landing judged its own pull request.** #143 landed the door
+    that judges through Claude Code; a `pull_request` workflow runs from the
+    pull request's own ref, so the door that landed is the door that judged the
+    landing carrying it — the self-source hole item 9 names, exercised in the
+    benign direction. **Attempt 1 did not judge.** The harness did not answer
+    within `tools/door.py`'s 2,400-second hard timeout, the program exited 2,
+    and the workflow posted a COMMENT — never an APPROVE — as review id
+    51632·79647; the job was red, 2,423 seconds of wall from 05:20:36Z to
+    06:00:59Z. The banner's own sentence, that a timeout exits 2 and posts a
+    COMMENT and never an APPROVE, was exercised on `ubuntu-latest` on the
+    timeout branch and behaved as written
+    (`evidence/doors/records-door-143.md`).
+
+    **The cure was two repository variables and no landing.** The hand set
+    `DOOR_HARD_TIMEOUT=2800` and `DOOR_EFFORT=xhigh`; `xhigh` is the
+    second-highest effort the harness exposes, which ruling 7 allows.
+    `DOOR_MODEL` was never set, so the program's own fallback `best` chose the
+    model. **Attempt 2 is a verdict** — last line `RECORDS SAFE`, posted as the
+    App's APPROVE, review id 51636·04680 at 06:49:28Z — and it carries the meta
+    line *"harness: claude; model served: claude-haiku-4-5-20251001,
+    claude-opus-5; tokens in/out: 421661/255853; notional API cost as the
+    harness reports it: $10.694761"*, a figure the subscription did not bill.
+    Fable did not serve: the alias took its "otherwise the same model as `opus`"
+    branch, and the Haiku entry is the harness's own side call. Two minutes
+    later the same argv on the founder's keychain login served
+    `claude-fable-5-1`, which makes "Fable's weekly share is spent" the less
+    likely reading and "the setup-token path cannot reach Fable" the more likely
+    one — **NOT VERIFIED either way**; the experiment that settles it is one
+    door run with `DOOR_MODEL=fable`
+    (`evidence/identity/harness/research/probe-best-after-ci.md`).
+
+    **The experiment ran the same day, and answered.** The proof's evidence
+    landing, #145, ran its door with the repository variable `DOOR_MODEL=fable`
+    (set 10:13:43Z; `DOOR_EFFORT=xhigh` and `DOOR_HARD_TIMEOUT=2800` as above),
+    and the App's APPROVE — review id 51663·07677 at 11:07:08Z, last line
+    `RECORDS SAFE`, the Judge step 10 minutes and 4 seconds — carries the meta
+    line *"harness: claude; model served: claude-haiku-4-5-20251001,
+    claude-fable-5-1; tokens in/out: 150381/51113; notional API cost as the
+    harness reports it: $5.679812"* — no effort in it, because that run judged
+    with `tools/door.py` as it stood before this landing's cure, which is the
+    cure that writes the effort into the line. A setup token CAN reach Fable;
+    "the setup-token path cannot reach Fable" is refuted. What stays open is
+    narrower — why `best` resolved to Opus on the runner at 06:49:28Z when
+    `fable` by name served Fable on the same path at 11:07:08Z — and one run
+    cannot distinguish "Fable was unavailable to that one request" from "the
+    alias resolves differently under a setup token"; a second `best` run on the
+    runner that serves Fable would settle it, and none has been made.
+    `DOOR_MODEL=fable` stays set — a variable, not a file, so item 7's rule
+    holds — with its cost written beside it: an explicit `fable` has no
+    fallback, so a request Fable cannot serve exits 2 and posts a COMMENT,
+    where `best` would have merged on Opus. The campaign's copy of that note
+    carries this as a dated addendum; the landed copy does not, and this item
+    is where the answer lands.
+
+    **The flip refused once, loudly, and the protection was untouched.** RUNBOOK
+    step 9's live PUT took HTTP 422 on a body carrying both status-check forms,
+    `contexts` beside `checks` — the pair a scripts door recommended in its
+    round 2 and then hedged in its round 3 as unverified, because no page on
+    that endpoint says the two are exclusive. The cure keeps the `checks` form
+    alone, which is the form that carries `app_id`, and rests on the measurement
+    rather than on the reference; it was re-doored and that round returned SAFE.
+    `main` has carried `required_approving_review_count: 1` with
+    `dismiss_stale_reviews: true` since 2026-09-10T07:30:08Z, with
+    `enforce_admins` still true, so the rule binds the founder as well as the
+    hand (`evidence/identity/protection-put-refused-20260910T071438Z.json` and
+    `evidence/identity/protection-before-20260910T073008Z.json`; that door's own
+    report, `build/identity/doors/scripts-door-phase2.md` round 12, stays in the
+    campaign directory and is not landed).
+
+    **The diff cap is why the landing order changed once more.** `tools/door.py`
+    refuses a diff over 800,000 bytes — exit 2, a COMMENT, *"it needs a door
+    with a human hand"* — and under the flipped protection a landing the door
+    cannot judge cannot merge at all. The proof's evidence landing measures
+    2,348,777 bytes, almost all of it gate captures whose bytes a judge without
+    tools can verify against nothing. So the landing that teaches the door to
+    MANIFEST those paths — their names, count, sizes and digests, in place of
+    their bytes — goes first, and the proof's evidence follows it (that design
+    lands as `evidence/identity/harness/manifest-DESIGN.md`).
+
+    **What the buildout inherits, open, eight of them**, each already named
+    where it was found and gathered here so the list is in one place, in no
+    order of priority: (1) why `best` served Opus on the runner when `fable` by
+    name reaches Fable there, settled only by a second `best` run on the
+    runner — until then `DOOR_MODEL=fable` stays set, at the cost above; (2)
+    `DOOR_HARD_TIMEOUT=2800` against the job's own 50-minute wall — attempt 2
+    used 2,813 of the 3,000 seconds, so a raise to the inner timeout must be
+    paired with a raise to the outer one, and that pairing is a landing; (3) a
+    rename INTO a manifested prefix, which breaks git's rename pairing and makes
+    the excluded diff larger than the full one — it fails toward exit 2, never
+    toward a false approve; (4) a capture whose name git C-quotes, which the
+    pathspec excludes but the prefix test does not match, cured in that same
+    landing by `-c core.quotePath=false` and carried here because the class is
+    worth remembering; (5) `pull_request_target`, or a `workflow_run` from the
+    default branch, as the cure for the self-source hole — item 9 calls it the
+    first open item the buildout inherits, and it stays deferred because those
+    triggers attach the check run to the base commit rather than the head, which
+    §4.5's count reads; (6) read-only tools for the CI door, without which
+    checks 2, 6 and 7 of §4.7 read NOT ESTABLISHED or NOT AVAILABLE in every
+    verdict it posts — check 7 arrives with this landing, and a judge with no
+    tools can no more run `gh variable list` than it can run `cmp`; (7) Codex as
+    a local second opinion before the gate, on his ChatGPT login, posting
+    nothing to GitHub so the ceremony's condition 3 is untouched; (8) revocation
+    of a setup token, documented on no page the research fetched, so rotation is
+    "mint again and let the old one expire"
+    (`evidence/doors/records-door-143.md` advisory 2,
+    `evidence/doors/code-door-manifest.md` advisories 2 and 3,
+    `evidence/identity/harness/research/live-judgement.md`, and
+    `evidence/identity/harness/DESIGN.md` §5B and §7 — every one of them a
+    landed path, from #144 and from the landing immediately before this one).
+
+    **RECORDED 2026-09-10** by the hand, from the day's own artifacts. Not a
+    ruling: nothing in this item binds anyone.
+
+---
+
+*Twelve items are recorded above: the four-phase order with the landing hold (1),
+the agent identity (2), the vault's Tier 0 (3), ruling 5 amended by substitution
+(4), the sealed restatement, put to him as a fork and ruled by his permission (5),
+the sealed lane (6), the door's model (7), the proof run by the hand at his
+direction (8), the App's write permission (9), the model key denied and the door
+bound to a harness on his subscription (10), the App's key rotated by his hand
+(11), and the mechanism's first day (12). Items 1 to 4 were made on 2026-09-08
+and ratified in text on 2026-09-09; items 5 and 6 were made and recorded on
+2026-09-09; items 7 to 11 on 2026-09-10. Item 12 is not a ruling: it records that
+same day rather than settling anything, and it is marked so in its own heading.*

@@ -1,0 +1,34 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/launch-namespace-pr61-root-r1.py",
+  "bytes": 4623,
+  "sha256": "9adea08aadc35cc378f8bd0bcd2d7682c0fc6c8007f1fd9c232a43d32fbf6aee",
+  "read_whole": true,
+  "imported": false,
+  "executed": false,
+  "process_calls_read_only": [
+    {
+      "line": 55,
+      "call": "subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)"
+    },
+    {
+      "line": 59,
+      "call": "process.communicate(timeout=420)"
+    },
+    {
+      "line": 70,
+      "call": "process.communicate(timeout=5)"
+    },
+    {
+      "line": 68,
+      "call": "process.poll()"
+    },
+    {
+      "line": 69,
+      "call": "process.kill()"
+    }
+  ],
+  "PR61_full_five_fields_read": true,
+  "signature_scope": "separate ordinary source-only outer-custody check; no runtime qualification or resource absence"
+}

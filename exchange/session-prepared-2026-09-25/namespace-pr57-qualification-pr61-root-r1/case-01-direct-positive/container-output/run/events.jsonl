@@ -1,0 +1,8 @@
+*Derived display copy: measured numeric PID-namespace labels use stable aliases to avoid phone-shaped tokens. Original evidence and its hashes are preserved separately; this display is not validator input.*
+
+{"attempt": "pr57-pr61-root-r1-1", "kind": "start", "namespace": "pid:[observed-namespace-1]", "scenario": "direct", "seq": 0, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88", "supervisor": {"pid": 1, "start_ticks": 137}}
+{"attempt": "pr57-pr61-root-r1-1", "identity": {"pid": 7, "start_ticks": 173}, "kind": "leader", "seq": 1, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"}
+{"attempt": "pr57-pr61-root-r1-1", "kind": "launching_closed", "seq": 2, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"}
+{"attempt": "pr57-pr61-root-r1-1", "exit_code": 0, "identity": {"pid": 7, "start_ticks": 173}, "kind": "reaped", "seq": 3, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"}
+{"attempt": "pr57-pr61-root-r1-1", "basis": "waitid-ECHILD", "kind": "empty", "launching_closed": true, "seq": 4, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"}
+{"attempt": "pr57-pr61-root-r1-1", "kind": "complete", "seq": 5, "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"}

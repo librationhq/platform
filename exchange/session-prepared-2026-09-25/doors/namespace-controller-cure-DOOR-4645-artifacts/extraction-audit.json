@@ -1,0 +1,37 @@
+{
+  "candidate_sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+  "allowed_functions": [
+    "canonical",
+    "digest",
+    "need",
+    "prefix_records",
+    "process_identity",
+    "ready_in_budget",
+    "strict",
+    "validate_positive_flags",
+    "validate_ready_suffix"
+  ],
+  "selected_expressions": [
+    {
+      "line": 295,
+      "source": "ready_until = min(deadline, start_invoked + 10)"
+    },
+    {
+      "line": 373,
+      "source": "if not create_attempted:\n    need(not commands.cli_unclosed, 'no container create, but owned CLI closure unresolved')\n    result['closure_confirmed'] = True"
+    }
+  ],
+  "excluded": [
+    "module imports/top-level execution",
+    "Commands",
+    "wall",
+    "main",
+    "whole case",
+    "ready_capture I/O",
+    "snapshot",
+    "save",
+    "record"
+  ],
+  "actual_controller_import_or_run": false,
+  "acquisition": false
+}

@@ -1,0 +1,12 @@
+{
+  "ceremony_complete": false,
+  "controller_exit": 0,
+  "controller_sha256_after": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+  "elapsed_seconds": 6.319470665999688,
+  "fault": null,
+  "own_controller_reaped": true,
+  "resource_closure": "not inferred; review exact controller observations separately",
+  "runtime_qualified": false,
+  "supervisor_sha256_after": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+  "utc": "2026-09-28T10:47:18.397776+00:00"
+}

@@ -1,0 +1,187 @@
+*Landed copy: 36 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645.md",
+      "bytes": 20625,
+      "sha256": "ebbd3eab7c5335c9c35d3d2d54d9f3209c7d58c809bf16256b7104a51954f37e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/PR58-derivation.diff",
+      "bytes": 16299,
+      "sha256": "15b88bca726e077b54cba3a7a565d1b8ea2f2eaf93d784f1eadc174320228b18"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/all-five.log",
+      "bytes": 964,
+      "sha256": "2bf4477546d656c13182209e18f6966bbeff79de61c402b945de6f3ce1901ed7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/audit-first-failure.txt",
+      "bytes": 315,
+      "sha256": "9e34bb4afaf69a6c71eb6db3d35a10c8d5b735660d0d6e21ac607a335f4d0316"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/audit-v2.py",
+      "bytes": 7581,
+      "sha256": "8e6ff9f2932cb8423f8e7e00c7a28ec09ff39dd28f8ca64ba120d5ff6e58446a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/audit.py",
+      "bytes": 7570,
+      "sha256": "8e68724a4f6b4f95993385e457214724e80b609a4cb948c3e6eecf733aed2573"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/boundary-full.log",
+      "bytes": 9106,
+      "sha256": "e39f53f0fdf0af3f9c0b7541ffb19e0042d6d449cb40943e821f8359abaecc88"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/boundary-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/boundary-ownership.json",
+      "bytes": 99435,
+      "sha256": "3066059b84968ce45dd7f99fc5f153486c1f27b03753ea2242d6d536ce854060"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/boundary-result.json",
+      "bytes": 1061,
+      "sha256": "6f5ef421472e2f4072bf731783e184b511c9161c4ccae807e89887320cedc930"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/boundary.py",
+      "bytes": 3383,
+      "sha256": "c461d716710e891355e7bffd0074cf3cf8a98c26c1f3e840569910f2dc696f56"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/diff.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-full.log",
+      "bytes": 158301,
+      "sha256": "64e1e81a63bfdd6f5f326f8b645c18c7f73920903f71e2ea197c4602a7b4af7b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-observations.json",
+      "bytes": 153734,
+      "sha256": "04502dc5dd47274ece13f020c84844d6c1e6b9890a86b01e48dbc396a37dead6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-ownership.json",
+      "bytes": 476845,
+      "sha256": "9b642c7268232e75537c854a9a97a2f58178faedcf8082935588f3835f7437b8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-result.json",
+      "bytes": 1116,
+      "sha256": "4c36d71c753cd0b06a56692c3277ca6fa6b1d177d9ff3e89efee8fd80701294b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-source-release.json",
+      "bytes": 174,
+      "sha256": "6bc015ca27fe7956bdd548ddff89451562f951766e4ab72a8a5e81d50f26887b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/final-test-output-without-observations.log",
+      "bytes": 21787,
+      "sha256": "47c087bb342fdc8aa73653d4acc68e9b68ea871bf41dd39769a4956f647c36fb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/input-receipts.json",
+      "bytes": 822,
+      "sha256": "0448bd8bd2531c5ba753bcc7c6502d9f0bcedee6cf5bed3dbae775d197e08027"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/isolated-fab50-send.py",
+      "bytes": 99838,
+      "sha256": "d52ff2bae197bb8c13bcb176f696cbb3d9b85282a83f860e495f5d0537fe6e1c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/maker-verification.json",
+      "bytes": 7866,
+      "sha256": "a232ffe241542959441f6bcc09038f86c270bc2e2a213fbdb696d475302fc949"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/map.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/observation-summary.json",
+      "bytes": 8822,
+      "sha256": "76a1ae7710c087b1afcc47e9608956add5def7f87e8f5f04bbf4da8fd9ca14d4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/owned_runner.py",
+      "bytes": 7215,
+      "sha256": "d2769a55ef1ffd4e4d4ad6f48768bd618c42548ce72e8a87f49bf605cdb4c6ce"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/red-full.log",
+      "bytes": 13562,
+      "sha256": "d68dab0c0839142e69d5aa9c55568ff479a62025b5c6d7f8097976ca388c7fe5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/red-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/red-ownership.json",
+      "bytes": 99416,
+      "sha256": "1cb19da8760bcbd3d30476a10d4afb7e1bcc49156ff3b300328ee295f7362f41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/red-result.json",
+      "bytes": 1236,
+      "sha256": "1076329b21476cd1e3de985d0a2711a959a774af30d57263b6249cdecf7dc5f4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/resource-release.json",
+      "bytes": 6299,
+      "sha256": "c8b68f75a899c7a404f3bf4e4e2bce13d04f0885fcff60d98d1366c6a1b2405c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/source-audit.json",
+      "bytes": 28297,
+      "sha256": "107293561d41c97148ee01823cb303cd5c07071bbfc87d38c853f434aeb5f4c0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/source.diff",
+      "bytes": 36099,
+      "sha256": "0c8bc649ff465cd06e26e0f0c3e0c7b44c278997b822d060d6e4bf441b1ae054"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/static-checks.json",
+      "bytes": 689,
+      "sha256": "17280adf6fe912c8984faba8bffd04aeb9effc2cd6659e85be278c29e47289be"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/summarize-v2.py",
+      "bytes": 4041,
+      "sha256": "ce73e88e7ea7ecf0e5d2e72ef5c95e218e4b082dad6e00adfeb7261d05b372b8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/summarize.py",
+      "bytes": 4063,
+      "sha256": "c77ad169138877147f09d3055a0f642ad53271532e46c5d3004b0015474c3d87"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/summary-first-failure.txt",
+      "bytes": 482,
+      "sha256": "8bbe5238a3107e92b04192aa4244c4b28cd17286c9ed57ce26964fd0cf9c82c2"
+    }
+  ]
+}

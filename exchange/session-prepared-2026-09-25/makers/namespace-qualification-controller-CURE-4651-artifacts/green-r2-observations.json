@@ -1,0 +1,595 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651-r2.py",
+  "sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+  "mode": "r2",
+  "count": 46,
+  "elapsed_seconds": 0.002766083023743704,
+  "failed_contract_expectations": [],
+  "observations": [
+    {
+      "case": "anchor return=104.5 case=145.0",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "start": 100,
+        "return": 104.5,
+        "case_deadline": 145.0,
+        "expected_until": 110.0
+      },
+      "value": 110.0,
+      "error": null
+    },
+    {
+      "case": "anchor return=100.0 case=145.0",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "start": 100,
+        "return": 100.0,
+        "case_deadline": 145.0,
+        "expected_until": 110.0
+      },
+      "value": 110.0,
+      "error": null
+    },
+    {
+      "case": "anchor return=104.5 case=107.0",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "start": 100,
+        "return": 104.5,
+        "case_deadline": 107.0,
+        "expected_until": 107.0
+      },
+      "value": 107.0,
+      "error": null
+    },
+    {
+      "case": "ready entry at 109.999",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 109.999,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "ready entry at 110.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 110.0,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": "ValueError('readiness observation/intervention deadline')"
+    },
+    {
+      "case": "ready entry at 111.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 111.0,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": "ValueError('readiness observation/intervention deadline')"
+    },
+    {
+      "case": "ready acceptance at 109.999",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 109.999,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "ready acceptance at 110.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 110.0,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": "ValueError('readiness observation/intervention deadline')"
+    },
+    {
+      "case": "ready acceptance at 111.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 111.0,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": "ValueError('readiness observation/intervention deadline')"
+    },
+    {
+      "case": "ready intervention at 109.999",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 109.999,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "ready intervention at 110.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 110.0,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": "ValueError('readiness observation/intervention deadline')"
+    },
+    {
+      "case": "ready intervention at 111.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "until": 110,
+        "now": 111.0,
+        "model": "same exact original absent-entry-check path; r2 shared pure guard"
+      },
+      "value": null,
+      "error": "ValueError('readiness observation/intervention deadline')"
+    },
+    {
+      "case": "exact lawful boolean flags",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": null,
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "flags bounded_record_consistent=1",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": 1,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags bounded_record_consistent=1.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": 1.0,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags runtime_qualified=0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": 0,
+        "ceremony_complete": false
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags runtime_qualified=0.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": 0.0,
+        "ceremony_complete": false
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags ceremony_complete=0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": 0
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags ceremony_complete=0.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": 0.0
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags bounded_record_consistent=False",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": false,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags runtime_qualified=True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": true,
+        "ceremony_complete": false
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags ceremony_complete=True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": true
+      },
+      "value": null,
+      "error": "ValueError('validator flags must be exact booleans')"
+    },
+    {
+      "case": "flags extra",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false,
+        "extra": false
+      },
+      "value": null,
+      "error": "ValueError('validator result fields')"
+    },
+    {
+      "case": "flags missing",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false
+      },
+      "value": null,
+      "error": "ValueError('validator result fields')"
+    },
+    {
+      "case": "flags array",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": [],
+      "value": null,
+      "error": "ValueError('validator result fields')"
+    },
+    {
+      "case": "flags null",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": null,
+      "value": null,
+      "error": "ValueError('validator result fields')"
+    },
+    {
+      "case": "flags duplicate",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"bounded_record_consistent\":true,\"runtime_qualified\":false,\"runtime_qualified\":false,\"ceremony_complete\":false}",
+      "value": null,
+      "error": "ValueError('duplicate JSON key')"
+    },
+    {
+      "case": "no-create closure cli_unclosed=False",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": {
+        "cli_unclosed": false,
+        "container_created": false
+      },
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "no-create closure cli_unclosed=True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": {
+        "cli_unclosed": true,
+        "container_created": false
+      },
+      "value": null,
+      "error": "ValueError('no container create, but owned CLI closure unresolved')"
+    },
+    {
+      "case": "suffix empty",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": "",
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "suffix one byte",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": "{",
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "suffix partial",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pur",
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "suffix without newline",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}",
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "suffix full",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "value": null,
+      "error": null
+    },
+    {
+      "case": "suffix unrelated partial",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "CORRUPT",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "suffix unrelated full",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "CORRUPT\n",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "suffix foreign partial",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"foreign\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "suffix foreign full",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"foreign\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "suffix duplicate-key partial",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "suffix duplicate complete event",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "suffix extra trailing byte",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"ready\", \"marker\": {\"attempt\": \"pr57-pure-4651-4\", \"leader\": {\"pid\": 2, \"start_ticks\": 101}, \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"phase\": \"child-acknowledged-unreleased\", \"prefix_bytes\": 627, \"prefix_records\": 3, \"prefix_sha256\": \"8a6982a068eb10a8318ce014d0b7b5c2164b8e9871f3b278c7da1f707aa74db7\", \"scenario\": \"held\", \"schema\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}, \"seq\": 3, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\nx",
+      "value": null,
+      "error": "ValueError('ready journal suffix differs')"
+    },
+    {
+      "case": "prefix lawful",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "input": null,
+      "value": [
+        {
+          "attempt": "pr57-pure-4651-4",
+          "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+          "scenario": "held",
+          "namespace": "pid:[24651]",
+          "supervisor": {
+            "pid": 1,
+            "start_ticks": 100
+          },
+          "nonce": "99999999999999999999999999999999"
+        },
+        {
+          "pid": 2,
+          "start_ticks": 101
+        },
+        {
+          "bytes_hex": "7b22617474656d7074223a2022707235372d707572652d343635312d34222c20226b696e64223a20227374617274222c20226e616d657370616365223a20227069643a5b32343635315d222c20226e6f6e6365223a20223939393939393939393939393939393939393939393939393939393939393939222c20227363656e6172696f223a202268656c64222c2022736571223a20302c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838222c202273757065727669736f72223a207b22706964223a20312c202273746172745f7469636b73223a203130307d7d0a7b22617474656d7074223a2022707235372d707572652d343635312d34222c20226964656e74697479223a207b22706964223a20322c202273746172745f7469636b73223a203130317d2c20226b696e64223a20226c6561646572222c2022736571223a20312c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d0a7b22617474656d7074223a2022707235372d707572652d343635312d34222c20226b696e64223a20226c61756e6368696e675f636c6f736564222c2022736571223a20322c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d0a"
+        }
+      ],
+      "error": null
+    },
+    {
+      "case": "prefix leader-before-init",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"start\", \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}\n{\"attempt\": \"pr57-pure-4651-4\", \"identity\": {\"pid\": 2, \"start_ticks\": 99}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "value": null,
+      "error": "ValueError('leader predates init')"
+    },
+    {
+      "case": "prefix float-init",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"start\", \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100.0}}\n{\"attempt\": \"pr57-pure-4651-4\", \"identity\": {\"pid\": 2, \"start_ticks\": 101}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "value": null,
+      "error": "ValueError('identity integer types')"
+    },
+    {
+      "case": "prefix wrong seq",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"start\", \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"scenario\": \"held\", \"seq\": false, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}\n{\"attempt\": \"pr57-pure-4651-4\", \"identity\": {\"pid\": 2, \"start_ticks\": 101}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "value": null,
+      "error": "ValueError('prefix lifecycle')"
+    },
+    {
+      "case": "prefix foreign source",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "input": "{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"start\", \"namespace\": \"pid:[24651]\", \"nonce\": \"99999999999999999999999999999999\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 100}}\n{\"attempt\": \"pr57-pure-4651-4\", \"identity\": {\"pid\": 2, \"start_ticks\": 101}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-pure-4651-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}\n",
+      "value": null,
+      "error": "ValueError('prefix source')"
+    }
+  ],
+  "extraction": {
+    "source_sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+    "selected_pure_functions": [
+      "canonical",
+      "need",
+      "prefix_records",
+      "process_identity",
+      "ready_in_budget",
+      "strict",
+      "validate_positive_flags",
+      "validate_ready_suffix"
+    ],
+    "slices": [
+      {
+        "name": "deadline anchor",
+        "source_lines": [
+          [
+            295,
+            295
+          ]
+        ],
+        "source": "ready_until = min(deadline, start_invoked + 10)"
+      },
+      {
+        "name": "no-create closure branch only",
+        "source_lines": [
+          [
+            373,
+            377
+          ]
+        ],
+        "source": "if not create_attempted:\n    need(not commands.cli_unclosed, 'no container create, but owned CLI closure unresolved')\n    result['closure_confirmed'] = True"
+      }
+    ],
+    "excluded": [
+      "all module imports/top-level execution",
+      "Commands",
+      "wall",
+      "main",
+      "case whole body",
+      "ready_capture whole body",
+      "snapshot",
+      "save",
+      "record"
+    ],
+    "whole_controller_imported_or_run": false,
+    "subprocess_signal_wall_or_runtime": false
+  },
+  "whole_controller_or_runtime_executed": false
+}

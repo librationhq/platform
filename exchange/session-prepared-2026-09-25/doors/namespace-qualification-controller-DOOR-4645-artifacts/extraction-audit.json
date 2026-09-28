@@ -1,0 +1,51 @@
+{
+  "controller_sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917",
+  "functions": [
+    "canonical",
+    "digest",
+    "inspect_scope",
+    "need",
+    "prefix_records",
+    "process_identity",
+    "strict"
+  ],
+  "excluded": [
+    "all module imports/top-level execution",
+    "Commands",
+    "wall",
+    "main",
+    "case",
+    "snapshot",
+    "ready_capture I/O/polling",
+    "save",
+    "record"
+  ],
+  "extra_expressions": [
+    {
+      "purpose": "validator flags predicate",
+      "line": 318,
+      "source": "strict(validation) == {'bounded_record_consistent': True, 'runtime_qualified': False, 'ceremony_complete': False}"
+    },
+    {
+      "purpose": "pure suffix slice",
+      "lines": [
+        222,
+        223,
+        224
+      ],
+      "source": "lines = journal.splitlines(keepends=True)\nneed(len(lines) in (3, 4), 'unexpected event already past ready phase')\nif len(lines) == 4 and lines[3].endswith(b'\\n'):\n    expected = {'seq': 3, 'kind': 'ready', 'attempt': attempt, 'source_sha256': SOURCE_SHA, 'marker': ready}\n    need(lines[3] == canonical(expected), 'ready journal event differs')"
+    },
+    {
+      "purpose": "ready deadline expression",
+      "line": 212,
+      "source": "min(deadline, time.monotonic() + 10)"
+    },
+    {
+      "purpose": "no-create closure branch only",
+      "line": 346,
+      "source": "if not create_attempted:\n    result['closure_confirmed'] = True"
+    }
+  ],
+  "controller_imported_or_executed": false,
+  "resource_acquisition": false
+}

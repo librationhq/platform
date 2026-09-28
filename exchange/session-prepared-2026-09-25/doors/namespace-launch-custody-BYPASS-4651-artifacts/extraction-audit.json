@@ -1,0 +1,127 @@
+{
+  "source_sha256": "9adea08aadc35cc378f8bd0bcd2d7682c0fc6c8007f1fd9c232a43d32fbf6aee",
+  "selected_original_communicate_lines": [
+    [
+      59,
+      59
+    ],
+    [
+      60,
+      60
+    ]
+  ],
+  "exact_handler_lines": [
+    61,
+    76
+  ],
+  "exit_expression": "0 if fault is None and own_controller_reaped and (process.returncode == 0) and (result['controller_sha256_after'] == CONTROLLER_SHA) and (result['supervisor_sha256_after'] == SOURCE_SHA) else 2",
+  "preflight_lines": [
+    [
+      37,
+      38
+    ],
+    [
+      39,
+      40
+    ]
+  ],
+  "excluded": [
+    "all launcher module imports/top-level",
+    "actual main body",
+    "Popen construction",
+    "owned-controller record write",
+    "real communicate/poll/kill",
+    "filesystem record/digest writes",
+    "controller/Docker/runtime"
+  ],
+  "selected_inert_code": "try:\n    out, err = process.communicate(timeout=420)\n    own_controller_reaped = True\nexcept BaseException as exc:\n    fault = type(exc).__name__ + ': ' + str(exc)\n    if isinstance(exc, subprocess.TimeoutExpired):\n        out, err = (exc.output or b'', exc.stderr or b'')\n    if process is not None:\n        try:\n            if process.poll() is None:\n                process.kill()\n            out, err = process.communicate(timeout=5)\n            own_controller_reaped = True\n        except BaseException as close_exc:\n            if isinstance(close_exc, subprocess.TimeoutExpired):\n                out = close_exc.output if close_exc.output is not None else out\n                err = close_exc.stderr if close_exc.stderr is not None else err\n            fault += '; own controller closure unresolved: ' + repr(close_exc)",
+  "main_top_level_statement_order": [
+    {
+      "line": 37,
+      "type": "If",
+      "first_line": "if digest(CONTROLLER) != CONTROLLER_SHA or digest(SOURCE) != SOURCE_SHA:"
+    },
+    {
+      "line": 39,
+      "type": "If",
+      "first_line": "if os.path.lexists(ROOT) or os.path.lexists(OUTPUT):"
+    },
+    {
+      "line": 41,
+      "type": "Expr",
+      "first_line": "ROOT.mkdir(mode=448)"
+    },
+    {
+      "line": 42,
+      "type": "Assign",
+      "first_line": "argv = [sys.executable, '-I', '-B', str(CONTROLLER), '--lease', LEASE]"
+    },
+    {
+      "line": 43,
+      "type": "Assign",
+      "first_line": "started = time.monotonic()"
+    },
+    {
+      "line": 44,
+      "type": "Expr",
+      "first_line": "record(ROOT / 'start.json', {'argv': argv, 'utc': datetime.now(timezone.utc).isoformat(), 'controller_sha256': CONTROLLER_SHA, 'supervisor_sha256': SOURCE_SHA, 'launcher_sha256': digest(Path(__file__)), 'lease': LEASE, 'output': str(OUTPUT), 'communication_timeout_seconds': 420, 'own_controller_reap_timeout_seconds': 5, 'environment': 'inherited host CLI environment; controller pins desktop-linux context', 'runtime_qualified': False, 'ceremony_complete': False})"
+    },
+    {
+      "line": 51,
+      "type": "Assign",
+      "first_line": "process = None"
+    },
+    {
+      "line": 52,
+      "type": "Assign",
+      "first_line": "out, err, fault = (b'', b'', None)"
+    },
+    {
+      "line": 53,
+      "type": "Assign",
+      "first_line": "own_controller_reaped = False"
+    },
+    {
+      "line": 54,
+      "type": "Try",
+      "first_line": "try:"
+    },
+    {
+      "line": 77,
+      "type": "Expr",
+      "first_line": "save(ROOT / 'stdout.bin', out)"
+    },
+    {
+      "line": 78,
+      "type": "Expr",
+      "first_line": "save(ROOT / 'stderr.bin', err)"
+    },
+    {
+      "line": 79,
+      "type": "Assign",
+      "first_line": "result = {'utc': datetime.now(timezone.utc).isoformat(), 'elapsed_seconds': time.monotonic() - started, 'controller_exit': process.returncode if process is not None else None, 'fault': fault, 'own_controller_reaped': own_controller_reaped, 'controller_sha256_after': digest(CONTROLLER), 'supervisor_sha256_after': digest(SOURCE), 'resource_closure': 'not inferred; review exact controller observations separately', 'runtime_qualified': False, 'ceremony_complete': False}"
+    },
+    {
+      "line": 87,
+      "type": "Expr",
+      "first_line": "record(ROOT / 'result.json', result)"
+    },
+    {
+      "line": 88,
+      "type": "Expr",
+      "first_line": "record(ROOT / 'manifest.json', [{'name': p.name, 'bytes': p.stat().st_size, 'sha256': digest(p)} for p in sorted(ROOT.iterdir()) if p.is_file()])"
+    },
+    {
+      "line": 90,
+      "type": "Expr",
+      "first_line": "print(json.dumps(result, sort_keys=True))"
+    },
+    {
+      "line": 91,
+      "type": "Return",
+      "first_line": "return 0 if fault is None and own_controller_reaped and (process.returncode == 0) and (result['controller_sha256_after'] == CONTROLLER_SHA) and (result['supervisor_sha256_after'] == SOURCE_SHA) else 2"
+    }
+  ],
+  "model_timeout_is_custom_exception": true,
+  "real_signals_timers_or_subprocesses": false
+}

@@ -1,0 +1,24 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-controller-BYPASS-root.md",
+    "bytes": 4076,
+    "sha256": "a498a4f663d6d0c93fb4b9eedd5f784307bb7089110a7f7b4dc13a771911af2c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-controller-bypass-root.py",
+    "bytes": 4232,
+    "sha256": "0a94cb7779e171aa4dd6fb315c91330c712c712b3aba9f20934764661f17ef45"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-controller-bypass-root.log",
+    "bytes": 9240,
+    "sha256": "949cf966126ca6be7d2317034c96744a7da584412e0ccaa21b5d022abd9c268e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-controller-bypass-root-observations.json",
+    "bytes": 9240,
+    "sha256": "949cf966126ca6be7d2317034c96744a7da584412e0ccaa21b5d022abd9c268e"
+  }
+]

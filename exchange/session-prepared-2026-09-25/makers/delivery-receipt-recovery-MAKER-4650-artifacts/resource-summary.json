@@ -1,0 +1,187 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "runs": [
+    {
+      "label": "isolated-red",
+      "head": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_retry_recovers_only_same_notice_recipient_queued_sibling",
+        "packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_concurrent_recovery_cancels_once_without_second_primary_seal",
+        "packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff"
+      ],
+      "cwd": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "env": {
+        "SPINE_TEST_WORKER": "4650",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "started": "2026-09-28T10:08:31.424790+00:00",
+      "initial_name_absent": true,
+      "initial_port_free": 10151,
+      "initial_status": "",
+      "exit": 1,
+      "elapsed_seconds": 16.358155333000468,
+      "completed": "2026-09-28T10:08:47.902710+00:00",
+      "owned": [
+        {
+          "name": "spine-intake-test-pg-4650",
+          "id": "c6108fe810aca40c2931fb4540d73454bbf34066db603eefbac223f18da15a6d",
+          "created": "2026-09-28T10:08:31.91927275Z",
+          "volumes": [
+            "a2e69b7b3b2bf866c7f6567bc1bba7a789833b55c3d2633b563099fa1e41b234"
+          ]
+        }
+      ],
+      "closure": [
+        {
+          "kind": "container",
+          "id": "c6108fe810aca40c2931fb4540d73454bbf34066db603eefbac223f18da15a6d",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "a2e69b7b3b2bf866c7f6567bc1bba7a789833b55c3d2633b563099fa1e41b234",
+          "absent": true
+        }
+      ],
+      "final_name_absent": true,
+      "final_port_free": 10151,
+      "final_head": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+      "source_status": ""
+    },
+    {
+      "label": "candidate",
+      "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "argv": [
+        "python3",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_delivery_receipt_matrix",
+        "packages.spine.tests.test_send_worker",
+        "packages.spine.tests.test_cascade_cancel",
+        "packages.spine.tests.test_notice_page",
+        "packages.spine.tests.test_suite_integrity",
+        "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+      ],
+      "cwd": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "env": {
+        "SPINE_TEST_WORKER": "4650",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "started": "2026-09-28T10:10:34.839103+00:00",
+      "initial_name_absent": true,
+      "initial_port_free": 10151,
+      "initial_status": "",
+      "exit": 0,
+      "elapsed_seconds": 112.24316945800092,
+      "completed": "2026-09-28T10:12:27.670775+00:00",
+      "owned": [
+        {
+          "name": "spine-intake-test-pg-4650",
+          "id": "caf53b4bcea9e9fc8c1f311cf4032e8fbb0dc9803b5cacbc01158fe058579e5e",
+          "created": "2026-09-28T10:10:35.218377752Z",
+          "volumes": [
+            "fb0f0d328b7a684ff4987a84eb3a48a03b52964e69f2975f8151078a611c787a"
+          ]
+        },
+        {
+          "name": "spine-intake-test-pg-4650",
+          "id": "fdd248d6c3c7426c8c6734e513dfc01bf7de6c2d34e27adda9bf78ad9ee1799e",
+          "created": "2026-09-28T10:10:51.315847593Z",
+          "volumes": [
+            "95c67881e3fc99f0b45586de2fef07b15c98e258818c558bfa94d2b04ecf459e"
+          ]
+        },
+        {
+          "name": "spine-intake-test-pg-4650",
+          "id": "0abaa3ea2d3b95f0c48a609a36b84cfd72881af3258d4d81156b2930d1198940",
+          "created": "2026-09-28T10:11:08.060988378Z",
+          "volumes": [
+            "e687168ce63baddecd1f5e43d28555df0a3c3acb3c2521912071ef70c15eee3f"
+          ]
+        },
+        {
+          "name": "spine-intake-test-pg-4650",
+          "id": "f91bcbffee425b8c6a7cdf873fa4c4e582cfb5358961b3d139b3c3a8b14b8d57",
+          "created": "2026-09-28T10:11:24.656226511Z",
+          "volumes": [
+            "fdabc44b44c9397b25729ccfadc3c52c6574b66a99e9e7350141f2c9f7248795"
+          ]
+        },
+        {
+          "name": "spine-intake-test-pg-4650",
+          "id": "051859cfaa5e9764ff12d857e756585ebfd40025eaf56a8ed613faf7e834aaa1",
+          "created": "2026-09-28T10:11:40.477489796Z",
+          "volumes": [
+            "65fa37b3beb83ce65f1a6764c91efd996ae5ae23053065b7c34dad0e4a83efdc"
+          ]
+        }
+      ],
+      "closure": [
+        {
+          "kind": "container",
+          "id": "caf53b4bcea9e9fc8c1f311cf4032e8fbb0dc9803b5cacbc01158fe058579e5e",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "fb0f0d328b7a684ff4987a84eb3a48a03b52964e69f2975f8151078a611c787a",
+          "absent": true
+        },
+        {
+          "kind": "container",
+          "id": "fdd248d6c3c7426c8c6734e513dfc01bf7de6c2d34e27adda9bf78ad9ee1799e",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "95c67881e3fc99f0b45586de2fef07b15c98e258818c558bfa94d2b04ecf459e",
+          "absent": true
+        },
+        {
+          "kind": "container",
+          "id": "0abaa3ea2d3b95f0c48a609a36b84cfd72881af3258d4d81156b2930d1198940",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "e687168ce63baddecd1f5e43d28555df0a3c3acb3c2521912071ef70c15eee3f",
+          "absent": true
+        },
+        {
+          "kind": "container",
+          "id": "f91bcbffee425b8c6a7cdf873fa4c4e582cfb5358961b3d139b3c3a8b14b8d57",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "fdabc44b44c9397b25729ccfadc3c52c6574b66a99e9e7350141f2c9f7248795",
+          "absent": true
+        },
+        {
+          "kind": "container",
+          "id": "051859cfaa5e9764ff12d857e756585ebfd40025eaf56a8ed613faf7e834aaa1",
+          "absent": true
+        },
+        {
+          "kind": "volume",
+          "id": "65fa37b3beb83ce65f1a6764c91efd996ae5ae23053065b7c34dad0e4a83efdc",
+          "absent": true
+        }
+      ],
+      "final_name_absent": true,
+      "final_port_free": 10151,
+      "final_head": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "source_status": ""
+    }
+  ],
+  "total_containers": 6,
+  "total_volumes": 6,
+  "all_closed": true,
+  "lease_released_after": "2026-09-28T10:12:27.670775+00:00"
+}

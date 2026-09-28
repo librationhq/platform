@@ -1,0 +1,104 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 452bc9c79443b44a71e70373ec014683884e6b08
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:10:35 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:10:35 2026 +0530
+
+    fix: enforce namespace marker shape at standalone helper boundaries
+    
+    PR57 bounded source/pure follow-up to intermediate 3c87ab3010ea5fb821c30ec1fb8584010eae588b. Validate ready marker exact fields and JSON types before matching caller context, and validate original ready shape before accepting release. Matching malformed context must not turn malformed markers into valid ones; correlation remains separate from authority.
+    
+    Work manifest: tools/stranger_namespace.py; additive packages/spine/tests/test_stranger_namespace.py; append tools/STRANGER_NAMESPACE.md. Ten new malformed-helper controls fail against 3c87; final 22 namespace/pure-static guard tests pass in 27.983 seconds. Original tests, original three scenario strings, original docs and all14 Stage1 source bindings remain. No runtime namespace, child tree, Docker, database, actual replay or external action; no qualification or ceremony claim. Original refusal and intermediate history remain. Independent ordinary/bypass and landing conditions are pending.
+    
+    Landing-Basis: unattended · PR57 and ruling100 · bounded source/pure marker correction; independent review and runtime qualification pending
+    Codex-Session: maker4651 · stranger-namespace-cure · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+diff --git a/packages/spine/tests/test_stranger_namespace.py b/packages/spine/tests/test_stranger_namespace.py
+index d46a95ef..c8586047 100644
+--- a/packages/spine/tests/test_stranger_namespace.py
++++ b/packages/spine/tests/test_stranger_namespace.py
+@@ -270,5 +270,24 @@ class NamespaceCureTest(unittest.TestCase):
+         for now in [5.0, 6.0]:
+             with self.assertRaises(ValueError): ns.remaining(5.0, now)
+ 
++    def test_marker_helpers_refuse_malformed_shapes_even_in_matching_context(self):
++        for field, value in [("source_sha256", 1), ("source_sha256", "short"),
++                             ("attempt", True), ("namespace", "invalid")]:
++            with self.subTest(field=field, value=value):
++                _, context, prefix, ready, _, _ = held_model()
++                context[field] = value; ready[field] = value
++                with self.assertRaises(ValueError):
++                    ns.validate_ready(ready, context, ready["leader"], prefix)
++        for field, value in [("schema", True), ("source_sha256", "short"),
++                             ("nonce", "bad"), ("prefix_records", 3.0),
++                             ("prefix_bytes", False), ("namespace", "invalid")]:
++            with self.subTest(release_field=field):
++                _, _, _, ready, _, _ = held_model(); ready[field] = value
++                raw = (json.dumps(ready, sort_keys=True) + "\n").encode()
++                release = {**ready, "phase": "release-held-child",
++                           "ready_sha256": hashlib.sha256(raw).hexdigest()}
++                with self.assertRaises(ValueError): ns.validate_release(release, ready, raw)
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tools/STRANGER_NAMESPACE.md b/tools/STRANGER_NAMESPACE.md
+index 5cb73d15..a795d266 100644
+--- a/tools/STRANGER_NAMESPACE.md
++++ b/tools/STRANGER_NAMESPACE.md
+@@ -215,3 +215,9 @@ incomplete and blocks reuse. Record exact-ID/actual-volume absence and every err
+ Never treat permission failure as absence or broaden cleanup. A surviving final
+ receipt, zero validator exit or namespace teardown alone grants no runtime signature.
+ These commands, controls and timing rules have not been executed by this source unit.
++
++PR57 source follow-up: standalone validate_ready and validate_release also enforce
++ready shape/types directly, even when caller context is identically malformed.
++Matching caller context remains correlation only, never authentication. This
++closes an additional pure-model gap found in intermediate3c87 without rewriting
++that commit or its evidence.
+diff --git a/tools/stranger_namespace.py b/tools/stranger_namespace.py
+index 09c1e11d..5961f819 100644
+--- a/tools/stranger_namespace.py
++++ b/tools/stranger_namespace.py
+@@ -204,10 +204,27 @@ def make_ready(context, leader, prefix):
+         "prefix_records": len(prefix.splitlines())}
+ 
+ 
++def ready_shape(marker):
++    require(isinstance(marker, dict) and set(marker) == {
++        "schema", "attempt", "nonce", "source_sha256", "scenario", "phase", "namespace",
++        "supervisor", "leader", "prefix_bytes", "prefix_sha256", "prefix_records"}, "ready fields")
++    identity(marker["supervisor"], init=True)
++    identity(marker["leader"])
++    require(type(marker["schema"]) is int and marker["schema"] == 1, "ready schema")
++    require(type(marker["prefix_records"]) is int and marker["prefix_records"] == 3,
++            "ready prefix position")
++    require(type(marker["prefix_bytes"]) is int and marker["prefix_bytes"] > 0,
++            "ready prefix size")
++    for key, pattern in [("attempt", r"[A-Za-z0-9_-]{1,64}"), ("nonce", r"[0-9a-f]{32}"),
++                         ("source_sha256", r"[0-9a-f]{64}"), ("prefix_sha256", r"[0-9a-f]{64}"),
++                         ("namespace", r"pid:\[[1-9][0-9]*\]")]:
++        require(isinstance(marker[key], str) and re.fullmatch(pattern, marker[key]), key)
++    require(marker["scenario"] == "held" and marker["phase"] == "child-acknowledged-unreleased",
++            "ready scenario/phase")
++
++
+ def validate_ready(marker, context, leader, prefix):
+-    require(isinstance(marker, dict), "ready object")
+-    identity(marker.get("supervisor"), init=True)
+-    identity(marker.get("leader"))
++    ready_shape(marker)
+     require(isinstance(context.get("nonce"), str) and re.fullmatch(
+         r"[0-9a-f]{32}", context["nonce"]), "nonce")
+     require(context["scenario"] == "held", "held profile")
+@@ -215,6 +232,7 @@ def validate_ready(marker, context, leader, prefix):
+ 
+ 
+ def validate_release(marker, ready, ready_raw):
++    ready_shape(ready)
+     require(ready_raw == marker_bytes(ready), "noncanonical ready bytes")
+     exact(marker, {**ready, "phase": "release-held-child",
+                    "ready_sha256": hashlib.sha256(ready_raw).hexdigest()})

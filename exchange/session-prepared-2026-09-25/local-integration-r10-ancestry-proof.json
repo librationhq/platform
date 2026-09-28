@@ -1,0 +1,308 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+  "preserved_R9": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "recorded_remote_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "units": [
+    {
+      "unit": "bounded_synthetic_ceremony_cure",
+      "base": "77475881def7f3594806c7e94623d0ab50b100c8",
+      "source_tip": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "picks": [
+        "73717c117ecbe4a390da078cc785788591c739c0",
+        "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+        "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d"
+      ]
+    },
+    {
+      "unit": "bounded_namespace_source_cure",
+      "base": "77475881def7f3594806c7e94623d0ab50b100c8",
+      "source_tip": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "picks": [
+        "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+        "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+        "452bc9c79443b44a71e70373ec014683884e6b08"
+      ]
+    },
+    {
+      "unit": "delivery_receipt_recovery",
+      "base": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "source_tip": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "picks": [
+        "91b29587481936fd17f5983b4c686d94d83c89c1",
+        "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+        "2e140b58cd1e5432bf1260c780740799262f2356"
+      ]
+    }
+  ],
+  "new_picks": [
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7"
+    },
+    {
+      "source": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+      "integrated": "79a99d611a316e37dc06fe771ee5ddbfc297679b"
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469"
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484"
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7"
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66"
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c"
+    },
+    {
+      "source": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+      "integrated": "9cbbda781b97a8f590b32ac9b074fddde1402d1b"
+    },
+    {
+      "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "integrated": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+    }
+  ],
+  "non_map_guards": [
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "maker_blob": "ca93305bc15224294faaacd7571e0eb4fe4d8469",
+      "integrated_blob": "ca93305bc15224294faaacd7571e0eb4fe4d8469",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "path": "tools/STRANGER_STAGE2.md",
+      "maker_blob": "06c61680a924583c77d2262819d6b4d383cc7e33",
+      "integrated_blob": "06c61680a924583c77d2262819d6b4d383cc7e33",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "path": "tools/stranger_ceremony.py",
+      "maker_blob": "620ae69fe3ce5f946ce6aa47c3c67027b451bc55",
+      "integrated_blob": "620ae69fe3ce5f946ce6aa47c3c67027b451bc55",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+      "integrated": "79a99d611a316e37dc06fe771ee5ddbfc297679b",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "maker_blob": "328b4bee8e84f72a7540ede05a9b57d455db59d8",
+      "integrated_blob": "328b4bee8e84f72a7540ede05a9b57d455db59d8",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "maker_blob": "212e97b41f581e65986dde7cb1eb7e44f8080272",
+      "integrated_blob": "212e97b41f581e65986dde7cb1eb7e44f8080272",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "path": "tools/STRANGER_STAGE2.md",
+      "maker_blob": "2ee55fd8b630dba7642265de0354ce73679deca4",
+      "integrated_blob": "2ee55fd8b630dba7642265de0354ce73679deca4",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "path": "tools/stranger_ceremony.py",
+      "maker_blob": "1a2dd6b464b258627aafbdb0085b096b453e4e0d",
+      "integrated_blob": "1a2dd6b464b258627aafbdb0085b096b453e4e0d",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "maker_blob": "23ad4dc936bd875088a85cd1163b559472db019f",
+      "integrated_blob": "23ad4dc936bd875088a85cd1163b559472db019f",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "maker_blob": "dde1cf2ecd75b06e1753bf4c8169edfce4d55b77",
+      "integrated_blob": "dde1cf2ecd75b06e1753bf4c8169edfce4d55b77",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "path": "tools/stranger_namespace.py",
+      "maker_blob": "9db4531664d6a0195c0836840ed103488241bb21",
+      "integrated_blob": "9db4531664d6a0195c0836840ed103488241bb21",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "maker_blob": "d46a95ef595e649d4ae5377dc6b1728b9eaa8ba8",
+      "integrated_blob": "d46a95ef595e649d4ae5377dc6b1728b9eaa8ba8",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "maker_blob": "5cb73d158e7e3abbeac8d20310ea247c1cd59426",
+      "integrated_blob": "5cb73d158e7e3abbeac8d20310ea247c1cd59426",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "path": "tools/stranger_namespace.py",
+      "maker_blob": "09c1e11d630ee82d66e15c913193031f262aa17c",
+      "integrated_blob": "09c1e11d630ee82d66e15c913193031f262aa17c",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "maker_blob": "c85860473d1858b2194a0a74065454a0f98f4f4b",
+      "integrated_blob": "c85860473d1858b2194a0a74065454a0f98f4f4b",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "maker_blob": "a795d266ed74873da260687494e27bcb3570c79c",
+      "integrated_blob": "a795d266ed74873da260687494e27bcb3570c79c",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "path": "tools/stranger_namespace.py",
+      "maker_blob": "5961f819b0a357e6f9360723fa889f978186fa7a",
+      "integrated_blob": "5961f819b0a357e6f9360723fa889f978186fa7a",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c",
+      "path": "packages/spine/tests/delivery_receipt_model.py",
+      "maker_blob": "2e43365a34c7c4c547d12f09e0fa4ff4e75fba24",
+      "integrated_blob": "2e43365a34c7c4c547d12f09e0fa4ff4e75fba24",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c",
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "maker_blob": "bc4ff47a60b0e5de565a413a807b423f9b5cb6f3",
+      "integrated_blob": "bc4ff47a60b0e5de565a413a807b423f9b5cb6f3",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+      "integrated": "9cbbda781b97a8f590b32ac9b074fddde1402d1b",
+      "path": "packages/spine/notify/send.py",
+      "maker_blob": "12f33beba7e3533cb844b521b0e34f8b939aeb04",
+      "integrated_blob": "12f33beba7e3533cb844b521b0e34f8b939aeb04",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "integrated": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "path": "packages/spine/notify/send.py",
+      "maker_blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "integrated_blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "whole_diff_equal": true
+    }
+  ],
+  "generated_map_resolutions": [
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "resolution": "unchanged generator on combined tree",
+      "sha256": "84fdf18ba4debf6be06a5e109d2dcc3096894cd17176450c9ede0bcd9c0867c2",
+      "not_external_landing_hunk_guard": true
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "resolution": "unchanged generator on combined tree",
+      "sha256": "f710ae2f7bb9b496eff86b993f2f9911792f5374aea8d2f8da3e6424c42b30ce",
+      "not_external_landing_hunk_guard": true
+    }
+  ],
+  "delta_numstat": "5\t1\tARCHITECTURE_MAP.md\n19\t2\tpackages/spine/notify/send.py\n53\t0\tpackages/spine/tests/delivery_receipt_model.py\n498\t0\tpackages/spine/tests/test_delivery_receipt_matrix.py\n338\t0\tpackages/spine/tests/test_stranger_ceremony.py\n293\t0\tpackages/spine/tests/test_stranger_namespace.py\n223\t0\ttools/STRANGER_NAMESPACE.md\n140\t0\ttools/STRANGER_STAGE2.md\n333\t0\ttools/stranger_ceremony.py\n457\t0\ttools/stranger_namespace.py",
+  "delta_shortstat": "10 files changed, 2359 insertions(+), 3 deletions(-)",
+  "new_paths": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/notify/send.py",
+    "packages/spine/tests/delivery_receipt_model.py",
+    "packages/spine/tests/test_delivery_receipt_matrix.py",
+    "packages/spine/tests/test_stranger_ceremony.py",
+    "packages/spine/tests/test_stranger_namespace.py",
+    "tools/STRANGER_NAMESPACE.md",
+    "tools/STRANGER_STAGE2.md",
+    "tools/stranger_ceremony.py",
+    "tools/stranger_namespace.py"
+  ],
+  "checks": [
+    {
+      "name": "map",
+      "argv": [
+        "python3",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "all-five",
+      "argv": [
+        "python3",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/evals/check_landing.py",
+        "--base",
+        "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+        "--head",
+        "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "diff",
+      "argv": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+        "diff",
+        "--check",
+        "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+        "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+      ],
+      "exit": 0
+    }
+  ],
+  "source_clean": true,
+  "new_runtime_not_started": true,
+  "composition_review_owed": true,
+  "completed": "2026-09-28T10:58:58.982864+00:00"
+}

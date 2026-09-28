@@ -1,0 +1,10 @@
+{
+  "at": "2026-09-28T10:42:14.998205+00:00",
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "status": "",
+  "branch": "codex/delivery-receipt-recovery-door-4645",
+  "runtime_lease": false,
+  "runtime_or_resource_probe": false,
+  "source_or_canon_edits": false,
+  "stop": "await separate task"
+}

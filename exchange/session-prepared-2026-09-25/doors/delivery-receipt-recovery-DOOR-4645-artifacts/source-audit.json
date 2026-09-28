@@ -1,0 +1,763 @@
+*Landed copy: 9 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "tree": "e2dcebb6c6c61ee819e8a638e0d8f62f0fd97bb1",
+  "old_paths": 1467,
+  "new_paths": 1469,
+  "changed": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/notify/send.py",
+    "packages/spine/tests/delivery_receipt_model.py",
+    "packages/spine/tests/test_delivery_receipt_matrix.py"
+  ],
+  "unchanged_old_paths": 1465,
+  "numstat": "3\t1\tARCHITECTURE_MAP.md\n19\t2\tpackages/spine/notify/send.py\n53\t0\tpackages/spine/tests/delivery_receipt_model.py\n498\t0\tpackages/spine/tests/test_delivery_receipt_matrix.py\n",
+  "commits": "91b29587481936fd17f5983b4c686d94d83c89c1\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\ntest: require receipt retry to finish queued sibling cancellation\n\nPR59 T2. New candidate from exact R9; retain refused PR58 branch/evidence. Reuse its independent model and useful positive witnesses; replace its rejected permanent non-repair assertion with positive single and concurrent recovery, unchanged primary/seals, isolation and current-queued controls. Original R9 tests unchanged; production unchanged. Real isolated red against the exact two-key-only source is next, before control-flow cure.\n\nLanding-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 positive witness-first recovery unit; independent reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n\nfab50cd56a2703dc4ed8c9f3385b619ea7f86d73\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\ntest: pin the two-key-only receipt source for isolated recovery red\n\nPR59: after positive witness-first commit, reuse the exact production-only e676 diff without changing its bytes. The historical PR58 two-identity implementation acknowledges repeats but cannot finish interrupted cancellation. This intermediate is for genuine isolated red, not a completed candidate or admission.\n\nLanding-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 exact prior production control for isolated recovery red; reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n\n2e140b58cd1e5432bf1260c780740799262f2356\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\nCodex <[an address-shaped token the person-data guard refuses, redacted]>\nfix: retry queued sibling cancellation after recorded delivery\n\nPR59 isolated red: three positive recovery witnesses on exact two-key-only source left the fallback queued, including four simultaneous retry callers. A carrier-delivered identity now exits the retry loop into the existing queued-sibling cancellation transaction; other identities still return. No second primary move/seal, SQL duplication, transaction restructuring, timestamp cutoff, state/receipt policy, migration or old-test change. Historical PR58 account retained with dated correction. Independent reviews and combined gates remain owed.\n\nLanding-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 bounded retry of existing cancellation after isolated real red; reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n\n",
+  "witness_first_production_equals_R9": true,
+  "isolated_production_equals_refused": true,
+  "witnesses_frozen": true,
+  "model_AST_equals_refused": true,
+  "old_test_paths": 164,
+  "old_migrations": 126,
+  "retained_PR58_test_methods": {
+    "test_completed_sms_delivered_replay_is_identity": true,
+    "test_completed_sms_failed_replay_is_identity": true,
+    "test_all_64_store_origin_receipt_cells": true,
+    "test_fake_send_outcomes_keep_each_channels_evidence": true,
+    "test_unmatched_ambiguous_and_foreign_receipts_do_not_guess": true,
+    "test_missing_malformed_and_wrong_tenant_refuse_before_moving": true,
+    "test_same_word_concurrent_sms_calls_all_return_once": true,
+    "test_completed_sms_cancellation_replay_preserves_sibling_and_seals": true,
+    "test_sms_and_email_never_claim_read_or_rewrite_receipt": true,
+    "test_legacy_email_null_accept_anchor_fills_once_then_stays": true
+  },
+  "removed_unadmitted_PR58_methods": [
+    "test_interrupted_cancellation_is_explicitly_not_repaired_by_identity"
+  ],
+  "changed_production_definitions": [
+    "record_dlr"
+  ],
+  "only_added_production_AST_beyond_PR58": true,
+  "cancellation_block_exact": true,
+  "source_bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "unchanged": true,
+      "declared_matches": true
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "unchanged": true,
+      "declared_matches": true
+    }
+  ],
+  "independent_model_cells": [
+    {
+      "channel": "sms",
+      "origin": "queued",
+      "word": "delivered",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "queued",
+      "word": "failed",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "queued",
+      "word": "complaint",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "queued",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "sending",
+      "word": "delivered",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "sending",
+      "word": "failed",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "sending",
+      "word": "complaint",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "sending",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "dispatched",
+      "word": "delivered",
+      "admitted": false,
+      "state": "dispatched",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "dispatched",
+      "word": "failed",
+      "admitted": false,
+      "state": "dispatched",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "dispatched",
+      "word": "complaint",
+      "admitted": false,
+      "state": "dispatched",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "dispatched",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "dispatched",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "gateway_accepted",
+      "word": "delivered",
+      "admitted": true,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "gateway_accepted",
+      "word": "failed",
+      "admitted": true,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "gateway_accepted",
+      "word": "complaint",
+      "admitted": false,
+      "state": "gateway_accepted",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "gateway_accepted",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "gateway_accepted",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "carrier_delivered",
+      "word": "delivered",
+      "admitted": true,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "carrier_delivered",
+      "word": "failed",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "carrier_delivered",
+      "word": "complaint",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "carrier_delivered",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "outcome_ambiguous",
+      "word": "delivered",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "outcome_ambiguous",
+      "word": "failed",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "outcome_ambiguous",
+      "word": "complaint",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "outcome_ambiguous",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "endpoint_suppressed",
+      "word": "delivered",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "endpoint_suppressed",
+      "word": "failed",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "endpoint_suppressed",
+      "word": "complaint",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "endpoint_suppressed",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "failed",
+      "word": "delivered",
+      "admitted": false,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "failed",
+      "word": "failed",
+      "admitted": true,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "failed",
+      "word": "complaint",
+      "admitted": false,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "sms",
+      "origin": "failed",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "queued",
+      "word": "delivered",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "queued",
+      "word": "failed",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "queued",
+      "word": "complaint",
+      "admitted": false,
+      "state": "queued",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "queued",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "queued",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "sending",
+      "word": "delivered",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "sending",
+      "word": "failed",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "sending",
+      "word": "complaint",
+      "admitted": false,
+      "state": "sending",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "sending",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "sending",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "dispatched",
+      "word": "delivered",
+      "admitted": true,
+      "state": "gateway_accepted",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "dispatched",
+      "word": "failed",
+      "admitted": true,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "dispatched",
+      "word": "complaint",
+      "admitted": true,
+      "state": "failed",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "dispatched",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "dispatched",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "gateway_accepted",
+      "word": "delivered",
+      "admitted": true,
+      "state": "gateway_accepted",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "gateway_accepted",
+      "word": "failed",
+      "admitted": true,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "gateway_accepted",
+      "word": "complaint",
+      "admitted": true,
+      "state": "failed",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "gateway_accepted",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "gateway_accepted",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "carrier_delivered",
+      "word": "delivered",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "carrier_delivered",
+      "word": "failed",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "carrier_delivered",
+      "word": "complaint",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "carrier_delivered",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "carrier_delivered",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "outcome_ambiguous",
+      "word": "delivered",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "outcome_ambiguous",
+      "word": "failed",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "outcome_ambiguous",
+      "word": "complaint",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "outcome_ambiguous",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "outcome_ambiguous",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "endpoint_suppressed",
+      "word": "delivered",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "endpoint_suppressed",
+      "word": "failed",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "endpoint_suppressed",
+      "word": "complaint",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "endpoint_suppressed",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "endpoint_suppressed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "failed",
+      "word": "delivered",
+      "admitted": false,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "failed",
+      "word": "failed",
+      "admitted": true,
+      "state": "failed",
+      "suppression": false
+    },
+    {
+      "channel": "email",
+      "origin": "failed",
+      "word": "complaint",
+      "admitted": true,
+      "state": "failed",
+      "suppression": true
+    },
+    {
+      "channel": "email",
+      "origin": "failed",
+      "word": "unknown_receipt_word",
+      "admitted": false,
+      "state": "failed",
+      "suppression": false
+    }
+  ],
+  "model_summary": {
+    "cells": 64,
+    "admitted": 12,
+    "moves": 7,
+    "suppression": 8
+  },
+  "maker_companions_verified": 27,
+  "source_hashes": [
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "sha256": "6070d81b26e92f2b1f2cd539e424d91c33147ad7cb5dd1bb469ca3b8be68c073",
+      "bytes": 85282
+    },
+    {
+      "path": "packages/spine/notify/send.py",
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec",
+      "bytes": 100466
+    },
+    {
+      "path": "packages/spine/tests/delivery_receipt_model.py",
+      "sha256": "5dc37bce25f19c40447d8321bf578c06b866c5881a870b8787cf21c668cd9725",
+      "bytes": 2382
+    },
+    {
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "sha256": "c464b9f85688558b8ea3b81043d57286d46fdbc62f7c2a6fa3217c2e38439afc",
+      "bytes": 28568
+    }
+  ],
+  "refs": [
+    "refs/heads/codex/accessibility-matrix 7eb613638f5528fc7c4924041c3501348a40de1d",
+    "refs/heads/codex/approval-review-regression 7b2f5f7a5f1c230373f133936f296d798b8226d1",
+    "refs/heads/codex/as-recorded-ledger-4650 7ef5c855734d926c152624986eb66adfa2ca677c",
+    "refs/heads/codex/as-recorded-ledger-door-4651 7ef5c855734d926c152624986eb66adfa2ca677c",
+    "refs/heads/codex/buildout-decisions-20260914 eb18e296d91b619dfa7359eb26694c789e6d84c7",
+    "refs/heads/codex/checkpoint-platform-20260923 c484288d93b029e7efeb4d3fe08cf7b5a3459622",
+    "refs/heads/codex/console-session-reads 10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+    "refs/heads/codex/console-session-reads-door-4650 b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+    "refs/heads/codex/console-session-reads-standalone b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+    "refs/heads/codex/delivery-receipt-matrix-4650 e676fb82bc8238feb1aa0bac975b8d278de42829",
+    "refs/heads/codex/delivery-receipt-recovery-4650 2e140b58cd1e5432bf1260c780740799262f2356",
+    "refs/heads/codex/delivery-receipt-recovery-door-4645 2e140b58cd1e5432bf1260c780740799262f2356",
+    "refs/heads/codex/entrance-resolve-road ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "refs/heads/codex/exchange-handoff 22df7d6082050f40cfb45e223501c7feef813193",
+    "refs/heads/codex/intake-outage-guidance 6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+    "refs/heads/codex/land-records-14-2026-09-28 77d43ebf090ad83777b8907e699f87f3fa5c7718",
+    "refs/heads/codex/land-reviewed-local-integration-2026-09-28 13c941292faa727de504ee7fa9b85c95543c9622",
+    "refs/heads/codex/land-reviewed-local-integration-r2-2026-09-28 8db08f0631516cd9a1425981f29379c7cf0db9b9",
+    "refs/heads/codex/land-reviewed-local-integration-r3-2026-09-28 c56d148b758566e0b74798f7722cb38a9351adc3",
+    "refs/heads/codex/land-reviewed-local-integration-r4-2026-09-28 72f6452b38bcc5a8df219edfcb6fd89d7dca0697",
+    "refs/heads/codex/land-reviewed-local-integration-r5-2026-09-28 7e3afcb876bfcc952b2ae9b8ce07183adfcb832c",
+    "refs/heads/codex/land-reviewed-local-integration-r6-2026-09-28 643c7e7812c0cff6bead1323b431435b8241fe20",
+    "refs/heads/codex/land-reviewed-local-integration-r7-2026-09-28 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "refs/heads/codex/land-tripwire-anchor-source-only-2026-09-28 6c05c5890437d40736b3ebd56471a41e771b4398",
+    "refs/heads/codex/land-walked-reach-source-only-2026-09-28 dce1a1b6dfd3afc595ff0d15d291c0de71269980",
+    "refs/heads/codex/land-worker-fixture-stability-2026-09-28 bf4cde6bda23a462ebc1230219882676919df852",
+    "refs/heads/codex/land-worker-fixture-stability-r2-2026-09-28 9ded1f9cf49db8291a8d3da0068306ba2ac8c791",
+    "refs/heads/codex/land-worker-seams-cleanup-2026-09-28 3d8eec6debb9a6fa1fbc31ad0e9bdbef548defe1",
+    "refs/heads/codex/late-disposition-preflight ae19132e9342c684167a677b56b9b5387204d11e",
+    "refs/heads/codex/late-preflight-door-4645 cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+    "refs/heads/codex/late-session-recheck-4645 ae19132e9342c684167a677b56b9b5387204d11e",
+    "refs/heads/codex/migration-fixture-init 37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+    "refs/heads/codex/migration-host-docs c94da15509e55c16388408bbdad90bb8a08a98c1",
+    "refs/heads/codex/overflow-app-role-investigation ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "refs/heads/codex/preflight-pending-word-docket e9f0c061452e8f1518cb71adc3a9173848b4a3d6",
+    "refs/heads/codex/preflight-pending-word-docket-r2 4345687966cc149979484ee284f62b080d3c0cf8",
+    "refs/heads/codex/preflight-tenant-guard 67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+    "refs/heads/codex/preflight-tenant-guard-door-4651 67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+    "refs/heads/codex/preflight-word-docket-bypass-4645 4345687966cc149979484ee284f62b080d3c0cf8",
+    "refs/heads/codex/preflight-word-docket-door-4651 4345687966cc149979484ee284f62b080d3c0cf8",
+    "refs/heads/codex/process-export-witness dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+    "refs/heads/codex/r9-runtime-evidence-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "refs/heads/codex/readability-allowance-retirement 5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+    "refs/heads/codex/reviewed-integration-r4-boundary-4651 72f6452b38bcc5a8df219edfcb6fd89d7dca0697",
+    "refs/heads/codex/reviewed-integration-r7-door-4645 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "refs/heads/codex/reviewed-local-integration-r9 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "refs/heads/codex/reviewed-local-integration-r9-door-4645 66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "refs/heads/codex/send-type-authority 1feb333b1ee4de77662d788a01ca6dbd6f883f7d",
+    "refs/heads/codex/send-type-authority-r2 ee64eed10b929eb0dd4154276876b1540dee39ed",
+    "refs/heads/codex/server-document-language f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "refs/heads/codex/server-language-door-4645 f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "refs/heads/codex/sms-help-card 8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+    "refs/heads/codex/stopped-beat-bypass-4645 1296b7a713ce12330c27061ddc690c1bc7cdef22",
+    "refs/heads/codex/stopped-beat-watch e956e6bea110c7aca1cac93701923a1b8abb0d2f",
+    "refs/heads/codex/stopped-beat-watch-cure-4650 1296b7a713ce12330c27061ddc690c1bc7cdef22",
+    "refs/heads/codex/store-r7-cure-root-bypass 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "refs/heads/codex/store-r7-integration-cure-4650 65ca7236b5f95469ed33d7004e7de91b423fed3f",
+    "refs/heads/codex/store-r7-integration-cure-4650-attribution 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "refs/heads/codex/store-r7-integration-door-4645 0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "refs/heads/codex/store-r7-investigation-4650 dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "refs/heads/codex/store-terminal-fence 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "refs/heads/codex/store-terminal-fence-door-4645 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "refs/heads/codex/store-terminal-holds-plan ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+    "refs/heads/codex/store-terminal-parent-door-20260928 95f6558528d88e343dffd000bc9443a0e58533f5",
+    "refs/heads/codex/store-terminal-red-door-4645 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "refs/heads/codex/store-writer-order 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "refs/heads/codex/stranger-cure-door-4645 cc50e961636cac641338655e141c9eab8302ec02",
+    "refs/heads/codex/stranger-explain-bypass 77475881def7f3594806c7e94623d0ab50b100c8",
+    "refs/heads/codex/stranger-explain-verdict-cure-4651 77475881def7f3594806c7e94623d0ab50b100c8",
+    "refs/heads/codex/stranger-explain-verdict-door-4645 77475881def7f3594806c7e94623d0ab50b100c8",
+    "refs/heads/codex/stranger-namespace-4651 24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+    "refs/heads/codex/stranger-namespace-cure-4651 452bc9c79443b44a71e70373ec014683884e6b08",
+    "refs/heads/codex/stranger-namespace-cure-door-4645 452bc9c79443b44a71e70373ec014683884e6b08",
+    "refs/heads/codex/stranger-namespace-door-4645 24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+    "refs/heads/codex/stranger-r6-binding-door-4650 543f302c7a07b93ed4c2079790d105482acde332",
+    "refs/heads/codex/stranger-replay-stage1 cc50e961636cac641338655e141c9eab8302ec02",
+    "refs/heads/codex/stranger-reviewed-r6-binding 543f302c7a07b93ed4c2079790d105482acde332",
+    "refs/heads/codex/stranger-stage1-door-4645 3a1c4021734d4eb02f7c47e78657bf5be7237631",
+    "refs/heads/codex/stranger-stage2-cure-4650 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+    "refs/heads/codex/stranger-stage2-cure-door-4645 b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+    "refs/heads/codex/stranger-stage2-synthetic-4650 b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+    "refs/heads/codex/stranger-stage2-synthetic-door-4645 b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+    "refs/heads/codex/tripwire-exact-anchor 82dce495b6a2b238075d8cdc61611c46000b4da7",
+    "refs/heads/codex/walked-reach 25dc69f71d4402d7a98899a92683f7039a46b3bd",
+    "refs/heads/codex/walked-reach-fixture-owner 3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+    "refs/heads/codex/worker-seams-cleanup 989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+    "refs/heads/codex/writer-order-parent-door 4189f0503a713be01b0b48aacf3edc07e03606cc",
+    "refs/heads/codex/writer-order-parent-red ac26388c7d8173a6d0942dbbfb351a58ace913b3"
+  ]
+}

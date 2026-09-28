@@ -1,0 +1,29 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+    "bytes": 25017,
+    "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-PLAN.md",
+    "bytes": 15766,
+    "sha256": "d14d4902ebae29d4711cb09228094b3ab8e638cd6b00f5a212ae86bbe04afc27"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-PREPARATION.json",
+    "bytes": 968,
+    "sha256": "1aa6779d7346ddafd1974e5fffc050f083cfd5d9a0e48ec9bcd415ef7a95bea4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/stranger_namespace.py",
+    "bytes": 21094,
+    "sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/docker-readonly-inventory.json",
+    "bytes": 953,
+    "sha256": "a1ea9516818322c8917a50427904cf3b96ffa2b669f8ba98bd43e0dc85d31eb2"
+  }
+]

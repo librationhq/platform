@@ -1,0 +1,49 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/extraction-audit.json",
+    "bytes": 1529,
+    "sha256": "07c50d532beb0397021f95105ecfab167d24ec667885ecc10b91e258ea789443"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/input-receipts.json",
+    "bytes": 1320,
+    "sha256": "aa5f524a7d5ac196ede9353d893f40f10ddc887ef89311508e53d45542a1f66b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/pure-observations.json",
+    "bytes": 24389,
+    "sha256": "2b4a0ea053d87118134310c2e70669fcf05a1cac094481809382b9c3437865e6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/pure-review.py",
+    "bytes": 8582,
+    "sha256": "650e9e4741371a25fff4afe72c736af97059847028cd68f5aebcafc8df5bc182"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/release.json",
+    "bytes": 310,
+    "sha256": "3b7f46a3f74ebf75e12c93a3b20fa16ac663bd2b37a6cc939a5b999344a50af0"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/reviewed-controller.txt",
+    "bytes": 25017,
+    "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/scope-observations.json",
+    "bytes": 5869,
+    "sha256": "36c970c91a4351663d33862ede5a185bfa44adc76914adacbd93319f17f41e1e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/scope-probes.py",
+    "bytes": 3957,
+    "sha256": "67b623c651e2202989c7ebe0c16a40a7ad56e700f90f0233745fdf8815244424"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/verified-inputs.json",
+    "bytes": 1380,
+    "sha256": "61fcf7f4a419a83f3a7900c5c0cde0228f3024acc9ea4df3b49514b8717cc467"
+  }
+]

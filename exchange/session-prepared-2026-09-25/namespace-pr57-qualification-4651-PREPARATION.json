@@ -1,0 +1,43 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "controller": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+  "bytes": 25017,
+  "lines": 414,
+  "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917",
+  "ast_parse_only": true,
+  "controller_imported_or_executed": false,
+  "functions_executed": false,
+  "six_literal_cases": [
+    [
+      "direct",
+      "positive"
+    ],
+    [
+      "nested",
+      "positive"
+    ],
+    [
+      "fast-orphan",
+      "positive"
+    ],
+    [
+      "held",
+      "positive"
+    ],
+    [
+      "held",
+      "supervisor-loss"
+    ],
+    [
+      "held",
+      "journal-path-loss"
+    ]
+  ],
+  "source_digest_verified": true,
+  "w2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "w2_status_porcelain": "",
+  "docker_image_process_probes": false,
+  "runtime_resources_created": false,
+  "claims": "parsable source only; no compatibility or runtime qualification"
+}

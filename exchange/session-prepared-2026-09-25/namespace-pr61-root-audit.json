@@ -1,0 +1,1515 @@
+*Landed copy: 33 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "checked_at": "2026-09-28T10:50:35.283439+00:00",
+  "controller_manifest": {
+    "entries": 363,
+    "bytes": 322688,
+    "manifest_sha256": "e5abc4e66f38ead194e16b6e2fd0349d22e353643fb4ba25e9d98b68b64af92c"
+  },
+  "launcher_manifest": {
+    "entries": 5,
+    "bytes": 1632,
+    "manifest_sha256": "c46fd00e186ba63b5ce3304a0d895a9082f73415d535ab61d507fca9ab884ffe"
+  },
+  "image": {
+    "cmd": [
+      "python3"
+    ],
+    "entrypoint": null,
+    "id": "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+    "pin_resolved_now_not_historical_full_pin": true,
+    "repo_digests": [
+      "python@sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea"
+    ],
+    "user": null,
+    "volumes": null
+  },
+  "outer": {
+    "ceremony_complete": false,
+    "controller_exit": 0,
+    "controller_sha256_after": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+    "elapsed_seconds": 6.319470665999688,
+    "fault": null,
+    "own_controller_reaped": true,
+    "resource_closure": "not inferred; review exact controller observations separately",
+    "runtime_qualified": false,
+    "supervisor_sha256_after": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+    "utc": "2026-09-28T10:47:18.397776+00:00"
+  },
+  "cases": [
+    {
+      "case": 1,
+      "scenario": "direct",
+      "control": "positive",
+      "container_id": "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f",
+      "created": "2026-09-28T10:47:14.120379875Z",
+      "actual_volumes": [],
+      "actual_exit": 0,
+      "validator": {
+        "exit": 0,
+        "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+        "stderr": ""
+      },
+      "commands": [
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "name=^/libration-pr57-pr61-root-r1-1$",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 1.7889949580130633,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "create",
+            "--pull=never",
+            "--name",
+            "libration-pr57-pr61-root-r1-1",
+            "--label",
+            "libration.pr57.attempt=pr57-pr61-root-r1-1",
+            "--network",
+            "none",
+            "--restart=no",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "32",
+            "--memory",
+            "128m",
+            "--cpus",
+            "1",
+            "--user",
+            "0:0",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+            "--entrypoint",
+            "python3",
+            "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+            "-I",
+            "/supervisor.py",
+            "supervise",
+            "--attempt",
+            "pr57-pr61-root-r1-1",
+            "--scenario",
+            "direct",
+            "--output",
+            "/evidence/run"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.08180741698015481,
+          "stdout_sha256": "b9c40a674830858a95fb9a1d85a260cd5a5238592816168d0942ce60c91cb593",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.030513624980812892,
+          "stdout_sha256": "f964650e2e21b24c748d1b18259302079f828696fe9b11739537a77ec6b0263c",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "start",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.13394841700210236,
+          "stdout_sha256": "b9c40a674830858a95fb9a1d85a260cd5a5238592816168d0942ce60c91cb593",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "wait",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.45523641697946005,
+          "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "logs",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.026935917005175725,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02495979200466536,
+          "stdout_sha256": "e8a2aa896c6fbe7d8e935224ca0c5e5fb164285be08f0c92b9914543d7823b3d",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.14/bin/python3.14",
+            "-I",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+            "validate-records",
+            "--output",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/container-output/run",
+            "--binding",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/observer/binding.json"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.06261995801469311,
+          "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02211858399095945,
+          "stdout_sha256": "e8a2aa896c6fbe7d8e935224ca0c5e5fb164285be08f0c92b9914543d7823b3d",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "rm",
+            "-f",
+            "-v",
+            "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.029141792008886114,
+          "stdout_sha256": "b9c40a674830858a95fb9a1d85a260cd5a5238592816168d0942ce60c91cb593",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "id=70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.025375666009495035,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "recorded_owned_id_absence": true,
+      "case_seconds": 2.690683790977346
+    },
+    {
+      "case": 2,
+      "scenario": "nested",
+      "control": "positive",
+      "container_id": "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe",
+      "created": "2026-09-28T10:47:15.029182834Z",
+      "actual_volumes": [],
+      "actual_exit": 0,
+      "validator": {
+        "exit": 0,
+        "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+        "stderr": ""
+      },
+      "commands": [
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "name=^/libration-pr57-pr61-root-r1-2$",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.021120207995409146,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "create",
+            "--pull=never",
+            "--name",
+            "libration-pr57-pr61-root-r1-2",
+            "--label",
+            "libration.pr57.attempt=pr57-pr61-root-r1-2",
+            "--network",
+            "none",
+            "--restart=no",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "32",
+            "--memory",
+            "128m",
+            "--cpus",
+            "1",
+            "--user",
+            "0:0",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+            "--entrypoint",
+            "python3",
+            "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+            "-I",
+            "/supervisor.py",
+            "supervise",
+            "--attempt",
+            "pr57-pr61-root-r1-2",
+            "--scenario",
+            "nested",
+            "--output",
+            "/evidence/run"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.05705641600070521,
+          "stdout_sha256": "3870db250aa1d2550461091d34f0028ef0d5a0f840fae94a60dbd6fabb66ef51",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.025231291976524517,
+          "stdout_sha256": "29f020e60e51f58fdd43be12c70acd6aa290051c9937834fc01e269301b6eb96",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "start",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.07704150001518428,
+          "stdout_sha256": "3870db250aa1d2550461091d34f0028ef0d5a0f840fae94a60dbd6fabb66ef51",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "wait",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.3573893330176361,
+          "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "logs",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02757541701430455,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.026162416994338855,
+          "stdout_sha256": "5e875a94be17f927287fb9243ea00b9b137417b04bba29e3de4fa1aa2d0d799f",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.14/bin/python3.14",
+            "-I",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+            "validate-records",
+            "--output",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/container-output/run",
+            "--binding",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/observer/binding.json"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.06844520900631323,
+          "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.023525208001956344,
+          "stdout_sha256": "5e875a94be17f927287fb9243ea00b9b137417b04bba29e3de4fa1aa2d0d799f",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "rm",
+            "-f",
+            "-v",
+            "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.03344929200829938,
+          "stdout_sha256": "3870db250aa1d2550461091d34f0028ef0d5a0f840fae94a60dbd6fabb66ef51",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "id=4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02461383299669251,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "recorded_owned_id_absence": true,
+      "case_seconds": 0.7489847079850733
+    },
+    {
+      "case": 3,
+      "scenario": "fast-orphan",
+      "control": "positive",
+      "container_id": "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45",
+      "created": "2026-09-28T10:47:15.779664959Z",
+      "actual_volumes": [],
+      "actual_exit": 0,
+      "validator": {
+        "exit": 0,
+        "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+        "stderr": ""
+      },
+      "commands": [
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "name=^/libration-pr57-pr61-root-r1-3$",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.022608584025874734,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "create",
+            "--pull=never",
+            "--name",
+            "libration-pr57-pr61-root-r1-3",
+            "--label",
+            "libration.pr57.attempt=pr57-pr61-root-r1-3",
+            "--network",
+            "none",
+            "--restart=no",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "32",
+            "--memory",
+            "128m",
+            "--cpus",
+            "1",
+            "--user",
+            "0:0",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+            "--entrypoint",
+            "python3",
+            "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+            "-I",
+            "/supervisor.py",
+            "supervise",
+            "--attempt",
+            "pr57-pr61-root-r1-3",
+            "--scenario",
+            "fast-orphan",
+            "--output",
+            "/evidence/run"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.056087000004481524,
+          "stdout_sha256": "419c366d69677c39afc78289ac63f690e513b4c9d135aa388ae09cfe7a11b4be",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.033401249995222315,
+          "stdout_sha256": "c5753eb0e0c63351177cb9035d60cb2d4e39d19b5f8591d5004f7633ca7f8a6b",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "start",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.10267829097574577,
+          "stdout_sha256": "419c366d69677c39afc78289ac63f690e513b4c9d135aa388ae09cfe7a11b4be",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "wait",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.4158877500158269,
+          "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "logs",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.025959916994906962,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.023460208991309628,
+          "stdout_sha256": "4aa924ad193491ed7a3774abf0a87a803a6a6cbc3104795f15abca6fee459cf5",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.14/bin/python3.14",
+            "-I",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+            "validate-records",
+            "--output",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/container-output/run",
+            "--binding",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/observer/binding.json"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.05856274999678135,
+          "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.023296874976949766,
+          "stdout_sha256": "4aa924ad193491ed7a3774abf0a87a803a6a6cbc3104795f15abca6fee459cf5",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "rm",
+            "-f",
+            "-v",
+            "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02955783298239112,
+          "stdout_sha256": "419c366d69677c39afc78289ac63f690e513b4c9d135aa388ae09cfe7a11b4be",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "id=6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.022296999988611788,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "recorded_owned_id_absence": true,
+      "case_seconds": 0.8212480829970445
+    },
+    {
+      "case": 4,
+      "scenario": "held",
+      "control": "positive",
+      "container_id": "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c",
+      "created": "2026-09-28T10:47:16.599545876Z",
+      "actual_volumes": [],
+      "actual_exit": 0,
+      "validator": {
+        "exit": 0,
+        "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+        "stderr": ""
+      },
+      "commands": [
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "name=^/libration-pr57-pr61-root-r1-4$",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.021417542011477053,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "create",
+            "--pull=never",
+            "--name",
+            "libration-pr57-pr61-root-r1-4",
+            "--label",
+            "libration.pr57.attempt=pr57-pr61-root-r1-4",
+            "--network",
+            "none",
+            "--restart=no",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "32",
+            "--memory",
+            "128m",
+            "--cpus",
+            "1",
+            "--user",
+            "0:0",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+            "--entrypoint",
+            "python3",
+            "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+            "-I",
+            "/supervisor.py",
+            "supervise",
+            "--attempt",
+            "pr57-pr61-root-r1-4",
+            "--scenario",
+            "held",
+            "--output",
+            "/evidence/run"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.055078000004868954,
+          "stdout_sha256": "374b909167e8ad806eeffe9b6df36b6be74a29a44a3ba9fa2cfc94b44ce79be5",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02481995802372694,
+          "stdout_sha256": "e41270c92b3fad1c52a4c346060e9e26b42b6dd372b8bfd26d3c781d50db110a",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "start",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.08145487500587478,
+          "stdout_sha256": "374b909167e8ad806eeffe9b6df36b6be74a29a44a3ba9fa2cfc94b44ce79be5",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.028323708014795557,
+          "stdout_sha256": "65a1b506420fe11942311c7aed184b8ddecb8944a191f007d44307baac1b57e1",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "wait",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.05027491698274389,
+          "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "logs",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.034856374986702576,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.031881292001344264,
+          "stdout_sha256": "7e7ef50144437dfa9500c1236483ac971afeaa8ca1236897305a56f459d774be",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.14/bin/python3.14",
+            "-I",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+            "validate-records",
+            "--output",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/container-output/run",
+            "--binding",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/observer/binding.json"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.06687420900561847,
+          "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.023738541989587247,
+          "stdout_sha256": "7e7ef50144437dfa9500c1236483ac971afeaa8ca1236897305a56f459d774be",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "rm",
+            "-f",
+            "-v",
+            "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.03112254198640585,
+          "stdout_sha256": "374b909167e8ad806eeffe9b6df36b6be74a29a44a3ba9fa2cfc94b44ce79be5",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "id=4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.020781667000846937,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "recorded_owned_id_absence": true,
+      "case_seconds": 0.6208285419852473
+    },
+    {
+      "case": 5,
+      "scenario": "held",
+      "control": "supervisor-loss",
+      "container_id": "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34",
+      "created": "2026-09-28T10:47:17.218276043Z",
+      "actual_volumes": [],
+      "actual_exit": 137,
+      "validator": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "namespace operation refused: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output/run/receipt.json'\n"
+      },
+      "commands": [
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "name=^/libration-pr57-pr61-root-r1-5$",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.020454749988857657,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "create",
+            "--pull=never",
+            "--name",
+            "libration-pr57-pr61-root-r1-5",
+            "--label",
+            "libration.pr57.attempt=pr57-pr61-root-r1-5",
+            "--network",
+            "none",
+            "--restart=no",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "32",
+            "--memory",
+            "128m",
+            "--cpus",
+            "1",
+            "--user",
+            "0:0",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output,dst=/evidence,bind-propagation=rprivate",
+            "--entrypoint",
+            "python3",
+            "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+            "-I",
+            "/supervisor.py",
+            "supervise",
+            "--attempt",
+            "pr57-pr61-root-r1-5",
+            "--scenario",
+            "held",
+            "--output",
+            "/evidence/run"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.05477899999823421,
+          "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02317545798723586,
+          "stdout_sha256": "b21b81160d3456ba86f027fff60ea4187c8c493824399ae9535621268308f2ac",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "start",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.07764500001212582,
+          "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.028358834009850398,
+          "stdout_sha256": "5d42fc69dd595123c9ba9f35517fd88ade906605556062facc48b021a7cbbbb6",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "kill",
+            "--signal",
+            "KILL",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.04673262499272823,
+          "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "wait",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.023921749991131946,
+          "stdout_sha256": "e3b9c2844b5a5c2677b3a2279db2ec8487491dd9a23d6b22fac153391b3bb63c",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "logs",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02178687500418164,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.021468459017341956,
+          "stdout_sha256": "e0c323dd32148cce449f748e7f24d413ad01dbb90861ae0ce2c7ea7118cc3e93",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.14/bin/python3.14",
+            "-I",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+            "validate-records",
+            "--output",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output/run",
+            "--binding",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/observer/binding.json"
+          ],
+          "exit": 2,
+          "elapsed_seconds": 0.06364437498268671,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "6004226501d4061ed5f3b13a235cb97d146b7f7ebd68d6d73a4c201d33f6832d"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02088770901900716,
+          "stdout_sha256": "e0c323dd32148cce449f748e7f24d413ad01dbb90861ae0ce2c7ea7118cc3e93",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "rm",
+            "-f",
+            "-v",
+            "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02783350000390783,
+          "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "id=e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02131454201298766,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "recorded_owned_id_absence": true,
+      "case_seconds": 0.6164770420000423
+    },
+    {
+      "case": 6,
+      "scenario": "held",
+      "control": "journal-path-loss",
+      "container_id": "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8",
+      "created": "2026-09-28T10:47:17.834434043Z",
+      "actual_volumes": [],
+      "actual_exit": 2,
+      "validator": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "namespace operation refused: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output/run/events.jsonl'\n"
+      },
+      "commands": [
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "name=^/libration-pr57-pr61-root-r1-6$",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.020714416983537376,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "create",
+            "--pull=never",
+            "--name",
+            "libration-pr57-pr61-root-r1-6",
+            "--label",
+            "libration.pr57.attempt=pr57-pr61-root-r1-6",
+            "--network",
+            "none",
+            "--restart=no",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "32",
+            "--memory",
+            "128m",
+            "--cpus",
+            "1",
+            "--user",
+            "0:0",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+            "--mount",
+            "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output,dst=/evidence,bind-propagation=rprivate",
+            "--entrypoint",
+            "python3",
+            "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+            "-I",
+            "/supervisor.py",
+            "supervise",
+            "--attempt",
+            "pr57-pr61-root-r1-6",
+            "--scenario",
+            "held",
+            "--output",
+            "/evidence/run"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.059121792000951245,
+          "stdout_sha256": "f2177913bb255ba9a45ee393812ac961165e22ddaaef4e7e322e3eb6f4bf349c",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.033073833998059854,
+          "stdout_sha256": "02c32e81a72987ed369050f174076a20f69f14687d8a8f148277e61114f89eeb",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "start",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.08626312500564381,
+          "stdout_sha256": "f2177913bb255ba9a45ee393812ac961165e22ddaaef4e7e322e3eb6f4bf349c",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.022154167003463954,
+          "stdout_sha256": "8872c837e7ac08deb7120b29a307b1a8095f687cc382f9bf373f3b4fcf1fc87c",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "wait",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.03926520797540434,
+          "stdout_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "logs",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02356420800788328,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "51b7561ccf8c95c2191ed0ac2cbbedb9517b7a7f65aa83b46e60e81b5414bc66"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02095333399483934,
+          "stdout_sha256": "4d1695cc0dedd7aaa1695323484aaef0c71a42941edc1a7d030e4b135d26b4e2",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "/opt/homebrew/opt/python@3.14/bin/python3.14",
+            "-I",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+            "validate-records",
+            "--output",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output/run",
+            "--binding",
+            "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/observer/binding.json"
+          ],
+          "exit": 2,
+          "elapsed_seconds": 0.05857720802305266,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "6f97ecc26873fddcbed2b6e6b240976ce23f083d332fa811ac42ad6af713012e"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "inspect",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.02098904101876542,
+          "stdout_sha256": "4d1695cc0dedd7aaa1695323484aaef0c71a42941edc1a7d030e4b135d26b4e2",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "rm",
+            "-f",
+            "-v",
+            "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.029013374994974583,
+          "stdout_sha256": "f2177913bb255ba9a45ee393812ac961165e22ddaaef4e7e322e3eb6f4bf349c",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "argv": [
+            "docker",
+            "--context",
+            "desktop-linux",
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter",
+            "id=7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8",
+            "--format",
+            "{{.ID}}"
+          ],
+          "exit": 0,
+          "elapsed_seconds": 0.023350208008196205,
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "recorded_owned_id_absence": true,
+      "case_seconds": 0.5859036670008209
+    }
+  ],
+  "current_exact_id_absence": [
+    {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f",
+        "--format",
+        "{{.ID}}"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "observed_at": "2026-09-28T10:50:35.066290+00:00"
+    },
+    {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe",
+        "--format",
+        "{{.ID}}"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "observed_at": "2026-09-28T10:50:35.089431+00:00"
+    },
+    {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45",
+        "--format",
+        "{{.ID}}"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "observed_at": "2026-09-28T10:50:35.110858+00:00"
+    },
+    {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c",
+        "--format",
+        "{{.ID}}"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "observed_at": "2026-09-28T10:50:35.136784+00:00"
+    },
+    {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34",
+        "--format",
+        "{{.ID}}"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "observed_at": "2026-09-28T10:50:35.161963+00:00"
+    },
+    {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8",
+        "--format",
+        "{{.ID}}"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "",
+      "observed_at": "2026-09-28T10:50:35.186337+00:00"
+    }
+  ],
+  "container_count": 6,
+  "actual_volume_count": 0,
+  "private_original_archive": "~/.codex/visualizations/2026/09/27/01a0e4cf-a8dd-7192-a269-3dc3f201f094/private-evidence/namespace-pr61-root-r1",
+  "raw_originals_preserved": true,
+  "runtime_qualified": false,
+  "ceremony_complete": false,
+  "scope": "Six concrete normal/loss profiles on pinned toy source and observed local image; no full backend/M5/admission or hostile-history authentication. Independent whole-record review remains owed."
+}

@@ -1,0 +1,412 @@
+{
+  "observations": [
+    {
+      "case": "ordinary child0 stable hashes",
+      "launcher_exit_predicate": 0,
+      "expected_exit": 0,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "66756c6c2d6f7574",
+      "stderr_hex": "66756c6c2d657272",
+      "fault": null,
+      "calls": [
+        [
+          "communicate",
+          420
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "child nonzero preserved",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "6f7574",
+      "stderr_hex": "657272",
+      "fault": null,
+      "calls": [
+        [
+          "communicate",
+          420
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "timeout then own kill/reap remains refused",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "7061727469616c2d66696e616c",
+      "stderr_hex": "7061727469616c2d6572722d66696e616c",
+      "fault": "ModelTimeout: 420 expired",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "timeout after child already exited skips kill",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "702d636f6d706c657465",
+      "stderr_hex": "652d636f6d706c657465",
+      "fault": "ModelTimeout: late pipes",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "kill failure preserves initial timeout partials",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": false,
+      "expected_reaped": false,
+      "stdout_hex": "70",
+      "stderr_hex": "65",
+      "fault": "ModelTimeout: expired; own controller closure unresolved: OSError('inert kill denial')",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "reap timeout preserves second partials",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": false,
+      "expected_reaped": false,
+      "stdout_hex": "7032",
+      "stderr_hex": "6532",
+      "fault": "ModelTimeout: expired; own controller closure unresolved: ModelTimeout('five expired')",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "reap timeout with no new partial preserves earlier",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": false,
+      "expected_reaped": false,
+      "stdout_hex": "70",
+      "stderr_hex": "65",
+      "fault": "ModelTimeout: expired; own controller closure unresolved: ModelTimeout('five expired')",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "reap other failure leaves unresolved",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": false,
+      "expected_reaped": false,
+      "stdout_hex": "70",
+      "stderr_hex": "65",
+      "fault": "ModelTimeout: expired; own controller closure unresolved: RuntimeError('inert read failure')",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "keyboard interrupt retained after reap",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "617661696c61626c65",
+      "stderr_hex": "6572726f72",
+      "fault": "KeyboardInterrupt: inert",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "systemexit retained after reap",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "617661696c61626c65",
+      "stderr_hex": "",
+      "fault": "SystemExit: 7",
+      "calls": [
+        [
+          "communicate",
+          420
+        ],
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "Popen raised with no returned owned object",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": false,
+      "expected_reaped": false,
+      "stdout_hex": "",
+      "stderr_hex": "",
+      "fault": "OSError: inert constructor failure; ownership uncertain",
+      "calls": [],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "owned record failure after constructor returns",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "617661696c61626c65",
+      "stderr_hex": "6572726f72",
+      "fault": "OSError: inert owned record write failed",
+      "calls": [
+        [
+          "poll"
+        ],
+        [
+          "kill-own-model-child"
+        ],
+        [
+          "communicate",
+          5
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "controller mutated after child0",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "",
+      "stderr_hex": "",
+      "fault": null,
+      "calls": [
+        [
+          "communicate",
+          420
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "supervisor_sha256_after": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "match": true
+    },
+    {
+      "case": "supervisor mutated after child0",
+      "launcher_exit_predicate": 2,
+      "expected_exit": 2,
+      "own_controller_reaped": true,
+      "expected_reaped": true,
+      "stdout_hex": "",
+      "stderr_hex": "",
+      "fault": null,
+      "calls": [
+        [
+          "communicate",
+          420
+        ]
+      ],
+      "hashes_after": {
+        "controller_sha256_after": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "supervisor_sha256_after": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "match": true
+    },
+    {
+      "case": "lawful preflight",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "case": "controller mismatch",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "error": "reviewed source identity mismatch before launch"
+    },
+    {
+      "case": "supervisor mismatch",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "error": "reviewed source identity mismatch before launch"
+    },
+    {
+      "case": "root collision",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "error": "fresh fixed attempt required; no overwrite or retry"
+    },
+    {
+      "case": "output collision",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "error": "fresh fixed attempt required; no overwrite or retry"
+    }
+  ],
+  "count": 19,
+  "mismatches": [],
+  "elapsed_seconds": 0.0006939589802641422,
+  "scope": "Only exact selected exception/return/preflight AST with inert process/path/hash objects. No launcher/controller import or real acquisition/runtime.",
+  "runtime_qualified": false
+}

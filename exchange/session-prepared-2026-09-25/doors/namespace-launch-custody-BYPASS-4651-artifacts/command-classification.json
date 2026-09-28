@@ -1,0 +1,16 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "python3",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/inert-probe.py"
+  ],
+  "environment_overlay": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "exit": 0,
+  "raw_stdout_stderr": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/inert-probe.log",
+  "scope": "independent AST-selected inert preflight/exception/return expressions; no launcher/controller import or runtime",
+  "actual_model_count": 19,
+  "actual_clock_measurement": "probe duration only; no runtime deadline or resource claim"
+}

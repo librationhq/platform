@@ -1,0 +1,28 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+  "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917",
+  "mode": "original",
+  "count": 46,
+  "elapsed_seconds": 0.0031707920134067535,
+  "failed_contract_expectations": [
+    "anchor return=104.5 case=145.0",
+    "ready entry at 110.0",
+    "ready entry at 111.0",
+    "ready acceptance at 110.0",
+    "ready acceptance at 111.0",
+    "ready intervention at 110.0",
+    "ready intervention at 111.0",
+    "flags bounded_record_consistent=1",
+    "flags bounded_record_consistent=1.0",
+    "flags runtime_qualified=0",
+    "flags runtime_qualified=0.0",
+    "flags ceremony_complete=0",
+    "flags ceremony_complete=0.0",
+    "no-create closure cli_unclosed=True",
+    "suffix unrelated partial",
+    "suffix foreign partial",
+    "suffix duplicate-key partial"
+  ]
+}

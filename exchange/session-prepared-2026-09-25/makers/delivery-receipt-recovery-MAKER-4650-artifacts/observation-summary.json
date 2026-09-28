@@ -1,0 +1,71 @@
+{
+  "isolated-red": {
+    "observation_count": 5,
+    "observation_cases": {
+      "durable-interruption": 2,
+      "positive-recovery": 1,
+      "concurrent-recovery": 1,
+      "later-current-queued": 1
+    },
+    "method_counts": {
+      "test_delivery_receipt_matrix": 3
+    },
+    "method_total": 3,
+    "matrix_unique_cells": 0,
+    "matrix_admitted": 0,
+    "matrix_refused": 0,
+    "matrix_state_moves": 0,
+    "matrix_state_events": 0,
+    "matrix_suppressions": 0,
+    "refused_with_suppression": 0,
+    "result_lines": [
+      "FAIL: test_retry_recovers_only_same_notice_recipient_queued_sibling (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_retry_recovers_only_same_notice_recipient_queued_sibling)",
+      "FAIL: test_concurrent_recovery_cancels_once_without_second_primary_seal (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_concurrent_recovery_cancels_once_without_second_primary_seal)",
+      "FAIL: test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff)",
+      "Ran 3 tests in 15.885s",
+      "FAILED (failures=3)"
+    ]
+  },
+  "candidate": {
+    "observation_count": 95,
+    "observation_cases": {
+      "matrix": 64,
+      "completed-sibling": 3,
+      "organic-replay-delivered": 1,
+      "organic-replay-failed": 1,
+      "durable-interruption": 2,
+      "concurrent-recovery": 1,
+      "fake-send": 6,
+      "legacy-email-null-anchor": 1,
+      "tenant-refusal": 3,
+      "positive-recovery": 1,
+      "later-current-queued": 1,
+      "concurrent-delivered": 1,
+      "concurrent-failed": 1,
+      "store-refusal": 6,
+      "receipt-missing": 1,
+      "receipt-ambiguous": 1,
+      "receipt-foreign": 1
+    },
+    "method_counts": {
+      "test_delivery_receipt_matrix": 13,
+      "test_send_worker": 20,
+      "test_cascade_cancel": 20,
+      "test_notice_page": 23,
+      "test_suite_integrity": 6,
+      "test_tenancy_guard": 2
+    },
+    "method_total": 84,
+    "matrix_unique_cells": 64,
+    "matrix_admitted": 12,
+    "matrix_refused": 52,
+    "matrix_state_moves": 7,
+    "matrix_state_events": 7,
+    "matrix_suppressions": 8,
+    "refused_with_suppression": 5,
+    "result_lines": [
+      "Ran 84 tests in 111.625s",
+      "OK"
+    ]
+  }
+}

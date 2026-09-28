@@ -1,0 +1,33 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "phase": "boundary",
+  "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "binding": {
+    "production": "2e140b58cd1e5432bf1260c780740799262f2356",
+    "independent_boundary": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645-artifacts/boundary.py"
+  },
+  "test_names": [
+    "Boundary.test_cancellation_transaction_refusal_then_current_state_retry"
+  ],
+  "env": {
+    "SPINE_TEST_WORKER": "4645",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "preflight_name_absent": true,
+  "preflight_port_free": 10146,
+  "started": "2026-09-28T10:24:40.943367+00:00",
+  "tests": 1,
+  "failures": 0,
+  "errors": 0,
+  "success": true,
+  "test_seconds": 15.452491667005233,
+  "completed": "2026-09-28T10:24:56.460318+00:00",
+  "owned_count": 1,
+  "closed_count": 1,
+  "final_name_absent": true,
+  "final_port_free": 10146,
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "status": ""
+}

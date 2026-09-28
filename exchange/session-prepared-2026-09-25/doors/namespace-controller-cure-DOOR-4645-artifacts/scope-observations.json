@@ -1,0 +1,257 @@
+{
+  "count": 25,
+  "elapsed_seconds": 0.00044754199916496873,
+  "observations": [
+    {
+      "name": "lawful scope",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "result": []
+    },
+    {
+      "name": "Id",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "container identity changed"
+    },
+    {
+      "name": "Created",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "container identity changed"
+    },
+    {
+      "name": "Image",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "container image changed"
+    },
+    {
+      "name": "Name",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "container identity changed"
+    },
+    {
+      "name": "PidMode",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "must be private PID namespace without init wrapper"
+    },
+    {
+      "name": "Init",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "must be private PID namespace without init wrapper"
+    },
+    {
+      "name": "NetworkMode",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "security mismatch"
+    },
+    {
+      "name": "Privileged",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "security mismatch"
+    },
+    {
+      "name": "ReadonlyRootfs",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "security mismatch"
+    },
+    {
+      "name": "CapAdd",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "capability mismatch"
+    },
+    {
+      "name": "SecurityOpt",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "security options mismatch"
+    },
+    {
+      "name": "Tmpfs",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "tmpfs mismatch"
+    },
+    {
+      "name": "VolumesFrom",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "extra device/volume access"
+    },
+    {
+      "name": "RestartPolicy",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "automatic restart forbidden"
+    },
+    {
+      "name": "Cmd",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "actual command differs"
+    },
+    {
+      "name": "Labels",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "ownership label mismatch"
+    },
+    {
+      "name": "Healthcheck",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "inherited workdir/healthcheck outside profile"
+    },
+    {
+      "name": "WorkingDir",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "inherited workdir/healthcheck outside profile"
+    },
+    {
+      "name": "Volumes",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "unexpected user or declared volume"
+    },
+    {
+      "name": "source mount Source",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "private exact mount mismatch"
+    },
+    {
+      "name": "source mount RW",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "private exact mount mismatch"
+    },
+    {
+      "name": "source mount Propagation",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "private exact mount mismatch"
+    },
+    {
+      "name": "source mount Type",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "unexpected actual mount/volume"
+    },
+    {
+      "name": "extra actual volume",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "result": "unexpected actual mount/volume"
+    }
+  ],
+  "mismatches": [],
+  "extracted_functions": [
+    "need",
+    "inspect_scope"
+  ],
+  "engine_called": false,
+  "baseline": {
+    "Id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "Created": "2026-09-28T00:00:00Z",
+    "Name": "/libration-fictional-4645",
+    "Image": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "Config": {
+      "Image": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "Entrypoint": [
+        "python3"
+      ],
+      "Cmd": [
+        "-I",
+        "/supervisor.py",
+        "supervise"
+      ],
+      "User": "0:0",
+      "Volumes": null,
+      "WorkingDir": "",
+      "Healthcheck": null,
+      "Labels": {
+        "libration.pr57.attempt": "fictional-4645"
+      },
+      "ExposedPorts": null
+    },
+    "HostConfig": {
+      "RestartPolicy": {
+        "Name": "no"
+      },
+      "IpcMode": "private",
+      "UTSMode": "",
+      "NetworkMode": "none",
+      "Privileged": false,
+      "ReadonlyRootfs": true,
+      "PidMode": "",
+      "Init": false,
+      "CapAdd": null,
+      "CapDrop": [
+        "ALL"
+      ],
+      "SecurityOpt": [
+        "no-new-privileges"
+      ],
+      "PortBindings": null,
+      "PidsLimit": 32,
+      "Memory": 134217728,
+      "NanoCpus": 1000000000,
+      "Tmpfs": {
+        "/tmp": "rw,noexec,nosuid,size=16m"
+      },
+      "Devices": null,
+      "DeviceRequests": null,
+      "VolumesFrom": null
+    },
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Destination": "/supervisor.py",
+        "Source": "/fictional/tool.py",
+        "RW": false,
+        "Propagation": "rprivate"
+      },
+      {
+        "Type": "bind",
+        "Destination": "/evidence",
+        "Source": "/fictional/case",
+        "RW": true,
+        "Propagation": "rprivate"
+      }
+    ]
+  }
+}

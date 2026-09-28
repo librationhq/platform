@@ -1,0 +1,106 @@
+1020: beside the notice's own card, never `restore.*` which is retention's and
+1021: system-scoped)* · **`quarantine.` readmitted**
+1022: *(new namespace, ratified by the founder's C5-7 2026-08-14 and minted in
+1023: 0102 — a NAMED HUMAN reversed the machine's destruction, putting a
+1024: dead-lettered report back through the real intake door; CARD-SCOPED,
+1025: sealed against the card the re-entry mints, beside the `report.received`
+1026: that arrival stages with the REPORTER as its actor)* ·
+1027: `anchor.` superseded · `access.` member_view ·
+1028: export_generated · export_superseded · audience_viewed · door_answered ·
+1029: holder_registered · **`page.` sent · acknowledged · stale_escalated**
+1030: *(new namespace, ratified by the founder 2026-08-28 — the page lane's own
+1031: council question under his "Prep + on-call page" and seam rulings — and
+1032: minted in 0120: after hours a breach reaches the one on-call human. The
+1033: sweep's two words are system acts; `acknowledged` is the on-call's own
+1034: NAMED act, seated in the fold's human-act census. Card-scoped beside an
+1035: escalation task's card; system-scoped — payload `scope` — for a
+1036: fold-quarantine page, which has none)*. **A literal not in this table does not exist; adding
+1037: one is a versioned schema act.**
+1038: 
+1039: #### Appeals + the door
+1040: 
+1041: **Appeal and contest — machinery, not a table cell (cures S2-2).** The
+1042: taxonomy gains the **`appeal.*` family**: `appeal.opened{by, concerns —
+1043: a disposition, a narrowing, an unreached delivery, a verdict-shaped
+1044: determination}` · `appeal.routed{to}` — always to a named human in the tenant
+1045: registry · `appeal.answered{by, outcome, reason}` — the answer is itself
+1046: sealed. The member surface carries the standing question the covenant grants
+1047: — *"was I covered, and why not?"* — two ways: as a first-class action on any
+1048: notice, disposition, or card a member can see of their own, **and as an
+1049: UN-ANCHORED standing action** ("I believe I should have been covered for X")
+1050: requiring no object at all — **rate-limited per authenticated member without
+1051: denying the right (cures B-20):** appeals are content-and-identity throttled —
+1052: an identity key exists *here* because appeals carry authenticated identity,
+1053: which §5.0's structural no-person-limit law deliberately lacks for reports
+1054: (the W4 audit caught the "like reports" cite claiming a parent that doesn't
+1055: exist); the identity-keyed collapse **expires with its burst window (Registry
+1056: seed)** — a bounded damper is discernment, a standing per-person score would
+1057: be judgment (§18's line) — so a scripted flood cannot deny-of-service the
+1058: tenant's named-humans registry; a genuine appellant is never blocked, a burst from one
+1059: identity collapses to one reviewable item, and abuse of the appeal channel is
+1060: a threat-model row (§7.4), not an unbuilt surface — because the covenant grants the question to the
+1061: person who received *nothing*, and the never-targeted member has, by
+1062: construction, no notice to open it on (cures CF-1). An un-anchored appeal
+1063: opens as `appeal.opened{by, concerns: uncovered_claim{description, where,
+1064: when}}`, routes to the named human like every other, and its sealed answer —
+1065: covered / should-have-been (a correction follows) / correctly-not-covered
+1066: (with the reason) / **record-expired (the honest fourth answer, cures W7-3:
+1067: "whether you were covered is no longer derivable — the record lawfully
+1068: expired at [the uniform policy clock — cited by POLICY, never by this
+1069: record's own dates, so the answer's shape cannot distinguish had-a-record
+1070: from never-had-one (W8-P3c)]; here is what the named human can still tell
+1071: you" — never a fabricated yes or no over a shredded record)** — closes it; unanswered
+1072: appeals age into the same visible-escalation machinery as stale notices; and
+1073: per E10.6's posture, an appeal the institution stonewalls is honorable by
+1074: Libration directly. **The door does not require a live campus login (cures
+1075: W7-3 — the person MOST likely to ask late is exactly the person the IdP has
+1076: deprovisioned):** a departed member reaches the same standing question
+1077: through an **identity-verified non-SSO path** — with the proofing bar honest
+1078: about handles (cures W8-P2a): **a possibly-recycled reach handle alone
+1079: never suffices for a sensitive-audience answer** (a "covered" answer on a
+1080: disability-criteria audience discloses protected status, so those answers
+1081: require documented-identity or multi-factor proofing — and the proofing
+1082: EVIDENCE is a registered data class, §6.7: verify-and-discard the artifact,
+1083: retain outcome + throttle key on a short seed clock, cures W9-1),
+1084: **proofing failures return a uniform shape** (the flow must not become a
+1085: was-this-handle-ever-in-an-audience oracle) **and failed attempts throttle
+1086: on their own named key — handle + source — since they never acquire a
+1087: proofed identity (cures W9-7)**, every door answer seals
+1088: **`access.door_answered{proofed_ref, answer_class}`** (the named literal in
+1089: the `access.*` family — cures W10-5, on the registration law's own
+1090: discipline), and the proofing/answering
+1091: function is named human work in the D-030 capacity model — shield-and-
+1092: privacy rules unchanged — the Vision grants the question to "anyone our systems leave
+1093: unwarned," and graduation must not close the only door; the door's own
+1094: record-retention slice rides the F-006 fork beside the reach-ref clock. No verdict in this system — including `not_campus`, a narrowing,
+1095: or `no_impact_beyond_repair` — is unappealable or secret.
+1096: 
+1097: **The member's own record (E10.6).** Any member may view their record: notices
+1098: addressed to them, delivery states, their reports' dispositions — redacted of
+1099: others' person-data; **the access itself is logged** (`access.member_view`,
+1100: E10.2: who looked, at what, when). Honored by Libration directly if the
+1101: institution will not — *the direct-honor clause's collision with FERPA's
+1102: school-official framework is open fork F-005; the covenant text stands unbent
+1103: here pending the founder's ruling with counsel.*
+1104: 
+1105: #### Corrections / confession
+1106: 
+1107: **Corrections are events, never edits.** `correction.issued{corrects_event_id,
+1108: reason, actor}` (the family also carries `correction.reach_expired` — W6-1's
+1109: honest accounting, inside the closed taxonomy's existing namespace); surfaces render the corrected state with the history visible
+1110: (the demo's correction doctrine, graduated). Retractions are corrections with
+1111: reach: a corrected active notice re-notifies its recipients through the same
+1112: delivery machinery (a `harm_correction` re-notify at the W13-1 safety
+1113: urgency floor — never quiet-hours-held). **The confession ordering is machinery, not culture**
+1114: (cures CF-9; Vision §V verbatim: when our guidance itself harms a person, "we
+1115: tell that person first, in plain words, before we explain ourselves to anyone
+1116: else"): a correction classed `harm_correction{harmed_recipients[]}` orders the
+1117: response — **but the guard is bounded three ways so it is neither theater nor
+1118: deadlock (cures B-7):** (1) it blocks only **Libration's own outward
+1119: explanation** of the incident (our operator-broadcast beyond the harmed people,
+1120: our status-page postmortem, our proactive comms) — never the **harmed
+1121: recipients' own correction** (that is the priority, it is never blocked), and
+1122: **never the institution's lawful access to its own record** (a subpoena
+1123: production, a public-records deadline, the log that binds *for* everyone —
+1124: Data-Gov §1 — always flow; the machine has no authority to hold a legal record
+1125: hostage to a DTMF ack); (2) "reach the harmed" has a **terminal condition**:

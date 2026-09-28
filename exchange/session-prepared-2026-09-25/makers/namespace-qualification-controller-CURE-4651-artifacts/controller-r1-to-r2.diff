@@ -1,0 +1,115 @@
+--- run-namespace-pr57-qualification-4651.py
++++ run-namespace-pr57-qualification-4651-r2.py
+@@ -208,10 +208,30 @@
+     record(target / 'artifact-manifest.json', rows)
+ 
+ 
+-def ready_capture(ns, run, observations, attempt, deadline):
+-    until = min(deadline, time.monotonic() + 10)
++def ready_in_budget(until, now):
++    need(now < until, 'readiness observation/intervention deadline')
++
++
++def validate_positive_flags(validation):
++    value = strict(validation)
++    need(isinstance(value, dict) and set(value) == {
++        'bounded_record_consistent', 'runtime_qualified', 'ceremony_complete'}, 'validator result fields')
++    need(value['bounded_record_consistent'] is True
++         and value['runtime_qualified'] is False and value['ceremony_complete'] is False,
++         'validator flags must be exact booleans')
++
++
++def validate_ready_suffix(journal, prefix, attempt, ready):
++    need(journal.startswith(prefix), 'journal prefix differs')
++    expected = canonical({'seq': 3, 'kind': 'ready', 'attempt': attempt,
++                          'source_sha256': SOURCE_SHA, 'marker': ready})
++    need(expected.startswith(journal[len(prefix):]), 'ready journal suffix differs')
++
++
++def ready_capture(ns, run, observations, attempt, until):
++    ready_in_budget(until, time.monotonic())
+     while not os.path.lexists(run / 'ready.json'):
+-        need(time.monotonic() < until, 'readiness observation deadline')
++        ready_in_budget(until, time.monotonic())
+         time.sleep(.01)  # Bounded file-readiness polling; no Docker action retried.
+     ready_raw, ready_inode = ns.read_owned(run / 'ready.json')
+     ready = strict(ready_raw)
+@@ -220,18 +240,17 @@
+     context, leader, prefix = prefix_records(journal, attempt, 'held')
+     ns.validate_ready(ready, context, leader, prefix)  # Correlation only, after independent semantics.
+     lines = journal.splitlines(keepends=True)
+-    need(len(lines) in (3, 4), 'unexpected event already past ready phase')
+-    if len(lines) == 4 and lines[3].endswith(b'\n'):
+-        expected = {'seq': 3, 'kind': 'ready', 'attempt': attempt, 'source_sha256': SOURCE_SHA, 'marker': ready}
+-        need(lines[3] == canonical(expected), 'ready journal event differs')
++    validate_ready_suffix(journal, prefix, attempt, ready)
+     save(observations / 'ready-original.json', ready_raw)
+     save(observations / 'prefix-original.jsonl', prefix)
+     save(observations / 'journal-at-ready.jsonl', journal)
+     record(observations / 'ready-observation.json', {'ready_inode': ready_inode, 'journal_inode': journal_inode,
+-           'observed_at_unix': time.time(), 'context': context, 'leader': leader,
++           'observed_at_unix': time.time(), 'observed_monotonic': time.monotonic(),
++           'ready_until_monotonic': until, 'context': context, 'leader': leader,
+            'post_prefix_observed_bytes': len(journal) - len(prefix),
+            'post_prefix_complete_line': len(lines) == 4 and lines[3].endswith(b'\n'),
+            'namespace_and_process_identities': 'emitted by bound toy source, not independently host-authenticated'})
++    ready_in_budget(until, time.monotonic())
+     return context, ready, ready_raw, journal_inode
+ 
+ 
+@@ -272,15 +291,21 @@
+             inspect_scope(first, cid, created, name, image, source, container_parent, attempt, cmd)
+             need(first['State']['Status'] == 'created', 'not unstarted')
+             need(digest(source.read_bytes()) == SOURCE_SHA, 'source changed')
++            start_invoked = time.monotonic()
++            ready_until = min(deadline, start_invoked + 10)
++            result['start_invoked_monotonic'] = start_invoked
++            result['ready_until_monotonic'] = ready_until
+             code, _, _ = commands.docker(['start', cid], deadline); need(code == 0, 'start failed')
++            result['start_returned_monotonic'] = time.monotonic()
+             if scenario == 'held':
+-                context, ready, ready_raw, journal_inode = ready_capture(ns, run, obs, attempt, deadline)
++                context, ready, ready_raw, journal_inode = ready_capture(ns, run, obs, attempt, ready_until)
+                 live = commands.json(['inspect', cid], deadline)
+                 inspect_scope(live, cid, created, name, image, source, container_parent, attempt, cmd)
+                 need(live['State']['Running'] is True and live['State']['Status'] == 'running', 'not live at intervention')
+                 need(not os.path.lexists(run / 'release.json'), 'preexisting release')
+                 if control == 'supervisor-loss':
+-                    code, _, _ = commands.docker(['kill', '--signal', 'KILL', cid], deadline)
++                    ready_in_budget(ready_until, time.monotonic())
++                    code, _, _ = commands.docker(['kill', '--signal', 'KILL', cid], ready_until)
+                     need(code == 0, 'kill not observed successful')
+                 else:
+                     if control == 'journal-path-loss':
+@@ -288,12 +313,14 @@
+                         ns.check_path(run / 'events.jsonl', journal_inode)
+                         need(not os.path.lexists(preserved), 'preserved target already exists')
+                         # Exclusive fresh case directory, one controller writer. No hostile-writer guarantee.
++                        ready_in_budget(ready_until, time.monotonic())
+                         os.rename(run / 'events.jsonl', preserved)
+                         ns.check_path(preserved, journal_inode)
+                         need(not os.path.lexists(run / 'events.jsonl'), 'journal remained after rename')
+                         snapshot(ns, run, obs, 'after-rename-before-release')
+                     release = {**ready, 'phase': 'release-held-child', 'ready_sha256': digest(ready_raw)}
+                     ns.validate_release(release, ready, ready_raw)
++                    ready_in_budget(ready_until, time.monotonic())
+                     ns.publish_once(run / 'release.json', canonical(release))
+                     save(obs / 'release-original.json', canonical(release))
+             code, wait_out, _ = commands.docker(['wait', cid], deadline)
+@@ -315,7 +342,7 @@
+             code, validation, _ = commands.call([sys.executable, '-I', str(source), 'validate-records', '--output', str(run), '--binding', str(obs / 'binding.json')], deadline)
+             if control == 'positive':
+                 need(final['State']['ExitCode'] == 0 and code == 0, 'positive did not complete')
+-                need(strict(validation) == {'bounded_record_consistent': True, 'runtime_qualified': False, 'ceremony_complete': False}, 'validator flags')
++                validate_positive_flags(validation)
+             else:
+                 need(final['State']['ExitCode'] != 0 and code == 2 and not os.path.lexists(run / 'receipt.json'), 'loss did not refuse')
+                 if control == 'supervisor-loss':
+@@ -344,6 +371,7 @@
+                     need(code == 0 and out == b'' and not volumes and not commands.cli_unclosed, 'closure absent/unowned-volume/CLI observation incomplete')
+                     result['closure_confirmed'] = True
+                 elif not create_attempted:
++                    need(not commands.cli_unclosed, 'no container create, but owned CLI closure unresolved')
+                     result['closure_confirmed'] = True
+                 else:
+                     raise ValueError('create may have occurred but full ID+Created was not established; stop, no cleanup by name')

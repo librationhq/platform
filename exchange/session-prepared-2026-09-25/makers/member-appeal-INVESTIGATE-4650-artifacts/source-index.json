@@ -1,0 +1,318 @@
+*Landed copy: 45 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "tree": "e2dcebb6c6c61ee819e8a638e0d8f62f0fd97bb1",
+  "worktree": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "clean": true,
+  "sources": [
+    {
+      "path": "GROUNDWORK.md",
+      "git_blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/GROUNDWORK.md.source"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/ARCHITECTURE.md.source"
+    },
+    {
+      "path": "FORKS.md",
+      "git_blob": "71fb839d27fabe1472df4aa85d57d183d2624a4d",
+      "bytes": 46970,
+      "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/FORKS.md.source"
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md.source"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "git_blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__CAPABILITY_LEDGER.md.source"
+    },
+    {
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "git_blob": "fca153a26a9b6a067a4d1c5c8f3007a7862ae45a",
+      "bytes": 36850,
+      "sha256": "1e800b944bfdabc616e1a1edb3b261baa4a2305ba930be1202706ec27e5dcacb",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__PRESUMED_RULINGS.md.source"
+    },
+    {
+      "path": "exchange/SEATED_SENTENCES_2026-09-24.md",
+      "git_blob": "a3aff2426bc5d6b6df86707715c430fe7bb97ccd",
+      "bytes": 5527,
+      "sha256": "e7114ed84f84c35d8f33fad0d0b736403c0cc203571065b6adf6d613d668366a",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__SEATED_SENTENCES_2026-09-24.md.source"
+    },
+    {
+      "path": "evidence/maps/acceptance-2026-09-24.md",
+      "git_blob": "844626636ef4be10b0ba7ec915f67e5dc8e1e722",
+      "bytes": 62929,
+      "sha256": "744509a9b9e597d987b1e6e87c29d8d100b82d317360414d368bbc9007e1c1b8",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/evidence__maps__acceptance-2026-09-24.md.source"
+    },
+    {
+      "path": "evidence/maps/workstreams-2026-09-24.md",
+      "git_blob": "e20bdb971d774a46b4e999cfe6a0accb34aefa53",
+      "bytes": 106803,
+      "sha256": "93a549c6f3fd7092a76bb5761645d9d6ba4e0881fc96e48bd8f96608eb51fa10",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/evidence__maps__workstreams-2026-09-24.md.source"
+    },
+    {
+      "path": "evidence/maps/sweep-2-founder-dependencies-2026-09-24.md",
+      "git_blob": "b2bb9f8ba4d2114cd9cc41078a7d7df48f8174a1",
+      "bytes": 54513,
+      "sha256": "69b8f3e8cd2b027becc8933283aff60a6067f1e7aca393bf55f24a060270813c",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/evidence__maps__sweep-2-founder-dependencies-2026-09-24.md.source"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "git_blob": "802f3c4463628128dbf6c28f358343dfbf0dd107",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__api__app.py.source"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "bytes": 45653,
+      "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__api__session.py.source"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__api__console_api.py.source"
+    },
+    {
+      "path": "packages/spine/api/oidc.py",
+      "git_blob": "e4509248c0669757f8ed0803c7cf0e73e3ff3f26",
+      "bytes": 21633,
+      "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__api__oidc.py.source"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "git_blob": "08dbc2f1007e73a24f6ea8549e84bd359337a637",
+      "bytes": 10417,
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__store__envelope.py.source"
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "git_blob": "997acfb434903c73843178c930ba11ee71c24cc7",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__store__fold.py.source"
+    },
+    {
+      "path": "packages/spine/store/anchor.py",
+      "git_blob": "fba54b743461d537d7be4ea4db8c47ded2e61942",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__store__anchor.py.source"
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "git_blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__proof__export.py.source"
+    },
+    {
+      "path": "packages/spine/proof/verify.py",
+      "git_blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__proof__verify.py.source"
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "git_blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/verifier__EXPORT_FORMAT.md.source"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "git_blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+      "bytes": 34415,
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/verifier__verify_libration_export.py.source"
+    },
+    {
+      "path": "packages/spine/tests/test_appeal_permanence.py",
+      "git_blob": "3387953565136413ff3ef30dada099b96d347383",
+      "bytes": 9316,
+      "sha256": "f0e27537b6422c1ff9d775deb46bd89cbf0baac2346fa96f3ebaccb0f1853c69",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__tests__test_appeal_permanence.py.source"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "git_blob": "9f820feac30534d834ababd61cf4ec189d28105f",
+      "bytes": 46691,
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__tests__test_journey_1_member_reports.py.source"
+    },
+    {
+      "path": "packages/spine/tests/test_human_act_actor.py",
+      "git_blob": "64173c788c958773e34bdc600f3fdffbb433c695",
+      "bytes": 48377,
+      "sha256": "2e30efd7fd4955a9e4ce4a244750caedf5c029235f31445f402474d3d0922448",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__tests__test_human_act_actor.py.source"
+    },
+    {
+      "path": "packages/spine/tests/test_proof_verify.py",
+      "git_blob": "590a7e21acdbb433272bf7a3463dd85760f58240",
+      "bytes": 69715,
+      "sha256": "ea8dc3783fe3d248e096886220f53f0537f65f034d5b9dbf9a99032f93d3007e",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/packages__spine__tests__test_proof_verify.py.source"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "git_blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0002_sealed_store.sql.source"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "git_blob": "6b2080f11ccdad5b82f44d6f2e20917ba59db3dd",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0003_cards_and_tuple.sql.source"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "git_blob": "6aa82b59a14cdecf8535f1bc7bbd8653a202c2d0",
+      "bytes": 11447,
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0004_intake_and_cures.sql.source"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "git_blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0007_retention_and_residue.sql.source"
+    },
+    {
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "git_blob": "80772cb4f09223e35f7c58b5e73d2f76cdc890ea",
+      "bytes": 1644,
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0078_the_founders_pivot_reaches_the_intake_vocabulary.sql.source"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "git_blob": "3a947163a8669deca9a854ff3b1130449c46d452",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0092_the_seat_gets_a_witnessed_name.sql.source"
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "git_blob": "90e40be70ccaeedb5683757d729ad231a7380a3f",
+      "bytes": 5089,
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0112_the_appeal_cannot_be_removed.sql.source"
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "git_blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/db__migrations__0120_the_page_lane.sql.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-02.md",
+      "git_blob": "320041f6bb38c0ffe0abcc72014ed8c25f0b2688",
+      "bytes": 7758,
+      "sha256": "415fc5f903f9340ac9b5c0bca904fad464cd48718c9eb943b49ba08b85f27ca7",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-02.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-03.md",
+      "git_blob": "4a958838d680f88e04f37742a115e63ac4f090d0",
+      "bytes": 13686,
+      "sha256": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-03.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-05.md",
+      "git_blob": "bc857f9c2213cf289ad4ee1073e05e9bbd9ac52b",
+      "bytes": 6175,
+      "sha256": "746fd5d4c6526bc39cdd1f0e073f19f3b87eca995d3e078dfcd0898baab7d0fa",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-05.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-08.md",
+      "git_blob": "21277c5d9b72b2a79db34521301c9ed22ee0dfaa",
+      "bytes": 40577,
+      "sha256": "2af15abbbb987dc16351b406350e8e550052621cea8d30662a4f391b015855bd",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-08.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-12.md",
+      "git_blob": "8167abcdb906b1909028c5c678a0228fd639c39b",
+      "bytes": 20139,
+      "sha256": "c9da669d366df893f085dd46859236c0cbd853600e8594542ba6fb84a8f01c46",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-12.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-13.md",
+      "git_blob": "4b00fe1c9d9b62a366e0f4e84a6413429fe38a01",
+      "bytes": 6393,
+      "sha256": "b10c87a37cd376fea4d7f719076e459814cce77366e464928dffc4a068b82b02",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-13.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-15.md",
+      "git_blob": "d0bdc5dd1d3a77b7022ab19733a1cdb13a06a638",
+      "bytes": 17489,
+      "sha256": "b428a90075c3e137bbd26f067a2db77c79c9d50e45710e244942f576d3ec00b2",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-15.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-23.md",
+      "git_blob": "6ee565ab41f50f93482b474f1218fa73d4bd0881",
+      "bytes": 13301,
+      "sha256": "bf0b405f4a2d5419484c7f2fde244abebfb9910865ff0db7c2f33989fbf6676c",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-23.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "git_blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-25.md.source"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-26.md",
+      "git_blob": "cd2c989898791d7b0ab7940c2c6dcce63e2fe9c1",
+      "bytes": 7973,
+      "sha256": "45c630dbf0445db525c243a27f001bc8276f25bc6de027a951dea19c2ed7b61a",
+      "artifact": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-26.md.source"
+    }
+  ]
+}

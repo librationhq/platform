@@ -1,0 +1,27 @@
+[
+  {
+    "bytes": 132,
+    "name": "owned-controller.json",
+    "sha256": "c8c476df562cc0dc3aa24702b6feb7a4ded0924aa6696d8e9772bf902c716a92"
+  },
+  {
+    "bytes": 503,
+    "name": "result.json",
+    "sha256": "26650c958d4702b59b8cfeeba0e4692bf11c60b07b788334946d407fdb22e9cf"
+  },
+  {
+    "bytes": 997,
+    "name": "start.json",
+    "sha256": "7b29ce82b1b7723477281d1db37eb69227ba3a4fb8c53e8a80113c6753135464"
+  },
+  {
+    "bytes": 0,
+    "name": "stderr.bin",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "bytes": 0,
+    "name": "stdout.bin",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

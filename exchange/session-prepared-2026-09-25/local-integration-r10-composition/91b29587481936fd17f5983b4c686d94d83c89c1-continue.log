@@ -1,0 +1,5 @@
+[codex/reviewed-local-integration-r10 14e09f56] test: require receipt retry to finish queued sibling cancellation
+ Date: Mon Sep 28 15:37:31 2026 +0530
+ 3 files changed, 554 insertions(+), 1 deletion(-)
+ create mode 100644 packages/spine/tests/delivery_receipt_model.py
+ create mode 100644 packages/spine/tests/test_delivery_receipt_matrix.py

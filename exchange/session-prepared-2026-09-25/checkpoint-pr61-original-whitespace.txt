@@ -1,0 +1,246 @@
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/PR58-derivation.diff:43: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/PR58-derivation.diff:58: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/PR58-derivation.diff:76: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/PR58-derivation.diff:94: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/source.diff:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/source.diff:8: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/delivery-receipt-recovery-DOOR-4645-artifacts/source.diff:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/namespace-controller-cure-DOOR-4645-artifacts/source.diff:5: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/namespace-controller-cure-DOOR-4645-artifacts/source.diff:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/namespace-controller-cure-DOOR-4645-artifacts/source.diff:58: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/namespace-controller-cure-DOOR-4645-artifacts/source.diff:59: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:10: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:12: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:14: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:25: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:26: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:286: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:287: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:343: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:357: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:358: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:363: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:507: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:605: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:606: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/3c87ab30-diff.txt:605: new blank line at EOF.
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:10: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:12: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:14: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:26: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:68: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:69: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:98: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/452bc9c7-diff.txt:99: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/stranger-namespace-cure-DOOR-4645-artifacts/all-five.log:8: trailing whitespace.
++  · 3c87ab3 declares: unattended · PR57 and ruling100 · bounded namespace source/pure cure; 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/24438a0fbbb0a73fbee6b84e607e085f858b1b65-map-conflict.txt:1047: leftover conflict marker
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/24438a0fbbb0a73fbee6b84e607e085f858b1b65-map-conflict.txt:1049: leftover conflict marker
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/24438a0fbbb0a73fbee6b84e607e085f858b1b65-map-conflict.txt:1051: leftover conflict marker
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/24438a0fbbb0a73fbee6b84e607e085f858b1b65-resolved-index.patch:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/24438a0fbbb0a73fbee6b84e607e085f858b1b65-resolved-index.patch:8: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/24438a0fbbb0a73fbee6b84e607e085f858b1b65-resolved-index.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/91b29587481936fd17f5983b4c686d94d83c89c1-map-conflict.txt:914: leftover conflict marker
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/91b29587481936fd17f5983b4c686d94d83c89c1-map-conflict.txt:916: leftover conflict marker
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/91b29587481936fd17f5983b4c686d94d83c89c1-map-conflict.txt:918: leftover conflict marker
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/91b29587481936fd17f5983b4c686d94d83c89c1-resolved-index.patch:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/91b29587481936fd17f5983b4c686d94d83c89c1-resolved-index.patch:8: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/91b29587481936fd17f5983b4c686d94d83c89c1-resolved-index.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:11: trailing whitespace.
++  · 322398a declares: unattended · PR57 and ruling100 · bounded namespace source/pure cure; 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:12: trailing whitespace.
++  · 9b4f87e declares: unattended · PR55 and ruling100 · source-only namespace qualification 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:13: trailing whitespace.
++  · d2dfc6a declares: unattended · PR56 and ruling100 · narrow correction of refused Stage2 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:19: trailing whitespace.
++  · dedb9b2 declares: unattended · rulings64 89 99 100 · local fixed-base integration after 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:20: trailing whitespace.
++  · 9ccac87 declares: unattended · PR-44 and ruling100 · bounded truthful API refusal cure; 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:24: trailing whitespace.
++  · 1d953b1 declares: unattended · PR-43 · prepared bounded Stage 1 semantic cure under the 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:28: trailing whitespace.
++  · db78ef9 declares: unattended · PR-38 and ruling 100 · bounded writer prerequisite under 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:31: trailing whitespace.
++  · c0886f2 declares: unattended · PR-36 and ruling 100 · bounded direct reader guard under 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:32: trailing whitespace.
++  · 7f652cc declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:33: trailing whitespace.
++  · ec95dee declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:43: trailing whitespace.
++  · f0f4453 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:44: trailing whitespace.
++  · db0f7d2 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:45: trailing whitespace.
++  · 41cfbb5 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:46: trailing whitespace.
++  · d0a359b declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/local-integration-r10-composition/all-five.log:47: trailing whitespace.
++  · 1319501 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/baseline-full.log:71: trailing whitespace.
++test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) ... 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/corrected-red-full.log:70: trailing whitespace.
++test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) ... 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:10: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:12: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:24: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:26: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:38: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:40: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:52: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt:54: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-diff.patch:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-diff.patch:8: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-diff.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/PR58-derivation.patch:43: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/PR58-derivation.patch:58: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/PR58-derivation.patch:76: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/PR58-derivation.patch:94: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt:10: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt:12: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt:24: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt:26: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt:38: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-commits.txt:40: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-diff.patch:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-diff.patch:8: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/delivery-receipt-recovery-MAKER-4650-artifacts/source-diff.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/ARCHITECTURE.md-1020-1125.txt:19: trailing whitespace.
++1038: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/ARCHITECTURE.md-1020-1125.txt:21: trailing whitespace.
++1040: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/ARCHITECTURE.md-1020-1125.txt:77: trailing whitespace.
++1096: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/ARCHITECTURE.md-1020-1125.txt:85: trailing whitespace.
++1104: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/ARCHITECTURE.md-1020-1125.txt:87: trailing whitespace.
++1106: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/GROUNDWORK.md-220-255.txt:12: trailing whitespace.
++231: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/GROUNDWORK.md-220-255.txt:31: trailing whitespace.
++250: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/GROUNDWORK.md-220-255.txt:35: trailing whitespace.
++254: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:2: trailing whitespace.
++2: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:13: trailing whitespace.
++13: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:22: trailing whitespace.
++22: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:24: trailing whitespace.
++24: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:48: trailing whitespace.
++48: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:50: trailing whitespace.
++50: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:69: trailing whitespace.
++69: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:71: trailing whitespace.
++71: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:87: trailing whitespace.
++87: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:89: trailing whitespace.
++89: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:98: trailing whitespace.
++98: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__MERGED_FLOORS_PROPOSAL.md-1-100.txt:100: trailing whitespace.
++100: 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-15.md.source:284: new blank line at EOF.
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1444: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1446: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1448: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1450: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1452: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1454: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1456: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1474: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1476: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1478: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1480: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1482: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-24.md.source:1492: trailing whitespace.
++> 
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__RULINGS_2026-09-26.md.source:34: new blank line at EOF.
+exchange/session-prepared-2026-09-25/makers/member-appeal-INVESTIGATE-4650-artifacts/exchange__SEATED_SENTENCES_2026-09-24.md.source:67: new blank line at EOF.
+exchange/session-prepared-2026-09-25/makers/namespace-qualification-controller-CURE-4651-artifacts/controller-r1-to-r2.diff:5: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/namespace-qualification-controller-CURE-4651-artifacts/controller-r1-to-r2.diff:6: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/namespace-qualification-controller-CURE-4651-artifacts/controller-r1-to-r2.diff:58: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/makers/namespace-qualification-controller-CURE-4651-artifacts/controller-r1-to-r2.diff:59: trailing whitespace.
++ 

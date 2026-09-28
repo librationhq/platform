@@ -1,0 +1,7 @@
+Auto-merging ARCHITECTURE_MAP.md
+[codex/reviewed-local-integration-r10 1660fed4] feat: add finite synthetic stranger ceremony groundwork
+ Date: Mon Sep 28 14:09:15 2026 +0530
+ 4 files changed, 654 insertions(+)
+ create mode 100644 packages/spine/tests/test_stranger_ceremony.py
+ create mode 100644 tools/STRANGER_STAGE2.md
+ create mode 100644 tools/stranger_ceremony.py

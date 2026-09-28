@@ -1,0 +1,14 @@
+check_landing: base 66325fbbc8fe  head e676fb82bc82  4 commit(s)  4 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 4 commit(s), parsed by `git interpret-trailers --parse`
+  · e676fb8 declares: unattended · PR58 and ruling100 · bounded completed SMS receipt replay
+  · b07fb44 declares: unattended · PR58 and ruling100 · additive witness-first positive cont
+  · d7010d8 declares: unattended · PR58 and ruling100 · new witness fixture correction befor
+  · ba48aea declares: unattended · PR58 and ruling100 · bounded witness-first source prepara
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 457 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

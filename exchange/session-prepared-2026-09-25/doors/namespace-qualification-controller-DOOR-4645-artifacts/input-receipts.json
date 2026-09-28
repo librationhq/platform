@@ -1,0 +1,29 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+    "bytes": 25017,
+    "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-PLAN.md",
+    "bytes": 15766,
+    "sha256": "d14d4902ebae29d4711cb09228094b3ab8e638cd6b00f5a212ae86bbe04afc27"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-MANIFEST.json",
+    "bytes": 1380,
+    "sha256": "61fcf7f4a419a83f3a7900c5c0cde0228f3024acc9ea4df3b49514b8717cc467"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/namespace-qualification-controller-DOOR-4645.md",
+    "bytes": 3088,
+    "sha256": "1c8432992a842d46f2ad263615ac4da47c897fa7d6307bc71e1f4995aae1aa6a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-cure-DOOR-4645.md",
+    "bytes": 19466,
+    "sha256": "2123a78c418c4cdc03d0414505feaa95d6b1c5c24f1c76b756830e74e643dc8d"
+  }
+]

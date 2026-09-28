@@ -1,0 +1,23 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-I",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651-r2.py",
+    "--lease",
+    "pr61-root-r1"
+  ],
+  "ceremony_complete": false,
+  "communication_timeout_seconds": 420,
+  "controller_sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+  "environment": "inherited host CLI environment; controller pins desktop-linux context",
+  "launcher_sha256": "9adea08aadc35cc378f8bd0bcd2d7682c0fc6c8007f1fd9c232a43d32fbf6aee",
+  "lease": "pr61-root-r1",
+  "output": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1",
+  "own_controller_reap_timeout_seconds": 5,
+  "runtime_qualified": false,
+  "supervisor_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+  "utc": "2026-09-28T10:47:12.078362+00:00"
+}

@@ -1,0 +1,111 @@
+{
+  "baseline": {
+    "observations": 86,
+    "observation_cases": {
+      "matrix": 64,
+      "organic-replay-delivered": 1,
+      "organic-replay-failed": 1,
+      "fake-send": 6,
+      "interrupted-cancellation-unrepaired": 1,
+      "tenant-refusal": 3,
+      "concurrent-delivered": 1,
+      "store-refusal": 6,
+      "receipt-missing": 1,
+      "receipt-ambiguous": 1,
+      "receipt-foreign": 1
+    },
+    "matrix_cells": 64,
+    "matrix_unique_cells": 64,
+    "matrix_admitted": 10,
+    "matrix_refused": 54,
+    "matrix_state_moves": 7,
+    "matrix_state_event_sum": 7,
+    "matrix_suppression_sum": 8,
+    "matrix_refused_with_suppression": 5,
+    "result_lines": [
+      "ERROR: test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) (sibling='queued')",
+      "ERROR: test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) (sibling='sending')",
+      "ERROR: test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) (sibling='gateway_accepted')",
+      "ERROR: test_same_word_concurrent_sms_calls_all_return_once (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_same_word_concurrent_sms_calls_all_return_once) (word='failed')",
+      "FAIL: test_all_64_store_origin_receipt_cells (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_all_64_store_origin_receipt_cells) (case=('sms', 'carrier_delivered', 'delivered'))",
+      "FAIL: test_all_64_store_origin_receipt_cells (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_all_64_store_origin_receipt_cells) (case=('sms', 'failed', 'failed'))",
+      "FAIL: test_all_64_store_origin_receipt_cells (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_all_64_store_origin_receipt_cells) (case=('email', 'dispatched', 'delivered'))",
+      "FAIL: test_completed_sms_delivered_replay_is_identity (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_delivered_replay_is_identity)",
+      "FAIL: test_completed_sms_failed_replay_is_identity (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_failed_replay_is_identity)",
+      "FAIL: test_same_word_concurrent_sms_calls_all_return_once (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_same_word_concurrent_sms_calls_all_return_once) (word='delivered')",
+      "Ran 10 tests in 16.409s",
+      "FAILED (failures=6, errors=4)"
+    ]
+  },
+  "corrected-red": {
+    "observations": 88,
+    "observation_cases": {
+      "matrix": 64,
+      "organic-replay-delivered": 1,
+      "organic-replay-failed": 1,
+      "fake-send": 6,
+      "interrupted-cancellation-unrepaired": 1,
+      "legacy-email-null-anchor": 1,
+      "tenant-refusal": 3,
+      "concurrent-delivered": 1,
+      "concurrent-failed": 1,
+      "store-refusal": 6,
+      "receipt-missing": 1,
+      "receipt-ambiguous": 1,
+      "receipt-foreign": 1
+    },
+    "matrix_cells": 64,
+    "matrix_unique_cells": 64,
+    "matrix_admitted": 10,
+    "matrix_refused": 54,
+    "matrix_state_moves": 7,
+    "matrix_state_event_sum": 7,
+    "matrix_suppression_sum": 8,
+    "matrix_refused_with_suppression": 5,
+    "result_lines": [
+      "ERROR: test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) (sibling='queued')",
+      "ERROR: test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) (sibling='sending')",
+      "ERROR: test_completed_sms_cancellation_replay_preserves_sibling_and_seals (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_cancellation_replay_preserves_sibling_and_seals) (sibling='gateway_accepted')",
+      "FAIL: test_all_64_store_origin_receipt_cells (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_all_64_store_origin_receipt_cells) (case=('sms', 'carrier_delivered', 'delivered'))",
+      "FAIL: test_all_64_store_origin_receipt_cells (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_all_64_store_origin_receipt_cells) (case=('sms', 'failed', 'failed'))",
+      "FAIL: test_completed_sms_delivered_replay_is_identity (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_delivered_replay_is_identity)",
+      "FAIL: test_completed_sms_failed_replay_is_identity (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_completed_sms_failed_replay_is_identity)",
+      "FAIL: test_same_word_concurrent_sms_calls_all_return_once (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_same_word_concurrent_sms_calls_all_return_once) (word='delivered')",
+      "FAIL: test_same_word_concurrent_sms_calls_all_return_once (packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_same_word_concurrent_sms_calls_all_return_once) (word='failed')",
+      "Ran 11 tests in 15.835s",
+      "FAILED (failures=6, errors=3)"
+    ]
+  },
+  "candidate": {
+    "observations": 91,
+    "observation_cases": {
+      "matrix": 64,
+      "completed-sibling": 3,
+      "organic-replay-delivered": 1,
+      "organic-replay-failed": 1,
+      "fake-send": 6,
+      "interrupted-cancellation-unrepaired": 1,
+      "legacy-email-null-anchor": 1,
+      "tenant-refusal": 3,
+      "concurrent-delivered": 1,
+      "concurrent-failed": 1,
+      "store-refusal": 6,
+      "receipt-missing": 1,
+      "receipt-ambiguous": 1,
+      "receipt-foreign": 1
+    },
+    "matrix_cells": 64,
+    "matrix_unique_cells": 64,
+    "matrix_admitted": 12,
+    "matrix_refused": 52,
+    "matrix_state_moves": 7,
+    "matrix_state_event_sum": 7,
+    "matrix_suppression_sum": 8,
+    "matrix_refused_with_suppression": 5,
+    "result_lines": [
+      "ERROR: CensusDetectionTest (unittest.loader._FailedTest.CensusDetectionTest)",
+      "Ran 81 tests in 111.301s",
+      "FAILED (errors=1)"
+    ]
+  }
+}

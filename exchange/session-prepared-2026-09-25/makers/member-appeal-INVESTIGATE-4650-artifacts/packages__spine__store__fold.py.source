@@ -1,0 +1,502 @@
+# The sequencer's first honest increment: fold staged rows into the sealed
+# chain (0002). Per tenant, one transaction per batch: chain_state locked
+# FOR UPDATE, seq assigned densely, canonical bytes STORED, row_hash =
+# sha256(prev_hash ‖ canonical_bytes) — the same recomputation the shipped
+# verifier will make (D-014).
+#
+# **THE FOLD IS DETERMINISTIC IN THE ORDER IT SEALS (0096, C2-1), and that
+# is a property of the chain and not of this file's tidiness:** the order
+# below assigns `seq`, `seq` is inside the canonical bytes, and the bytes
+# are what the hash covers — so two folds of the same staged facts must
+# produce the same chain or "the record cannot be quietly rewritten" is a
+# claim about luck. See the ORDER BY's own note for what was measured.
+#
+# Canonicalization (D-081.5's declared gap): sorted-key minimal-separator
+# JSON — full RFC 8785 number/string canonicalization hardens at the D-014
+# verifier slice; the canonical bytes are stored, so later
+# re-canonicalization is verifiable against these exact bytes.
+import hashlib
+import json
+
+from packages.spine.reasons import has_visible_character
+#: **LITERALS THAT EXIST TO RECORD A NAMED HUMAN'S ACT.** They REFUSE to fold
+#: without one — quarantined like any other poison rather than silently
+#: re-attributed to the machine (the F5 cure; the defect it closes, and the
+#: driven output that proved it real, are recorded at the refusal site below).
+#:
+#: **DERIVED, NOT DECLARED — swept 2026-08-15 from every production
+#: `INSERT INTO spine.event_staging` in `packages/spine/` (18 sites), classed
+#: by what each writer actually supplies.** These eight are the literals whose
+#: EVERY production writer supplies `_actor{type: 'human'}` and refuses a blank
+#: ref upstream. §5.7's "payloads as specified at each literal's emission site"
+#: is what makes the emission sites the declaration to read; there is no
+#: per-literal actor law in the schema (`spine.event_literals` carries
+#: `literal/namespace/added_version/note` and no actor column) or in the
+#: statespec, so this set is derived from the code that seals, and
+#: `test_human_act_actor.py` pins it with both teeth.
+#:
+#: **THE FOUR MIXED LITERALS ARE DELIBERATELY ABSENT**, each a ratified act
+#: that MAY lawfully be the machine's, so `system_job` is TRUE for them:
+#: `notice.expired` (Q-35 — the sweeper enforces the human's own clock),
+#: `route.resolved` (`manual_route` is a human's, `routing_success` the
+#: graph's), `workorder.linked` (a human keys in a `push_failed` order; the
+#: wire links the rest), `delivery.endpoint_suppressed` (it inherits the
+#: notice-ending's actor, and `send.py`'s own is the sweep).
+#:
+#: **⚑ HIS, NOT MINE — two questions this set deliberately does not answer.**
+#: (1) Whether a human-act literal may EVER carry a machine actor is a RULING,
+#: not a derivation, and the evidence cuts against refusing it here:
+#: `test_confession.py`'s sabotage leg (d) stages a `correction.issued` with an
+#: explicit `system_job` actor and depends on it FOLDING, so the confession
+#: boundary can refuse the row a compromised writer would stage — the chain
+#: recording a producer's own machine-attribution FAITHFULLY is what lets a
+#: later boundary see it. So this refuses the fold's own INVENTION (a missing
+#: actor, or a human-typed actor with nobody in it), never a producer's
+#: explicit declaration. (2) ~~`claim.ratified` and
+#: `protect.obligation_discharged` is named as a human act by the statespec
+#: and by ARCHITECTURE §5.7 ("actor = the ratifying named human") and has NO
+#: PRODUCER anywhere — seating it here would assert law over a payload shape
+#: nobody has specified. The pin's second tooth catches its writer the day
+#: one is wired.~~ **THAT DAY CAME TWICE, and this is the second
+#: (2026-08-30, THE LAST MILE).** `protect.obligation_discharged` now has a
+#: producer — `packages/spine/protect.py::discharge_audience`, the first
+#: writer of `spine.audiences.status` in this platform's history — and the
+#: payload shape it seals is not this build's invention: ARCHITECTURE §5.9
+#: states it field for field (`{audience_ref, reason, ratified_by}`), twice.
+#: It is seated below for the reason its sibling was: unseated, this fold
+#: would accept a discharge staged with NO human to attribute it to, and a
+#: discharge is the act that ENDS a person's claim on being told. The one
+#: reading the producer had to make — what `audience_ref` names when
+#: `spine.audiences` carries no name — is disclosed in that module's header
+#: and is ⚑ on the ratification sheet, not settled by this seating.
+#:
+#: **`claim.ratified` WAS THAT DAY (2026-08-27).** It was held out for one
+#: stated reason — "a payload shape nobody has specified" — and THE
+#: THIRTEENTH COUNCIL's ruling ② specified it: the claims, the ratifier and
+#: the reason seal into the event's own payload, `_actor` a named human, no
+#: projection row invented. `triage/ratify.py` is the writer, the pin's
+#: second tooth caught it on its first run, and it is seated here rather
+#: than classified by silence — because unseated means this fold would
+#: accept an `operator_ratify` staged with NO human to attribute it to,
+#: which is the F5 defect one literal over.
+HUMAN_ACT_LITERALS = frozenset({
+    "claim.ratified",          # triage/ratify.py — the operator's own verdict
+    # triage/ratify.py (his supersession ruling 2026-08-29; 0123) — the
+    # SECOND and later ratification of one card, which the widened
+    # `operator_ratify` guard made lawful by making TRIAGED → TRIAGED a
+    # self-loop no CAS can refuse. HUMAN for a graver reason than its
+    # sibling: this act is the one that OVERWRITES an earlier named
+    # human's verdict — including `safety_adjacent`, the Q-38 flag that
+    # reaches a person in danger — so a supersession the chain cannot
+    # attribute to a person is precisely the F5 defect at its worst.
+    "claim.reratified",
+    # triage/ratify.py — "this is not ours", and REFUSAL IS A VERDICT TOO.
+    # Seated HUMAN rather than MIXED deliberately: `REFINEMENT` maps both
+    # `early_not_campus` (operator-ratified, ARCHITECTURE §5.9) and
+    # `late_not_campus` to this literal, and MIXED demands "the ruling that
+    # makes the machine's half true" — no such ruling exists, and
+    # `late_not_campus` has no producer at all. A disposition ENDS a
+    # person's report; ending one with nobody's name on it is precisely the
+    # harm the F5 cure exists to refuse. If a machine `late_not_campus` is
+    # ever built, this fold refuses it LOUDLY, which is the right direction
+    # for that surprise to break in.
+    "report.dispositioned",
+    "report.received",         # intake/intake.py — the REPORTER's own filing
+    "quarantine.readmitted",   # intake/damper.py — 0102's named reversal
+    # assign/store.py (R-2, 2026-08-28) — §5.4's two named-human acts,
+    # sealed at last: the dispatcher's assignment and the assignee's own
+    # acknowledgment. The fork's sentinel held this gap open since the
+    # vocabulary was ratified.
+    "assign.assigned",
+    "assign.acknowledged",
+    # assign/store.py (the 4AM council, 2026-08-29; 0122) — the assign
+    # forks' two ratified words, BOTH human acts: `reassigned` is a
+    # named human closing one person's assignment with a typed reason,
+    # and `acknowledged_on_behalf` is the DISPATCHER's own act (its
+    # actor is the dispatcher, never the absent assignee — the sheet's
+    # never-dressed-as-their-statement law lives in the payload's
+    # for/by split, and this fold refuses either word with no human).
+    "assign.reassigned",
+    "assign.acknowledged_on_behalf",
+    # paging.py (the page lane, 2026-08-28) — the on-call's own answer.
+    # HUMAN like assign.acknowledged: the acknowledgment ends a page's
+    # clock, and ending one with nobody's name on it is the F5 defect.
+    # (page.sent / page.stale_escalated stay system acts — the sweep's.)
+    "page.acknowledged",
+    # triage/release.py (M5a, ruling ④) — the operator's acknowledgment
+    # that the person reached the emergency channel; the act that
+    # releases §5.8's hold. The machine's sibling literals
+    # (deflection_sealed, contact_attempted) record what the SURFACE
+    # did and stay in the default lane.
+    "redirect.handoff_confirmed",
+    # protect.py (THE LAST MILE, 2026-08-30) — THE DISCHARGE LAW's seal: a
+    # named human ruling that an audience is no longer owed a notice. HUMAN
+    # for the gravest reason on this list: every other member ends a
+    # PROCESS, and this one ends PEOPLE'S CLAIM ON BEING TOLD. An
+    # unattributed discharge is a campus deciding, anonymously, that it
+    # owed someone nothing.
+    "protect.obligation_discharged",
+    # ~~notify/confession.py (U11f, 2026-09-24) — §5.5's `impact.expanded
+    # {by, reason}`, "a claim the operator ratifies": a named human's
+    # naming of people owed a notice beyond the rules' set, sealed with the
+    # confession slot it seats. Its first producer, and a human's alone.
+    # "impact.expanded",~~ — UNSEATED 2026-09-24 (U11f-b; doors 4463 A4,
+    # 4484 A2): the reopen rides the mint's `impact.assessed`, so the word
+    # has no producer again and is held out as it was before U11f. It comes
+    # back with whatever producer his ruling on the word brings.
+    # notify/correction.py (U11g, 2026-09-24) — §5.9's reopen row, its first
+    # producer: a named human reopening a closed card so the harm found
+    # after it closed can be confessed. A human's alone — nothing reopens a
+    # card on the machine's own account.
+    "card.reopened",
+    "notice.approved",         # notify/compose.py — the covenant's signature
+    "notice.rejected",         # notify/lifecycle.py — the refusal
+    "notice.withdrawn",        # notify/lifecycle.py — both withdrawals
+    "notice.resolved",         # notify/lifecycle.py — a human ends it
+    "correction.issued",       # notify/correction.py — the confession's root
+    "restore_reach.resolved",  # notify/restore_reach.py — the last inch
+    # verification.py (ARC 4a, 2026-09-02) — §5.4's verification FLOOR: a
+    # named operator attests that finished work holds, and the card's
+    # resolve axis takes its LAST edge (work_done → verified_resolved).
+    # Seated HUMAN on `claim.ratified`'s own precedent — until a machine
+    # producer exists — and not MIXED: nothing at runtime reads the test's
+    # MIXED set, THIS set is what binds, and the re-door drove an
+    # `_actor`-less staging of either word folding as
+    # `('…','system_job','unattributed')` while both were absent here —
+    # the F5 shape, for the act that ends a card's work, whose only
+    # producer is a human. D-058 does give each word a MACHINE half (a
+    # ride-back default PROMOTES to a sample when the engine finds people
+    # beyond the reporter; a sample is CONFIRMED on the completion floor)
+    # — those are arcs 4b/4c, and the day they land they re-seat these
+    # words with their producer and the evidence, exactly as
+    # `notice.expired` moved under Q-35.
+    "verification.class_selected",
+    "verification.confirmed",
+})
+
+
+class _Refused(Exception):
+    """A row this fold REFUSES, as opposed to one that throws on it.
+
+    Its MESSAGE is the quarantine reason: a refused row is not malformed —
+    it is a specific, nameable defect, and an operator reading the dead
+    letter is owed the name rather than an exception class name.
+    """
+
+
+def _canonical(envelope: dict) -> bytes:
+    return json.dumps(envelope, sort_keys=True,
+                      separators=(",", ":"), ensure_ascii=True).encode()
+
+
+def fold_staging(conn, *, tenant_id: str) -> dict:
+    """Fold this tenant's staged rows; return {'sealed', 'quarantined'}.
+
+    POISON ISOLATION (§5.7's B-19a cure, due once a second staging writer
+    existed — the deflection seal made it so): an unfoldable row cannot
+    stall the tenant's whole chain across all namespaces. Each row folds
+    inside its own SAVEPOINT; a row that throws is rolled back, PRESERVED
+    whole in `staging_quarantine`, marked folded so it blocks nothing, and
+    COUNTED in the return — never silently dropped.
+
+    **AND ROWS ARE REFUSED RATHER THAN MERELY FOUND UNFOLDABLE:** a
+    `HUMAN_ACT_LITERALS` member staged with no human to attribute it to (the
+    F5 cure), and any row whose `_actor` is not exactly {type, ref}, ride
+    the SAME path under reasons that NAME the defect. Those are the two
+    quarantines this fold CHOOSES; every other is something throwing.
+
+    **⚑ WHAT "PRESERVED FOR HUMAN RECONCILIATION" IS NOT, TODAY — HALF
+    PAID, HALF OWED.** This docstring used to claim reconciliation, and
+    the F5 door measured that no path existed. ~~`paged_at` stays NULL
+    (no pager is wired to this process)~~ — **THE PAGER WIRE LANDED
+    2026-08-28** (the page lane, `paging.py`, under his rulings): its
+    quarantine arm reads this table directly, pages the on-call after
+    hours, and writes 0002's reserved `paged_at` — the sweep reads the
+    TABLE, not this fold's return count, which is now just a beat-log
+    honesty. WHAT REMAINS OWED, UNCHANGED: the re-staging route. C4-3's
+    dead-letter surface marks a fold-shaped row `readmittable=False` —
+    correctly, since re-admitting a staged EVENT through intake would
+    fabricate a report out of it — so a fold-quarantined row is
+    PRESERVED and VISIBLE and paged, and a named human still has no act
+    to perform ON it. Re-staging a refused human-act row with its actor
+    supplied is a new authority (who may attribute an act after the
+    fact, and on whose word) and that is a ruling, still his.
+    """
+    folded = 0
+    quarantined = 0
+    with conn.transaction():
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.chain_state (tenant_id) VALUES (%s) "
+                "ON CONFLICT (tenant_id) DO NOTHING", (tenant_id,))
+            cur.execute(
+                "SELECT head_seq, head_hash FROM spine.chain_state "
+                "WHERE tenant_id = %s FOR UPDATE", (tenant_id,))
+            head_seq, head_hash = cur.fetchone()
+            prev = bytes(head_hash) if head_hash is not None else b""
+            # **THE ORDER IS THE CHAIN (0096, founder ruling C2-1).** This
+            # ORDER BY assigns `seq`, and `seq` is inside the canonical bytes
+            # the row hashes — so it is not a display preference, it decides
+            # what the record IS. `created_at` DEFAULTs to `now()` =
+            # transaction start, so every event a producer stages in ONE
+            # transaction ties to the microsecond, and the old tiebreak
+            # (`staging_id`, a random uuid) resolved that tie BY COIN TOSS:
+            # measured 27/200 folded in insertion order, flat across all six
+            # permutations. `notify/send.py::run_send` has staged
+            # `notice.dispatched` plus one `delivery.endpoint_suppressed` per
+            # withheld leg in one transaction since it was written, so this
+            # was live, not hypothetical.
+            #
+            # **AND IT IS NOT ONE PRODUCER — IT IS TWO, RECORDED HERE
+            # 2026-08-21 (the re-door's WAVE-2 F-04).** 0096's header and its
+            # column COMMENT both name `run_send` and only `run_send`, and so
+            # did this comment; `notify/lifecycle.py::_end_notice` is a second
+            # and always was. Inside ONE `conn.transaction()` it stages one
+            # `delivery.endpoint_suppressed` per still-queued row AND THEN the
+            # notice-ending literal (`notice.withdrawn` / `.resolved` /
+            # `.expired` / `.rejected`) — the SAME defect in the REVERSE
+            # ORDER to `run_send`'s, so any resolve or withdrawal that ended
+            # even one held row was sealing a coin-tossed chain too. Both are
+            # cured by the same `staging_seq`, which is why the cure needed no
+            # widening; only the record did. 0096 is SHIPPED and a shipped
+            # migration is never edited, so the second producer is named on the
+            # code side, where the ORDER BY that answers for both lives.
+            #
+            # **AND IT IS NOT TWO EITHER — A THIRD, ON THE PATH EVERY
+            # MEMBER'S REPORT WALKS (measured 2026-08-21, the order-tie
+            # sweep).** `intake/damper.py::submit_report` opens ONE
+            # `conn.transaction()` and, when the window leaves headroom,
+            # runs the OPPORTUNISTIC DRAIN inside it: `_drain_locked` calls
+            # `intake_report` once per queued row, and the arriving report
+            # is admitted in the same block — so one arrival can stage
+            # `_DRAIN_BATCH + 1` `report.received` rows under ONE clock.
+            # Driven on this schema: fill the damper to its cap (20 on this
+            # window), then ONE arrival — **4 `report.received` rows,
+            # 1 distinct `created_at`**, reproduced twice on fresh databases.
+            # (This first read "26 varied unverified submissions (8 admitted,
+            # 18 queued)". That SPLIT is not re-derivable from a clean
+            # database — a cold window admits 20 and queues 10, because
+            # `damped` trips on `landed + queued >= cap`; 8/18 is reachable
+            # only where the tenant already carried queued rows. The
+            # load-bearing result reproduces exactly; the split did not, so
+            # the split is retired rather than left for a later hand to fail
+            # to reproduce. A door measured it.) Unlike
+            # the two notify-side producers this one is the INTAKE path, so
+            # the tie has been reachable on any campus that filled its
+            # damper and then took another report. (The window was slid by
+            # BACKDATING the seated reports two minutes rather than by
+            # waiting — said here because it is the one step of that drive
+            # which models time instead of spending it.)
+            #
+            # **AND THE PROBE THAT ALMOST HID IT, because a later hand will
+            # reach for it too: `xmin` IS NOT "the transaction".** Those 4
+            # rows carry 4 DIFFERENT `xmin` values, which reads as four
+            # transactions and is not. PostgreSQL assigns a subtransaction
+            # its own xid, and every one of these writers nests
+            # (`_drain_locked`'s per-row block, then `intake_report`'s own,
+            # inside `submit_report`'s) — so a SAVEPOINT moves `xmin` while
+            # `now()` stays put. Control run beside the measurement: three
+            # rows in one top-level transaction, two of them behind
+            # savepoints, gave xmin 11549/11550/11551 and ONE `created_at`.
+            # The clock is the honest probe for this tie; the xid is not.
+            #
+            # **AND THIS COUNT IS A FLOOR, NOT A TOTAL** — the same
+            # sentence-shape that made "one" and then "two" wrong. It is
+            # what has been DRIVEN, and any writer that stages twice inside
+            # one transaction joins it whether or not anyone amends this
+            # line.
+            #
+            # **AND ONE MORE 0096 SENTENCE NARROWED HERE FOR THE SAME REASON
+            # (F-08).** Its header reads *"`ADD COLUMN` is DDL: PostgreSQL's
+            # table rewrite does NOT fire row triggers, and
+            # `spine.event_staging` carries none in any case."* The first
+            # clause is right; the second is not exact. Measured on a scratch
+            # apply of the whole corpus, 2026-08-21: `spine.event_staging`
+            # carries FOUR triggers — `RI_FKey_check_ins`/`_upd` for each of
+            # its two foreign keys — all INTERNAL, which is the true reason
+            # they were safe, not absence. And the corpus does carry a DDL
+            # EVENT trigger (`graph_ri_stays_always`, `ddl_command_end`),
+            # which any `ADD COLUMN` fires by definition. The conclusion 0096
+            # drew still holds; the ground it drew it from was thinner than
+            # the sentence claimed, and "carries none" is the kind of claim
+            # a later hand builds on.
+            #
+            # CLOCK FIRST, SEQUENCE SECOND — 0093's reasoning, and
+            # deliberately not the reverse: sequence values are drawn before
+            # COMMIT, so two SEPARATE transactions can commit in the opposite
+            # order to the values they drew, and the meaningful order of two
+            # different transactions is the clock. Within one transaction the
+            # clock is a constant and the sequence is the whole answer.
+            cur.execute(
+                "SELECT staging_id, card_id, literal, payload "
+                "FROM spine.event_staging WHERE tenant_id = %s "
+                "AND folded = false ORDER BY created_at, staging_seq",
+                (tenant_id,))
+            rows = cur.fetchall()
+            for staging_id, card_id, literal, payload in rows:
+                try:
+                    with conn.transaction():  # savepoint per row
+                        # NEVER mutate the staged payload (door F4): a
+                        # savepoint rolls back the DATABASE, not this
+                        # dict, so popping here would strip the actor
+                        # from the quarantined copy of a row a human
+                        # then has to reconcile.
+                        # **THE DEFAULT'S TWO HALVES — the F5 cure, BUILT
+                        # 2026-08-15 (raised by the C5-7 door 2026-08-14 and
+                        # docketed on this line until now).** A staged row
+                        # with no `_actor` is DEFAULTED to `system_job` /
+                        # `unattributed`. For a MACHINE's own act that is the
+                        # right and honest answer, and it survives untouched
+                        # below. For a literal that exists to record A NAMED
+                        # HUMAN'S act it meant the MACHINE COULD INHERIT THAT
+                        # ACT BY OMISSION — drop the `_actor` key at the
+                        # producer and the chain still folded, reading
+                        # `system_job` where a person is accountable, with
+                        # nothing anywhere going red.
+                        #
+                        # **THAT WAS DRIVEN, NOT REASONED.** The docket's own
+                        # sentence, run against the tree before this line
+                        # existed: a `quarantine.readmitted` staged without
+                        # `_actor` returned `{'sealed': 1, 'quarantined': 0}`
+                        # and sealed `('quarantine.readmitted', 'system_job',
+                        # 'unattributed')`. `test_console_quarantine.py::
+                        # test_the_REVERSAL_SEALS_…` caught it for that ONE
+                        # literal by asserting `actor_type == 'human'`;
+                        # nothing structural forced the class.
+                        #
+                        # So the fold now REFUSES to invent a human. The row
+                        # is quarantined by the same poison path as any other
+                        # unfoldable row — PRESERVED whole, marked folded so
+                        # it stalls nothing, COUNTED — and the reason NAMES
+                        # the defect rather than an exception class, because
+                        # this row is not malformed and an operator must not
+                        # be sent hunting for a bug in the payload.
+                        declared = payload.get("_actor")
+                        actor = declared or {
+                            "type": "system_job", "ref": "unattributed"}
+                        # **WHAT IS REFUSED IS THIS FOLD'S OWN INVENTION,
+                        # NOT A PRODUCER'S DECLARATION — AND THAT LINE IS
+                        # NOW THE LAW, not a pin awaiting a ruling.**
+                        #
+                        # Founder ruling **P-5**, `A40-PROMPT-RAT
+                        # 2026-08-15`, on whether a human-act literal may
+                        # EVER carry a machine actor: RATIFY TODAY'S LINE —
+                        # refuse invention, fold an explicit declaration.
+                        # The distinction is the one this whole system keeps
+                        # drawing: a machine that GUESSES a human into the
+                        # record is the lie; a machine that RECORDS what a
+                        # producer explicitly declared is the record
+                        # working, and §5.6's confession machinery
+                        # structurally needs a machine-actored correction to
+                        # fold so it can refuse it one layer down.
+                        #
+                        # The line was drawn by a witness before it was
+                        # ruled, and the witness is what the ruling
+                        # ratified.
+                        # The first version of this guard also refused an
+                        # explicitly `system_job`-typed actor on a human-act
+                        # literal, and `test_confession.py`'s sabotage leg
+                        # (d) went RED: it stages a `correction.issued` whose
+                        # actor is a MACHINE — "the exact row a compromised
+                        # writer would stage to make the system confess to
+                        # people no human ever named" — and DEPENDS on it
+                        # folding, so `authorize_confession_send` can refuse
+                        # a real chain event. Quarantining it would leave the
+                        # chain with no trace of the attempt and the boundary
+                        # with nothing to catch. So: an omitted actor is the
+                        # fold making a person up, and is refused; a declared
+                        # machine is a producer's own claim, sealed
+                        # FAITHFULLY, and answered one layer up.
+                        if literal in HUMAN_ACT_LITERALS and (
+                                not declared
+                                or (actor.get("type") == "human"
+                                    and not has_visible_character(
+                                        str(actor.get("ref") or "")))):
+                            # THE BLANK REF IS REFUSED, and deliberately:
+                            # `record_approval`'s own words — "an approval
+                            # signed by nobody is a false record of who was
+                            # in the loop". `actor_ref` is NOT NULL in 0002
+                            # and the empty string satisfies NOT NULL, so
+                            # the schema cannot hold this one. A row that
+                            # CLAIMS a human and names none is the same
+                            # invention wearing a declaration.
+                            raise _Refused(
+                                f"human-act literal without its human: "
+                                f"{literal}")
+                        # **THE SHAPE, FOR EVERY LITERAL — not just these
+                        # eight.** `proof/verify.py:138` recomputes the
+                        # canonical bytes from the two actor COLUMNS alone
+                        # and says so: "a future producer staging a wider
+                        # `_actor` must widen this too." Until it does, one
+                        # extra key rides into the STORED canonical bytes,
+                        # the columns cannot reproduce them, and the shipped
+                        # verifier calls a lawful chain BROKEN — the worst
+                        # failure this store has, reached by a typo. This
+                        # guard is the only code that inspects `_actor`'s
+                        # shape, so it carries the check: unknown shape is
+                        # QUARANTINED under its own name, never sealed and
+                        # left unverifiable. Every `_actor` in the repo,
+                        # production and test, is exactly {type, ref} today
+                        # — this refuses the ninth one that is not.
+                        if set(actor) != {"type", "ref"}:
+                            raise _Refused(
+                                f"_actor is not {{type, ref}}: {literal}")
+                        sealed = {k: v for k, v in payload.items()
+                                  if k != "_actor"}
+                        seq = head_seq + 1
+                        envelope = {
+                            "tenant_id": str(tenant_id), "seq": seq,
+                            "card_id": str(card_id) if card_id else None,
+                            "literal": literal, "actor": actor,
+                            "payload": sealed,
+                        }
+                        canonical = _canonical(envelope)
+                        row_hash = hashlib.sha256(prev + canonical).digest()
+                        cur.execute(
+                            "INSERT INTO spine.events (tenant_id, seq, "
+                            "card_id, literal, actor_type, actor_ref, "
+                            "payload, canonical_bytes, prev_hash, row_hash) "
+                            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            (tenant_id, seq, card_id, literal,
+                             actor["type"], actor["ref"], json.dumps(sealed),
+                             canonical, prev if prev else None, row_hash))
+                        cur.execute(
+                            "UPDATE spine.event_staging SET folded = true "
+                            "WHERE tenant_id = %s AND staging_id = %s",
+                            (tenant_id, staging_id))
+                except Exception as exc:  # the row is poison, not the chain
+                    # A REFUSAL SPEAKS ITS OWN SENTENCE; everything else
+                    # keeps the exception-class shape the surface, the
+                    # `quarantine_read` contract and `test_intake.py` already
+                    # know. These are the FOURTH and FIFTH machine-composed
+                    # reasons in the repo and the only ones with BOUNDED
+                    # tails (a closed-set literal), which changes nothing for
+                    # the surface: it renders verbatim in the mono slot
+                    # either way.
+                    reason = (
+                        str(exc) if isinstance(exc, _Refused)
+                        else f"unfoldable staging row: {type(exc).__name__}")
+                    with conn.transaction():
+                        cur.execute(
+                            "INSERT INTO spine.staging_quarantine "
+                            "(tenant_id, staging_row, reason) "
+                            "VALUES (%s, %s, %s)",
+                            (tenant_id, json.dumps({
+                                "staging_id": str(staging_id),
+                                "card_id": str(card_id) if card_id else None,
+                                "literal": literal, "payload": payload}),
+                             reason))
+                        cur.execute(
+                            "UPDATE spine.event_staging SET folded = true "
+                            "WHERE tenant_id = %s AND staging_id = %s",
+                            (tenant_id, staging_id))
+                    quarantined += 1
+                    continue
+                head_seq = seq
+                prev = row_hash
+                folded += 1
+            cur.execute(
+                "UPDATE spine.chain_state SET head_seq = %s, head_hash = %s "
+                "WHERE tenant_id = %s",
+                (head_seq, prev if prev else None, tenant_id))
+    return {"sealed": folded, "quarantined": quarantined}

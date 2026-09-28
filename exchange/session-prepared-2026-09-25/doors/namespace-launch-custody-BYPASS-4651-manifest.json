@@ -1,0 +1,54 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651.md",
+    "bytes": 12098,
+    "sha256": "801ef3ae9f625c3411d680ffdcecd272d74e26289c111d85616dba8b2bf7e9f0"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/PR61-record.txt",
+    "bytes": 2207,
+    "sha256": "9693546855e11943b55b4275fca0c8c52737f75e14eceb7d33c8e9658efa598b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/command-classification.json",
+    "bytes": 716,
+    "sha256": "c67536c8c2fd23aa42cec6e05f9b182f64bb56991959cffb85502c83a84f66da"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/extraction-audit.json",
+    "bytes": 4861,
+    "sha256": "98f76b2888c013835e214ce24beb942b1b0d5f2cb3d4fa42919de8806dd1fea3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/inert-probe.log",
+    "bytes": 274,
+    "sha256": "eead83f708511c8d311bd512ee01effd9c53d7ca60819f395f5720d7b9a1902a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/inert-probe.py",
+    "bytes": 8592,
+    "sha256": "17a70a030255125552b1b17d8a51d1f338afc7ac84d53488883b696eab2da2a5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/input-identities.json",
+    "bytes": 1065,
+    "sha256": "dfd82607c880006586d10f4e7867973c8148165b645e5d1050e7b822eadebab8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/observations.json",
+    "bytes": 11599,
+    "sha256": "70d92260f8fe34da4a475182985b1dfad8a518f2116db4d171e5b04c02429ae7"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/release.json",
+    "bytes": 396,
+    "sha256": "5ca9416272863749f98dd4860a3bc1412615d88e0e0f9947c5e8f3a3cd39a7db"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-launch-custody-BYPASS-4651-artifacts/reviewed-launcher.txt",
+    "bytes": 4623,
+    "sha256": "9adea08aadc35cc378f8bd0bcd2d7682c0fc6c8007f1fd9c232a43d32fbf6aee"
+  }
+]

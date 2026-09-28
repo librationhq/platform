@@ -1,0 +1,37 @@
+[
+  {
+    "label": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "--head",
+      "2e140b58cd1e5432bf1260c780740799262f2356"
+    ],
+    "exit": 0,
+    "seconds": 0.5430236250103917
+  },
+  {
+    "label": "map",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 1.0544271249964368
+  },
+  {
+    "label": "diff",
+    "argv": [
+      "git",
+      "diff",
+      "--check",
+      "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "2e140b58cd1e5432bf1260c780740799262f2356"
+    ],
+    "exit": 0,
+    "seconds": 0.02155704199685715
+  }
+]

@@ -1,0 +1,127 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "e676fb82bc8238feb1aa0bac975b8d278de42829",
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_delivery_receipt_matrix",
+    "packages.spine.tests.test_send_worker",
+    "packages.spine.tests.test_cascade_cancel",
+    "packages.spine.tests.test_notice_page",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_migrations.CensusDetectionTest"
+  ],
+  "cwd": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "env": {
+    "SPINE_TEST_WORKER": "4650",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "started": "2026-09-28T09:55:18.626857+00:00",
+  "initial_name_absent": true,
+  "initial_port_free": 10151,
+  "initial_status": "",
+  "exit": 1,
+  "elapsed_seconds": 111.84807524998905,
+  "completed": "2026-09-28T09:57:11.041983+00:00",
+  "owned": [
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "51915188356d4808428ae57bd4e78ce057661bfbfb22b29265360649142eba30",
+      "created": "2026-09-28T09:55:19.028866339Z",
+      "volumes": [
+        "1775a59812d7550a5baac0d3ccb1034a135f4884dafadeb429caf4362e531961"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "ed7b5c5a58c4c8c727ebed51aca3e38e476b0d65ecdc34e8be91d9e1a4bc6941",
+      "created": "2026-09-28T09:55:35.015226222Z",
+      "volumes": [
+        "cbf8b3eeb3643ab62fd4d46677354132bb7008bac16775e26cd00c5c6e9f578d"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "865ef65480073218937a76494c94bbb46fd09e86b59dee22efac36ed5f86a327",
+      "created": "2026-09-28T09:55:50.780242382Z",
+      "volumes": [
+        "a14c5faec55c485b8cf3035b315e25c82c0e0088ef6fcbfd38380a916f5a7811"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "7a0a0f0531d6d129011d975365a0f20d3f009d43549df091d54e8865bd172cfe",
+      "created": "2026-09-28T09:56:07.599227917Z",
+      "volumes": [
+        "7a24850a72d2a36e83fe82f3189ea130340284444a5de35db08e124b95ed134d"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "f1297dfd8de1af32443ebc807cbccff5879ac827191c2ae9401eda56b2279c14",
+      "created": "2026-09-28T09:56:23.694873216Z",
+      "volumes": [
+        "c0b54723c27fcc7f4842cd83376935c7f6cf25726610fd497ad54ca6f6176c67"
+      ]
+    }
+  ],
+  "closure": [
+    {
+      "kind": "container",
+      "id": "51915188356d4808428ae57bd4e78ce057661bfbfb22b29265360649142eba30",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "1775a59812d7550a5baac0d3ccb1034a135f4884dafadeb429caf4362e531961",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "ed7b5c5a58c4c8c727ebed51aca3e38e476b0d65ecdc34e8be91d9e1a4bc6941",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "cbf8b3eeb3643ab62fd4d46677354132bb7008bac16775e26cd00c5c6e9f578d",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "865ef65480073218937a76494c94bbb46fd09e86b59dee22efac36ed5f86a327",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "a14c5faec55c485b8cf3035b315e25c82c0e0088ef6fcbfd38380a916f5a7811",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "7a0a0f0531d6d129011d975365a0f20d3f009d43549df091d54e8865bd172cfe",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "7a24850a72d2a36e83fe82f3189ea130340284444a5de35db08e124b95ed134d",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "f1297dfd8de1af32443ebc807cbccff5879ac827191c2ae9401eda56b2279c14",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "c0b54723c27fcc7f4842cd83376935c7f6cf25726610fd497ad54ca6f6176c67",
+      "absent": true
+    }
+  ],
+  "final_name_absent": true,
+  "final_port_free": 10151,
+  "final_head": "e676fb82bc8238feb1aa0bac975b8d278de42829",
+  "source_status": ""
+}

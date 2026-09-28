@@ -1,0 +1,10 @@
+{
+  "w2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "w2_status_porcelain": "",
+  "no_source_changes": true,
+  "no_whole_launcher_controller_import_or_run": true,
+  "no_runtime_probe_or_lease": true,
+  "no_background_task": true,
+  "no_resource_created_or_absence_inferred": true,
+  "scope": "independent bypass of root-authored launcher only, not reviewer signature on own controller"
+}

@@ -1,0 +1,248 @@
+{
+  "scope": "Six selected pure predicates only; no imports/acquisition bodies, actual clocks/deadlines, CLI, processes, Docker, namespace or cleanup. Elapsed time measures this pure test process only.",
+  "controller_sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+  "observations": [
+    {
+      "name": "deadline-before",
+      "predicate": "ready_in_budget",
+      "expected_accept": true,
+      "accepted": true,
+      "matches": true,
+      "error": null
+    },
+    {
+      "name": "deadline-equal",
+      "predicate": "ready_in_budget",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "readiness observation/intervention deadline"
+    },
+    {
+      "name": "deadline-after",
+      "predicate": "ready_in_budget",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "readiness observation/intervention deadline"
+    },
+    {
+      "name": "deadline-nonfinite",
+      "predicate": "ready_in_budget",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "readiness observation/intervention deadline"
+    },
+    {
+      "name": "flags-lawful",
+      "predicate": "validate_positive_flags",
+      "expected_accept": true,
+      "accepted": true,
+      "matches": true,
+      "error": null
+    },
+    {
+      "name": "flags-bounded_record_consistent-int",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-bounded_record_consistent-float",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-runtime_qualified-int",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-runtime_qualified-float",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-ceremony_complete-int",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-ceremony_complete-float",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-missing",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "flags-extra",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "flags-list",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "flags-wrong-boolean",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags-duplicate",
+      "predicate": "validate_positive_flags",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "duplicate JSON key"
+    },
+    {
+      "name": "suffix-empty",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": true,
+      "accepted": true,
+      "matches": true,
+      "error": null
+    },
+    {
+      "name": "suffix-partial",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": true,
+      "accepted": true,
+      "matches": true,
+      "error": null
+    },
+    {
+      "name": "suffix-without-newline",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": true,
+      "accepted": true,
+      "matches": true,
+      "error": null
+    },
+    {
+      "name": "suffix-complete",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": true,
+      "accepted": true,
+      "matches": true,
+      "error": null
+    },
+    {
+      "name": "suffix-corrupt-partial",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix-extra-byte",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix-second-record",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix-foreign-attempt",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix-prefix-mismatch",
+      "predicate": "validate_ready_suffix",
+      "expected_accept": false,
+      "accepted": false,
+      "matches": true,
+      "error": "journal prefix differs"
+    }
+  ],
+  "count": 25,
+  "mismatches": [],
+  "elapsed_seconds": 0.012434500007657334,
+  "changed_existing_definitions": [
+    "ready_capture",
+    "case"
+  ],
+  "added_definitions": [
+    "ready_in_budget",
+    "validate_positive_flags",
+    "validate_ready_suffix"
+  ],
+  "remaining_definitions_byte_exact": true,
+  "outside_definitions_AST_exact": true,
+  "readiness_guard_calls": [
+    {
+      "line": 232,
+      "expression": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "line": 253,
+      "expression": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "line": 234,
+      "expression": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "line": 307,
+      "expression": "ready_in_budget(ready_until, time.monotonic())"
+    },
+    {
+      "line": 323,
+      "expression": "ready_in_budget(ready_until, time.monotonic())"
+    },
+    {
+      "line": 316,
+      "expression": "ready_in_budget(ready_until, time.monotonic())"
+    }
+  ],
+  "runtime_qualified": false,
+  "ceremony_complete": false
+}

@@ -1,0 +1,113 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "changed_definitions": [
+    "ready_capture",
+    "case"
+  ],
+  "added_helpers": [
+    "ready_in_budget",
+    "validate_positive_flags",
+    "validate_ready_suffix"
+  ],
+  "all_other_definition_bytes_unchanged": true,
+  "top_level_AST_unchanged": true,
+  "guard_sites": [
+    {
+      "line": 232,
+      "call": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "line": 253,
+      "call": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "line": 234,
+      "call": "ready_in_budget(until, time.monotonic())"
+    },
+    {
+      "line": 307,
+      "call": "ready_in_budget(ready_until, time.monotonic())"
+    },
+    {
+      "line": 323,
+      "call": "ready_in_budget(ready_until, time.monotonic())"
+    },
+    {
+      "line": 316,
+      "call": "ready_in_budget(ready_until, time.monotonic())"
+    }
+  ],
+  "action_guards": [
+    {
+      "line": 308,
+      "action": "code, _, _ = commands.docker(['kill', '--signal', 'KILL', cid], ready_until)",
+      "guard_line": 307
+    },
+    {
+      "line": 324,
+      "action": "ns.publish_once(run / 'release.json', canonical(release))",
+      "guard_line": 323
+    },
+    {
+      "line": 317,
+      "action": "os.rename(run / 'events.jsonl', preserved)",
+      "guard_line": 316
+    }
+  ],
+  "start_anchor_line": 295,
+  "start_call_line": 298,
+  "positive_flags_call_line": 345,
+  "manifests_verified": [
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-r2-MANIFEST.json",
+      "sha256": "79cd83e57e89f77319af692b4e27dfb53cacb750492307aa2cc67ec5589da69f",
+      "entries": 23
+    },
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-MANIFEST.json",
+      "sha256": "61fcf7f4a419a83f3a7900c5c0cde0228f3024acc9ea4df3b49514b8717cc467",
+      "entries": 5
+    },
+    {
+      "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645-artifacts/manifest.json",
+      "sha256": "24fa9653f2781d422a8017295fdd59ffaad621330b65ff05acfa799224c80088",
+      "entries": 9
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+      "bytes": 25017,
+      "sha256": "ddaa055f15263588724bb8641862326ef40cb6cf037038291bbb82c05b231917"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651-r2.py",
+      "bytes": 26249,
+      "sha256": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-4651-r2-PLAN.md",
+      "bytes": 19372,
+      "sha256": "d26a61ff15ad95280422f3b7bf58f58d8c9a3b2f8059dcd356e9da5f32381809"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651.md",
+      "bytes": 11615,
+      "sha256": "b04e496b3de4784bffaedf1ed7976a264c18852d20c509149d332f11bc0faebf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/namespace-qualification-controller-DOOR-4645.md",
+      "bytes": 18668,
+      "sha256": "f1e381d8d96576aab5c6951113d6f12c84d5a9592ee2ac9fa424066f0010f987"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-namespace-CURE-4651-artifacts/stranger_namespace.py",
+      "bytes": 21094,
+      "sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"
+    }
+  ],
+  "W3_head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "W3_status": "",
+  "actual_runtime_or_resource_probe": false
+}

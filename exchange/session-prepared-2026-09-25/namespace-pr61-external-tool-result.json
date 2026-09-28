@@ -1,0 +1,21 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "command": "python3 -I -B '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/launch-namespace-pr61-root-r1.py'",
+  "results": [
+    {
+      "chunk_id": "a9fcf7",
+      "wall_time_seconds": 1.002506166,
+      "session_id": 71800,
+      "original_token_count": 0,
+      "output": ""
+    },
+    {
+      "chunk_id": "ef77cd",
+      "wall_time_seconds": 0.000008041,
+      "exit_code": 0,
+      "original_token_count": 121,
+      "output": "{\"ceremony_complete\": false, \"controller_exit\": 0, \"controller_sha256_after\": \"46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174\", \"elapsed_seconds\": 6.319470665999688, \"fault\": null, \"own_controller_reaped\": true, \"resource_closure\": \"not inferred; review exact controller observations separately\", \"runtime_qualified\": false, \"supervisor_sha256_after\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"utc\": \"2026-09-28T10:47:18.397776+00:00\"}\n"
+    }
+  ]
+}

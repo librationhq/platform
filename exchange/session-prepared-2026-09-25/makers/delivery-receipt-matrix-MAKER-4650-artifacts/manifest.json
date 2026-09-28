@@ -1,0 +1,157 @@
+*Landed copy: 30 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "held PR58 whole maker record, no admission",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/all-five.log",
+      "bytes": 1060,
+      "sha256": "7900f4ebb9f658a8f81a57b9f7a35bf1940041e2f91670b2bf8e6ff97556bcd7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/audit_source.py",
+      "bytes": 3178,
+      "sha256": "395f80af91700d55ec2c00690520fdc8dbf2ef8d8a77aed7d3f07362bc58f8aa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/baseline-full.log",
+      "bytes": 137472,
+      "sha256": "eb0c3f767285d12699d0f0ebc92bc8deba6bbb89a28fabcb6e00c405456ccd88"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/baseline-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/baseline-observations.json",
+      "bytes": 138640,
+      "sha256": "7a874632b4261b4ed113afa7d9e1ef7c6c55e3cca1be0a99ffe0adca1d033353"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/baseline-owned.json",
+      "bytes": 276,
+      "sha256": "4992397d1e2eb125d06d5d873f1e4c53f164fe33e020ccd4fb102d26f6592d39"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/baseline-result.json",
+      "bytes": 1337,
+      "sha256": "cf465ac01ad80aed410b9231826b7171a6754174721be240b798e994d499de93"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/candidate-full.log",
+      "bytes": 148232,
+      "sha256": "118b866e399d46b0ad32b80ffcf683e443f47c7b209b9b16ce6261afd0709780"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/candidate-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/candidate-observations.json",
+      "bytes": 144587,
+      "sha256": "b3873606945b09883a375d57cc1e88f8954e2e66899cc42cc88f1e7a9a84cd52"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/candidate-owned.json",
+      "bytes": 1368,
+      "sha256": "b1a9fd5b676d10cce23183165ea076502f1c03e79e805a30e738aeef17d58adc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/candidate-result.json",
+      "bytes": 3861,
+      "sha256": "15aceabceeb5b1420800f4405eb1fb6a38296b5ffb5d35632115a3d4239f837d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/corrected-red-full.log",
+      "bytes": 138604,
+      "sha256": "defbf2e01de648e29cab973cad7085cbaefe62cecf517baf2c3583292ae6330d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/corrected-red-image.json",
+      "bytes": 3164,
+      "sha256": "c618bc59c803a71e05db06c11126955075741bbf4df53f425b26791a8e672409"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/corrected-red-observations.json",
+      "bytes": 142742,
+      "sha256": "9ae356db5dcb2f0c7e4647faf48d111b3f474e797a19a9a7872c0cc58303cbb8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/corrected-red-owned.json",
+      "bytes": 276,
+      "sha256": "29856e06138b8f2608fedebdb5f65c676accf88fe4bd81bdd06da5168e86133d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/corrected-red-result.json",
+      "bytes": 1337,
+      "sha256": "264287d332bffb087c443ab3dcff32b6b16cc1ad30ac70907a222e3153eba838"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/diff-check.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/environment.json",
+      "bytes": 492,
+      "sha256": "7cf3b82feaedaa445fd8307b46276da6058a795943994ab292519fa298a1edaa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/map-check.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/observation-summary.json",
+      "bytes": 6611,
+      "sha256": "2a7793214854ac1ae9cbc1f80a84047bbf3bc05fd75224f5809c8ae1e5eaab84"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/run-and-resource-summary.json",
+      "bytes": 7996,
+      "sha256": "793e0b2fcff22fba86f9386b4c4d501d96d2ac4d2b75a118422fa4b622107508"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/run_owned.py",
+      "bytes": 3313,
+      "sha256": "43054093d365f8cf1569f9b41eee86df92f9bef6bfbbc35fed77717ccdc3a89d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-commits.txt",
+      "bytes": 3747,
+      "sha256": "0f8996083b3bd65f97923488085104d73478f2b066e06f34c04f6d6507aa2299"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-conservation.json",
+      "bytes": 78272,
+      "sha256": "312a010d46f7d3e6d97f3e8cdf10e69f88984055e6163154d72ebbf56d193646"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-diff.patch",
+      "bytes": 28166,
+      "sha256": "3579453c420e7dbac72c754384f6847920c1cfe4210df2567441671cb19e8db1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/source-numstat.txt",
+      "bytes": 169,
+      "sha256": "d2d686a0b71b271bec90bd6d7ad0d72dd3648118ecdacde91d9fc668603b4eb7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/static-checks.json",
+      "bytes": 1070,
+      "sha256": "06bcc36d0e33fd3ec1b10cf6dc56b4ce6543b8247380347028c0d18f44959308"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650-artifacts/tenant-census.log",
+      "bytes": 603,
+      "sha256": "442bfd991d716b14f606072d4544148b11e68be35676b6964ae9f721283638b4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-matrix-MAKER-4650.md",
+      "bytes": 16604,
+      "sha256": "80efa79813d6230d133c0e39b69bafbea7f0bcf546c4b0ca327a13dd28c437bf"
+    }
+  ]
+}

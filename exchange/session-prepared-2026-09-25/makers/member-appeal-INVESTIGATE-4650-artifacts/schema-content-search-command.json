@@ -1,0 +1,14 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "rg",
+    "-n",
+    "-i",
+    "appeal|concerns|answer|shred|scope",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py"
+  ],
+  "exit": 0
+}

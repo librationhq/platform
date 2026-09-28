@@ -1,0 +1,81 @@
+*Landed copy: 79 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:3:# (H(salt‖content) in sealed payloads; shredding the envelope destroys the
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:29:            "AND card_id IS NOT DISTINCT FROM %s AND shredded_at IS NULL",
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:49:# Which domain content each data class covers — the shred must erase
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:54:# the KMS slice; until then the shred ERASES the column outright, which
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:70:    # R4), so a shred could not reach them, and a door watched a member's
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:72:    # 0124's `spine.ai_prose` is the shreddable home; its `person_ref` is
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:84:def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:89:    plaintext both cease to exist. The `retention.shredded` SEAL and the
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:98:    0124 adds `ai_prose`, and had this function kept shredding the single
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:104:    them is marked shredded.
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:109:    shred is reported — a partial erasure announced as a complete one is
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:116:            # and every statement below scopes by that parameter. The
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:135:            # appeal) is architecture-real and `= NULL` would match none
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:145:            # nothing and raises, rather than reporting a shred it did
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:173:                        "location — refusing to claim a shred it cannot make")
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:178:                    # report a shred that erased nothing. A silent no-op
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:182:                        f"shred erased no content for envelope "
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:184:                        "to report a shred that did not happen")
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/store/envelope.py:187:                "shredded_at = now() "
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:10:-- 0006's approvals table. G5S3-3 (recorded decision): card-less appeal
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:11:-- events KEEP the stricter payload-scope requirement — an ARCHITECTURE
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:144:-- ── ai_runs — the U-pipeline's envelope, shield-scoped (§5.1/§5.0) ─────────
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:210:-- ── appeals — the container (F-4; §5.7's door: anchored OR un-anchored) ────
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:211:CREATE TABLE spine.appeals (
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:212:    appeal_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:216:    concerns     jsonb NOT NULL,
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:218:                 CHECK (state IN ('opened','routed','answered')),
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:220:    answer_class text CHECK (answer_class IN (
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:222:    answered_by  text,
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:225:    CONSTRAINT answered_is_sealed CHECK (
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:226:        state <> 'answered'
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:227:        OR (answer_class IS NOT NULL AND answered_by IS NOT NULL))
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:230:ALTER TABLE spine.appeals ENABLE ROW LEVEL SECURITY;
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:231:ALTER TABLE spine.appeals FORCE ROW LEVEL SECURITY;
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0004_intake_and_cures.sql:232:CREATE POLICY tenant_isolation ON spine.appeals
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:1:-- 0112 — THE APPEAL CANNOT BE REMOVED (E5.3 floor 3, second half)
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:3:-- "No unbounded verdicts — … and none can remove the human appeal."
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:5:-- hollow seal (0004's `answered_is_sealed` CHECK, driven by the harness's
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:10:-- only WHILE state='answered'. An UPDATE flipping an answered appeal back
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:11:-- to 'opened' with the answer fields nulled SATISFIES the constraint —
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:12:-- un-answering is removal by another route. And rewriting `concerns` —
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:21:-- PK, so `SET appeal_id = gen_random_uuid()` re-keyed an appeal,
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:24:-- statement triggers). RED-first both times: `test_appeal_permanence.py`
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:36:CREATE FUNCTION spine.an_appeal_is_not_removed()
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:40:        RAISE EXCEPTION 'the appeals table is the covenant''s human '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:41:            'appeal (E5.3 floor 3: none can remove it) and is not '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:46:        RAISE EXCEPTION 'an appeal is the covenant''s human appeal '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:48:            'There is no cure clause to offer: an appeal is answered, '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:49:            'never erased. appeal_id=%, state=%',
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:50:            OLD.appeal_id, OLD.state;
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:53:    -- the un-answer route: `answered_is_sealed` binds only while
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:54:    -- state='answered', so leaving that state with the answer nulled
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:56:    IF OLD.state = 'answered'
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:57:       AND (NEW.state IS DISTINCT FROM 'answered'
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:58:            OR NEW.answer_class IS DISTINCT FROM OLD.answer_class
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:59:            OR NEW.answered_by  IS DISTINCT FROM OLD.answered_by) THEN
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:60:        RAISE EXCEPTION 'an answered appeal is sealed: to un-answer it, '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:61:            'or to rewrite who answered or how, is to remove the human '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:62:            'appeal by another route. appeal_id=%', OLD.appeal_id;
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:66:    -- record. Route it, answer it, never rewrite it. (The PK is in this
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:67:    -- list because a re-keyed appeal dangles every external reference —
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:68:    -- a removed appeal wearing a new id.)
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:69:    IF NEW.appeal_id  IS DISTINCT FROM OLD.appeal_id
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:73:       OR NEW.concerns   IS DISTINCT FROM OLD.concerns
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:75:        RAISE EXCEPTION 'an appeal''s key, words, opener, anchor and '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:77:            'a rewritten appeal is a removed appeal wearing its own id. '
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:78:            'appeal_id=%', OLD.appeal_id;
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:83:    -- state machine beyond it): opened→routed→answered transitions,
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:84:    -- routed_to, and setting answer_class+answered_by AT the seal. Those
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:88:CREATE TRIGGER an_appeal_is_not_removed
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:89:    BEFORE DELETE OR UPDATE ON spine.appeals
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:90:    FOR EACH ROW EXECUTE FUNCTION spine.an_appeal_is_not_removed();
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:91:ALTER TABLE spine.appeals
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:92:    ENABLE ALWAYS TRIGGER an_appeal_is_not_removed;
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:94:CREATE TRIGGER an_appeal_is_not_removed_by_truncate
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:95:    BEFORE TRUNCATE ON spine.appeals
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:96:    FOR EACH STATEMENT EXECUTE FUNCTION spine.an_appeal_is_not_removed();
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:97:ALTER TABLE spine.appeals
+~/.codex/worktrees/percard-sort-door/Libration AI Platform/db/migrations/0112_the_appeal_cannot_be_removed.sql:98:    ENABLE ALWAYS TRIGGER an_appeal_is_not_removed_by_truncate;

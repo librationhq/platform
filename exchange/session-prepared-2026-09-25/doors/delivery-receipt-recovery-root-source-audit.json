@@ -1,0 +1,51 @@
+{
+  "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "base": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "production_ast_delta": {
+    "added_identity_entries": [
+      [
+        [
+          "sms",
+          "failed",
+          "failed"
+        ],
+        "failed"
+      ],
+      [
+        [
+          "sms",
+          "delivered",
+          "carrier_delivered"
+        ],
+        "carrier_delivered"
+      ]
+    ],
+    "only_function_delta": "if to == 'carrier_delivered': break before existing identity return",
+    "all_remaining_production_ast_exact": true
+  },
+  "changed_paths": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/notify/send.py",
+    "packages/spine/tests/delivery_receipt_model.py",
+    "packages/spine/tests/test_delivery_receipt_matrix.py"
+  ],
+  "all_old_test_paths_byte_exact": 164,
+  "all14_bindings_exact": true,
+  "new_test_method_names": [
+    "test_completed_sms_delivered_replay_is_identity",
+    "test_completed_sms_failed_replay_is_identity",
+    "test_all_64_store_origin_receipt_cells",
+    "test_fake_send_outcomes_keep_each_channels_evidence",
+    "test_unmatched_ambiguous_and_foreign_receipts_do_not_guess",
+    "test_missing_malformed_and_wrong_tenant_refuse_before_moving",
+    "test_same_word_concurrent_sms_calls_all_return_once",
+    "test_completed_sms_cancellation_replay_preserves_sibling_and_seals",
+    "test_sms_and_email_never_claim_read_or_rewrite_receipt",
+    "test_legacy_email_null_accept_anchor_fills_once_then_stays",
+    "test_retry_recovers_only_same_notice_recipient_queued_sibling",
+    "test_concurrent_recovery_cancels_once_without_second_primary_seal",
+    "test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff"
+  ],
+  "numstat": "3\t1\tARCHITECTURE_MAP.md\n19\t2\tpackages/spine/notify/send.py\n53\t0\tpackages/spine/tests/delivery_receipt_model.py\n498\t0\tpackages/spine/tests/test_delivery_receipt_matrix.py\n",
+  "scope": "Read-only Git/AST conservation, not runtime tests or complete acceptance. Source boundaries reviewed separately."
+}

@@ -1,0 +1,606 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 3c87ab3010ea5fb821c30ec1fb8584010eae588b
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:03:51 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:03:51 2026 +0530
+
+    fix: type namespace start identities and add held qualification protocol
+    
+    PR57 source/pure-only cure of independently refused24438. Apply strict identity validation to the start supervisor. Add one fixed held-child acknowledgement/release profile, exact typed marker and journal-prefix binding, atomic no-replace publication, owned file identity checks and finite readiness/release/reap deadlines. No actual namespace, child tree, Docker/image probe or runtime qualification occurred. Validation remains consistency only, never authenticated execution or Stage2 completion.
+    
+    Work manifest: tools/stranger_namespace.py; additive packages/spine/tests/test_stranger_namespace.py; dated append tools/STRANGER_NAMESPACE.md. Generated map unchanged. Every old test definition, original scenario assignment, old doc prefix and all14 Stage1 bindings conserved. Exact24438 red:3 wrong-type failures plus17 absent-feature errors, explicitly distinct. Candidate21 pure/static tests pass. Deterministic positive/supervisor-loss/journal-path-loss plan is unexecuted and awaits separate runtime lease. Independent ordinary/bypass and admission remain pending.
+    
+    Landing-Basis: unattended · PR57 and ruling100 · bounded namespace source/pure cure; independent review and runtime qualification pending
+    Codex-Session: maker4651 · stranger-namespace-cure · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+diff --git a/packages/spine/tests/test_stranger_namespace.py b/packages/spine/tests/test_stranger_namespace.py
+index 23ad4dc9..d46a95ef 100644
+--- a/packages/spine/tests/test_stranger_namespace.py
++++ b/packages/spine/tests/test_stranger_namespace.py
+@@ -155,5 +155,120 @@ class NamespaceRecordTest(unittest.TestCase):
+         with self.assertRaises(ValueError): ns.require_namespace_init()
+ 
+ 
++
++def held_model():
++    # Literal expected protocol written before the held implementation.
++    events, binding = model()
++    binding.update(scenario="held", nonce="1" * 32)
++    events[0].update(scenario="held", nonce="1" * 32)
++    prefix = payload(events[:3])
++    ready = {"schema": 1, "attempt": binding["attempt"], "nonce": "1" * 32,
++             "source_sha256": binding["source_sha256"], "scenario": "held",
++             "phase": "child-acknowledged-unreleased", "namespace": binding["namespace"],
++             "supervisor": {"pid": 1, "start_ticks": 10},
++             "leader": {"pid": 2, "start_ticks": 20},
++             "prefix_bytes": len(prefix), "prefix_sha256": hashlib.sha256(prefix).hexdigest(),
++             "prefix_records": 3}
++    ready_raw = (json.dumps(ready, sort_keys=True) + "\n").encode()
++    release = {**ready, "phase": "release-held-child",
++               "ready_sha256": hashlib.sha256(ready_raw).hexdigest()}
++    common = {k: events[0][k] for k in ("attempt", "source_sha256")}
++    rows = events[:3] + [{**common, "kind": "ready", "marker": ready},
++                        {**common, "kind": "release", "marker": release}] + events[3:]
++    return [{**row, "seq": i} for i, row in enumerate(rows)], binding, prefix, ready, ready_raw, release
++
++
++class NamespaceCureTest(unittest.TestCase):
++    def test_three_original_start_identity_types_refuse_after_rehashing(self):
++        for field, value in [("pid", True), ("pid", 1.0), ("start_ticks", 10.0)]:
++            with self.subTest(field=field, value=value):
++                rows, binding = model()
++                rows[0]["supervisor"] = {**rows[0]["supervisor"], field: value}
++                raw = payload(rows)
++                with self.assertRaises(ValueError): ns.validate_records(raw, receipt(raw), binding)
++
++    def test_independent_held_model_requires_original_markers(self):
++        rows, binding, prefix, ready, ready_raw, release = held_model()
++        ns.validate_ready(ready, binding, ready["leader"], prefix)
++        ns.validate_release(release, ready, ready_raw)
++        raw = payload(rows)
++        self.assertFalse(ns.validate_records(raw, receipt(raw), binding)["runtime_qualified"])
++        with tempfile.TemporaryDirectory() as name:
++            root = Path(name)
++            (root / "events.jsonl").write_bytes(raw)
++            (root / "receipt.json").write_text(json.dumps(receipt(raw)))
++            (root / "ready.json").write_bytes(ready_raw)
++            (root / "release.json").write_text(json.dumps(release, sort_keys=True) + "\n")
++            self.assertTrue(ns.validate_directory(root, binding)["bounded_record_consistent"])
++            (root / "ready.json").unlink()
++            with self.assertRaises((ValueError, OSError)): ns.validate_directory(root, binding)
++
++    def test_ready_and_release_exact_schema_types_and_bindings(self):
++        rows, binding, prefix, ready, ready_raw, release = held_model()
++        changes = [("schema", True), ("attempt", "foreign"), ("nonce", "2" * 32),
++                   ("source_sha256", "d" * 64), ("scenario", "direct"),
++                   ("phase", "blocked-in-kernel"), ("namespace", "pid:[55]"),
++                   ("supervisor", {"pid": True, "start_ticks": 10}),
++                   ("leader", {"pid": 2, "start_ticks": 20.0}),
++                   ("prefix_bytes", float(len(prefix))), ("prefix_records", 3.0),
++                   ("prefix_sha256", "e" * 64), ("extra", 0)]
++        for field, value in changes:
++            with self.subTest(field=field):
++                with self.assertRaises(ValueError):
++                    ns.validate_ready({**ready, field: value}, binding, ready["leader"], prefix)
++                with self.assertRaises(ValueError):
++                    ns.validate_release({**release, field: value}, ready, ready_raw)
++        for bad in [{k: v for k, v in release.items() if k != "nonce"},
++                    {**release, "ready_sha256": "a" * 64},
++                    {**release, "phase": "child-acknowledged-unreleased"}]:
++            with self.assertRaises(ValueError): ns.validate_release(bad, ready, ready_raw)
++        for raw in [b'{"nonce":1,"nonce":2}', b'{"nonce":']:
++            with self.assertRaises(ValueError): ns.strict_json(raw)
++
++    def test_held_lifecycle_and_prefix_corruptions_refuse_after_rehashing(self):
++        original, binding, _, _, _, _ = held_model()
++        mutations = {"missing-ready": original[:3] + original[4:],
++                     "missing-release": original[:4] + original[5:],
++                     "release-first": original[:3] + [original[4], original[3]] + original[5:],
++                     "duplicate-ready": original[:4] + [original[3]] + original[4:],
++                     "early-reap": original[:3] + [original[5]] + original[3:5] + original[6:]}
++        for name, rows in mutations.items():
++            with self.subTest(name=name):
++                rows = [{**row, "seq": i} for i, row in enumerate(rows)]
++                raw = payload(rows)
++                with self.assertRaises(ValueError): ns.validate_records(raw, receipt(raw), binding)
++        for field, value in [("nonce", "3" * 32), ("prefix_records", 2), ("schema", True),
++                             ("source_sha256", "b" * 64), ("prefix_bytes", 1)]:
++            with self.subTest(field=field):
++                rows, binding, _, _, _, _ = held_model()
++                rows[3]["marker"] = {**rows[3]["marker"], field: value}
++                raw = payload(rows)
++                with self.assertRaises(ValueError): ns.validate_records(raw, receipt(raw), binding)
++
++    def test_publication_is_no_replace_and_owned_path_is_identity_bound(self):
++        with tempfile.TemporaryDirectory() as name:
++            target = Path(name) / "ready.json"
++            ns.publish_once(target, b"fictional-ready\n")
++            data, owned = ns.read_owned(target)
++            self.assertEqual(data, b"fictional-ready\n")
++            with self.assertRaises((ValueError, OSError)): ns.publish_once(target, b"other\n")
++            ns.check_path(target, owned)
++            target.rename(target.with_name("preserved.json"))
++            with self.assertRaises((ValueError, OSError)): ns.check_path(target, owned)
++            target.write_bytes(data)
++            with self.assertRaises(ValueError): ns.check_path(target, owned)
++            target.unlink(); target.symlink_to(target.with_name("preserved.json"))
++            with self.assertRaises((ValueError, OSError)): ns.read_owned(target)
++
++    def test_acknowledgement_and_deadline_controls_are_not_fake_readiness(self):
++        ns.accept_ack(b"READY\n", True)
++        for data, live in [(b"", True), (b"READY", True), (b"READY\nX", True),
++                           (b"READY\n", False), (b"READY\n", 1)]:
++            with self.subTest(data=data, live=live):
++                with self.assertRaises(ValueError): ns.accept_ack(data, live)
++        self.assertGreater(ns.remaining(5.0, 4.0), 0)
++        for now in [5.0, 6.0]:
++            with self.assertRaises(ValueError): ns.remaining(5.0, now)
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tools/STRANGER_NAMESPACE.md b/tools/STRANGER_NAMESPACE.md
+index dde1cf2e..5cb73d15 100644
+--- a/tools/STRANGER_NAMESPACE.md
++++ b/tools/STRANGER_NAMESPACE.md
+@@ -109,3 +109,109 @@ not a real loss injection. If precise loss control needs a bounded supervisor
+ handshake, propose that small addition before Phase B rather than hiding a
+ production synthetic-success flag. No ordinary positive here grants a full
+ backend, resource-continuity guarantee, M5 completion or real-use permission.
++
++## 2026-09-28 — PR57 source correction and held qualification profile
++
++The original24438 candidate was independently refused for accepting booleans or
++floats in start.supervisor through Python equality. The start event now passes
++its own strict identity predicate before matching the strict outer binding.
++Prior reports/refusals and the original three toy scenario strings remain.
++The following is an additive source proposal/implementation, not a runtime result.
++The preceding text's unimplemented-handshake limitation is historical for24438;
++this section specifies the new `held` profile. No PhaseB lease is granted here.
++
++`held` starts one fixed child with two inherited pipe ends. Child owns only the
++acknowledgement write end and release read end; parent closes those copies and
++retains the acknowledgement read end and release write end. Child writes exactly
++READY followed by newline, closes its acknowledgement end, then reads at most4
++release bytes. Only exactly GO followed by newline exits0; EOF/other bytes exit3.
++PID1 receives acknowledgement through EOF within3seconds and checks that the child
++has not exited before publishing readiness. This proves acknowledgement and a
++live unreleased dependency at the checks, not an observed kernel-blocked state or
++an eternal promise the child cannot subsequently fail. Death while awaiting a
++release refuses. Child status and terminal ECHILD are still required afterward.
++
++Held events are start, leader, launching_closed, ready, release, zero-or-more
++reaped entries including successful leader, empty, complete. Ready cannot precede
++closed launching; no missing, duplicate or out-of-phase handshake is accepted.
++Held start and outer binding additionally contain a32-lowercase-hex nonce generated
++once with secrets.token_hex(16) in a fresh exclusive output directory. It is a
++correlation token, not authority or an authenticity proof. Non-held schemas stay
++unchanged. The output directory must not preexist; caller/outer owner supplies a
++unique attempt and fresh parent per case. No global nonce registry is claimed.
++
++Ready's exact fields are schema(integer1), attempt, nonce, source_sha256, scenario
++`held`, phase `child-acknowledged-unreleased`, namespace, supervisor and leader
++{pid,start_ticks}, prefix_bytes, prefix_sha256 and prefix_records. Identity and
++count/version fields use exact JSON integer types. The prefix is the actual three
++fsynced journal records before ready, including its exact byte boundaries. Release
++has those exact fields, with phase `release-held-child`, plus ready_sha256 binding
++the canonical original ready file. Both files use sorted-key JSON plus one newline;
++other bytes, duplicate keys, missing/extra fields, type substitutions and foreign
++bindings refuse. A preexisting release refuses; actual release ctime must be newer
++than ready publication (coarse/equal clock resolution conservatively refuses).
++
++The ready journal prefix is fsynced before publication. Markers and receipt use a
++new same-directory temporary file, file fsync, atomic hard-link publication that
++fails if the final name exists, temporary unlink and directory fsync. This does
++not replace old evidence. It is the declared filesystem protocol, not a host-loss
++or Docker Desktop mount durability guarantee; unsupported link/fsync behavior
++fails closed. Owned regular-file device/inode identity is checked with lstat and
++O_NOFOLLOW reads. Journal path loss, symlink/replacement and changed final bytes
++refuse; no journal is recreated. Marker identities/bytes are rechecked through
++release and before receipt. These checks are observations at defined boundaries,
++not atomic protection against a malicious concurrent writer after finalization.
++
++Release is allowed15seconds after ready; final reaping has the existing5seconds
++from release. Readiness has3seconds. All are monotonic checks between operations;
++blocking filesystem/process/Docker calls need an outer bound. Missing release is
++a timeout, never implicit GO. Failure of pipe/journal/markers/status cannot produce
++a validated normal receipt. Missing original journal path remains refused even
++if the open FD or renamed copy survives. Path rename is not a write/fsync fault.
++
++### Exact later held cases, still requiring separate release
++
++Keep the original direct/nested/fast-orphan positive plan. For each of the three
++held cases, use the original create template with `--scenario held`, a new name,
++attempt and output parent. Never --init (Python must be PID1), --rm, --pid host,
++Docker socket, namespace handles, ports/network, privilege, home/credential/source
++repo mounts. Before start, retain full ID+Created, image ID and actual security,
++private-PID and mount configuration; inspect actual volumes instead of assuming0.
++Pin the exact supervisor digest. Start an outer45second wall-clock budget no later
++than the start command; each Docker/validation call has its own at-most5second
++budget, always bounded by the remaining outer time. Readiness must arrive within
++10seconds of start and at the exact fsynced three-record prefix. Slow or ambiguous
++operations fail qualification; no retry becomes a hidden continuation.
++
++The outer controller reads canonical ready bytes with no symlink, checks source,
++attempt, scenario, namespace, supervisor/leader identities, nonce and prefix against
++its original retained start/leader/launch-close records and actual container scope.
++`validate_ready(ready, expected_context, expected_leader, prefix)` checks that
++predicate. Retain ready and prefix bytes before the injection. Context must be
++constructed from those bound observations, never a generic imported success claim.
++Then choose exactly one case:
++
++1. Positive: construct release as ready with only phase changed to
++   `release-held-child` and added ready_sha256 of the original ready bytes. Publish
++   with `publish_once(output/'release.json', marker_bytes(release))`; never replace.
++   Retain it, wait/inspect actual exit0/OOM-false, validate original files with the
++   actual outer binding, and review successful reap/empty/complete evidence.
++2. Supervisor loss: after that same verified ready point, re-inspect live exact
++   ID+Created and `docker kill --signal KILL <owned-ID>`. Send no release. Retain
++   actual signal/wait/inspect results;137 is expected, never manufactured. Missing
++   terminal receipt and/or nonzero outer exit must refuse. Teardown is not success.
++3. Journal path loss: at ready, verify original journal inode/prefix; atomically
++   rename that owned events.jsonl to an unused preserved-events.jsonl in the same
++   output directory. Do not overwrite any prior evidence. Publish the valid release
++   exactly as above. The original path must stay absent; source refuses rather than
++   recreating or accepting a replacement. Preserve prefix, ready/release, renamed
++   final bytes and actual partial/error result. No write/fsync-failure claim follows.
++
++On any outer deadline or uncertain response, stop the qualification claim. Recheck
++live exact ID+Created before signalling/removal; only the separately leased owner
++may `docker rm -f -v <owned-ID>`. Each cleanup call is bounded5seconds with an
++additional at-most15second closure budget; inability to establish closure remains
++incomplete and blocks reuse. Record exact-ID/actual-volume absence and every error.
++Never treat permission failure as absence or broaden cleanup. A surviving final
++receipt, zero validator exit or namespace teardown alone grants no runtime signature.
++These commands, controls and timing rules have not been executed by this source unit.
+diff --git a/tools/stranger_namespace.py b/tools/stranger_namespace.py
+index 9db45316..09c1e11d 100644
+--- a/tools/stranger_namespace.py
++++ b/tools/stranger_namespace.py
+@@ -6,6 +6,9 @@ import json
+ import os
+ from pathlib import Path
+ import re
++import secrets
++import select
++import stat
+ import subprocess
+ import sys
+ import time
+@@ -19,11 +22,15 @@ SCENARIOS = {
+     "fast-orphan": ("import os,time; p=os.fork(); "
+                     "os._exit(0) if p else None; os.setsid(); time.sleep(0.2)"),
+ }
++SCENARIOS["held"] = ("import os,sys; a=int(sys.argv[1]); r=int(sys.argv[2]); "
++                     "os.write(a,b'READY\\n'); os.close(a); data=os.read(r,4); "
++                     "os.close(r); sys.exit(0 if data==b'GO\\n' else 3)")
++
+ COMMON = {"seq", "kind", "attempt", "source_sha256"}
+ FIELDS = {"start": {"scenario", "namespace", "supervisor"},
+           "leader": {"identity"}, "launching_closed": set(),
+           "reaped": {"identity", "exit_code"},
+-          "empty": {"basis", "launching_closed"}, "complete": set()}
++          "empty": {"basis", "launching_closed"}, "complete": set(), "ready": {"marker"}, "release": {"marker"}}
+ 
+ 
+ def require(condition, message):
+@@ -60,7 +67,8 @@ def validate_records(raw, receipt, binding):
+     require(isinstance(binding, dict) and set(binding) == {
+         "attempt", "source_sha256", "scenario", "namespace", "supervisor",
+         "container_id", "created", "image_id", "container_state",
+-        "container_exit_code", "oom_killed"}, "outer binding fields")
++        "container_exit_code", "oom_killed"} |
++        ({"nonce"} if binding.get("scenario") == "held" else set()), "outer binding fields")
+     require(isinstance(binding["attempt"], str) and re.fullmatch(
+         r"[A-Za-z0-9_-]{1,64}", binding["attempt"]), "attempt")
+     for key, pattern in [("source_sha256", r"[0-9a-f]{64}"),
+@@ -89,17 +97,24 @@ def validate_records(raw, receipt, binding):
+     require(raw and raw.endswith(b"\n"), "truncated history")
+     rows = [strict_json(line) for line in raw.decode("utf-8").splitlines()]
+     require(type(receipt["record_count"]) is int and receipt["record_count"] == len(rows), "count")
++    held = binding["scenario"] == "held"
++    if held:
++        require(isinstance(binding["nonce"], str) and re.fullmatch(r"[0-9a-f]{32}", binding["nonce"]), "nonce")
+     state, leader, reaped, leader_done = "start", None, set(), False
++    ready = None
+     for index, row in enumerate(rows):
+         require(isinstance(row, dict), "event object")
+         kind = row.get("kind")
+         require(isinstance(kind, str) and kind in FIELDS, "unknown event")
+-        require(set(row) == COMMON | FIELDS[kind], "event fields")
++        require(set(row) == COMMON | FIELDS[kind] | ({"nonce"} if kind == "start" and held else set()), "event fields")
+         require(type(row["seq"]) is int and row["seq"] == index, "event order")
+         require(all(row[k] == binding[k] for k in ("attempt", "source_sha256")), "foreign event")
+         if state == "start":
+             require(kind == "start", "start first")
++            identity(row["supervisor"], init=True)
+             require(all(row[k] == binding[k] for k in FIELDS[kind]), "start binding")
++            if held:
++                require(row["nonce"] == binding["nonce"], "start nonce")
+             state = "leader"
+         elif state == "leader":
+             require(kind == "leader", "leader next")
+@@ -108,6 +123,16 @@ def validate_records(raw, receipt, binding):
+             state = "close"
+         elif state == "close":
+             require(kind == "launching_closed", "close launches before waits")
++            state = "ready" if held else "wait"
++        elif state == "ready":
++            require(kind == "ready", "held readiness next")
++            prefix = b"".join(raw.splitlines(keepends=True)[:index])
++            ready = row["marker"]
++            validate_ready(ready, binding, {"pid": leader[0], "start_ticks": leader[1]}, prefix)
++            state = "release"
++        elif state == "release":
++            require(kind == "release", "held release next")
++            validate_release(row["marker"], ready, marker_bytes(ready))
+             state = "wait"
+         elif state == "wait":
+             if kind == "reaped":
+@@ -134,8 +159,15 @@ def validate_records(raw, receipt, binding):
+ 
+ def validate_directory(root, binding):
+     root = Path(root)
+-    return validate_records((root / "events.jsonl").read_bytes(),
+-                            strict_json((root / "receipt.json").read_bytes()), binding)
++    raw, _ = read_owned(root / "events.jsonl")
++    receipt_raw, _ = read_owned(root / "receipt.json")
++    result = validate_records(raw, strict_json(receipt_raw), binding)
++    if binding["scenario"] == "held":
++        rows = [strict_json(line) for line in raw.splitlines()]
++        for name, index in [("ready", 3), ("release", 4)]:
++            marker_raw, _ = read_owned(root / (name + ".json"))
++            require(marker_raw == marker_bytes(rows[index]["marker"]), "marker artifact changed")
++    return result
+ 
+ 
+ def require_namespace_init():
+@@ -150,30 +182,199 @@ def process_identity(pid):
+     fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+     return {"pid": pid, "start_ticks": int(fields[19])}
+ 
++def marker_bytes(value):
++    return (json.dumps(value, sort_keys=True) + "\n").encode()
++
++
++def exact(value, expected):
++    require(type(value) is type(expected), "marker JSON type")
++    if isinstance(expected, dict):
++        require(set(value) == set(expected), "marker fields")
++        for key in expected:
++            exact(value[key], expected[key])
++    else:
++        require(value == expected, "marker binding")
++
++
++def make_ready(context, leader, prefix):
++    return {"schema": 1, **{k: context[k] for k in (
++        "attempt", "nonce", "source_sha256", "scenario", "namespace", "supervisor")},
++        "phase": "child-acknowledged-unreleased", "leader": leader,
++        "prefix_bytes": len(prefix), "prefix_sha256": hashlib.sha256(prefix).hexdigest(),
++        "prefix_records": len(prefix.splitlines())}
++
++
++def validate_ready(marker, context, leader, prefix):
++    require(isinstance(marker, dict), "ready object")
++    identity(marker.get("supervisor"), init=True)
++    identity(marker.get("leader"))
++    require(isinstance(context.get("nonce"), str) and re.fullmatch(
++        r"[0-9a-f]{32}", context["nonce"]), "nonce")
++    require(context["scenario"] == "held", "held profile")
++    exact(marker, make_ready(context, leader, prefix))
++
++
++def validate_release(marker, ready, ready_raw):
++    require(ready_raw == marker_bytes(ready), "noncanonical ready bytes")
++    exact(marker, {**ready, "phase": "release-held-child",
++                   "ready_sha256": hashlib.sha256(ready_raw).hexdigest()})
++
++
++def file_identity(stat):
++    return stat.st_dev, stat.st_ino
++
++
++def check_path(path, owned):
++    current = Path(path).lstat()
++    require(stat.S_ISREG(current.st_mode) and file_identity(current) == owned,
++            "owned path missing or replaced")
++
++
++def read_owned(path):
++    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
++    try:
++        observed = os.fstat(fd)
++        require(stat.S_ISREG(observed.st_mode), "owned path must be regular")
++        owned = file_identity(observed)
++        check_path(path, owned)
++        with os.fdopen(fd, "rb", closefd=False) as stream:
++            raw = stream.read()
++        check_path(path, owned)
++        return raw, owned
++    finally:
++        os.close(fd)
++
++
++def publish_once(path, raw):
++    """Same-directory no-replace publication; file+directory fsync, no host-loss promise."""
++    path = Path(path)
++    temporary = path.with_name('.' + path.name + '.' + secrets.token_hex(16))
++    try:
++        with temporary.open('xb') as stream:
++            stream.write(raw); stream.flush(); os.fsync(stream.fileno())
++        os.link(temporary, path, follow_symlinks=False)  # fails if destination exists
++        temporary.unlink()
++        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
++        try:
++            os.fsync(directory)
++        finally:
++            os.close(directory)
++    finally:
++        if temporary.exists():
++            temporary.unlink()
++
++
++def remaining(deadline, now):
++    require(now < deadline, "handshake deadline")
++    return deadline - now
++
++
++def accept_ack(raw, live):
++    require(raw == b"READY\n" and live is True, "child readiness/EOF/bytes")
++
++
++def child_live(pid):
++    return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is None
++
++
++def await_ack(fd, child):
++    deadline, raw = time.monotonic() + 3, b""
++    while True:
++        require(child_live(child.pid), "child died before ready")
++        timeout = remaining(deadline, time.monotonic())
++        readable, _, _ = select.select([fd], [], [], min(.05, timeout))
++        if not readable:
++            continue
++        part = os.read(fd, 7)
++        if not part:
++            accept_ack(raw, child_live(child.pid)); return
++        raw += part
++        require(len(raw) <= 6, "invalid acknowledgement bytes")
++
++
++def held_handshake(output, context, leader, child, ack_fd, release_fd, emit, prefix):
++    await_ack(ack_fd, child)
++    ready = make_ready(context, leader, prefix)
++    ready_raw = marker_bytes(ready)
++    release_path, ready_path = output / 'release.json', output / 'ready.json'
++    require(not os.path.lexists(release_path), "preexisting release")
++    require(child_live(child.pid), "child died before publication")
++    publish_once(ready_path, ready_raw)
++    _, ready_owned = read_owned(ready_path)
++    ready_ctime = ready_path.lstat().st_ctime_ns
++    emit('ready', marker=ready)
++    deadline = time.monotonic() + 15
++    while True:
++        remaining(deadline, time.monotonic())
++        require(child_live(child.pid), "held child died before release")
++        check_path(ready_path, ready_owned)
++        observed_ready, _ = read_owned(ready_path)
++        require(observed_ready == ready_raw, "ready changed")
++        if os.path.lexists(release_path):
++            release_raw, release_owned = read_owned(release_path)
++            require(release_path.lstat().st_ctime_ns > ready_ctime, "release predates ready")
++            release = strict_json(release_raw)
++            require(release_raw == marker_bytes(release), "noncanonical release bytes")
++            validate_release(release, ready, ready_raw)
++            check_path(release_path, release_owned)
++            require(child_live(child.pid), "held child died at release")
++            emit('release', marker=release)
++            require(os.write(release_fd, b"GO\n") == 3, "short release pipe write")
++            return {ready_path: (ready_owned, ready_raw),
++                    release_path: (release_owned, release_raw)}
++        time.sleep(.01)
++
++
+ 
+ def supervise(output, attempt, scenario, timeout=5.0):
+-    """Only fixed finite toy children; never run a supplied command or clean Docker."""
+-    require_namespace_init()  # before output or child acquisition
++    """Fixed toy commands; source deadlines are not blocking-I/O watchdogs."""
++    require_namespace_init()
+     require(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", attempt), "attempt")
+     require(scenario in SCENARIOS and 0 < timeout <= 30, "bounded scenario/timeout")
+     output = Path(output)
+     output.mkdir(exist_ok=False)
+     digest = source_digest()
+-    sequence, child, outcome = 0, None, "failed"
+-    with (output / "events.jsonl").open("xb") as stream:
++    sequence, child, outcome, pipes = 0, None, "failed", []
++    markers = {}
++    journal = output / "events.jsonl"
++    with journal.open("xb") as stream:
++        owned, written, hashed = file_identity(os.fstat(stream.fileno())), 0, hashlib.sha256()
+         def emit(kind, **fields):
+-            nonlocal sequence
++            nonlocal sequence, written
++            check_path(journal, owned)
+             row = {"seq": sequence, "kind": kind, "attempt": attempt,
+                    "source_sha256": digest, **fields}
+-            stream.write((json.dumps(row, sort_keys=True) + "\n").encode())
+-            stream.flush(); os.fsync(stream.fileno()); sequence += 1
++            data = marker_bytes(row)
++            stream.write(data); stream.flush(); os.fsync(stream.fileno())
++            hashed.update(data); written += len(data); sequence += 1
++        def snapshot():
++            check_path(journal, owned)
++            data, observed = read_owned(journal)
++            require(observed == owned and len(data) == written
++                    and hashlib.sha256(data).hexdigest() == hashed.hexdigest(), "journal changed")
++            return data
+         try:
+-            emit("start", scenario=scenario, namespace=os.readlink('/proc/self/ns/pid'),
+-                 supervisor=process_identity(1))
+-            child = subprocess.Popen([sys.executable, "-I", "-c", SCENARIOS[scenario]])
++            context = {"attempt": attempt, "source_sha256": digest, "scenario": scenario,
++                       "namespace": os.readlink('/proc/self/ns/pid'), "supervisor": process_identity(1)}
++            if scenario == "held":
++                context["nonce"] = secrets.token_hex(16)
++            emit("start", **{k: v for k, v in context.items() if k not in ("attempt", "source_sha256")})
++            if scenario == "held":
++                ack_r, ack_w = os.pipe(); pipes.extend([ack_r, ack_w])
++                release_r, release_w = os.pipe(); pipes.extend([release_r, release_w])
++                child = subprocess.Popen([sys.executable, "-I", "-c", SCENARIOS[scenario],
++                                          str(ack_w), str(release_r)], pass_fds=(ack_w, release_r))
++                for fd in (ack_w, release_r):
++                    os.close(fd); pipes.remove(fd)
++            else:
++                child = subprocess.Popen([sys.executable, "-I", "-c", SCENARIOS[scenario]])
+             leader = process_identity(child.pid)
+             emit("leader", identity=leader)
+             emit("launching_closed")
++            if scenario == "held":
++                markers = held_handshake(output, context, leader, child, ack_r, release_w, emit, snapshot())
++                for fd in (ack_r, release_w):
++                    os.close(fd); pipes.remove(fd)
+             deadline, leader_done = time.monotonic() + timeout, False
+             while True:
+                 require(time.monotonic() < deadline, "timeout")
+@@ -185,7 +386,7 @@ def supervise(output, attempt, scenario, timeout=5.0):
+                     emit("complete"); outcome = "complete"; break
+                 if info is None:
+                     time.sleep(.01); continue
+-                who = process_identity(info.si_pid)  # zombie retained by WNOWAIT
++                who = process_identity(info.si_pid)
+                 pid, status = os.waitpid(info.si_pid, 0)
+                 code = os.waitstatus_to_exitcode(status)
+                 if pid == child.pid:
+@@ -194,17 +395,20 @@ def supervise(output, attempt, scenario, timeout=5.0):
+                 emit("reaped", identity=who, exit_code=code)
+                 require(code == 0, "bad child exit")
+         except Exception as exc:
+-            # A broken journal may also refuse this write; no receipt then.
+             emit("failure", reason=type(exc).__name__ + ": " + str(exc))
+-    raw = (output / "events.jsonl").read_bytes()
++        finally:
++            for fd in pipes:
++                os.close(fd)
++        raw = snapshot()
+     receipt = {"schema": 1, "attempt": attempt, "source_sha256": digest,
+                "events_bytes": len(raw), "events_sha256": hashlib.sha256(raw).hexdigest(),
+                "record_count": sequence, "outcome": outcome}
+-    with (output / "receipt.json").open("x") as stream:
+-        json.dump(receipt, stream, sort_keys=True); stream.write("\n")
+-        stream.flush(); os.fsync(stream.fileno())
+-    # No numeric-PID kill: failure of namespace PID1 is containment teardown,
+-    # never a successful measurement. Outer owner must inspect/close its ID.
++    check_path(journal, owned)
++    for path, (marker_owned, marker_raw) in markers.items():
++        check_path(path, marker_owned)
++        require(read_owned(path)[0] == marker_raw, "marker changed after release")
++    publish_once(output / "receipt.json", marker_bytes(receipt))
++    check_path(journal, owned)
+     return 0 if outcome == "complete" else 2
+ 
+ 

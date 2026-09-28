@@ -1,0 +1,35 @@
+{
+  "phase": "red",
+  "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "binding": {
+    "old_ref": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+    "old_send_sha256": "d52ff2bae197bb8c13bcb176f696cbb3d9b85282a83f860e495f5d0537fe6e1c",
+    "test_source": "2e140b58cd1e5432bf1260c780740799262f2356",
+    "replacement": "only matrix.send module binding; no disk source edit"
+  },
+  "test_names": [
+    "test_retry_recovers_only_same_notice_recipient_queued_sibling",
+    "test_concurrent_recovery_cancels_once_without_second_primary_seal",
+    "test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff"
+  ],
+  "env": {
+    "SPINE_TEST_WORKER": "4645",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "preflight_name_absent": true,
+  "preflight_port_free": 10146,
+  "started": "2026-09-28T10:21:15.584444+00:00",
+  "tests": 3,
+  "failures": 3,
+  "errors": 0,
+  "success": false,
+  "test_seconds": 15.634993957995903,
+  "completed": "2026-09-28T10:21:31.288897+00:00",
+  "owned_count": 1,
+  "closed_count": 1,
+  "final_name_absent": true,
+  "final_port_free": 10146,
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "status": ""
+}

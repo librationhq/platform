@@ -1,0 +1,52 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_retry_recovers_only_same_notice_recipient_queued_sibling",
+    "packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_concurrent_recovery_cancels_once_without_second_primary_seal",
+    "packages.spine.tests.test_delivery_receipt_matrix.DeliveryReceiptMatrix.test_retry_uses_current_queued_sibling_without_inventing_a_time_cutoff"
+  ],
+  "cwd": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "env": {
+    "SPINE_TEST_WORKER": "4650",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "started": "2026-09-28T10:08:31.424790+00:00",
+  "initial_name_absent": true,
+  "initial_port_free": 10151,
+  "initial_status": "",
+  "exit": 1,
+  "elapsed_seconds": 16.358155333000468,
+  "completed": "2026-09-28T10:08:47.902710+00:00",
+  "owned": [
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "c6108fe810aca40c2931fb4540d73454bbf34066db603eefbac223f18da15a6d",
+      "created": "2026-09-28T10:08:31.91927275Z",
+      "volumes": [
+        "a2e69b7b3b2bf866c7f6567bc1bba7a789833b55c3d2633b563099fa1e41b234"
+      ]
+    }
+  ],
+  "closure": [
+    {
+      "kind": "container",
+      "id": "c6108fe810aca40c2931fb4540d73454bbf34066db603eefbac223f18da15a6d",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "a2e69b7b3b2bf866c7f6567bc1bba7a789833b55c3d2633b563099fa1e41b234",
+      "absent": true
+    }
+  ],
+  "final_name_absent": true,
+  "final_port_free": 10151,
+  "final_head": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+  "source_status": ""
+}

@@ -1,0 +1,71 @@
+*Landed copy: 15 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "commands": [
+    {
+      "argv": [
+        "python3",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/pure-controls.py",
+        "--source",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/red-original-observations.json"
+      ],
+      "harness_bytes_preserved_as": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/pure-controls-first-serialization-failure.py",
+      "environment_overlay": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "stdout_stderr": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/red-original.log",
+      "exit": 1,
+      "classification": "pure probe output serialization failure; no completed semantic verdict"
+    },
+    {
+      "argv": [
+        "python3",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/pure-controls.py",
+        "--source",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651.py",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/red-original-observations.json"
+      ],
+      "environment_overlay": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "stdout_stderr": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/red-original-rerun.log",
+      "exit": 1,
+      "classification": "AST-selected pure predicates only; no runtime/acquisition/controller import",
+      "kind": "completed red after serialization-only harness repair"
+    },
+    {
+      "argv": [
+        "python3",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/pure-controls.py",
+        "--source",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651-r2.py",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/green-r2-observations.json"
+      ],
+      "environment_overlay": {
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "stdout_stderr": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/green-r2.log",
+      "exit": 0,
+      "classification": "AST-selected pure predicates only; no runtime/acquisition/controller import",
+      "kind": "r2 green"
+    }
+  ],
+  "static_audit": [
+    "python3",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/namespace-qualification-controller-CURE-4651-artifacts/source-audit.py"
+  ],
+  "no_controller_import_run_or_runtime": true,
+  "source_derivation_script": "derive-r2.py executed as text editor only, not generated controller",
+  "future_launcher_only": [
+    "python3",
+    "-I",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-namespace-pr57-qualification-4651-r2.py",
+    "--lease",
+    "<separately-granted-unique-token>"
+  ]
+}

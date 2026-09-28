@@ -1,0 +1,12 @@
+{
+  "w2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "w2_status_porcelain": "",
+  "source_repository_changed": false,
+  "background_tasks": false,
+  "controller_whole_import_run": false,
+  "runtime_lease": false,
+  "Docker_image_process_namespace_probe": false,
+  "runtime_resources_created": false,
+  "review_status": "maker handback; same ordinary/root recheck pending; original REFUSALS preserved",
+  "stop": "no runtime action armed"
+}

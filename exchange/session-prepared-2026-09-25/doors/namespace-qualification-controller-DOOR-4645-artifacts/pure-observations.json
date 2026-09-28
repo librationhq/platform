@@ -1,0 +1,319 @@
+{
+  "observations": [
+    {
+      "name": "lawful three prefix",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "category": "determinate",
+      "detail": null,
+      "input": null
+    },
+    {
+      "name": "lawful prefix with complete fourth",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "category": "scope",
+      "detail": null,
+      "input": null
+    },
+    {
+      "name": "prefix 0 seq False",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix lifecycle",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": false, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 seq 1.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix lifecycle",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1.0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 2 seq 1",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix lifecycle",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 kind 'leader'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix lifecycle",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"leader\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 kind 'launching_closed'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix lifecycle",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"launching_closed\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 attempt 'foreign'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix attempt",
+      "input": "{\"attempt\": \"foreign\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 source_sha256 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix source",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 scenario 'direct'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix scenario",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"direct\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 namespace 'pid:[0]'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: namespace",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[0]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 nonce 'short'",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: nonce",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"short\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 extra True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix exact fields",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"extra\": true, \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 extra True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix exact fields",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"extra\": true, \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 2 extra True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix exact fields",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"extra\": true, \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 supervisor {'pid': True, 'start_ticks': 30}",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: identity integer types",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": true, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 supervisor {'pid': 1.0, 'start_ticks': 30}",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: identity integer types",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1.0, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 0 supervisor {'pid': 1, 'start_ticks': 30.0}",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: identity integer types",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30.0}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 identity {'pid': 3, 'start_ticks': 29}",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: leader predates init",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 29}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 identity {'pid': 3, 'start_ticks': 31.0}",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: identity integer types",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31.0}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "prefix 1 identity {'pid': 1, 'start_ticks': 31}",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: identity range",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 1, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "opaque",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+      "input": "a\nb\nc\n"
+    },
+    {
+      "name": "missing third",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: three complete prefix records",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "truncated third",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: three complete prefix records",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}"
+    },
+    {
+      "name": "noncanonical",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: prefix canonical raw bytes",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\":0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "duplicate key",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: duplicate JSON key",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 8, \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n"
+    },
+    {
+      "name": "flag JSON types {'bounded_record_consistent': True, 'runtime_qualified': False, 'ceremony_complete': False}",
+      "predicate_true": true,
+      "category": "boundary",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "flag JSON types {'bounded_record_consistent': 1, 'runtime_qualified': 0, 'ceremony_complete': 0}",
+      "predicate_true": true,
+      "category": "boundary",
+      "input": {
+        "bounded_record_consistent": 1,
+        "runtime_qualified": 0,
+        "ceremony_complete": 0
+      }
+    },
+    {
+      "name": "flag JSON types {'bounded_record_consistent': 1.0, 'runtime_qualified': 0.0, 'ceremony_complete': 0.0}",
+      "predicate_true": true,
+      "category": "boundary",
+      "input": {
+        "bounded_record_consistent": 1.0,
+        "runtime_qualified": 0.0,
+        "ceremony_complete": 0.0
+      }
+    },
+    {
+      "name": "valid complete fourth",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "category": "determinate",
+      "detail": null,
+      "input": null
+    },
+    {
+      "name": "valid partial fourth",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "category": "determinate",
+      "detail": null,
+      "input": null
+    },
+    {
+      "name": "wrong complete fourth",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "category": "determinate",
+      "detail": "ValueError: ready journal event differs",
+      "input": null
+    },
+    {
+      "name": "wrong incomplete fourth",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "category": "boundary",
+      "detail": null,
+      "input": null
+    },
+    {
+      "name": "virtual start invocation at0, return at4.5",
+      "until": 14.5,
+      "required_from_invocation": 10.0,
+      "category": "boundary"
+    },
+    {
+      "name": "no create but owned CLI unclosed",
+      "cli_unclosed": true,
+      "closure_confirmed": true,
+      "category": "boundary"
+    }
+  ],
+  "count": 35,
+  "elapsed_seconds": 0.003379667003173381,
+  "mismatches": []
+}

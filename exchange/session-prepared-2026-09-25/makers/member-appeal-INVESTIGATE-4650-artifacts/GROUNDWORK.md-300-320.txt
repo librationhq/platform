@@ -1,0 +1,21 @@
+300:   projections reconcile (D-014/§5.6);
+301: **AC-11** — property-based suites over routing and recipient resolution (E11.3) —
+302:   the wrong-recipient harm class is not left to example tests;
+303: **AC-12** — sealed-store physics: the sequencer sustains the D-014 events/sec
+304:   budget and the verifier detects a withheld card in a tampered export —
+305:   **and** (per D-022) detects a substituted content blob behind an intact
+306:   chain (the salted-commitment check);
+307: **AC-13** — the unwarned person's standing: a synthetic member outside every
+308:   audience opens an un-anchored appeal ("I should have been covered"), it
+309:   routes to the named human, and the sealed answer closes the loop (CF-1) —
+310:   **plus the W7-3 legs (W8-P2c): a synthetic DEPARTED member reaches the
+311:   same question through the non-SSO door (proofing enforced: recycled-handle
+312:   alone fails a sensitive-audience case; proofing-failure shape uniform),
+313:   and a post-shred case returns `record-expired` — never a fabricated
+314:   yes/no.**
+315: **AC-14** — the emergency floor holds without the model (D-026): with the breaker
+316:   forced open, a tripwire-matching synthetic report fires the §5.8 redirect
+317:   and seals the deflection; a forced `refusal` on a non-tripwire report
+318:   routes toward the emergency screen; and a recompute delta beyond the
+319:   magnitude guard parks for ratification instead of applying (B-2).
+320: **AC-15** — **the worst-night composition trace** (A1's convergence test, made an

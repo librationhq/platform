@@ -1,0 +1,43 @@
+*Landed copy: 9 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 2e140b58cd1e5432bf1260c780740799262f2356
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:40:01 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:40:01 2026 +0530
+
+    fix: retry queued sibling cancellation after recorded delivery
+    
+    PR59 isolated red: three positive recovery witnesses on exact two-key-only source left the fallback queued, including four simultaneous retry callers. A carrier-delivered identity now exits the retry loop into the existing queued-sibling cancellation transaction; other identities still return. No second primary move/seal, SQL duplication, transaction restructuring, timestamp cutoff, state/receipt policy, migration or old-test change. Historical PR58 account retained with dated correction. Independent reviews and combined gates remain owed.
+    
+    Landing-Basis: unattended · PR59 and ruling100 · bounded retry of existing cancellation after isolated real red; reviews pending
+    Codex-Session: maker4650 · delivery-receipt-recovery · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit fab50cd56a2703dc4ed8c9f3385b619ea7f86d73
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:38:04 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:38:04 2026 +0530
+
+    test: pin the two-key-only receipt source for isolated recovery red
+    
+    PR59: after positive witness-first commit, reuse the exact production-only e676 diff without changing its bytes. The historical PR58 two-identity implementation acknowledges repeats but cannot finish interrupted cancellation. This intermediate is for genuine isolated red, not a completed candidate or admission.
+    
+    Landing-Basis: unattended · PR59 and ruling100 · exact prior production control for isolated recovery red; reviews pending
+    Codex-Session: maker4650 · delivery-receipt-recovery · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit 91b29587481936fd17f5983b4c686d94d83c89c1
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 15:37:31 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 15:37:31 2026 +0530
+
+    test: require receipt retry to finish queued sibling cancellation
+    
+    PR59 T2. New candidate from exact R9; retain refused PR58 branch/evidence. Reuse its independent model and useful positive witnesses; replace its rejected permanent non-repair assertion with positive single and concurrent recovery, unchanged primary/seals, isolation and current-queued controls. Original R9 tests unchanged; production unchanged. Real isolated red against the exact two-key-only source is next, before control-flow cure.
+    
+    Landing-Basis: unattended · PR59 and ruling100 · positive witness-first recovery unit; independent reviews pending
+    Codex-Session: maker4650 · delivery-receipt-recovery · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

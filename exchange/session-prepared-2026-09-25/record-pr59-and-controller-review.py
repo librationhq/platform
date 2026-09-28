@@ -1,0 +1,36 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import json,hashlib,subprocess,shutil
+s=Path(__file__).parent;c=Path('~/Work/.libration-platform-worktrees/claude-continuation-20260923');prefix=Path('exchange/session-prepared-2026-09-25');files=[];counts={}
+for rel,sha,msha in [('makers/delivery-receipt-matrix-MAKER-4650','80efa79813d6230d133c0e39b69bafbea7f0bcf546c4b0ca327a13dd28c437bf','e3b9852a9e08a391ded09c2f50d9532560f0a2488c2cfac4084fd4dcfd3e1e7e'),('doors/stranger-namespace-cure-DOOR-4645','2123a78c418c4cdc03d0414505feaa95d6b1c5c24f1c76b756830e74e643dc8d','320afc506ee87c7fe167a568e4cd540febff7cd2bdf8b0909de661315d1a3664')]:
+ p=s/(rel+'.md');assert hashlib.sha256(p.read_bytes()).hexdigest()==sha;files.append(p)
+ m=s/(rel+'-artifacts/manifest.json');assert hashlib.sha256(m.read_bytes()).hexdigest()==msha;files.append(m);data=json.loads(m.read_text());rows=data.get('entries') if isinstance(data,dict) else data;counts[rel]=len(rows)
+ for e in rows:
+  p=Path(e['path']);assert p.is_relative_to(s) and p.stat().st_size==e['bytes'] and hashlib.sha256(p.read_bytes()).hexdigest()==e['sha256'];files.append(p)
+m=s/'namespace-pr57-qualification-4651-MANIFEST.json';assert hashlib.sha256(m.read_bytes()).hexdigest()=='61fcf7f4a419a83f3a7900c5c0cde0228f3024acc9ea4df3b49514b8717cc467';files.append(m)
+for e in json.loads(m.read_text()):
+ p=Path(e['path']);assert p.is_relative_to(s) and p.stat().st_size==e['bytes'] and hashlib.sha256(p.read_bytes()).hexdigest()==e['sha256'];files.append(p)
+files += [s/'briefs/delivery-receipt-recovery-MAKER-4650.md',s/'briefs/namespace-qualification-controller-DOOR-4645.md',s/'checkpoint-r9-audits-and-pr58-result.json',Path(__file__)]
+files=list(dict.fromkeys(files))
+for p in files:subprocess.run(['python3',str(s/'copy-report.py'),str(p),str(prefix/p.relative_to(s)),str(c)],check=True,capture_output=True)
+t=datetime.now(ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d %H:%M:%S IST');pr=c/'exchange/PRESUMED_RULINGS.md';assert '## PR-59 ' not in pr.read_text()
+with pr.open('a') as f:f.write(f'''
+## PR-59 — {t} — preserve refused characterization; positively test existing cancellation recovery
+
+- **Question:** How should completed SMS identity and its existing queued-sibling consequence survive a retry after the primary commit, without making a known defect permanent acceptance?
+- **Assumed decision:** Preserve refused PR58 e676 and all four commits/attempts, then re-cut a new candidate from R9 with useful positive witnesses and a positive interruption-recovery contract committed first. Demonstrate the new recovery red against exact two-identity-only production, then minimally route already-carrier-delivered identity through the existing conditional cancellation transaction without another primary move/seal. Other identity behavior and all existing guards remain.
+- **Reasoning and evidence:** Whole16604-byte PR58 account read; actual induced post-carrier-commit interruption leaves queued fallback, and two-key retry returns without repairing it. Root and maker reject the new permanent non-repair assertion as acceptance design, preserving it as historical evidence. Existing same-tenant/notice/recipient other-channel only-queued cancellation law already defines the consequence and protects at-wire siblings. T2 fictional delivery/proof engineering under ruling100; this completes that existing consequence on retry, not a new late-contradiction, timestamp, state, provider, authorization or full atomicity policy. No automatic recovery without retry or full AC3 claim.
+- **Reversal cost:** New local additive branch from66325; all incumbent R9 tests/migrations/bindings unchanged. Prior candidate remains unapplied, not erased; its new defective acceptance assertion is explicitly not admitted. Same four owned paths, no generic transaction restructure or new infrastructure. Independent positive red/green and ordinary review still required.
+- **Undo path:** Preserve every candidate, raw failure and source identity; additive repair/re-cut only, no amend/reset/delete or old-test weakening. New finite worker4650/10151 lease with positive owned-ID/volume closure; namespace controller stays source-only. No ledger/register/status/admission, sealed/canon or external act, no borrowing R9 oracle. If minimal reuse cannot honor the existing consequence, report before broadening.
+''')
+cp=json.loads((s/'checkpoint-r9-audits-and-pr58-result.json').read_text())
+with (c/'exchange/DOCKET-2026-09-26.md').open('a') as f:
+ f.write(f'- ({t}) **Evidence continuity checkpoint complete**. {cp["head"]}; {cp["shortstat"]}; clean at{cp["completed"]}. All privacy/path/append-only/author guards retained. Local continuity only, no push, records signature or admission.\n')
+ f.write(f'- ({t}) **PR57 complete same-ordinary cure review accepted and controller review actually dispatched**. Whole19466bytes17companions verified/copied; bounded source SAFE452bc9, own22/28.134s and56 observations. Mandatory independent prefix semantics/leader chronology retained; whole-journal length may exceed3. Whole25017-byte scratch controller and15766-byte plan read, five-artifact manifest verified. Reused4645 source-only controller review dispatched; no actual Docker/image/child probe or lease. Initial controller readiness deadline/strict flag/owned-CLI closure concerns under review, no qualification claimed.\n')
+ f.write(f'- ({t}) **PR58 whole held account accepted; PR59 recorded before edits**. Whole16604bytes,{counts["makers/delivery-receipt-matrix-MAKER-4650"]} manifest entries verified/copied. Frozen e676 remains REFUSED for acceptance design: new permanent test asserts known non-recovery. Corrected real baseline11/15.835s six failures/three errors; candidate81 entries/111.301s exit1 includes80 passing actual methods plus wrong-selector loader error; correct census2/0.000s separately passes, original command remains red. Three runs seven containers/seven volumes all closed, lease released. New positive recovery re-cut brief prepared; maker dispatch not yet claimed.\n')
+with (s/'cost-ledger-2026-09-26.md').open('a') as f:
+ for who,detail in [('4645','PR57 whole19466bytes17companions;22/28.134s56probes; controller review actual dispatch'),('4650','PR58 held whole16604bytes; corrected red11/15.835s; candidate80 actual methods pass but81-entry command exit1; seven containers/seven volumes closed'),('root','local evidence checkpoint180files25585insertions; complete report/source review; PR59 before edits')]:f.write(f'|{who}|{t}|GPT-6 Astra high children/xhigh root(requested)|unavailable|unavailable|{detail}|20distinct children unchanged; no admission/externalact|\n')
+shutil.copyfile(s/'cost-ledger-2026-09-26.md',c/prefix/'scripts/cost-ledger-2026-09-26.md');print(json.dumps({'recorded':t,'whole_copies':len(files),'manifest_counts':counts,'docket_lines':len((c/'exchange/DOCKET-2026-09-26.md').read_text().splitlines()),'cost_lines':len((s/'cost-ledger-2026-09-26.md').read_text().splitlines())}))

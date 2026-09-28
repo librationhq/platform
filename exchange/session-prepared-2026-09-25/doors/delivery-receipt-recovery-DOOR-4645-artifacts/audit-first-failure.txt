@@ -1,0 +1,1 @@
+Original audit.py stopped at line63 with TypeError: string indices must be integers, not str. It incorrectly iterated the final manifest envelope rather than entries. No source/check verdict followed. The original script is preserved; audit-v2.py corrects only envelope selection. No product or test bytes changed.

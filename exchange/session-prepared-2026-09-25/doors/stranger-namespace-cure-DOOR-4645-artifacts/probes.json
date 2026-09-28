@@ -1,0 +1,487 @@
+{
+  "source_old": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+  "source_new": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "elapsed_seconds": 0.005425582989118993,
+  "cases": [
+    {
+      "name": "old lawful direct",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "old start pid True",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "old start pid 1.0",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "old start start_ticks 50.0",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "new lawful direct",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "new start pid True",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: process identity types"
+    },
+    {
+      "name": "new start pid 1.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: process identity types"
+    },
+    {
+      "name": "new start start_ticks 50.0",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: process identity types"
+    },
+    {
+      "name": "new held complete",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      }
+    },
+    {
+      "name": "no-ready",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: held readiness next"
+    },
+    {
+      "name": "no-release",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: held release next"
+    },
+    {
+      "name": "release-before-ready",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: held readiness next"
+    },
+    {
+      "name": "duplicate-release",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: empty before leader reap"
+    },
+    {
+      "name": "ready schema",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: ready schema"
+    },
+    {
+      "name": "release schema",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker JSON type"
+    },
+    {
+      "name": "ready attempt",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "release attempt",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "ready nonce",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "release nonce",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "ready namespace",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "release namespace",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "ready source_sha256",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "release source_sha256",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "ready prefix_records",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: ready prefix position"
+    },
+    {
+      "name": "release prefix_records",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker JSON type"
+    },
+    {
+      "name": "ready prefix_bytes",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: ready prefix size"
+    },
+    {
+      "name": "release prefix_bytes",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker JSON type"
+    },
+    {
+      "name": "ready prefix_sha256",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "release prefix_sha256",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "ready extra",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: ready fields"
+    },
+    {
+      "name": "release extra",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker fields"
+    },
+    {
+      "name": "matching malformed attempt",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: attempt"
+    },
+    {
+      "name": "matching malformed source_sha256",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: source_sha256"
+    },
+    {
+      "name": "matching malformed namespace",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: namespace"
+    },
+    {
+      "name": "release wrong ready digest",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: marker binding"
+    },
+    {
+      "name": "noncanonical original ready",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: noncanonical ready bytes"
+    },
+    {
+      "name": "duplicate marker JSON",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: duplicate JSON key"
+    },
+    {
+      "name": "truncated marker JSON",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "JSONDecodeError: Expecting value: line 1 column 11 (char 10)"
+    },
+    {
+      "name": "ACK complete live",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": null
+    },
+    {
+      "name": "ACK (b'', True)",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: child readiness/EOF/bytes"
+    },
+    {
+      "name": "ACK (b'READY', True)",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: child readiness/EOF/bytes"
+    },
+    {
+      "name": "ACK (b'READY\\nX', True)",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: child readiness/EOF/bytes"
+    },
+    {
+      "name": "ACK (b'READY\\n', False)",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: child readiness/EOF/bytes"
+    },
+    {
+      "name": "ACK (b'READY\\n', 1)",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: child readiness/EOF/bytes"
+    },
+    {
+      "name": "before deadline",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": 1
+    },
+    {
+      "name": "at deadline",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: handshake deadline"
+    },
+    {
+      "name": "after deadline",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: handshake deadline"
+    },
+    {
+      "name": "publish fresh",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "determinate",
+      "result": null
+    },
+    {
+      "name": "preexisting marker no overwrite",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "FileExistsError: [Errno 17] File exists: '/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/namespace-door4645-pure-601_7nkf/.marker.json.b8b4d6327dd376f72b9f27fe893581fa' -> '/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/namespace-door4645-pure-601_7nkf/marker.json'"
+    },
+    {
+      "name": "renamed promised path absent",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "FileNotFoundError: [Errno 2] No such file or directory: '/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/namespace-door4645-pure-601_7nkf/marker.json'"
+    },
+    {
+      "name": "replacement same bytes wrong inode",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: owned path missing or replaced"
+    },
+    {
+      "name": "symlink read refuses",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "OSError: [Errno 62] Too many levels of symbolic links: '/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/namespace-door4645-pure-601_7nkf/marker.json'"
+    },
+    {
+      "name": "preexisting release before ready (mocked ACK/liveness)",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: preexisting release"
+    },
+    {
+      "name": "opaque three-line prefix standalone",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "scope",
+      "result": null
+    },
+    {
+      "name": "predating leader standalone",
+      "accepted": true,
+      "expected": true,
+      "match": true,
+      "kind": "scope",
+      "result": null
+    },
+    {
+      "name": "predating leader full records",
+      "accepted": false,
+      "expected": false,
+      "match": true,
+      "kind": "determinate",
+      "result": "ValueError: leader predates init"
+    }
+  ],
+  "count": 56,
+  "mismatches": [],
+  "held_child_AST_byte_literals_hex": [
+    "52454144590a",
+    "474f0a"
+  ],
+  "actual_child_executed": false,
+  "runtime_lease": false
+}

@@ -1,0 +1,2246 @@
+{
+  "count": 274,
+  "observations": [
+    {
+      "name": "lawful prefix",
+      "input": null,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "prefix 0 seq False",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": false, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix lifecycle"
+    },
+    {
+      "name": "prefix 1 seq 1.0",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1.0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix lifecycle"
+    },
+    {
+      "name": "prefix 2 seq 1",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix lifecycle"
+    },
+    {
+      "name": "prefix 0 kind 'leader'",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"leader\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix lifecycle"
+    },
+    {
+      "name": "prefix 1 kind 'launching_closed'",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"launching_closed\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix lifecycle"
+    },
+    {
+      "name": "prefix 0 attempt 'foreign'",
+      "input": "{\"attempt\": \"foreign\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix attempt"
+    },
+    {
+      "name": "prefix 1 source_sha256 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix source"
+    },
+    {
+      "name": "prefix 0 scenario 'direct'",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"direct\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix scenario"
+    },
+    {
+      "name": "prefix 0 namespace 'pid:[0]'",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[0]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "namespace"
+    },
+    {
+      "name": "prefix 0 nonce 'short'",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"short\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "nonce"
+    },
+    {
+      "name": "prefix 0 extra True",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"extra\": true, \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix exact fields"
+    },
+    {
+      "name": "prefix 1 extra True",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"extra\": true, \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix exact fields"
+    },
+    {
+      "name": "prefix 2 extra True",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"extra\": true, \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix exact fields"
+    },
+    {
+      "name": "prefix 0 supervisor {'pid': True, 'start_ticks': 30}",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": true, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "identity integer types"
+    },
+    {
+      "name": "prefix 0 supervisor {'pid': 1.0, 'start_ticks': 30}",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1.0, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "identity integer types"
+    },
+    {
+      "name": "prefix 0 supervisor {'pid': 1, 'start_ticks': 30.0}",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30.0}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "identity integer types"
+    },
+    {
+      "name": "prefix 1 identity {'pid': 3, 'start_ticks': 29}",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 29}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "leader predates init"
+    },
+    {
+      "name": "prefix 1 identity {'pid': 3, 'start_ticks': 31.0}",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31.0}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "identity integer types"
+    },
+    {
+      "name": "prefix 1 identity {'pid': 1, 'start_ticks': 31}",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 1, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "identity range"
+    },
+    {
+      "name": "opaque",
+      "input": "a\nb\nc\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "name": "missing third",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "three complete prefix records"
+    },
+    {
+      "name": "truncated third",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "three complete prefix records"
+    },
+    {
+      "name": "noncanonical",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\":0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "prefix canonical raw bytes"
+    },
+    {
+      "name": "duplicate key",
+      "input": "{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"start\", \"namespace\": \"pid:[7645]\", \"nonce\": \"77777777777777777777777777777777\", \"scenario\": \"held\", \"seq\": 8, \"seq\": 0, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\", \"supervisor\": {\"pid\": 1, \"start_ticks\": 30}}\n{\"attempt\": \"pr57-fictional-4645-4\", \"identity\": {\"pid\": 3, \"start_ticks\": 31}, \"kind\": \"leader\", \"seq\": 1, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n{\"attempt\": \"pr57-fictional-4645-4\", \"kind\": \"launching_closed\", \"seq\": 2, \"source_sha256\": \"8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88\"}\n",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "duplicate JSON key"
+    },
+    {
+      "name": "flags lawful",
+      "input": null,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "flags bounded_record_consistent 1",
+      "input": {
+        "bounded_record_consistent": 1,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags bounded_record_consistent 1.0",
+      "input": {
+        "bounded_record_consistent": 1.0,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags bounded_record_consistent False",
+      "input": {
+        "bounded_record_consistent": false,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags bounded_record_consistent None",
+      "input": {
+        "bounded_record_consistent": null,
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags bounded_record_consistent 'true'",
+      "input": {
+        "bounded_record_consistent": "true",
+        "runtime_qualified": false,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags runtime_qualified 0",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": 0,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags runtime_qualified 0.0",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": 0.0,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags runtime_qualified True",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": true,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags runtime_qualified None",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": null,
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags runtime_qualified 'false'",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": "false",
+        "ceremony_complete": false
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags ceremony_complete 0",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": 0
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags ceremony_complete 0.0",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": 0.0
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags ceremony_complete True",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": true
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags ceremony_complete None",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": null
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags ceremony_complete 'false'",
+      "input": {
+        "bounded_record_consistent": true,
+        "runtime_qualified": false,
+        "ceremony_complete": "false"
+      },
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator flags must be exact booleans"
+    },
+    {
+      "name": "flags extra",
+      "input": "{\"bounded_record_consistent\": true, \"runtime_qualified\": false, \"ceremony_complete\": false, \"extra\": false}",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "flags missing",
+      "input": "{\"bounded_record_consistent\": true, \"runtime_qualified\": false}",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "flags duplicate",
+      "input": "{\"bounded_record_consistent\": true, \"runtime_qualified\": false, \"runtime_qualified\": false, \"ceremony_complete\": false}",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "duplicate JSON key"
+    },
+    {
+      "name": "flags list",
+      "input": "[]",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "flags null",
+      "input": "null",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "validator result fields"
+    },
+    {
+      "name": "deadline invocation (45, 0, 4.5)",
+      "until": 10,
+      "expected": 10,
+      "match": true
+    },
+    {
+      "name": "deadline invocation (8, 0, 4.5)",
+      "until": 8,
+      "expected": 8,
+      "match": true
+    },
+    {
+      "name": "deadline invocation (45, 0, 10)",
+      "until": 10,
+      "expected": 10,
+      "match": true
+    },
+    {
+      "name": "deadline invocation (45, 3, 5)",
+      "until": 13,
+      "expected": 13,
+      "match": true
+    },
+    {
+      "name": "budget 0",
+      "input": 0,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "budget 9.999",
+      "input": 9.999,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "budget 10",
+      "input": 10,
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "readiness observation/intervention deadline"
+    },
+    {
+      "name": "budget 10.001",
+      "input": 10.001,
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "readiness observation/intervention deadline"
+    },
+    {
+      "name": "budget 14.5",
+      "input": 14.5,
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "readiness observation/intervention deadline"
+    },
+    {
+      "name": "no-create CLI unclosed False",
+      "input": false,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "no-create closure value False",
+      "closure_confirmed": true,
+      "expected": true,
+      "match": true
+    },
+    {
+      "name": "no-create CLI unclosed True",
+      "input": true,
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "no container create, but owned CLI closure unresolved"
+    },
+    {
+      "name": "no-create closure value True",
+      "closure_confirmed": false,
+      "expected": false,
+      "match": true
+    },
+    {
+      "name": "lawful suffix split 0",
+      "input": 0,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 1",
+      "input": 1,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 2",
+      "input": 2,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 3",
+      "input": 3,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 4",
+      "input": 4,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 5",
+      "input": 5,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 6",
+      "input": 6,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 7",
+      "input": 7,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 8",
+      "input": 8,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 9",
+      "input": 9,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 10",
+      "input": 10,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 11",
+      "input": 11,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 12",
+      "input": 12,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 13",
+      "input": 13,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 14",
+      "input": 14,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 15",
+      "input": 15,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 16",
+      "input": 16,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 17",
+      "input": 17,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 18",
+      "input": 18,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 19",
+      "input": 19,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 20",
+      "input": 20,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 21",
+      "input": 21,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 22",
+      "input": 22,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 23",
+      "input": 23,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 24",
+      "input": 24,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 25",
+      "input": 25,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 26",
+      "input": 26,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 27",
+      "input": 27,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 28",
+      "input": 28,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 29",
+      "input": 29,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 30",
+      "input": 30,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 31",
+      "input": 31,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 32",
+      "input": 32,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 33",
+      "input": 33,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 34",
+      "input": 34,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 35",
+      "input": 35,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 36",
+      "input": 36,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 37",
+      "input": 37,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 38",
+      "input": 38,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 39",
+      "input": 39,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 40",
+      "input": 40,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 41",
+      "input": 41,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 42",
+      "input": 42,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 43",
+      "input": 43,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 44",
+      "input": 44,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 45",
+      "input": 45,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 46",
+      "input": 46,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 47",
+      "input": 47,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 48",
+      "input": 48,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 49",
+      "input": 49,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 50",
+      "input": 50,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 51",
+      "input": 51,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 52",
+      "input": 52,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 53",
+      "input": 53,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 54",
+      "input": 54,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 55",
+      "input": 55,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 56",
+      "input": 56,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 57",
+      "input": 57,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 58",
+      "input": 58,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 59",
+      "input": 59,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 60",
+      "input": 60,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 61",
+      "input": 61,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 62",
+      "input": 62,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 63",
+      "input": 63,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 64",
+      "input": 64,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 65",
+      "input": 65,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 66",
+      "input": 66,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 67",
+      "input": 67,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 68",
+      "input": 68,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 69",
+      "input": 69,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 70",
+      "input": 70,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 71",
+      "input": 71,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 72",
+      "input": 72,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 73",
+      "input": 73,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 74",
+      "input": 74,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 75",
+      "input": 75,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 76",
+      "input": 76,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 77",
+      "input": 77,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 78",
+      "input": 78,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 79",
+      "input": 79,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 80",
+      "input": 80,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 81",
+      "input": 81,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 82",
+      "input": 82,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 83",
+      "input": 83,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 84",
+      "input": 84,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 85",
+      "input": 85,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 86",
+      "input": 86,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 87",
+      "input": 87,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 88",
+      "input": 88,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 89",
+      "input": 89,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 90",
+      "input": 90,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 91",
+      "input": 91,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 92",
+      "input": 92,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 93",
+      "input": 93,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 94",
+      "input": 94,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 95",
+      "input": 95,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 96",
+      "input": 96,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 97",
+      "input": 97,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 98",
+      "input": 98,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 99",
+      "input": 99,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 100",
+      "input": 100,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 101",
+      "input": 101,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 102",
+      "input": 102,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 103",
+      "input": 103,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 104",
+      "input": 104,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 105",
+      "input": 105,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 106",
+      "input": 106,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 107",
+      "input": 107,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 108",
+      "input": 108,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 109",
+      "input": 109,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 110",
+      "input": 110,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 111",
+      "input": 111,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 112",
+      "input": 112,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 113",
+      "input": 113,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 114",
+      "input": 114,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 115",
+      "input": 115,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 116",
+      "input": 116,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 117",
+      "input": 117,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 118",
+      "input": 118,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 119",
+      "input": 119,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 120",
+      "input": 120,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 121",
+      "input": 121,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 122",
+      "input": 122,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 123",
+      "input": 123,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 124",
+      "input": 124,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 125",
+      "input": 125,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 126",
+      "input": 126,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 127",
+      "input": 127,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 128",
+      "input": 128,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 129",
+      "input": 129,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 130",
+      "input": 130,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 131",
+      "input": 131,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 132",
+      "input": 132,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 133",
+      "input": 133,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 134",
+      "input": 134,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 135",
+      "input": 135,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 136",
+      "input": 136,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 137",
+      "input": 137,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 138",
+      "input": 138,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 139",
+      "input": 139,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 140",
+      "input": 140,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 141",
+      "input": 141,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 142",
+      "input": 142,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 143",
+      "input": 143,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 144",
+      "input": 144,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 145",
+      "input": 145,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 146",
+      "input": 146,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 147",
+      "input": 147,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 148",
+      "input": 148,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 149",
+      "input": 149,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 150",
+      "input": 150,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 151",
+      "input": 151,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 152",
+      "input": 152,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 153",
+      "input": 153,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 154",
+      "input": 154,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 155",
+      "input": 155,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 156",
+      "input": 156,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 157",
+      "input": 157,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 158",
+      "input": 158,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 159",
+      "input": 159,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 160",
+      "input": 160,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 161",
+      "input": 161,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 162",
+      "input": 162,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 163",
+      "input": 163,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 164",
+      "input": 164,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 165",
+      "input": 165,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 166",
+      "input": 166,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 167",
+      "input": 167,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 168",
+      "input": 168,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 169",
+      "input": 169,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 170",
+      "input": 170,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 171",
+      "input": 171,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 172",
+      "input": 172,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 173",
+      "input": 173,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 174",
+      "input": 174,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 175",
+      "input": 175,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 176",
+      "input": 176,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 177",
+      "input": 177,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 178",
+      "input": 178,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 179",
+      "input": 179,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 180",
+      "input": 180,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 181",
+      "input": 181,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 182",
+      "input": 182,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 183",
+      "input": 183,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 184",
+      "input": 184,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 185",
+      "input": 185,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 186",
+      "input": 186,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 187",
+      "input": 187,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 188",
+      "input": 188,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 189",
+      "input": 189,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 190",
+      "input": 190,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 191",
+      "input": 191,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 192",
+      "input": 192,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 193",
+      "input": 193,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 194",
+      "input": 194,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 195",
+      "input": 195,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 196",
+      "input": 196,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 197",
+      "input": 197,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 198",
+      "input": 198,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 199",
+      "input": 199,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 200",
+      "input": 200,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 201",
+      "input": 201,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 202",
+      "input": 202,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 203",
+      "input": 203,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 204",
+      "input": 204,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "lawful suffix split 205",
+      "input": 205,
+      "expected_accept": true,
+      "accepted": true,
+      "match": true,
+      "error": null
+    },
+    {
+      "name": "suffix corrupt",
+      "input": "434f5252555054",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix wrong incomplete",
+      "input": "7b2277726f6e67223a",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix foreign-attempt",
+      "input": "7b22617474656d7074223a2022666f726569676e222c20226b696e64223a20227265616479222c20226d61726b6572223a207b2266696374696f6e616c223a20226d61726b65722076616c6964617465642073657061726174656c79227d2c2022736571223a20332c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix duplicate-partial",
+      "input": "7b22617474656d7074223a202278222c2022617474656d7074223a",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix extra-byte",
+      "input": "7b22617474656d7074223a2022707235372d66696374696f6e616c2d343634352d34222c20226b696e64223a20227265616479222c20226d61726b6572223a207b2266696374696f6e616c223a20226d61726b65722076616c6964617465642073657061726174656c79227d2c2022736571223a20332c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d0a78",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix extra-newline",
+      "input": "7b22617474656d7074223a2022707235372d66696374696f6e616c2d343634352d34222c20226b696e64223a20227265616479222c20226d61726b6572223a207b2266696374696f6e616c223a20226d61726b65722076616c6964617465642073657061726174656c79227d2c2022736571223a20332c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d0a0a",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix extra-record",
+      "input": "7b22617474656d7074223a2022707235372d66696374696f6e616c2d343634352d34222c20226b696e64223a20227265616479222c20226d61726b6572223a207b2266696374696f6e616c223a20226d61726b65722076616c6964617465642073657061726174656c79227d2c2022736571223a20332c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d0a7b22617474656d7074223a2022707235372d66696374696f6e616c2d343634352d34222c20226b696e64223a20227265616479222c20226d61726b6572223a207b2266696374696f6e616c223a20226d61726b65722076616c6964617465642073657061726174656c79227d2c2022736571223a20332c2022736f757263655f736861323536223a202238663762633936633162303932646661376162626136623039663737396465336332656439666339343862323065343931376432343138633461656533613838227d0a",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix wrong-full",
+      "input": "434f52525550540a",
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "ready journal suffix differs"
+    },
+    {
+      "name": "suffix changed original prefix",
+      "input": null,
+      "expected_accept": false,
+      "accepted": false,
+      "match": true,
+      "error": "journal prefix differs"
+    }
+  ],
+  "mismatches": []
+}

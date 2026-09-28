@@ -1,0 +1,35 @@
+{
+  "phase": "final",
+  "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "binding": {
+    "all_production_and_tests": "2e140b58cd1e5432bf1260c780740799262f2356"
+  },
+  "test_names": [
+    "packages.spine.tests.test_delivery_receipt_matrix",
+    "packages.spine.tests.test_send_worker",
+    "packages.spine.tests.test_cascade_cancel",
+    "packages.spine.tests.test_notice_page",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+  ],
+  "env": {
+    "SPINE_TEST_WORKER": "4645",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "preflight_name_absent": true,
+  "preflight_port_free": 10146,
+  "started": "2026-09-28T10:21:53.048442+00:00",
+  "tests": 84,
+  "failures": 0,
+  "errors": 0,
+  "success": true,
+  "test_seconds": 112.1991611669946,
+  "completed": "2026-09-28T10:23:45.809551+00:00",
+  "owned_count": 5,
+  "closed_count": 5,
+  "final_name_absent": true,
+  "final_port_free": 10146,
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "status": ""
+}

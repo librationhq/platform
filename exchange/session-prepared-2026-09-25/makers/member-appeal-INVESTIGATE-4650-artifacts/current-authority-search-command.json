@@ -1,0 +1,24 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "argv": [
+    "rg",
+    "-n",
+    "-i",
+    "Q-36|appeal|departed|proofing|member authentication|record.expired|F-005|F-006",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-02.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-03.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-05.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-08.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-12.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-13.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-15.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-23.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-24.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-25.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/RULINGS_2026-09-26.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/exchange/PRESUMED_RULINGS.md",
+    "~/.codex/worktrees/percard-sort-door/Libration AI Platform/FORKS.md"
+  ],
+  "exit": 0
+}

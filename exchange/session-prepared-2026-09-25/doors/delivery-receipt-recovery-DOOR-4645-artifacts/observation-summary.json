@@ -1,0 +1,268 @@
+{
+  "observations": 95,
+  "case_counts": {
+    "matrix": 64,
+    "completed-sibling": 3,
+    "organic-replay-delivered": 1,
+    "organic-replay-failed": 1,
+    "durable-interruption": 2,
+    "concurrent-recovery": 1,
+    "fake-send": 6,
+    "legacy-email-null-anchor": 1,
+    "tenant-refusal": 3,
+    "positive-recovery": 1,
+    "later-current-queued": 1,
+    "concurrent-delivered": 1,
+    "concurrent-failed": 1,
+    "store-refusal": 6,
+    "receipt-missing": 1,
+    "receipt-ambiguous": 1,
+    "receipt-foreign": 1
+  },
+  "matrix_cells": 64,
+  "admitted": 12,
+  "refused": 52,
+  "state_moves": 7,
+  "primary_identities": 5,
+  "email_suppression_cells": 8,
+  "refused_but_suppressed": 5,
+  "all_matrix_observations_match_separate_literal_oracle": true,
+  "non_matrix": [
+    {
+      "case": "completed-sibling",
+      "origin": "queued",
+      "sibling_state": "endpoint_suppressed",
+      "delivery_state": "carrier_delivered"
+    },
+    {
+      "case": "completed-sibling",
+      "origin": "sending",
+      "sibling_state": "sending",
+      "delivery_state": "carrier_delivered"
+    },
+    {
+      "case": "completed-sibling",
+      "origin": "gateway_accepted",
+      "sibling_state": "gateway_accepted",
+      "delivery_state": "carrier_delivered"
+    },
+    {
+      "case": "organic-replay-delivered",
+      "first": {
+        "accepted_at": "2026-09-28T10:22:08.611913+00:00",
+        "attempt_count": 1,
+        "channel": "sms",
+        "created_at": "2026-09-28T10:22:08.605132+00:00",
+        "deferred_until": null,
+        "delivery_id": "99a25ae9-9db1-4078-9978-92008d5b8cbe",
+        "detail": "dlr:delivered",
+        "endpoint": "+15550123",
+        "fetch_count": 0,
+        "first_fetched_at": null,
+        "notice_id": "6f88b1e9-49aa-47f5-a9f6-9c88482fc959",
+        "page_token": "adc66fce-c47e-444a-9051-da05c2c47204",
+        "receipt_ref": "receipt-99a25ae9-9db1-4078-9978-92008d5b8cbe",
+        "recipient_ref": "receipt-kgaeiipofmfjkoanpfananafflcoeapl",
+        "state": "carrier_delivered",
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "updated_at": "2026-09-28T10:22:08.61543+00:00"
+      },
+      "first_event_delta": 1,
+      "replay_error": null,
+      "replay_event_delta": 0
+    },
+    {
+      "case": "organic-replay-failed",
+      "first": {
+        "accepted_at": "2026-09-28T10:22:08.662082+00:00",
+        "attempt_count": 1,
+        "channel": "sms",
+        "created_at": "2026-09-28T10:22:08.65555+00:00",
+        "deferred_until": null,
+        "delivery_id": "5d30df6e-fc65-4523-b9db-99939a7812ae",
+        "detail": "dlr:failed",
+        "endpoint": "+15550123",
+        "fetch_count": 0,
+        "first_fetched_at": null,
+        "notice_id": "f2b048b6-414a-4a5c-ac12-7b5977e561e7",
+        "page_token": "04c15b85-7167-4d3b-991a-beba52fff5ab",
+        "receipt_ref": "receipt-5d30df6e-fc65-4523-b9db-99939a7812ae",
+        "recipient_ref": "receipt-eljcihjpmabpkgbgpafddaogpnoiakjl",
+        "state": "failed",
+        "tenant_id": "00000000-0000-4000-8000-000000000001",
+        "updated_at": "2026-09-28T10:22:08.665299+00:00"
+      },
+      "first_event_delta": 1,
+      "replay_error": null,
+      "replay_event_delta": 0
+    },
+    {
+      "case": "durable-interruption",
+      "primary_event_delta": 1,
+      "primary_state": "carrier_delivered",
+      "sibling_state": "queued"
+    },
+    {
+      "answers": [
+        "returned",
+        "returned",
+        "returned",
+        "returned"
+      ],
+      "case": "concurrent-recovery",
+      "event_delta": 1,
+      "primary_state": "carrier_delivered",
+      "sibling_state": "endpoint_suppressed"
+    },
+    {
+      "case": "fake-send",
+      "channel": "email",
+      "outcome": "accept",
+      "row_state": "dispatched"
+    },
+    {
+      "case": "fake-send",
+      "channel": "sms",
+      "outcome": "accept",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "fake-send",
+      "channel": "email",
+      "outcome": "refused",
+      "row_state": "failed"
+    },
+    {
+      "case": "fake-send",
+      "channel": "sms",
+      "outcome": "refused",
+      "row_state": "failed"
+    },
+    {
+      "case": "fake-send",
+      "channel": "sms",
+      "outcome": "ambiguous",
+      "row_state": "outcome_ambiguous"
+    },
+    {
+      "case": "fake-send",
+      "channel": "email",
+      "outcome": "ambiguous",
+      "row_state": "outcome_ambiguous"
+    },
+    {
+      "case": "legacy-email-null-anchor",
+      "first_event_delta": 1,
+      "replay_event_delta": 0,
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "tenant-refusal",
+      "error": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+      "setting": ""
+    },
+    {
+      "case": "tenant-refusal",
+      "error": "this session's `app.tenant_id` is not a readable tenant id (InvalidTextRepresentation): where row-level security binds, every tenant-scoped read fails or returns EMPTY and a set-computing caller reads empty as 'nothing to do'. Where it does not bind there is no zero: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking. The `console.*` definer views read this same GUC in their own body, so under this same unreadable value they fail outright, from any role",
+      "setting": "bad-tenant"
+    },
+    {
+      "case": "tenant-refusal",
+      "error": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+      "setting": "00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "case": "durable-interruption",
+      "primary_event_delta": 1,
+      "primary_state": "carrier_delivered",
+      "sibling_state": "queued"
+    },
+    {
+      "case": "positive-recovery",
+      "event_delta": 1,
+      "primary_state": "carrier_delivered",
+      "sibling_state": "endpoint_suppressed",
+      "other_rows_states": [
+        "queued",
+        "queued",
+        "queued"
+      ]
+    },
+    {
+      "case": "later-current-queued",
+      "event_delta": 1,
+      "primary_state": "carrier_delivered",
+      "sibling_state": "endpoint_suppressed"
+    },
+    {
+      "answers": [
+        "returned",
+        "returned",
+        "returned",
+        "returned"
+      ],
+      "case": "concurrent-delivered",
+      "event_delta": 1,
+      "row_state": "carrier_delivered"
+    },
+    {
+      "answers": [
+        "returned",
+        "returned",
+        "returned",
+        "returned"
+      ],
+      "case": "concurrent-failed",
+      "event_delta": 1,
+      "row_state": "failed"
+    },
+    {
+      "case": "store-refusal",
+      "channel": "sms",
+      "field": "state",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "store-refusal",
+      "channel": "sms",
+      "field": "receipt_ref",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "store-refusal",
+      "channel": "sms",
+      "field": "channel",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "store-refusal",
+      "channel": "email",
+      "field": "state",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "store-refusal",
+      "channel": "email",
+      "field": "receipt_ref",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "store-refusal",
+      "channel": "email",
+      "field": "channel",
+      "row_state": "gateway_accepted"
+    },
+    {
+      "case": "receipt-missing",
+      "error": "no delivery carries ref 'absent-fictional-receipt' \u2014 a DLR for a send this record does not know is refused, never absorbed"
+    },
+    {
+      "case": "receipt-ambiguous",
+      "error": "2 deliveries carry ref 'seed-lbgaaijhehmpkbolooofpaghjhbecifm' \u2014 refusing to guess which person this answer is about"
+    },
+    {
+      "case": "receipt-foreign",
+      "error": "no delivery carries ref 'seed-lbgaaijhehmpkbolooofpaghjhbecifm' \u2014 a DLR for a send this record does not know is refused, never absorbed"
+    }
+  ]
+}
