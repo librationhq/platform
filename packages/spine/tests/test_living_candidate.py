@@ -30,6 +30,11 @@ from packages.spine.tests import db_util, test_send_worker as fixture
 T1, NOW, RELEASE = fixture.T1, fixture.NOW, fixture.RELEASE
 
 
+def _fixture_suffix():
+    """Unique label entropy without accidental phone-shaped digit runs."""
+    return uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
+
+
 def api():
     return importlib.import_module("packages.spine.notify.living_candidate")
 
@@ -154,7 +159,7 @@ class LivingCandidateAcquisition(unittest.TestCase):
         return conn
 
     def _case(self, *, people=2, active=True):
-        suffix = "candidate-"+uuid4().hex
+        suffix = "candidate-"+_fixture_suffix()
         space = "space-d1-"+suffix
         with self.conn.cursor() as cur:
             graph, ontology = _release_in_force(cur, T1)
@@ -356,7 +361,7 @@ class LivingCandidateAcquisition(unittest.TestCase):
         case = self._case()
         for mode in ("idle", "intrans", "inerror"):
             conn = self._connection(); conn.autocommit = False
-            uncommitted = "candidate-inherited-"+uuid4().hex
+            uncommitted = "candidate-inherited-"+_fixture_suffix()
             if mode != "idle":
                 self._member(case, uncommitted, conn=conn)
             if mode == "inerror":
@@ -445,8 +450,8 @@ class LivingCandidateAcquisition(unittest.TestCase):
         self.assertEqual(result["limits"]["signed_to_executed_criteria_continuity"], "unknown")
 
     def test_pinned_graph_survives_a_newer_ratification(self):
-        case = self._case(); newer = "candidate-graph/"+uuid4().hex
-        extra = "candidate-new-graph-space-"+uuid4().hex
+        case = self._case(); newer = "candidate-graph/"+_fixture_suffix()
+        extra = "candidate-new-graph-space-"+_fixture_suffix()
         self.conn.execute(
             "INSERT INTO spine.releases (release_id,kind,ratified_by,ratified_at,note) "
             "VALUES (%s,'graph','fixture-owner',now(),'fictional newer candidate graph')",
@@ -478,7 +483,7 @@ class LivingCandidateAcquisition(unittest.TestCase):
         self.assertNotIn("candidate-new-graph-member", self._identities(result))
 
     def test_zero_depth_reports_truncation_and_keeps_stored_edge_direction(self):
-        case = self._case(); extra = "candidate-edge-space-"+uuid4().hex
+        case = self._case(); extra = "candidate-edge-space-"+_fixture_suffix()
         self.conn.execute(
             "INSERT INTO spine.graph_nodes (tenant_id,release_id,ontology_release,node_id,"
             "node_type,label,epistemic_class,provenance) VALUES "
@@ -500,7 +505,7 @@ class LivingCandidateAcquisition(unittest.TestCase):
         self.assertIn("candidate-edge-member",self._identities(deep))
 
     def test_known_unpopulated_entity_differs_from_revoked_declarations(self):
-        case = self._case(); empty = "candidate-empty-space-"+uuid4().hex
+        case = self._case(); empty = "candidate-empty-space-"+_fixture_suffix()
         self.conn.execute(
             "INSERT INTO spine.graph_nodes (tenant_id,release_id,ontology_release,node_id,"
             "node_type,label,epistemic_class,provenance) VALUES "
