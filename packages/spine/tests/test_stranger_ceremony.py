@@ -232,4 +232,3 @@ class CeremonyModels(unittest.TestCase):
         target = self.root / 'raw/operation.txt'
         target.unlink(); target.symlink_to(self.root / 'derivative/operation.txt')
         self.assertFalse(self.verify(self.model())['model_valid'])
-
