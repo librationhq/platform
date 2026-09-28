@@ -1044,6 +1044,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_store_hold_upgrade.py`
 - `test_store_terminal_holds.py`
 - `test_stranger.py`
+- `test_stranger_ceremony.py`
 - `test_suite_integrity.py`
 - `test_taxonomy.py`
 - `test_tenancy_guard.py`
