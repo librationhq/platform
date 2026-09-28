@@ -1,0 +1,580 @@
+"""Independent, explicitly configured observation of recorded beat completion.
+
+Operational SQLite history, not a spine proof or health verdict. Only a typed
+fictional local receiver exists. Deployment, supervision, durable host storage
+and any real recipient remain unconfigured. See infra/BEAT_WATCH.md.
+"""
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+import fcntl
+import json
+import ipaddress
+import math
+import os
+from pathlib import Path
+import re
+import sqlite3
+import sys
+import time
+from uuid import UUID, uuid4
+
+import psycopg
+from packages.spine.tenancy import assert_session_tenant
+from .alert_port import FictionalLocalPort, canonical, payload_digest
+
+SCHEMA = 1
+
+
+class Refusal(Exception):
+    def __init__(self, reason, code=2):
+        self.reason, self.code = reason, code
+
+
+def timestamp(value):
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        raise ValueError('timezone_required')
+    return parsed.timestamp()
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def label(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,96}', value):
+        raise Refusal('invalid_identity_label')
+    return value
+
+
+@dataclass(frozen=True)
+class Policy:
+    policy_id: str
+    poll_seconds: float
+    stale_seconds: float
+    corroboration_seconds: float
+    startup_grace_seconds: float
+    clock_tolerance_seconds: float
+    connect_timeout_seconds: int
+    statement_timeout_seconds: float
+    io_timeout_seconds: float
+    retry_seconds: float
+    max_attempts: int
+    alert_unavailable: bool
+
+    def __post_init__(self):
+        label(self.policy_id)
+        for name in ('poll_seconds', 'stale_seconds', 'corroboration_seconds',
+                     'startup_grace_seconds', 'clock_tolerance_seconds',
+                     'connect_timeout_seconds', 'statement_timeout_seconds',
+                     'io_timeout_seconds', 'retry_seconds'):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise Refusal('invalid_policy_duration')
+            if value < 0 or (value == 0 and name not in ('startup_grace_seconds', 'clock_tolerance_seconds')):
+                raise Refusal('invalid_policy_duration')
+        if self.corroboration_seconds > self.stale_seconds:
+            raise Refusal('invalid_corroboration_bound')
+        if type(self.connect_timeout_seconds) is not int or not 1 <= self.connect_timeout_seconds <= 60:
+            raise Refusal('invalid_connect_bound')
+        if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= 100:
+            raise Refusal('invalid_attempt_bound')
+        if type(self.alert_unavailable) is not bool:
+            raise Refusal('invalid_unavailable_policy')
+
+
+@dataclass(frozen=True)
+class Config:
+    observer_id: str
+    tenant_id: str
+    configured_generation: str
+    enabled: bool
+    expected_since: str
+    mode: str
+    state_dir: str
+    policy: Policy
+    receiver_id: str | None = None
+    socket_path: str | None = None
+
+    def __post_init__(self):
+        label(self.observer_id)
+        label(self.configured_generation)
+        try:
+            if str(UUID(self.tenant_id)) != self.tenant_id:
+                raise ValueError
+            timestamp(self.expected_since)
+        except (ValueError, TypeError, AttributeError):
+            raise Refusal('invalid_source_context') from None
+        if type(self.enabled) is not bool or self.mode not in ('observation_only', 'fictional_local'):
+            raise Refusal('explicit_mode_and_expectation_required')
+        if not isinstance(self.state_dir, str) or not Path(self.state_dir).is_absolute():
+            raise Refusal('absolute_state_directory_required')
+        if self.mode == 'fictional_local':
+            label(self.receiver_id)
+            if (not isinstance(self.socket_path, str) or not Path(self.socket_path).is_absolute()
+                    or '://' in self.socket_path or len(self.socket_path.encode()) > 100):
+                raise Refusal('fictional_local_socket_required')
+        elif self.receiver_id is not None or self.socket_path is not None:
+            raise Refusal('observation_only_has_no_sink')
+
+    def snapshot(self):
+        # Deliberately excludes DSN, credentials, contacts and filesystem paths.
+        return dict(observer_id=self.observer_id, tenant_id=self.tenant_id,
+                    configured_generation=self.configured_generation, enabled=self.enabled,
+                    expected_since=self.expected_since, mode=self.mode, receiver_id=self.receiver_id,
+                    policy=asdict(self.policy))
+
+    @property
+    def fingerprint(self):
+        return payload_digest(self.snapshot())
+
+    @property
+    def source_epoch(self):
+        return payload_digest(dict(tenant_id=self.tenant_id,
+                                   configured_generation=self.configured_generation,
+                                   expected_since=self.expected_since, policy=asdict(self.policy)))
+
+
+def load_config(path):
+    try:
+        raw = json.loads(Path(path).read_text())
+        raw['policy'] = Policy(**raw['policy'])
+        return Config(**raw)
+    except Refusal:
+        raise
+    except (OSError, ValueError, TypeError, KeyError):
+        raise Refusal('configuration_missing_or_invalid') from None
+
+
+@contextmanager
+def lifetime_lock(config, initializing=False):
+    path = Path(config.state_dir) / 'observer.lock'
+    try:
+        handle = path.open('a+b' if initializing else 'r+b')
+    except OSError:
+        raise Refusal('required_state_unavailable', 3) from None
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Refusal('observer_already_running', 4) from None
+        yield
+    finally:
+        handle.close()  # never unlink/recreate the held inode
+
+
+class Journal:
+    """One append-only event stream with explicit short FULL-sync commits."""
+    def __init__(self, config, readonly=False):
+        path = (Path(config.state_dir) / 'journal.sqlite').resolve()
+        try:
+            self.conn = sqlite3.connect(path.as_uri() + ('?mode=ro' if readonly else '?mode=rw'),
+                                        uri=True, isolation_level=None, timeout=1)
+            self.conn.execute('PRAGMA query_only=' + ('ON' if readonly else 'OFF'))
+            if not readonly:
+                self.conn.execute('PRAGMA synchronous=FULL')
+            row = self.conn.execute('SELECT data FROM identity').fetchone()
+            self.identity = json.loads(row[0])
+            if (self.identity['schema_version'] != SCHEMA or
+                    self.identity['observer_id'] != config.observer_id or
+                    self.identity['tenant_id'] != config.tenant_id):
+                raise Refusal('journal_identity_mismatch', 3)
+        except Exception:
+            if hasattr(self, 'conn'):
+                self.conn.close()
+            raise
+
+    def close(self):
+        self.conn.close()
+
+    def append(self, events):
+        self.conn.execute('BEGIN IMMEDIATE')
+        try:
+            for kind, data in events:
+                self.conn.execute('INSERT INTO events(kind,data) VALUES (?,?)', (kind, canonical(data)))
+            self.conn.execute('COMMIT')
+        except BaseException:
+            self.conn.execute('ROLLBACK')
+            raise
+
+    def events(self):
+        return [dict(sequence=n, kind=k, data=json.loads(d)) for n, k, d in
+                self.conn.execute('SELECT sequence,kind,data FROM events ORDER BY sequence')]
+
+    def export(self):
+        return materialize(self.identity, self.events())
+
+
+def initialize(config):
+    with lifetime_lock(config, initializing=True):
+        path = Path(config.state_dir) / 'journal.sqlite'
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            raise Refusal('journal_already_exists', 3) from None
+        os.close(fd)
+        conn = sqlite3.connect(path, isolation_level=None)
+        try:
+            conn.execute('PRAGMA journal_mode=DELETE')
+            conn.execute('PRAGMA synchronous=FULL')
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('CREATE TABLE identity(data TEXT NOT NULL)')
+            conn.execute('CREATE TABLE events(sequence INTEGER PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL)')
+            conn.execute('INSERT INTO identity VALUES (?)', (canonical(dict(schema_version=SCHEMA,
+                         journal_id=str(uuid4()), observer_id=config.observer_id,
+                         tenant_id=config.tenant_id, initialized_at=utc_now())),))
+            conn.execute('COMMIT')
+        finally:
+            conn.close()
+
+
+def materialize(identity, events):
+    runs, observations, episodes, messages, attempts = [], [], [], [], []
+    by_episode, by_message, by_attempt = {}, {}, {}
+    last_good = None
+    for event in events:
+        kind, data = event['kind'], dict(event['data'])
+        if kind == 'run_start':
+            runs.append(data)
+        elif kind == 'run_end':
+            for run in runs:
+                if run['run_id'] == data['run_id']:
+                    run['ended_at'] = data['ended_at']
+        elif kind == 'observation':
+            data['sequence'] = event['sequence']
+            observations.append(data)
+            if data['sample']['outcome'] == 'read':
+                last_good = data['sample']
+        elif kind == 'episode_open':
+            data['state'] = 'open'
+            data['reason_history'] = [data['reason']]
+            episodes.append(data)
+            by_episode[data['episode_id']] = data
+        elif kind == 'reason_change':
+            by_episode[data['episode_id']]['reason_history'].append(data['reason'])
+        elif kind == 'episode_recovered':
+            by_episode[data['episode_id']].update(state='completion_resumed', recovery=data)
+        elif kind == 'message':
+            data['status'] = 'pending'
+            messages.append(data)
+            by_message[data['message_id']] = data
+        elif kind == 'attempt_start':
+            data['outcome'] = 'unknown'
+            data['reason'] = 'started_without_durable_result'
+            attempts.append(data)
+            by_attempt[data['attempt_id']] = data
+        elif kind == 'attempt_result':
+            by_attempt[data['attempt_id']].update(data)
+    for message in messages:
+        relevant = [a for a in attempts if a['message_id'] == message['message_id']]
+        accepted = next((a for a in relevant if a['outcome'] == 'accepted'), None)
+        message['attempt_count'] = len(relevant)
+        if accepted:
+            message.update(status='accepted', receipt=accepted['receipt'])
+        elif len(relevant) >= message['max_attempts']:
+            message['status'] = 'exhausted'
+        elif relevant:
+            message['status'] = relevant[-1]['outcome']
+        if message['kind'] == 'recovery' and by_message[message['payload']['opening_message_id']]['status'] != 'accepted':
+            message['status'] = 'blocked_on_unaccepted_opening'
+    return dict(schema_version=SCHEMA, artifact_kind='operational_observer_history', identity=identity,
+                runs=runs, observations=observations, episodes=episodes, messages=messages,
+                attempts=attempts, last_good_sample=last_good, events=events,
+                source_condition=observations[-1]['decision']['condition'] if observations else 'not_observed',
+                alerting_state=('unconfigured' if not runs or runs[-1]['config']['mode'] == 'observation_only'
+                                else 'disabled' if not runs[-1]['config']['enabled'] else 'fictional_boundary_only'),
+                limits=['historical_records_do_not_prove_observer_present', 'configured_generation_not_measured_worker_identity',
+                        'no_real_adapter_or_human_reach', 'no_health_verdict_or_spine_proof',
+                        'host_storage_and_supervision_unverified', 'no_exactly_once_external_claim'])
+
+
+class ReadDeadlineConnection(psycopg.Connection):
+    """Bound libpq's nonblocking query waits, including ordinary read stalls."""
+    io_seconds = 1.0
+
+    def wait(self, gen, interval=0.1):
+        deadline = time.monotonic() + self.io_seconds
+
+        def bounded():
+            try:
+                ready = next(gen)
+                while True:
+                    if time.monotonic() >= deadline:
+                        raise psycopg.OperationalError('read_deadline')
+                    ready = gen.send((yield ready))
+            except StopIteration as done:
+                return done.value
+        return psycopg.waiting.wait(bounded(), self.pgconn.socket,
+                                    interval=min(0.1, self.io_seconds))
+
+
+def source_connection(dsn):
+    # A single numeric address avoids unbounded DNS and multi-host retries.
+    # Never return/print the parsed secret-bearing DSN in an error or artifact.
+    try:
+        values = psycopg.conninfo.conninfo_to_dict(dsn)
+        address = values.get('hostaddr', values.get('host'))
+        ipaddress.ip_address(address)
+        if 'service' in values or ',' in values.get('host', ''):
+            raise ValueError
+        return address
+    except (ValueError, TypeError, psycopg.Error):
+        raise Refusal('single_numeric_source_address_required') from None
+
+
+def probe(config, dsn):
+    start = time.monotonic()
+    sample = dict(outcome='source_unreadable', observed_tenant_id=None, mark=None, db_time=None,
+                  wall_started_at=utc_now(), mono_start=start)
+    try:
+        # DSN values cannot override these explicit bounded/read-only options.
+        options = ('-c default_transaction_read_only=on '
+                   f'-c statement_timeout={math.ceil(config.policy.statement_timeout_seconds * 1000)} '
+                   f'-c app.tenant_id={config.tenant_id}')
+        with ReadDeadlineConnection.connect(dsn, autocommit=True, hostaddr=source_connection(dsn),
+                             connect_timeout=config.policy.connect_timeout_seconds, options=options) as conn:
+            conn.io_seconds = config.policy.io_timeout_seconds
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, config.tenant_id)
+                cur.execute('SELECT tenant_id::text,last_beat_at,clock_timestamp() '
+                            'FROM spine.tenants WHERE tenant_id=%s', (config.tenant_id,))
+                row = cur.fetchone()
+        if row is None:
+            sample['outcome'] = 'tenant_not_readable'
+        else:
+            sample.update(outcome='read', observed_tenant_id=row[0],
+                          mark=row[1].isoformat() if row[1] else None, db_time=row[2].isoformat())
+    except psycopg.Error:
+        sample['error_category'] = 'database_read_unavailable'
+    except ValueError:
+        sample.update(outcome='context_unavailable', error_category='tenant_guard_refused')
+    sample['mono_end'] = time.monotonic()
+    return sample
+
+
+def evaluate(config, sample, timing, episode=None):
+    """Pure inputs; continuity only within this run, conservative read brackets."""
+    p = config.policy
+    previous = timing.get('previous')
+    state = dict(timing)
+    state['previous'] = sample
+    state.setdefault('null_observed_seconds', 0.0)
+    decision = dict(condition=sample['outcome'], progress=False, recover=False,
+                    reason=None, clock_consistent=False, unchanged_seconds=0.0,
+                    source_age_seconds=None, startup_timing='not_applicable')
+    if sample['outcome'] != 'read':
+        state['unchanged_since'] = None
+        state['previous'] = None
+        if config.enabled and config.mode == 'fictional_local' and p.alert_unavailable:
+            decision['reason'] = 'source_observation_unavailable'
+        return decision, state
+    now = timestamp(sample['db_time'])
+    mark = timestamp(sample['mark']) if sample['mark'] is not None else None
+    prev_mark = timestamp(previous['mark']) if previous and previous['mark'] else None
+    future = mark is not None and mark > now
+    regressed = previous is not None and prev_mark is not None and (mark is None or mark < prev_mark)
+    consistent = False
+    if previous:
+        delta = now - timestamp(previous['db_time'])
+        low = sample['mono_start'] - previous['mono_end'] - p.clock_tolerance_seconds
+        high = sample['mono_end'] - previous['mono_start'] + p.clock_tolerance_seconds
+        previous_future = previous['mark'] is not None and timestamp(previous['mark']) > timestamp(previous['db_time'])
+        consistent = low <= delta <= high and not future and not regressed and not previous_future
+    same = previous is not None and sample['mark'] == previous['mark']
+    origin = timing.get('unchanged_since') if same and not regressed else None
+    if origin is None:
+        origin = sample['mono_end']
+    state['unchanged_since'] = origin
+    elapsed = max(0.0, sample['mono_start'] - origin)
+    decision.update(clock_consistent=consistent, unchanged_seconds=elapsed,
+                    source_age_seconds=now - mark if mark is not None else None,
+                    progress=mark is not None and prev_mark is not None and mark > prev_mark,
+                    rebaseline=regressed)
+    if regressed:
+        decision['condition'] = 'source_regressed_rebaseline'
+    elif future or (previous and not consistent):
+        decision['condition'] = 'clock_evidence_inconsistent'
+    elif mark is None:
+        decision['condition'] = 'never_recorded'
+    elif decision['progress']:
+        decision['condition'] = 'progress_observed'
+    else:
+        decision['condition'] = 'reacquiring' if not previous else 'no_progress_observed'
+    active = config.enabled and config.mode == 'fictional_local'
+    if mark is None and not regressed:
+        if active and same:
+            state['null_observed_seconds'] += max(0.0, sample['mono_start'] - previous['mono_end'])
+        anchored = consistent and now >= timestamp(config.expected_since)
+        grace_elapsed = ((anchored and now - timestamp(config.expected_since) >= p.startup_grace_seconds)
+                         or state['null_observed_seconds'] >= p.startup_grace_seconds)
+        decision['startup_timing'] = 'source_clock_anchor' if anchored else 'observed_coverage_only'
+        if active and grace_elapsed and (previous is not None):
+            decision['reason'] = 'no_first_completion_observed'
+    if mark is not None and not regressed:
+        source_stale = consistent and now - mark >= p.stale_seconds and elapsed >= p.corroboration_seconds
+        observed_stale = same and elapsed >= p.stale_seconds
+        if active and (source_stale or observed_stale):
+            decision['reason'] = ('no_completed_beat_recorded' if source_stale else
+                                  'unchanged_completion_with_clock_uncertainty')
+    if decision['reason']:
+        decision['condition'] = decision['reason']
+    if episode and active and episode['source_epoch'] == config.source_epoch and consistent and mark is not None:
+        baseline = timestamp(episode['opening_mark']) if episode['opening_mark'] else None
+        # The confirming sample may repeat a fresh completion first seen during
+        # reacquisition. Progress is against the incident, not the prior sample.
+        newer = baseline is None or mark > baseline
+        if newer and 0 <= now - mark < p.stale_seconds and not decision['reason']:
+            decision['recover'] = True
+    return decision, state
+
+
+def message_event(config, episode, kind, sample, reason):
+    message_id = str(uuid4())
+    payload = dict(message_id=message_id, episode_id=episode['episode_id'], kind=kind,
+                   observer_id=config.observer_id, configured_tenant_id=config.tenant_id,
+                   configured_generation=config.configured_generation, observed_tenant_id=sample['observed_tenant_id'],
+                   observed_at=sample['db_time'], mark=sample['mark'], reason=reason,
+                   policy=asdict(config.policy), boundary='fictional_local_unix_v1',
+                   opening_message_id=episode.get('opening_message_id'))
+    return ('message', dict(message_id=message_id, episode_id=episode['episode_id'], kind=kind,
+                            payload=payload, receiver_id=config.receiver_id,
+                            max_attempts=config.policy.max_attempts, retry_seconds=config.policy.retry_seconds))
+
+
+def record_observation(journal, config, run_id, sample, timing):
+    view = journal.export()
+    episode = next((e for e in view['episodes'] if e['state'] == 'open'), None)
+    decision, updated = evaluate(config, sample, timing, episode)
+    events = [('observation', dict(run_id=run_id, config_fingerprint=config.fingerprint,
+                                   source_epoch=config.source_epoch, sample=sample, decision=decision, timing=updated))]
+    reason = decision['reason']
+    if episode and reason and episode['reason_history'][-1] != reason:
+        events.append(('reason_change', dict(episode_id=episode['episode_id'], reason=reason, run_id=run_id)))
+    if episode is None and reason:
+        episode = dict(episode_id=str(uuid4()), source_epoch=config.source_epoch,
+                       configured_generation=config.configured_generation,
+                       opening_mark=(sample['mark'] if sample['outcome'] == 'read' else
+                                     (view['last_good_sample'] or {}).get('mark')),
+                       reason=reason, opened_at=utc_now(), run_id=run_id)
+        message = message_event(config, episode, 'opening', sample, reason)
+        episode['opening_message_id'] = message[1]['message_id']
+        events.extend([('episode_open', episode), message])
+    elif episode and decision['recover']:
+        events.append(('episode_recovered', dict(episode_id=episode['episode_id'], sample=sample, run_id=run_id)))
+        events.append(message_event(config, episode, 'recovery', sample, 'fresh_completion_resumed'))
+    journal.append(events)
+    return updated
+
+
+def dispatch_pending(journal, config, run_id, port, next_due):
+    if config.mode != 'fictional_local' or not config.enabled:
+        return
+    view = journal.export()
+    # Iterate creation order; a fresh export after each result exposes opening
+    # acceptance before recovery eligibility. No I/O occurs in a transaction.
+    for original in view['messages']:
+        current = next(m for m in journal.export()['messages'] if m['message_id'] == original['message_id'])
+        mid = current['message_id']
+        if (current['status'] in ('accepted', 'exhausted', 'blocked_on_unaccepted_opening')
+                or current['receiver_id'] != config.receiver_id):
+            continue
+        if time.monotonic() < next_due.get(mid, 0):
+            continue
+        attempt = dict(attempt_id=str(uuid4()), message_id=mid, run_id=run_id, started_at=utc_now())
+        journal.append([('attempt_start', attempt)])  # must persist before I/O
+        result = port.submit(current['payload'])
+        if result.kind not in ('accepted', 'refused', 'unknown'):
+            raise Refusal('invalid_port_outcome', 5)
+        journal.append([('attempt_result', dict(attempt_id=attempt['attempt_id'], outcome=result.kind,
+                         reason=result.reason, receipt=result.receipt, finished_at=utc_now()))])
+        next_due[mid] = time.monotonic() + current['retry_seconds']
+
+
+def run(config, *, samples=None, budget=None, dsn=None):
+    if not dsn:
+        raise Refusal('source_connection_required')
+    source_connection(dsn)
+    with lifetime_lock(config):
+        journal = Journal(config)
+        try:
+            prior = journal.export()
+            run_id = str(uuid4())
+            previous_run = prior['runs'][-1] if prior['runs'] else None
+            start_event = dict(run_id=run_id, started_at=utc_now(), config=config.snapshot(),
+                               config_fingerprint=config.fingerprint, source_epoch=config.source_epoch,
+                               previous_run_id=previous_run['run_id'] if previous_run else None,
+                               coverage='new_timing_epoch_gap_not_observed' if previous_run else 'first_run')
+            events = [('run_start', start_event)]
+            if previous_run and previous_run['config_fingerprint'] != config.fingerprint:
+                events.append(('config_change', dict(run_id=run_id, before=previous_run['config'],
+                                                      after=config.snapshot(), effect='rebaseline_not_recovery')))
+            journal.append(events)
+            null_seconds = 0.0
+            if prior['observations'] and prior['observations'][-1]['source_epoch'] == config.source_epoch:
+                null_seconds = prior['observations'][-1]['timing'].get('null_observed_seconds', 0.0)
+            timing = dict(previous=None, unchanged_since=None, null_observed_seconds=null_seconds)
+            port = (FictionalLocalPort(config.socket_path, config.receiver_id, config.policy.io_timeout_seconds)
+                    if config.mode == 'fictional_local' else None)
+            # Restart never mints extra attempts or retries immediately in a loop.
+            next_due = {m['message_id']: time.monotonic() + m['retry_seconds'] for m in prior['messages']}
+            start, count = time.monotonic(), 0
+            while (samples is None or count < samples) and (budget is None or time.monotonic() - start < budget):
+                sample = probe(config, dsn)
+                timing = record_observation(journal, config, run_id, sample, timing)
+                dispatch_pending(journal, config, run_id, port, next_due)
+                count += 1
+                if samples is not None and count >= samples:
+                    break
+                remaining = math.inf if budget is None else budget - (time.monotonic() - start)
+                if remaining > 0:
+                    time.sleep(min(config.policy.poll_seconds, remaining))
+            journal.append([('run_end', dict(run_id=run_id, ended_at=utc_now()))])
+        finally:
+            journal.close()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Historical beat observations; fictional local acceptance only')
+    parser.add_argument('command', choices=('init', 'run', 'status', 'export'))
+    parser.add_argument('--config', required=True)
+    parser.add_argument('--once', action='store_true')
+    parser.add_argument('--samples', type=int)
+    parser.add_argument('--run-budget', type=float)
+    try:
+        args = parser.parse_args(argv)
+        if args.samples is not None and args.samples < 1:
+            raise Refusal('invalid_sample_bound')
+        if args.run_budget is not None and (not math.isfinite(args.run_budget) or args.run_budget <= 0):
+            raise Refusal('invalid_run_budget')
+        if args.once and args.samples is not None:
+            raise Refusal('ambiguous_sample_bound')
+        config = load_config(args.config)
+        if args.command == 'init':
+            initialize(config)
+        elif args.command == 'run':
+            run(config, samples=1 if args.once else args.samples, budget=args.run_budget,
+                dsn=os.environ.get('BEAT_WATCH_DSN'))
+        else:
+            journal = Journal(config, readonly=True)
+            try:
+                print(canonical(journal.export()))
+            finally:
+                journal.close()
+        return 0
+    except Refusal as exc:
+        print('beat_watch: ' + exc.reason, file=sys.stderr)
+        return exc.code
+    except (OSError, sqlite3.Error, KeyError, json.JSONDecodeError):
+        print('beat_watch: required_state_unavailable_or_invalid', file=sys.stderr)
+        return 3
+    except Exception:
+        print('beat_watch: observer_runtime_failure', file=sys.stderr)
+        return 5
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
