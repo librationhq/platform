@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -569,7 +569,7 @@
+ def _calculate(data):
+     sets, views = data["sets"], data["views"]
+     complete = {role: item["completeness"] == "complete" for role, item in sets.items()}
+-    supplied = {role: set(item["members"]) if "members" in item else None for role, item in sets.items()}
++    supplied = {role: set(item["members"]) if "members" in item else set() for role, item in sets.items()}
+     cardinalities = {}
+     set_binding = {}
+     for role, item in sets.items():

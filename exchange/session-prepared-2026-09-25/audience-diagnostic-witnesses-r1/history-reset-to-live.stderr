@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_withdrawal_and_narrower_live_set_cannot_replenish_history (audience_contract_witnesses.AudienceDiagnosticContract.test_withdrawal_and_narrower_live_set_cannot_replenish_history) ... FAIL
+
+======================================================================
+FAIL: test_withdrawal_and_narrower_live_set_cannot_replenish_history (audience_contract_witnesses.AudienceDiagnosticContract.test_withdrawal_and_narrower_live_set_cannot_replenish_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 162, in test_withdrawal_and_narrower_live_set_cannot_replenish_history
+    self.assertEqual(result["b5_diagnostic"]["value"]["growth"], 21)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 21
+
+----------------------------------------------------------------------
+Ran 1 test in 0.006s
+
+FAILED (failures=1)

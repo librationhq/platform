@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -88,7 +88,7 @@
+             {key: _freeze(value) for key, value in values.items()}))
+ 
+     def __setattr__(self, name, value):
+-        raise TypeError("immutable diagnostic")
++        object.__setattr__(self, name, value)
+ 
+     def __getitem__(self, key):
+         # Do not put a caller-supplied key in a KeyError representation.

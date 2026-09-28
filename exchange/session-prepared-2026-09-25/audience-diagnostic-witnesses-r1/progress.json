@@ -1,0 +1,381 @@
+*Landed copy: 52 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "label": "identity-net-only",
+    "product_sha256": "6684b41ea0bc2ae6e9cc6a6c16fc3b3307da7e85531e96caf779835ae0dfb1a0",
+    "selector": "AudienceDiagnosticContract.test_identity_swaps_and_provenance_have_different_meanings",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/identity-net-only.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_identity_swaps_and_provenance_have_different_meanings"
+    ],
+    "pid": 56608,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.0731972919893451,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "b2-or-to-and",
+    "product_sha256": "0e44d5ea013c3193f7333f2181a8fc6147f15259709b5726767d02118423930e",
+    "selector": "AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/b2-or-to-and.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries"
+    ],
+    "pid": 56609,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.24386812499142252,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 5,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "b5-rounded-allowance",
+    "product_sha256": "9d56dbb07315047980baf26bb31ca1c50b13bd0772ac3d0a81075cf489dfb34e",
+    "selector": "AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/b5-rounded-allowance.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries"
+    ],
+    "pid": 56610,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.23867954200250097,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "history-reset-to-live",
+    "product_sha256": "7902127feaf856a168aa3326a9ef63a96b3931490ccd22b6673d75ad2cfd05ab",
+    "selector": "AudienceDiagnosticContract.test_withdrawal_and_narrower_live_set_cannot_replenish_history",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/history-reset-to-live.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_withdrawal_and_narrower_live_set_cannot_replenish_history"
+    ],
+    "pid": 56611,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.062232500000391155,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "unknown-as-empty",
+    "product_sha256": "37dd81224bb11321191d5086a1d4ab7df60db2e3706b7e2ab1f217ff5597c60d",
+    "selector": "AudienceDiagnosticContract.test_empty_partial_unknown_and_coverage_are_distinct",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/unknown-as-empty.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_empty_partial_unknown_and_coverage_are_distinct"
+    ],
+    "pid": 56612,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.06913641601568088,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "known-subset-skipped",
+    "product_sha256": "d4f7ebef8505560122c8623c90673a870d3f2a6fdfeb7739e9da0824d334566d",
+    "selector": "AudienceDiagnosticContract.test_unknown_operand_cannot_hide_a_known_subset_contradiction",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/known-subset-skipped.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_unknown_operand_cannot_hide_a_known_subset_contradiction"
+    ],
+    "pid": 56613,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.056315791996894404,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "set-attachment-skipped",
+    "product_sha256": "9a7bbe967c130ff6e9b7df3782df60c05c609d8e7e47d58c25d95af1244e7e69",
+    "selector": "AudienceDiagnosticContract.test_set_reason_history_and_epoch_bindings_are_checked",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/set-attachment-skipped.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_set_reason_history_and_epoch_bindings_are_checked"
+    ],
+    "pid": 56614,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.05695379199460149,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "context-check-skipped",
+    "product_sha256": "69ebe187698c96f4dc6b8109b2352dba5f939b4a03a1325a4ee6dbbda96bd75d",
+    "selector": "AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/context-check-skipped.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs"
+    ],
+    "pid": 56615,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.057267915981356055,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "unknown-comparator-defaulted",
+    "product_sha256": "6241713d7fe0c1b12947cbf903ed2297fc41e579e70ea7baebce58e977373d2e",
+    "selector": "AudienceDiagnosticContract.test_known_mismatch_survives_unrelated_unknown_and_future_versions",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/unknown-comparator-defaulted.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_known_mismatch_survives_unrelated_unknown_and_future_versions"
+    ],
+    "pid": 56616,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.0608198749832809,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "boolean-is-integer",
+    "product_sha256": "3216fe547e7fdd78c1e5a02dd23c5aa7745c0e38e155df538f7ff51bb4bae8dd",
+    "selector": "AudienceDiagnosticContract.test_exact_types_known_seed_conflicts_and_structural_refusals",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/boolean-is-integer.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_exact_types_known_seed_conflicts_and_structural_refusals"
+    ],
+    "pid": 56617,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.05960137498914264,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "result-reassignment",
+    "product_sha256": "a4a8087a432b7fc3a569979ed5431031b3e58d570f2becf85bd85b7e022929d9",
+    "selector": "AudienceDiagnosticContract.test_owned_results_are_independent_immutable_and_order_independent",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/result-reassignment.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_owned_results_are_independent_immutable_and_order_independent"
+    ],
+    "pid": 56618,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.05762149998918176,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "nested-identity-repr",
+    "product_sha256": "b38efb4d9c64b22ed00f4df825acdafd7247e0fab8517653683c3f89dede1eec",
+    "selector": "AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/nested-identity-repr.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs"
+    ],
+    "pid": 56619,
+    "direct_child_reaped": true,
+    "exit_code": 1,
+    "elapsed_seconds": 0.056785791006404907,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 1,
+      "run": 1,
+      "failures": 1,
+      "errors": 0,
+      "success": false
+    },
+    "expected_observed": true,
+    "requested_red": true
+  },
+  {
+    "label": "unchanged-candidate",
+    "product_sha256": "96f1ceb0b3757d2b1ea8eeb86710677669be2cbaf4b9f36a99ff3af66bcc6465",
+    "selector": "all",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-I",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audience-diagnostic-witnesses-r1/child.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/notify/audience_delta.py",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py",
+      "all"
+    ],
+    "pid": 56620,
+    "direct_child_reaped": true,
+    "exit_code": 0,
+    "elapsed_seconds": 0.366327083989745,
+    "timed_out": false,
+    "unittest": {
+      "discovered": 12,
+      "run": 12,
+      "failures": 0,
+      "errors": 0,
+      "success": true
+    },
+    "expected_observed": true,
+    "requested_red": false
+  }
+]

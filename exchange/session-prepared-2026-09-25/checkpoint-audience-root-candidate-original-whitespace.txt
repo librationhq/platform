@@ -1,0 +1,31 @@
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/b2-or-to-and.patch:9: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/b2-or-to-and.patch:10: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/b2-or-to-and.stderr:3: trailing whitespace.
++test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) ... 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/b5-rounded-allowance.stderr:3: trailing whitespace.
++test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) ... 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/boolean-is-integer.patch:4: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/boolean-is-integer.patch:5: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/boolean-is-integer.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/boolean-is-integer.patch:11: new blank line at EOF.
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/context-check-skipped.patch:4: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/context-check-skipped.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/context-check-skipped.patch:11: new blank line at EOF.
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/nested-identity-repr.patch:5: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/nested-identity-repr.patch:9: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/nested-identity-repr.patch:11: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/nested-identity-repr.patch:11: new blank line at EOF.
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/result-reassignment.patch:5: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/audience-diagnostic-witnesses-r1/result-reassignment.patch:9: trailing whitespace.
++ 

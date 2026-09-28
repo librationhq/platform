@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+feat: add pure audience identity and envelope diagnostics
+
+Add a strictly validated, immutable diagnostic over caller-declared audience sets, view bindings, provenance and history. Exact rational B2 directional comparisons and B5 cumulative arithmetic preserve unknowns and expose their scope. Full B2 remains unevaluated. No caller, send, stored candidate, permission, migration or approval path is connected. The architecture map is regenerated with the unchanged tool. All 12 named one-hunk mutants failed assertions and the unchanged 12-method suite passed; this is bounded pure witness evidence, not E* SIGNAL or a complete platform capability.
+
+Work manifest (git numstat):
+11	2	ARCHITECTURE_MAP.md
+701	0	packages/spine/notify/audience_delta.py
+
+Landing-Basis: unattended · PR64 and ruling100 · separate root-authored pure diagnostic; independent review and integration owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

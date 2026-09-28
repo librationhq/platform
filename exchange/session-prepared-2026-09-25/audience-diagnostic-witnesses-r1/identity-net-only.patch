@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -587,7 +587,7 @@
+     added = removed = None
+     n = None
+     if complete["P"] and complete["C"]:
+-        added = supplied["C"] - supplied["P"]
++        added = set() if len(supplied["C"]) == len(supplied["P"]) else supplied["C"] - supplied["P"]
+         removed = supplied["P"] - supplied["C"]
+         n = len(supplied["P"])
+         delta = _known({"additions": tuple(sorted(added)),

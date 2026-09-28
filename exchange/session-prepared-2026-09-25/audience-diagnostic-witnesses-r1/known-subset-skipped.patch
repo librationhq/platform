@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -338,7 +338,7 @@
+         sets[role] = item
+     for role in ("B", "P", "E", "W"):
+         if sets[role]["completeness"] == sets["H"]["completeness"] == "complete":
+-            if not set(sets[role]["members"]) <= set(sets["H"]["members"]):
++            if False and not set(sets[role]["members"]) <= set(sets["H"]["members"]):
+                 _bad(role + "-not-subset-H", "sets." + role)
+     coverage = _record(request["reason_coverage"], ("B", "P", "C"), "reason_coverage")
+     for role in _VIEW_ROLE:

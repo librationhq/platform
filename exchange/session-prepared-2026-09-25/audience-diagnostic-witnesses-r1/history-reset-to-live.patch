@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -635,7 +635,7 @@
+     elif history["status"] != "known":
+         b5 = _ne("unknown-envelope-history")
+     else:
+-        cumulative = supplied["H"] | added
++        cumulative = supplied["P"] | added
+         baseline = len(supplied["B"])
+         growth = len(cumulative) - baseline
+         p, q = params["ratio"]["numerator"], params["ratio"]["denominator"]

@@ -1,0 +1,20 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_unknown_operand_cannot_hide_a_known_subset_contradiction (audience_contract_witnesses.AudienceDiagnosticContract.test_unknown_operand_cannot_hide_a_known_subset_contradiction) ... FAIL
+
+======================================================================
+FAIL: test_unknown_operand_cannot_hide_a_known_subset_contradiction (audience_contract_witnesses.AudienceDiagnosticContract.test_unknown_operand_cannot_hide_a_known_subset_contradiction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 186, in test_unknown_operand_cannot_hide_a_known_subset_contradiction
+    self.refused(request, "B-not-subset-H")
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 110, in refused
+    with self.assertRaises(DiagnosticError) as captured:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: DiagnosticError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

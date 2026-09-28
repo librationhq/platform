@@ -1,0 +1,45 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "T0 bounded design-only r2 re-review; no executable artifact, imports, runtime or policy ruling",
+  "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "r2_manifest_sha256": "c8f317bacfa17f32d5a8c39afdf228aabc6f83b643f9458807e88f250bdd7eed",
+  "verified_files": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651.md",
+      "bytes": 36123,
+      "sha256": "1d5c598b7d62bb49c1d63303ede42b4d9361a662c40be48a0508513e1a158845"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651-artifacts/basis-and-state.json",
+      "bytes": 1238,
+      "sha256": "c0184b5ec71d6f63980f928c8a03b778baa82d0adf3de8eae4ca1799c305f976"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-REVIEW-4645.md",
+      "bytes": 20450,
+      "sha256": "a54321e0eb189528cfcd5109c8646d17d5f0919abcf04d981cb990d31c2700e5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-4651.md",
+      "bytes": 29451,
+      "sha256": "adfeaf1f2417005fd658c8782ebcceea8648968cebe2ad4e8828eccc8438152c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-REVIEW-4645-artifacts/receipts.json",
+      "bytes": 11510,
+      "sha256": "a56c8acb45687a878d6978e267cc55f23fbcd2309416d0801c7b767034ae15ec"
+    }
+  ],
+  "source_basis": "Previously independently verified exact R10 source receipts reused; no new source behavior claim or broad source re-review.",
+  "reasoning": "All 40 rows and final pre-freeze clarification read; finite arithmetic checked by nonexecuting reasoning, no tests or evaluators run.",
+  "release": {
+    "W3": "clean 2e140b58cd1e5432bf1260c780740799262f2356",
+    "W4": "clean 25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+    "ref_or_checkout_changes": false,
+    "runtime_lease": false,
+    "resources_created": false,
+    "background_work": false,
+    "explicit_stop": true
+  }
+}

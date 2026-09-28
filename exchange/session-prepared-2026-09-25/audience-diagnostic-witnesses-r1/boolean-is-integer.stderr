@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_exact_types_known_seed_conflicts_and_structural_refusals (audience_contract_witnesses.AudienceDiagnosticContract.test_exact_types_known_seed_conflicts_and_structural_refusals) ... FAIL
+
+======================================================================
+FAIL: test_exact_types_known_seed_conflicts_and_structural_refusals (audience_contract_witnesses.AudienceDiagnosticContract.test_exact_types_known_seed_conflicts_and_structural_refusals)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 280, in test_exact_types_known_seed_conflicts_and_structural_refusals
+    with self.assertRaises(DiagnosticError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: DiagnosticError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

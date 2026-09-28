@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -333,7 +333,7 @@
+             if type(raw["members"]) is not list:
+                 _bad("expected-collection", path + ".members")
+             item["members"] = tuple(sorted({_id(v, path + ".members", 64) for v in raw["members"]}))
+-            if role in _VIEW_ROLE and item["generation"] != views[_VIEW_ROLE[role]]["generation"]:
++            if False and role in _VIEW_ROLE and item["generation"] != views[_VIEW_ROLE[role]]["generation"]:
+                 _bad("stale-set-attachment", path + ".generation")
+         sets[role] = item
+     for role in ("B", "P", "E", "W"):

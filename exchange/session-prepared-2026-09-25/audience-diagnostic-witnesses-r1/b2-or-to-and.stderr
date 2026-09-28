@@ -1,0 +1,113 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) ... 
+  test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=100, additions=6) ... FAIL
+  test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=1000, additions=26) ... FAIL
+  test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=100, additions=20) ... FAIL
+  test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=100, additions=21) ... FAIL
+  test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=255, additions=25) ... FAIL
+
+======================================================================
+FAIL: test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=100, additions=6)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 129, in test_strict_directional_and_inclusive_cumulative_boundaries
+    self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (True, False, False) != (True, False, True)
+
+First differing element 2:
+False
+True
+
+- (True, False, False)
+?               ^^^^
+
++ (True, False, True)
+?               ^^^
+
+
+======================================================================
+FAIL: test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=1000, additions=26)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 129, in test_strict_directional_and_inclusive_cumulative_boundaries
+    self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (False, True, False) != (False, True, True)
+
+First differing element 2:
+False
+True
+
+- (False, True, False)
+?               ^^^^
+
++ (False, True, True)
+?               ^^^
+
+
+======================================================================
+FAIL: test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=100, additions=20)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 129, in test_strict_directional_and_inclusive_cumulative_boundaries
+    self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (True, False, False) != (True, False, True)
+
+First differing element 2:
+False
+True
+
+- (True, False, False)
+?               ^^^^
+
++ (True, False, True)
+?               ^^^
+
+
+======================================================================
+FAIL: test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=100, additions=21)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 129, in test_strict_directional_and_inclusive_cumulative_boundaries
+    self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (True, False, False) != (True, False, True)
+
+First differing element 2:
+False
+True
+
+- (True, False, False)
+?               ^^^^
+
++ (True, False, True)
+?               ^^^
+
+
+======================================================================
+FAIL: test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=255, additions=25)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 129, in test_strict_directional_and_inclusive_cumulative_boundaries
+    self.assertEqual(components(result["b2_seed_diagnostics"]["D048-row6"]["value"]["addition"], "exceeds"), b2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (True, False, False) != (True, False, True)
+
+First differing element 2:
+False
+True
+
+- (True, False, False)
+?               ^^^^
+
++ (True, False, True)
+?               ^^^
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.187s
+
+FAILED (failures=5)

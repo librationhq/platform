@@ -1,0 +1,17 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_owned_results_are_independent_immutable_and_order_independent (audience_contract_witnesses.AudienceDiagnosticContract.test_owned_results_are_independent_immutable_and_order_independent) ... FAIL
+
+======================================================================
+FAIL: test_owned_results_are_independent_immutable_and_order_independent (audience_contract_witnesses.AudienceDiagnosticContract.test_owned_results_are_independent_immutable_and_order_independent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 329, in test_owned_results_are_independent_immutable_and_order_independent
+    with self.assertRaises(TypeError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+AssertionError: TypeError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

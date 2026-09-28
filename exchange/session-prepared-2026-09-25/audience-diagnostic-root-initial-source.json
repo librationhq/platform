@@ -1,0 +1,20 @@
+{
+  "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "branch": "codex/living-audience-diagnostic-root",
+  "author": "root",
+  "recorded": "2026-09-28T13:19:57.926910+00:00",
+  "files": [
+    {
+      "path": "packages/spine/notify/audience_delta.py",
+      "bytes": 33556,
+      "sha256": "96f1ceb0b3757d2b1ea8eeb86710677669be2cbaf4b9f36a99ff3af66bcc6465"
+    },
+    {
+      "path": "packages/spine/tests/test_audience_delta.py",
+      "bytes": 20833,
+      "sha256": "1c1487a452c787c14866cfa19d8f15b02b92d264948b0cbb44e83d5f4ef8e93a"
+    }
+  ],
+  "runtime_executed": false,
+  "limits": "PR64 separate unused pure unit; no PR63 or held token edit; no runtime/admission/real send."
+}

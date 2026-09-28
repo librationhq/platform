@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -478,7 +478,7 @@
+     percentage = _ne("zero-denominator") if n == 0 else _known(d * q > n * p)
+     absolute = _known(d > parameters["absolute_limit"])
+     return {"delta_count": d, "baseline_count": n, "percentage_exceeds": percentage,
+-            "absolute_exceeds": absolute, "or_exceeds": _or(percentage, absolute)}
++            "absolute_exceeds": absolute, "or_exceeds": _known(percentage.get("value", False) and absolute["value"])}
+ 
+ 
+ def _b2(parameters, added, removed, n):

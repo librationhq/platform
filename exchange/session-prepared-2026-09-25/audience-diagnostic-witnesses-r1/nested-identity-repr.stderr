@@ -1,0 +1,18 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_normal_errors_representations_and_serialization_do_not_dump_inputs (audience_contract_witnesses.AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs) ... FAIL
+
+======================================================================
+FAIL: test_normal_errors_representations_and_serialization_do_not_dump_inputs (audience_contract_witnesses.AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 346, in test_normal_errors_representations_and_serialization_do_not_dump_inputs
+    self.assertEqual(repr(obj), "<AudienceDiagnostic: sensitive diagnostic data omitted>")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "mappingproxy({'binding': mappingproxy({'[15998 chars]d>})" != '<AudienceDiagnostic: sensitive diagnostic data omitted>'
+Diff is 16104 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+FAILED (failures=1)

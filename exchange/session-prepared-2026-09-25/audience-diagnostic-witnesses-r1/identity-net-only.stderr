@@ -1,0 +1,24 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_identity_swaps_and_provenance_have_different_meanings (audience_contract_witnesses.AudienceDiagnosticContract.test_identity_swaps_and_provenance_have_different_meanings) ... FAIL
+
+======================================================================
+FAIL: test_identity_swaps_and_provenance_have_different_meanings (audience_contract_witnesses.AudienceDiagnosticContract.test_identity_swaps_and_provenance_have_different_meanings)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 139, in test_identity_swaps_and_provenance_have_different_meanings
+    self.assertEqual(tuple(delta["additions"]), ("f0101",))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: () != ('f0101',)
+
+Second tuple contains 1 additional elements.
+First extra element 0:
+'f0101'
+
+- ()
++ ('f0101',)
+
+----------------------------------------------------------------------
+Ran 1 test in 0.006s
+
+FAILED (failures=1)

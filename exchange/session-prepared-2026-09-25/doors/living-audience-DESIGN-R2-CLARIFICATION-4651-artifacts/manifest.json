@@ -1,0 +1,37 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-CLARIFICATION-4651.md",
+      "bytes": 6006,
+      "sha256": "eafdeacc6f00730834c038ce3fd83324b615ff82e224ea023128a538628c56c6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651.md",
+      "bytes": 36123,
+      "sha256": "1d5c598b7d62bb49c1d63303ede42b4d9361a662c40be48a0508513e1a158845"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-4651-artifacts/manifest.json",
+      "bytes": 546,
+      "sha256": "c8f317bacfa17f32d5a8c39afdf228aabc6f83b643f9458807e88f250bdd7eed"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-REVIEW-4645.md",
+      "bytes": 11688,
+      "sha256": "80bf9befd80b5f4d6b6bf7608ebc40983f8d784f61111803f8d4851574e59592"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/living-audience-DESIGN-R2-REVIEW-4645-artifacts/manifest.json",
+      "bytes": 553,
+      "sha256": "b35d5997eb5494c69e595dd139b0976561b94e70ad2b08be66d4238bae84744b"
+    }
+  ],
+  "state": {
+    "w2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+    "w2_status_porcelain": "",
+    "runtime_resources_acquired": false,
+    "source_basis": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+  }
+}

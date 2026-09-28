@@ -1,0 +1,19 @@
+[
+  {
+    "head": "bb61cd084e0a8604e7d5d4635c2ea268266377ed",
+    "numstat": "370\t0\tpackages/spine/tests/test_audience_delta.py\n",
+    "paths": [
+      "packages/spine/tests/test_audience_delta.py"
+    ],
+    "time": "2026-09-28T13:36:16.120396+00:00"
+  },
+  {
+    "head": "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+    "numstat": "11\t2\tARCHITECTURE_MAP.md\n701\t0\tpackages/spine/notify/audience_delta.py\n",
+    "paths": [
+      "packages/spine/notify/audience_delta.py",
+      "ARCHITECTURE_MAP.md"
+    ],
+    "time": "2026-09-28T13:36:17.323324+00:00"
+  }
+]

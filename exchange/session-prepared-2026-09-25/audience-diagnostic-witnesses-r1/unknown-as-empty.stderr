@@ -1,0 +1,20 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_empty_partial_unknown_and_coverage_are_distinct (audience_contract_witnesses.AudienceDiagnosticContract.test_empty_partial_unknown_and_coverage_are_distinct) ... FAIL
+
+======================================================================
+FAIL: test_empty_partial_unknown_and_coverage_are_distinct (audience_contract_witnesses.AudienceDiagnosticContract.test_empty_partial_unknown_and_coverage_are_distinct)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 213, in test_empty_partial_unknown_and_coverage_are_distinct
+    self.assertEqual(result["delta"]["status"], "not_evaluated")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'partial' != 'not_evaluated'
+- partial
++ not_evaluated
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.014s
+
+FAILED (failures=1)

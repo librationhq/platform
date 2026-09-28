@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -639,7 +639,7 @@
+         baseline = len(supplied["B"])
+         growth = len(cumulative) - baseline
+         p, q = params["ratio"]["numerator"], params["ratio"]["denominator"]
+-        percentage = _ne("zero-denominator") if baseline == 0 else _known(growth * q <= baseline * p)
++        percentage = _ne("zero-denominator") if baseline == 0 else _known(growth <= round(baseline * p / q))
+         absolute = _known(growth <= params["absolute_limit"])
+         b5 = _known({"cumulative_count": len(cumulative), "growth": growth,
+                      "baseline_count": baseline, "percentage_within": percentage,

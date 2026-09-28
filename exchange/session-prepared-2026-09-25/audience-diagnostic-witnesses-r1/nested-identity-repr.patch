@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -103,7 +103,7 @@
+         return len(self._data)
+ 
+     def __repr__(self):
+-        return _REPR
++        return repr(self._data)
+ 
+     __str__ = __repr__
+ 

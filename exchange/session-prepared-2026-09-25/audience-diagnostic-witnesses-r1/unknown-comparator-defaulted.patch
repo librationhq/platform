@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -484,7 +484,7 @@
+ def _b2(parameters, added, removed, n):
+     if parameters is None:
+         return _ne("unknown-b2-parameters")
+-    if parameters["comparator_version"] != _COMPARATORS["b2"]:
++    if False and parameters["comparator_version"] != _COMPARATORS["b2"]:
+         return _ne("unsupported-b2-comparator")
+     if added is None:
+         return _ne("incomplete-delta")

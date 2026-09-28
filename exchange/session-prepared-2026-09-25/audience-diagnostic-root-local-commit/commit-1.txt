@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: add literal audience diagnostic failure witnesses
+
+Twelve finite witness methods cover identity swaps, independent directional thresholds, cumulative history, unknown inputs, binding contradictions, immutable results and safe normal representations. The two files were prepared together before these commits; this tests-first commit order is not a claim that source was first authored after the test commit. Actual one-hunk mutant assertion reds precede the unchanged candidate green in the preserved run. This intermediate test-only commit is not independently runnable or an admission candidate. No old test is altered.
+
+Work manifest (git numstat):
+370	0	packages/spine/tests/test_audience_delta.py
+
+Landing-Basis: unattended · PR64 and ruling100 · separate root-authored pure diagnostic; independent review and integration owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

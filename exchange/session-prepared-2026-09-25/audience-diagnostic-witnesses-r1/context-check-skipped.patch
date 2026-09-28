@@ -1,0 +1,11 @@
+--- a/packages/spine/notify/audience_delta.py
++++ b/packages/spine/notify/audience_delta.py
+@@ -220,7 +220,7 @@
+ 
+ def _bound_context(value, context, path):
+     candidate = _context(value, path)
+-    if candidate != context:
++    if False and candidate != context:
+         _bad("context-mismatch", path)
+     return candidate
+ 

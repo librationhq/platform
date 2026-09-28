@@ -1,0 +1,20 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_known_mismatch_survives_unrelated_unknown_and_future_versions (audience_contract_witnesses.AudienceDiagnosticContract.test_known_mismatch_survives_unrelated_unknown_and_future_versions) ... FAIL
+
+======================================================================
+FAIL: test_known_mismatch_survives_unrelated_unknown_and_future_versions (audience_contract_witnesses.AudienceDiagnosticContract.test_known_mismatch_survives_unrelated_unknown_and_future_versions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 266, in test_known_mismatch_survives_unrelated_unknown_and_future_versions
+    self.assertEqual(result["b2_supplied_diagnostics"]["status"], "not_evaluated")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'known' != 'not_evaluated'
+- known
++ not_evaluated
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.006s
+
+FAILED (failures=1)

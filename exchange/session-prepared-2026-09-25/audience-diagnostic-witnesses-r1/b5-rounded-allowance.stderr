@@ -1,0 +1,25 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) ... 
+  test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=255, additions=26) ... FAIL
+
+======================================================================
+FAIL: test_strict_directional_and_inclusive_cumulative_boundaries (audience_contract_witnesses.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) (size=255, additions=26)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 130, in test_strict_directional_and_inclusive_cumulative_boundaries
+    self.assertEqual(components(result["b5_diagnostic"]["value"], "within"), b5)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (True, False, True) != (False, False, False)
+
+First differing element 0:
+True
+False
+
+- (True, False, True)
++ (False, False, False)
+
+----------------------------------------------------------------------
+Ran 1 test in 0.182s
+
+FAILED (failures=1)

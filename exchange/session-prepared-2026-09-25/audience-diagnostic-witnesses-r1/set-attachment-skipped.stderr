@@ -1,0 +1,20 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_set_reason_history_and_epoch_bindings_are_checked (audience_contract_witnesses.AudienceDiagnosticContract.test_set_reason_history_and_epoch_bindings_are_checked) ... FAIL
+
+======================================================================
+FAIL: test_set_reason_history_and_epoch_bindings_are_checked (audience_contract_witnesses.AudienceDiagnosticContract.test_set_reason_history_and_epoch_bindings_are_checked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 301, in test_set_reason_history_and_epoch_bindings_are_checked
+    self.refused(request, "stale-set-attachment")
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_audience_delta.py", line 110, in refused
+    with self.assertRaises(DiagnosticError) as captured:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: DiagnosticError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)
