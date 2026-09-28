@@ -215,3 +215,9 @@ incomplete and blocks reuse. Record exact-ID/actual-volume absence and every err
 Never treat permission failure as absence or broaden cleanup. A surviving final
 receipt, zero validator exit or namespace teardown alone grants no runtime signature.
 These commands, controls and timing rules have not been executed by this source unit.
+
+PR57 source follow-up: standalone validate_ready and validate_release also enforce
+ready shape/types directly, even when caller context is identically malformed.
+Matching caller context remains correlation only, never authentication. This
+closes an additional pure-model gap found in intermediate3c87 without rewriting
+that commit or its evidence.
