@@ -45,7 +45,8 @@ class WriterOrder(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(db_util.stop_db)
-        lifecycle_fixture.Lifecycle.setUpClass.__func__(cls)
+        db_util.start_db()
+        lifecycle_fixture.initialize_lifecycle(cls)
         cls.addClassCleanup(cls.conn.close)
         cls.addClassCleanup(cls.client.close)
 
