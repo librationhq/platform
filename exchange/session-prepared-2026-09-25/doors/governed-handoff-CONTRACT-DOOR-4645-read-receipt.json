@@ -1,0 +1,131 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "independent source-only contract recheck read receipt",
+  "created_utc": "2026-09-28T21:39:40.714113+00:00",
+  "whole_contract": "Both1\u2013120 and121\u2013213 read; appended sections authoritative. Final and prior manifests fully parsed; all35 exact-input identities verified, original review reused.",
+  "fresh_read_scopes": [
+    {
+      "path": "ARCHITECTURE.md",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "read_scope": "1305\u20131417 whole relevant5.8 reread; prior exact-byte scoped5.7/locks/rulings reused."
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "a77f25b050fe57cbd9e15982dfb0ac3801868557",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+      "read_scope": "1600\u20131688 signature, mark and organ contract reread; prior exact-byte chain/run_forever ranges reused."
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "997acfb434903c73843178c930ba11ee71c24cc7",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "read_scope": "398\u2013495 declared actor, canonical/event write and quarantine reread; prior callback/identity scopes reused."
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "61d0f6364158877e11ebb03a4072bbd566902019",
+      "bytes": 11411,
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "read_scope": "1\u2013108 graph versus taxonomy and tenant graph membership."
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "3ba5037ba82bc25339637d5b5211e64919084c8b",
+      "bytes": 18024,
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "read_scope": "1\u2013130 including global registry19\u201325; remainder not newly read."
+    },
+    {
+      "path": "packages/spine/notify/dispatch.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+      "bytes": 62901,
+      "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c",
+      "read_scope": "251\u2013280,320\u2013455,882\u2013912; relevant405\u2013441 reread after combined truncation;90\u2013152 contextual header. No entire-module claim."
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "read_scope": "335\u2013380 current autocommit/context/error boundary; prior exact confirmation1070\u20131118 reused."
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a",
+      "read_scope": "1\u2013150 envelope, opaque payload, event_id and platform hedges."
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "e9be423cb54eeb083fa634b2d56119b0fe6708d6",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "read_scope": "15\u201383 actual role/default grants; earlier whole-byte reading reused."
+    },
+    {
+      "path": "packages/spine/paging.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "42017308d0981257ee1e152aaf76bcc12a349248",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "read_scope": "249\u2013310 page/ack seam reread; prior source/window/ownership reading reused."
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0",
+      "read_scope": "50\u2013108 envelope production/tenant assertion."
+    },
+    {
+      "path": "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "22ee078914d95a798e2b7af35b7532ff64b78981",
+      "bytes": 2490,
+      "sha256": "8fd3138760f271744aac87f47674191406cde1b67cf19928af6ecef527a0d142",
+      "read_scope": "Whole small migration, typed cap schema and bump triggers."
+    },
+    {
+      "path": "packages/spine/notify/sms.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "36ab494c4f61c3b8eb99d5ee56644548369f3615",
+      "bytes": 2506,
+      "sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659",
+      "read_scope": "Whole protocol/refusal module; no import."
+    }
+  ],
+  "prior_scoped_reading": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645-read-receipt.json",
+    "scope": "Prior complete account and identified exact-source scopes retained; byte matches verified by current final maker manifest. No expansion of prior33-of35 claim."
+  },
+  "final_worktree": {
+    "path": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+    "porcelain": ""
+  },
+  "limitations": [
+    "Guessed0031_graph_releases path failed; corrected exact0031 source read.",
+    "One combined source output truncated; relevant405\u2013441 dispatch section retrieved separately.",
+    "No project imports/tests/DB/Docker/sockets/resources/network/provider/browser/source/index/ref edits.",
+    "R16 GREEN/closure remains parent evidence; no runtime claim here.",
+    "Hash checks identify whole bytes, not whole semantic reading of large modules."
+  ],
+  "release": "No resources acquired; explicit STOP."
+}

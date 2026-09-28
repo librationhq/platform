@@ -1,0 +1,76 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+  "root_complete_log_read": true,
+  "source_and_resource_closure_verified": true,
+  "whole_artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/reviewed-local-integration-r16-ROOT.md",
+      "bytes": 3396,
+      "sha256": "241925d44758ec44307015113959956883d6b2029f69d9d100abca72ec0b6580"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/preserve-r16-green.py",
+      "bytes": 8591,
+      "sha256": "4f10c5ec9639b9fa30dcb7b17340ca1f3ae5f145088dabebccd236acacc250b0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/invoke-r16-fulloracle.py",
+      "bytes": 1402,
+      "sha256": "6ef75399a7f4a4df4fbe844037d4f696a7f6f01c938369d3f3610a2b6c8cde5b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r16.py",
+      "bytes": 5255,
+      "sha256": "5b0af09c77a5b2cc249183c907179cc81dd49b513314e6ba68f3708a9dc09d4f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/audit-r16-green-oracle-closure.py",
+      "bytes": 1623,
+      "sha256": "bb71786304ab647768db9197856b1f26e5e392630beba1c3d97937813dd6e1f5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-invocation.json",
+      "bytes": 418,
+      "sha256": "44dfb85ca1734eff9bfd5894a269ad0abf786662edeb736a1e945c58643b400e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-invocation-result.json",
+      "bytes": 343,
+      "sha256": "5c23b687db6b50f2a74b40cbebdf79e627b91fedbe166c95ffb2faabb7dc3017"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-oracle.log",
+      "bytes": 2334,
+      "sha256": "44582fa858916cbb64f1f0944fa031c157d3fb14d3d2b4131eb7e3dd317e2b6b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-closure.json",
+      "bytes": 121969,
+      "sha256": "cc6bb6305b7a8534f45b18e4611fa94f2b2dcece1fe5f5674f2ed33ea8212b42"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-resources.jsonl",
+      "bytes": 37109,
+      "sha256": "8b6ebd160083be43561c1045ccbd0933c9fb03282c67f0bc272817cb7ab2809a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-green-parent-closure-audit.json",
+      "bytes": 490,
+      "sha256": "1135de9784a208b1437f938f681c01d9522563f620a1e8cf2acd2d4ee1ee7351"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/integration-r16-independent-reviews-read.json",
+      "bytes": 6996,
+      "sha256": "4fd6818dccc35e2518cc0b9a8f82bd3938732be532c4d4c8949b3ca2173697d3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-inventory-r16.json",
+      "bytes": 10223,
+      "sha256": "2d822e74a58845c82b1e0c6eeecedc5fb7a0bbe9dafc52f64cb8a90609a061d1"
+    }
+  ],
+  "limits": "Seven executedPASS/two standingwaivers; finite observed resource closure only; no formal status/external or real-use admission."
+}

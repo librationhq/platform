@@ -1,0 +1,5 @@
+Records-only in-memory JSON inspection on 2026-09-29. Five root/bypass closure records passed comparison and the original r1 summary's nine runs/33 tests/failure were checked. At saving, local variable was named a but write used A. Tool exited 1, before a summary file was saved. No runtime/resource/test action occurred. This is the exact final traceback, not a full standalone capture of the preceding command:
+Traceback (most recent call last):
+  File "<stdin>", line 10, in <module>
+NameError: name 'A' is not defined. Did you mean: 'a'?
+The corrected receipt-only script is receipt-check-r2.py. No initial pair-matching failure occurred.

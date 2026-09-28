@@ -1,0 +1,5 @@
+
+
+## Checkpoint validation addendum — 2026-09-29 01:16:57 IST
+
+Privacy/account-redaction, allowed-path and old-record-prefix checks pass. The staged whitespace check returns2, with1868 diagnostics confined to eight exact hash-bound raw artifacts: Vitest EOF, captured diff context, two subtest progress lines, Git commit indentation and three already-preserved whitespace diagnostic transcripts. Their bytes remain unchanged; this is no product-test waiver. The compact diagnostic inventory is exchange/session-prepared-2026-09-25/clean-stop-raw-whitespace-summary.json; the full current diagnostic is mechanically reproducible from this commit and stays in scratch to avoid recursive transcript duplication. The final commit work manifest is generated from Git numstat.

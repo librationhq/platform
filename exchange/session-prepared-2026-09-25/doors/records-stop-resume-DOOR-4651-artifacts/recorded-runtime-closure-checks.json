@@ -1,0 +1,95 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "stage": "corrected receipt summary after local NameError",
+  "checks": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/result.json",
+      "sha256": "1ab9be31daeefdda640c39d79dedf2c9d4aeea0f7646fc4f4b5c9a41fd0014a1",
+      "containers": 1,
+      "volumes": 1,
+      "positive_absence_identities": 2,
+      "exit": 1,
+      "reaped_group_gone_source_conserved_port_free": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/result.json",
+      "sha256": "dc246a79b9dabe8b4bd225ade0846a41d47931896fe4d5db1564ba4df3fef3d7",
+      "containers": 1,
+      "volumes": 1,
+      "positive_absence_identities": 2,
+      "exit": 0,
+      "reaped_group_gone_source_conserved_port_free": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/result.json",
+      "sha256": "c6773c36fb0a047cbb5c7b1d38a9f5cab0a57e1f2ec01281080c0c4667c05534",
+      "containers": 7,
+      "volumes": 7,
+      "positive_absence_identities": 14,
+      "exit": 0,
+      "reaped_group_gone_source_conserved_port_free": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/result.json",
+      "sha256": "e71c6b2bc84dc4f0e3f9e3451df01b49b1a67c15ef22f5fc471e454eef2350d0",
+      "containers": 9,
+      "volumes": 9,
+      "positive_absence_identities": 18,
+      "exit": 1,
+      "reaped_group_gone_source_conserved_port_free": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/result.json",
+      "sha256": "6100e9f6018729cf5c46489d05cfa5624d6a906f0bc5c3698905734b7a1609f3",
+      "containers": 1,
+      "volumes": 1,
+      "positive_absence_identities": 2,
+      "exit": 0,
+      "reaped_group_gone_source_conserved_port_free": true
+    }
+  ],
+  "ordinary_runs": [
+    {
+      "kind": "predecessor",
+      "tests": 1,
+      "returncode": 1,
+      "positive_absence_records": 2,
+      "all_recorded_closure_flags": true
+    },
+    {
+      "kind": "product",
+      "tests": 12,
+      "returncode": 0,
+      "positive_absence_records": 2,
+      "all_recorded_closure_flags": true
+    },
+    {
+      "kind": "boundary",
+      "tests": 2,
+      "returncode": 0,
+      "positive_absence_records": 2,
+      "all_recorded_closure_flags": true
+    }
+  ],
+  "retained_report_prefixes": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650.md",
+      "prefix_bytes": 25199,
+      "matches": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/records-r14-r15-DOOR-4651.md",
+      "prefix_bytes": 13488,
+      "matches": true
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/deflection-channel-ROOT.md",
+      "prefix_bytes": 6125,
+      "matches": true
+    }
+  ],
+  "r1_nine_runs_33_tests_original_failure_preserved": true,
+  "r1_six_fault_observations_not_rerun": true,
+  "limits": "Recorded observations only. No current host inspection, resource acquisition, project imports or test runs. No universal closure or whole underlying source-reading claim."
+}

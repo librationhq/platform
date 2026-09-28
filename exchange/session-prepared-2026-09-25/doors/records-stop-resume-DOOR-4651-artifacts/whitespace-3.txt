@@ -1,0 +1,6 @@
+exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.diff:17: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.diff:34: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.diff:35: trailing whitespace.
++ 

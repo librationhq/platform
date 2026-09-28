@@ -1,0 +1,54 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "independent bounded design recheck manifest",
+  "created_utc": "2026-09-28T21:39:40.780256+00:00",
+  "verdict": "SAFE design only, with narrow incumbent-cap attribution correction; implementation scope recording and actual verification still owed",
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "contract_sha256": "b60ad90db5da4966923643de9a9725005f7840a272c619622282f7245f589ffc",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645.md",
+      "bytes": 21365,
+      "sha256": "7e4903d5b3fae6f21fd542879733b89eec8f91226e26aa6c9256f80ae172e748"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645-input-audit.json",
+      "bytes": 16284,
+      "sha256": "3ca7a61a3370b408731b2ae3884fa1a6e4e94e4ee02dc4c4219231610bb7fc8b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645-read-receipt.json",
+      "bytes": 6658,
+      "sha256": "3e8b9a3f59b3ec7f00e6085979e235bb795de03062316595b69f8175ec4846cf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+      "bytes": 58377,
+      "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650-final-manifest.json",
+      "bytes": 20458,
+      "sha256": "ab3ab1b09ae420bed6adc43875a123a82f8f59ff63c622c0454a05b3fb8a2eb9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650-manifest.json",
+      "bytes": 18818,
+      "sha256": "3a8f850fb23f5b3cd0d7154c0725149238b1b51eff74637a58a1adb82834f5f9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645.md",
+      "bytes": 21838,
+      "sha256": "6c6cb7e20bb0f8399be0e7df8e6ee3fe27b268b99bad0c6c41eeb944f91a66a8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645.manifest.json",
+      "bytes": 2584,
+      "sha256": "2121a8fca0b5e5afeeccf5fc3bc6b6ae366e99595fafc579572268c854be3882"
+    }
+  ],
+  "source_receipts": "All35 declared inputs independently verified in input-audit; fresh13 scoped sources and prior byte-bound reading in read-receipt.",
+  "authority": "No source/runtime/schema/admission grant; all holds retained.",
+  "next_action": "STOP"
+}

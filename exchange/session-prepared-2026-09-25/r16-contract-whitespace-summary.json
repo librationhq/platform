@@ -1,0 +1,17 @@
+{
+  "exit": 2,
+  "diagnostics": 1870,
+  "paths": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/records-stop-resume-DOOR-4651-artifacts/whitespace-1.txt",
+      "diagnostics": 1867,
+      "sha256": "3ade85c2a2bb132787cb53d90e670f1db4878339c7fe6058cc0500e41d9d2cd4"
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/records-stop-resume-DOOR-4651-artifacts/whitespace-3.txt",
+      "diagnostics": 3,
+      "sha256": "7820255c20d738bfd3c8bc108af74f608089a2af3e295ad427b3e3373db3ec07"
+    }
+  ],
+  "output_sha256": "9b5425be60362c80ffb1dd89692fa40457aa074c8584e6b60cee213f3400b4df"
+}

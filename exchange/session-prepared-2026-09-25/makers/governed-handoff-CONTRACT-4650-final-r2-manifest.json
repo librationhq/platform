@@ -1,0 +1,340 @@
+*Landed copy: 39 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "type": "source-only revised contract input receipt; no implementation or runtime evidence",
+  "basis": {
+    "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "tree": "d33a53ad962cb03299bde25bab90d390abecf195"
+  },
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+    "bytes": 58377,
+    "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37",
+    "preserved_prefix_bytes": 57425,
+    "preserved_prefix_sha256": "b60ad90db5da4966923643de9a9725005f7840a272c619622282f7245f589ffc"
+  },
+  "input_count": 35,
+  "inputs": [
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/api/app.py",
+      "bytes": 86409,
+      "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+      "git_blob": "8cee2801dc269fb194903a64bb64043a349b0534",
+      "read_scope": "409\u2013519 whole existing callback;194\u2013222,359\u2013408,622\u2013650 report schema/producer searches."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/store/fold.py",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "git_blob": "997acfb434903c73843178c930ba11ee71c24cc7",
+      "read_scope": "285\u2013505 ordering, payload/actor checks, event generation and poison-quarantine marking."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/worker.py",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+      "git_blob": "a77f25b050fe57cbd9e15982dfb0ac3801868557",
+      "read_scope": "1625\u20131678 exact beat signature/organ convention. Prior reading1625\u20131850/2213\u20132245 reused after byte-identity verification."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/api/console_api.py",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "read_scope": "Targeted _conn340\u2013363, router245, HandoffIn1039 context. Prior confirmation1070\u20131118 reused after identity verification."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/proof/export.py",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0",
+      "git_blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851",
+      "read_scope": "50\u201385 and literal/payload searches around88\u2013107. Requested185\u2013280 was beyond file length; no extra read inferred."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/proof/verify.py",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13",
+      "git_blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "read_scope": "Targeted format/version/literal/payload contexts88\u2013110,374\u2013401,517\u2013530; not whole module."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "verifier/EXPORT_FORMAT.md",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a",
+      "git_blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639",
+      "read_scope": "1\u2013150, transport envelope, opaque payload and event_id limitation."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/paging.py",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "git_blob": "42017308d0981257ee1e152aaf76bcc12a349248",
+      "read_scope": "249\u2013296 complete page producer; prior1\u2013185 scoped reading reused after byte identity."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "git_blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3",
+      "read_scope": "60\u2013155 card_scope/contact/page/schema; prior1\u2013148 read reused after identity."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_migrations.py",
+      "bytes": 118406,
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a",
+      "git_blob": "ccb80d14ca240933382efb91809b98556ff916bb",
+      "read_scope": "1610\u20131685 source census anchors67/56, dated history and negative continuation. No scanner execution or measurement."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "bytes": 28919,
+      "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22",
+      "git_blob": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+      "read_scope": "253\u2013373, actual governed35 and internal ALWAYS348 census predicates/expectations; no runtime census."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/notify/dispatch.py",
+      "bytes": 62901,
+      "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c",
+      "git_blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+      "read_scope": "412\u2013451 and744\u2013777 actual cap/freeze/epoch and non-notice outbox refusal; prior scopes reused after identity. Final251\u2013280,328\u2013382,882\u2013912 exposed the graph-versus-taxonomy design error; additive correction in contract."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_console_holds.py",
+      "bytes": 65040,
+      "sha256": "d2e8934f55975a8973cc42b951b65e0a994fbd8256b3dff91ce39e3e9cd74afe",
+      "git_blob": "29da51b83f00453f0d3a00720d7ee5372de9361f",
+      "read_scope": "1\u2013160 header contextual; targeted fixture205\u2013242/login315\u2013319/fold349 andTHE_LOOP703+ displayed context; no test executed."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "ARCHITECTURE.md",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L202-221;603-692;880-978;1016-1055;1305-1417. Whole relevant \u00a75.8 and atomicity/epoch paragraphs; relevant three-lock/closed-vocabulary portions, not entire document."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L20-58: shared measurement law and complete AC-4 floor, AC-2 floor context."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L390-454;420-458. Complete relevant rulings71/72."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "git_blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; Ruling100 complete; search displayed L1-47, other headings contextual only."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "git_blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L1-230: complete literal table, standing-command schema precedent, card_scope, staging/outbox. Remainder not read."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "git_blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L1-205 read; approval/token/projection schema."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "bytes": 2400,
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+      "git_blob": "a8fb74923c47a40def0858a03c73375e034f16a0",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L20-EOF: send_policy and campus freeze tables and seeds."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "bytes": 12202,
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+      "git_blob": "d1dcb3959cfbaab0a1072353681910cb6088caea",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L60-122: historical vocabulary reservation."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "git_blob": "3a947163a8669deca9a854ff3b1130449c46d452",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; Whole via L1-200."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "git_blob": "e9be423cb54eeb083fa634b2d56119b0fe6708d6",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; Whole migration via L1-155."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/notify/freeze.py",
+      "bytes": 9486,
+      "sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75",
+      "git_blob": "199a2297748dd9144ee7de2103941b59a256a92e",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L1-180/EOF (whole)."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/triage/release.py",
+      "bytes": 4585,
+      "sha256": "56bc74e3fd2b54e75371155ee5a4334a4290e15b867b49bcb3fcceaab1f6ddd3",
+      "git_blob": "bb4fbb2b517209c437e57beecf51d507e7990ee4",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; Whole via L1-220."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/api/session.py",
+      "bytes": 45653,
+      "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+      "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L1-170; directory/signed-session authorization."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/statespec/model.py",
+      "bytes": 45503,
+      "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+      "git_blob": "7835f052dde16d5089f61ecd25f8ea8e73f052aa",
+      "read_scope": "Previously scoped semantic reading reused, verified byte-identical at new basis; L650-790; targeted redirect/action/overlay search (L89-93,427-436,715-728,822-830)."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650.md",
+      "bytes": 26581,
+      "sha256": "b992c316724158c4be5ec3e89f3c13c313779e321aa192700994784dd1269bc1",
+      "read_scope": "Whole text read/reused except input-audit: initial4500-character inspection only, not a new independent audit of all its entries."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650-final-manifest.json",
+      "bytes": 18520,
+      "sha256": "37af1c7288736c94043667b56ac85e25b7a34d1fd97527bb7d605e38a25cf8a0",
+      "read_scope": "Whole text read/reused except input-audit: initial4500-character inspection only, not a new independent audit of all its entries."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645.md",
+      "bytes": 21838,
+      "sha256": "6c6cb7e20bb0f8399be0e7df8e6ee3fe27b268b99bad0c6c41eeb944f91a66a8",
+      "read_scope": "Whole text read/reused except input-audit: initial4500-character inspection only, not a new independent audit of all its entries."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645.manifest.json",
+      "bytes": 2584,
+      "sha256": "2121a8fca0b5e5afeeccf5fc3bc6b6ae366e99595fafc579572268c854be3882",
+      "read_scope": "Whole text read/reused except input-audit: initial4500-character inspection only, not a new independent audit of all its entries."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645-read-receipt.json",
+      "bytes": 11387,
+      "sha256": "45549183d72ec1c784b7f4c441c559de6bd96a66f3c5846b4034203b105aac96",
+      "read_scope": "Whole text read/reused except input-audit: initial4500-character inspection only, not a new independent audit of all its entries."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645-input-audit.json",
+      "bytes": 28367,
+      "sha256": "fdecd6339065a1bb50ca4059d4fea5b847f234b88727e89bdbb3e18df84a7287",
+      "read_scope": "Whole text read/reused except input-audit: initial4500-character inspection only, not a new independent audit of all its entries."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0005_releases.sql",
+      "bytes": 18024,
+      "sha256": "af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80",
+      "git_blob": "3ba5037ba82bc25339637d5b5211e64919084c8b",
+      "read_scope": "1\u2013125 type vocabulary and release table; not full file."
+    },
+    {
+      "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "bytes": 11411,
+      "sha256": "3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732",
+      "git_blob": "61d0f6364158877e11ebb03a4072bbd566902019",
+      "read_scope": "1\u201395 actual graph registry and tenancy; not full file."
+    }
+  ],
+  "limits": [
+    "No project imports, tests, runtime, resource probes, source/ref/index mutation or network.",
+    "Full blob hashes identify immutable bytes, not full semantic reading.",
+    "Original proposal and independent review preserved. New contract initial45737-byte prefix preserved under appended precision; includes late-fold order/aging and durable receipt entry-evidence correction.",
+    "Incorrect hyphenated review-manifest filename read failed before corrected dotted filename. No test failure inferred.",
+    "Root owns R16 runtime exclusively; no child lease or resource closure claim.",
+    "No current source census or live catalogue count measured;67/56/35/348 are predecessor assertions requiring separate authorized future measurement.",
+    "New source path ceiling15 is a proposal, not authority. All held actions remain.",
+    "Wrong guessed0005_graph_and_releases filename failed; exact0005_releases and0031 then read. New document remains proposed/unmeasured; all draft-prefix corrections retained append-only. Exact final receipt includes later corrections to graph reference, scalar types, canonicalization and request replay."
+  ],
+  "next_action": "STOP",
+  "prior_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650-manifest.json",
+    "bytes": 18818,
+    "sha256": "3a8f850fb23f5b3cd0d7154c0725149238b1b51eff74637a58a1adb82834f5f9"
+  },
+  "prior_final_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650-final-manifest.json",
+    "bytes": 20458,
+    "sha256": "ab3ab1b09ae420bed6adc43875a123a82f8f59ff63c622c0454a05b3fb8a2eb9"
+  },
+  "revision": "r2: append-only correction distinguishing incumbent cap type validation from proposed handoff cap>=1 applicability",
+  "input_verification": "Same35 inputs retained from prior final manifest; no fresh source read or re-audit in this correction. Parent supplied reviewer4645 attribution correction."
+}
