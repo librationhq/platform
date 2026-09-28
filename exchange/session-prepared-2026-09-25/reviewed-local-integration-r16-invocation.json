@@ -1,0 +1,11 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started": "2026-09-28T21:16:44.133458+00:00",
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "argv": [
+    "python3",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r16.py"
+  ],
+  "log": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r16-oracle.log"
+}

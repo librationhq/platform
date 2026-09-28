@@ -1,0 +1,18 @@
+{
+  "scope": "static AST/text/hash only; no execution/import or database",
+  "proposal_bytes": 5043,
+  "proposal_sha256": "43b26f37c3fb834c039ff5250dcc26d1de9e23e3970eb5d29a67c4a84602564a",
+  "run_suite_only_semantic_change": {
+    "old": "namespace = dict(api.__dict__, _pr79_hit=hit)",
+    "new": "namespace = dict(api.__dict__, _pr79_hit=hit, _conn=lambda: api._conn())",
+    "ast_matches_expected_single_namespace_change": true
+  },
+  "top_level_run_suite_calls": 1,
+  "only_call": "C1_late_refusal_rollback",
+  "whole_module_expected_methods": 12,
+  "late_handler_identical_to_original_saved_control_bytes": true,
+  "retained_control_handler_sha256": "604e06a124d11d22f4ae5c3d5baca1a5ee0137223b842600d91134323670e55d",
+  "frozen_committed_witness_sha256": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c",
+  "original_probe_unchanged": true,
+  "limits": "Static parsing is not fresh verification of role or rollback behavior. Live api attribute forwarding is narrow to _conn; no general dynamic-global equivalence claim."
+}

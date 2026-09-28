@@ -1,0 +1,24 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T21:08:54.398559+00:00",
+  "product": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "source_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.c1-source-supplement.md",
+    "bytes": 9235,
+    "sha256": "6213a711d1d5898df70682adc843b35299bba8813520fcac154dfb945dc174d0"
+  },
+  "manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.c1-source-supplement.manifest.json",
+    "sha256": "0f9bdd71d2a5659629abfc4fced23b169f3a2d04c38c7d79ad81cc541c92b002"
+  },
+  "verified_entries": 15,
+  "worker": 84,
+  "name": "spine-intake-test-pg-84",
+  "port": 5585,
+  "deadline_seconds": 300,
+  "root_and_other_agents_no_DB": true,
+  "scope": "Only existing C1 whole frozen12-method control with live api._conn forwarding; no six-fault rerun/new fault/source edits. Normal approval mechanism; refusal stops action.",
+  "probe_sha256": "43b26f37c3fb834c039ff5250dcc26d1de9e23e3970eb5d29a67c4a84602564a",
+  "required": "Fresh suffixed controller bound to this release; exact product/app/test/probe hashes; exact name absent, free port and existing image preflight before project import; owned child/group deadline, exact ID/Created/volume journal and positive closure; preserve every original and failed attempt."
+}

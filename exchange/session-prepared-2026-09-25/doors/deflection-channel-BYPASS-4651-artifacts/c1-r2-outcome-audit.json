@@ -1,0 +1,91 @@
+{
+  "summary_success": true,
+  "single_result": true,
+  "method_count": 12,
+  "http_entries": 28,
+  "captured_refusals": [
+    {
+      "status": [
+        409,
+        409
+      ],
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "operator_console",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "coordinator_relay",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "campus_email",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "outage_page",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "perception_self_report",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    },
+    {
+      "status": 409,
+      "source": "member_sms",
+      "state_unchanged": true
+    }
+  ],
+  "all_refusals_conserve": true,
+  "closure_set_exact": true,
+  "positive_absence": true,
+  "journal_identities_match": true,
+  "role_evidence": "Unchanged actual-role method PASS: its unmodified equality asserts roles == [spine_app, spine_app]. Values are not independently serialized in stdout; no separate role query claimed."
+}

@@ -1,0 +1,48 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "bounded design review manifest; no runtime or admission",
+  "created_utc": "2026-09-28T21:15:27.269016+00:00",
+  "verdict": "CONDITIONAL design correction before witnesses; no implementation grant",
+  "product_commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "records_commit": "3a84585ee2f66f9fd63b051ca472110a34748328",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645.md",
+      "bytes": 21838,
+      "sha256": "6c6cb7e20bb0f8399be0e7df8e6ee3fe27b268b99bad0c6c41eeb944f91a66a8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645-input-audit.json",
+      "bytes": 28367,
+      "sha256": "fdecd6339065a1bb50ca4059d4fea5b847f234b88727e89bdbb3e18df84a7287"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-DESIGN-DOOR-4645-read-receipt.json",
+      "bytes": 11387,
+      "sha256": "45549183d72ec1c784b7f4c441c559de6bd96a66f3c5846b4034203b105aac96"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650.md",
+      "bytes": 26581,
+      "sha256": "b992c316724158c4be5ec3e89f3c13c313779e321aa192700994784dd1269bc1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650-final-manifest.json",
+      "bytes": 18520,
+      "sha256": "37af1c7288736c94043667b56ac85e25b7a34d1fd97527bb7d605e38a25cf8a0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650-manifest.json",
+      "bytes": 17643,
+      "sha256": "e7032ac14cdb646e588a8b38230857323fd33aa9afeb7e0c978da8b3296577c0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-handoff-frontier-4650.md",
+      "bytes": 3522,
+      "sha256": "131a9b1a42ebf207f258cb99b100e2b0d0dde6e00d268c09e250541a5605df44"
+    }
+  ],
+  "source_inputs": "Exact33-input verification and current-source bindings in input-audit; scoped own substantive reading in read-receipt. No universal35-input independent verification claim.",
+  "resource_release": "No resource acquired; no runtime closure measurement. STOP."
+}

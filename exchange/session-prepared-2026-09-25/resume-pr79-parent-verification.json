@@ -1,0 +1,56 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T21:07:48.151083+00:00",
+  "records": [
+    {
+      "manifest": "doors/deflection-channel-ORDINARY-DOOR-4645.manifest.json",
+      "verified_whole_files": 55,
+      "sha256": "4367143e577f7a32f52692178a8c7a3980acdceb6a548ef06318b72164cdbe83"
+    },
+    {
+      "manifest": "doors/deflection-channel-BYPASS-DOOR-4651.manifest.json",
+      "verified_whole_files": 80,
+      "sha256": "4917251944d716ce7f8a703cb7e72f8b2d9035237b55e73b15380a76e7543744"
+    }
+  ],
+  "states": [
+    {
+      "path": "~/Work/Libration AI Platform",
+      "head": "cc207fd5e66645188f922f54b4ccd6929262b01d",
+      "branch": "main",
+      "status": ""
+    },
+    {
+      "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923",
+      "head": "3a84585ee2f66f9fd63b051ca472110a34748328",
+      "branch": "claude/checkpoint-continuation-20260923",
+      "status": "M exchange/DOCKET-2026-09-26.md\n M exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md\n M session/HANDOFF_LOG.md\n?? exchange/session-prepared-2026-09-25/resume-build-20260929.json\n?? exchange/session-prepared-2026-09-25/resume-build-20260929.py"
+    },
+    {
+      "path": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "branch": "codex/tenant-head-proof-4650",
+      "status": ""
+    },
+    {
+      "path": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "branch": "codex/deflection-channel-root",
+      "status": ""
+    },
+    {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "branch": "codex/living-signed-comparison-4650",
+      "status": ""
+    },
+    {
+      "path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "head": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+      "branch": "codex/deflection-channel-predecessor-door",
+      "status": ""
+    }
+  ],
+  "scope": "Read-only current whole manifest and checkout audit; no daemon/runtime inspection."
+}

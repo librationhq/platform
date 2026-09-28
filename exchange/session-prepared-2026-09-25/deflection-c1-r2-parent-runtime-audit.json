@@ -1,0 +1,15 @@
+{
+  "source": {
+    "packages/spine/api/app.py": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+    "packages/spine/tests/test_deflection_channel.py": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c"
+  },
+  "whole12_pass": true,
+  "actual_route_entries": 28,
+  "conserved_observations": 15,
+  "positive_closure_identities": 2,
+  "elapsed_seconds": 17.36558820900973,
+  "completed": "2026-09-28T21:11:00.964247+00:00",
+  "roles": "Unchanged actual spine_app equality assertion passed; role values not separately printed.",
+  "original_harness_failure_preserved": true,
+  "read_scope": "Full unittest and controller result; complete stdout observations parsed; source supplement and proposed probe/controller read whole; no final independent disposition yet."
+}

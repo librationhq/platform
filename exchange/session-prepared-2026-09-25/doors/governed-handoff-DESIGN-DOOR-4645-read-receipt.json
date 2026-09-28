@@ -1,0 +1,236 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "independent substantive read receipt and no-resource release",
+  "time_utc": "2026-09-28T21:15:27.196887+00:00",
+  "source_scopes": [
+    {
+      "path": "ARCHITECTURE.md",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "bytes": 155474,
+      "substantive_read_scope": "Targeted three-lock paragraphs, L603\u2013692,880\u2013978,1016\u20131055,1305\u20131417; whole relevant \u00a75.8, not whole document."
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "bytes": 122608,
+      "substantive_read_scope": "Header/law including95\u2013110; whole affected rows listed in report. Broad truncated search not used for omitted rows; exact selected rows retrieved separately."
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "bytes": 18678,
+      "substantive_read_scope": "Relevant measurement law and whole AC2/AC4 rows,43\u201358 in final verification."
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "bytes": 116281,
+      "substantive_read_scope": "Whole ruling72 and surrounding420\u2013458."
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "bytes": 11326,
+      "substantive_read_scope": "Whole ruling100; initial85 lines contextual; no new ruling adopted."
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "bytes": 12625,
+      "substantive_read_scope": "1\u2013215 incl literal schema act and staging/event/outbox identity; specific90\u2013110 reread."
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "bytes": 10667,
+      "substantive_read_scope": "1\u201380 approval/token schema."
+    },
+    {
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "a8fb74923c47a40def0858a03c73375e034f16a0",
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+      "bytes": 2400,
+      "substantive_read_scope": "Whole small migration."
+    },
+    {
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "d1dcb3959cfbaab0a1072353681910cb6088caea",
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+      "bytes": 12202,
+      "substantive_read_scope": "60\u2013122 reservation,65\u2013111 reread; not whole migration."
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3",
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "bytes": 14422,
+      "substantive_read_scope": "1\u2013155 relevant page/contact/ack schema."
+    },
+    {
+      "path": "packages/spine/notify/freeze.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "199a2297748dd9144ee7de2103941b59a256a92e",
+      "sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75",
+      "bytes": 9486,
+      "substantive_read_scope": "1\u2013165 freeze API and relevant existing/absent-row behavior."
+    },
+    {
+      "path": "packages/spine/worker.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "a77f25b050fe57cbd9e15982dfb0ac3801868557",
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+      "bytes": 137443,
+      "substantive_read_scope": "1625\u20131745,2213\u20132245; additional organ/signature/world/window searches; not whole module."
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "bytes": 191483,
+      "substantive_read_scope": "1070\u20131118 current confirmation route."
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+      "bytes": 45653,
+      "substantive_read_scope": "45\u2013114 plus targeted directory/require-operator context; not entire module."
+    },
+    {
+      "path": "packages/spine/triage/release.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "bb4fbb2b517209c437e57beecf51d507e7990ee4",
+      "sha256": "56bc74e3fd2b54e75371155ee5a4334a4290e15b867b49bcb3fcceaab1f6ddd3",
+      "bytes": 4585,
+      "substantive_read_scope": "Whole module1\u201384."
+    },
+    {
+      "path": "packages/spine/paging.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "42017308d0981257ee1e152aaf76bcc12a349248",
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "bytes": 16774,
+      "substantive_read_scope": "1\u2013110,190\u2013296 plus targeted function/window/owner/ack searches; not whole module."
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+      "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a",
+      "bytes": 78102,
+      "substantive_read_scope": "Opening1\u201362 SEC5/no-person/no-drop context."
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "997acfb434903c73843178c930ba11ee71c24cc7",
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "bytes": 31887,
+      "substantive_read_scope": "82\u2013135 human attribution and445\u2013495 event/staging/quarantine handling; targeted adjacent searches."
+    },
+    {
+      "path": "packages/spine/statespec/model.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "7835f052dde16d5089f61ecd25f8ea8e73f052aa",
+      "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+      "bytes": 45503,
+      "substantive_read_scope": "710\u2013737 and targeted redirect vocabulary/state matches; no statespec execution."
+    },
+    {
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "basis": "3a84585ee2f66f9fd63b051ca472110a34748328",
+      "git_blob": "01dc525ed2981b8a597e6daf812e159b218fb5e7",
+      "sha256": "a6c6ce2855ebdf161ca0da94ec9caeb90a3546cceccb18b9380895186cd811a9",
+      "bytes": 172003,
+      "substantive_read_scope": "Current immutable C exact PR76/78/79 five-field records; no record edit."
+    },
+    {
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "basis": "3a84585ee2f66f9fd63b051ca472110a34748328",
+      "git_blob": "2389c47659bf7c28886da2d8a02b83dc0da754a5",
+      "sha256": "7bf2e155daf0da7b579432166eb73c0e6215e401952789310229b6d068da5bee",
+      "bytes": 539876,
+      "substantive_read_scope": "Targeted current immutable C contextual tail; prior runtime claims not independently remeasured."
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "e9be423cb54eeb083fa634b2d56119b0fe6708d6",
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4",
+      "bytes": 4177,
+      "substantive_read_scope": "Whole83-line migration."
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "8cee2801dc269fb194903a64bb64043a349b0534",
+      "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+      "bytes": 86409,
+      "substantive_read_scope": "PR79 diff and current409\u2013520 callback source; no runtime/re-signature."
+    },
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "ccb80d14ca240933382efb91809b98556ff916bb",
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a",
+      "bytes": 118406,
+      "substantive_read_scope": "1610\u20131681 current source guard/census and history."
+    },
+    {
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+      "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22",
+      "bytes": 28919,
+      "substantive_read_scope": "253\u2013370 actual catalogue count assertions."
+    },
+    {
+      "path": "packages/spine/tests/test_console_route_guard.py",
+      "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "d1d747f0b004efcca1f78a8766b2d4803830caa4",
+      "sha256": "187e733fd138537749852b4261f7174429f697ff638b6dd031adf281b3ab6fe3",
+      "bytes": 33632,
+      "substantive_read_scope": "Targeted derived-census source search only."
+    }
+  ],
+  "other_audited_inputs": "All remaining input-audit entries are byte-identity crosschecks only, except the whole proposal and manifests explicitly read. Two exclusions remain unverified.",
+  "worktree_final_observation": {
+    "path": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "HEAD": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "porcelain": ""
+  },
+  "resources": {
+    "lease_acquired": false,
+    "project_imports": 0,
+    "tests": 0,
+    "runtime_probes": 0,
+    "external_acts": 0,
+    "source_index_ref_mutations": 0,
+    "next_action": "STOP"
+  },
+  "lookup_limits": [
+    "Wrong manifest filename and overly specific ruling pattern returned no result before corrected reads.",
+    "An earlier combined read hit a wrong test_worker.py path; no test was run.",
+    "Broad ledger/source output truncated; load-bearing exact ranges/rows retrieved separately."
+  ]
+}

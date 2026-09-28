@@ -1,0 +1,21 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started": "2026-09-28T21:10:43.451169+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.py"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "SPINE_TEST_WORKER": "84",
+  "SPINE_WORKER": null,
+  "deadline_seconds": 300,
+  "release_sha256": "0318be1f237b67056ce81eb4665bcfa2e377e74ceba28bb0ffaba7e128e854a3",
+  "source_hashes": {
+    "packages/spine/api/app.py": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+    "packages/spine/tests/test_deflection_channel.py": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c"
+  },
+  "probe_sha256": "43b26f37c3fb834c039ff5250dcc26d1de9e23e3970eb5d29a67c4a84602564a",
+  "controller_sha256": "e83f58535f413830c9dc7c2955f21749d4cabe16acc1442d0ed716bd957819aa"
+}

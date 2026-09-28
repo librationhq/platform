@@ -1,0 +1,154 @@
+*Landed copy: 30 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.c1-r2-supplement.manifest.json",
+  "manifest_sha256": "e4d0d5ce0d3a2a055b6fcca4660e45a337a9f7f4cbd3c415c26580dda83e1fda",
+  "verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.c1-r2-supplement.md",
+      "bytes": 11447,
+      "sha256": "2a334e6d3513a6b093806d96dfcf7f51357704fa9f94f9d4ca62a83d7d782c6c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/controller-c1-r2.py",
+      "bytes": 6794,
+      "sha256": "e83f58535f413830c9dc7c2955f21749d4cabe16acc1442d0ed716bd957819aa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/controller-c1-r2.diff",
+      "bytes": 4511,
+      "sha256": "990da6cccc2711bd99d95e6f6255e4dd5550d2768593bd0d8f8e820f4f310743"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/c1-r2-original-preservation.json",
+      "bytes": 15366,
+      "sha256": "5384e0497387ad8531a226e0d1654b1998ce837bc846e8dab01605e10a8c2d39"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/c1-r2-outcome-audit.json",
+      "bytes": 1928,
+      "sha256": "bd92c9cb749989fdf644f1567797073f94abf8bcf1da64c3387368da67bc9faf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/C1_late_refusal_rollback/handler.py.txt",
+      "bytes": 6249,
+      "sha256": "604e06a124d11d22f4ae5c3d5baca1a5ee0137223b842600d91134323670e55d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/C1_late_refusal_rollback/result.json",
+      "bytes": 445,
+      "sha256": "da5b597814e894fb5d1b45342df0fa3792608e632a98c9cc0f1e1a181f8a584f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/C1_late_refusal_rollback/unittest.txt",
+      "bytes": 2394,
+      "sha256": "f7b7f143f230bc7c9de1590e44d9b39775d77e6e96c967da21cc662e25fd494f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/invocation.json",
+      "bytes": 947,
+      "sha256": "10c8a511c660ea9bc95a7d8082bde7f5e8711ef10405aff60898e1521e3344a5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/observations.jsonl",
+      "bytes": 538,
+      "sha256": "1855297fb0dcb37d19d6fec018e473e1026d83041fcce889429b79192e9df7f2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/pre-cleanup.json",
+      "bytes": 1409,
+      "sha256": "0444dd68f78dd5ad3ee593bf88fb39a8a623107adebe9823b260c09768578131"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/preflight.json",
+      "bytes": 328,
+      "sha256": "e14da814224bace831582111883e37146bd77d167158155c11d4318dfd317fbb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/result.json",
+      "bytes": 2266,
+      "sha256": "6100e9f6018729cf5c46489d05cfa5624d6a906f0bc5c3698905734b7a1609f3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/stderr.txt",
+      "bytes": 271,
+      "sha256": "343b0a9c2becdc600364e2fc4b9fdedb5dc2d56f93f643766031b1e82f534ab2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/stdout.txt",
+      "bytes": 34023,
+      "sha256": "e2dfea82235dfcb071b4e4dd43e919d6b4fc78af12544d4e738b6f23b4e6b421"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-c1-r2/summary.json",
+      "bytes": 709,
+      "sha256": "bbcc406ca8b1b2abe3a366b2f972a13ea8d2935386c7eebfbc136db07413790f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-c1-r2-runtime-release.json",
+      "bytes": 1433,
+      "sha256": "0318be1f237b67056ce81eb4665bcfa2e377e74ceba28bb0ffaba7e128e854a3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.manifest.json",
+      "bytes": 24868,
+      "sha256": "4917251944d716ce7f8a703cb7e72f8b2d9035237b55e73b15380a76e7543744"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.md",
+      "bytes": 15330,
+      "sha256": "69a15fd1f9812762f6ad71cf063a639fc7a4f10454acfe1238a99b8b3c567511"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.c1-source-supplement.md",
+      "bytes": 9235,
+      "sha256": "6213a711d1d5898df70682adc843b35299bba8813520fcac154dfb945dc174d0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.c1-source-supplement.manifest.json",
+      "bytes": 13552,
+      "sha256": "0f9bdd71d2a5659629abfc4fced23b169f3a2d04c38c7d79ad81cc541c92b002"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.py",
+      "bytes": 5043,
+      "sha256": "43b26f37c3fb834c039ff5250dcc26d1de9e23e3970eb5d29a67c4a84602564a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe.py",
+      "bytes": 11228,
+      "sha256": "c662c674877f092d1183f37bf55431c26e7c829ff98ce51078c1e01b51a7c46f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/controller.py",
+      "bytes": 5734,
+      "sha256": "932bd4a8e0ecc54188e99142943ceea4064328f2f06b971ba01117cba7556795"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/summary.json",
+      "bytes": 15683,
+      "sha256": "de92c42747fbdbab85832c15d671b70453afc0a2800f38f6ae2b2813cd38453f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/result.json",
+      "bytes": 8872,
+      "sha256": "e71c6b2bc84dc4f0e3f9e3451df01b49b1a67c15ef22f5fc471e454eef2350d0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/records-only-stop-direction.txt",
+      "bytes": 1316,
+      "sha256": "ee11433ebb099c080edf4a837d92fc9add6db13b4656bf63f675eb68b3731eae"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/final-record-audit.json",
+      "bytes": 6588,
+      "sha256": "d665eecaaa23e1aad197cbdef41e601025380312013e01be7d96826a08cfa827"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/source-receipts.json",
+      "bytes": 2001,
+      "sha256": "6370d4012077846d89089bedb083bdb1fe8e5b3336ac26cb9603c1b5ffbc17e8"
+    }
+  ],
+  "scope": "Whole identity checks; report and control runtime semantically read separately."
+}

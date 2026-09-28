@@ -1,0 +1,58 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started": "2026-09-28T21:10:43.451169+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.py"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "SPINE_TEST_WORKER": "84",
+  "SPINE_WORKER": null,
+  "deadline_seconds": 300,
+  "release_sha256": "0318be1f237b67056ce81eb4665bcfa2e377e74ceba28bb0ffaba7e128e854a3",
+  "source_hashes": {
+    "packages/spine/api/app.py": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+    "packages/spine/tests/test_deflection_channel.py": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c"
+  },
+  "probe_sha256": "43b26f37c3fb834c039ff5250dcc26d1de9e23e3970eb5d29a67c4a84602564a",
+  "controller_sha256": "e83f58535f413830c9dc7c2955f21749d4cabe16acc1442d0ed716bd957819aa",
+  "pid": 28579,
+  "child_returncode": 0,
+  "reaped": true,
+  "group_gone": true,
+  "timeout": false,
+  "elapsed_seconds": 17.36558820900973,
+  "observed": {
+    "48c1dadb6010157c78dfaadc12135f5e7172bafe041074dba0015d2ffef4c601": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T21:10:44.263965542Z",
+      "volumes": [
+        "f17477192c83c1071655e82188eecaa3d82d9677eee16cb6a181cc4eb626c996"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "completed": "2026-09-28T21:11:00.964247+00:00",
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "48c1dadb6010157c78dfaadc12135f5e7172bafe041074dba0015d2ffef4c601",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: 48c1dadb6010157c78dfaadc12135f5e7172bafe041074dba0015d2ffef4c601\n"
+    },
+    {
+      "kind": "volume",
+      "id": "f17477192c83c1071655e82188eecaa3d82d9677eee16cb6a181cc4eb626c996",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get f17477192c83c1071655e82188eecaa3d82d9677eee16cb6a181cc4eb626c996: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "name_absent_after": true,
+  "source_unchanged": true,
+  "limits": "350ms exact-name observations, finite normal run; no arbitrary descendant/host-loss guarantee"
+}

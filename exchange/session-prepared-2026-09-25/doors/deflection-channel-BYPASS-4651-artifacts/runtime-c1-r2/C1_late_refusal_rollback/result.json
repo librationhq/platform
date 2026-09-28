@@ -1,0 +1,15 @@
+{
+  "label": "C1_late_refusal_rollback",
+  "expectation": "expected_equivalent_committed_state",
+  "tests_run": 12,
+  "failures": [],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": true,
+  "mutant_http_entries": 28,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "e5895a454422d821c1b9150b092a50e5a834f163ff10c0f76258535850f7b914",
+  "expected_observation": true
+}

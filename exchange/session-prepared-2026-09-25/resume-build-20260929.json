@@ -1,0 +1,21 @@
+{
+  "at": "2026-09-29 02:36:32 IST",
+  "authority": "Live founder: The limits are back. Continue exactly from where you left off and pursue the goal.",
+  "product_head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "product_tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+  "records_head": "3a84585ee2f66f9fd63b051ca472110a34748328",
+  "ordinary_report_sha256": "91fa2710259e8f3e4a6730da357704ff1212f5d15317f4bab9a6a74bb7934c6e",
+  "incomplete_review_sha256": "69a15fd1f9812762f6ad71cf063a639fc7a4f10454acfe1238a99b8b3c567511",
+  "dispatches": [
+    {
+      "reviewer": "4651",
+      "scope": "Source-only copied-globals harness diagnosis and smallest repair proposal; no runtime or source edits; originals preserved."
+    },
+    {
+      "reviewer": "4645",
+      "scope": "Independent source-only governed-handoff proposal design and authority review; no implementation or runtime."
+    }
+  ],
+  "runtime_leases": [],
+  "holds": "Every specific existing rejection, pending sequencing, governance, sealed/vault, proof/status and real-use hold retained."
+}

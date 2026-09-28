@@ -1,0 +1,11 @@
+{
+  "scope": "Exactly three saved raw unified-diff context-space diagnostics. Original bytes retained; every other staged path passes. No global waiver.",
+  "path": "exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/probe-c1-r2-proposed.diff",
+  "sha256": "995e9f547fa9ee04f318391a3b6d9fe13838cd0db291c76a21cb4e9e097c6ba0",
+  "lines": [
+    17,
+    34,
+    35
+  ],
+  "exit": 2
+}
