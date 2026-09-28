@@ -38,6 +38,18 @@ unseen is reachable — but any future band-aware fence MUST NOT trust
 these rows without the set-diff upgrade (over the sealed people lists);
 that trust would be a P0.
 
+**2026-09-28 — PR-66, correction to the historical count ceiling above.**
+For unchanged criteria this function now recovers the exact approved people
+from the immutable approval's bound snapshot references, including superseded
+memberships and revoked declarations. Missing, ambiguous or inconsistent
+identity evidence refuses; it is never guessed from a count. ANY approved
+person absent from the actual fresh assessment re-touches, including equal-count
+and net-positive swaps. Only additions-only changes reach the unchanged band.
+Criteria changes still invalidate before identity interpretation. The fresh
+assessment seals independently before a later identity refusal; this is not a
+whole-call rollback. Existing send fences and the rides branch's separate
+concurrency ceiling are unchanged; no band-aware sending or full B-5 is claimed.
+
 **NOT BUILT (named, G-21-gated):** the `notice_active` → `corrected`
 REVISION branch. Nothing can reach `notice_active` until delivery exists,
 so building it now would be dead code no witness can reach through real
@@ -66,11 +78,88 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from uuid import UUID
+
+from packages.spine.criteria.people import assert_active_card
 
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.tenancy import assert_session_tenant
+
+
+
+def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
+    """Recover complete historical identities inside the caller's card context.
+
+    Every trace is one person, every reason must resolve exactly once across
+    both source tables. Source-row cardinality survives even a same-person UUID
+    collision. Supersession/revocation changes today's set, not whom an earlier
+    approval named. Failure text intentionally contains no person or reason ID.
+    """
+    refusal = "approved audience identity evidence is unavailable or inconsistent"
+    if (type(count) is not int or count < 0 or type(traces) is not list
+            or len(traces) != count):
+        raise ValueError(refusal)
+    reasons = []
+    for trace in traces:
+        if type(trace) is not dict:
+            raise ValueError(refusal)
+        refs, size = trace.get("reason_refs"), trace.get("reason_count")
+        if (type(refs) is not list or not refs or type(size) is not int
+                or size != len(refs)):
+            raise ValueError(refusal)
+        normalized = []
+        for ref in refs:
+            if type(ref) is not str:
+                raise ValueError(refusal)
+            try:
+                normalized.append(str(UUID(ref)))
+            except ValueError:
+                raise ValueError(refusal) from None
+        reasons.append(normalized)
+    if not reasons:  # Only the explicitly known-empty count/trace pair.
+        return set()
+    refs = sorted({ref for trace in reasons for ref in trace})
+    cur.execute(
+        "SELECT membership_id::text, member_ref FROM spine.memberships "
+        "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) UNION ALL "
+        "SELECT dep_id::text, member_ref FROM spine.declared_dependencies "
+        "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+        (tenant_id, refs, tenant_id, refs))
+    resolved = {ref: [] for ref in refs}
+    for ref, member in cur.fetchall():
+        if ref not in resolved or type(member) is not str or not member.strip():
+            raise ValueError(refusal)
+        resolved[ref].append(member)
+    if any(len(members) != 1 for members in resolved.values()):
+        raise ValueError(refusal)
+    people = set()
+    for trace in reasons:
+        members = {resolved[ref][0] for ref in trace}
+        if len(members) != 1:
+            raise ValueError(refusal)
+        people.update(members)
+    if len(people) != count:
+        raise ValueError(refusal)
+    return people
+
+
+def _candidate_people(assessed) -> set[str]:
+    """Use only the actual independently sealed assessment's deduped people."""
+    refusal = "candidate audience identity evidence is unavailable or inconsistent"
+    count = assessed.get("recipient_count")
+    people = getattr(assessed.get("audience"), "people", None)
+    if (type(count) is not int or count < 0 or type(people) not in (tuple, list)
+            or len(people) != count):
+        raise ValueError(refusal)
+    members = [getattr(person, "member_ref", None) for person in people]
+    if any(type(member) is not str or not member.strip() for member in members):
+        raise ValueError(refusal)
+    identities = set(members)
+    if len(identities) != count:
+        raise ValueError(refusal)
+    return identities
 
 
 def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
@@ -124,33 +213,39 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 "founder's open fork, recorded in fix_plan, not a remedy "
                 "this guard may promise")
         cur.execute(
-            "SELECT n.state, n.approval_id, s.criteria_version, "
-            "s.recipient_count "
-            "FROM spine.notices n "
-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-            "JOIN spine.impact_snapshots s "
-            # census R5: the approvals join above is held by a composite
-            # FK (0006); this one was not — the tenant leg is the belt
-            # that FK would be.
-            "  ON s.tenant_id = n.tenant_id "
-            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+            "SELECT n.state, n.approval_id, a.card_id, a.artifact "
+            "FROM spine.notices n LEFT JOIN spine.approvals a "
+            "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
             "WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tenant_id, notice_id))
         row = cur.fetchone()
-    if row is None:
-        # the notice exists (bound above) but joins no approval: a
-        # draft/pending notice has no approved baseline, and reassessment
-        # is ABOUT an approval.
-        with conn.cursor() as cur:
-            cur.execute("SELECT state FROM spine.notices WHERE "
-                        "tenant_id = %s AND notice_id = %s",
-                        (tenant_id, notice_id))
-            state = cur.fetchone()[0]
-        raise ValueError(
-            f"notice {notice_id!r} is {state!r} with no approved baseline — "
-            "reassessment diffs against an APPROVAL; run assess_and_draft "
-            "for a first look")
-    state, baseline_approval, approved_criteria, previous_count = row
+        if row is None or row[1] is None:
+            # No current ceremony: do not substitute a newest snapshot.
+            state = row[0] if row is not None else "unavailable"
+            raise ValueError(
+                f"notice {notice_id!r} is {state!r} with no approved baseline — "
+                "reassessment diffs against an APPROVAL; run assess_and_draft "
+                "for a first look")
+        state, baseline_approval, approval_card, artifact = row
+        refusal = "approved baseline binding is unavailable or inconsistent"
+        if (str(approval_card) != str(card_id) or type(artifact) is not dict
+                or type(artifact.get("snapshot_id")) is not str):
+            raise ValueError(refusal)
+        try:
+            snapshot_id = str(UUID(artifact["snapshot_id"]))
+        except ValueError:
+            raise ValueError(refusal) from None
+        # Snapshot ID is validated before SQL casts, and both bindings are
+        # explicit. The current approval's immutable artifact is the basis.
+        cur.execute(
+            "SELECT criteria_version, recipient_count, inclusion_traces, "
+            "card_id, harm_correction FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s AND snapshot_id = %s",
+            (tenant_id, snapshot_id))
+        snapshot = cur.fetchone()
+        if snapshot is None or str(snapshot[3]) != str(card_id) or snapshot[4]:
+            raise ValueError(refusal)
+        approved_criteria, previous_count, approved_traces = snapshot[:3]
     if state == "notice_active":
         raise ValueError(
             "the notice is ACTIVE: its second look is the corrected-REVISION "
@@ -169,25 +264,32 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                        entities=entities, now=now,
                        criteria_version=criteria_version)
     new_count = assessed["recipient_count"]
-    delta = new_count - previous_count
 
     if criteria_version != approved_criteria:
+        # Binding is required; identity evidence and delta arithmetic are not.
         classification = "invalidated"
         cause = (f"criteria changed {approved_criteria!r} → "
                  f"{criteria_version!r}")
-    elif delta < 0:
-        # 0007: a removal cannot ride unratified — the approver re-sees.
-        classification = "retouch"
-        cause = f"audience shrank by {-delta} (removals never ride)"
-    elif delta <= max(int(previous_count * 0.10), 20):
-        # §7d row 7's band: within +10% OR +20 members. int() floors:
-        # banker's round() admitted a 1-member overrun past BOTH prongs
-        # at half-boundaries (door P3).
-        classification = "rides"
-        cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
     else:
-        classification = "retouch"
-        cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            assert_active_card(cur, tenant_id, card_id)
+            approved = _approved_people(cur, tenant_id=tenant_id,
+                                        traces=approved_traces, count=previous_count)
+        candidate = _candidate_people(assessed)
+        removed = approved - candidate
+        delta = new_count - previous_count
+        if removed:
+            # 0007: ANY removal re-touches, including net-positive churn.
+            classification = "retouch"
+            cause = f"audience removed {len(removed)} (removals never ride)"
+        elif delta <= max(int(previous_count * 0.10), 20):
+            # Existing literal band, including its known-zero behavior.
+            classification = "rides"
+            cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
+        else:
+            classification = "retouch"
+            cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
 
     with conn.transaction():
         with conn.cursor() as cur:
