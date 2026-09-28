@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+Recognize explained verifier conclusions without weakening controls
+
+Use one anchored unique verdict-line check for capture completion and
+retained validation, preserving return codes and raw output. Reject
+missing, malformed, duplicate or contradictory conclusions; additional
+verification must carry its head claim on the GREEN conclusion itself.
+Add synthetic red-first coverage without changing existing test bodies.
+
+Landing-Basis: unattended · PR-51 · prepared explained-verdict cure; independent doors and fresh integration/replay pending
+Codex-Session: maker4651 · stranger-explain-verdict-cure · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

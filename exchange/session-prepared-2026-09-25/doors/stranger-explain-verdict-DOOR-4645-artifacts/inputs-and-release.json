@@ -1,0 +1,32 @@
+{
+  "inputs": [
+    {
+      "path": "briefs/stranger-explain-verdict-DOOR-4645.md",
+      "bytes": 2472,
+      "sha256": "54d048fc4aa3550769e47e45ba9d31f4fb8d5da3f5fded9cd02a1a7b95308137"
+    },
+    {
+      "path": "makers/stranger-explain-verdict-CURE-4651.md",
+      "bytes": 9427,
+      "sha256": "13dfaf797a34936b2514808e720ff20bb996b3226a68622c43692d71724a1690"
+    },
+    {
+      "path": "makers/stranger-explain-verdict-artifacts/artifact-manifest.json",
+      "bytes": 6394,
+      "sha256": "f244f310c1ef6f191a7c767b0917478bd6419918fbd341a5dde19e4e8f12b27c"
+    },
+    {
+      "path": "makers/stranger-explain-verdict-artifacts/register-revert-DRAFT.md",
+      "bytes": 1274,
+      "sha256": "b4a3a82d7a2da8c3cec64201ac11cf6fa9babb4177bc5b57c65a2bb6e3c6e4e4"
+    }
+  ],
+  "release": {
+    "head": "77475881def7f3594806c7e94623d0ab50b100c8",
+    "branch": "codex/stranger-explain-verdict-door-4645",
+    "status": "",
+    "prior_branch": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "lease_acquired": false,
+    "background_work": false
+  }
+}

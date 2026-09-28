@@ -1,0 +1,161 @@
+*Landed copy: 24 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "original_replay_still_failed": true,
+  "original_files_unchanged": 83,
+  "verified_partial_digests": 79,
+  "retained_14_controls": [
+    {
+      "event": "event-00005.json",
+      "label": "primary",
+      "returncode": 0,
+      "conclusion": "GREEN: 7 anchored card(s); all 121 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "raw_stdout_sha256": "49359ca7953f83fd56ceb9421e4cde59eef69c7755ea1523ec3345d96f9cf1c7"
+    },
+    {
+      "event": "event-00008.json",
+      "label": "rewrite",
+      "returncode": 1,
+      "conclusion": "RED [canonical]: event seq 1 \u2014 the canonical bytes do not reflect the event's own columns",
+      "raw_stdout_sha256": "f0510ef745f92709ff4d34b1587eff4c9b25b09ea2ad8a45f70559c4ba6ea96b"
+    },
+    {
+      "event": "event-00014.json",
+      "label": "primary",
+      "returncode": 0,
+      "conclusion": "GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "raw_stdout_sha256": "37c14b4a3b1d110546168fa13176805de8d4edbcaccfec823c1f755a8d2fc9ac"
+    },
+    {
+      "event": "event-00017.json",
+      "label": "rewrite",
+      "returncode": 1,
+      "conclusion": "RED [canonical]: event seq 23 \u2014 the canonical bytes do not reflect the event's own columns",
+      "raw_stdout_sha256": "0d44e1b62cfe9461a85a3a8839ce2fc1eb508e82f7e8b1582346e0ed9e34cf8d"
+    },
+    {
+      "event": "event-00023.json",
+      "label": "primary",
+      "returncode": 0,
+      "conclusion": "GREEN: 1 anchored card(s); all 46 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "raw_stdout_sha256": "72cb7ae9e54e27054311eeea6e1ab42d9ef768dbf335e621e3eb5cc05061acb3"
+    },
+    {
+      "event": "event-00026.json",
+      "label": "rewrite",
+      "returncode": 1,
+      "conclusion": "RED [canonical]: event seq 26 \u2014 the canonical bytes do not reflect the event's own columns",
+      "raw_stdout_sha256": "cca60527e79aeae5784d2ce07adfc8e812a40ec3cf68e437a82664a57e119159"
+    },
+    {
+      "event": "event-00032.json",
+      "label": "primary",
+      "returncode": 0,
+      "conclusion": "GREEN: 6 anchored card(s); all 52 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "raw_stdout_sha256": "1fd340285290b21097069670c4f86c6fc1c51645b9c4c5537cc144ce3e73bbb8"
+    },
+    {
+      "event": "event-00035.json",
+      "label": "rewrite",
+      "returncode": 1,
+      "conclusion": "RED [canonical]: event seq 52 \u2014 the canonical bytes do not reflect the event's own columns",
+      "raw_stdout_sha256": "8ba1ba849b78f4ea731269454157a49fd10b8406af225a2b10de064c4288f0e5"
+    },
+    {
+      "event": "event-00041.json",
+      "label": "primary",
+      "returncode": 0,
+      "conclusion": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "raw_stdout_sha256": "33e773388cd63267d2bd3e5e69a1316c5112195cdae71d9b8fc0eddb4b55ff96"
+    },
+    {
+      "event": "event-00044.json",
+      "label": "flipped.json",
+      "returncode": 1,
+      "conclusion": "RED [canonical]: event seq 44 \u2014 the canonical bytes do not reflect the event's own columns",
+      "raw_stdout_sha256": "c95b8d2620b984fd1f2e824cb49f65b61ec485468a9703c898e360e1493cc600"
+    },
+    {
+      "event": "event-00046.json",
+      "label": "rewritten.json",
+      "returncode": 1,
+      "conclusion": "RED [truncation]: the chain head is seq 44, the pinned seq, but its row_hash is not the pinned row_hash \u2014 the head, or an earlier event with the chain re-derived after it, was rewritten",
+      "raw_stdout_sha256": "1b651e87ec9c802ec4fe7a831baa99e56f95619ca66b43d9041c12b377ea8134"
+    },
+    {
+      "event": "event-00048.json",
+      "label": "rewritten-unpinned.json",
+      "returncode": 1,
+      "conclusion": "RED [merkle]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 no checkpoint carries this card's recomputed Merkle root",
+      "raw_stdout_sha256": "0dad398d841d9b353177013a445edfbbdd78dddfaacbfe9b8d3ff05d70dfbb8e"
+    },
+    {
+      "event": "event-00050.json",
+      "label": "honest-ess.json",
+      "returncode": 0,
+      "conclusion": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "raw_stdout_sha256": "8f5fb086a117bc5bc545f8d81a3bba78b7f8ce823f4997d95571701a98e1b676"
+    },
+    {
+      "event": "event-00052.json",
+      "label": "planted.json",
+      "returncode": 1,
+      "conclusion": "RED [timestamp]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path",
+      "raw_stdout_sha256": "f61cf03f041ce266ecdd5292a0023417a70eab72ddb19676e122b71ef8170121"
+    }
+  ],
+  "new_published_invocations": [
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "~/.codex/worktrees/platform-landing/Libration AI Platform/verifier/verify_libration_export.py",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-honest-ess/input.json",
+        "--ca",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-honest-ess/public-ca.crt",
+        "--openssl",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-honest-ess/openssl-ess",
+        "--explain",
+        "--head",
+        "44:71eec54d7a7b113185d8ff8b6aa2d5313eebb3ab7923763f29403486e07af28a"
+      ],
+      "timeout": 30,
+      "environment": {
+        "PATH": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/codex-path:~/.bun/bin:~/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:~/.codex/tmp/arg0/codex-arg0Lw8vm1:/Applications/ChatGPT.app/Contents/Resources/codex-cli/codex-path:~/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override:~/.bun/bin:~/.local/bin:~/.docker/bin:~/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback:/Applications/ChatGPT.app/Contents/Resources:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS",
+        "TMPDIR": "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit": 0,
+      "expected": 0,
+      "conclusion": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout_sha256": "ce52a8c9bdbeb4185b94e49fb418acf8d0d96087387ff2b5ead515130f47149f",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "new bounded published-verifier process using byte-identical retained fictional control/CA/shim; new paths/results, not original replay or TSA acquisition"
+    },
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "~/.codex/worktrees/platform-landing/Libration AI Platform/verifier/verify_libration_export.py",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-planted/input.json",
+        "--ca",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-planted/public-ca.crt",
+        "--openssl",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-planted/openssl-ess",
+        "--explain",
+        "--head",
+        "44:71eec54d7a7b113185d8ff8b6aa2d5313eebb3ab7923763f29403486e07af28a"
+      ],
+      "timeout": 30,
+      "environment": {
+        "PATH": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/codex-path:~/.bun/bin:~/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:~/.codex/tmp/arg0/codex-arg0Lw8vm1:/Applications/ChatGPT.app/Contents/Resources/codex-cli/codex-path:~/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/override:~/.bun/bin:~/.local/bin:~/.docker/bin:~/.cache/codex-runtimes/codex-primary-runtime/dependencies/bin/fallback:/Applications/ChatGPT.app/Contents/Resources:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS",
+        "TMPDIR": "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "exit": 1,
+      "expected": 1,
+      "conclusion": "RED [timestamp]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path",
+      "stdout_sha256": "f61cf03f041ce266ecdd5292a0023417a70eab72ddb19676e122b71ef8170121",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scope": "new bounded published-verifier process using byte-identical retained fictional control/CA/shim; new paths/results, not original replay or TSA acquisition"
+    }
+  ]
+}

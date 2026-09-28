@@ -1,0 +1,205 @@
+{
+  "source": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "original_result_identity": {
+    "bytes": 12348,
+    "sha256": "7737922175a9c7e8346c3109542dbaeb583df97ac00d73f173a3ed029b3b4726"
+  },
+  "original_supervisor_identity": {
+    "bytes": 218,
+    "sha256": "0bfe47f5097cfbc4ed48c9c5330dfac006f4b6bdbf9af29a6c03131c976ed22a"
+  },
+  "original_run_id": "17514131acae4634b69cacbccd851046",
+  "original_error": "Refused: original CLI outcome does not match control",
+  "original_tests_complete": true,
+  "original_evidence_complete": false,
+  "original_ceremony_complete": false,
+  "original_resource_cleanup": "unmeasured",
+  "original_text_output": "test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG (packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG) ... ok\ntest_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT (packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT) ... ok\ntest_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them (packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them) ... ok\ntest_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night (packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night) ... ok\ntest_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE (packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE) ... ok\ntest_the_LEDGER_tells_the_truth (packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 107.685s\n\nOK\n",
+  "original_files_unchanged": 83,
+  "partial_artifacts_digest_matched": 79,
+  "events": 60,
+  "blobs": 19,
+  "original_controls": [
+    {
+      "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "GREEN: 7 anchored card(s); all 121 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout": "GREEN: 7 anchored card(s); all 121 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card bf174766-9af4-40a2-8780-019b5969fbdf at 2026-09-28T07:49:14Z (checkpoint c72ea337-cb78-4896-a352-e7b6e177966f)\nanchored: card 93c5607a-d3c1-41d4-85a3-b81b82690317 at 2026-09-28T07:49:14Z (checkpoint b0642c01-acf9-46ff-9ef9-04658d31e734)\nanchored: card 9becbf12-ee74-4ba5-b19c-bb71b585da3d at 2026-09-28T07:49:14Z (checkpoint dedc717d-1c24-4ec3-9991-b714231740fa)\nanchored: card de84aa98-4564-4c08-97ab-8bd246ee64b4 at 2026-09-28T07:49:14Z (checkpoint eb57eaef-bed3-4388-8ab0-10d98e5ad947)\nanchored: card 97122b92-8f3a-4940-96fa-47e657c64285 at 2026-09-28T07:49:14Z (checkpoint 935c02ed-acd0-4eb1-b55e-d55b19d2b17e)\nanchored: card 5e7a19d1-1a29-495e-918c-1a6bd8a2a284 at 2026-09-28T07:49:14Z (checkpoint aedb923b-c7b9-4910-a6da-d8ef5f651fe7)\nanchored: card d53c50c8-a165-485a-b851-8516ef146f7b at 2026-09-28T07:49:15Z (checkpoint 8cec4b88-00cc-42b7-bc7c-1fb323739ff9)\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [canonical]: event seq 1 \u2014 the canonical bytes do not reflect the event's own columns",
+      "stdout": "RED [canonical]: event seq 1 \u2014 the canonical bytes do not reflect the event's own columns\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout": "GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card e5541b68-244c-4347-ab11-d6486dc50375 at 2026-09-28T07:49:33Z (checkpoint 10d5ed83-1b9d-429b-9d55-fcce7f4c6b16)\nanchored: card 18ce1990-e211-4be7-a379-7fc87ae966da at 2026-09-28T07:49:32Z (checkpoint 2b1bcaf3-cd3f-457b-824b-367999c81df1)\nanchored: card 36b24b02-bb7e-44d0-bbf6-c4e5868ccbe4 at 2026-09-28T07:49:33Z (checkpoint 91fb28cb-4877-408e-bf56-62b98441bb30)\nanchored: card 4a7d91db-e126-4d5d-b9bd-07595b3f17fe at 2026-09-28T07:49:33Z (checkpoint 93b1bd66-56c2-4fd0-97fd-f96658b923fc)\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [canonical]: event seq 23 \u2014 the canonical bytes do not reflect the event's own columns",
+      "stdout": "RED [canonical]: event seq 23 \u2014 the canonical bytes do not reflect the event's own columns\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "GREEN: 1 anchored card(s); all 46 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout": "GREEN: 1 anchored card(s); all 46 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card beb85965-1734-4582-ad84-0145164537b0 at 2026-09-28T07:50:00Z (checkpoint a401b9c8-3057-4d62-8450-b51ed1af71a7)\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [canonical]: event seq 26 \u2014 the canonical bytes do not reflect the event's own columns",
+      "stdout": "RED [canonical]: event seq 26 \u2014 the canonical bytes do not reflect the event's own columns\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "GREEN: 6 anchored card(s); all 52 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout": "GREEN: 6 anchored card(s); all 52 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card 1b1b2307-3f63-4242-9e29-6c8bbec59425 at 2026-09-28T07:50:24Z (checkpoint e4842f81-5307-4696-a75d-08b0d9ee5afa)\nanchored: card fb4a6294-1eba-4e9d-a9ed-a1b67a083b3c at 2026-09-28T07:50:24Z (checkpoint ff6f8850-bc6e-420c-8c30-226c173065d3)\nanchored: card 6836b349-dffd-4341-a757-754cd3634128 at 2026-09-28T07:50:24Z (checkpoint 005f5eb6-396e-4a91-b183-65b6b1936689)\nanchored: card 2396ddc6-2d11-4035-aeef-e253bcaebc3b at 2026-09-28T07:50:24Z (checkpoint cab4dd90-4df4-4327-96df-7f8891177917)\nanchored: card 99410d74-0a91-4123-bbf3-967ecd30447a at 2026-09-28T07:50:24Z (checkpoint 003eea4c-e84e-4865-869a-e977014dbac3)\nanchored: card 43342aa9-6542-45cd-8a72-17abdbcaedd4 at 2026-09-28T07:50:24Z (checkpoint 4251af7e-96b4-4fe1-a877-07209398c7fe)\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [canonical]: event seq 52 \u2014 the canonical bytes do not reflect the event's own columns",
+      "stdout": "RED [canonical]: event seq 52 \u2014 the canonical bytes do not reflect the event's own columns\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card 18d3af87-e879-4a14-a1c1-26cb7782758c at 2026-09-28T07:50:42Z (checkpoint 1f9f6421-c0dc-42b4-b309-116ed4c54470)\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "flipped.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [canonical]: event seq 44 \u2014 the canonical bytes do not reflect the event's own columns",
+      "stdout": "RED [canonical]: event seq 44 \u2014 the canonical bytes do not reflect the event's own columns\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "rewritten.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [truncation]: the chain head is seq 44, the pinned seq, but its row_hash is not the pinned row_hash \u2014 the head, or an earlier event with the chain re-derived after it, was rewritten",
+      "stdout": "RED [truncation]: the chain head is seq 44, the pinned seq, but its row_hash is not the pinned row_hash \u2014 the head, or an earlier event with the chain re-derived after it, was rewritten\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "rewritten-unpinned.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": true,
+      "candidate_conclusion": "RED [merkle]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 no checkpoint carries this card's recomputed Merkle root",
+      "stdout": "RED [merkle]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 no checkpoint carries this card's recomputed Merkle root\n",
+      "stderr": "",
+      "mode": "ordinary"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "honest-ess.json",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "old_prefix_accepts": false,
+      "candidate_conclusion": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "stdout": "  canonical: 44 events reflect their columns\n  chain: linked and genesis-rooted\n  head: reaches the pinned head\n    token: cms-verify + imprint-bytes OK (the ESS wrinkle path; CA /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-hssvtpc8/ca.crt)\n  merkle+timestamp: 1 card(s) anchored\nGREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card 18d3af87-e879-4a14-a1c1-26cb7782758c at 2026-09-28T07:50:42Z (checkpoint 1f9f6421-c0dc-42b4-b309-116ed4c54470)\n",
+      "stderr": "",
+      "mode": "ESS-emulation"
+    },
+    {
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "planted.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "old_prefix_accepts": false,
+      "candidate_conclusion": "RED [timestamp]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path",
+      "stdout": "  canonical: 44 events reflect their columns\n  chain: linked and genesis-rooted\n  head: reaches the pinned head\n    token: cms chain OK but imprint does not equal the digest\nRED [timestamp]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path\nunverified: checkpoint 1f9f6421-c0dc-42b4-b309-116ed4c54470 [timestamp] over card 18d3af87-e879-4a14-a1c1-26cb7782758c's root\n",
+      "stderr": "",
+      "mode": "ESS-emulation"
+    }
+  ],
+  "six_published_layer_framing_cases": [
+    {
+      "layer": "canonical",
+      "verdict": "RED [canonical]: fictional refusal"
+    },
+    {
+      "layer": "chain",
+      "verdict": "RED [chain]: fictional refusal"
+    },
+    {
+      "layer": "coverage",
+      "verdict": "RED [coverage]: fictional refusal"
+    },
+    {
+      "layer": "merkle",
+      "verdict": "RED [merkle]: fictional refusal"
+    },
+    {
+      "layer": "timestamp",
+      "verdict": "RED [timestamp]: fictional refusal"
+    },
+    {
+      "layer": "truncation",
+      "verdict": "RED [truncation]: fictional refusal"
+    }
+  ],
+  "limits": "Read-only parsing of retained outputs and six synthetic strings; no published-verifier process, original replay rerun, successful validate_child or source/result mutation."
+}

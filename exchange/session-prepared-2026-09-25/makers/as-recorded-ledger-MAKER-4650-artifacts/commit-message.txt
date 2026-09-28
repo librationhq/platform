@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+feat: add authenticated stored-time ledger selection
+
+PR52, T2 near evidence and proof truth. Add an operator-authenticated sibling ledger read with an explicit timezone-aware inclusive cutoff. Select sealed events by stored recorded_at, preserve sequence presentation, and report the current tenant chain check separately. One SQL event snapshot supplies presence, selection, chain and observation time. This is not commit-time visibility, a historical state projection, or full AC9.
+
+Work manifest: additive ledger model/query/helper and API route; new real authenticated DB/API witnesses; generated architecture map. Incumbent helper bytes and all incumbent API definitions remain exact. No schema, event writer, export, verifier, UI, permission or old test changes.
+
+Red: two new real API witnesses refused with404 against unchanged production. Candidate: 57 focused tests pass, including unchanged ledger/session/tenant/route and suite integrity checks. A stronger explicit sequence-reference fixture then passes its four-test module. Six observed owned containers and six captured volumes positively closed across all runs. Independent ordinary and bypass review plus combined oracle remain owed; maker source preparation only.
+
+Landing-Basis: unattended · PR52 and ruling100 · bounded stored-timestamp ledger read; independent reviews pending
+Codex-Session: maker4650 · as-recorded-ledger · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

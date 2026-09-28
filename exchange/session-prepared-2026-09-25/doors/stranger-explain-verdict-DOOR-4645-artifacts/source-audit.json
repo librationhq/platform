@@ -1,0 +1,333 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "tree": "99d2a7657bdfe3b801973411ea5dfdb0f781d6bf",
+  "parent": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "metadata": "commit 77475881def7f3594806c7e94623d0ab50b100c8\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 13:35:08 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 13:35:08 2026 +0530\n\n    Recognize explained verifier conclusions without weakening controls\n    \n    Use one anchored unique verdict-line check for capture completion and\n    retained validation, preserving return codes and raw output. Reject\n    missing, malformed, duplicate or contradictory conclusions; additional\n    verification must carry its head claim on the GREEN conclusion itself.\n    Add synthetic red-first coverage without changing existing test bodies.\n    \n    Landing-Basis: unattended \u00b7 PR-51 \u00b7 prepared explained-verdict cure; independent doors and fresh integration/replay pending\n    Codex-Session: maker4651 \u00b7 stranger-explain-verdict-cure \u00b7 2026-09-28\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+  "maker_manifest_entries": [
+    {
+      "path": "PR51-readback.md",
+      "bytes": 1919,
+      "sha256": "bdff23baafe8791c9059392a7598547a14bd32938ea62c41c27e2d93c50e5ca9"
+    },
+    {
+      "path": "add-tests.py",
+      "bytes": 339,
+      "sha256": "6aa8ba47f2b86f7b7e20636604fd91665afcabddb15f173429e86caf98632d0d"
+    },
+    {
+      "path": "additive-tests.txt",
+      "bytes": 5985,
+      "sha256": "1c2ae8c9f95df434f4a23ee9c6f86b36b2ccf9dfa32d2ddb7ef0d3dd2b44d054"
+    },
+    {
+      "path": "all-five.log",
+      "bytes": 1188,
+      "sha256": "40765b9306748ff935b16a24d747e839232f71cdaf630757fc4ec74c6e43b29b"
+    },
+    {
+      "path": "apply-cure.py",
+      "bytes": 3429,
+      "sha256": "843df30494c18193f07f84d44e05a7f72009ce7443d213cffdf259a34774a2a0"
+    },
+    {
+      "path": "archmap.log",
+      "bytes": 416,
+      "sha256": "5a7e430b796e86dea84f2ff157d067d0f0089ec36152f19675b760599bf303b0"
+    },
+    {
+      "path": "checks.py",
+      "bytes": 1243,
+      "sha256": "4b5fbd57bedc0206d71acf6bc001b9dca47be374ca7c2b0fee6855c7dc875683"
+    },
+    {
+      "path": "commit-message.txt",
+      "bytes": 663,
+      "sha256": "9813ed390f9bef1f20b0a24684438098f6bdb30e5603b9b65b8f8ee563df6cf8"
+    },
+    {
+      "path": "diff-check.log",
+      "bytes": 427,
+      "sha256": "e742d971ed991b6c07030909c921c8e0513c3f99bfea82b02953d3a8d8bd16e4"
+    },
+    {
+      "path": "final.diff",
+      "bytes": 12359,
+      "sha256": "7d3789a689d1c0fc1469dd0d769288e58c38893e1737f820711a694f58bc9c6d"
+    },
+    {
+      "path": "finalize.py",
+      "bytes": 12263,
+      "sha256": "80a50ab66b4ffec160deae90685be544b6538da6f1152a5822a4af7ade3ac3a1"
+    },
+    {
+      "path": "focused.log",
+      "bytes": 9130,
+      "sha256": "bf5bb0bcfb4a2cd81cea393709bcbbbbe060ead3f4f1ce4aa50ae1af7dd2289c"
+    },
+    {
+      "path": "freeze.json",
+      "bytes": 1363,
+      "sha256": "102b6ebfce9dfccc01cd8a3fc768f13f719bd5a1c24901fed7edd611b4bc63eb"
+    },
+    {
+      "path": "frozen-output-revalidation.json",
+      "bytes": 374,
+      "sha256": "2f5f9a0f835c59d9c4950341aba07a635768e0f4a2398452a68f30506eb457e6"
+    },
+    {
+      "path": "intermediate-archmap.log",
+      "bytes": 416,
+      "sha256": "5a7e430b796e86dea84f2ff157d067d0f0089ec36152f19675b760599bf303b0"
+    },
+    {
+      "path": "intermediate-diff-check.log",
+      "bytes": 427,
+      "sha256": "e742d971ed991b6c07030909c921c8e0513c3f99bfea82b02953d3a8d8bd16e4"
+    },
+    {
+      "path": "intermediate-focused.log",
+      "bytes": 9130,
+      "sha256": "9e469065ad6e7fa63c9874975735245c0625e4f24d3b7f751e9a5c37443bdbed"
+    },
+    {
+      "path": "intermediate-python312.log",
+      "bytes": 7004,
+      "sha256": "f06ebf63069dbbc8cededd7999c968249fb10c93263ce225c19c6e70e1a54801"
+    },
+    {
+      "path": "malformed-case.py",
+      "bytes": 1007,
+      "sha256": "a4f8f10af3e0513f4caf7be50aff85a3d8772fee5e59e0b1f917748ad8ef592c"
+    },
+    {
+      "path": "numstat.txt",
+      "bytes": 121,
+      "sha256": "0ce3a872c128da981ff540b2c3b024839d4b034d4741ef217db11ff6d44d944c"
+    },
+    {
+      "path": "original-failed-replay-file-identities.json",
+      "bytes": 12341,
+      "sha256": "6e39eab9b97c2bedc96cac0a39ed9e8a6dd89dea99bc93319f340df045337031"
+    },
+    {
+      "path": "published-honest-ess/input.json",
+      "bytes": 77220,
+      "sha256": "daa25d7341831f325a82842c2359764a1c7adb2c3e06220d85998509c4288c64"
+    },
+    {
+      "path": "published-honest-ess/openssl-ess",
+      "bytes": 137,
+      "sha256": "dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6"
+    },
+    {
+      "path": "published-honest-ess/public-ca.crt",
+      "bytes": 1123,
+      "sha256": "552d652732f4b0440681a978fd5bb42c1c91b7323eeecb49d0cc4c495d4f049f"
+    },
+    {
+      "path": "published-honest-ess/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "published-honest-ess/stdout.txt",
+      "bytes": 629,
+      "sha256": "ce52a8c9bdbeb4185b94e49fb418acf8d0d96087387ff2b5ead515130f47149f"
+    },
+    {
+      "path": "published-planted/input.json",
+      "bytes": 77444,
+      "sha256": "ad1aa0a75d38c233039ebe500f1b685756a3422b6873d1e55a9cacf6f0c93ced"
+    },
+    {
+      "path": "published-planted/openssl-ess",
+      "bytes": 137,
+      "sha256": "dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6"
+    },
+    {
+      "path": "published-planted/public-ca.crt",
+      "bytes": 1123,
+      "sha256": "552d652732f4b0440681a978fd5bb42c1c91b7323eeecb49d0cc4c495d4f049f"
+    },
+    {
+      "path": "published-planted/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "published-planted/stdout.txt",
+      "bytes": 467,
+      "sha256": "f61cf03f041ce266ecdd5292a0023417a70eab72ddb19676e122b71ef8170121"
+    },
+    {
+      "path": "python312.log",
+      "bytes": 7004,
+      "sha256": "b363fe5e840f3db6b6506a234a20b9be04623708a8c0e1447279a5c24aaee705"
+    },
+    {
+      "path": "red-test-source.py",
+      "bytes": 39593,
+      "sha256": "9c0fb96e575e807809eb37806a694c952891c1b59f7a5df062a92e16b23d6cf2"
+    },
+    {
+      "path": "register-revert-DRAFT.md",
+      "bytes": 1274,
+      "sha256": "b4a3a82d7a2da8c3cec64201ac11cf6fa9babb4177bc5b57c65a2bb6e3c6e4e4"
+    },
+    {
+      "path": "retained-material-check.log",
+      "bytes": 522,
+      "sha256": "c80392e8ae62419f545a28d481f737763ea4bf7b058243da9f6c402d80027e31"
+    },
+    {
+      "path": "retained-material-check.py",
+      "bytes": 3187,
+      "sha256": "07914eaed5a8de529883d71dd57f1435f064708e8c39ddfc9de7978f24658829"
+    },
+    {
+      "path": "retained-material-results.json",
+      "bytes": 10167,
+      "sha256": "21f228e276efe0a3e2cc0663b36bdde77cb63d598199f264e452cf90f6a05795"
+    },
+    {
+      "path": "source/packages/spine/tests/stranger_capture.py",
+      "bytes": 28317,
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+    },
+    {
+      "path": "source/packages/spine/tests/test_stranger.py",
+      "bytes": 39658,
+      "sha256": "092d8f2f83d84887f1374f14f6b28d83496b1b79385905ece816a0748e38f224"
+    },
+    {
+      "path": "source/tools/stranger_sources.json",
+      "bytes": 2603,
+      "sha256": "4c27bd33c6fe8c9ded0fe9ca0164d392e3b4a3091ddf5c0fcb968a2242aac2ac"
+    },
+    {
+      "path": "source-audit.json",
+      "bytes": 3185,
+      "sha256": "09532ae094dad4b81b1cccaf44ecedc19297e4c481fe59d41b849b51b166c84e"
+    },
+    {
+      "path": "source-audit.py",
+      "bytes": 2399,
+      "sha256": "218f88d9041d8a207e7668c971b9b17a77fb3e4889dfca69538a13e25d2a543f"
+    },
+    {
+      "path": "synthetic-green.log",
+      "bytes": 6602,
+      "sha256": "e9e6d458e6b35d597fade16eb15c88bbdc2f5223d856a2065a0598c3bca8e669"
+    },
+    {
+      "path": "synthetic-red.log",
+      "bytes": 36701,
+      "sha256": "261b638ab073a9ff870fc58772f9521b9869ce75d14a8b2083311f63107d146a"
+    }
+  ],
+  "bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "unchanged": false
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "unchanged": true
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "unchanged": true
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "unchanged": true
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "unchanged": true
+    }
+  ],
+  "only_contract_change": [
+    "packages/spine/tests/stranger_capture.py"
+  ],
+  "whole_old_test_file_restored": true,
+  "old_direct_methods": 37,
+  "old_tests": 30,
+  "new_methods": [
+    "explained_stdout",
+    "synthetic_call_output",
+    "test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head",
+    "test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries",
+    "test_explained_control_verdicts_complete_without_rewriting_output",
+    "test_explained_control_verdicts_revalidate_after_integrity_passes"
+  ],
+  "capture_changed_existing_functions": [
+    "audit_exports",
+    "complete_exports"
+  ],
+  "published_red_layers": [
+    "canonical",
+    "chain",
+    "coverage",
+    "merkle",
+    "timestamp",
+    "truncation"
+  ],
+  "paths": [
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_stranger.py",
+    "tools/stranger_sources.json"
+  ]
+}

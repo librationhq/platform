@@ -1,0 +1,86 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "preserved_R8": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "preserved_PR51": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "new_source_PR52": "7ef5c855734d926c152624986eb66adfa2ca677c",
+  "head": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "tree": "260bdbaf3c95e88029760b3592192b4e0f148806",
+  "source_picks": 54,
+  "units": 22,
+  "commits_over_recorded_base": 55,
+  "new_pick_guards": [
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "maker_blob": "fc6cc4c9e4e175c3be2b58e3f8e8881284190353",
+      "integrated_blob": "fc6cc4c9e4e175c3be2b58e3f8e8881284190353",
+      "whole_diff_equal": true
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "maker_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "integrated_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "whole_diff_equal": true
+    },
+    {
+      "path": "packages/spine/console/ledger.py",
+      "maker_blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+      "integrated_blob": "63c97ac855438a487bc45fac923d72d35b9beabf",
+      "whole_diff_equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_ledger_as_recorded.py",
+      "maker_blob": "baad4559c619290a00960f691bf1454328f70b6e",
+      "integrated_blob": "baad4559c619290a00960f691bf1454328f70b6e",
+      "whole_diff_equal": true
+    }
+  ],
+  "delta_numstat": "8\t3\tARCHITECTURE_MAP.md\n31\t1\tpackages/spine/api/console_api.py\n82\t0\tpackages/spine/console/ledger.py\n27\t8\tpackages/spine/tests/stranger_capture.py\n208\t0\tpackages/spine/tests/test_ledger_as_recorded.py\n98\t0\tpackages/spine/tests/test_stranger.py\n1\t1\ttools/stranger_sources.json",
+  "delta_shortstat": "7 files changed, 455 insertions(+), 13 deletions(-)",
+  "checks": [
+    {
+      "name": "map",
+      "argv": [
+        "python3",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "all-five",
+      "argv": [
+        "python3",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/evals/check_landing.py",
+        "--base",
+        "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+        "--head",
+        "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1"
+      ],
+      "exit": 0
+    },
+    {
+      "name": "diff",
+      "argv": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+        "diff",
+        "--check",
+        "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+        "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1"
+      ],
+      "exit": 0
+    }
+  ],
+  "source_clean": true,
+  "claim_files_unchanged": [
+    "exchange/CAPABILITY_LEDGER.md",
+    "exchange/TESTING_DOCTRINE.md",
+    "exchange/CHECKER_CHANGES.md"
+  ],
+  "completed": "2026-09-28T08:32:22.553234+00:00",
+  "runtime_not_started": true,
+  "composition_review_owed": true
+}

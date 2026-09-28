@@ -1,0 +1,354 @@
+*Landed copy: 53 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_explained_control_verdicts_complete_without_rewriting_output (packages.spine.tests.test_stranger.StrangerInstrument.test_explained_control_verdicts_complete_without_rewriting_output) ... ERROR
+test_explained_control_verdicts_revalidate_after_integrity_passes (packages.spine.tests.test_stranger.StrangerInstrument.test_explained_control_verdicts_revalidate_after_integrity_passes) ... ERROR
+test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) ... 
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=2, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=2, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=3, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=3, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=4, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=4, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=5, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=5, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=6, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=6, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=7, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=7, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=9, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=9, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=10, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=10, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=11, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=11, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=12, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=12, boundary='retained') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=16, boundary='complete') ... FAIL
+  test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=16, boundary='retained') ... FAIL
+test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) ... 
+  test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=0, boundary='complete') ... FAIL
+  test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=0, boundary='retained') ... FAIL
+  test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=1, boundary='complete') ... FAIL
+  test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=1, boundary='retained') ... FAIL
+
+======================================================================
+ERROR: test_explained_control_verdicts_complete_without_rewriting_output (packages.spine.tests.test_stranger.StrangerInstrument.test_explained_control_verdicts_complete_without_rewriting_output)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 642, in test_explained_control_verdicts_complete_without_rewriting_output
+    self.assertEqual(cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
+                     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        argv, 0, 'GREEN: head pinned and reached', ''))['originals_verified'], 10)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 376, in complete_exports
+    raise Refused('original CLI outcome does not match control')
+packages.spine.tests.stranger_capture.Refused: original CLI outcome does not match control
+
+======================================================================
+ERROR: test_explained_control_verdicts_revalidate_after_integrity_passes (packages.spine.tests.test_stranger.StrangerInstrument.test_explained_control_verdicts_revalidate_after_integrity_passes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 657, in test_explained_control_verdicts_revalidate_after_integrity_passes
+    self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
+                    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/tools/stranger.py", line 238, in validate_child
+    capture.audit_exports(events, read_blob, source)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 467, in audit_exports
+    raise Refused('retained CLI result/trust/control mismatch')
+packages.spine.tests.stranger_capture.Refused: retained CLI result/trust/control mismatch
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=2, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=2, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=3, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=3, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=4, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=4, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=5, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=5, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=6, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=6, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=7, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=7, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=9, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=9, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=10, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=10, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=11, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=11, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=12, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=12, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=16, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/stranger_capture.py", line 398, in complete_exports
+    result = run(argv, capture_output=True, text=True, timeout=600)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 677, in <lambda>
+    cap.complete_exports(lambda *a, **kw: self.fail('invalid original must refuse first'))
+                                          ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: invalid original must refuse first
+
+======================================================================
+FAIL: test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries (packages.spine.tests.test_stranger.StrangerInstrument.test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries) (case=16, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 685, in test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=0, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 694, in test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=0, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 701, in test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=1, boundary='complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 694, in test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head (packages.spine.tests.test_stranger.StrangerInstrument.test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head) (case=1, boundary='retained')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger.py", line 701, in test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head
+    with self.assertRaises(capture.Refused):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.201s
+
+FAILED (failures=26, errors=2)
+exit=1

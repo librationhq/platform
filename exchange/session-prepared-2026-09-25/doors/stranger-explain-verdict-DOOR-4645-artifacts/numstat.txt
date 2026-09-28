@@ -1,0 +1,3 @@
+27	8	packages/spine/tests/stranger_capture.py
+98	0	packages/spine/tests/test_stranger.py
+1	1	tools/stranger_sources.json

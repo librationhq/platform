@@ -1,0 +1,31 @@
+{
+  "base": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "source": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "paths": [
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_stranger.py",
+    "tools/stranger_sources.json"
+  ],
+  "numstat": "27\t8\tpackages/spine/tests/stranger_capture.py\n98\t0\tpackages/spine/tests/test_stranger.py\n1\t1\ttools/stranger_sources.json\n",
+  "changed_bindings": [
+    "packages/spine/tests/stranger_capture.py"
+  ],
+  "verified_bindings": 14,
+  "unchanged_bound_sources": 13,
+  "capture_AST_outside_narrow_changed_functions_equal": true,
+  "old_test_module_AST_equal_after_removing_additive_methods": true,
+  "additive_methods": [
+    "explained_stdout",
+    "synthetic_call_output",
+    "test_additional_verdict_cannot_hide_conflict_or_borrow_a_diagnostic_head",
+    "test_ambiguous_malformed_and_wrong_status_verdicts_refuse_both_boundaries",
+    "test_explained_control_verdicts_complete_without_rewriting_output",
+    "test_explained_control_verdicts_revalidate_after_integrity_passes"
+  ],
+  "additive_test_methods": 4,
+  "additive_test_helpers": 2,
+  "whole_old_test_file_restored_by_removing_added_block": true,
+  "raw_original_files_equal_private_archive": 83,
+  "source_clean": true,
+  "limits": "Source conservation and raw identity only; no replay/fulloracle/runtime result inferred."
+}

@@ -1,0 +1,60 @@
+{
+  "container_count": 6,
+  "volume_count": 6,
+  "objects": [
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "0bc7dae0d0551050c51bc8f0d21a9cc9886683dff8c202d3fbaba912b76ea4e5",
+      "created": "2026-09-28T08:03:50.478432792Z",
+      "volumes": [
+        "fa0a71ed0aa8a5e1aef5c0d143d386643d3b4435bbf2228b88ca88035da64424"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "60a1851e72ef0d08b47497c4819d9cdefc9a87fd145cbc85a5d1f73d00b63f37",
+      "created": "2026-09-28T08:08:34.435802174Z",
+      "volumes": [
+        "86495fbc79dfcc9caf4871d815831fdae63b5aa1e2ad28a6da5eeabc55db3874"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "830ec17ac26818647ad0d7e44e3a1d2801cd28332aef98ea91b766b642be72f2",
+      "created": "2026-09-28T08:08:50.082591917Z",
+      "volumes": [
+        "c3648324ecc56cf4956ad5d646173074ace0d25b1224ce7af6982f9a8fc650d6"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "bc1bc6fc9d8526af2a7127a94fd31b786cb8014cdfc55da610745b746834cb0b",
+      "created": "2026-09-28T08:09:06.205042841Z",
+      "volumes": [
+        "9ea02ecd794a1b18a260cc6b9ec799bd9eba73b356b83482701685d983ef5316"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "abe2c82bfba65370edcd2f1f02a8f0b0394d4440993c03239e0df824100a0469",
+      "created": "2026-09-28T08:09:50.439093083Z",
+      "volumes": [
+        "e0f45ae986322a365048d66ae64f6d234711dfeeb6da59486dfef744b6882cf1"
+      ]
+    },
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "324d5b824e2de666919653b48c69597d2301e02cc4ba83a11d35a707c975d9b8",
+      "created": "2026-09-28T08:10:42.289239177Z",
+      "volumes": [
+        "012f27eb57572e2bab7db5f617e84b19321008dd5cfd03b937198b65983795f4"
+      ]
+    }
+  ],
+  "all_recorded_closure_checks_pass": true,
+  "final_completed": "2026-09-28T08:10:58.773745+00:00",
+  "final_name_absent": true,
+  "final_port_free": 10151,
+  "lease_released_to_parent": true,
+  "scope": "Observed worker4650 acquisitions only; no universal descendant claim."
+}

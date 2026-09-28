@@ -1,0 +1,17 @@
+{
+  "source": "7ef5c855734d926c152624986eb66adfa2ca677c",
+  "files": {
+    "doors/as-recorded-ledger-BYPASS-root.md": {
+      "bytes": 4406,
+      "sha256": "426845812077a6eee2e73295002cccfb7f52827ad4fc3f4db8e480a5b3fbe0ca"
+    },
+    "doors/as-recorded-ledger-bypass.py": {
+      "bytes": 8063,
+      "sha256": "592317cca360cc46ef8a1a09b8ae4b7a033e5ba100a948fe0c21a8c006d068bf"
+    },
+    "doors/as-recorded-ledger-bypass-observations.json": {
+      "bytes": 5813,
+      "sha256": "01a56eb273afa1cf0259b6758b7a796659a58db2312266d12c057631b6a2c01e"
+    }
+  }
+}

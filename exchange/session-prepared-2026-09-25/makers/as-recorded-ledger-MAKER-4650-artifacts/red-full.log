@@ -1,0 +1,31 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_real_route_selects_independent_time_model_without_a_sequence_shortcut (packages.spine.tests.test_ledger_as_recorded.AsRecordedLedger.test_real_route_selects_independent_time_model_without_a_sequence_shortcut) ... AS_RECORDED {"card": "82cf0a39-206d-4e67-896b-f6ad7624c0b1", "cutoff": "2026-08-01T00:00:00+00:00", "status": 404, "body": {"detail": "Not Found"}}
+FAIL
+test_transaction_start_timestamp_is_not_commit_visibility (packages.spine.tests.test_ledger_as_recorded.AsRecordedLedger.test_transaction_start_timestamp_is_not_commit_visibility) ... AS_RECORDED {"card": "5e849d36-a8df-4dfb-b2b7-1dbed422d855", "cutoff": "2026-09-28T08:04:05.865558+00:00", "status": 404, "body": {"detail": "Not Found"}}
+FAIL
+
+======================================================================
+FAIL: test_real_route_selects_independent_time_model_without_a_sequence_shortcut (packages.spine.tests.test_ledger_as_recorded.AsRecordedLedger.test_real_route_selects_independent_time_model_without_a_sequence_shortcut)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_ledger_as_recorded.py", line 109, in test_real_route_selects_independent_time_model_without_a_sequence_shortcut
+    self.assertEqual(response.status_code, 200, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+======================================================================
+FAIL: test_transaction_start_timestamp_is_not_commit_visibility (packages.spine.tests.test_ledger_as_recorded.AsRecordedLedger.test_transaction_start_timestamp_is_not_commit_visibility)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_ledger_as_recorded.py", line 198, in test_transaction_start_timestamp_is_not_commit_visibility
+    self.assertEqual(before.status_code, 200, before.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 404 != 200 : {"detail":"Not Found"}
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.622s
+
+FAILED (failures=2)

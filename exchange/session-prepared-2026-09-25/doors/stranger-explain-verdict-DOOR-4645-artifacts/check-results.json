@@ -1,0 +1,55 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "focused",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_stranger",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_tenancy_guard.CensusDetectionTest",
+      "-v"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 33.01196458301274
+  },
+  {
+    "name": "map",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 1.0406492910115048
+  },
+  {
+    "name": "all-five",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "evals/check_landing.py",
+      "--base",
+      "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+      "--head",
+      "77475881def7f3594806c7e94623d0ab50b100c8"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.4924980000068899
+  },
+  {
+    "name": "diff-check",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "diff",
+      "--check",
+      "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+      "77475881def7f3594806c7e94623d0ab50b100c8"
+    ],
+    "exit": 0,
+    "elapsed_seconds": 0.019027792004635558
+  }
+]

@@ -1,0 +1,199 @@
+{
+  "source": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "cases": [
+    {
+      "boundary": "completion",
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "explained_positive",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "explained_negative",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "explained_both",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "duplicate_positive",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "completion",
+      "case": "contradictory_positive",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "completion",
+      "case": "embedded_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "completion",
+      "case": "indented_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: malformed or contradictory verifier conclusion"
+    },
+    {
+      "boundary": "completion",
+      "case": "empty_conclusion",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: malformed or contradictory verifier conclusion"
+    },
+    {
+      "boundary": "completion",
+      "case": "lookalike_status",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "completion",
+      "case": "trailing_unusable",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "completion",
+      "case": "negative_contradiction",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "explained_positive",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "explained_negative",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "explained_both",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "duplicate_positive",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "contradictory_positive",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "embedded_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "indented_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: malformed or contradictory verifier conclusion"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "empty_conclusion",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: malformed or contradictory verifier conclusion"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "lookalike_status",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "trailing_unusable",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "negative_contradiction",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: missing or multiple verifier conclusions"
+    }
+  ],
+  "all_expected": true,
+  "scope": "Independent standard synthetic fixtures, no maker test imports; two actual retained explanation stdout samples in synthetic controls. Fake verifier results, no DB/TSA/network/real verifier; rehashed semantic variants only, original attempt untouched."
+}

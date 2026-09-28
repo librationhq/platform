@@ -1,0 +1,9 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+  canonical: 44 events reflect their columns
+  chain: linked and genesis-rooted
+  head: reaches the pinned head
+    token: cms-verify + imprint-bytes OK (the ESS wrinkle path; CA /private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-artifacts/published-honest-ess/public-ca.crt)
+  merkle+timestamp: 1 card(s) anchored
+GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)
+anchored: card 18d3af87-e879-4a14-a1c1-26cb7782758c at 2026-09-28T07:50:42Z (checkpoint 1f9f6421-c0dc-42b4-b309-116ed4c54470)

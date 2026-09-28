@@ -1,0 +1,95 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source_units": [
+    "77475881def7f3594806c7e94623d0ab50b100c8",
+    "7ef5c855734d926c152624986eb66adfa2ca677c"
+  ],
+  "reports": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-CURE-4651.md",
+      "bytes": 9427,
+      "sha256": "13dfaf797a34936b2514808e720ff20bb996b3226a68622c43692d71724a1690"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-explain-verdict-DOOR-4645.md",
+      "bytes": 13198,
+      "sha256": "d9910fbdca8d92f67f933ce598ddd6a29eb03ae090c24812a9ee4c8bf246f2da"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-explain-BYPASS-root.md",
+      "bytes": 6111,
+      "sha256": "fb36369048e33657a4305f7ed4d105a5780bf0cc126459006e95cd84a03fbff2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/as-recorded-ledger-MAKER-4650.md",
+      "bytes": 12089,
+      "sha256": "b990ff718c736e07afdf6bd01f13ba4543be6a9b7a4d0d8160b8f7aa511b4a98"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-ledger-DOOR-4651.md",
+      "bytes": 12881,
+      "sha256": "05099ea5bd9e6173283564efe2191f3f277b190d1ac5077ea49fd18653890ded"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-ledger-BYPASS-root.md",
+      "bytes": 4406,
+      "sha256": "426845812077a6eee2e73295002cccfb7f52827ad4fc3f4db8e480a5b3fbe0ca"
+    }
+  ],
+  "ordinary_bounded_safe": true,
+  "bypass_bounded_safe": true,
+  "all_leases_released": true,
+  "pr52_parent_closure_checks": [
+    {
+      "kind": "container",
+      "id": "e89bbf415877cce89412f074067f32e9de81254f3f7c24c597a31e5128da7530",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: e89bbf415877cce89412f074067f32e9de81254f3f7c24c597a31e5128da7530\n"
+    },
+    {
+      "kind": "volume",
+      "id": "1b9d6a082f98e2de695a12d96bc0137190d79a5599f4c9483f56626e804a36b7",
+      "absent": true,
+      "stderr": "Error response from daemon: get 1b9d6a082f98e2de695a12d96bc0137190d79a5599f4c9483f56626e804a36b7: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "68ab132358c4867d4967b41240342ee669cb8188c1e12e8ea4c52b4503c7c2ff",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 68ab132358c4867d4967b41240342ee669cb8188c1e12e8ea4c52b4503c7c2ff\n"
+    },
+    {
+      "kind": "volume",
+      "id": "94fe111c0d83a114127739a0130f070e48d97631e9b0c90a05d94cac0c3ee3c0",
+      "absent": true,
+      "stderr": "Error response from daemon: get 94fe111c0d83a114127739a0130f070e48d97631e9b0c90a05d94cac0c3ee3c0: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "c258ae05333b17435736709fba0004ef02516dd85b3a6cf8df1e7e97fb894379",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: c258ae05333b17435736709fba0004ef02516dd85b3a6cf8df1e7e97fb894379\n"
+    },
+    {
+      "kind": "volume",
+      "id": "71471e94400c9c0d75aec4b544f9f6be2e8356a006282b986217b2dc608cbda4",
+      "absent": true,
+      "stderr": "Error response from daemon: get 71471e94400c9c0d75aec4b544f9f6be2e8356a006282b986217b2dc608cbda4: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "1d1b8a2ecfe11a695cb3ef27fc4a7ab2a2363b39310cff76dc28388dfbd77bf8",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 1d1b8a2ecfe11a695cb3ef27fc4a7ab2a2363b39310cff76dc28388dfbd77bf8\n"
+    },
+    {
+      "kind": "volume",
+      "id": "a5bff4580febc749e0a25a57caba4bb381d3e3b2807057fec724eefea2b8acf2",
+      "absent": true,
+      "stderr": "Error response from daemon: get a5bff4580febc749e0a25a57caba4bb381d3e3b2807057fec724eefea2b8acf2: no such volume\n"
+    }
+  ],
+  "checked_at": "2026-09-28T08:32:15.918044+00:00",
+  "composition_review_still_owed": true
+}

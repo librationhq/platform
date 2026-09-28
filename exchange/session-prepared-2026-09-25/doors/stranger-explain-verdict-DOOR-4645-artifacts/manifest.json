@@ -1,0 +1,65 @@
+{
+  "source": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "files": [
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/all-five.log",
+      "bytes": 1175,
+      "sha256": "17608571d53138f17e4bb156bd0b15142c7ef3666d206c995935789e2608414d"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/audit.py",
+      "bytes": 6721,
+      "sha256": "1717d57db5546328f6cff20a539b83270159f09fb4309ae306c55f4b9f9a9b76"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/check-results.json",
+      "bytes": 1255,
+      "sha256": "489253987c128b8b9992b84a3e7e0bbe7c4b8fbd68f3614e3b6ae772e64a405e"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/diff-check.log",
+      "bytes": 419,
+      "sha256": "f39333ce93d0cff8aaed7b569d5758ca09c4259ec75d91b259a3d4bd48985feb"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/focused.log",
+      "bytes": 9073,
+      "sha256": "6cdc691934cf72841daac04ed3c8d3bc3b731bba5c6c9213592a24b8e46986f3"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/inputs-and-release.json",
+      "bytes": 1053,
+      "sha256": "41344ce489128eb12deb6c584635abaf5e1fb637c8e66030b6ffe8b01f3ae527"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/map.log",
+      "bytes": 359,
+      "sha256": "db4420114a21f6c8135a436dffe105edc7528bfa928be5eed286267e60212170"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/numstat.txt",
+      "bytes": 121,
+      "sha256": "0ce3a872c128da981ff540b2c3b024839d4b034d4741ef217db11ff6d44d944c"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/retained-output-audit.json",
+      "bytes": 14806,
+      "sha256": "d723c07ff605382ded580eabfe19c47d964f5b7586f20f898523e8b9df23ab57"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/run-checks.py",
+      "bytes": 1594,
+      "sha256": "c778a07f4d88cdd62ff00af96823f437489d55496bff841ac04e692f005d05f5"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/source-audit.json",
+      "bytes": 11591,
+      "sha256": "ed055e6366050d3d61a19f3b28da137109a6aa00b7f75575a6c2d4ce32b84f09"
+    },
+    {
+      "path": "doors/stranger-explain-verdict-DOOR-4645-artifacts/source.diff",
+      "bytes": 12359,
+      "sha256": "7d3789a689d1c0fc1469dd0d769288e58c38893e1737f820711a694f58bc9c6d"
+    }
+  ]
+}

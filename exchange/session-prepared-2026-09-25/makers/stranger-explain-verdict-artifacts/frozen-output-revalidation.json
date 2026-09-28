@@ -1,0 +1,8 @@
+{
+  "head": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "helper_sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+  "original_stdout_controls_recognized": 14,
+  "two_new_published_outputs_recognized": true,
+  "original_83_files_unchanged": true,
+  "scope": "output parsing only; not replay completeness or new cryptographic process execution"
+}

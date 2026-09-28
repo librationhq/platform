@@ -1,0 +1,199 @@
+{
+  "source": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "cases": [
+    {
+      "boundary": "completion",
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "explained_positive",
+      "outcome": "REFUSED",
+      "expected": "ACCEPTED",
+      "as_expected": false,
+      "error": "Refused: original CLI outcome does not match control"
+    },
+    {
+      "boundary": "completion",
+      "case": "explained_negative",
+      "outcome": "REFUSED",
+      "expected": "ACCEPTED",
+      "as_expected": false,
+      "error": "Refused: original CLI outcome does not match control"
+    },
+    {
+      "boundary": "completion",
+      "case": "explained_both",
+      "outcome": "REFUSED",
+      "expected": "ACCEPTED",
+      "as_expected": false,
+      "error": "Refused: original CLI outcome does not match control"
+    },
+    {
+      "boundary": "completion",
+      "case": "duplicate_positive",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "contradictory_positive",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "embedded_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: original CLI outcome does not match control"
+    },
+    {
+      "boundary": "completion",
+      "case": "indented_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: original CLI outcome does not match control"
+    },
+    {
+      "boundary": "completion",
+      "case": "empty_conclusion",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "lookalike_status",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: original CLI outcome does not match control"
+    },
+    {
+      "boundary": "completion",
+      "case": "trailing_unusable",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "completion",
+      "case": "negative_contradiction",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "ordinary",
+      "outcome": "ACCEPTED",
+      "expected": "ACCEPTED",
+      "as_expected": true,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "explained_positive",
+      "outcome": "REFUSED",
+      "expected": "ACCEPTED",
+      "as_expected": false,
+      "error": "Refused: retained CLI result/trust/control mismatch"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "explained_negative",
+      "outcome": "REFUSED",
+      "expected": "ACCEPTED",
+      "as_expected": false,
+      "error": "Refused: retained CLI result/trust/control mismatch"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "explained_both",
+      "outcome": "REFUSED",
+      "expected": "ACCEPTED",
+      "as_expected": false,
+      "error": "Refused: retained CLI result/trust/control mismatch"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "duplicate_positive",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "contradictory_positive",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "embedded_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: retained CLI result/trust/control mismatch"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "indented_only",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: retained CLI result/trust/control mismatch"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "empty_conclusion",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "lookalike_status",
+      "outcome": "REFUSED",
+      "expected": "REFUSED",
+      "as_expected": true,
+      "error": "Refused: retained CLI result/trust/control mismatch"
+    },
+    {
+      "boundary": "final_validation",
+      "case": "trailing_unusable",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    },
+    {
+      "boundary": "final_validation",
+      "case": "negative_contradiction",
+      "outcome": "ACCEPTED",
+      "expected": "REFUSED",
+      "as_expected": false,
+      "error": null
+    }
+  ],
+  "all_expected": false,
+  "scope": "Independent standard synthetic fixtures, no maker test imports; two actual retained explanation stdout samples in synthetic controls. Fake verifier results, no DB/TSA/network/real verifier; rehashed semantic variants only, original attempt untouched."
+}

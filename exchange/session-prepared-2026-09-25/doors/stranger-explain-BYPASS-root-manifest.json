@@ -1,0 +1,53 @@
+{
+  "source": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "files": {
+    "doors/stranger-explain-BYPASS-root.md": {
+      "bytes": 6111,
+      "sha256": "fb36369048e33657a4305f7ed4d105a5780bf0cc126459006e95cd84a03fbff2"
+    },
+    "doors/stranger-explain-bypass.py": {
+      "bytes": 6092,
+      "sha256": "b78a9c2904096a7bbfd617b0f5f8ebfed33b8d62994da1b5fe0f3bfb7affc167"
+    },
+    "doors/stranger-explain-bypass-red/observations.json": {
+      "bytes": 5466,
+      "sha256": "cbd35e6ccb08df6cddeeb616fa1f347c35224baa611604aa58d5026ed2ff8325"
+    },
+    "doors/stranger-explain-bypass-green/observations.json": {
+      "bytes": 5627,
+      "sha256": "72a2c8aeb1b42708887f50eeeebe2b30a5be87424ec56e5035ad369913514fac"
+    },
+    "doors/stranger-explain-bypass-red.log": {
+      "bytes": 5466,
+      "sha256": "cbd35e6ccb08df6cddeeb616fa1f347c35224baa611604aa58d5026ed2ff8325"
+    },
+    "doors/stranger-explain-bypass-green.log": {
+      "bytes": 5627,
+      "sha256": "72a2c8aeb1b42708887f50eeeebe2b30a5be87424ec56e5035ad369913514fac"
+    },
+    "audit-pr51-source-conservation.py": {
+      "bytes": 3078,
+      "sha256": "36cca6657f62694969f9f00017c139c0c9b47128f7d653a6e772575f9526c267"
+    },
+    "audit-pr51-source-conservation-r2.py": {
+      "bytes": 3210,
+      "sha256": "0fa2340d63c11e534f9cbe7cfbd147995f70b8222cd473745d71164a22d95780"
+    },
+    "audit-pr51-source-conservation-r3.py": {
+      "bytes": 3712,
+      "sha256": "91207afe89cd373cfc26f092dfcbd33d1b37b0621a8a6db02955ae733f763e62"
+    },
+    "pr51-root-source-audit-initial-failure.json": {
+      "bytes": 384,
+      "sha256": "5a66b174571aa771374292673c6f105564bd7a43aeca6aef8303a26f5a9838fd"
+    },
+    "pr51-root-source-audit-second-failure.json": {
+      "bytes": 448,
+      "sha256": "68972f6f7bbb866035a63864e6682b7e55e4eac434f60e8ab8e60a6d1f798c23"
+    },
+    "pr51-root-source-conservation.json": {
+      "bytes": 1362,
+      "sha256": "ad87928241b16025d3f29ef8d5576f638c5f4fb8d5d6337b87e5280063b08b40"
+    }
+  }
+}

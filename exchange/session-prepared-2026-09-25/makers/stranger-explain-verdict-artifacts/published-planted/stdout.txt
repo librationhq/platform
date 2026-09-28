@@ -1,0 +1,6 @@
+  canonical: 44 events reflect their columns
+  chain: linked and genesis-rooted
+  head: reaches the pinned head
+    token: cms chain OK but imprint does not equal the digest
+RED [timestamp]: card 18d3af87-e879-4a14-a1c1-26cb7782758c — the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path
+unverified: checkpoint 1f9f6421-c0dc-42b4-b309-116ed4c54470 [timestamp] over card 18d3af87-e879-4a14-a1c1-26cb7782758c's root

@@ -1,0 +1,242 @@
+[
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/manifest.json",
+    "original_bytes": 5016,
+    "original_sha256": "dfce1c9d09c31c96799cd81bdc1d6cb53f8fc46b1a5115920265a73dadaa956f",
+    "repository_bytes": 5178,
+    "repository_sha256": "a28b02c270c59bc19fb9ecce09b1aad2ec161112a114b27c7a4be6ae02830dec",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651.md",
+    "original_bytes": 12881,
+    "original_sha256": "05099ea5bd9e6173283564efe2191f3f277b190d1ac5077ea49fd18653890ded",
+    "repository_bytes": 13142,
+    "repository_sha256": "aa37852b24e7f836baebd0f1261b8bf8db12e10ea0fdbcfa1ecf1a44cc20b56b",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/all-five.log",
+    "original_bytes": 772,
+    "original_sha256": "798673b1f192f3f6fc304e3e10a7c23194e6f443586e3ec33588aa3e93bc3b3a",
+    "repository_bytes": 772,
+    "repository_sha256": "798673b1f192f3f6fc304e3e10a7c23194e6f443586e3ec33588aa3e93bc3b3a",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/diff-check.log",
+    "original_bytes": 0,
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "repository_bytes": 0,
+    "repository_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/final-branch.txt",
+    "original_bytes": 35,
+    "original_sha256": "87e22bd8923c0a498b461842b36a3b3980bb2693ff42d0220e9edc77d5989761",
+    "repository_bytes": 35,
+    "repository_sha256": "87e22bd8923c0a498b461842b36a3b3980bb2693ff42d0220e9edc77d5989761",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/final-head.txt",
+    "original_bytes": 41,
+    "original_sha256": "c7709a7530fe76374720ed45452630a7795a4609c30e4d7565678ab52a8d32a8",
+    "repository_bytes": 41,
+    "repository_sha256": "c7709a7530fe76374720ed45452630a7795a4609c30e4d7565678ab52a8d32a8",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/final-status.txt",
+    "original_bytes": 0,
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "repository_bytes": 0,
+    "repository_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/frozen-numstat.txt",
+    "original_bytes": 155,
+    "original_sha256": "d9f2459b684d69dabb74e1d94ae19a51338d57b622ac5683991ff4b3ae6dcd95",
+    "repository_bytes": 155,
+    "repository_sha256": "d9f2459b684d69dabb74e1d94ae19a51338d57b622ac5683991ff4b3ae6dcd95",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/frozen.diff",
+    "original_bytes": 23970,
+    "original_sha256": "43accfc0a7f96e61bced64dcd44529ddf8f16d57bdc8c1542e364f848dc45f75",
+    "repository_bytes": 24401,
+    "repository_sha256": "3d9c37a092795dce5c0ab4d1af0e2193faa1bbccd3944916edcab144427a9aa2",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/maker-manifest-verified.json",
+    "original_bytes": 7076,
+    "original_sha256": "1e56874e65bac8f579eaeb9d6f3bc70dcea4c5f7028095b59c82827bd008ceb0",
+    "repository_bytes": 7189,
+    "repository_sha256": "41853568372c5bf339b4172202e957bbca2db1aeedb06e79e0bb3c8f4d0402c0",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/map-check.log",
+    "original_bytes": 59,
+    "original_sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a",
+    "repository_bytes": 59,
+    "repository_sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/observe_run.py",
+    "original_bytes": 4356,
+    "original_sha256": "10730b35843d11220cdb1a5e76f314d918ba69ce0f570704e44324bb4e453b42",
+    "repository_bytes": 4624,
+    "repository_sha256": "76f90ae7ebf5e9ce8b59a241f67821ad8b15fbfc273d9d79103c301ce820c31c",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/ordinary-full.log",
+    "original_bytes": 22982,
+    "original_sha256": "df554b120017e854d161b62856f0389e4e0a1c9f677968bdadeed43316cbd8d2",
+    "repository_bytes": 23250,
+    "repository_sha256": "429946a54bbb734d42cecad0e31a112dc4345c9b4c8b3399b53b443fff9bbbdb",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/ordinary-result.json",
+    "original_bytes": 3367,
+    "original_sha256": "c8dccf6b47f149aaf0bcda530f9ceada8bd0d50274b7f9e6d453d10848276ce8",
+    "repository_bytes": 3635,
+    "repository_sha256": "6284fe77cb050c7f14340b8ddb05169cd7d0868517b26fce8114a7e99aeb646d",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/owned.json",
+    "original_bytes": 1099,
+    "original_sha256": "4c42fa76e383f0d1562e007276ae89608fefd1ef12e05ba6378fd843c6e4c41c",
+    "repository_bytes": 1099,
+    "repository_sha256": "4c42fa76e383f0d1562e007276ae89608fefd1ef12e05ba6378fd843c6e4c41c",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/resource-journal.jsonl",
+    "original_bytes": 217060,
+    "original_sha256": "8f64fc361bf54b8ebcc2716bacb7220e2edaafbea97fcb1694f2614e1cb0754a",
+    "repository_bytes": 217060,
+    "repository_sha256": "8f64fc361bf54b8ebcc2716bacb7220e2edaafbea97fcb1694f2614e1cb0754a",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/source-audit.json",
+    "original_bytes": 3005,
+    "original_sha256": "04162544ded71f077217cd275bed6d9f01df7f084c948a33b416bd05db0b3066",
+    "repository_bytes": 3005,
+    "repository_sha256": "04162544ded71f077217cd275bed6d9f01df7f084c948a33b416bd05db0b3066",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/source-pins.txt",
+    "original_bytes": 145,
+    "original_sha256": "053cc49de503ef5cd05db1f1d750c762f0f00693b87d74e6670c6a67adfb02f1",
+    "repository_bytes": 145,
+    "repository_sha256": "053cc49de503ef5cd05db1f1d750c762f0f00693b87d74e6670c6a67adfb02f1",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/static-results.json",
+    "original_bytes": 690,
+    "original_sha256": "80097f45bd4c9b9756e89c8986dad4135d5b4f9d3c405a9c80a1466f52906514",
+    "repository_bytes": 958,
+    "repository_sha256": "2f34483045cb1b1111d5d2543f9ddd23d9348e15303654d52d99356f15019c4a",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "doors/as-recorded-ledger-DOOR-4651-artifacts/test-counts.json",
+    "original_bytes": 175,
+    "original_sha256": "06dce105bda88da06531cc67199adc725aa267524b69b192515e391d1dcec2e4",
+    "repository_bytes": 175,
+    "repository_sha256": "06dce105bda88da06531cc67199adc725aa267524b69b192515e391d1dcec2e4",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "prepare-reviewed-integration-r9.py",
+    "original_bytes": 6332,
+    "original_sha256": "662ce6e297f23e0201a119838784f1e61949988bc16d0532a3afad4a541f09a3",
+    "repository_bytes": 7015,
+    "repository_sha256": "9ae498bd5a4bac654fb8bdd242f7c01f63f42b17358e7b867d79ddbfa6a0c15b",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "integration-r9-unit-review-release.json",
+    "original_bytes": 4162,
+    "original_sha256": "b66cdf675c14b37cee8718f35f165b56316173d190fb33c5fe89f23780f16841",
+    "repository_bytes": 4407,
+    "repository_sha256": "8f3d9fea53b92ffb2fa7552f05daea9b429d5122235c0a8f320b562f984d42ec",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "reviewed-local-integration-r9-pick.log",
+    "original_bytes": 258,
+    "original_sha256": "b70f7bb0f57c8327dcab3f3d690bd62bb0d16f1dd6216c5066a7c908dfae0053",
+    "repository_bytes": 258,
+    "repository_sha256": "b70f7bb0f57c8327dcab3f3d690bd62bb0d16f1dd6216c5066a7c908dfae0053",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "reviewed-local-integration-r9-map.log",
+    "original_bytes": 59,
+    "original_sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a",
+    "repository_bytes": 59,
+    "repository_sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "reviewed-local-integration-r9-all-five.log",
+    "original_bytes": 5963,
+    "original_sha256": "9d6cf56e82efc2fd80e7ad9428b83643caba90083f82c9954db63269b5e70717",
+    "repository_bytes": 5963,
+    "repository_sha256": "9d6cf56e82efc2fd80e7ad9428b83643caba90083f82c9954db63269b5e70717",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "reviewed-local-integration-r9-diff.log",
+    "original_bytes": 0,
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "repository_bytes": 0,
+    "repository_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "local-integration-r9-head.txt",
+    "original_bytes": 41,
+    "original_sha256": "eee6902873e23c77d60198fc07d787e7711683cc37a5bf47be6a307484ef9d2e",
+    "repository_bytes": 41,
+    "repository_sha256": "eee6902873e23c77d60198fc07d787e7711683cc37a5bf47be6a307484ef9d2e",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "local-integration-inventory-r9.json",
+    "original_bytes": 6574,
+    "original_sha256": "1cb07969da8a9cfc4882c22a6590b98f6d9321e5eefc301086120868c530671f",
+    "repository_bytes": 6574,
+    "repository_sha256": "1cb07969da8a9cfc4882c22a6590b98f6d9321e5eefc301086120868c530671f",
+    "standard_disclosed_redaction_changed_bytes": false
+  },
+  {
+    "path": "local-integration-r9-ancestry-proof.json",
+    "original_bytes": 2955,
+    "original_sha256": "ea6e4fb9f16568d41320c46faa742fa3c835e31febeff4e15f96d5f79645326c",
+    "repository_bytes": 3185,
+    "repository_sha256": "aeb5bf6ea8b05a6775010cec7b023cb7884f1f433fbbe407e58d8023fdc15a29",
+    "standard_disclosed_redaction_changed_bytes": true
+  },
+  {
+    "path": "briefs/reviewed-local-integration-r9-DOOR-4645.md",
+    "original_bytes": 3560,
+    "original_sha256": "aea86981576290f69c28d2086cfc0856ecf014e2d40918da61ff15d0f3485db5",
+    "repository_bytes": 3560,
+    "repository_sha256": "aea86981576290f69c28d2086cfc0856ecf014e2d40918da61ff15d0f3485db5",
+    "standard_disclosed_redaction_changed_bytes": false
+  }
+]

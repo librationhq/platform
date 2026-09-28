@@ -1,0 +1,11 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "77475881def7f3594806c7e94623d0ab50b100c8",
+  "tree": "99d2a7657bdfe3b801973411ea5dfdb0f781d6bf",
+  "base": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "branch": "codex/stranger-explain-verdict-cure-4651",
+  "status_porcelain": "",
+  "commit": "commit 77475881def7f3594806c7e94623d0ab50b100c8\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 13:35:08 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 13:35:08 2026 +0530\n\n    Recognize explained verifier conclusions without weakening controls\n    \n    Use one anchored unique verdict-line check for capture completion and\n    retained validation, preserving return codes and raw output. Reject\n    missing, malformed, duplicate or contradictory conclusions; additional\n    verification must carry its head claim on the GREEN conclusion itself.\n    Add synthetic red-first coverage without changing existing test bodies.\n    \n    Landing-Basis: unattended \u00b7 PR-51 \u00b7 prepared explained-verdict cure; independent doors and fresh integration/replay pending\n    Codex-Session: maker4651 \u00b7 stranger-explain-verdict-cure \u00b7 2026-09-28\n    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n",
+  "numstat": "27\t8\tpackages/spine/tests/stranger_capture.py\n98\t0\tpackages/spine/tests/test_stranger.py\n1\t1\ttools/stranger_sources.json\n"
+}

@@ -1,0 +1,16 @@
+{
+  "retained_controls_recognized": 14,
+  "partial_digests": 79,
+  "original_files_unchanged": 83,
+  "new_invocations": [
+    {
+      "exit": 0,
+      "conclusion": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "exit": 1,
+      "conclusion": "RED [timestamp]: card 18d3af87-e879-4a14-a1c1-26cb7782758c \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path"
+    }
+  ]
+}
+exit=0

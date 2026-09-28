@@ -1,0 +1,11 @@
+{
+  "original_sha256": "2387c45016ddf38337366ad97d5aa6f4cf259edf1796b423cb5115ba846fe402",
+  "new_sha256": "0769fe848399b1364d796b8c31a6860a5808a1f068146ed3b8d8de01bf07b7c6",
+  "changes": [
+    "r8 artifact/head/proof filenames to r9",
+    "expected source66325",
+    "require complete independent composition signature in release marker"
+  ],
+  "unchanged": "oracle argv/sixshards, exact-source and dependency guards, ownership observer and closure logic; no sealed or product source changes",
+  "executed": false
+}
