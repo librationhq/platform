@@ -75,3 +75,12 @@ objects and harmless child commands; it does not run the real six-fixture replay
 Ordinary and distinct bypass review plus register/revert/digest and required gates
 remain necessary before an instrument landing. A maker's focused checks are not
 those independent doors.
+
+The retained stream is also checked as one chronological lifecycle: setup
+provenance, one run start, each ordered test's start/subtests/success/stop, and
+one run stop. Original response and CLI records must occur inside their matching
+active story before its outcome; additional verification records belong after
+the successful suite. The structured ordinary summary must agree with that
+stream. The same validator governs live capture and retained revalidation;
+normal negative and fixture callbacks are recorded without changing unittest
+semantics and make the evidence incomplete. Human text output is not authority.
