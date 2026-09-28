@@ -1,0 +1,12 @@
+All eleven existing relevant test files are byte-identical to pinned base ac26388c7d8173a6d0942dbbfb351a58ace913b3.
+test_lifecycle
+test_reassess
+test_notify_compose
+test_walk_join
+test_console_approve
+test_console_reject
+test_console_holds
+test_confession
+test_correction
+test_route
+test_triage_exits

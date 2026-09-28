@@ -1,0 +1,60 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_a_FIRST_EMAIL_carries_a_WORKING_link_and_so_does_the_NEXT (packages.spine.tests.test_notice_page.EmailStopLink.test_a_FIRST_EMAIL_carries_a_WORKING_link_and_so_does_the_NEXT) ... ok
+test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING (packages.spine.tests.test_notice_page.EmailStopLink.test_a_FORGED_or_USED_link_is_REFUSED_flat_and_WRITES_NOTHING) ... SPINE_SESSION_SECRET is unset — signing operator sessions with an EPHEMERAL per-process key. Sessions will not survive a restart, and this is NOT for production; set SPINE_SESSION_SECRET at deploy.
+ok
+test_a_SESSION_signature_never_reads_as_a_STOP_link (packages.spine.tests.test_notice_page.EmailStopLink.test_a_SESSION_signature_never_reads_as_a_STOP_link)
+Domain separation (door 4612's A5, its sD). The stop MAC and the ... ok
+test_the_link_withholds_ROUTINE_EMAIL_to_that_address_and_NOTHING_ELSE (packages.spine.tests.test_notice_page.EmailStopLink.test_the_link_withholds_ROUTINE_EMAIL_to_that_address_and_NOTHING_ELSE) ... ok
+test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat (packages.spine.tests.test_notice_page.EmailStopLink.test_two_RACING_POSTs_of_one_link_one_STOPS_the_other_REFUSED_flat)
+A double-submit (door 4612's A1; its D8/E2): both POSTs pass the ... ok
+test_the_page_map_COVERS_the_whole_ratified_lifecycle (packages.spine.tests.test_notice_page.LifecycleMap.test_the_page_map_COVERS_the_whole_ratified_lifecycle) ... ok
+test_the_split_matches_the_RATIFIED_terminal_set (packages.spine.tests.test_notice_page.LifecycleMap.test_the_split_matches_the_RATIFIED_terminal_set)
+Second, independent cross-check: `statespec/model.py` is the ... ok
+test_RE_FETCHES_are_counted_and_never_RE_DATE_the_first (packages.spine.tests.test_notice_page.NoticePage.test_RE_FETCHES_are_counted_and_never_RE_DATE_the_first) ... ok
+test_a_BOGUS_token_is_a_flat_404_no_enumeration_oracle (packages.spine.tests.test_notice_page.NoticePage.test_a_BOGUS_token_is_a_flat_404_no_enumeration_oracle) ... ok
+test_a_FAST_DLR_does_NOT_END_the_window_EARLY (packages.spine.tests.test_notice_page.NoticePage.test_a_FAST_DLR_does_NOT_END_the_window_EARLY)
+**Q-28's DOCKETED DEFECT: THE ANCHOR MOVED.** The filter read ... ok
+test_a_PREFETCH_inside_the_ruled_window_is_NOT_COUNTED (packages.spine.tests.test_notice_page.NoticePage.test_a_PREFETCH_inside_the_ruled_window_is_NOT_COUNTED)
+Q-28, ruled 2026-08-07: fetches within 10 seconds of the ... ok
+test_a_notice_CLOSED_BY_STATE_is_over_even_with_a_LIVE_CLOCK (packages.spine.tests.test_notice_page.NoticePage.test_a_notice_CLOSED_BY_STATE_is_over_even_with_a_LIVE_CLOCK)
+**THE REACHABLE INSTANCE THE FIRST CURE MISSED.** A notice ends ... ok
+test_a_notice_with_NO_EXPIRY_never_says_None (packages.spine.tests.test_notice_page.NoticePage.test_a_notice_with_NO_EXPIRY_never_says_None)
+`spine.notices.expiry` is nullable — `expiry_in_flight` (0006) ... ok
+test_an_EMAIL_row_at_DISPATCHED_is_INSIDE_the_window_TOO (packages.spine.tests.test_notice_page.NoticePage.test_an_EMAIL_row_at_DISPATCHED_is_INSIDE_the_window_TOO)
+**THE HOLE 0088 OPENED, ON THE CHANNEL WHERE IT MATTERS ... ok
+test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING (packages.spine.tests.test_notice_page.NoticePage.test_an_EXPIRED_notice_RENDERS_but_STOPS_COUNTING)
+A notice that is over cannot accrue more evidence about a ... ok
+test_an_EXPIRED_notice_STILL_RENDERS_and_says_so (packages.spine.tests.test_notice_page.NoticePage.test_an_EXPIRED_notice_STILL_RENDERS_and_says_so) ... ok
+test_an_UNRECOGNISED_state_claims_NEITHER_live_nor_over (packages.spine.tests.test_notice_page.NoticePage.test_an_UNRECOGNISED_state_claims_NEITHER_live_nor_over)
+Neither default is safe: guessing LIVE shows a closed notice as ... ok
+test_the_FIRST_counted_fetch_SEALS_page_fetched_with_the_band (packages.spine.tests.test_notice_page.NoticePage.test_the_FIRST_counted_fetch_SEALS_page_fetched_with_the_band)
+Q-27, ratified 2026-08-07: `delivery.page_fetched` joins the ... ok
+test_the_MX_ANSWER_does_NOT_RE_OPEN_the_window (packages.spine.tests.test_notice_page.NoticePage.test_the_MX_ANSWER_does_NOT_RE_OPEN_the_window)
+**THE SAME DEFECT'S OTHER DIRECTION — AN UNDERCOUNT.** The ... ok
+test_the_PAGE_SURVIVES_a_failed_fetch_RECORD (packages.spine.tests.test_notice_page.NoticePage.test_the_PAGE_SURVIVES_a_failed_fetch_RECORD)
+The record never costs the reader the page. Everything the ... notice page: the fetch record failed for delivery 55896026-3005-4808-b5b8-f3d99a612dec; the page was served anyway
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/app.py", line 1085, in notice_page
+    counted = _record_fetch(conn, tenant_id, delivery_id,
+                            card_id)
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_notice_page.py", line 356, in <lambda>
+    appmod._record_fetch = lambda *a, **k: (_ for _ in ()).throw(
+                                           ~~~~~~~~~~~~~~~~~~~~~^
+        psycopg.errors.ReadOnlySqlTransaction("standby"))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_notice_page.py", line 356, in <genexpr>
+    appmod._record_fetch = lambda *a, **k: (_ for _ in ()).throw(
+psycopg.errors.ReadOnlySqlTransaction: standby
+ok
+test_the_TOKEN_is_a_capability_the_schema_freezes (packages.spine.tests.test_notice_page.NoticePage.test_the_TOKEN_is_a_capability_the_schema_freezes) ... ok
+test_the_page_RENDERS_the_triad_and_RECORDS_a_fetch_never_a_read (packages.spine.tests.test_notice_page.NoticePage.test_the_page_RENDERS_the_triad_and_RECORDS_a_fetch_never_a_read) ... ok
+test_the_page_carries_NO_OTHER_PERSONS_ANYTHING (packages.spine.tests.test_notice_page.NoticePage.test_the_page_carries_NO_OTHER_PERSONS_ANYTHING)
+An SMS URL is inherently shareable — forwarded, screenshotted, ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 35.300s
+
+OK

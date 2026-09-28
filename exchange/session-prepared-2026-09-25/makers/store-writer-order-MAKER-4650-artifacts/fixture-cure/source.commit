@@ -1,0 +1,17 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 4189f0503a713be01b0b48aacf3edc07e03606cc
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 09:52:32 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 09:52:32 2026 +0530
+
+    tests: make each writer fixture start its own database
+    
+    PR-41 corrects the unchanged SuiteIntegrity refusal on dc2c34fe. Extract only Lifecycle's existing post-start initialization into a plain helper; Lifecycle and WriterOrder each call the real db_util.start_db directly and then initialize the fixture. WriterOrder still registers cleanup before acquisition. No dummy call, exemption, duplicate start or guard change.
+    
+    Work manifest: test_lifecycle.py fixture setup extraction and test_writer_order.py setup call only. Mechanical comparison preserves all 35 original Lifecycle test bodies and 17 other methods byte-for-byte and by AST, and preserves actual initialization bytes after indentation removal. All production modules, the structural guard and architecture map are identical to dc2c34fe. Whole unchanged SuiteIntegrity passes six tests; the complete WriterOrder and Lifecycle runtime modules are checked under exclusively owned worker4650. Parent's original structural red and all prior source/evidence are retained in the maker report. Independent nonbuilder review and integration remain owed; no store admission.
+    
+    Landing-Basis: unattended · PR-41 and ruling 100 · bounded fixture extraction under the door; independent review pending
+    Codex-Session: maker4650 · store-writer-order-fixture · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

@@ -1,0 +1,52 @@
+{
+  "worker": 4645,
+  "port": 10146,
+  "observed": [
+    {
+      "id": "95754d72dbbdd0d28992a0b3bd87d1374452b6744eea2ce9204689e0c193f3ec",
+      "name": "/spine-intake-test-pg-4645",
+      "created": "2026-09-28T04:20:32.402481292Z",
+      "volumes": [
+        "5fe36dd95c16c120c4f3839e87e0af30efbcf301c0d14af48a5090a224592ef6"
+      ]
+    },
+    {
+      "id": "612cb5a0777feda72c23ce79ecca7a05942fde7556a116f52fde7a26e288105b",
+      "name": "/spine-intake-test-pg-4645",
+      "created": "2026-09-28T04:20:49.287265425Z",
+      "volumes": [
+        "38c1c08e9d74894be7ced31b0c24158d34cb389030807f3ef1110603fce27097"
+      ]
+    }
+  ],
+  "closures": [
+    {
+      "type": "container",
+      "id": "95754d72dbbdd0d28992a0b3bd87d1374452b6744eea2ce9204689e0c193f3ec",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 95754d72dbbdd0d28992a0b3bd87d1374452b6744eea2ce9204689e0c193f3ec\n"
+    },
+    {
+      "type": "volume",
+      "id": "5fe36dd95c16c120c4f3839e87e0af30efbcf301c0d14af48a5090a224592ef6",
+      "absent": true,
+      "stderr": "Error response from daemon: get 5fe36dd95c16c120c4f3839e87e0af30efbcf301c0d14af48a5090a224592ef6: no such volume\n"
+    },
+    {
+      "type": "container",
+      "id": "612cb5a0777feda72c23ce79ecca7a05942fde7556a116f52fde7a26e288105b",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 612cb5a0777feda72c23ce79ecca7a05942fde7556a116f52fde7a26e288105b\n"
+    },
+    {
+      "type": "volume",
+      "id": "38c1c08e9d74894be7ced31b0c24158d34cb389030807f3ef1110603fce27097",
+      "absent": true,
+      "stderr": "Error response from daemon: get 38c1c08e9d74894be7ced31b0c24158d34cb389030807f3ef1110603fce27097: no such volume\n"
+    }
+  ],
+  "observer_errors": [],
+  "post_name_absent": true,
+  "post_port_free": true,
+  "limits": "250ms name polling, no complete process-tree claim"
+}

@@ -1,0 +1,35 @@
+{
+  "base": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+  "lifecycle_tests_unchanged": 35,
+  "lifecycle_other_methods_unchanged": [
+    "tearDownClass",
+    "_drafted",
+    "_active",
+    "_approved",
+    "_seal_of",
+    "_sign_in",
+    "_protect",
+    "_staged",
+    "_redraft",
+    "_lawful",
+    "_fly",
+    "_completed",
+    "_leave_active",
+    "_rows",
+    "_would_arm",
+    "_mints",
+    "_race"
+  ],
+  "initialization_byte_equal_after_removing_four_leading_spaces": true,
+  "initialization_ast_equal": true,
+  "each_setup_has_one_real_direct_start": true,
+  "writer_cleanup_registered_before_start": true,
+  "five_production_modules_unchanged": [
+    "compose.py",
+    "draft.py",
+    "lifecycle.py",
+    "locking.py",
+    "reassess.py"
+  ],
+  "guard_and_map_unchanged": true
+}

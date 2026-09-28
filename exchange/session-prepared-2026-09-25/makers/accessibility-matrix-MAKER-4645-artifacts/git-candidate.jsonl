@@ -1,0 +1,11 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "rev-parse", "HEAD"], "exit": 0, "stdout": "ac26388c7d8173a6d0942dbbfb351a58ace913b3\n", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "status", "--porcelain=v1"], "exit": 0, "stdout": "?? design/ACCESSIBILITY_MATRIX.md\n", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "add", "--", "design/ACCESSIBILITY_MATRIX.md"], "exit": 0, "stdout": "", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "diff", "--cached", "--check"], "exit": 0, "stdout": "", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "diff", "--cached", "--name-only"], "exit": 0, "stdout": "design/ACCESSIBILITY_MATRIX.md\n", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "write-tree"], "exit": 0, "stdout": "7f3b6a4a3c5e459e3fcc86ac0f06a1f771ea221f\n", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "commit-tree", "7f3b6a4a3c5e459e3fcc86ac0f06a1f771ea221f", "-p", "ac26388c7d8173a6d0942dbbfb351a58ace913b3", "-F", "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/accessibility-matrix-MAKER-4645-artifacts/commit-message.txt"], "exit": 0, "stdout": "7eb613638f5528fc7c4924041c3501348a40de1d\n", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "rev-parse", "HEAD"], "exit": 0, "stdout": "ac26388c7d8173a6d0942dbbfb351a58ace913b3\n", "stderr": ""}
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "diff", "--numstat", "ac26388c7d8173a6d0942dbbfb351a58ace913b3", "7eb613638f5528fc7c4924041c3501348a40de1d"], "exit": 0, "stdout": "109\t0\tdesign/ACCESSIBILITY_MATRIX.md\n", "stderr": ""}

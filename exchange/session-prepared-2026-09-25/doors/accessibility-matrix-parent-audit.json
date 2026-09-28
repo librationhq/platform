@@ -1,0 +1,205 @@
+{
+  "source": "7eb613638f5528fc7c4924041c3501348a40de1d",
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "independent_official_sha256": "a8793e95937866bacd03d9b421e4e889bc7811b84d0ddec6ed8c790f8e7f67dd",
+  "official_total": 78,
+  "matrix_total": 50,
+  "level_A": 30,
+  "level_AA": 20,
+  "ids_titles_levels_anchors_exact_equal": true,
+  "all_not_verified": true,
+  "source_references": [
+    {
+      "path": ".github/workflows/ai-code-gates.yml",
+      "bytes": 8848,
+      "sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f"
+    },
+    {
+      "path": "GROUNDWORK.md",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c"
+    },
+    {
+      "path": "evidence/maps/acceptance-2026-09-24.md",
+      "bytes": 62929,
+      "sha256": "744509a9b9e597d987b1e6e87c29d8d100b82d317360414d368bbc9007e1c1b8"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e"
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024"
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "bytes": 87747,
+      "sha256": "4aa0ddfbdd3e77b85556865ba1734d03c44eaeacbcc29be744754f0f67941610"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "bytes": 85112,
+      "sha256": "5a6409cd43d791835090390bca0227f394399fb03672b767a1766e755ce92f12"
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "bytes": 30563,
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83"
+    },
+    {
+      "path": "packages/spine/tests/test_notice_page.py",
+      "bytes": 67529,
+      "sha256": "ae2ef90c04960028afadcd312fc89fc0a7c7b5d6aa439c55f89d23b6e78cd709"
+    },
+    {
+      "path": "packages/spine/tests/test_readability_floor.py",
+      "bytes": 38532,
+      "sha256": "62326dd3f7603d4c62a79c6875797599c4e97107f9e9560af081365ed0988cbc"
+    },
+    {
+      "path": "scripts/land.sh",
+      "bytes": 32928,
+      "sha256": "eac44f3f0ffe0a59a35e370713ee77117218a7f5a0472b443d8984d2387353c1"
+    },
+    {
+      "path": "web/index.html",
+      "bytes": 327,
+      "sha256": "8a0d2b445a0d2fdc913182177e01c7638f58c5be49e3bfc500ec71682618e8c7"
+    },
+    {
+      "path": "web/src/EmergencyHelp.tsx",
+      "bytes": 745,
+      "sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41"
+    },
+    {
+      "path": "web/src/ReportPage.tsx",
+      "bytes": 7171,
+      "sha256": "43d343eab883e87bb5d39c86eb0fe80d10df13c373934744190677c7f4e80e75"
+    },
+    {
+      "path": "web/src/SafetyLine.tsx",
+      "bytes": 766,
+      "sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17"
+    },
+    {
+      "path": "web/src/a11y.test.tsx",
+      "bytes": 22046,
+      "sha256": "5e2223bccc9de337a3fe44359b2b74840736bd30abc3f3379692a219f714a1d6"
+    },
+    {
+      "path": "web/src/console/CaseRoom.test.tsx",
+      "bytes": 55161,
+      "sha256": "4bed88ebcd15a83209f16afd61071fbfd8cbe1b3473d131b1eff781e124b8a09"
+    },
+    {
+      "path": "web/src/console/CaseRoom.tsx",
+      "bytes": 46584,
+      "sha256": "8bf181f43b6128946f27a6a71f80425f73b388a3b3a599e30164f4e2045f681b"
+    },
+    {
+      "path": "web/src/console/ConsoleShell.test.tsx",
+      "bytes": 43978,
+      "sha256": "142602160bc3b231c211918e16c72d3b544724d4022e63c32a229bcd4713b32c"
+    },
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "bytes": 46203,
+      "sha256": "e1d3cb45512d0fa06a670e81918f511d20c4965e3173cea171eb924ed3e860c8"
+    },
+    {
+      "path": "web/src/console/Dispatch.test.tsx",
+      "bytes": 23415,
+      "sha256": "a8e402e74bbc2519ee90d0c5ebd5bbd564365ce9aade9d3e8585f1d9b9310180"
+    },
+    {
+      "path": "web/src/console/Dispatch.tsx",
+      "bytes": 33197,
+      "sha256": "52d40f242383fcd645a706d27f5eed5bb0c2b3f42e0d0f78310962143b3089b9"
+    },
+    {
+      "path": "web/src/console/Entry.tsx",
+      "bytes": 2729,
+      "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9"
+    },
+    {
+      "path": "web/src/console/Escalations.test.tsx",
+      "bytes": 22607,
+      "sha256": "9e99cbb54286f66430f5ba394cea51cffc530f32e273c4fe28cc79aacbdd82cb"
+    },
+    {
+      "path": "web/src/console/Escalations.tsx",
+      "bytes": 24739,
+      "sha256": "46c55d85ae9fb0428b7ec4046a4357631ecede1b0cc1d0df2606cd39980548b8"
+    },
+    {
+      "path": "web/src/console/Holds.test.tsx",
+      "bytes": 21548,
+      "sha256": "76a043a450d3594195f2ccdb499bfcc172890b3fa7c1dfe0eb27d6121026ad7e"
+    },
+    {
+      "path": "web/src/console/Holds.tsx",
+      "bytes": 32698,
+      "sha256": "5796e129a3866c357436491c86dae1cc6fcbdc2166428596ecc491b9d366633c"
+    },
+    {
+      "path": "web/src/console/Ledger.test.tsx",
+      "bytes": 29327,
+      "sha256": "845f213f1db580a9f83f57d62c51fa7982ef028a125a94f3b62b6484ec378abc"
+    },
+    {
+      "path": "web/src/console/Ledger.tsx",
+      "bytes": 15549,
+      "sha256": "51906daca19e61f3d566a5fe294ccf690542d459e873451998ec7e7175c4ea38"
+    },
+    {
+      "path": "web/src/console/Quarantine.test.tsx",
+      "bytes": 25371,
+      "sha256": "281490c0d79aa0e3e137707b73e35743eec8267620f3df7e807732a85a161209"
+    },
+    {
+      "path": "web/src/console/Quarantine.tsx",
+      "bytes": 24625,
+      "sha256": "25f0d355fc31cd47f57f92ced385439c24c3e3a399e22f61aeb97faa0ae50df8"
+    },
+    {
+      "path": "web/src/console/Storm.test.tsx",
+      "bytes": 9715,
+      "sha256": "6b272695172bdc49973464e7c3e5766be20829ec57c5a70a5bfe8ce3a078bbb7"
+    },
+    {
+      "path": "web/src/console/Storm.tsx",
+      "bytes": 11280,
+      "sha256": "9725f333c8b0accff71accbcaeae3675a446cd80a34ce3554f8cecdc641b0cf9"
+    },
+    {
+      "path": "web/src/console/console-shell.css",
+      "bytes": 34670,
+      "sha256": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c"
+    },
+    {
+      "path": "web/src/console/console-tokens.css",
+      "bytes": 23350,
+      "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029"
+    },
+    {
+      "path": "web/src/router.tsx",
+      "bytes": 4648,
+      "sha256": "26dae1ab07c335bef0a54aae0deec57d74a6ef56f26dad4625a2966138f6ff3d"
+    },
+    {
+      "path": "web/src/tokens.css",
+      "bytes": 2121,
+      "sha256": "60e02216c74d27316287ad0a7050fdeb68f02c2574222754ef809a8be71ec902"
+    },
+    {
+      "path": "web/vitest.config.ts",
+      "bytes": 1758,
+      "sha256": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2"
+    }
+  ],
+  "scope": "Document inventory/source-path binding, not accessibility performance or conformance.",
+  "prior_parser_failure": "Exact class=sc selector counted61 and omitted17 class=sc new sections; class-token membership corrected before any inventory conclusion."
+}

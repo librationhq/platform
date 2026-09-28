@@ -1,0 +1,4 @@
+Initial one-off supplemental command exited 1 at the byte comparison:
+AssertionError
+Expression: join(x[4:] for x in oldlines) == join(newlines)
+Cause reproduced: unconditional [4:] removes the newline of a blank line. AST equality had already passed. Correct indentation-only removal preserves that newline; all 53 initialization lines then compare equal. No source, test, or expected source bytes changed.

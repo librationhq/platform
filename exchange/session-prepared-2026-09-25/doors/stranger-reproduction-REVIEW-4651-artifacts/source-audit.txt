@@ -1,0 +1,1041 @@
+*Landed copy: 18 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:exchange/THE_MEASURING_SYSTEM-2026-09-25.md"]
+EXIT 0
+STDERR 
+EXCERPT exchange/THE_MEASURING_SYSTEM-2026-09-25.md 5..9
+5: ## 0. The three claims, held apart (the frame every instrument serves)
+6: - **Functional completion** = the capability ledger (§2.1) has no red row within the committed scope (GROUNDWORK §6 Phases 1–5 as software; simulators named as such), on the current main, by the oracle.
+7: - **Readiness for the separate adversarial examination** = Amendment 2's pre-examination completion claim holds: the ledger green, the floors held (measured on the pinned box for Phase 1), every claimed integration with current evidence, the full oracle green, the required independent reviews complete, the five roles' journeys walked — and the stranger's clone (§2.6) reproduces all of it from the tree alone. The examination begins from what the stranger reproduced.
+8: - **Authorization for real use** = his word, after the examination and the field gates (shadow, limited live, expansion). No instrument below derives it; one instrument (§2.7) records it when he gives it.
+9: 
+EXCERPT exchange/THE_MEASURING_SYSTEM-2026-09-25.md 61..75
+61: ### 2.6 The stranger's clone — the readiness gate (need 5) — INVENTED as a gate; ADOPTED in parts (CI already clones fresh and runs the oracle on every pull request)
+62: - `scripts/stranger.sh`: on a fresh clone with no vault and no session — build, run the full oracle, replay every journey rehearsal (§2.10), verify every export with the published verifier in a separate process, run the capability ledger's test, print one line per claim it reproduced and one per claim it could not. A nightly workflow (`.github/workflows/stranger.yml`, a new file, not the sealed one) runs it on `main` and publishes the transcript under `evidence/stranger/<date>.md` by a landing the hand makes (never by the workflow itself — the never-line: no push to main by a machine).
+63: - **Law:** the transcript is the readiness artifact; the examination starts from it; anything the stranger could not reproduce is not ready. Lands under ruling 64 (instrument).
+64: 
+65: ### 2.7 The completion claim sealed through our own proof store, authorized by his word (need 5) — INVENTED
+66: - A fictional campus named "the campaign" holds one card: the completion claim. Its events are the ledger's rows going green (each sealed with the landing that made it so), its checkpoint is the export of the ledger and the stranger's transcript anchored by the local authority (the same store, the same verifier), and its `resolved` is the founder's own named-human approval — the three locks, turned on the platform's claim about itself. The stranger verifies that export like any other. Optional; adopt or not is his (§6).
+67: 
+68: ### 2.8 The digest, generated in part — ADOPTED (SR-10) with one script: `tools/digest.py` prints the ledger's red-row count by class, the day's landings from GitHub, the register's cost by unit, and the errors ledger's new rows; the hand writes the judgment paragraphs. Lean: the numbers are never typed.
+69: 
+70: ### 2.9 Refusal-first proofs of capability (need 5) — ADOPTED from ruling 99's signal rule, turned on the product
+71: - Every capability row lists the refusals it must make (by class, never a value) and the sabotage that proves each fires; the fan-out's dispositions supply the sabotages; a capability with a refusal no sabotage proves is amber. No new file: rows in §2.1.
+72: 
+73: ### 2.10 Journeys as sealed rehearsals (need 5) — ADOPTED from `test_full_loop_rehearsal`, `test_living_loop`, `test_walk_join` (the inventory's E\* core); made official as five modules
+74: - One rehearsal module per essential journey (report a problem; accept responsibility; receive protective guidance; recover a failed system; establish what happened), each leg a failure path, each ending in an export a stranger verifies in a separate process; the ledger's journey rows point at them. The doctrine's model ("the export a stranger can verify") becomes the platform's own proof of its journeys.
+75: 
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:exchange/RULINGS_2026-09-25.md"]
+EXIT 0
+STDERR 
+EXCERPT exchange/RULINGS_2026-09-25.md 35..39
+35: 
+36: ## 109 · THE STRANGER'S CLONE — RULED 2026-09-25 (Q10)
+37: **Selected: "On demand before each digest".** *As offered:* "The hand triggers it before the 09:00 digest only; cheaper, and a day can pass without a transcript." (The script and its landed transcript stand; no nightly workflow.)
+38: 
+39: ## 110 · THE TESTING DOCTRINE'S TWO READINGS — RULED 2026-09-25 (Q11); settles §8.2/§8.3 of exchange/TESTING_DOCTRINE.md
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_living_loop.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_living_loop.py 404..425
+404:     def setUpClass(cls):
+405:         db_util.start_db()
+406:         # The TestClient's process IS this process, so the routes read the
+407:         # same database the worker beats against. A FIXED signing secret
+408:         # makes sign-in deterministic (`test_console_approve.py`'s protocol).
+409:         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+410:         os.environ["SPINE_TENANT_ID"] = T1
+411:         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+412:         from fastapi.testclient import TestClient
+413: 
+414:         from packages.spine.api.app import app
+415:         cls.client = TestClient(app)
+416:         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+417:         with cls.conn.cursor() as cur:
+418:             cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+419:             cur.execute("SELECT release_id FROM spine.ontology_types "
+420:                         "WHERE kind='edge' LIMIT 1")
+421:             cls.ontology = cur.fetchone()[0]
+422:             cur.execute(
+423:                 "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+424:                 "ratified_at, note) VALUES (%s,'graph','founder (C2-1)',"
+425:                 "'2026-08-13','the living-loop campus')", (RELEASE,))
+EXCERPT packages/spine/tests/test_living_loop.py 495..501
+495: 
+496:     @classmethod
+497:     def tearDownClass(cls):
+498:         cls.conn.close()
+499:         db_util.stop_db()
+500: 
+501:     # ── the seams the worker takes, and NOTHING else ────────────────────
+EXCERPT packages/spine/tests/test_living_loop.py 2480..2496
+2480:     def _authority(self):
+2481:         """The local test authority (`openssl`): its signer, and its pinned
+2482:         CA as bytes and as the path the standalone verifier is handed."""
+2483:         import shutil
+2484:         import tempfile
+2485: 
+2486:         from packages.spine.tests.test_proof_export import _generate_local_tsa
+2487: 
+2488:         tsa = tempfile.mkdtemp(prefix="libration-terminal-tsa-")
+2489:         self.addCleanup(shutil.rmtree, tsa, True)
+2490:         _generate_local_tsa(tsa)
+2491:         sign, _ = worker.assemble_signer({"SPINE_LOCAL_TSA_DIR": tsa})
+2492:         ca_path = os.path.join(tsa, "ca.crt")
+2493:         with open(ca_path, "rb") as f:
+2494:             ca = f.read()
+2495:         return sign, ca, ca_path
+2496: 
+EXCERPT packages/spine/tests/test_living_loop.py 2586..2622
+2586:     def _skeptic(self, card, ca_path):
+2587:         """The route's export of `card`, verified by the standalone verifier
+2588:         in its own process with the CA and the head pinned. Returns the
+2589:         verified events in seal order."""
+2590:         import shutil
+2591:         import subprocess
+2592:         import tempfile
+2593: 
+2594:         from packages.spine.tests.test_third_party_verifier import VERIFIER
+2595: 
+2596:         with self.conn.cursor() as cur:
+2597:             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+2598:                         "WHERE tenant_id = %s", (T1,))
+2599:             head_seq, head_hash = cur.fetchone()
+2600: 
+2601:         # ── THE SKEPTIC: the route's bytes, a file, another process.
+2602:         self._sign_in()
+2603:         served = self.client.get(f"/api/console/cards/{card}/export")
+2604:         self.assertEqual(served.status_code, 200, served.text)
+2605:         d = tempfile.mkdtemp(prefix="libration-terminal-proof-")
+2606:         self.addCleanup(shutil.rmtree, d, True)
+2607:         path = os.path.join(d, "proof.json")
+2608:         with open(path, "wb") as f:
+2609:             f.write(served.content)
+2610:         skeptic = subprocess.run(
+2611:             [sys.executable, VERIFIER, path, "--ca", ca_path,
+2612:              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+2613:             capture_output=True, text=True, timeout=600)
+2614:         self.assertEqual(skeptic.returncode, 0,
+2615:                          skeptic.stdout + skeptic.stderr)
+2616:         self.assertTrue(skeptic.stdout.startswith("GREEN:"), skeptic.stdout)
+2617:         self.assertIn("head pinned and reached", skeptic.stdout)
+2618:         with open(path, encoding="utf-8") as f:
+2619:             return sorted(json.load(f)["events"], key=lambda e: e["seq"])
+2620: 
+2621:     # ── D-7 · THE ENDING ─────────────────────────────────────────────────
+2622:     def test_the_LOOP_ENDS_AT_RESOLVED_and_a_SKEPTIC_VERIFIES_THE_ROUTE_EXPORT(
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_journey_1_member_reports.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_journey_1_member_reports.py 223..239
+223: class JourneyOne(unittest.TestCase):
+224:     # Reused whole from the living loop: its sign-in, its local authority
+225:     # (a real RFC-3161 signer and the CA a stranger pins) and its skeptic
+226:     # (the route's export, verified by the CLI in another process).
+227:     _sign_in = living.LivingLoop._sign_in
+228:     _authority = living.LivingLoop._authority
+229:     _skeptic = living.LivingLoop._skeptic
+230: 
+231:     @classmethod
+232:     def setUpClass(cls):
+233:         db_util.start_db()
+234:         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+235:         os.environ["SPINE_TENANT_ID"] = T1
+236:         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+237:         from fastapi.testclient import TestClient
+238: 
+239:         from packages.spine.api import app as api
+EXCERPT packages/spine/tests/test_journey_1_member_reports.py 293..297
+293:     @classmethod
+294:     def tearDownClass(cls):
+295:         cls.conn.close()
+296:         db_util.stop_db()
+297: 
+EXCERPT packages/spine/tests/test_journey_1_member_reports.py 773..796
+773:         # fact: one changed field, the same pins, another process.
+774:         with self.conn.cursor() as cur:
+775:             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+776:                         "WHERE tenant_id = %s", (T1,))
+777:             head_seq, head_hash = cur.fetchone()
+778:         bundle = self.client.get(f"/api/console/cards/{first}/export").json()
+779:         [mine] = [e for e in bundle["events"] if e["card_id"] == first
+780:                   and e["literal"] == "report.received"]
+781:         mine["actor_ref"] = WREN
+782:         d = tempfile.mkdtemp(prefix="libration-journey-1-")
+783:         self.addCleanup(shutil.rmtree, d, True)
+784:         forged_path = os.path.join(d, "re-attributed.json")
+785:         with open(forged_path, "w", encoding="utf-8") as f:
+786:             json.dump(bundle, f)
+787:         refused = subprocess.run(
+788:             [sys.executable, VERIFIER, forged_path, "--ca", ca_path,
+789:              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+790:             capture_output=True, text=True, timeout=600)
+791:         self.assertEqual(refused.returncode, 1,
+792:                          refused.stdout + refused.stderr)
+793:         self.assertTrue(refused.stdout.startswith("RED [canonical]"),
+794:                         refused.stdout)
+795: 
+796: 
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_journey_2_operator_accepts.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_journey_2_operator_accepts.py 222..246
+222:     # signer and the CA a stranger pins), its skeptic (the route's export,
+223:     # verified by the CLI in another process) and its teardown.
+224:     _sign_in = loop.LivingLoop._sign_in
+225:     _report = loop.LivingLoop._report
+226:     _notice_of = loop.LivingLoop._notice_of
+227:     _work_orders_of = loop.LivingLoop._work_orders_of
+228:     _authority = loop.LivingLoop._authority
+229:     _skeptic = loop.LivingLoop._skeptic
+230:     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+231: 
+232:     @classmethod
+233:     def setUpClass(cls):
+234:         db_util.start_db()
+235:         # The routes and the worker read the same database; a fixed signing
+236:         # secret makes sign-in deterministic (the living loop's protocol).
+237:         os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+238:         os.environ["SPINE_TENANT_ID"] = T1
+239:         os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+240:         from fastapi.testclient import TestClient
+241: 
+242:         from packages.spine.api.app import app
+243:         cls.client = TestClient(app)
+244:         cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+245:         # THE CAMPUS — lifted from `test_living_loop.py`'s setUpClass, only
+246:         # what this story needs: its release, hall, annex and desk, its four
+EXCERPT packages/spine/tests/test_journey_2_operator_accepts.py 803..831
+803:         # …and the same stranger refuses the acceptance re-attributed after
+804:         # the fact: one changed field, the same pins, another process.
+805:         with self.conn.cursor() as cur:
+806:             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+807:                         "WHERE tenant_id = %s", (T1,))
+808:             head_seq, head_hash = cur.fetchone()
+809:         self._sign_in(DISPATCHER)
+810:         bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+811:         forged_bundle = copy.deepcopy(bundle)
+812:         [mine] = [e for e in forged_bundle["events"] if e["card_id"] == card
+813:                   and e["literal"] == "assign.acknowledged"]
+814:         mine["actor_ref"] = DISPATCHER
+815:         work = tempfile.mkdtemp(prefix="libration-journey-2-")
+816:         self.addCleanup(shutil.rmtree, work, True)
+817:         path = os.path.join(work, "re-attributed.json")
+818:         with open(path, "w", encoding="utf-8") as f:
+819:             json.dump(forged_bundle, f)
+820:         refused = subprocess.run(
+821:             [sys.executable, VERIFIER, path, "--ca", ca_path,
+822:              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+823:             capture_output=True, text=True, timeout=600)
+824:         self.assertEqual(refused.returncode, 1,
+825:                          refused.stdout + refused.stderr)
+826:         self.assertTrue(refused.stdout.startswith("RED [canonical]"),
+827:                         refused.stdout)
+828: 
+829: 
+830: if __name__ == "__main__":
+831:     unittest.main()
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_journey_3_recipient_guided.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_journey_3_recipient_guided.py 204..224
+204:     # BORROWED WHOLE, never re-typed and never inherited (a subclass would
+205:     # run every LivingLoop test again) — journey 5's pattern: the living
+206:     # loop's campus (its `setUpClass` builds this class its own database),
+207:     # its seams and reads, its local authority and its skeptic (the route's
+208:     # export, verified by the published CLI in its own process, the CA and
+209:     # the head pinned).
+210:     setUpClass = loop.LivingLoop.__dict__["setUpClass"]
+211:     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+212:     _understanding = loop.LivingLoop._understanding
+213:     _beat = loop.LivingLoop._beat
+214:     _report = loop.LivingLoop._report
+215:     _notice_of = loop.LivingLoop._notice_of
+216:     _rows = loop.LivingLoop._rows
+217:     _sign_in = loop.LivingLoop._sign_in
+218:     _authority = loop.LivingLoop._authority
+219:     _skeptic = loop.LivingLoop._skeptic
+220: 
+221:     # ponytail: one method, so the first red leg hides every leg after it;
+222:     # split per leg-group, each on its own tenant with its own final export,
+223:     # if a red ever needs the later legs measured in the same run.
+224:     def test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them(  # noqa: E501
+EXCERPT packages/spine/tests/test_journey_3_recipient_guided.py 521..547
+521:         # delivery after the fact: one changed field, the same pins, another
+522:         # process.
+523:         with self.conn.cursor() as cur:
+524:             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+525:                         "WHERE tenant_id = %s", (T1,))
+526:             head_seq, head_hash = cur.fetchone()
+527:         bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+528:         [dressed] = [e for e in bundle["events"] if e["card_id"] == card
+529:                      and e["literal"] == "delivery.state_changed"
+530:                      and e["payload"]["to"] == "failed"]
+531:         dressed["payload"]["to"] = "gateway_accepted"
+532:         d = tempfile.mkdtemp(prefix="libration-journey-3-")
+533:         self.addCleanup(shutil.rmtree, d, True)
+534:         path = os.path.join(d, "dressed.json")
+535:         with open(path, "w", encoding="utf-8") as f:
+536:             json.dump(bundle, f)
+537:         stranger = subprocess.run(
+538:             [sys.executable, VERIFIER, path, "--ca", ca_path,
+539:              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+540:             capture_output=True, text=True, timeout=600)
+541:         self.assertEqual(stranger.returncode, 1,
+542:                          stranger.stdout + stranger.stderr)
+543:         self.assertTrue(stranger.stdout.startswith("RED [canonical]"),
+544:                         stranger.stdout)
+545: 
+546: 
+547: if __name__ == "__main__":
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_journey_4_maintainer_recovers.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_journey_4_maintainer_recovers.py 179..220
+179:     # run every LivingLoop test again) — journey 5's pattern: the living
+180:     # loop's campus (its `setUpClass` builds this class its own database
+181:     # with `start_db()`), its seams, its reads and its skeptic.
+182:     setUpClass = loop.LivingLoop.__dict__["setUpClass"]
+183:     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+184:     setUp = loop.LivingLoop.setUp
+185:     _close_the_circuit = loop.LivingLoop._close_the_circuit
+186:     _health_outcomes = loop.LivingLoop._health_outcomes
+187:     _understanding = loop.LivingLoop._understanding
+188:     _beat = loop.LivingLoop._beat
+189:     _assemble = loop.LivingLoop._assemble
+190:     _report = loop.LivingLoop._report
+191:     _notice_of = loop.LivingLoop._notice_of
+192:     _card_state = loop.LivingLoop._card_state
+193:     _rows = loop.LivingLoop._rows
+194:     _payloads = loop.LivingLoop._payloads
+195:     _staged = loop.LivingLoop._staged
+196:     _sign_in = loop.LivingLoop._sign_in
+197:     _authority = loop.LivingLoop._authority
+198:     _skeptic = loop.LivingLoop._skeptic
+199: 
+200:     def _process(self, *args, **extra):
+201:         """A real OS process, as a maintainer starts one: this interpreter,
+202:         the repository as its directory, and only the two variables it
+203:         cannot run without — no provider key, no authority, no wire — plus
+204:         `extra`. The database is the one the borrowed `setUpClass` built
+205:         (`start_db()`) and seated in the environment the API reads."""
+206:         return subprocess.Popen(
+207:             [sys.executable, *args], cwd=REPO, text=True,
+208:             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+209:             env={"PATH": os.environ["PATH"],
+210:                  "SPINE_DATABASE_URL": os.environ["SPINE_DATABASE_URL"],
+211:                  "SPINE_TENANT_ID": loop.T1, **extra})
+212: 
+213:     def _boot(self, **extra):
+214:         """`python3 -m packages.spine.worker --once`: exit, stdout, stderr."""
+215:         p = self._process("-m", "packages.spine.worker", "--once", **extra)
+216:         out, err = p.communicate(timeout=300)
+217:         return p.returncode, out, err
+218: 
+219:     def _health(self):
+220:         """The operator's honest read, `GET /api/console/health`."""
+EXCERPT packages/spine/tests/test_journey_4_maintainer_recovers.py 455..480
+455: 
+456:         # ── ⑤ THE STANDING PROCESS, STOPPED. It beats until a SIGTERM,
+457:         # finishes between organs and exits clean; then its mark stands
+458:         # still and the operator's read shows the age growing.
+459:         marks = {self._health()["last_beat_at"]}
+460:         standing = self._process("-m", "packages.spine.worker",
+461:                                  "--interval", "1")
+462:         for _ in range(600):
+463:             marks.add(self._health()["last_beat_at"])
+464:             if len(marks) == 3:
+465:                 break
+466:             time.sleep(0.1)
+467:         standing.send_signal(signal.SIGTERM)
+468:         out, err = standing.communicate(timeout=300)
+469:         self.assertEqual(len(marks), 3, "the standing worker did not beat "
+470:                                         "twice: " + out + err)
+471:         self.assertEqual(standing.returncode, 0, out + err)
+472:         self.assertIn("beat: stop requested — finishing the current organ",
+473:                       err)
+474:         stopped = self._health()
+475:         time.sleep(1.5)
+476:         later = self._health()
+477:         self.assertEqual(later["last_beat_at"], stopped["last_beat_at"])
+478:         self.assertGreater(later["last_beat_age_seconds"],
+479:                            stopped["last_beat_age_seconds"])
+480: 
+EXCERPT packages/spine/tests/test_journey_4_maintainer_recovers.py 501..514
+501: 
+502:         # ── ⑦ THE AUTHORITY, THE RESTART, THE STRANGER.
+503:         _, _, ca_path = self._authority()
+504:         code, out, err = self._boot(
+505:             SPINE_LOCAL_TSA_DIR=os.path.dirname(ca_path))
+506:         self.assertEqual(code, 0, out + err)
+507:         self.assertNotIn("anchoring unconfigured", out)
+508:         self.assertIn("SPINE_TSA_CA unset — the pin is the local "
+509:                       "authority's own", out)
+510:         self.assertNotEqual(self._health()["last_beat_at"],
+511:                             later["last_beat_at"])
+512:         events = self._skeptic(card, ca_path)
+513:         on_card = [e for e in events if e["card_id"] == card]
+514:         rest = [e["literal"] for e in on_card]
+EXCERPT packages/spine/tests/test_journey_4_maintainer_recovers.py 540..559
+540:         # …and the stranger refuses the night rewritten: the walk made to
+541:         # name another seat is RED in the CLI's own process.
+542:         self._sign_in()
+543:         bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+544:         [walk] = [e for e in bundle["events"] if e["card_id"] == card
+545:                   and e["literal"] == "restore_reach.resolved"]
+546:         walk["actor_ref"] = loop.OTHER_SEAT
+547:         d = tempfile.mkdtemp(prefix="libration-j4-rewritten-")
+548:         self.addCleanup(shutil.rmtree, d, True)
+549:         path = os.path.join(d, "rewritten.json")
+550:         with open(path, "w", encoding="utf-8") as f:
+551:             json.dump(bundle, f)
+552:         r = subprocess.run([sys.executable, tpv.VERIFIER, path,
+553:                             "--ca", ca_path],
+554:                            capture_output=True, text=True, timeout=600)
+555:         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+556:         self.assertTrue(r.stdout.startswith(
+557:             f"RED [canonical]: event seq {walk['seq']} "), r.stdout)
+558: 
+559: 
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_journey_5_verifier_establishes.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_journey_5_verifier_establishes.py 110..145
+110:     # BORROWED WHOLE, never re-typed and never inherited (a subclass would
+111:     # run every LivingLoop test again): the living loop's campus — its
+112:     # `setUpClass` builds this class its own database with `start_db()` —
+113:     # its seams and D-7's walk to the gate; and the verifier arc's ESS shim,
+114:     # which writes into `self.workdir`.
+115:     setUpClass = loop.LivingLoop.__dict__["setUpClass"]
+116:     tearDownClass = loop.LivingLoop.__dict__["tearDownClass"]
+117:     _understanding = loop.LivingLoop._understanding
+118:     _beat = loop.LivingLoop._beat
+119:     _report = loop.LivingLoop._report
+120:     _notice_of = loop.LivingLoop._notice_of
+121:     _sign_in = loop.LivingLoop._sign_in
+122:     _work_orders_of = loop.LivingLoop._work_orders_of
+123:     _tuple_of = loop.LivingLoop._tuple_of
+124:     _to_the_gate = loop.LivingLoop._to_the_gate
+125:     _authority = loop.LivingLoop._authority
+126:     _skeptic = loop.LivingLoop._skeptic
+127:     _ess_openssl = tpv.TheStandaloneVerifier._ess_openssl
+128: 
+129:     def _stranger(self, bundle, name, *args):
+130:         """The published CLI in its own process over one COPY of the
+131:         operator's bundle, the CA pinned: its exit status and its words."""
+132:         path = os.path.join(self.workdir, name)
+133:         with open(path, "w", encoding="utf-8") as f:
+134:             json.dump(bundle, f)
+135:         r = subprocess.run(
+136:             [sys.executable, tpv.VERIFIER, path, "--ca", self.ca_path, *args],
+137:             capture_output=True, text=True, timeout=600)
+138:         return r.returncode, r.stdout + r.stderr
+139: 
+140:     def test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE(
+141:             self):
+142:         sign, ca, self.ca_path = self._authority()
+143:         self.workdir = tempfile.mkdtemp(prefix="libration-j5-")
+144:         self.addCleanup(shutil.rmtree, self.workdir, True)
+145:         waiting = {"resolved": 0, "returned": 0, "held": []}
+EXCERPT packages/spine/tests/test_journey_5_verifier_establishes.py 265..346
+265:             "approval too many or too few")
+266:         self._sign_in()
+267:         bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+268:         self.assertEqual(sorted(bundle["events"], key=lambda e: e["seq"]),
+269:                          events, "the operator's copy is not the verified one")
+270:         self.assertIn(back["checkpoint_id"],
+271:                       {c["checkpoint_id"] for c in bundle["checkpoints"]},
+272:                       "the return names a checkpoint the bundle does not "
+273:                       "carry")
+274: 
+275:         # ── ④ EVERY REWRITE IS REFUSED BY THE STRANGER'S CLI, the head it
+276:         # just reached pinned (② proved it is the chain's).
+277:         # ponytail: one card on this campus, so the tail is always this
+278:         # card's; walk a second card here when G-A16-c's shielded export
+279:         # changes what one card's bundle carries.
+280:         head = ("--head",
+281:                 f"{tail['seq']}:{base64.b64decode(tail['row_hash']).hex()}")
+282: 
+283:         def the_return(b):
+284:             [e] = [e for e in b["events"] if e["seq"] == tail["seq"]]
+285:             return e
+286: 
+287:         # ④a · A FLIPPED BYTE in the correction the return names.
+288:         flipped = copy.deepcopy(bundle)
+289:         ids = the_return(flipped)["payload"]["from_correction"]
+290:         ids[0] = ids[0][:-1] + ("0" if ids[0][-1] != "0" else "1")
+291:         code, said = self._stranger(flipped, "flipped.json", *head)
+292:         self.assertEqual(code, 1, said)
+293:         self.assertTrue(said.startswith(
+294:             f"RED [canonical]: event seq {tail['seq']} "), said)
+295: 
+296:         # ④b · A REWRITTEN TAIL EVENT: the return names no correction, and
+297:         # the forger re-derives its bytes, its hash and its leaf.
+298:         rewritten = copy.deepcopy(bundle)
+299:         e = the_return(rewritten)
+300:         e["payload"]["from_correction"] = []
+301:         canon = _canonical({"tenant_id": e["tenant_id"], "seq": e["seq"],
+302:                             "card_id": e["card_id"], "literal": e["literal"],
+303:                             "actor": {"type": e["actor_type"],
+304:                                       "ref": e["actor_ref"]},
+305:                             "payload": e["payload"]})
+306:         row = hashlib.sha256(base64.b64decode(e["prev_hash"])
+307:                              + canon).digest()
+308:         e["canonical_bytes"] = base64.b64encode(canon).decode()
+309:         e["row_hash"] = base64.b64encode(row).decode()
+310:         [m] = [m for m in rewritten["card_merkle"]
+311:                if m["event_id"] == e["event_id"]]
+312:         m["leaf_hash"] = base64.b64encode(leaf_hash(row)).decode()
+313:         code, said = self._stranger(rewritten, "rewritten.json", *head)
+314:         self.assertEqual(code, 1, said)
+315:         self.assertTrue(said.startswith("RED [truncation]: "), said)
+316:         code, said = self._stranger(rewritten, "rewritten-unpinned.json")
+317:         self.assertEqual(code, 1, said)
+318:         self.assertTrue(said.startswith(
+319:             f"RED [merkle]: card {card} — no checkpoint carries"), said)
+320: 
+321:         # ④c · A PLANTED IMPRINT on the composed path: the honest bundle
+322:         # passes BY that path first, or the refusal below measures nothing.
+323:         ess = ("--openssl", self._ess_openssl(), "--explain", *head)
+324:         code, said = self._stranger(bundle, "honest-ess.json", *ess)
+325:         self.assertEqual(code, 0, said)
+326:         self.assertIn("the ESS wrinkle path", said)
+327:         root = merkle_root([leaf_hash(base64.b64decode(e["row_hash"]))
+328:                             for e in this_card])
+329:         planted = copy.deepcopy(bundle)
+330:         [cp] = [c for c in planted["checkpoints"]
+331:                 if base64.b64decode(c["root_hash"]) == root]
+332:         digest = checkpoint_digest(root, cp["seq_from"], cp["seq_to"])
+333:         # openssl's hexdump of the digest, as the verifier arc's planted
+334:         # leg renders it (test_third_party_verifier.py)
+335:         dump = "\n".join(
+336:             f"    {o:04x} - " + " ".join(f"{b:02x}" for b in digest[o:o + 8])
+337:             + "-" + " ".join(f"{b:02x}" for b in digest[o + 8:o + 16])
+338:             + "   ................" for o in (0, 16))
+339:         other = sign(make_query(hashlib.sha256(b"another history").digest()))
+340:         cp["tsa1_ref"] = base64.b64encode(
+341:             _restatus(other, "ok\n" + dump)).decode()
+342:         code, said = self._stranger(planted, "planted.json", *ess)
+343:         self.assertEqual(code, 1, "a PLANTED imprint anchored a digest no "
+344:                          f"token signed: {said}")
+345:         self.assertIn(f"RED [timestamp]: card {card} ", said)
+346:         self.assertIn(f"unverified: checkpoint {cp['checkpoint_id']} "
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_third_party_verifier.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_third_party_verifier.py 205..214
+205:     def _ess_openssl(self):
+206:         """An `openssl` whose `ts -verify` refuses exactly as Sectigo's
+207:         tokens do — layer 4's composed path, forced, for `--openssl`."""
+208:         shim = os.path.join(self.workdir, "openssl-ess")
+209:         with open(shim, "w") as f:
+210:             f.write('#!/bin/sh\nif [ "$1" = ts ] && [ "$2" = -verify ]; then\n'
+211:                     '  echo "ess cert id not found" >&2; exit 1\nfi\n'
+212:                     f'exec {shutil.which("openssl")} "$@"\n')
+213:         os.chmod(shim, 0o755)
+214:         return shim
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/local_tsa.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/local_tsa.py 15..40
+15: def _generate_local_tsa(d, digests="sha256", name="Export TSA"):
+16:     """The authority `name` in `d`: its CA is `CN=<name> CA`. Every one made
+17:     with the default name shares that subject, so a witness that asks WHICH
+18:     CA openssl trusts names its second authority apart: openssl looks a
+19:     subject up in `-CAfile` first, and a same-named CA there masks every
+20:     other place it would look (measured, P-2c)."""
+21:     def run(*args):
+22:         subprocess.run(["openssl", *args], check=True, capture_output=True,
+23:                        cwd=d, timeout=30)
+24:     run("req", "-x509", "-newkey", "rsa:2048", "-keyout", "ca.key",
+25:         "-out", "ca.crt", "-days", "1", "-nodes", "-subj", f"/CN={name} CA")
+26:     run("req", "-newkey", "rsa:2048", "-keyout", "tsa.key",
+27:         "-out", "tsa.csr", "-nodes", "-subj", f"/CN={name}")
+28:     with open(os.path.join(d, "ext.cnf"), "w") as f:
+29:         f.write("[ext]\nextendedKeyUsage=critical,timeStamping\n")
+30:     run("x509", "-req", "-in", "tsa.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
+31:         "-CAcreateserial", "-out", "tsa.crt", "-days", "1",
+32:         "-extfile", "ext.cnf", "-extensions", "ext")
+33:     with open(os.path.join(d, "tsa.cnf"), "w") as f:
+34:         f.write("[tsa]\nserial=./serial\ncrypto_device=builtin\n"
+35:                 "signer_cert=./tsa.crt\ncerts=./ca.crt\nsigner_key=./tsa.key\n"
+36:                 "signer_digest=sha256\ndefault_policy=1.2.3.4.1\n"
+37:                 f"digests={digests}\naccuracy=secs:1\nclock_precision_digits=0\n"
+38:                 "ordering=yes\ntsa_name=yes\ness_cert_id_chain=no\n")
+39:     with open(os.path.join(d, "serial"), "w") as f:
+40:         f.write("01\n")
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/test_capability_ledger.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/test_capability_ledger.py 1185..1192
+1185: class CapabilityLedger(unittest.TestCase):
+1186:     @classmethod
+1187:     def setUpClass(cls):
+1188:         cls.tree = Tree()
+1189: 
+1190:     def test_the_SELF_CHECK_the_honest_fixture_is_clean(self):
+1191:         self.assertEqual(check(_render(_ROWS), self.tree, {"AC-1"}), [])
+1192: 
+EXCERPT packages/spine/tests/test_capability_ledger.py 1249..1272
+1249:     def test_the_LEDGER_tells_the_truth(self):
+1250:         self.assertTrue(LEDGER.is_file(), f"{LEDGER} does not exist")
+1251:         text, ids = (LEDGER.read_text(encoding="utf-8"),
+1252:                      IDS.read_text(encoding="utf-8"))
+1253:         refusals = self._refusals(text, ids)
+1254:         with self.subTest(plant="rule 22 on this ledger: its first row deleted"):
+1255:             first = parse(text)[0][0]["id"]
+1256:             gone = "\n".join(ln for ln in text.split("\n")
+1257:                              if not ln.startswith(f"| {first} |"))
+1258:             self.assertTrue(any(r.startswith(f"{first}: a pinned id with no row")
+1259:                                 for r in self._refusals(gone, ids)))
+1260:         self.assertEqual(refusals, [], "the capability ledger lies:\n  "
+1261:                          + "\n  ".join(refusals))
+1262: 
+1263:     def _refusals(self, text: str, ids: str) -> list[str]:
+1264:         """Every refusal the real ledger earns: rules 1–21, then rule 22."""
+1265:         return check(text, self.tree) + _id_refusals(text, ids)
+1266: 
+1267: 
+1268: if __name__ == "__main__":
+1269:     # The Counts block, regenerated from the table: paste it under
+1270:     # `## Counts` after any row change.
+1271:     rows, problems = parse(LEDGER.read_text(encoding="utf-8"))
+1272:     print("\n".join(problems) if problems else counts_block(rows))
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/tests/db_util.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/tests/db_util.py 1..37
+1: # Test-side Docker protocol (the db-apply harness's Live-rule pattern,
+2: # duplicated minimally on purpose — the harness stays the gate, tests stay
+3: # tests; drift between them is caught by both running migration zero).
+4: # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
+5: import os
+6: import subprocess
+7: import time
+8: from pathlib import Path
+9: 
+10: IMAGE = "pgvector/pgvector:pg18"
+11: 
+12: #: **THE ONE-TEST-PROCESS LAW, KEPT BY GIVING EACH PROCESS ITS OWN DATABASE.**
+13: #: The law's intent is DB isolation per process — never a global lock on the
+14: #: number of processes. A worker index names a container and a port, so N
+15: #: worker processes are still exactly ONE process per database; nothing is
+16: #: shared and nothing races. `evals/statespec_shards.py` sets this per worker
+17: #: (the founder's ruled lever 2, 2026-08-11).
+18: #:
+19: #: **Worker 0 — the default, i.e. an UNSET env var — is the legacy identity
+20: #: byte for byte**, so `python3 -m unittest discover -s packages/spine/tests`
+21: #: run by hand is unchanged: same container name, same 5501. The shard runner
+22: #: numbers its workers from 1 precisely so it can never collide with a
+23: #: hand-run legacy suite on the same machine.
+24: WORKER = int(os.environ.get("SPINE_TEST_WORKER", "0"))
+25: CONTAINER = "spine-intake-test-pg" + (f"-{WORKER}" if WORKER else "")
+26: PORT = 5501 + WORKER
+27: DSN = f"postgresql://postgres:test@127.0.0.1:{PORT}/postgres"
+28: REPO = Path(__file__).resolve().parents[3]
+29: MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
+30: 
+31: TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
+32: 
+33: 
+34: def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
+35:     return subprocess.run(args, input=stdin, capture_output=True,
+36:                           timeout=timeout)
+37: 
+EXCERPT packages/spine/tests/db_util.py 49..82
+49: _RM = ("docker", "rm", "-f", "-v")
+50: 
+51: 
+52: def start_db() -> None:
+53:     _run(*_RM, CONTAINER)
+54:     # timeout 600: a cold CI runner's first image pull rides this call
+55:     # (the pass-1 door's F6).
+56:     # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
+57:     # create races on one correlation key, each on its own connection —
+58:     # the default 100 cap (minus reserved slots) would make the witness
+59:     # flake on connect instead of measuring the lease.
+60:     r = _run("docker", "run", "-d", "--name", CONTAINER,
+61:              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
+62:              "-c", "max_connections=150",
+63:              timeout=600)
+64:     if r.returncode != 0:
+65:         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+66:     for _ in range(60):
+67:         if _run("docker", "exec", CONTAINER, "pg_isready", "-U",
+68:                 "postgres").returncode == 0:
+69:             break
+70:         time.sleep(1)
+71:     else:
+72:         raise RuntimeError("postgres never became ready")
+73:     time.sleep(2)
+74:     for mig in MIGRATIONS:
+75:         r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+76:                  "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.read_bytes())
+77:         if r.returncode != 0:
+78:             raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+79: 
+80: 
+81: def stop_db() -> None:
+82:     _run(*_RM, CONTAINER)
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:evals/statespec_shards.py"]
+EXIT 0
+STDERR 
+EXCERPT evals/statespec_shards.py 49..85
+49: ONE SHARDED RUN AT A TIME, BY FILE LOCK. `start_db()` opens with an
+50: unconditional `docker rm -f`, so two concurrent sharded runs on one machine
+51: would eat each other's databases mid-test and report the wreckage as test
+52: failures. The runner holds an exclusive `flock` on SPINE_SHARD_LOCK for the
+53: run's duration; a second sharded run REFUSES LOUDLY, naming the holder's
+54: pid, rather than blocking — a gate that silently waits looks exactly like a
+55: gate that is slow. **HONEST RESIDUAL:** a hand-run single worker
+56: (`SPINE_TEST_WORKER=3 python3 -m unittest ...`, the door-lens pattern) stays
+57: OUTSIDE this lock by convention, and nothing stops two hand-runs from
+58: choosing the same N and destroying each other. The lock guards this runner
+59: against ITSELF; it is not a machine-wide mutex on the container names.
+60: 
+61: **AND THE RESIDUAL THAT WALKED IN WHILE THIS WAS BEING WRITTEN — MEASURED,
+62: NOT IMAGINED.** A lock binds only the runs that GO THROUGH IT. On
+63: 2026-08-11 a second worktree sitting at the pre-lock commit ran ITS copy of
+64: this runner concurrently: its `start_db()` removed this run's
+65: `spine-intake-test-pg-1` mid-test, shard 1 died on a docker name conflict,
+66: and the gate read RED with three errors that were not test failures. That
+67: is this paragraph's own failure mode, arriving unbidden, the same day the
+68: reviewing lens predicted it. No file lock can bind a copy of the file
+69: that predates the lock; until every worktree carries this version, the
+70: guard is a human knowing not to run two gates at once on one machine.
+71: 
+72: WHAT A SIGNAL CAN AND CANNOT SAVE. Each shard child starts in its own
+73: session (its own process group), and the runner kills those groups and
+74: sweeps the containers on SIGTERM/SIGINT — so a Ctrl-C, or a cap that TERMs,
+75: cannot leave six unittest processes and six postgres containers behind.
+76: **MEASURED, and the hole is real:** `run_evals.py` enforces its 1800s cap
+77: with `subprocess.run(timeout=...)`, whose timeout path calls
+78: `process.kill()` — SIGKILL, which no handler may catch. At tip a SIGKILLed
+79: runner left its shard child alive (measured live: the child outlived its
+80: parent). That path still orphans children after this change; what limits the
+81: damage is that container names are STABLE, so the next run's `start_db()`
+82: (`docker rm -f CONTAINER`) and this runner's own sweep reclaim them by name.
+83: Curing the SIGKILL path means teaching `run_evals` to TERM before it KILLs,
+84: and that file is canon-embedded — a change to make in the canon's block,
+85: under review, not here.
+EXCERPT evals/statespec_shards.py 308..344
+308: def take_the_lock() -> None:
+309:     """ONE sharded run at a time, or a REFUSAL that names the holder.
+310: 
+311:     Not a queue: the second run does not wait, it stops and says whose pid
+312:     to look for. Blocking would make a wrecked machine look like a slow one,
+313:     and the honest thing to tell a human is which process to go and find.
+314: 
+315:     **LOCK-PATH RESIDUALS, NAMED NOT FIXED — the threat model is a dev box
+316:     and a CI runner, not a shared multi-user host.** The default lives at a
+317:     FIXED /tmp path in a world-writable directory; `open(LOCK, "a+")`
+318:     FOLLOWS a symlink planted at that path; and a lockfile PRE-CREATED by a
+319:     FOREIGN OWNER is opened as-is (we would flock it and write our pid into
+320:     someone else's file, or fail on its permissions). Hardening — a per-user
+321:     runtime dir, `O_NOFOLLOW`, an owner check — is real but disproportionate
+322:     here, and SPINE_SHARD_LOCK already lets a caller move the lock somewhere
+323:     private if the host is actually hostile.
+324:     """
+325:     global _LOCK_FH
+326:     fh = open(LOCK, "a+")
+327:     try:
+328:         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+329:     except OSError:
+330:         fh.seek(0)
+331:         holder = fh.read().strip() or "unknown"
+332:         raise SystemExit(
+333:             f"statespec-shards: ✗ REFUSING TO RUN — another sharded run "
+334:             f"holds {LOCK} (pid {holder}). Both runs share the container "
+335:             "names and `start_db()` opens with `docker rm -f`, so the second "
+336:             "would destroy the first's databases mid-test and report it as "
+337:             "test failures. Wait for it to finish, or run a single worker by "
+338:             "hand with SPINE_TEST_WORKER=N — hand-runs stay outside this "
+339:             "lock by convention.")
+340:     fh.seek(0)
+341:     fh.truncate()
+342:     fh.write(f"{os.getpid()}\n")
+343:     fh.flush()
+344:     _LOCK_FH = fh
+EXCERPT evals/statespec_shards.py 347..364
+347: def run_shard(worker: int, modules: list[str]):
+348:     """One worker: its own process, its own container, its own port — and
+349:     its own SESSION, so `killpg` reaches everything it spawned (unittest,
+350:     psql, the docker CLI) and not only its first child."""
+351:     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))
+352:     started = time.monotonic()
+353:     proc = subprocess.Popen(
+354:         [sys.executable, "-m", "unittest", *(f"{PKG}.{m}" for m in modules)],
+355:         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+356:         text=True, start_new_session=True)
+357:     _STARTED.add(worker)
+358:     _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+359:     try:
+360:         out, err = proc.communicate()
+361:     finally:
+362:         _CHILD_PIDS.discard(proc.pid)
+363:     done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+364:     return worker, modules, done, time.monotonic() - started
+EXCERPT evals/statespec_shards.py 395..416
+395:     """
+396:     if REAL_SUITE and _STARTED:
+397:         subprocess.run(["docker", "rm", "-f", "-v",
+398:                         *(f"spine-intake-test-pg-{w}" for w in sorted(_STARTED))],
+399:                        capture_output=True)
+400: 
+401: 
+402: def _die(signum, _frame) -> None:
+403:     """SIGTERM/SIGINT: kill the shard groups, sweep, then leave loudly.
+404: 
+405:     The children are in their OWN sessions, so a Ctrl-C at the terminal
+406:     reaches only this process; forwarding is not politeness here, it is the
+407:     only thing standing between a cancelled run and six orphaned unittest
+408:     processes still holding ports and containers.
+409:     """
+410:     for pid in sorted(_CHILD_PIDS):
+411:         try:
+412:             os.killpg(pid, signal.SIGKILL)
+413:         except (ProcessLookupError, PermissionError):
+414:             pass
+415:     sweep()
+416:     raise SystemExit(f"statespec-shards: ✗ signal {signum} — killed "
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:evals/run_evals.py"]
+EXIT 0
+STDERR 
+EXCERPT evals/run_evals.py 262..290
+262: def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int]:
+263:     ok, executed = True, 0
+264:     for label, cmd in items:
+265:         print(f"• {kind}: {label:<22} $ {cmd}")
+266:         try:
+267:             r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
+268:         except FileNotFoundError:
+269:             # AMENDED 2026-08-19 by the founder's written amendment (v1.21).
+270:             # This branch used to `continue` WITHOUT touching `ok`: a gate whose
+271:             # command did not exist reported as not-a-failure, and all six
+272:             # GATE_CHECKS did exactly that for the whole campaign (the first
+273:             # office measured it against itself, `audits/2026-08-03_monthly.md`).
+274:             # E3.3: "An unwired oracle fails red. Absence of verification is
+275:             # failure, not pass." A missing gate is now a FAILURE.
+276:             ok = False
+277:             print(f"  ✗ command not found — a missing gate is a FAILURE, not a skip: {cmd}")
+278:             continue
+279:         except subprocess.TimeoutExpired:
+280:             print("  ✗ TIMEOUT"); ok = False; executed += 1; continue
+281:         executed += 1
+282:         if r.returncode == 0:
+283:             print("  ✓ pass")
+284:         else:
+285:             ok = False
+286:             print(f"  ✗ FAIL (exit {r.returncode})")
+287:             tail = (r.stdout + r.stderr).strip().splitlines()[-15:]
+288:             print("    " + "\n    ".join(tail))
+289:     return ok, executed
+290: 
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:db/apply_harness.py"]
+EXIT 0
+STDERR 
+EXCERPT db/apply_harness.py 200..221
+200: def main() -> int:
+201:     # ── the Docker protocol (Live rule 2026-07-18), every step bounded ──────
+202:     if run("docker", "info", check=False, timeout=30).returncode != 0:
+203:         print("db-apply: ✗ docker daemon unavailable — the LIVE apply did not run.")
+204:         print("  Protocol: pgrep -x 'Docker Desktop' (must be empty) → open -a 'Docker Desktop'")
+205:         print("  → re-run this harness once the daemon answers `docker info`.")
+206:         return 1
+207:     # egress probe only when the image isn't already local (the stack-true
+208:     # spike image usually is; a needless pull is the slow path we just lived).
+209:     have = run("docker", "image", "inspect", IMAGE, check=False, timeout=30)
+210:     if have.returncode != 0:
+211:         if run("docker", "pull", "alpine", check=False, timeout=120).returncode != 0:
+212:             print("db-apply: ✗ egress probe failed (daemon up, pulls dead — the half-dead state the Live rule names)")
+213:             return 1
+214:         if run("docker", "pull", IMAGE, check=False, timeout=600).returncode != 0:
+215:             print(f"db-apply: ✗ could not pull {IMAGE}")
+216:             return 1
+217: 
+218:     run("docker", "rm", "-f", "-v", CONTAINER, check=False, timeout=30)
+219:     run("docker", "run", "-d", "--rm", "--name", CONTAINER,
+220:         "-e", "POSTGRES_PASSWORD=scratch", "-e", "POSTGRES_DB=spine",
+221:         IMAGE, timeout=60)
+EXCERPT db/apply_harness.py 2491..2499
+2491: 
+2492:         print("db-apply: GREEN — migration zero applies and its laws hold on real PostgreSQL")
+2493:         return 0
+2494:     finally:
+2495:         run("docker", "rm", "-f", "-v", CONTAINER, check=False, timeout=30)
+2496: 
+2497: 
+2498: if __name__ == "__main__":
+2499:     raise SystemExit(main())
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/api/console_api.py"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/api/console_api.py 1432..1456
+1432: def console_card_export(
+1433:     card_id: uuid.UUID,
+1434:     operator: WitnessedOperator = Depends(require_operator),
+1435: ) -> dict:
+1436:     """The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
+1437: 
+1438:     `proof/export.py::export_card` already mints it and `proof/verify.py::
+1439:     verify_export` already checks it against a CA the skeptic pins OUT OF
+1440:     BAND; §10 has carried this row as **"owed route (phase 2) — the function
+1441:     exists"** since the map was written. This is the route, and it adds no
+1442:     proof of its own: the bytes it serves are the bytes `write_export` writes.
+1443: 
+1444:     **NO `response_model`, DELIBERATELY.** The bundle's shape is the
+1445:     verifier's contract, not this edge's — a pydantic model here would be a
+1446:     second, weaker statement of it, and a field the model dropped would leave
+1447:     a skeptic verifying something the record does not contain.
+1448: 
+1449:     **THIS ROUTE'S REACH IS WIDER THAN ANY CONSOLE READ BEFORE IT, AND THAT
+1450:     IS NOW RULED, NOT FLAGGED (C2-3, THE SECOND COUNCIL 2026-08-13:** *"the
+1451:     export is gated now — one Depends(require_operator) on the R3 precedent;
+1452:     the gravest payload on the router stops being one curl away"*). The ⚠ this
+1453:     docstring carried is answered by the line above it. The export carries the
+1454:     tenant's FULL genesis-rooted chain — every card's events and every payload,
+1455:     not this card's — because `proof/verify.py` refuses a window that cannot
+1456:     prove its own prefix, and `export.py`'s own header names that as a residual
+EXCERPT packages/spine/api/console_api.py 1485..1520
+1485:     """
+1486:     tenant_id = os.environ["SPINE_TENANT_ID"]
+1487:     with _conn() as conn:
+1488:         with conn.cursor() as cur:
+1489:             # `export_card` calls `assert_session_tenant` first. ~~"with
+1490:             # the GUC unset RLS empties every read below it and an empty
+1491:             # chain would be minted as a 'proof' of nothing"~~ — RETIRED
+1492:             # 2026-08-21 (the re-door's quarantine F-2): this conn is
+1493:             # `postgres` (rolsuper/rolbypassrls), so RLS does not bind and
+1494:             # an unset GUC empties nothing. The hazard THE SILENT-ZERO LAW
+1495:             # actually stops here is the other direction — a FULL, valid
+1496:             # chain read for a tenant this session was never entitled to,
+1497:             # minted as that card's "proof". Set from the SAME env var the
+1498:             # guard is then asked about, so the mismatch branch is
+1499:             # unreachable here. A MALFORMED `SPINE_TENANT_ID` still raises —
+1500:             # `spine.current_tenant()` casts the GUC to uuid and the cast
+1501:             # fails — so apart from that one, the only ValueError that can
+1502:             # arrive is one of the two refusals below. (This said "the only
+1503:             # ValueError" — quoted verbatim, lowercase as written — and was
+1504:             # overstated by exactly the branch the
+1505:             # session.py twin names; corrected 2026-08-21 on the door's
+1506:             # non-blocking.)
+1507:             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+1508:                         (tenant_id,))
+1509:         try:
+1510:             return export_card(conn, tenant_id=tenant_id, card_id=str(card_id))
+1511:         except ValueError:
+1512:             # BOTH of `export_card`'s refusals land here as one answer, and
+1513:             # the flattening is the point. It raises "card has no events"
+1514:             # BEFORE it raises "tenant has no checkpoint" — so on a campus
+1515:             # that has never anchored, a real card would answer "no
+1516:             # checkpoint" and a fabricated id would answer "no events". Two
+1517:             # different words for two different card ids is an enumeration
+1518:             # oracle built out of an honest error message.
+1519:             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+1520: 
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:packages/spine/pyproject.toml"]
+EXIT 0
+STDERR 
+EXCERPT packages/spine/pyproject.toml 1..19
+1: # The spine's declared runtime dependencies (D-081.4 — deps enter by
+2: # declared install; the door's F5: PINNED at integration). The oracle and
+3: # CI install from this file; a missing dep FAILS the suite, never skips.
+4: [project]
+5: name = "libration-spine"
+6: version = "0.1.0"
+7: description = "The Libration AI Platform spine — the proof-bearing state machine (D-003: Python; the store IS migration zero's DDL)"
+8: requires-python = ">=3.12"
+9: dependencies = [
+10:     "psycopg[binary]==3.3.4",
+11:     "fastapi==0.141.1",
+12:     "uvicorn==0.52.0",
+13:     "procrastinate==3.9.0",
+14: ]
+15: 
+16: [project.optional-dependencies]
+17: test = [
+18:     "httpx==0.28.1",
+19: ]
+
+COMMAND ["git", "-C", "~/.codex/worktrees/platform-landing/Libration AI Platform", "show", "ac26388c7d8173a6d0942dbbfb351a58ace913b3:verifier/verify_libration_export.py"]
+EXIT 0
+STDERR 
+EXCERPT verifier/verify_libration_export.py 127..139
+127: import argparse
+128: import base64
+129: import binascii
+130: import hashlib
+131: import json
+132: import re
+133: import shutil
+134: import subprocess
+135: import sys
+136: import tempfile
+137: from datetime import datetime, timezone
+138: from pathlib import Path
+139: 
+EXCERPT verifier/verify_libration_export.py 607..653
+607:     ap.add_argument("--openssl", default=None)
+608:     ap.add_argument("--head", default=None, metavar="SEQ:ROWHASH_HEX",
+609:                     help="pin the tenant's true chain head, obtained out of "
+610:                     "band exactly as you pin the CA. Closes tail-truncation; "
+611:                     "without it a deleted trailing card is undetectable.")
+612:     ap.add_argument("--explain", action="store_true")
+613:     args = ap.parse_args()
+614:     expected_head = None
+615:     if args.head:
+616:         try:
+617:             seq_s, rh_hex = args.head.split(":", 1)
+618:             expected_head = {"seq": int(seq_s), "row_hash": bytes.fromhex(rh_hex)}
+619:         except ValueError:
+620:             print("UNUSABLE: --head must be SEQ:ROWHASH_HEX")
+621:             return 2
+622:     openssl = args.openssl or shutil.which("openssl")
+623:     if not openssl:
+624:         print("UNUSABLE: no openssl binary found (pass --openssl)")
+625:         return 2
+626:     # asked ONCE, before anything is read (P-2d, door 4506 A4): LibreSSL's
+627:     # `ts -verify` refuses genuine tokens and its `cms` has no `-no-CAstore`
+628:     # (nor, by its docs, has OpenSSL 1.1.1; not measured), so the verdict
+629:     # was a RED that blamed the bundle for the stranger's openssl. Only
+630:     # the FIRST line is read, and printed as `ascii()` unless printable:
+631:     # the verdict stays one line.
+632:     # ponytail: 3.x only, as measured; widen once 4.x is measured on
+633:     # `ts -verify` and `cms -verify -no-CAstore`
+634:     try:
+635:         r = subprocess.run([openssl, "version"], capture_output=True,
+636:                            text=True, errors="replace",
+637:                            stdin=subprocess.DEVNULL, timeout=TIMEOUT)
+638:         ver = r.stdout.partition("\n")[0]
+639:         found = ver if ver and ver.isprintable() else ascii(ver)
+640:         usable = r.returncode == 0 and re.match(r"OpenSSL 3\.", ver)
+641:     except (OSError, subprocess.TimeoutExpired) as e:
+642:         found, usable = f"nothing runnable: {type(e).__name__}", False
+643:     if not usable:
+644:         print(f"UNUSABLE: this verifier requires OpenSSL 3.x (found {found}); "
+645:               "name one with --openssl PATH")
+646:         return 2
+647:     for ca in args.ca:
+648:         if not Path(ca).is_file():
+649:             print(f"UNUSABLE: CA bundle not found: {ca}")
+650:             return 2
+651:     log = print if args.explain else (lambda *a, **k: None)
+652:     ok, line = verify_export(args.bundle, args.ca, openssl, log, expected_head)
+653:     print(line)

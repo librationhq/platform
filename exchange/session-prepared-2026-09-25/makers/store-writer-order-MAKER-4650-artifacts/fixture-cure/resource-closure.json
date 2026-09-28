@@ -1,0 +1,27 @@
+{
+  "acquisitions": 2,
+  "unique_container_ids": [
+    "cc59ee930c11e52ae0e2b6ce4914a60f0a1797f7d3b5dbad6dc566c024818c1c",
+    "fb81968cd6cb42311f8120779c126d5d539b8dfa0263be6eab1e16b04f687b89"
+  ],
+  "checks": [
+    {
+      "kind": "container",
+      "target": "spine-intake-test-pg-4650",
+      "exit": 1,
+      "stderr": "error: no such object: spine-intake-test-pg-4650\n"
+    },
+    {
+      "kind": "volume",
+      "target": "1040a902d8f4211b60b33ae6e454cd04f74cc83bbb3a67848da5cc553867f6e3",
+      "exit": 1,
+      "stderr": "Error response from daemon: get 1040a902d8f4211b60b33ae6e454cd04f74cc83bbb3a67848da5cc553867f6e3: no such volume\n"
+    },
+    {
+      "kind": "volume",
+      "target": "9ed7b54c17953f23f12c13fa01e0812768b39241bc55eb152736af552f459f48",
+      "exit": 1,
+      "stderr": "Error response from daemon: get 9ed7b54c17953f23f12c13fa01e0812768b39241bc55eb152736af552f459f48: no such volume\n"
+    }
+  ]
+}

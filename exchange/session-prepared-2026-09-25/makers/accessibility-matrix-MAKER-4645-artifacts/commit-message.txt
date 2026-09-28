@@ -1,0 +1,29 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+docs: map the 50 WCAG 2.1 accessibility criteria to current evidence
+
+G-A7-c has no tracked matrix at ac26388c. Add a dated source-only matrix
+with the official WCAG 2.1 A/AA inventory, actual product surfaces, bounded
+automated evidence and concrete manual verification still owed. All 50
+criteria remain NOT VERIFIED; no conformance or capability admission.
+
+Work manifest:
+- Add design/ACCESSIBILITY_MATRIX.md only.
+- No product, test, workflow, schema, doctrine, canon or ledger changes.
+- Preserve the missing authenticated member own-record/appeal surfaces,
+  jsdom/layout limits, server-page coverage gaps and human CDC scoring.
+- Correctly distinguish current CI wiring from the stale a11y header.
+
+Basis: source-only T1 off-cliff documentation preparation under ruling 100
+and the parent's recorded PR-37, accessibility-matrix-MAKER-4645 brief.
+This is a local maker commit for independent review, not a landing verdict.
+No checker signature is claimed; another agent must judge this unit.
+
+Validation: exact official inventory compared by two extraction methods;
+50 unique rows, 30 A / 20 AA, no AAA; 50 criterion anchors and 38 local
+source references verified. Standard all-five check gates adoption of this
+candidate commit onto the local branch. No runtime or conformance run.
+
+Landing-Basis: unattended · ruling 100 and PR-37; documentation preparation only; independent review pending
+Codex-Session: /root/door_4645 · accessibility-matrix-MAKER-4645
+Co-Authored-By: Codex GPT-6 Astra <[an address-shaped token the person-data guard refuses, redacted]>

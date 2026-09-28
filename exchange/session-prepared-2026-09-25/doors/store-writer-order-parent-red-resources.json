@@ -1,0 +1,33 @@
+{
+  "started": "2026-09-28T04:20:38.258914+00:00",
+  "finished": "2026-09-28T04:21:01.841825+00:00",
+  "worker": 7003,
+  "port": 12504,
+  "observed": [
+    {
+      "id": "5ab73ba627c9cb7f39b9e4d353808046315dd5c1f22a8f71cd31a40af1570e99",
+      "name": "/spine-intake-test-pg-7003",
+      "created": "2026-09-28T04:20:38.597774753Z",
+      "volumes": [
+        "203dd984ba69644b44c34d9b0dc027c8d3f984abda06341f938ca7d3f43bcb73"
+      ]
+    }
+  ],
+  "closures": [
+    {
+      "type": "container",
+      "identity": "5ab73ba627c9cb7f39b9e4d353808046315dd5c1f22a8f71cd31a40af1570e99",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 5ab73ba627c9cb7f39b9e4d353808046315dd5c1f22a8f71cd31a40af1570e99\n"
+    },
+    {
+      "type": "volume",
+      "identity": "203dd984ba69644b44c34d9b0dc027c8d3f984abda06341f938ca7d3f43bcb73",
+      "absent": true,
+      "stderr": "Error response from daemon: get 203dd984ba69644b44c34d9b0dc027c8d3f984abda06341f938ca7d3f43bcb73: no such volume\n"
+    }
+  ],
+  "observer_errors": [],
+  "route_returncode": 1,
+  "boundary": "external name observer, 350ms intervals; one expected fixture start; no complete process-tree claim"
+}

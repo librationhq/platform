@@ -1,0 +1,302 @@
+[
+  {
+    "id": "1.1.1",
+    "name": "Non-text Content",
+    "level": "A",
+    "anchor": "non-text-content"
+  },
+  {
+    "id": "1.2.1",
+    "name": "Audio-only and Video-only (Prerecorded)",
+    "level": "A",
+    "anchor": "audio-only-and-video-only-prerecorded"
+  },
+  {
+    "id": "1.2.2",
+    "name": "Captions (Prerecorded)",
+    "level": "A",
+    "anchor": "captions-prerecorded"
+  },
+  {
+    "id": "1.2.3",
+    "name": "Audio Description or Media Alternative (Prerecorded)",
+    "level": "A",
+    "anchor": "audio-description-or-media-alternative-prerecorded"
+  },
+  {
+    "id": "1.2.4",
+    "name": "Captions (Live)",
+    "level": "AA",
+    "anchor": "captions-live"
+  },
+  {
+    "id": "1.2.5",
+    "name": "Audio Description (Prerecorded)",
+    "level": "AA",
+    "anchor": "audio-description-prerecorded"
+  },
+  {
+    "id": "1.3.1",
+    "name": "Info and Relationships",
+    "level": "A",
+    "anchor": "info-and-relationships"
+  },
+  {
+    "id": "1.3.2",
+    "name": "Meaningful Sequence",
+    "level": "A",
+    "anchor": "meaningful-sequence"
+  },
+  {
+    "id": "1.3.3",
+    "name": "Sensory Characteristics",
+    "level": "A",
+    "anchor": "sensory-characteristics"
+  },
+  {
+    "id": "1.3.4",
+    "name": "Orientation",
+    "level": "AA",
+    "anchor": "orientation"
+  },
+  {
+    "id": "1.3.5",
+    "name": "Identify Input Purpose",
+    "level": "AA",
+    "anchor": "identify-input-purpose"
+  },
+  {
+    "id": "1.4.1",
+    "name": "Use of Color",
+    "level": "A",
+    "anchor": "use-of-color"
+  },
+  {
+    "id": "1.4.2",
+    "name": "Audio Control",
+    "level": "A",
+    "anchor": "audio-control"
+  },
+  {
+    "id": "1.4.3",
+    "name": "Contrast (Minimum)",
+    "level": "AA",
+    "anchor": "contrast-minimum"
+  },
+  {
+    "id": "1.4.4",
+    "name": "Resize text",
+    "level": "AA",
+    "anchor": "resize-text"
+  },
+  {
+    "id": "1.4.5",
+    "name": "Images of Text",
+    "level": "AA",
+    "anchor": "images-of-text"
+  },
+  {
+    "id": "1.4.10",
+    "name": "Reflow",
+    "level": "AA",
+    "anchor": "reflow"
+  },
+  {
+    "id": "1.4.11",
+    "name": "Non-text Contrast",
+    "level": "AA",
+    "anchor": "non-text-contrast"
+  },
+  {
+    "id": "1.4.12",
+    "name": "Text Spacing",
+    "level": "AA",
+    "anchor": "text-spacing"
+  },
+  {
+    "id": "1.4.13",
+    "name": "Content on Hover or Focus",
+    "level": "AA",
+    "anchor": "content-on-hover-or-focus"
+  },
+  {
+    "id": "2.1.1",
+    "name": "Keyboard",
+    "level": "A",
+    "anchor": "keyboard"
+  },
+  {
+    "id": "2.1.2",
+    "name": "No Keyboard Trap",
+    "level": "A",
+    "anchor": "no-keyboard-trap"
+  },
+  {
+    "id": "2.1.4",
+    "name": "Character Key Shortcuts",
+    "level": "A",
+    "anchor": "character-key-shortcuts"
+  },
+  {
+    "id": "2.2.1",
+    "name": "Timing Adjustable",
+    "level": "A",
+    "anchor": "timing-adjustable"
+  },
+  {
+    "id": "2.2.2",
+    "name": "Pause, Stop, Hide",
+    "level": "A",
+    "anchor": "pause-stop-hide"
+  },
+  {
+    "id": "2.3.1",
+    "name": "Three Flashes or Below Threshold",
+    "level": "A",
+    "anchor": "three-flashes-or-below-threshold"
+  },
+  {
+    "id": "2.4.1",
+    "name": "Bypass Blocks",
+    "level": "A",
+    "anchor": "bypass-blocks"
+  },
+  {
+    "id": "2.4.2",
+    "name": "Page Titled",
+    "level": "A",
+    "anchor": "page-titled"
+  },
+  {
+    "id": "2.4.3",
+    "name": "Focus Order",
+    "level": "A",
+    "anchor": "focus-order"
+  },
+  {
+    "id": "2.4.4",
+    "name": "Link Purpose (In Context)",
+    "level": "A",
+    "anchor": "link-purpose-in-context"
+  },
+  {
+    "id": "2.4.5",
+    "name": "Multiple Ways",
+    "level": "AA",
+    "anchor": "multiple-ways"
+  },
+  {
+    "id": "2.4.6",
+    "name": "Headings and Labels",
+    "level": "AA",
+    "anchor": "headings-and-labels"
+  },
+  {
+    "id": "2.4.7",
+    "name": "Focus Visible",
+    "level": "AA",
+    "anchor": "focus-visible"
+  },
+  {
+    "id": "2.5.1",
+    "name": "Pointer Gestures",
+    "level": "A",
+    "anchor": "pointer-gestures"
+  },
+  {
+    "id": "2.5.2",
+    "name": "Pointer Cancellation",
+    "level": "A",
+    "anchor": "pointer-cancellation"
+  },
+  {
+    "id": "2.5.3",
+    "name": "Label in Name",
+    "level": "A",
+    "anchor": "label-in-name"
+  },
+  {
+    "id": "2.5.4",
+    "name": "Motion Actuation",
+    "level": "A",
+    "anchor": "motion-actuation"
+  },
+  {
+    "id": "3.1.1",
+    "name": "Language of Page",
+    "level": "A",
+    "anchor": "language-of-page"
+  },
+  {
+    "id": "3.1.2",
+    "name": "Language of Parts",
+    "level": "AA",
+    "anchor": "language-of-parts"
+  },
+  {
+    "id": "3.2.1",
+    "name": "On Focus",
+    "level": "A",
+    "anchor": "on-focus"
+  },
+  {
+    "id": "3.2.2",
+    "name": "On Input",
+    "level": "A",
+    "anchor": "on-input"
+  },
+  {
+    "id": "3.2.3",
+    "name": "Consistent Navigation",
+    "level": "AA",
+    "anchor": "consistent-navigation"
+  },
+  {
+    "id": "3.2.4",
+    "name": "Consistent Identification",
+    "level": "AA",
+    "anchor": "consistent-identification"
+  },
+  {
+    "id": "3.3.1",
+    "name": "Error Identification",
+    "level": "A",
+    "anchor": "error-identification"
+  },
+  {
+    "id": "3.3.2",
+    "name": "Labels or Instructions",
+    "level": "A",
+    "anchor": "labels-or-instructions"
+  },
+  {
+    "id": "3.3.3",
+    "name": "Error Suggestion",
+    "level": "AA",
+    "anchor": "error-suggestion"
+  },
+  {
+    "id": "3.3.4",
+    "name": "Error Prevention (Legal, Financial, Data)",
+    "level": "AA",
+    "anchor": "error-prevention-legal-financial-data"
+  },
+  {
+    "id": "4.1.1",
+    "name": "Parsing",
+    "level": "A",
+    "anchor": "parsing"
+  },
+  {
+    "id": "4.1.2",
+    "name": "Name, Role, Value",
+    "level": "A",
+    "anchor": "name-role-value"
+  },
+  {
+    "id": "4.1.3",
+    "name": "Status Messages",
+    "level": "AA",
+    "anchor": "status-messages"
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "local-integration-inventory-r6.json": {
+    "bytes": 5130,
+    "sha256": "9317f5148226b3a81a3fdfbd39b44ca3aae96eb5d7aba1ba35504e8717b7ebe1"
+  },
+  "local-integration-inventory-r5.json": {
+    "bytes": 4356,
+    "sha256": "10c65afc22373e574ce6e338c832d7620c88368a7c3d15d6397e89ad87a9dc0d"
+  },
+  "prepare-reviewed-integration-r6.py": {
+    "bytes": 4288,
+    "sha256": "cf3aff8e5b3c898c0b14c376c6e25d3fbac5e38c756a746085527c12c5a556d6"
+  },
+  "cut-local-integration-r6.sh": {
+    "bytes": 11056,
+    "sha256": "1b3c0ca5a7956f7720f90773253854bfdd47b1d1f24d2562fc5cc675343e121e"
+  },
+  "cut-unit-codex.sh": {
+    "bytes": 11059,
+    "sha256": "adf7de71c61d72c8581e812a5912667dd27d1b130735ed56aba5a280f8f76900"
+  },
+  "reviewed-local-integration-r6-cut.log": {
+    "bytes": 6293,
+    "sha256": "1e880a0e16fd73042ae44f61e156ea3a0257ed3f1064fc37125c6a960cacb52a"
+  },
+  "blobs-reviewed-local-integration-r6.txt": {
+    "bytes": 8527,
+    "sha256": "beb38412d55fb8c7f18366fa41fc50ab1516026fb11776edd63165d1db09eba9"
+  },
+  "check-landing-reviewed-local-integration-r6.txt": {
+    "bytes": 4994,
+    "sha256": "3b748c27df2b7216189c65b00aed4e4b253b335a345604105cb0ecc4513a7fcb"
+  },
+  "check-picked-reviewed-local-integration-r6.txt": {
+    "bytes": 4902,
+    "sha256": "9b443f49b7752f9ef4d48b19a666dd65014f6ebe5676692d883c354ae609d808"
+  },
+  "cherry-pick-reviewed-local-integration-r6.err": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "local-integration-r6-cutter-difference.json": {
+    "bytes": 441,
+    "sha256": "68f1b16280109159bf6e2b9c3b37ea3a275dbaa7aee00a165293eb244b5ce3f5"
+  },
+  "makers/store-writer-order-MAKER-4650.md": {
+    "bytes": 32453,
+    "sha256": "81b925213d737cd139a958de951a6d372921cef0e457bac64a58146a1260b229"
+  },
+  "doors/accessibility-matrix-DOOR-HAND.md": {
+    "bytes": 5768,
+    "sha256": "5abc9cc910f6d646a84919ff51c60499cc8b846f7934b0a9263780127611f5e7"
+  },
+  "doors/store-writer-order-DOOR-HAND.md": {
+    "bytes": 7634,
+    "sha256": "4233112d4203d3ecc21ddaaa4d01c75823ecf45310268ce1b39aa284c3143044"
+  },
+  "doors/server-document-language-DOOR-4645.md": {
+    "bytes": 20058,
+    "sha256": "2e42991dec47dd299fac9e1dd7f953af581aa0b60b49e49e64183dd6287a6d7b"
+  }
+}

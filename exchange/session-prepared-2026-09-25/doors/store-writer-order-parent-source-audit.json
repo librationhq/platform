@@ -1,0 +1,76 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+  "old_lifecycle_methods_byte_equal_except_setup": 52,
+  "old_lifecycle_test_bodies_byte_equal": 35,
+  "post_start_initializer_ast_identical": true,
+  "production_five_files_unchanged_by_fixture_cure": true,
+  "checks": {
+    "all-five": {
+      "argv": [
+        "python3",
+        "evals/check_landing.py",
+        "--base",
+        "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+        "--head",
+        "4189f0503a713be01b0b48aacf3edc07e03606cc"
+      ],
+      "exit": 0
+    },
+    "map": {
+      "argv": [
+        "python3",
+        "tools/archmap.py",
+        "--check"
+      ],
+      "exit": 0
+    },
+    "diff": {
+      "argv": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+        "diff",
+        "--check",
+        "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+        "4189f0503a713be01b0b48aacf3edc07e03606cc"
+      ],
+      "exit": 0
+    }
+  },
+  "source_manifest": [
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "sha256": "64de0b17d88d1cba40309f6002c8d3af796da131983fa3e765f751fd86bbe78b"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452"
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "sha256": "1414913a3e0b7c754ca476a5be6f4fc038cd8358fee0d4567b6cbd2a04ea4ff1"
+    },
+    {
+      "path": "packages/spine/notify/lifecycle.py",
+      "sha256": "1ae8485f7dd7c01dbe5ddcf8dfcf7b0683203cef450376be7d52a9924f7a6c04"
+    },
+    {
+      "path": "packages/spine/notify/locking.py",
+      "sha256": "47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133"
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "sha256": "d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d"
+    },
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "sha256": "46b1f3cbc1ce35e5ec3e4761733664a5a10bd0fa6b941268d1db18289cf33825"
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "sha256": "5c83804285cd74bbf3280ce90941447628b5efbc89be9d2954a5befb01aef2b8"
+    }
+  ]
+}

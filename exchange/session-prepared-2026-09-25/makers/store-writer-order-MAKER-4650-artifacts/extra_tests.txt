@@ -1,0 +1,151 @@
+    def test_initial_seating_wins_before_terminal_or_completion(self):
+        from packages.spine.route.apply import ActionRefused
+        for completion in (False, True):
+            with self.subTest(completion=completion):
+                card = self._empty_card(completed_candidate=completion)
+                seat, ending = self._conn(), self._conn()
+                reached, release = self._pause(
+                    seat, "INSERT INTO spine.audiences", when="after_sql")
+                a, oa = self._start(lambda: self._draft(seat, card))
+                self.assertTrue(reached.wait(8))
+                b, ob = self._start(lambda: self._end_card(ending, card, completion))
+                progress = self._wait_or_done(ending, seat, ob)
+                release.set()
+                self._join(a, b)
+                got = self._record("seat_first_" + str(completion), progress,
+                                   {"seat": oa, "ending": ob}, card)
+                self.assertEqual(progress, "blocked_by_first")
+                self.assertNotIn("error", oa)
+                if completion:
+                    self.assertNotIn("error", ob)
+                    self.assertFalse(ob["value"])
+                    self.assertEqual(got["state"], ("active", "guiding"))
+                else:
+                    self.assertIsInstance(ob.get("error"), ActionRefused)
+                    self.assertEqual(got["state"][0], "triaged")
+                self.assertIn((0, "unserved"), got["audiences"])
+                self.assertEqual(len(got["notices"]), 1)
+                self.assertEqual(got["seals"].get("notice.drafted"), 1)
+
+    def test_notice_writers_acquire_first_and_parent_evaluation_waits(self):
+        for act in ("approve", "end", "reassess"):
+            with self.subTest(act=act):
+                notice, card, _ = self._drafted("res", routed=True)
+                if act == "reassess":
+                    record_approval(self.conn, tenant_id=T1, notice_id=notice,
+                                    approver_ref="ops-lead", reason="the hall is dark")
+                writer, evaluator = self._conn(), self._conn()
+                reached, release = self._pause(
+                    writer, "SELECT base, protect FROM spine.cards", when="after_sql")
+
+                def write():
+                    if act == "approve":
+                        return record_approval(writer, tenant_id=T1, notice_id=notice,
+                                               approver_ref="ops-lead", reason="the hall is dark")
+                    if act == "end":
+                        return reject_notice(writer, tenant_id=T1, notice_id=notice,
+                                             actor_ref="ops-lead", reason="wrong draft")
+                    return reassess_notice(writer, tenant_id=T1, card_id=card,
+                                           notice_id=notice, entities=["space-d6-res"],
+                                           now=NOW, criteria_version="criteria/reverse-order")
+
+                def evaluate():
+                    with evaluator.transaction(), evaluator.cursor() as cur:
+                        return complete_protect(cur, tenant_id=T1, card_id=card)
+
+                a, oa = self._start(write)
+                self.assertTrue(reached.wait(8))
+                b, ob = self._start(evaluate)
+                progress = self._wait_or_done(evaluator, writer, ob)
+                release.set()
+                self._join(a, b)
+                got = self._record("writer_first_" + act, progress,
+                                   {"writer": oa, "evaluation": ob}, card)
+                self.assertEqual(progress, "blocked_by_first")
+                self.assertNotIn("error", oa)
+                self.assertNotIn("error", ob)
+                self.assertFalse(ob["value"])
+                self.assertEqual(got["state"], ("active", "guiding"))
+                self.assertEqual(got["audiences"], [(0, "unserved")])
+                self.assertEqual(got["notices"][0][0], {
+                    "approve": "approved", "end": "rejected",
+                    "reassess": "pending_approval"}[act])
+                self.assertEqual(got["approvals"], 0 if act == "end" else 1)
+                self.assertEqual(got["seals"].get("impact.reassessed", 0),
+                                 int(act == "reassess"))
+
+    def test_changed_parent_after_locator_refuses_without_a_new_seal(self):
+        for act in ("approve", "end"):
+            with self.subTest(act=act):
+                notice, old_card, _ = self._drafted("res", routed=True)
+                _, new_card, _ = self._drafted("res", routed=True)
+                writer = self._conn()
+                reached, release = self._pause(
+                    writer, "SELECT card_id, audience_idx, harm_correction FROM spine.notices",
+                    when="after_sql")
+                old_before, new_before = self._readback(old_card), self._readback(new_card)
+
+                def write():
+                    if act == "approve":
+                        return record_approval(writer, tenant_id=T1, notice_id=notice,
+                                               approver_ref="ops-lead", reason="the hall is dark")
+                    return reject_notice(writer, tenant_id=T1, notice_id=notice,
+                                         actor_ref="ops-lead", reason="wrong draft")
+
+                a, oa = self._start(write)
+                self.assertTrue(reached.wait(8))
+                # Ordinary existing privilege/constraints, no disabled trigger:
+                # a draft can be reparented while an unlocked locator is stale.
+                self.conn.execute("UPDATE spine.notices SET card_id=%s WHERE "
+                                  "tenant_id=%s AND notice_id=%s", (new_card, T1, notice))
+                release.set()
+                self._join(a)
+                self._record("changed_parent_" + act, "locator_read_then_moved",
+                             {"writer": oa}, old_card)
+                self._record("changed_parent_destination_" + act, "same_act",
+                             {"writer": oa}, new_card)
+                self.assertIsInstance(oa.get("error"), ValueError)
+                self.assertIn("changed identity", str(oa["error"]))
+                for card, before in ((old_card, old_before), (new_card, new_before)):
+                    after = self._readback(card)
+                    self.assertEqual(after["approvals"], before["approvals"])
+                    self.assertEqual(after["seals"], before["seals"])
+                    self.assertEqual(after["audiences"], before["audiences"])
+                self.assertEqual(self.conn.execute("SELECT state FROM spine.notices "
+                                                  "WHERE notice_id=%s", (notice,)).fetchone()[0], "draft")
+
+    def test_seat_and_protect_move_roll_back_as_one_act(self):
+        card = self._empty_card()
+        self.conn.execute("UPDATE spine.cards SET base='active', resolve='owner_assigned', "
+                          "protect='impact_assessing' WHERE card_id=%s", (card,))
+        writer = self._conn()
+        # Raise at the real post-INSERT boundary to exercise transaction
+        # rollback, not a replacement lock or fabricated SQL result.
+        def abandon(query, params):
+            if query.startswith("INSERT INTO spine.audiences"):
+                writer.after_sql = None
+                raise RuntimeError("caller abandoned the seating act")
+        writer.after_sql = abandon
+        with self.assertRaisesRegex(RuntimeError, "caller abandoned"):
+            self._draft(writer, card)
+        got = self._record("seat_rollback", "real_insert_then_exception", {}, card)
+        self.assertEqual(got["audiences"], [])
+        self.assertEqual(got["state"], ("active", "impact_assessing"))
+        self.assertEqual(got["notices"], [])
+        self.assertEqual(got["snapshots"], 1)
+        self.assertEqual(got["seals"], {"impact.assessed": 1})
+
+    def test_app_role_seat_refuses_completed_parent_but_keeps_frozen_slot(self):
+        card = self._empty_card(completed_candidate=True)
+        self.assertTrue(self._end_card(self.conn, card, True))
+        writer = self._conn("spine_app")
+        with self.assertRaisesRegex(ValueError, "no new duty"):
+            self._draft(writer, card)
+        self.conn.execute("INSERT INTO spine.audiences (tenant_id,card_id,audience_idx,status) "
+                          "VALUES (%s,%s,0,'served')", (T1, card))
+        result = self._draft(writer, card)
+        got = self._record("app_role_frozen_slot_rerun", "existing_slot", {"rerun": {"value": result}}, card)
+        self.assertEqual(got["state"], ("active", "protect_complete"))
+        self.assertEqual(got["audiences"], [(0, "served"), (1, "served")])
+        self.assertEqual(got["notices"][0][0], "draft")
+

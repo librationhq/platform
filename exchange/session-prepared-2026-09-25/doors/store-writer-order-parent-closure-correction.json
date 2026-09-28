@@ -1,0 +1,76 @@
+{
+  "time": "2026-09-28T04:26:02.295322+00:00",
+  "source": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+  "original_wrapper_expected": 4,
+  "observed": 5,
+  "source_classes": [
+    "test_writer_order.WriterOrder",
+    "test_lifecycle.Lifecycle",
+    "test_notify_compose.Composition",
+    "test_notify_compose.TheSignedContent",
+    "test_reassess.Reassess"
+  ],
+  "reason": "NotifyCompose has two DB-owning classes, Composition and TheSignedContent; initial wrapper inventory omitted the latter. Actual unchanged test child exited0 before the wrapper count assertion failed. All five expected source fixtures were captured and closed. No rerun or revised test outcome. Original script/output/resource record preserved.",
+  "independent_absence_recheck": [
+    {
+      "type": "container",
+      "identity": "5ccd51b7bc079c01772d0454f4a36264a5f1c7f57be68d50790ee39f36badf63",
+      "exit": 1,
+      "stderr": "Error response from daemon: No such container: 5ccd51b7bc079c01772d0454f4a36264a5f1c7f57be68d50790ee39f36badf63\n"
+    },
+    {
+      "type": "volume",
+      "identity": "f54c9b6a50134b047b71716ca6a91e5d96f254462d2201f6d09d4b6041cb3f53",
+      "exit": 1,
+      "stderr": "Error response from daemon: get f54c9b6a50134b047b71716ca6a91e5d96f254462d2201f6d09d4b6041cb3f53: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "146f2d80407ab41847ebe57c2815c2ef2d5fd99a74c8cd4a277162825c277566",
+      "exit": 1,
+      "stderr": "Error response from daemon: No such container: 146f2d80407ab41847ebe57c2815c2ef2d5fd99a74c8cd4a277162825c277566\n"
+    },
+    {
+      "type": "volume",
+      "identity": "ddd6879ec01cc562ba260a434a37e09a49b57a3006d6fa8ad802980acfc886fc",
+      "exit": 1,
+      "stderr": "Error response from daemon: get ddd6879ec01cc562ba260a434a37e09a49b57a3006d6fa8ad802980acfc886fc: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "1164789bf5861f6facec84dcc74a14aaed54f7bc7402349c91df1f00c7460b4c",
+      "exit": 1,
+      "stderr": "Error response from daemon: No such container: 1164789bf5861f6facec84dcc74a14aaed54f7bc7402349c91df1f00c7460b4c\n"
+    },
+    {
+      "type": "volume",
+      "identity": "0e656a4aeaddd0a7fd7010aaee99f108cec6b1987b912b3bfa37a7928dea46f8",
+      "exit": 1,
+      "stderr": "Error response from daemon: get 0e656a4aeaddd0a7fd7010aaee99f108cec6b1987b912b3bfa37a7928dea46f8: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "6b4188ab1658c3f9787873665b5d0f5000603b7d7947ff21d107b407474a11b8",
+      "exit": 1,
+      "stderr": "Error response from daemon: No such container: 6b4188ab1658c3f9787873665b5d0f5000603b7d7947ff21d107b407474a11b8\n"
+    },
+    {
+      "type": "volume",
+      "identity": "a3cb40dc754108ee6c79e0fe74cbc66a0388320f35f7b8f791f044a9da6829fb",
+      "exit": 1,
+      "stderr": "Error response from daemon: get a3cb40dc754108ee6c79e0fe74cbc66a0388320f35f7b8f791f044a9da6829fb: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "fa996b0013cea8f91dc323ecbc5e6d62c72a2fe3bf3cc4bf8e0784e111ca6743",
+      "exit": 1,
+      "stderr": "Error response from daemon: No such container: fa996b0013cea8f91dc323ecbc5e6d62c72a2fe3bf3cc4bf8e0784e111ca6743\n"
+    },
+    {
+      "type": "volume",
+      "identity": "f4185ec25c16305cd2c6e6a08448fe98cb90e0e8587ca704bebe9f244db6bfd3",
+      "exit": 1,
+      "stderr": "Error response from daemon: get f4185ec25c16305cd2c6e6a08448fe98cb90e0e8587ca704bebe9f244db6bfd3: no such volume\n"
+    }
+  ]
+}

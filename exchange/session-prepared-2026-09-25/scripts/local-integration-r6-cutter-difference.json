@@ -1,0 +1,8 @@
+{
+  "basis": "explicit local-only unpublished test cut",
+  "removed_external_read_lines": [
+    "[ \"$(gh pr list --repo librationhq/platform --state open --json number --jq length)\" = 0 ] || { echo \"REFUSED: another landing is open\"; exit 2; }\n",
+    "git -C \"$MAIN\" fetch -q origin\n"
+  ],
+  "preserved": "all source picks, per-pick trailers, blob/hunk guards, generated map, checks, append-only local handoff and NOPUSH boundary"
+}

@@ -1,0 +1,270 @@
+{
+  "source_head": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "working_diff": "",
+  "app_source_sha256": "5a6409cd43d791835090390bca0227f394399fb03672b767a1766e755ce92f12",
+  "observations": [
+    {
+      "case": "notice-active-counted",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "This notice is valid until 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was counted as a page fetch on this notice's delivery record. A fetch is not a claim that anyone read it. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was counted as a page fetch on this notice's delivery record. A fetch is not a claim that anyone read it. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "000de1bf9599bff6bda415ea5582c04a17d13609200645c355eea5757d1b3198",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-active-uncounted",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "This notice is valid until 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "03ab6c17f9b05b6c78fab72fcd6c30b2af640cadf5f4503d5ccdc6b5da309785",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-clock-expired",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "This notice has expired",
+        " \u2014 it expired on 2030-01-01 00:00:00+00:00. It is shown so the record of what you were told does not vanish.",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "This notice was valid until 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has expired</strong> \u2014 it expired on 2030-01-01 00:00:00+00:00. It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice was valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "16ad6be84b558a835c8b1cdc8ca33cc7662dac76c8f0dec3468b9d3a6230423f",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-no-expiry",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "No expiry was recorded for this notice.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>No expiry was recorded for this notice.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "5eee1a6dbcb18657255309dc1f69d0dce098ffba0ea0fd5285f471c98a71eca7",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-no-approval",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "Owner: Campus desk <north>.",
+        "This page's notice carries no recorded approval, which should not happen; nothing was sent on its authority.",
+        "This notice is valid until 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt;.</p><p>This page's notice carries no recorded approval, which should not happen; nothing was sent on its authority.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "fba47332f4225c3ad5cdd0a7ffdc5126f16c409fdd364d9f19835453bc353cf7",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-unknown",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "The status of this notice could not be determined, so this page does not say whether it is still in effect.",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "Its recorded expiry was 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>The status of this notice could not be determined, so this page does not say whether it is still in effect.</strong></p><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "cae9eff2c80b0b1bc9f35181c25f6a782c2cbbf3c7d5988b95a2d7bb14e09671",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-notice_resolved",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "This notice has been resolved.",
+        " It is shown so the record of what you were told does not vanish.",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "Its recorded expiry was 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has been resolved.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "11572921c7d8ea3bbc4843d2ac89aff962647286edce89dc22b9527ac397a143",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-expired",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "This notice has expired.",
+        " It is shown so the record of what you were told does not vanish.",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "Its recorded expiry was 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has expired.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "2a077347375cb39efccb0817b28975267c3c6f918849d0f966e4a9dc58e7cbec",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-withdrawn",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "This notice was withdrawn before it was ever approved, and a message should not have gone out for it.",
+        " It is shown so the record of what you were told does not vanish.",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "Its recorded expiry was 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice was withdrawn before it was ever approved, and a message should not have gone out for it.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "4f5fbb9e69a593b2f90cdd65a2f8a6e8d7345b219da2c935e7455c0daccdeca9",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "notice-rejected",
+      "html_roots": [],
+      "text": [
+        "Campus notice",
+        "Campus notice",
+        "This notice was not approved, and a message should not have gone out for it.",
+        " It is shown so the record of what you were told does not vanish.",
+        "Owner: Campus desk <north>.",
+        "Approved by campus-operator on 2029-12-01 00:00:00+00:00.",
+        "Its recorded expiry was 2030-01-01 00:00:00+00:00.",
+        "This page carries the record of who authorized this notice. The notice's own content is not published here yet.",
+        "Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice was not approved, and a message should not have gone out for it.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt;.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "f9620409736202182eda6df2abb47bb1ade72c2fadce5ced5c6de8fb8ddf6aab",
+      "headers": null,
+      "status": 200
+    },
+    {
+      "case": "email-confirm",
+      "html_roots": [],
+      "text": [
+        "Stop routine email",
+        "Stop routine email",
+        "Fictional routine campus notices.",
+        "Stop routine email",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [
+        [
+          "form",
+          [
+            [
+              "method",
+              "post"
+            ]
+          ]
+        ],
+        [
+          "button",
+          [
+            [
+              "type",
+              "submit"
+            ]
+          ]
+        ]
+      ],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Stop routine email</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Stop routine email</h1><p>Fictional routine campus notices.</p><form method=post><button type=submit>Stop routine email</button></form><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "1fc4feb4bc5f6601e889333319a135d1f9255445bdd07117460d50dd022508d0",
+      "headers": {
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+        "cache-control": "no-store",
+        "content-length": "391",
+        "content-type": "text/html; charset=utf-8"
+      },
+      "status": 200
+    },
+    {
+      "case": "email-result",
+      "html_roots": [],
+      "text": [
+        "Routine email stopped",
+        "Routine email stopped",
+        "Fictional routine campus notices.",
+        "If this is an emergency, call 911."
+      ],
+      "form_and_controls": [],
+      "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Routine email stopped</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Routine email stopped</h1><p>Fictional routine campus notices.</p><p>If this is an emergency, call 911.</p></body>",
+      "body_sha256": "78d5a10856b590c490d3f0b9b61c28616d9613627b8f5128942274eeae3caaa5",
+      "headers": {
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff",
+        "cache-control": "no-store",
+        "content-length": "325",
+        "content-type": "text/html; charset=utf-8"
+      },
+      "status": 200
+    }
+  ]
+}

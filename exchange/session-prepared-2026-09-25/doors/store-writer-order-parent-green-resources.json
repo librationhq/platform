@@ -1,0 +1,113 @@
+{
+  "started": "2026-09-28T04:23:25.429428+00:00",
+  "finished": "2026-09-28T04:25:14.121620+00:00",
+  "worker": 7003,
+  "port": 12504,
+  "observed": [
+    {
+      "id": "5ccd51b7bc079c01772d0454f4a36264a5f1c7f57be68d50790ee39f36badf63",
+      "name": "/spine-intake-test-pg-7003",
+      "created": "2026-09-28T04:23:25.922361678Z",
+      "volumes": [
+        "f54c9b6a50134b047b71716ca6a91e5d96f254462d2201f6d09d4b6041cb3f53"
+      ]
+    },
+    {
+      "id": "146f2d80407ab41847ebe57c2815c2ef2d5fd99a74c8cd4a277162825c277566",
+      "name": "/spine-intake-test-pg-7003",
+      "created": "2026-09-28T04:23:42.932821714Z",
+      "volumes": [
+        "ddd6879ec01cc562ba260a434a37e09a49b57a3006d6fa8ad802980acfc886fc"
+      ]
+    },
+    {
+      "id": "1164789bf5861f6facec84dcc74a14aaed54f7bc7402349c91df1f00c7460b4c",
+      "name": "/spine-intake-test-pg-7003",
+      "created": "2026-09-28T04:23:59.886273055Z",
+      "volumes": [
+        "0e656a4aeaddd0a7fd7010aaee99f108cec6b1987b912b3bfa37a7928dea46f8"
+      ]
+    },
+    {
+      "id": "6b4188ab1658c3f9787873665b5d0f5000603b7d7947ff21d107b407474a11b8",
+      "name": "/spine-intake-test-pg-7003",
+      "created": "2026-09-28T04:24:15.43113359Z",
+      "volumes": [
+        "a3cb40dc754108ee6c79e0fe74cbc66a0388320f35f7b8f791f044a9da6829fb"
+      ]
+    },
+    {
+      "id": "fa996b0013cea8f91dc323ecbc5e6d62c72a2fe3bf3cc4bf8e0784e111ca6743",
+      "name": "/spine-intake-test-pg-7003",
+      "created": "2026-09-28T04:24:30.877782875Z",
+      "volumes": [
+        "f4185ec25c16305cd2c6e6a08448fe98cb90e0e8587ca704bebe9f244db6bfd3"
+      ]
+    }
+  ],
+  "closures": [
+    {
+      "type": "container",
+      "identity": "5ccd51b7bc079c01772d0454f4a36264a5f1c7f57be68d50790ee39f36badf63",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 5ccd51b7bc079c01772d0454f4a36264a5f1c7f57be68d50790ee39f36badf63\n"
+    },
+    {
+      "type": "volume",
+      "identity": "f54c9b6a50134b047b71716ca6a91e5d96f254462d2201f6d09d4b6041cb3f53",
+      "absent": true,
+      "stderr": "Error response from daemon: get f54c9b6a50134b047b71716ca6a91e5d96f254462d2201f6d09d4b6041cb3f53: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "146f2d80407ab41847ebe57c2815c2ef2d5fd99a74c8cd4a277162825c277566",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 146f2d80407ab41847ebe57c2815c2ef2d5fd99a74c8cd4a277162825c277566\n"
+    },
+    {
+      "type": "volume",
+      "identity": "ddd6879ec01cc562ba260a434a37e09a49b57a3006d6fa8ad802980acfc886fc",
+      "absent": true,
+      "stderr": "Error response from daemon: get ddd6879ec01cc562ba260a434a37e09a49b57a3006d6fa8ad802980acfc886fc: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "1164789bf5861f6facec84dcc74a14aaed54f7bc7402349c91df1f00c7460b4c",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 1164789bf5861f6facec84dcc74a14aaed54f7bc7402349c91df1f00c7460b4c\n"
+    },
+    {
+      "type": "volume",
+      "identity": "0e656a4aeaddd0a7fd7010aaee99f108cec6b1987b912b3bfa37a7928dea46f8",
+      "absent": true,
+      "stderr": "Error response from daemon: get 0e656a4aeaddd0a7fd7010aaee99f108cec6b1987b912b3bfa37a7928dea46f8: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "6b4188ab1658c3f9787873665b5d0f5000603b7d7947ff21d107b407474a11b8",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 6b4188ab1658c3f9787873665b5d0f5000603b7d7947ff21d107b407474a11b8\n"
+    },
+    {
+      "type": "volume",
+      "identity": "a3cb40dc754108ee6c79e0fe74cbc66a0388320f35f7b8f791f044a9da6829fb",
+      "absent": true,
+      "stderr": "Error response from daemon: get a3cb40dc754108ee6c79e0fe74cbc66a0388320f35f7b8f791f044a9da6829fb: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "fa996b0013cea8f91dc323ecbc5e6d62c72a2fe3bf3cc4bf8e0784e111ca6743",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: fa996b0013cea8f91dc323ecbc5e6d62c72a2fe3bf3cc4bf8e0784e111ca6743\n"
+    },
+    {
+      "type": "volume",
+      "identity": "f4185ec25c16305cd2c6e6a08448fe98cb90e0e8587ca704bebe9f244db6bfd3",
+      "absent": true,
+      "stderr": "Error response from daemon: get f4185ec25c16305cd2c6e6a08448fe98cb90e0e8587ca704bebe9f244db6bfd3: no such volume\n"
+    }
+  ],
+  "observer_errors": [],
+  "route_returncode": 0,
+  "boundary": "external name observer, 350ms intervals; four expected fixture starts; no complete process-tree claim"
+}

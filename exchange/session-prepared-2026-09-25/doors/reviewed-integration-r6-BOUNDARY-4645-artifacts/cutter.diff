@@ -1,0 +1,19 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+--- cut-unit-codex.sh
++++ cut-local-integration-r6.sh
+@@ -3,12 +3,12 @@
+ # Usage: bash cut-unit.sh <branch-suffix> <evidence-dir> "<log line text>" "<commit subject>" "<commit body>" "<landing-basis>" <sha1> [sha2 ...]
+ #   doors/makers: copy the report files listed in the env var REPORTS as "src:dst" pairs separated by spaces (dst relative to the worktree).
+ set -eo pipefail
++# Local-only derivative: no remote query/fetch. All picked-source verification retained.
++[ "$NOPUSH" = 1 ] || { echo "REFUSED: local-only cutter requires NOPUSH=1"; exit 2; }
+ S=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad; MAIN="~/Work/Libration AI Platform"
+ suffix="$1"; evdir="$2"; logtext="$3"; subject="$4"; body="$5"; basis="$6"; shift 6
+ W="${CUT_WORKTREE:?Set CUT_WORKTREE to the managed worktree already created for this landing}"
+ BR="codex/land-$suffix-$(TZ=Asia/Kolkata date '+%Y-%m-%d')"
+-[ "$(gh pr list --repo librationhq/platform --state open --json number --jq length)" = 0 ] || { echo "REFUSED: another landing is open"; exit 2; }
+-git -C "$MAIN" fetch -q origin
+ [ -z "$(git -C "$W" status --porcelain)" ] || { echo "REFUSED: landing worktree dirty"; exit 2; }
+ [ "$(git -C "$W" rev-parse HEAD)" = "$(git -C "$W" rev-parse origin/main)" ] || { echo "REFUSED: managed worktree is not current origin/main"; exit 2; }
+ git -C "$W" switch -q -c "$BR"

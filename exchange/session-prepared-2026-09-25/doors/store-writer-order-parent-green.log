@@ -1,0 +1,167 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_a_terminal_wins_before_initial_seating (packages.spine.tests.test_writer_order.WriterOrder.test_a_terminal_wins_before_initial_seating) ... WRITER_WITNESS {"case": "seat_loses_terminal", "progress": "blocked_by_first", "outcomes": {"first": {"value": null, "done": true}, "seat": {"error": "ValueError", "sqlstate": null, "message": "card 'aafba96e-01b3-408b-b32f-498691563aa8' has ended this audience track; no new duty is seated"}}, "durable": {"state": ["closed_not_campus", "none"], "audiences": [], "notices": [], "seals": {"impact.assessed": 1, "report.dispositioned": 1}, "approvals": 0, "snapshots": 1}}
+ok
+test_app_role_seat_refuses_completed_parent_but_keeps_frozen_slot (packages.spine.tests.test_writer_order.WriterOrder.test_app_role_seat_refuses_completed_parent_but_keeps_frozen_slot) ... WRITER_WITNESS {"case": "app_role_frozen_slot_rerun", "progress": "existing_slot", "outcomes": {"rerun": {"value": {"snapshot_id": "23fbfa1c-2198-4db5-864d-d29872409635", "notice_id": "076d137d-20d4-4644-a569-9fb7aa9233f2", "recipient_count": 2, "margin_expanded": false}}}, "durable": {"state": ["active", "protect_complete"], "audiences": [[0, "served"], [1, "served"]], "notices": [["draft", null]], "seals": {"impact.assessed": 2, "notice.drafted": 1}, "approvals": 0, "snapshots": 2}}
+ok
+test_changed_parent_after_locator_refuses_without_a_new_seal (packages.spine.tests.test_writer_order.WriterOrder.test_changed_parent_after_locator_refuses_without_a_new_seal) ... WRITER_WITNESS {"case": "changed_parent_approve", "progress": "locator_read_then_moved", "outcomes": {"writer": {"error": "ValueError", "sqlstate": null, "message": "notice 'b4d3f757-19fe-4ae6-b0fa-6e3bbaefcbe5' changed identity while acquiring its parent"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "changed_parent_destination_approve", "progress": "same_act", "outcomes": {"writer": {"error": "ValueError", "sqlstate": null, "message": "notice 'b4d3f757-19fe-4ae6-b0fa-6e3bbaefcbe5' changed identity while acquiring its parent"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["draft", null], ["draft", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "changed_parent_end", "progress": "locator_read_then_moved", "outcomes": {"writer": {"error": "ValueError", "sqlstate": null, "message": "notice 'b792eb7c-015a-4505-b217-283cb381f55a' changed identity while acquiring its parent"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "changed_parent_destination_end", "progress": "same_act", "outcomes": {"writer": {"error": "ValueError", "sqlstate": null, "message": "notice 'b792eb7c-015a-4505-b217-283cb381f55a' changed identity while acquiring its parent"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["draft", null], ["draft", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "changed_parent_reassess", "progress": "locator_read_then_moved", "outcomes": {"writer": {"error": "ValueError", "sqlstate": null, "message": "notice '7251a0b8-4f45-41bb-a0d8-6863f6822ac5' changed identity while acquiring its parent"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [], "seals": {"impact.assessed": 2, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 2}}
+WRITER_WITNESS {"case": "changed_parent_destination_reassess", "progress": "same_act", "outcomes": {"writer": {"error": "ValueError", "sqlstate": null, "message": "notice '7251a0b8-4f45-41bb-a0d8-6863f6822ac5' changed identity while acquiring its parent"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["draft", null], ["approved", "364876f0-e65f-465a-b3bf-53d68473cd3d"]], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+ok
+test_completed_protect_wins_before_initial_seating (packages.spine.tests.test_writer_order.WriterOrder.test_completed_protect_wins_before_initial_seating) ... WRITER_WITNESS {"case": "seat_loses_completion", "progress": "blocked_by_first", "outcomes": {"first": {"value": true, "done": true}, "seat": {"error": "ValueError", "sqlstate": null, "message": "card 'ee876619-c566-426f-8019-7b85866b41ab' has ended this audience track; no new duty is seated"}}, "durable": {"state": ["active", "protect_complete"], "audiences": [[1, "served"]], "notices": [], "seals": {"impact.assessed": 1}, "approvals": 0, "snapshots": 1}}
+ok
+test_initial_seating_wins_before_terminal_or_completion (packages.spine.tests.test_writer_order.WriterOrder.test_initial_seating_wins_before_terminal_or_completion) ... WRITER_WITNESS {"case": "seat_first_False", "progress": "blocked_by_first", "outcomes": {"seat": {"value": {"snapshot_id": "17b3fef4-94cb-4ca0-9347-7ec1e4feb3e6", "notice_id": "305eee34-9eb5-4c19-ac0f-062bcdb2eba8", "recipient_count": 5, "margin_expanded": false}, "done": true}, "ending": {"error": "ActionRefused", "sqlstate": null, "message": "the statespec forbids 'early_not_campus' from 'triaged' (resolve 'none', protect 'none') \u2014 the card still holds 1 audience(s) still owed"}}, "durable": {"state": ["triaged", "none"], "audiences": [[0, "unserved"]], "notices": [["draft", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "seat_first_True", "progress": "blocked_by_first", "outcomes": {"seat": {"value": {"snapshot_id": "db359885-b5b7-4c32-8c42-896f43566213", "notice_id": "cae306eb-dbd6-4785-a215-7c46871c472c", "recipient_count": 6, "margin_expanded": false}, "done": true}, "ending": {"value": false, "done": true}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"], [1, "served"]], "notices": [["draft", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+ok
+test_notice_writers_acquire_first_and_parent_evaluation_waits (packages.spine.tests.test_writer_order.WriterOrder.test_notice_writers_acquire_first_and_parent_evaluation_waits) ... WRITER_WITNESS {"case": "writer_first_approve", "progress": "blocked_by_first", "outcomes": {"writer": {"value": "73a1441d-6a41-4a31-8152-67b8ff1d4576", "done": true}, "evaluation": {"value": false, "done": true}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["approved", "73a1441d-6a41-4a31-8152-67b8ff1d4576"]], "seals": {"impact.assessed": 1, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 1}}
+WRITER_WITNESS {"case": "writer_first_end", "progress": "blocked_by_first", "outcomes": {"writer": {"value": {"notice_id": "49ee9dec-0bec-4555-9b2c-b144c470376c", "state": "rejected", "held_rows_withdrawn": 0}, "done": true}, "evaluation": {"value": false, "done": true}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["rejected", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1, "notice.rejected": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "writer_first_reassess", "progress": "blocked_by_first", "outcomes": {"writer": {"value": {"classification": "invalidated", "snapshot_id": "2fb9550c-7e6a-42b8-92c2-62e91a43d1d4", "recipient_count": 6, "previous_count": 6}, "done": true}, "evaluation": {"value": false, "done": true}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["pending_approval", null]], "seals": {"impact.assessed": 2, "impact.reassessed": 1, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 2}}
+ok
+test_parent_then_approval_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_approval_has_no_lock_cycle_or_orphan) ... WRITER_WITNESS {"case": "parent_then_approve_postgres", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "be035c87-fab3-4885-9d1d-eca9a309dea7", "state": "rejected", "held_rows_withdrawn": 0}, "done": true}, "second": {"error": "ValueError", "sqlstate": null, "message": "notice 'be035c87-fab3-4885-9d1d-eca9a309dea7' moved out of draft while this approval was being recorded"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["rejected", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1, "notice.rejected": 1}, "approvals": 0, "snapshots": 1}}
+ok
+test_parent_then_ending_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_ending_has_no_lock_cycle_or_orphan) ... WRITER_WITNESS {"case": "parent_then_end_postgres", "progress": "blocked_by_first", "outcomes": {"first": {"value": "d229dc21-0ac1-40a6-96b5-4139d49a78fe", "done": true}, "second": {"error": "ValueError", "sqlstate": null, "message": "notice '55bfdc38-2a3b-4261-81fa-bb54bc3572a6' cannot be rejectd: it is 'approved' and reject moves only from draft/pending_approval \u2014 the statespec's own edge, not a preference"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["approved", "d229dc21-0ac1-40a6-96b5-4139d49a78fe"]], "seals": {"impact.assessed": 1, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 1}}
+ok
+test_parent_then_reassessment_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_reassessment_has_no_lock_cycle_or_orphan) ... WRITER_WITNESS {"case": "parent_then_reassess_postgres", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "9d71a5b3-a19b-482b-a06d-cbc759ef4730", "state": "withdrawn", "held_rows_withdrawn": 0, "superseded_approval_id": "4f1e9af0-8a6d-466c-90bd-33bd14c40805"}, "done": true}, "second": {"error": "ValueError", "sqlstate": null, "message": "notice '9d71a5b3-a19b-482b-a06d-cbc759ef4730' changed under this reassessment"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["withdrawn", null]], "seals": {"impact.assessed": 2, "notice.approved": 1, "notice.drafted": 1, "notice.withdrawn": 1}, "approvals": 1, "snapshots": 2}}
+ok
+test_reassessment_cannot_replace_a_newer_baseline_approval (packages.spine.tests.test_writer_order.WriterOrder.test_reassessment_cannot_replace_a_newer_baseline_approval) ... WRITER_WITNESS {"case": "newer_baseline", "progress": "assessment_then_new_ceremony", "outcomes": {"older_reassessment": {"error": "ValueError", "sqlstate": null, "message": "notice '320ca1f2-6ede-4d86-b239-822c48046a50' changed under this reassessment"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["approved", "021c7032-360d-4bf5-b330-fe043ce0fd1c"]], "seals": {"impact.assessed": 3, "impact.reassessed": 1, "notice.approved": 2, "notice.drafted": 1}, "approvals": 2, "snapshots": 3}}
+ok
+test_seat_and_protect_move_roll_back_as_one_act (packages.spine.tests.test_writer_order.WriterOrder.test_seat_and_protect_move_roll_back_as_one_act) ... WRITER_WITNESS {"case": "seat_rollback", "progress": "real_slot_and_move_then_exception", "outcomes": {}, "durable": {"state": ["active", "impact_assessing"], "audiences": [], "notices": [], "seals": {"impact.assessed": 1}, "approvals": 0, "snapshots": 1}}
+ok
+test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) ... WRITER_WITNESS {"case": "parent_then_approve_spine_app", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "bb33e122-1d99-4730-a43b-f07655488885", "state": "rejected", "held_rows_withdrawn": 0}, "done": true}, "second": {"error": "ValueError", "sqlstate": null, "message": "notice 'bb33e122-1d99-4730-a43b-f07655488885' moved out of draft while this approval was being recorded"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["rejected", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1, "notice.rejected": 1}, "approvals": 0, "snapshots": 1}}
+WRITER_WITNESS {"case": "parent_then_end_spine_app", "progress": "blocked_by_first", "outcomes": {"first": {"value": "068e8aa1-ceab-46b1-adba-9d282e1a5c50", "done": true}, "second": {"error": "ValueError", "sqlstate": null, "message": "notice 'd26d4653-e40a-4db4-85b4-e02241187642' cannot be rejectd: it is 'approved' and reject moves only from draft/pending_approval \u2014 the statespec's own edge, not a preference"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["approved", "068e8aa1-ceab-46b1-adba-9d282e1a5c50"]], "seals": {"impact.assessed": 1, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 1}}
+WRITER_WITNESS {"case": "parent_then_reassess_spine_app", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "a754ce3a-35e2-4ea6-9749-2f01084ebbb7", "state": "withdrawn", "held_rows_withdrawn": 0, "superseded_approval_id": "92797f86-4572-479e-bf6e-305320cd2c11"}, "done": true}, "second": {"error": "ValueError", "sqlstate": null, "message": "notice 'a754ce3a-35e2-4ea6-9749-2f01084ebbb7' changed under this reassessment"}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["withdrawn", null]], "seals": {"impact.assessed": 2, "notice.approved": 1, "notice.drafted": 1, "notice.withdrawn": 1}, "approvals": 1, "snapshots": 2}}
+ok
+test_EXPIRE_is_the_same_act_shape (packages.spine.tests.test_lifecycle.Lifecycle.test_EXPIRE_is_the_same_act_shape) ... ok
+test_NEITHER_path_completes_protect_VACUOUSLY (packages.spine.tests.test_lifecycle.Lifecycle.test_NEITHER_path_completes_protect_VACUOUSLY)
+`obligations_met` is `all()` over the audiences, and `all()` over ... ok
+test_REJECTING_every_draft_NEVER_completes_the_protect_track (packages.spine.tests.test_lifecycle.Lifecycle.test_REJECTING_every_draft_NEVER_completes_the_protect_track)
+**AC-1's D-057 NEGATIVE LEG — THE PROTECT-DISCHARGE LAW (§5.9, ... ok
+test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act (packages.spine.tests.test_lifecycle.Lifecycle.test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act)
+The whole point of D6 in one witness: ops clears the outage, ... ok
+test_UNLAWFUL_moves_and_BLANK_actors_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_UNLAWFUL_moves_and_BLANK_actors_refuse) ... ok
+test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals)
+The fork in one witness: a named human ends an approved-but- ... ok
+test_WITHDRAW_and_REJECT_are_draft_side_acts (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_and_REJECT_are_draft_side_acts)
+(The rows-exist refusal in `_end_notice` is deliberately ... ok
+test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft (packages.spine.tests.test_lifecycle.Lifecycle.test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft)
+Door 4450 A2, probe G's shape. A routed card is drafted to ... ok
+test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen)
+Door 4463 A1, probe P3's shape. A completed card leaves `active` ... ok
+test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful)
+Door 4450 A1, probe H's shape — the presumed ruling (SR-7). A ... ok
+test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect)
+The other half of the edge: `guiding` stays `guiding` — the ... ok
+test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience)
+Door 4463 A2, settled by the hand on canon's letter (§5.9: *"a ... ok
+test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED)
+Door 4471 A2, its P6 shape: `(closed_not_campus, guiding, ... ok
+test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first)
+Door 4471 A1, its C1 driven through the console. A completed card ... ok
+test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse)
+The other order. The discharge holds the card lock through its ... ok
+test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes (packages.spine.tests.test_lifecycle.Lifecycle.test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes)
+Door 4463 A6, probe P6's shape. A guiding card's first notice ... ok
+test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete (packages.spine.tests.test_lifecycle.Lifecycle.test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete)
+D-6's positive witness over REAL rows. A card where routing leaves ... ok
+test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED (packages.spine.tests.test_lifecycle.Lifecycle.test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED)
+Door 4471 O1, its §6(1) normal path. A routed card is drafted to ... ok
+test_a_WITHDRAWN_approved_notice_CANNOT_FLY (packages.spine.tests.test_lifecycle.Lifecycle.test_a_WITHDRAWN_approved_notice_CANNOT_FLY)
+The safety property: the wrong approval is now recallable AND ... ok
+test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved (packages.spine.tests.test_lifecycle.Lifecycle.test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved)
+The mover's two quiet cases. An estimate that names nobody moves ... ok
+test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse)
+Door 4482 A2, its P9 exactly. Before U11j the discharge's ... ok
+test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED)
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ok
+test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved (packages.spine.tests.test_lifecycle.Lifecycle.test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved)
+Door 4482 A1, settled on canon's letter: §5.9's reopen opens *"a ... ok
+test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis (packages.spine.tests.test_lifecycle.Lifecycle.test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis)
+Door 4450 A5 (i): `_estimate_and_guide` is a compare-and-swap on ... ok
+test_route_409_for_a_non_approved_notice_and_422_for_blank_reason (packages.spine.tests.test_lifecycle.Lifecycle.test_route_409_for_a_non_approved_notice_and_422_for_blank_reason)
+The wrong-state CAS refusal is a 409 (distinct from the 404 miss); ... ok
+test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body (packages.spine.tests.test_lifecycle.Lifecycle.test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body)
+A reason-only body + the session → the seal names the SESSION ... ok
+test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer)
+The withdraw door's parity nit, taken as the honest posture: a body ... ok
+test_route_REFUSES_without_a_session (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_without_a_session)
+No cookie → the acting-plane guard's flat 401, before any notice ... ok
+test_route_WITHDRAWS_and_seals_the_SESSION_operator (packages.spine.tests.test_lifecycle.Lifecycle.test_route_WITHDRAWS_and_seals_the_SESSION_operator)
+POST /api/console/notices/{id}/withdraw behind require_operator: ... ok
+test_route_flat_404_for_a_notice_this_seat_cannot_see (packages.spine.tests.test_lifecycle.Lifecycle.test_route_flat_404_for_a_notice_this_seat_cannot_see)
+A nonexistent (or cross-tenant — the same tenant-scoped miss) id ... ok
+test_the_PAGE_finally_meets_a_REAL_resolved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_the_PAGE_finally_meets_a_REAL_resolved_notice)
+The page's over-state messages were built and witnessed against ... ok
+test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself (packages.spine.tests.test_lifecycle.Lifecycle.test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself)
+**THE DOOR'S P0, AS A WITNESS.** The first version sealed with ... ok
+test_withdraw_from_approved_REFUSES_a_non_approved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_a_non_approved_notice)
+The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft ... ok
+test_withdraw_from_approved_REFUSES_blank_reason_and_actor (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_blank_reason_and_actor) ... ok
+test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost)
+A notice this tenant cannot see (absent / cross-tenant) is a ... ok
+test_AN_APPROVAL_CARRIES_A_RECORDED_REASON (packages.spine.tests.test_notify_compose.Composition.test_AN_APPROVAL_CARRIES_A_RECORDED_REASON)
+§5.6: the approval row carries *"the recorded reason"*. A ... ok
+test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED (packages.spine.tests.test_notify_compose.Composition.test_AN_APPROVAL_SIGNED_BY_NOBODY_IS_REFUSED)
+§5.6 names *"the approver's identity ref (a named human in ... ok
+test_AN_AUDIENCE_OF_EXACTLY_K_IS_NOT_ENUMERATED (packages.spine.tests.test_notify_compose.Composition.test_AN_AUDIENCE_OF_EXACTLY_K_IS_NOT_ENUMERATED)
+**MY OWN JUSTIFICATION FAILED AT THE BOUNDARY.** I wrote that ... ok
+test_A_CONFESSION_ONLY_CARD_CANNOT_BE_DRAFTED_AGAINST_ORDINARILY (packages.spine.tests.test_notify_compose.Composition.test_A_CONFESSION_ONLY_CARD_CANNOT_BE_DRAFTED_AGAINST_ORDINARILY)
+The guard is LINEAGE-SCOPED since 0086, and nothing witnessed ... ok
+test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL (packages.spine.tests.test_notify_compose.Composition.test_A_FAILED_CEREMONY_SEALS_NO_APPROVAL)
+**MY CONCESSION WAS SMALLER THAN THE TRUTH.** I called the ... ok
+test_A_NOTICE_CANNOT_BE_DRAFTED_AGAINST_AN_UNASSESSED_CARD (packages.spine.tests.test_notify_compose.Composition.test_A_NOTICE_CANNOT_BE_DRAFTED_AGAINST_AN_UNASSESSED_CARD)
+**WHAT THE GUARD ACTUALLY BUYS, after its parameter went.** ... ok
+test_A_NOTICE_IN_FLIGHT_CANNOT_BE_RE_APPROVED (packages.spine.tests.test_notify_compose.Composition.test_A_NOTICE_IN_FLIGHT_CANNOT_BE_RE_APPROVED)
+An approval is the act that MOVES a draft. Re-signing ... ok
+test_THE_ARTIFACT_HOLDS_NO_PERSON_INLINE_BEYOND_THE_SAMPLE (packages.spine.tests.test_notify_compose.Composition.test_THE_ARTIFACT_HOLDS_NO_PERSON_INLINE_BEYOND_THE_SAMPLE)
+B-11: *"never inline names in one hash-bound blob"* — the ... ok
+test_THE_HARM_CORRECTION_SAFETY_FLOOR_RIDES_THE_CONSTRUCTOR (packages.spine.tests.test_notify_compose.Composition.test_THE_HARM_CORRECTION_SAFETY_FLOOR_RIDES_THE_CONSTRUCTOR)
+**THE FLOOR LIVED ON ONE FUNCTION, SO THE LINEAGE HAD AN OPEN ... ok
+test_THE_K_FLOOR_COUNTS_PEOPLE_NOT_REASONS (packages.spine.tests.test_notify_compose.Composition.test_THE_K_FLOOR_COUNTS_PEOPLE_NOT_REASONS)
+`0057` makes `recipient_count` a count of PEOPLE. One person ... ok
+test_THE_NOTICE_CANNOT_FLY_WITHOUT_ITS_APPROVAL (packages.spine.tests.test_notify_compose.Composition.test_THE_NOTICE_CANNOT_FLY_WITHOUT_ITS_APPROVAL)
+**LOCK 2, the SCHEMA lock.** `0004`'s `approval_before_flight` ... ok
+test_THE_SAMPLE_IS_BY_PERSON_NOT_BY_REASON (packages.spine.tests.test_notify_compose.Composition.test_THE_SAMPLE_IS_BY_PERSON_NOT_BY_REASON)
+§5.6 says *"a k-thresholded sample BY PERSON-REFERENCE"*. I ... ok
+test_THE_SAMPLE_IS_K_THRESHOLDED_AND_DETERMINISTIC (packages.spine.tests.test_notify_compose.Composition.test_THE_SAMPLE_IS_K_THRESHOLDED_AND_DETERMINISTIC)
+GROUNDWORK §7d row 21 ratifies **k = 5**. The sample carries ... ok
+test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT (packages.spine.tests.test_notify_compose.Composition.test_THE_TENANCY_GUARD_RUNS_ON_EVERY_ENTRY_POINT)
+~~"An unset session tenant makes RLS match nothing, so ... ok
+test_an_APPROVE_racing_a_REJECT_on_one_draft_does_not_DEADLOCK (packages.spine.tests.test_notify_compose.Composition.test_an_APPROVE_racing_a_REJECT_on_one_draft_does_not_DEADLOCK)
+Door 4463 A5(i). `record_approval` locks the NOTICE row before ... ok
+test_CONTENT_is_SEALED_after_approval_column_by_column (packages.spine.tests.test_notify_compose.TheSignedContent.test_CONTENT_is_SEALED_after_approval_column_by_column)
+0106's trigger, driven on every content column — and the ... ok
+test_EVERY_content_field_moves_the_hash (packages.spine.tests.test_notify_compose.TheSignedContent.test_EVERY_content_field_moves_the_hash)
+§5.6's sentence needs the hash to be SENSITIVE to each piece of ... ok
+test_a_notice_with_NO_selection_cannot_be_APPROVED (packages.spine.tests.test_notify_compose.TheSignedContent.test_a_notice_with_NO_selection_cannot_be_APPROVED)
+Since the artifact must carry the rendered words, a notice that ... ok
+test_the_APPROVAL_POINTER_is_sealed_too (packages.spine.tests.test_notify_compose.TheSignedContent.test_the_APPROVAL_POINTER_is_sealed_too)
+**THE DOOR'S BLOCKING FINDING, CURED AND DRIVEN.** The four ... ok
+test_the_APPROVAL_binds_selection_line_and_RENDERED_body (packages.spine.tests.test_notify_compose.TheSignedContent.test_the_APPROVAL_binds_selection_line_and_RENDERED_body)
+The content is IN the artifact and the stored hash covers it — ... ok
+test_the_trigger_says_WHY_in_the_catalog (packages.spine.tests.test_notify_compose.TheSignedContent.test_the_trigger_says_WHY_in_the_catalog)
+Witness leg of D-086 (2)'s "say so": the trigger function's ... ok
+test_OUT_OF_BAND_growth_RETOUCHES_the_approver (packages.spine.tests.test_reassess.Reassess.test_OUT_OF_BAND_growth_RETOUCHES_the_approver) ... ok
+test_REFUSALS_are_loud_and_named (packages.spine.tests.test_reassess.Reassess.test_REFUSALS_are_loud_and_named) ... ok
+test_a_CRITERIA_change_INVALIDATES (packages.spine.tests.test_reassess.Reassess.test_a_CRITERIA_change_INVALIDATES) ... ok
+test_a_WITHIN_BAND_addition_RIDES_the_standing_approval (packages.spine.tests.test_reassess.Reassess.test_a_WITHIN_BAND_addition_RIDES_the_standing_approval) ... ok
+test_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)
+**THE AXIS THE SET CONVERSION DROPPED — and it needs its own ... ok
+test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)
+**v1.20 makes skipping an existing check a campaign P0, and ... ok
+test_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)
+**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+test_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)
+The reachability half. A glob that matched nothing, or a scan ... ok
+
+----------------------------------------------------------------------
+Ran 78 tests in 107.494s
+
+OK

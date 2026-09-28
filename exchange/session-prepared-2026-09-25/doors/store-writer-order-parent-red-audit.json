@@ -1,0 +1,393 @@
+{
+  "timestamp": "2026-09-28 09:52:46 IST",
+  "source": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "witness_source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+  "test_methods": 6,
+  "functional_failures": 8,
+  "cases": [
+    {
+      "case": "seat_loses_terminal",
+      "progress": "finished",
+      "outcomes": {
+        "first": {
+          "value": null,
+          "done": true
+        },
+        "seat": {
+          "value": {
+            "snapshot_id": "71ab68aa-e849-409a-a9db-36698388d24b",
+            "notice_id": "c7cf3a82-1805-420a-a15a-a59075c50b02",
+            "recipient_count": 1,
+            "margin_expanded": false
+          },
+          "done": true
+        }
+      },
+      "durable": {
+        "state": [
+          "closed_not_campus",
+          "none"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "draft",
+            null
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 1,
+          "notice.drafted": 1,
+          "report.dispositioned": 1
+        },
+        "approvals": 0,
+        "snapshots": 1
+      }
+    },
+    {
+      "case": "seat_loses_completion",
+      "progress": "finished",
+      "outcomes": {
+        "first": {
+          "value": true,
+          "done": true
+        },
+        "seat": {
+          "value": {
+            "snapshot_id": "7570e269-6def-442d-a0f7-557c8d556e03",
+            "notice_id": "808dea9a-b59b-4e2c-9cb1-94e5d386ab44",
+            "recipient_count": 2,
+            "margin_expanded": false
+          },
+          "done": true
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "protect_complete"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ],
+          [
+            1,
+            "served"
+          ]
+        ],
+        "notices": [
+          [
+            "draft",
+            null
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 1,
+          "notice.drafted": 1
+        },
+        "approvals": 0,
+        "snapshots": 1
+      }
+    },
+    {
+      "case": "parent_then_approve_postgres",
+      "progress": "blocked_by_first",
+      "outcomes": {
+        "first": {
+          "value": {
+            "notice_id": "ecd92152-ed6a-468c-b719-b4ef72da5a47",
+            "state": "rejected",
+            "held_rows_withdrawn": 0
+          },
+          "done": true
+        },
+        "second": {
+          "error": "DeadlockDetected",
+          "sqlstate": "40P01",
+          "message": "deadlock detected\nDETAIL:  Process 970 waits for ShareLock on transaction 940; blocked by process 969.\nProcess 969 waits for ShareLock on transaction 942; blocked by process 970.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,6) in relation \"cards\""
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "rejected",
+            null
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 1,
+          "notice.drafted": 1,
+          "notice.rejected": 1
+        },
+        "approvals": 0,
+        "snapshots": 1
+      }
+    },
+    {
+      "case": "parent_then_end_postgres",
+      "progress": "blocked_by_first",
+      "outcomes": {
+        "first": {
+          "value": "6f25f698-0d7a-4bb8-8fac-7eb7e4d827f2",
+          "done": true
+        },
+        "second": {
+          "error": "DeadlockDetected",
+          "sqlstate": "40P01",
+          "message": "deadlock detected\nDETAIL:  Process 972 waits for ShareLock on transaction 949; blocked by process 971.\nProcess 971 waits for ShareLock on transaction 951; blocked by process 972.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,8) in relation \"cards\""
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "approved",
+            "6f25f698-0d7a-4bb8-8fac-7eb7e4d827f2"
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 1,
+          "notice.approved": 1,
+          "notice.drafted": 1
+        },
+        "approvals": 1,
+        "snapshots": 1
+      }
+    },
+    {
+      "case": "parent_then_reassess_postgres",
+      "progress": "blocked_by_first",
+      "outcomes": {
+        "first": {
+          "value": {
+            "notice_id": "c8c69c2d-aa54-44fa-93e7-c59d3c4f7f78",
+            "state": "withdrawn",
+            "held_rows_withdrawn": 0,
+            "superseded_approval_id": "e868802a-d450-4c1c-b93d-bb0604c52fad"
+          },
+          "done": true
+        },
+        "second": {
+          "error": "DeadlockDetected",
+          "sqlstate": "40P01",
+          "message": "deadlock detected\nDETAIL:  Process 974 waits for ShareLock on transaction 959; blocked by process 973.\nProcess 973 waits for ShareLock on transaction 962; blocked by process 974.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,10) in relation \"cards\""
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "withdrawn",
+            null
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 2,
+          "notice.approved": 1,
+          "notice.drafted": 1,
+          "notice.withdrawn": 1
+        },
+        "approvals": 1,
+        "snapshots": 2
+      }
+    },
+    {
+      "case": "parent_then_approve_spine_app",
+      "progress": "blocked_by_first",
+      "outcomes": {
+        "first": {
+          "value": {
+            "notice_id": "0987df97-dc83-4240-9e33-f67fe66edac3",
+            "state": "rejected",
+            "held_rows_withdrawn": 0
+          },
+          "done": true
+        },
+        "second": {
+          "error": "DeadlockDetected",
+          "sqlstate": "40P01",
+          "message": "deadlock detected\nDETAIL:  Process 976 waits for ShareLock on transaction 969; blocked by process 975.\nProcess 975 waits for ShareLock on transaction 971; blocked by process 976.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,12) in relation \"cards\""
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "rejected",
+            null
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 1,
+          "notice.drafted": 1,
+          "notice.rejected": 1
+        },
+        "approvals": 0,
+        "snapshots": 1
+      }
+    },
+    {
+      "case": "parent_then_end_spine_app",
+      "progress": "blocked_by_first",
+      "outcomes": {
+        "first": {
+          "value": "e50f23b8-321f-49f9-a34b-f58a2772cbc1",
+          "done": true
+        },
+        "second": {
+          "error": "DeadlockDetected",
+          "sqlstate": "40P01",
+          "message": "deadlock detected\nDETAIL:  Process 978 waits for ShareLock on transaction 978; blocked by process 977.\nProcess 977 waits for ShareLock on transaction 980; blocked by process 978.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,14) in relation \"cards\""
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "approved",
+            "e50f23b8-321f-49f9-a34b-f58a2772cbc1"
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 1,
+          "notice.approved": 1,
+          "notice.drafted": 1
+        },
+        "approvals": 1,
+        "snapshots": 1
+      }
+    },
+    {
+      "case": "parent_then_reassess_spine_app",
+      "progress": "blocked_by_first",
+      "outcomes": {
+        "first": {
+          "value": {
+            "notice_id": "7faea246-05a5-43cf-be6f-036545d0aa4c",
+            "state": "withdrawn",
+            "held_rows_withdrawn": 0,
+            "superseded_approval_id": "51ed372e-de81-4ace-8c27-e02bde34f94e"
+          },
+          "done": true
+        },
+        "second": {
+          "error": "DeadlockDetected",
+          "sqlstate": "40P01",
+          "message": "deadlock detected\nDETAIL:  Process 980 waits for ShareLock on transaction 988; blocked by process 979.\nProcess 979 waits for ShareLock on transaction 991; blocked by process 980.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,16) in relation \"cards\""
+        }
+      },
+      "durable": {
+        "state": [
+          "active",
+          "guiding"
+        ],
+        "audiences": [
+          [
+            0,
+            "unserved"
+          ]
+        ],
+        "notices": [
+          [
+            "withdrawn",
+            null
+          ]
+        ],
+        "seals": {
+          "impact.assessed": 2,
+          "notice.approved": 1,
+          "notice.drafted": 1,
+          "notice.withdrawn": 1
+        },
+        "approvals": 1,
+        "snapshots": 2
+      }
+    }
+  ],
+  "owned_fixture_closure": {
+    "started": "2026-09-28T04:20:38.258914+00:00",
+    "finished": "2026-09-28T04:21:01.841825+00:00",
+    "worker": 7003,
+    "port": 12504,
+    "observed": [
+      {
+        "id": "5ab73ba627c9cb7f39b9e4d353808046315dd5c1f22a8f71cd31a40af1570e99",
+        "name": "/spine-intake-test-pg-7003",
+        "created": "2026-09-28T04:20:38.597774753Z",
+        "volumes": [
+          "203dd984ba69644b44c34d9b0dc027c8d3f984abda06341f938ca7d3f43bcb73"
+        ]
+      }
+    ],
+    "closures": [
+      {
+        "type": "container",
+        "identity": "5ab73ba627c9cb7f39b9e4d353808046315dd5c1f22a8f71cd31a40af1570e99",
+        "absent": true,
+        "stderr": "Error response from daemon: No such container: 5ab73ba627c9cb7f39b9e4d353808046315dd5c1f22a8f71cd31a40af1570e99\n"
+      },
+      {
+        "type": "volume",
+        "identity": "203dd984ba69644b44c34d9b0dc027c8d3f984abda06341f938ca7d3f43bcb73",
+        "absent": true,
+        "stderr": "Error response from daemon: get 203dd984ba69644b44c34d9b0dc027c8d3f984abda06341f938ca7d3f43bcb73: no such volume\n"
+      }
+    ],
+    "observer_errors": [],
+    "route_returncode": 1,
+    "boundary": "external name observer, 350ms intervals; one expected fixture start; no complete process-tree claim"
+  }
+}

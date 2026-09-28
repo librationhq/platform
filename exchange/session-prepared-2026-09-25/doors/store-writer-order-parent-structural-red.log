@@ -1,0 +1,33 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... FAIL
+
+======================================================================
+FAIL: test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE —
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_suite_integrity.py", line 343, in test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        offenders, [],
+        ^^^^^^^^^^^^^^
+    ...<5 lines>...
+        "claimed by more than one module) a live collision instead of a "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "harmless one. Give the class its own `start_db()`")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['test_writer_order.py::WriterOrder'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'test_writer_order.py::WriterOrder'
+
+- ['test_writer_order.py::WriterOrder']
++ [] : a TestCase reads the database but never calls `start_db()`, so it runs on whatever database the PREVIOUS class left — and WHICH class that is depends on the shard count. That makes a green gate a claim about the partition rather than about the code, and it makes the suite's shared fictional endpoints (19 of 77 are claimed by more than one module) a live collision instead of a harmless one. Give the class its own `start_db()`
+
+----------------------------------------------------------------------
+Ran 1 test in 1.013s
+
+FAILED (failures=1)

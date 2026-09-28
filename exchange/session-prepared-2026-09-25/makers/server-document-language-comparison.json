@@ -1,0 +1,86 @@
+[
+  {
+    "case": "notice-active-counted",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-active-uncounted",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-clock-expired",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-no-expiry",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-no-approval",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-unknown",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-notice_resolved",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-expired",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-withdrawn",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "notice-rejected",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": "pure string generator; no headers"
+  },
+  {
+    "case": "email-confirm",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": true
+  },
+  {
+    "case": "email-result",
+    "only_change": "one English html root and matching closure",
+    "byte_delta": 21,
+    "visible_text_controls_status_preserved": true,
+    "non_length_headers_preserved": true
+  }
+]

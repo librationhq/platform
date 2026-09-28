@@ -1,0 +1,140 @@
+[
+  {
+    "kind": "container",
+    "target": "spine-intake-test-pg-4650",
+    "exit": 1,
+    "stderr": "error: no such object: spine-intake-test-pg-4650"
+  },
+  {
+    "kind": "volume",
+    "target": "02b3b1c642150a22ca3beb99eac83df390ec10950c5e82f095cffd8a6a1ce988",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 02b3b1c642150a22ca3beb99eac83df390ec10950c5e82f095cffd8a6a1ce988: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "055dc90b331af147b0740d6b9531ada3c3364f8c243c50a71e950289f34a2bab",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 055dc90b331af147b0740d6b9531ada3c3364f8c243c50a71e950289f34a2bab: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "1d99434e489ccc5ae14e139e86476d952e0f32b3205e28de6cf5e29f8c14ffc3",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 1d99434e489ccc5ae14e139e86476d952e0f32b3205e28de6cf5e29f8c14ffc3: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "1ef486f54919d08f12d68db36d6e321d714e6f7a240e713d8761206ed16a9458",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 1ef486f54919d08f12d68db36d6e321d714e6f7a240e713d8761206ed16a9458: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "31162c8a39a66171cbad4dbd60126d4565d05178f775035088f931871db4a634",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 31162c8a39a66171cbad4dbd60126d4565d05178f775035088f931871db4a634: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "3954f1cf085ee49f7a4133fa72fd65ca795193bc97901a2892788154a1f2c0ab",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 3954f1cf085ee49f7a4133fa72fd65ca795193bc97901a2892788154a1f2c0ab: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "5b806b9e431f578efa3b9222ad91712c26874b61ef484ee1fffbfdacb2ae7acf",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 5b806b9e431f578efa3b9222ad91712c26874b61ef484ee1fffbfdacb2ae7acf: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "5eb8f72c976eb5448419181cc42a365c5f101d9f1fc1e3f6b622c6a60fa9ac3e",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 5eb8f72c976eb5448419181cc42a365c5f101d9f1fc1e3f6b622c6a60fa9ac3e: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "660d7c95805dd560b548ac90626212b78da7b12d4656b1cfe2a37b415c860006",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 660d7c95805dd560b548ac90626212b78da7b12d4656b1cfe2a37b415c860006: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "688f71b9dcbf295c856217765124a5de87e7f7694edf679abeed480745eb6cd1",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 688f71b9dcbf295c856217765124a5de87e7f7694edf679abeed480745eb6cd1: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "69368471eab1e165ac68a902511d19e05652d92fd2dc610a41c2e03abcaafc61",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 69368471eab1e165ac68a902511d19e05652d92fd2dc610a41c2e03abcaafc61: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "6a7925d0ae4226804a1a022b35ad80645fbb06f1f8fdd38858560a8fa0579b60",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 6a7925d0ae4226804a1a022b35ad80645fbb06f1f8fdd38858560a8fa0579b60: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "70ecdaad15ba05212b08082a90f880ca27784e9f937bd361ac02b0b02b0c22d3",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 70ecdaad15ba05212b08082a90f880ca27784e9f937bd361ac02b0b02b0c22d3: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "88a35c630c1bba1c2580f8cf9c8739630734ea6a3c852d2378405a070e6d5d1f",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 88a35c630c1bba1c2580f8cf9c8739630734ea6a3c852d2378405a070e6d5d1f: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "940632fd8807ef3127c703251195418dd8e69b90d3f96e1e2dd3038ac1e56a70",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 940632fd8807ef3127c703251195418dd8e69b90d3f96e1e2dd3038ac1e56a70: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "981b93be7efb20d0a3d35bbccdb568e3a5352e991d84e51de4e57beb1472e34b",
+    "exit": 1,
+    "stderr": "Error response from daemon: get 981b93be7efb20d0a3d35bbccdb568e3a5352e991d84e51de4e57beb1472e34b: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "a4645d32121a22b61cc93a0863614945f9f73fc6932736d1a88cd0f17c8f1e86",
+    "exit": 1,
+    "stderr": "Error response from daemon: get a4645d32121a22b61cc93a0863614945f9f73fc6932736d1a88cd0f17c8f1e86: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "af1bbbfec55e81adb2fa9a71da3b9c82f5183003e30cb3947c127b9269651684",
+    "exit": 1,
+    "stderr": "Error response from daemon: get af1bbbfec55e81adb2fa9a71da3b9c82f5183003e30cb3947c127b9269651684: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "b764c5bb273dcb6532e8313852b61bf3c7447814732ae9c040395748e048959a",
+    "exit": 1,
+    "stderr": "Error response from daemon: get b764c5bb273dcb6532e8313852b61bf3c7447814732ae9c040395748e048959a: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "be8cf2a90c24981999efbf5632782e3fecf21a3bcc6807577509080322637d7f",
+    "exit": 1,
+    "stderr": "Error response from daemon: get be8cf2a90c24981999efbf5632782e3fecf21a3bcc6807577509080322637d7f: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "c755d99cd46706f3374f2093836955c659c037f1bbb899be8f991245454a5e07",
+    "exit": 1,
+    "stderr": "Error response from daemon: get c755d99cd46706f3374f2093836955c659c037f1bbb899be8f991245454a5e07: no such volume"
+  },
+  {
+    "kind": "volume",
+    "target": "d416f03434b8a398e9079d1a3b84dd3b299b751d50e56abdaa640b49a7b0cf00",
+    "exit": 1,
+    "stderr": "Error response from daemon: get d416f03434b8a398e9079d1a3b84dd3b299b751d50e56abdaa640b49a7b0cf00: no such volume"
+  }
+]

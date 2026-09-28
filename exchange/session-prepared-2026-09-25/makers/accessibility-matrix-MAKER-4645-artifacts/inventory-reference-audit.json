@@ -1,0 +1,244 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "w3c_source_url": "https://www.w3.org/TR/2018/REC-WCAG21-20180605/",
+  "w3c_source_bytes": 311199,
+  "w3c_source_sha256": "a8793e95937866bacd03d9b421e4e889bc7811b84d0ddec6ed8c790f8e7f67dd",
+  "extraction_methods": "assembly regex; independent audit HTMLParser heading/conformance-level traversal",
+  "all_criteria": 78,
+  "selected": 50,
+  "unique_ids": 50,
+  "levels": {
+    "A": 30,
+    "AA": 20
+  },
+  "aaa_rows": 0,
+  "status_counts": {
+    "NOT VERIFIED": 50
+  },
+  "exact_id_title_level_order_matches": true,
+  "criterion_anchor_checks": 50,
+  "local_source_refs": [
+    {
+      "path": ".github/workflows/ai-code-gates.yml",
+      "sha256": "694d3454a53a1b88cf241ab4ff6d1b6ccfe7f05fa55b0fe5e535c9e04257054f",
+      "bytes": 8848
+    },
+    {
+      "path": "GROUNDWORK.md",
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "bytes": 65621
+    },
+    {
+      "path": "evidence/maps/acceptance-2026-09-24.md",
+      "sha256": "744509a9b9e597d987b1e6e87c29d8d100b82d317360414d368bbc9007e1c1b8",
+      "bytes": 62929
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "bytes": 122608
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "bytes": 18678
+    },
+    {
+      "path": "exchange/investigations/capability-map-INV-4526.md",
+      "sha256": "4aa0ddfbdd3e77b85556865ba1734d03c44eaeacbcc29be744754f0f67941610",
+      "bytes": 87747
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "sha256": "5a6409cd43d791835090390bca0227f394399fb03672b767a1766e755ce92f12",
+      "bytes": 85112
+    },
+    {
+      "path": "packages/spine/notify/templates.py",
+      "sha256": "b8066ebc9d5b1f3e707d5431855f27cbe08f92e7ebf88ea39353faf4799eac83",
+      "bytes": 30563
+    },
+    {
+      "path": "packages/spine/tests/test_notice_page.py",
+      "sha256": "ae2ef90c04960028afadcd312fc89fc0a7c7b5d6aa439c55f89d23b6e78cd709",
+      "bytes": 67529
+    },
+    {
+      "path": "packages/spine/tests/test_readability_floor.py",
+      "sha256": "62326dd3f7603d4c62a79c6875797599c4e97107f9e9560af081365ed0988cbc",
+      "bytes": 38532
+    },
+    {
+      "path": "scripts/land.sh",
+      "sha256": "eac44f3f0ffe0a59a35e370713ee77117218a7f5a0472b443d8984d2387353c1",
+      "bytes": 32928
+    },
+    {
+      "path": "web/index.html",
+      "sha256": "8a0d2b445a0d2fdc913182177e01c7638f58c5be49e3bfc500ec71682618e8c7",
+      "bytes": 327
+    },
+    {
+      "path": "web/src/EmergencyHelp.tsx",
+      "sha256": "603462b0eaec7488b0b455c66a881ad7806979dfca0e5d3435aa66dd2f033d41",
+      "bytes": 745
+    },
+    {
+      "path": "web/src/ReportPage.tsx",
+      "sha256": "43d343eab883e87bb5d39c86eb0fe80d10df13c373934744190677c7f4e80e75",
+      "bytes": 7171
+    },
+    {
+      "path": "web/src/SafetyLine.tsx",
+      "sha256": "8a8ad2f2b62f504bd3ebe1d570de3d46c6bb4a310d1ea7713281c05543ccfa17",
+      "bytes": 766
+    },
+    {
+      "path": "web/src/a11y.test.tsx",
+      "sha256": "5e2223bccc9de337a3fe44359b2b74840736bd30abc3f3379692a219f714a1d6",
+      "bytes": 22046
+    },
+    {
+      "path": "web/src/console/CaseRoom.test.tsx",
+      "sha256": "4bed88ebcd15a83209f16afd61071fbfd8cbe1b3473d131b1eff781e124b8a09",
+      "bytes": 55161
+    },
+    {
+      "path": "web/src/console/CaseRoom.tsx",
+      "sha256": "8bf181f43b6128946f27a6a71f80425f73b388a3b3a599e30164f4e2045f681b",
+      "bytes": 46584
+    },
+    {
+      "path": "web/src/console/ConsoleShell.test.tsx",
+      "sha256": "142602160bc3b231c211918e16c72d3b544724d4022e63c32a229bcd4713b32c",
+      "bytes": 43978
+    },
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "sha256": "e1d3cb45512d0fa06a670e81918f511d20c4965e3173cea171eb924ed3e860c8",
+      "bytes": 46203
+    },
+    {
+      "path": "web/src/console/Dispatch.test.tsx",
+      "sha256": "a8e402e74bbc2519ee90d0c5ebd5bbd564365ce9aade9d3e8585f1d9b9310180",
+      "bytes": 23415
+    },
+    {
+      "path": "web/src/console/Dispatch.tsx",
+      "sha256": "52d40f242383fcd645a706d27f5eed5bb0c2b3f42e0d0f78310962143b3089b9",
+      "bytes": 33197
+    },
+    {
+      "path": "web/src/console/Entry.tsx",
+      "sha256": "3d6124969caea2ed951ce966df71323f2bae71cb124163083219afbf1ce1f8a9",
+      "bytes": 2729
+    },
+    {
+      "path": "web/src/console/Escalations.test.tsx",
+      "sha256": "9e99cbb54286f66430f5ba394cea51cffc530f32e273c4fe28cc79aacbdd82cb",
+      "bytes": 22607
+    },
+    {
+      "path": "web/src/console/Escalations.tsx",
+      "sha256": "46c55d85ae9fb0428b7ec4046a4357631ecede1b0cc1d0df2606cd39980548b8",
+      "bytes": 24739
+    },
+    {
+      "path": "web/src/console/Holds.test.tsx",
+      "sha256": "76a043a450d3594195f2ccdb499bfcc172890b3fa7c1dfe0eb27d6121026ad7e",
+      "bytes": 21548
+    },
+    {
+      "path": "web/src/console/Holds.tsx",
+      "sha256": "5796e129a3866c357436491c86dae1cc6fcbdc2166428596ecc491b9d366633c",
+      "bytes": 32698
+    },
+    {
+      "path": "web/src/console/Ledger.test.tsx",
+      "sha256": "845f213f1db580a9f83f57d62c51fa7982ef028a125a94f3b62b6484ec378abc",
+      "bytes": 29327
+    },
+    {
+      "path": "web/src/console/Ledger.tsx",
+      "sha256": "51906daca19e61f3d566a5fe294ccf690542d459e873451998ec7e7175c4ea38",
+      "bytes": 15549
+    },
+    {
+      "path": "web/src/console/Quarantine.test.tsx",
+      "sha256": "281490c0d79aa0e3e137707b73e35743eec8267620f3df7e807732a85a161209",
+      "bytes": 25371
+    },
+    {
+      "path": "web/src/console/Quarantine.tsx",
+      "sha256": "25f0d355fc31cd47f57f92ced385439c24c3e3a399e22f61aeb97faa0ae50df8",
+      "bytes": 24625
+    },
+    {
+      "path": "web/src/console/Storm.test.tsx",
+      "sha256": "6b272695172bdc49973464e7c3e5766be20829ec57c5a70a5bfe8ce3a078bbb7",
+      "bytes": 9715
+    },
+    {
+      "path": "web/src/console/Storm.tsx",
+      "sha256": "9725f333c8b0accff71accbcaeae3675a446cd80a34ce3554f8cecdc641b0cf9",
+      "bytes": 11280
+    },
+    {
+      "path": "web/src/console/console-shell.css",
+      "sha256": "af0bee939b378f2e718b369d99602245864a90c909223c82392e8de05a3f2a1c",
+      "bytes": 34670
+    },
+    {
+      "path": "web/src/console/console-tokens.css",
+      "sha256": "5f4b51b691b2f91d9e66bbf70ac6df95b8b38d5ee1de0235de13b54622234029",
+      "bytes": 23350
+    },
+    {
+      "path": "web/src/router.tsx",
+      "sha256": "26dae1ab07c335bef0a54aae0deec57d74a6ef56f26dad4625a2966138f6ff3d",
+      "bytes": 4648
+    },
+    {
+      "path": "web/src/tokens.css",
+      "sha256": "60e02216c74d27316287ad0a7050fdeb68f02c2574222754ef809a8be71ec902",
+      "bytes": 2121
+    },
+    {
+      "path": "web/vitest.config.ts",
+      "sha256": "36673cf8fe3c717b0a81d5f828b75b9fef82276ee6c2d72d9b33872ce35f5ce2",
+      "bytes": 1758
+    }
+  ],
+  "source_needles": {
+    "web/src/a11y.test.tsx": [
+      "function declaredRoutes",
+      "moves FOCUS to the status region when the async result lands",
+      "ANNOUNCES the async result in a live region whose text CHANGES"
+    ],
+    "web/src/console/CaseRoom.test.tsx": [
+      "gives the second act its OWN ids \u2014 one label, one input"
+    ],
+    "web/src/console/ConsoleShell.test.tsx": [
+      "commits NOTHING on an early release",
+      "never throws on Enter \u2014 pointer-hold or Space-hold only"
+    ],
+    "packages/spine/api/app.py": [
+      "def notice_page",
+      "def _notice_html",
+      "def _email_stop_html",
+      "def email_stop_confirm",
+      "def email_stop_record",
+      "def report_read"
+    ],
+    "packages/spine/tests/test_readability_floor.py": [
+      "CDC \u2265 90 is a third of the floor and is NOT automatable here."
+    ],
+    ".github/workflows/ai-code-gates.yml": [
+      "run: npx vitest run",
+      "needs: [gates, web-tests]"
+    ]
+  },
+  "document_bytes": 33878,
+  "document_lines": 109,
+  "document_sha256": "01ff84c6daeee04de8c7e6619a05a2d31cd73ab62a83fd4bab89b97669775b02"
+}

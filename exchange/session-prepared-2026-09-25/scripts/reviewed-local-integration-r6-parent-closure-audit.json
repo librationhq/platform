@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-09-28 10:18:20 IST",
+  "source": "643c7e7812c0cff6bead1323b431435b8241fe20",
+  "oracle_exit": 0,
+  "whole_oracle_log_read": true,
+  "standing_waivers": [
+    "judgment-invariants",
+    "exit-drill"
+  ],
+  "observed_containers": 133,
+  "captured_volumes": 132,
+  "closure_records": 265,
+  "journal_matches": true,
+  "all_captured_objects_absent": true,
+  "finished": "2026-09-28T04:45:50.594348+00:00",
+  "legacy0_observations": 0,
+  "scope_error_limit": "No observed legacy0 does not prove no Docker removal effect; maker launch environment and first rm result remain unrecorded",
+  "source_clean": true,
+  "resource_limits": "cooperative root reservation; exact-name external 350ms observations, no universal descendant/host-loss guarantee"
+}

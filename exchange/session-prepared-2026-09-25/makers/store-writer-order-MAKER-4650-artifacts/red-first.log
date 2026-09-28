@@ -1,0 +1,11 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-writer-order-MAKER-4650-artifacts/run_owned.py", line 37, in <module>
+    assert inspect() is None, 'reserved worker is occupied; nothing was removed'
+           ~~~~~~~^^
+  File "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-writer-order-MAKER-4650-artifacts/run_owned.py", line 32, in inspect
+    assert 'No such object' in r.stderr or 'No such container' in r.stderr, r.stderr
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: error: no such object: spine-intake-test-pg-4650
+

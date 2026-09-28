@@ -1,0 +1,175 @@
+[
+  {
+    "path": "packages/spine/tests/test_journey_1_member_reports.py",
+    "sha256": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847",
+    "classes": [
+      {
+        "class": "JourneyOne",
+        "bases": [
+          "unittest.TestCase"
+        ],
+        "test_ids": [
+          "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+        ]
+      }
+    ],
+    "calls": [
+      {
+        "line": 737,
+        "call": "self._skeptic(first, ca_path)"
+      },
+      {
+        "line": 778,
+        "call": "self.client.get(f\"/api/console/cards/{first}/export\")"
+      },
+      {
+        "line": 787,
+        "call": "subprocess.run(\n            [sys.executable, VERIFIER, forged_path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "sha256": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4",
+    "classes": [
+      {
+        "class": "OperatorAccepts",
+        "bases": [
+          "unittest.TestCase"
+        ],
+        "test_ids": [
+          "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+        ]
+      }
+    ],
+    "calls": [
+      {
+        "line": 726,
+        "call": "self._skeptic(card, ca_path)"
+      },
+      {
+        "line": 810,
+        "call": "self.client.get(f\"/api/console/cards/{card}/export\")"
+      },
+      {
+        "line": 820,
+        "call": "subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "sha256": "9eca808b95a78756c6cfd4e0f93bab3defd4a248176698db8608f41e0d15cf7d",
+    "classes": [
+      {
+        "class": "RecipientGuided",
+        "bases": [
+          "unittest.TestCase"
+        ],
+        "test_ids": [
+          "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+        ]
+      }
+    ],
+    "calls": [
+      {
+        "line": 472,
+        "call": "self.client.get(\n            f\"/api/console/cards/{card}/export\")"
+      },
+      {
+        "line": 476,
+        "call": "self._skeptic(card, ca_path)"
+      },
+      {
+        "line": 527,
+        "call": "self.client.get(f\"/api/console/cards/{card}/export\")"
+      },
+      {
+        "line": 537,
+        "call": "subprocess.run(\n            [sys.executable, VERIFIER, path, \"--ca\", ca_path,\n             \"--head\", f\"{head_seq}:{bytes(head_hash).hex()}\"],\n            capture_output=True, text=True, timeout=600)"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "sha256": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389",
+    "classes": [
+      {
+        "class": "MaintainerRecovers",
+        "bases": [
+          "unittest.TestCase"
+        ],
+        "test_ids": [
+          "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+        ]
+      }
+    ],
+    "calls": [
+      {
+        "line": 512,
+        "call": "self._skeptic(card, ca_path)"
+      },
+      {
+        "line": 543,
+        "call": "self.client.get(f\"/api/console/cards/{card}/export\")"
+      },
+      {
+        "line": 552,
+        "call": "subprocess.run([sys.executable, tpv.VERIFIER, path,\n                            \"--ca\", ca_path],\n                           capture_output=True, text=True, timeout=600)"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "sha256": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9",
+    "classes": [
+      {
+        "class": "VerifierEstablishes",
+        "bases": [
+          "unittest.TestCase"
+        ],
+        "test_ids": [
+          "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+        ]
+      }
+    ],
+    "calls": [
+      {
+        "line": 135,
+        "call": "subprocess.run(\n            [sys.executable, tpv.VERIFIER, path, \"--ca\", self.ca_path, *args],\n            capture_output=True, text=True, timeout=600)"
+      },
+      {
+        "line": 213,
+        "call": "self.client.get(f\"/api/console/cards/{absent}/export\")"
+      },
+      {
+        "line": 221,
+        "call": "self._skeptic(card, self.ca_path)"
+      },
+      {
+        "line": 267,
+        "call": "self.client.get(f\"/api/console/cards/{card}/export\")"
+      },
+      {
+        "line": 291,
+        "call": "self._stranger(flipped, \"flipped.json\", *head)"
+      },
+      {
+        "line": 313,
+        "call": "self._stranger(rewritten, \"rewritten.json\", *head)"
+      },
+      {
+        "line": 316,
+        "call": "self._stranger(rewritten, \"rewritten-unpinned.json\")"
+      },
+      {
+        "line": 324,
+        "call": "self._stranger(bundle, \"honest-ess.json\", *ess)"
+      },
+      {
+        "line": 342,
+        "call": "self._stranger(planted, \"planted.json\", *ess)"
+      }
+    ]
+  }
+]

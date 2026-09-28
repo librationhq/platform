@@ -1,0 +1,50 @@
+{
+  "all-five.log": {
+    "bytes": 769,
+    "sha256": "7a5a4e0f83700aa3e5f176d0a72f25cf35f2d46005c02bc34850deff7eece8d9"
+  },
+  "commands.json": {
+    "bytes": 1195642,
+    "sha256": "46d5c26348388c194e1275c109b45a8c4d45c7adccff2e2fdd69aa549cf09813"
+  },
+  "dependencies.json": {
+    "bytes": 320,
+    "sha256": "ba774ac22c50e8b43d0214f95951c44e4841d6d65363c0ede6665f383a0b5fb3"
+  },
+  "generated-output.json": {
+    "bytes": 33346,
+    "sha256": "d91a64eb1e78653c333adfecfb10f7ecd305ca2ff0485be4a20dc52486926e4b"
+  },
+  "observe.py": {
+    "bytes": 4655,
+    "sha256": "b10b8621d52672042cc66edef1ca4a56aea70163d7f8dded9e8d6a8b7aa8c064"
+  },
+  "preflight.json": {
+    "bytes": 156,
+    "sha256": "25a4673c00efb4204de8d1aa8f65fc0dabcdf1ed11e6af22708cbc3376f737e8"
+  },
+  "resources.json": {
+    "bytes": 1895,
+    "sha256": "d8df1b11d0e9d7e0fbf6bf9290e5de43b5227d11569139a0411025660df03f9d"
+  },
+  "routes.log": {
+    "bytes": 6357,
+    "sha256": "9f2abb2cb17a79990d8e2e262a942bcc19153f1edac827a6a89704d52ecca701"
+  },
+  "run-checks.py": {
+    "bytes": 5495,
+    "sha256": "d5c2ce5bdd708fed660a40f48f291620ba45f5f7641926d80273518d9a899e0f"
+  },
+  "source-audit.json": {
+    "bytes": 5601,
+    "sha256": "d2e38b1fd56d06126f664dd19f3b323746da81eaf803b61a9888a005a0e33fc6"
+  },
+  "static.log": {
+    "bytes": 11926,
+    "sha256": "ee14ebef98d2c71dac90dde0591eb1a0f360c73e56c708b3fa8342fac6ac4d86"
+  },
+  "web.log": {
+    "bytes": 51697,
+    "sha256": "912b565d7cd517aa2b228390ed7e65c2dfa628ad74fc46a9aeae5f86b7782d22"
+  }
+}

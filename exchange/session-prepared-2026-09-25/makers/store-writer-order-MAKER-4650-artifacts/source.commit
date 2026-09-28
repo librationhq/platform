@@ -1,0 +1,19 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit dc2c34fe22d807a50fc1367cbfa1d1ba46203f83
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 09:43:51 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 09:43:51 2026 +0530
+
+    notify: lock card before notice writes and seat initial duties atomically
+    
+    Under PR-38's bounded writer prerequisite, record_approval, notice endings and invalidated/retouch reassessment locate a notice, lock its readable parent, then lock and revalidate the notice identity inside the existing short transaction. Approval keeps its derived artifact binding and old refusal wording; reassessment retains its baseline-approval CAS. Initial nonempty seating and its applicable protect move now share one parent-locked transaction, refusing fresh duties when a terminal or completed parent wins while preserving existing frozen slots and guiding/triaged reruns.
+    
+    Work manifest: four existing notify modules; new cursor-level locking.py with no hidden transaction; new test_writer_order.py with actual two-connection producer witnesses; regenerated ARCHITECTURE_MAP.md. No existing test, migration, grant, role policy, engine, send path, zero-audience policy, instrument, ledger or admission changes. The independently committed assessment and later composition remain separate boundaries. This Python coordination is not a store fence; R-S7b.store remains RED.
+    
+    Before the production edit, eight functional cases failed on the pinned base: two real completion/terminal races left a fresh owed slot, and all three notice writers deadlocked against a parent-first workflow under both owner and ordinary app roles (SQLSTATE 40P01). The initial loader also collected 35 existing Lifecycle tests, all passing; the corrected loader retains only the new fixture. Final controls cover both acquisition orders, changed parent after locator on all three writers, baseline approval replacement, real rollback, preserved snapshots and absent orphan approvals/seals/slots. Eleven existing relevant test modules are byte-identical to base. The broader 247-test run exposed one refusal-wording assertion, corrected in production without changing the assertion; affected complete modules were rerun. Raw results, resource ownership and limitations are in the maker report. Independent nonbuilder review and combined oracle integration remain owed.
+    
+    Landing-Basis: unattended · PR-38 and ruling 100 · bounded writer prerequisite under the door; independent review pending
+    Codex-Session: maker4650 · store-writer-order · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

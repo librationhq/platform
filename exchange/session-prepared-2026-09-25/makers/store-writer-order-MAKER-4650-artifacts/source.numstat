@@ -1,0 +1,7 @@
+10	2	ARCHITECTURE_MAP.md
+21	8	packages/spine/notify/compose.py
+24	7	packages/spine/notify/draft.py
+5	0	packages/spine/notify/lifecycle.py
+43	0	packages/spine/notify/locking.py
+16	2	packages/spine/notify/reassess.py
+512	0	packages/spine/tests/test_writer_order.py

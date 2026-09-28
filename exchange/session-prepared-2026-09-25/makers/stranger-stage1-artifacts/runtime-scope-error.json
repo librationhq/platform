@@ -1,0 +1,45 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "top_level_command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_stranger packages.spine.tests.test_suite_integrity packages.spine.tests.test_tenancy_guard -v",
+  "workdir": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "explicit_environment": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "parent_environment_readback": {
+    "SPINE_TEST_WORKER": null,
+    "DOCKER_HOST": null,
+    "DOCKER_CONTEXT": null
+  },
+  "readback_limit": "Captured after the failed process; no launch-time full environment was recorded. No secret environment was read.",
+  "source_derived_child_argv_if_same_worker_value": [
+    [
+      "docker",
+      "rm",
+      "-f",
+      "-v",
+      "spine-intake-test-pg"
+    ],
+    [
+      "docker",
+      "run",
+      "-d",
+      "--name",
+      "spine-intake-test-pg",
+      "-e",
+      "POSTGRES_PASSWORD=test",
+      "-p",
+      "5501:5432",
+      "pgvector/pgvector:pg18",
+      "-c",
+      "max_connections=150"
+    ]
+  ],
+  "observed": "docker run returned nonzero with Docker socket permission denial, setUpClass errored; earlier rm result was ignored by db_util and is not observed. No absence or zero-impact conclusion follows.",
+  "no_retry": true,
+  "classification": {
+    "allowed": "stdlib synthetic unittest; test_suite_integrity after source inspection; test_tenancy_guard.CensusDetectionTest only; static source/hash/archmap/landing checks",
+    "forbidden_this_lease": "whole test_tenancy_guard; real six-story replay; DB/TSA fixtures; Docker commands; full oracle/build/install/clone"
+  },
+  "raw_log": "synthetic-and-guards.log"
+}

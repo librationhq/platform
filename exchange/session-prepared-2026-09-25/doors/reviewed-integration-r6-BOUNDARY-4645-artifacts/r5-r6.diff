@@ -1,0 +1,1095 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index f70c93bb..b247f6a6 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -12,7 +12,7 @@
+ 
+ *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
+ 
+-**92 modules · 440 public symbols**
++**93 modules · 442 public symbols**
+ 
+ ### `packages/spine/__init__.py`
+ 
+@@ -412,6 +412,13 @@ D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
+ - `def withdraw_from_approved_notice` — approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
+ - `def withdraw_notice` — draft/pending_approval → withdrawn: the drafter abandons
+ 
++### `packages/spine/notify/locking.py`
++
++Parent-first notice locking inside the caller's existing short transaction.
++
++- `class LockedNotice` — —
++- `def lock_notice_parent` — Locate, lock the readable parent, then lock and validate its child.
++
+ ### `packages/spine/notify/provider.py`
+ 
+ The PROVIDER BOUNDARY's shared vocabulary — one set of exceptions for
+@@ -901,7 +908,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**143 files** (`*.py` directly under the directory; 136 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**144 files** (`*.py` directly under the directory; 137 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -1046,6 +1053,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_walking_skeleton.py`
+ - `test_worker_seams.py`
+ - `test_workorder.py`
++- `test_writer_order.py`
+ 
+ ## 2 · The migrations — `db/migrations/`
+ 
+diff --git a/design/ACCESSIBILITY_MATRIX.md b/design/ACCESSIBILITY_MATRIX.md
+new file mode 100644
+index 00000000..8018fc77
+--- /dev/null
++++ b/design/ACCESSIBILITY_MATRIX.md
+@@ -0,0 +1,109 @@
++# Accessibility evidence matrix — WCAG 2.1 A/AA
++
++Documentary date: **2026-09-28** (clock read: 03:43:03 UTC / 09:13:03 IST). Product source snapshot: **`ac26388c7d8173a6d0942dbbfb351a58ace913b3`**. This document inventories requirements and available source evidence. **All 50 criteria are NOT VERIFIED here.** No browser, assistive-technology, mobile, network-profile or task-completion run was performed for this document. Test existence and isolated structural assertions are not conformance results. This adds documentation only; it does not promote G-A7-c, AC-7 or any ledger row.
++
++## Basis and edition
++
++The public ratified [merged floor, AC-7](../exchange/MERGED_FLOORS_PROPOSAL.md) requires the 50-row WCAG 2.1 A/AA matrix, exhaustive automated route × state × breakpoint scans, 24 journeys × 3 modalities = 72 manual runs, four AT pairs covering NVDA/JAWS/VoiceOver/TalkBack, six degraded profiles, CDC Clear Communication Index ≥90 on every outbound template, and the one-bar profile (400 kbps / 400 ms / 1% loss). Its readability instruments include FK ≤8 and ≥95% sentences of at most 20 words. The complete [GROUNDWORK AC-7 clause](../GROUNDWORK.md) additionally makes keyboard and screen-reader task completion, focus order/recovery, async announcements, and zoom/reflow explicit. These are separate acceptance legs; writing this matrix meets none of their measurement obligations. The eight named task families in that clause do not reduce the ratified 24-journey/72-run floor.
++
++Criterion identifiers, titles and levels below were extracted from the fixed [W3C Recommendation of 5 June 2018](https://www.w3.org/TR/2018/REC-WCAG21-20180605/), using its 30 A and 20 AA criteria, excluding its 28 AAA criteria. This pins an authoritative WCAG 2.1 inventory compatible with the ratified 50-row scope; it does not assert that the founder separately selected this publication date. Each criterion links to that exact edition. No WCAG 2.2 criterion has been silently added and no AAA criterion substituted. The operational verification prompts are original planning notes, not replacements for the linked requirements or a complete audit procedure.
++
++**4.1.1 remains in the inventory.** The later [6 May 2025 WCAG 2.1 Recommendation, Parsing notes](https://www.w3.org/TR/2025/REC-WCAG21-20250506/#parsing) says HTML/XML content is considered to satisfy this criterion and directs related accessibility defects to other criteria. That later note is recorded without removing the ratified inventory row, certifying this product, or treating duplicate names/relationships as harmless.
++
++The [2026-09-24 acceptance map, AC-7](../evidence/maps/acceptance-2026-09-24.md) and [capability map, AC-7 and A7-c](../exchange/investigations/capability-map-INV-4526.md) are historical context, not current route inventories. Their old counts and claims are not copied as current measurements. In particular, the readability test explicitly leaves CDC scoring to a human; its existence does not support the maps' stronger CDC-measured wording. Current [G-A7-c](../exchange/CAPABILITY_LEDGER.md) is RED with UNMEASURED evidence at this snapshot. Nothing here changes it.
++
++## Surfaces at the pinned source
++
++Surface codes in the matrix name real implementations or an explicit gap. **ALL** means I, E, C, K, N, O and F below, plus any applicable outbound content T; missing M remains an obligation, not an implemented surface. “Applicability not established” requires an actual content/interaction inventory and an auditor's documented determination; it never means N/A.
++
++| Code | Current source and scope | States and limitations to carry into verification |
++|---|---|---|
++| I | `/`, [ReportPage and Deflection](../web/src/ReportPage.tsx); shared [SafetyLine](../web/src/SafetyLine.tsx) | Idle, sending/disabled, failed, admitted, queued and emergency deflection. Fictional self-asserted reporter contact, not authenticated member identity. Async replacement/focus recovery needs its own checks. |
++| E | `/emergency-help`, [EmergencyHelp](../web/src/EmergencyHelp.tsx), shared safety banner in [router](../web/src/router.tsx) | Emergency instructions and return link; standing line also precedes matched SPA routes. Do not substitute the line's presence for successful navigation by a frightened reader. |
++| C | `/console`, [ConsoleShell](../web/src/console/ConsoleShell.tsx), [Storm](../web/src/console/Storm.tsx), [Dispatch](../web/src/console/Dispatch.tsx), [Escalations](../web/src/console/Escalations.tsx), [Quarantine](../web/src/console/Quarantine.tsx), shared [Entry](../web/src/console/Entry.tsx) | Loading, signed out/sign-in, signed in, failed reads, empty/populated queue, assignments, last-inch and quarantine controls; posture/freeze controls and timed holds. Configured campus sign-in can leave for an external identity provider; end-to-end AT behavior there is not established. |
++| K | Selected-card state of `/console?card=…`: [CaseRoom](../web/src/console/CaseRoom.tsx), [Holds](../web/src/console/Holds.tsx), [Ledger](../web/src/console/Ledger.tsx) | Evidence/notice approval and refusal, served/discharged holds, correction-hold readouts, proof/export status, permission/withheld/error and empty states. Holds exposes handoff confirmation, audience discharge, notice resolution and stale-task resolution; this row does not invent correction/reopen action screens. API-only acts do not become screens through this row. The route-wide calm axe scan selects no card. |
++| N | `/n/{token}`, [notice_page and _notice_html](../packages/spine/api/app.py) | Server-rendered authorization/owner/expiry record; active, lifecycle-ended, clock-expired, unknown-state, missing expiry and fetch-record outcomes. **Notice content is explicitly not published here yet.** Capability-link failures include flat error responses. This is not the authenticated member app. |
++| O | GET/POST `/stop-email/{token}`, [email_stop_confirm, email_stop_record and _email_stop_html](../packages/spine/api/app.py) | Confirmation form, recorded opt-out and flat invalid/used-link refusals. GET changes nothing; POST changes routine-email suppression. Not a general consent/preferences or appeal screen. |
++| F | [router Stranded and fallback components](../web/src/router.tsx), server error responses and [SPA fallback](../packages/spine/api/app.py) | Not found, failed route/load, invalid capability, rejected request and service-unavailable rendering. Test the actual response content type and browser presentation; not every API error is a designed HTML page. |
++| T | [render_body and notice templates](../packages/spine/notify/templates.py), console preview and eventual channel rendering | Template text has a separate readability obligation. SMS/email/client rendering and any future media need an explicit content inventory; no physical send, recipient comprehension or client accessibility is measured here. |
++| M — missing | Authenticated member own-record, appeal task and native member surface are **not implemented as routes/screens in this snapshot**; compare [router](../web/src/router.tsx) and [API source](../packages/spine/api/app.py) | The narrow GET `/api/reports/{report_id}` exists for a wrong not-campus verdict returned to triage. It is not authenticated own-record/appeal UX, and no SPA own-record/appeal route exists. A schema or API alone cannot complete that task. Prepared but unlanded console/preflight work is outside this snapshot. |
++
++## Evidence key and ceilings
++
++These references identify **source-level automated coverage that exists**, not fresh test results. No criterion earns VERIFIED from them. Each referenced suite must be rerun at the future audited product commit, with raw failures, incomplete results, versions and tested states retained. The historical a11y header saying the suite is not gated is stale: the current [CI workflow](../.github/workflows/ai-code-gates.yml) runs the web Vitest suite and includes its result in success-condition; the normal [landing script](../scripts/land.sh) also runs web tests/build. This is source wiring evidence, not a CI run or conformance result for this document.
++
++| Key | Exact available artifact / assertion | What it does not establish |
++|---|---|---|
++| A1 | [a11y.test.tsx](../web/src/a11y.test.tsx), `declaredRoutes`, route axe loop, and degraded-console scan | Mounts the production SPA router in jsdom. Calm console reads are mocked; K is unselected. Per-route absence of axe violations is not all states/breakpoints, server pages N/O, layout, AT speech or task completion. Incomplete rules are not passes. |
++| A2 | Same file: `moves FOCUS to the status region when the async result lands`; `ANNOUNCES the async result in a live region whose text CHANGES`; emergency control link assertion | A mocked admitted intake response changes DOM status text and moves focus; the link is an anchor with an href. No actual speech, full keyboard journey, deflection replacement, route recovery or console approval announcement is proved. Focus movement and live-region semantics remain different checks. |
++| A3 | [ConsoleShell tests](../web/src/console/ConsoleShell.test.tsx), [CaseRoom tests](../web/src/console/CaseRoom.test.tsx), [Holds tests](../web/src/console/Holds.test.tsx), [Dispatch tests](../web/src/console/Dispatch.test.tsx), [Escalations tests](../web/src/console/Escalations.test.tsx), [Quarantine tests](../web/src/console/Quarantine.test.tsx), [Ledger tests](../web/src/console/Ledger.test.tsx), [Storm tests](../web/src/console/Storm.test.tsx) | Isolated component/state tests include role/label queries, refusal text and axe checks. Their existence gives neither exhaustive state coverage nor fresh passing results. Each criterion needs its own human task evidence. |
++| A4 | [CaseRoom tests](../web/src/console/CaseRoom.test.tsx), `gives the second act its OWN ids — one label, one input` | Checks two reason-input IDs, label targets and described-by references in that rendered two-act fixture. This is narrower than all markup/relationships. The test itself documents why axe alone did not guard this defect. |
++| A5 | [ConsoleShell tests](../web/src/console/ConsoleShell.test.tsx), `commits NOTHING on an early release`, `never throws on Enter — pointer-hold or Space-hold only`, and hold-duration/reduced-motion marker assertion; analogous [CaseRoom tests](../web/src/console/CaseRoom.test.tsx) | Simulated event/timing and marker checks for covered hold controls. Not observed pointer cancellation, motor accessibility, persistent focus, actual reduced-motion rendering or keyboard completion. |
++| A6 | [test_readability_floor.py](../packages/spine/tests/test_readability_floor.py), sentence-length and reading-grade tests | Measures statically extracted prose with documented extraction/allowance limits; cannot see all runtime/server text. It explicitly says CDC ≥90 is not automated here. Reading grade does not replace meaning, language tags or a CDC assessor. |
++| A7 | [test_notice_page.py](../packages/spine/tests/test_notice_page.py), lifecycle/expiry text and opt-out behavior tests | Server response/content/transaction assertions; no browser layout, axe census of N/O, screen-reader or keyboard result established. Functional opt-out semantics do not establish accessible confirmation. |
++| S — source only | [web/index.html](../web/index.html), [SPA tokens](../web/src/tokens.css), [console CSS](../web/src/console/console-shell.css), [console tokens](../web/src/console/console-tokens.css), component/server sources above | Source hints such as a label, color token, media query or `lang` attribute are inspection leads, not passing criterion evidence. [vitest config](../web/vitest.config.ts) uses jsdom, which has no layout engine. |
++
++## The 50 criteria
++
++“None identified” means no criterion-specific automated assertion was established by this bounded source inspection, not proof that no related test could exist. All manual checks below are **still owed**. They must include applicable success, waiting, refusal and recovery states, with the exact route/state/browser/AT/modality recorded; missing M blocks its corresponding task rather than being marked passed or N/A.
++
++| Criterion | Level | Relevant surfaces / applicability | Available automated evidence, narrowly stated | Concrete manual verification still owed | Status |
++|---|---|---|---|---|---|
++| [1.1.1 Non-text Content](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#non-text-content) | A | ALL; icons, symbols, images and any content T | A1/A3 structural scans only; no complete alternatives inventory. | Inventory meaningful and decorative non-text content; inspect accessible alternatives with images hidden and a screen reader, including status symbols and controls. | NOT VERIFIED |
++| [1.2.1 Audio-only and Video-only (Prerecorded)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#audio-only-and-video-only-prerecorded) | A | T and any embedded media across ALL; applicability not established | None identified for prerecorded media alternatives. | Inventory audio-only/video-only material and compare its information and task cues with an accessible equivalent; document applicability before any exclusion. | NOT VERIFIED |
++| [1.2.2 Captions (Prerecorded)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#captions-prerecorded) | A | T and any prerecorded synchronized media; applicability not established | None identified for caption accuracy or synchronization. | Find every prerecorded video with audio; verify captions convey dialogue and relevant sounds accurately and at the right time. | NOT VERIFIED |
++| [1.2.3 Audio Description or Media Alternative (Prerecorded)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#audio-description-or-media-alternative-prerecorded) | A | T and prerecorded synchronized media; applicability not established | None identified for descriptions/media alternatives. | Compare essential visual events with the audio description or complete media alternative; verify a user can obtain the same instructions. | NOT VERIFIED |
++| [1.2.4 Captions (Live)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#captions-live) | AA | T and any live synchronized media; applicability not established | None identified for live captions. | Inventory live media and assess live caption availability, timing and intelligibility using the actual presentation path. | NOT VERIFIED |
++| [1.2.5 Audio Description (Prerecorded)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#audio-description-prerecorded) | AA | T and prerecorded synchronized video; applicability not established | None identified for an audio-description track. | Verify an available description track conveys essential visual information and can be selected and understood without seeing the video. | NOT VERIFIED |
++| [1.3.1 Info and Relationships](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#info-and-relationships) | A | ALL, especially I/C/K forms and N/O records | A1/A3 semantic scans; A4 proves specific label/description targets only. | Navigate headings, regions, lists, forms and any tables by AT; verify relationships, required fields and grouped controls survive presentation changes. | NOT VERIFIED |
++| [1.3.2 Meaningful Sequence](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#meaningful-sequence) | A | ALL, especially C/K multi-column reading | A3 has isolated DOM/content-order assertions; no whole-page reading-order result. | Read sequentially with styles suppressed and with AT; verify sequence preserves meaning across side-by-side panels and asynchronously replaced content. | NOT VERIFIED |
++| [1.3.3 Sensory Characteristics](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#sensory-characteristics) | A | ALL instructions, error text and T | A6 prose extraction does not judge sensory dependence. | Follow instructions without relying on position, shape, color or sound alone; check hold/release and emergency directions remain unambiguous. | NOT VERIFIED |
++| [1.3.4 Orientation](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#orientation) | AA | ALL on handheld/tablet viewport; M missing | None identified; CSS inspection S is not a rotation test. | Rotate portrait and landscape while reading and acting; check retained content, controls and focus, and justify any essential restriction explicitly. | NOT VERIFIED |
++| [1.3.5 Identify Input Purpose](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#identify-input-purpose) | AA | I/C identity/contact inputs; M missing; applicability per field not established | A3 label queries do not establish input-purpose metadata. | Inventory inputs collecting user information; inspect programmatic purpose/autofill tokens against the actual field purpose, including sign-in. | NOT VERIFIED |
++| [1.4.1 Use of Color](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#use-of-color) | A | ALL, especially C/K state badges and holds | A3 asserts some state text/symbols; no complete color-independence result. | Remove or vary color perception and distinguish every status, error, selected state and actionable control through additional cues. | NOT VERIFIED |
++| [1.4.2 Audio Control](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#audio-control) | A | ALL/T if audio starts automatically; applicability not established | None identified for audio start/stop behavior. | Inventory automatic audio; check available pause/stop or independent volume control without interrupting AT speech. | NOT VERIFIED |
++| [1.4.3 Contrast (Minimum)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#contrast-minimum) | AA | ALL text and text-bearing T | A1/A3 jsdom scans cannot establish rendered contrast; S tokens are not measurements. | Measure rendered text/background combinations in each state, including muted, error and hover text; assess the linked criterion’s exceptions explicitly. | NOT VERIFIED |
++| [1.4.4 Resize text](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#resize-text) | AA | ALL, especially I/C/K forms and N/O server pages | No layout-capable measurement; A1 explicitly records jsdom limitation. | Resize text to 200% in real browsers; finish reading and controls without clipped labels, hidden actions or loss of information. | NOT VERIFIED |
++| [1.4.5 Images of Text](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#images-of-text) | AA | ALL/T branding, embedded images and instructions; applicability per asset not established | None identified for all text-bearing assets. | Inventory images containing words; verify ordinary information is actual text and document any essential/customizable exception rather than assuming it. | NOT VERIFIED |
++| [1.4.10 Reflow](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#reflow) | AA | ALL, especially C/K dense panels and N/O margins | No reflow result; A1 asserts jsdom cannot measure boxes. | Use the criterion’s 320 CSS-pixel vertical-content and 256 CSS-pixel horizontal-content conditions; inspect zoom and task completion without two-axis scrolling except justified content. | NOT VERIFIED |
++| [1.4.11 Non-text Contrast](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#non-text-contrast) | AA | ALL controls, focus/state indicators and meaningful graphics | No rendered non-text contrast result; S is source only. | Measure necessary control boundaries, state indicators and graphics against adjacent colors; include hold rings, selected entries and disabled-state distinctions. | NOT VERIFIED |
++| [1.4.12 Text Spacing](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#text-spacing) | AA | ALL text including N/O and T previews | None identified for user-applied spacing with layout. | Apply the linked text-spacing settings in real browsers; check labels, status text, cards and actions remain visible and operable without loss. | NOT VERIFIED |
++| [1.4.13 Content on Hover or Focus](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#content-on-hover-or-focus) | AA | ALL content revealed on hover/focus; applicability not established | None identified for a complete hover/focus-content inventory. | Trigger each tooltip/popover or other additional content by pointer and keyboard; verify dismissal, ability to hover it and persistence without losing its trigger. | NOT VERIFIED |
++| [2.1.1 Keyboard](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#keyboard) | A | I/E/C/K/O/F, N links if present; M missing | A2 checks an anchor; A5 simulates selected Space/pointer holds, not a keyboard journey. | Complete each implemented task without a pointer, including hold actions, sign-in, rejection, error correction and export; document any timing-dependent or unreachable control. | NOT VERIFIED |
++| [2.1.2 No Keyboard Trap](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#no-keyboard-trap) | A | ALL interactive content, including external sign-in boundary | None identified for full trap detection. | Tab and reverse-tab through every control/dialog/state; enter and leave each region using a keyboard and verify any special exit is discoverable. | NOT VERIFIED |
++| [2.1.4 Character Key Shortcuts](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#character-key-shortcuts) | A | C/K and any other shortcuts; applicability not established | None identified for a complete character-shortcut audit. | Inventory single-character shortcuts including dynamic controls; verify disabling, remapping or focus-only activation where the criterion applies. | NOT VERIFIED |
++| [2.2.1 Timing Adjustable](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#timing-adjustable) | A | I/C/K/O session, response and action timing; M missing | A5 duration checks are not time-limit accommodation evidence. | Inventory content-set time limits and session expiration; verify adjustment/warning/extension or a justified exception, preserving user work during recovery. | NOT VERIFIED |
++| [2.2.2 Pause, Stop, Hide](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#pause-stop-hide) | A | C/K timers, refreshes and motion; ALL/T applicability inventory owed | A5 checks a reduced-motion marker, not pause behavior; no layout run. | Observe moving/blinking/scrolling and auto-updating content; check required pause/stop/hide or update-frequency controls without preventing needed status access. | NOT VERIFIED |
++| [2.3.1 Three Flashes or Below Threshold](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#three-flashes-or-below-threshold) | A | ALL/T animation, transitions and media | None identified for flash frequency/area assessment. | Inventory visible animation/media and evaluate flash thresholds with suitable measurement; do not equate reduced-motion CSS with seizure-safety evidence. | NOT VERIFIED |
++| [2.4.1 Bypass Blocks](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#bypass-blocks) | A | Repeated SPA safety/banner and console structure; N/O/F as applicable | A1 includes safety-banner ancestry assertion, not a completed bypass operation. | Use keyboard and AT navigation to reach main content without traversing every repeated block; verify mechanism availability on each real page/state. | NOT VERIFIED |
++| [2.4.2 Page Titled](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#page-titled) | A | I/E/C/K/N/O/F | S: SPA has one static title; server generators set titles. A1 mounts a container, not a title audit. | Open direct links and navigate between tasks; verify the browser/AT title identifies each page’s topic or purpose, including errors and selected-card context. | NOT VERIFIED |
++| [2.4.3 Focus Order](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#focus-order) | A | I/C/K/O/F route changes, async replacements and act results | A2 covers focus on one admitted intake result only. | Trace forward/reverse focus order, result focus, replacement, dismissal and recovery; verify meaningful focus survives rejected or completed actions and sign-in changes. | NOT VERIFIED |
++| [2.4.4 Link Purpose (In Context)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#link-purpose-in-context) | A | E/C/K/N/O/F and links in T | A2 checks emergency link role/href; no inventory-wide purpose check. | Read links with their programmatic context and activate them; ensure destination/purpose is distinguishable, especially exports, receipt links and return paths. | NOT VERIFIED |
++| [2.4.5 Multiple Ways](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#multiple-ways) | AA | Sets of pages across I/E/C/N/O/F; applicability/process exceptions not established | None identified for multiple navigation methods. | Identify actual page sets and process-only steps, then demonstrate alternate ways to find applicable pages; record any process exception with its basis. | NOT VERIFIED |
++| [2.4.6 Headings and Labels](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#headings-and-labels) | AA | ALL headings and control labels | A1/A3 role/label queries; A4 target correspondence only. | Navigate heading and form-control lists with AT; verify names describe topic/purpose and distinguish approve, refuse, discharge and other consequential actions. | NOT VERIFIED |
++| [2.4.7 Focus Visible](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#focus-visible) | AA | ALL keyboard-focusable controls | S focus styling only; no rendered focus-visibility measurement. | Walk every focusable element at normal and zoomed sizes; verify the indicator is visible through hover, hold, error, scroll and overlay states. | NOT VERIFIED |
++| [2.5.1 Pointer Gestures](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#pointer-gestures) | A | I/C/K/O and any gesture-driven interaction; applicability inventory owed | A5 event simulations do not establish gesture alternatives. | Inventory multi-point/path gestures and demonstrate a simple single-pointer alternative where required; inspect actual touch controls rather than assuming click parity. | NOT VERIFIED |
++| [2.5.2 Pointer Cancellation](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#pointer-cancellation) | A | C/K hold actions and I/O submissions | A5 proves selected simulated early releases make no commit; not all pointer paths. | Exercise press, release outside, cancellation and undo/abort behavior with real pointer/touch input; confirm unintended down-events do not finalize covered acts. | NOT VERIFIED |
++| [2.5.3 Label in Name](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#label-in-name) | A | ALL controls with visible text, especially C/K actions | A3 name/label queries and A4 associations; no complete visible-name comparison. | Compare visible labels with computed accessible names and try speech input; ensure a person can invoke each control using the words they see. | NOT VERIFIED |
++| [2.5.4 Motion Actuation](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#motion-actuation) | A | ALL/device motion interactions; applicability not established; M missing | None identified for device/user-motion controls. | Inventory motion-triggered functions, demonstrate ordinary UI alternatives and verify motion activation can be disabled where required. | NOT VERIFIED |
++| [3.1.1 Language of Page](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#language-of-page) | A | I/E/C/K/N/O/F and document-like T | S: SPA shell has lang=en; N/O generators show no explicit html language. No page-level AT run. | Inspect each delivered document’s language and hear AT pronunciation; include direct server pages, failure responses and configured sign-in pages. | NOT VERIFIED |
++| [3.1.2 Language of Parts](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#language-of-parts) | AA | ALL/T multilingual passages and dynamic text | A6 does not detect passage language or correct metadata. | Inventory language changes in guidance and user/server content; verify programmatic language switches where required, documenting exceptions rather than assuming English. | NOT VERIFIED |
++| [3.2.1 On Focus](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#on-focus) | A | ALL focusable controls and sign-in links | None identified for complete focus-only behavior. | Move focus without activation; verify no unexpected submission, navigation or other context change, including hold controls and expanding panels. | NOT VERIFIED |
++| [3.2.2 On Input](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#on-input) | A | I/C/K/O field changes and selections | A3 covers selected controlled-form acts; no criterion-wide input-trigger audit. | Change each field/selection without submitting; check any context change is predictable or explained before use, and focus remains useful. | NOT VERIFIED |
++| [3.2.3 Consistent Navigation](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#consistent-navigation) | AA | Repeated navigation in I/E/C/K/F; server-page sets as applicable | A1 safety-line presence does not prove navigation consistency. | Compare repeated navigation order across pages/states with keyboard and AT; distinguish user-requested rearrangement from unexpected movement. | NOT VERIFIED |
++| [3.2.4 Consistent Identification](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#consistent-identification) | AA | Shared controls, status names and links across ALL/T | A3 checks particular labels; no cross-surface identification audit. | Compare components performing the same function across surfaces and states; verify names/icons remain consistent without collapsing distinct consequential acts. | NOT VERIFIED |
++| [3.3.1 Error Identification](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#error-identification) | A | I/C/K/O validation and failure states | A3 has isolated server-refusal text assertions; not full error association or speech. | Submit invalid/omitted data; locate each affected field and understand the error from text and AT without relying only on color or an undifferentiated banner. | NOT VERIFIED |
++| [3.3.2 Labels or Instructions](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#labels-or-instructions) | A | I/C/K/O forms; M missing | A3 label queries; A4 two-act associations only. | Identify required format, purpose and consequences before entry; verify instructions and labels remain available at zoom and through validation recovery. | NOT VERIFIED |
++| [3.3.3 Error Suggestion](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#error-suggestion) | AA | I/C/K/O recoverable input errors | No complete error-suggestion assessment; A3 refusal presence alone is insufficient. | Trigger known correctable errors and follow suggested corrections; check suggestions are useful while preserving security-sensitive flat refusals. | NOT VERIFIED |
++| [3.3.4 Error Prevention (Legal, Financial, Data)](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#error-prevention-legal-financial-data) | AA | C/K/O stored-data actions; I submissions; scope per operation needs assessment | A5 guards early commit and A7 tests GET/POST distinction; neither proves the full criterion. | Classify consequential data changes, then verify an applicable review/check/reversal safeguard is usable by keyboard and AT before final commitment. | NOT VERIFIED |
++| [4.1.1 Parsing](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#parsing) | A | Markup across ALL; retained fixed-edition row, later note above | A4 catches one duplicate-ID/relationship shape; no full-document parsing audit. | For the fixed inventory, inspect complete delivered markup and ID relationships; apply the later W3C note explicitly and report functional name/role defects under their applicable criteria. | NOT VERIFIED |
++| [4.1.2 Name, Role, Value](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#name-role-value) | A | ALL controls and programmatic states | A1/A3 structural axe/role queries; A4 label/description references only. | Inspect accessibility trees and operate controls with each required AT pair; verify names, roles, values and changed states are actually conveyed and operable. | NOT VERIFIED |
++| [4.1.3 Status Messages](https://www.w3.org/TR/2018/REC-WCAG21-20180605/#status-messages) | AA | I/C/K async status, waiting, results and errors; N/O full-page results distinct | A2 proves one intake status region changes to Received; no console announcement or speech run. | Listen to success, failure, waiting and progress messages without moving focus unnecessarily; verify timely intelligible announcements separately from focus recovery and full-page navigation. | NOT VERIFIED |
++
++## Evidence still needed to change a status
++
++A future audit must bind each observation to a product commit and record route, content/state, viewport/zoom, browser and version, AT and version, input modality, task steps, expected result, observed result, defects and retained evidence. An automatic result must include the actual rules run, violations and incomplete/inapplicable distinctions. A manual result must show a person completed the task; a label query, simulated event, fetched link or source comment does not supply that observation. Keyboard completion, screen-reader comprehension, focus recovery, async announcement and zoom/reflow need separate evidence even when exercised in one journey.
++
++The 24 named journeys and three modalities must be explicitly enumerated before claiming 72 completed runs. The four required AT pairs need their actual browser/platform pairings and versions recorded; this document does not invent those assignments from the four screen-reader names. The six degraded profiles need defined conditions and measured task outcomes; the one-bar network profile remains separately owed. Missing member own-record/appeal and API-only portions of tasks must be recorded as blocked/missing steps. No incomplete journey becomes a success by counting only the controls that exist.
++
++CDC Clear Communication Index scoring remains a separate human assessment of every outbound template; the source readability guard cannot supply it. Nothing here reports a score, a mobile run, an AT pass, a conformance rating or a justified N/A decision. Corrections to this dated snapshot should retain the prior basis in history and explain new evidence rather than erase an unverified criterion.
+diff --git a/packages/spine/api/app.py b/packages/spine/api/app.py
+index 3ab6e907..802f3c44 100644
+--- a/packages/spine/api/app.py
++++ b/packages/spine/api/app.py
+@@ -1265,7 +1265,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
+     else:
+         validity = f"This notice is valid until {esc(expiry)}."
+     return (
+-        "<!doctype html><meta charset=utf-8>"
++        "<!doctype html><html lang=en><meta charset=utf-8>"
+         "<meta name=viewport content='width=device-width,initial-scale=1'>"
+         "<title>Campus notice</title>"
+         "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
+@@ -1305,7 +1305,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
+         + " Nothing about your device or location is added to that "
+         "record.</p>"
+         "<p>If this is an emergency, call 911.</p>"
+-        "</body>")
++        "</body></html>")
+ 
+ 
+ #: THE EMAIL OPT-OUT's ONE REFUSAL (ruling 116) — the same sentence for a
+@@ -1353,7 +1353,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
+     script, no address and no person on it (a forwarded email forwards the
+     link), and the capability kept out of any Referer."""
+     return HTMLResponse(
+-        "<!doctype html><meta charset=utf-8>"
++        "<!doctype html><html lang=en><meta charset=utf-8>"
+         "<meta name=viewport content='width=device-width,initial-scale=1'>"
+         f"<title>{title}</title>"
+         "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
+@@ -1361,7 +1361,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
+         + "".join(f"<p>{line}</p>" for line in lines)
+         + ("<form method=post><button type=submit>Stop routine email"
+            "</button></form>" if button else "")
+-        + "<p>If this is an emergency, call 911.</p></body>",
++        + "<p>If this is an emergency, call 911.</p></body></html>",
+         headers={"Referrer-Policy": "no-referrer",
+                  "X-Content-Type-Options": "nosniff",
+                  "Cache-Control": "no-store"})
+diff --git a/packages/spine/notify/compose.py b/packages/spine/notify/compose.py
+index fbc00f4a..1ad1beeb 100644
+--- a/packages/spine/notify/compose.py
++++ b/packages/spine/notify/compose.py
+@@ -68,6 +68,7 @@ import json
+ from collections import Counter
+ 
+ from packages.spine.notify.freeze import _refuse_under_freeze
++from packages.spine.notify.locking import lock_notice_parent
+ # **THE ONLY READER OF THE TEMPLATE STORE**, reused rather than re-queried:
+ # the selection rule is one UNIQUE and one WHERE, and a second spelling of
+ # it here is how "which sentence serves this notice" starts to have two
+@@ -627,7 +628,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
+             "with no reason is a signature with nothing above it")
+     with conn.cursor() as cur:
+         assert_session_tenant(cur, tenant_id)
+-        cur.execute("SELECT card_id, audience_idx, state, harm_correction "
++        cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
+                     "FROM spine.notices "
+                     "WHERE tenant_id = %s AND notice_id = %s",
+                     (tenant_id, notice_id))
+@@ -636,6 +637,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
+             raise ValueError(f"no notice {notice_id!r} in this tenant")
+         card_id, audience_idx, state, harm_correction = (
+             str(row[0]), row[1], row[2], row[3])
++        prior_approval_id = row[4]
+         if harm_correction:
+             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
+             # cure-3 door's F2).** Canon (ARCHITECTURE.md:695-698) requires
+@@ -779,13 +781,24 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
+         # notice's own row is locked FIRST, keeping `_end_notice`'s order
+         # (notice, then card): a reject racing this approval on the same
+         # draft waits instead of deadlocking.
+-        cur.execute("SELECT 1 FROM spine.notices WHERE tenant_id = %s "
+-                    "AND notice_id = %s FOR NO KEY UPDATE",
+-                    (tenant_id, notice_id))
+-        cur.execute("SELECT base, protect FROM spine.cards WHERE "
+-                    "tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+-                    (tenant_id, card_id))
+-        base, protect = cur.fetchone()
++        # PR-38 corrects that historical notice-first order: these writers
++        # takes the parent before the notice. Derivation stays outside this
++        # short transaction; its identity and ceremony are rechecked here.
++        try:
++            locked = lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
++        except LookupError as exc:
++            raise ValueError(str(exc)) from exc
++        if (locked.card_id, locked.audience_idx, locked.harm_correction) != (
++                card_id, audience_idx, harm_correction):
++            raise ValueError(f"notice {notice_id!r} changed identity under this approval")
++        if locked.state != state:
++            # Preserve the existing ceremony-race refusal at this earlier
++            # locked check; no approval has been inserted yet.
++            raise ValueError(f"notice {notice_id!r} moved out of draft while this "
++                             "approval was being recorded")
++        if locked.approval_id != prior_approval_id:
++            raise ValueError(f"notice {notice_id!r} changed approval under this ceremony")
++        base, protect = locked.base, locked.protect
+         if base in OFF_SPAN:
+             # U11h (door 4471 O1): its own cause, so its own sentence — the
+             # track is not what refuses here, the card's place is.
+diff --git a/packages/spine/notify/draft.py b/packages/spine/notify/draft.py
+index 7bd59692..3e6e5192 100644
+--- a/packages/spine/notify/draft.py
++++ b/packages/spine/notify/draft.py
+@@ -30,7 +30,7 @@ from packages.spine.criteria.expand import expand
+ from packages.spine.criteria.people import (
+     NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, dedupe, resolve_people,
+     seal_assessment, union_declared_dependencies)
+-from packages.spine.notify.compose import compose_notice
++from packages.spine.notify.compose import OFF_SPAN, compose_notice
+ # **THE SINGLE LAWFUL DEFINITION OF "THE RELEASE IN FORCE"**, reused
+ # rather than re-implemented: a door already fixed a string-sort bug in
+ # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
+@@ -114,15 +114,29 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
+     # producers (F6): `seal_assessment` and `compose_notice` each commit
+     # their own transaction, so a crash between leaves a harmless orphan
+     # snapshot with no notice — nothing a re-run cannot supersede.
+-    with conn.cursor() as cur:
+-        # The notice hangs off an audience slot; the assessment IS what
+-        # defines slot 0 for this card, so ensure it exists.
++    # PR-38: the earlier assessment and later composition remain separate
++    # acts. Seat and applicable protect movement now commit together while
++    # holding the real parent, so a completed/terminal winner owes no new slot.
++    with conn.transaction(), conn.cursor() as cur:
++        assert_session_tenant(cur, tenant_id)
++        cur.execute("SELECT base, protect FROM spine.cards WHERE tenant_id = %s "
++                    "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
++        parent = cur.fetchone()
++        if parent is None:
++            raise ValueError(f"no card {card_id!r} in this tenant")
++        cur.execute("SELECT status FROM spine.audiences WHERE tenant_id = %s "
++                    "AND card_id = %s AND audience_idx = 0", (tenant_id, card_id))
++        slot = cur.fetchone()
++        if slot is None and (parent[0] in OFF_SPAN
++                             or parent[1] == Protect.PROTECT_COMPLETE.value):
++            raise ValueError(f"card {card_id!r} has ended this audience track; no new duty is seated")
++        # Existing served/discharged slots and lawful guiding/triaged reruns
++        # retain their status. This does not invent an active-only guard.
+         cur.execute(
+             "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+             "VALUES (%s,%s,0) ON CONFLICT DO NOTHING", (tenant_id, card_id))
+-    # The audience row exists, so the card may now say it is guiding it.
+-    _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
+-                        audiences=1)
++        _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
++                            audiences=1)
+     # **`entities` NOW RIDES INTO THE COMPOSITION (D-086 piece 1), AND IT
+     # IS THE SAME LIST THIS FUNCTION ALREADY ASSESSED AGAINST.** The
+     # notice's `{place}` is the label of the card's resolved entity, so
+@@ -180,6 +194,9 @@ def _estimate_and_guide(conn, *, tenant_id: str, card_id: str,
+     # the slot and this UPDATE into `seal_assessment`, which the reassessment
+     # and the confession mint share — do it (or add a recovery beside that
+     # one) if a strand is ever seen.
++    # PR-38 narrows the four-transaction history above: nonempty seating
++    # and this move are one transaction; assessment and composition remain
++    # separate. Zero-audience behavior is unchanged.
+     acts = {a.name: a for a in actions(max_audiences=audiences)}
+     s = CardState(base=Base.ACTIVE, protect=Protect.IMPACT_ASSESSING)
+     for name in (f"impact_estimated_{audiences}aud", "guide"):
+diff --git a/packages/spine/notify/lifecycle.py b/packages/spine/notify/lifecycle.py
+index a87de85e..d30ba7d8 100644
+--- a/packages/spine/notify/lifecycle.py
++++ b/packages/spine/notify/lifecycle.py
+@@ -106,6 +106,7 @@ from __future__ import annotations
+ 
+ import json
+ 
++from packages.spine.notify.locking import lock_notice_parent
+ from packages.spine.reasons import has_visible_character
+ from packages.spine.route.apply import ActionRefused, commit_action
+ from packages.spine.tenancy import assert_session_tenant
+@@ -229,6 +230,10 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
+     with conn.transaction():
+         with conn.cursor() as cur:
+             assert_session_tenant(cur, tenant_id)
++            # PR-38: retain the parent before taking any child write lock.
++            # The locator is revalidated; the CAS still owns lawful state
++            # refusal and the missing notice still raises LookupError.
++            lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+             # THE CAS DISCIPLINE: move only from a lawful state, refuse
+             # with the actual state in the error otherwise — the same
+             # shape every mover in this package uses.
+diff --git a/packages/spine/notify/locking.py b/packages/spine/notify/locking.py
+new file mode 100644
+index 00000000..ae3aefc9
+--- /dev/null
++++ b/packages/spine/notify/locking.py
+@@ -0,0 +1,43 @@
++"""Parent-first notice locking inside the caller's existing short transaction."""
++from typing import NamedTuple
++
++from packages.spine.tenancy import assert_session_tenant
++
++
++class LockedNotice(NamedTuple):
++    card_id: str
++    audience_idx: int
++    harm_correction: bool
++    state: str
++    approval_id: object
++    base: str
++    protect: str
++
++
++def lock_notice_parent(cur, *, tenant_id: str, notice_id: str) -> LockedNotice:
++    """Locate, lock the readable parent, then lock and validate its child.
++
++    The caller owns the transaction and retains both locks through its CAS
++    and seals. The unlocked locator authorizes nothing. A moved identity
++    refuses instead of retrying a human act against another parent.
++    """
++    assert_session_tenant(cur, tenant_id)
++    cur.execute("SELECT card_id, audience_idx, harm_correction FROM spine.notices "
++                "WHERE tenant_id = %s AND notice_id = %s", (tenant_id, notice_id))
++    locator = cur.fetchone()
++    if locator is None:
++        raise LookupError(f"no notice {notice_id!r} is readable in this tenant")
++    cur.execute("SELECT base, protect FROM spine.cards WHERE tenant_id = %s "
++                "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, locator[0]))
++    parent = cur.fetchone()
++    if parent is None:
++        raise LookupError(f"no parent for notice {notice_id!r} is readable in this tenant")
++    cur.execute("SELECT card_id, audience_idx, harm_correction, state, approval_id "
++                "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s "
++                "FOR NO KEY UPDATE", (tenant_id, notice_id))
++    child = cur.fetchone()
++    if child is None:
++        raise LookupError(f"no notice {notice_id!r} is readable in this tenant")
++    if child[:3] != locator:
++        raise ValueError(f"notice {notice_id!r} changed identity while acquiring its parent")
++    return LockedNotice(str(child[0]), *child[1:], *parent)
+diff --git a/packages/spine/notify/reassess.py b/packages/spine/notify/reassess.py
+index c8f8c277..56635f38 100644
+--- a/packages/spine/notify/reassess.py
++++ b/packages/spine/notify/reassess.py
+@@ -69,6 +69,7 @@ from datetime import datetime
+ 
+ from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+ from packages.spine.notify.lifecycle import complete_protect
++from packages.spine.notify.locking import lock_notice_parent
+ from packages.spine.tenancy import assert_session_tenant
+ 
+ 
+@@ -83,7 +84,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+         # the notice↔card BINDING is verified, not trusted (door F5: a
+         # caller pairing card X with card Y's notice CAS'd Y's notice and
+         # recorded the event on X).
+-        cur.execute("SELECT card_id, harm_correction FROM spine.notices "
++        cur.execute("SELECT card_id, harm_correction, audience_idx FROM spine.notices "
+                     "WHERE tenant_id = %s AND notice_id = %s",
+                     (tenant_id, notice_id))
+         bound = cur.fetchone()
+@@ -191,6 +192,18 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+     with conn.transaction():
+         with conn.cursor() as cur:
+             if classification in ("invalidated", "retouch"):
++                # PR-38: assessment remains outside the parent lock. Its
++                # baseline must still be this notice's current ceremony.
++                try:
++                    locked = lock_notice_parent(cur, tenant_id=tenant_id,
++                                                notice_id=notice_id)
++                except LookupError as exc:
++                    raise ValueError(str(exc)) from exc
++                if (locked.card_id != str(card_id) or locked.harm_correction
++                        or locked.audience_idx != bound[2]
++                        or locked.state != "approved"
++                        or str(locked.approval_id) != str(baseline_approval)):
++                    raise ValueError(f"notice {notice_id!r} changed under this reassessment")
+                 # THE CAS — the approval is re-seen, never silently kept.
+                 # the CAS pins the APPROVAL, not just the state (door
+                 # P3, live since F3 opened re-approval): a classification
+@@ -212,7 +225,8 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+                 # flight, and every act that ends a flight evaluates the
+                 # protect track (`_end_notice`'s law) — if it was the last
+                 # in flight over ended obligations, the track completes.
+-                # Lock order notice (the CAS above), then card, as the rest.
++                # Historical order was notice then card; PR-38 holds the
++                # parent before the CAS and through this nested evaluation.
+                 complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
+             else:
+                 # RIDES: the rule-computed addition, recorded UNRATIFIED —
+diff --git a/packages/spine/tests/test_lifecycle.py b/packages/spine/tests/test_lifecycle.py
+index 63e73424..e9cef7c0 100644
+--- a/packages/spine/tests/test_lifecycle.py
++++ b/packages/spine/tests/test_lifecycle.py
+@@ -84,63 +84,67 @@ class Adapter:
+         return f"SM-{client_ref[:8]}"
+ 
+ 
++def initialize_lifecycle(cls):
++    os.environ["SPINE_DATABASE_URL"] = db_util.DSN
++    os.environ["SPINE_TENANT_ID"] = T1
++    # A FIXED signing secret so the acting-route tests (withdraw-from-
++    # approved behind require_operator) can sign in deterministically.
++    os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
++    from fastapi.testclient import TestClient
++
++    from packages.spine.api.app import app
++    cls.client = TestClient(app)
++    cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
++    with cls.conn.cursor() as cur:
++        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        cur.execute("SELECT release_id FROM spine.ontology_types "
++                    "WHERE kind='edge' LIMIT 1")
++        cls.ontology = cur.fetchone()[0]
++        cur.execute(
++            "INSERT INTO spine.releases (release_id, kind, ratified_by, "
++            "ratified_at, note) VALUES (%s,'graph','founder (D6)',"
++            "'2026-08-07','the lifecycle campus') ON CONFLICT DO NOTHING",
++            (RELEASE,))
++        cur.execute(
++            "INSERT INTO spine.graph_releases (tenant_id, release_id, "
++            "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
++            "ON CONFLICT DO NOTHING",
++            (T1, RELEASE, cls.ontology,
++             '{"source":"synthetic fixture","ingestion_run":"d6"}'))
++        for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard",
++                    # safety fork #1 (withdraw-from-approved) fixtures:
++                    "wfa", "fly", "cas1", "cas2", "blank", "route",
++                    "noauth", "bodyname", "route409", "route422",
++                    "forbidbody",
++                    # D-6 (the protect track): "nobody" is a place no
++                    # member is attached to — a zero-audience estimate.
++                    "served", "fx1", "nobody", "offtrack",
++                    # U11f (the protect track's remaining laws).
++                    "apprv", "conf", "confg", "rerun",
++                    # U11g (off the live span, the reopen, reassess).
++                    "offspan", "reopen", "reas",
++                    # U11h (a draft off the span; the orphan; P6).
++                    "livectl", "left0", "left1", "orphan", "p6",
++                    # U11j (a reopened card's stale draft; the race).
++                    "reop0", "reop1", "race0", "race1",
++                    # R-1 (the rail's card predicate).
++                    "r1arm"):
++            cur.execute(
++                "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
++                "ontology_release, node_id, node_type, label, "
++                "epistemic_class, provenance) VALUES "
++                "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s) "
++                "ON CONFLICT DO NOTHING",
++                (T1, RELEASE, cls.ontology, f"space-d6-{sfx}",
++                 f"Lifecycle Hall {sfx}",
++                 '{"source_document": "plan.pdf"}'))
++
++
+ class Lifecycle(unittest.TestCase):
+     @classmethod
+     def setUpClass(cls):
+         db_util.start_db()
+-        os.environ["SPINE_DATABASE_URL"] = db_util.DSN
+-        os.environ["SPINE_TENANT_ID"] = T1
+-        # A FIXED signing secret so the acting-route tests (withdraw-from-
+-        # approved behind require_operator) can sign in deterministically.
+-        os.environ["SPINE_SESSION_SECRET"] = "test-session-secret"
+-        from fastapi.testclient import TestClient
+-
+-        from packages.spine.api.app import app
+-        cls.client = TestClient(app)
+-        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+-        with cls.conn.cursor() as cur:
+-            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+-            cur.execute("SELECT release_id FROM spine.ontology_types "
+-                        "WHERE kind='edge' LIMIT 1")
+-            cls.ontology = cur.fetchone()[0]
+-            cur.execute(
+-                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+-                "ratified_at, note) VALUES (%s,'graph','founder (D6)',"
+-                "'2026-08-07','the lifecycle campus') ON CONFLICT DO NOTHING",
+-                (RELEASE,))
+-            cur.execute(
+-                "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+-                "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+-                "ON CONFLICT DO NOTHING",
+-                (T1, RELEASE, cls.ontology,
+-                 '{"source":"synthetic fixture","ingestion_run":"d6"}'))
+-            for sfx in ("res", "exp", "wd", "rej", "held", "page", "guard",
+-                        # safety fork #1 (withdraw-from-approved) fixtures:
+-                        "wfa", "fly", "cas1", "cas2", "blank", "route",
+-                        "noauth", "bodyname", "route409", "route422",
+-                        "forbidbody",
+-                        # D-6 (the protect track): "nobody" is a place no
+-                        # member is attached to — a zero-audience estimate.
+-                        "served", "fx1", "nobody", "offtrack",
+-                        # U11f (the protect track's remaining laws).
+-                        "apprv", "conf", "confg", "rerun",
+-                        # U11g (off the live span, the reopen, reassess).
+-                        "offspan", "reopen", "reas",
+-                        # U11h (a draft off the span; the orphan; P6).
+-                        "livectl", "left0", "left1", "orphan", "p6",
+-                        # U11j (a reopened card's stale draft; the race).
+-                        "reop0", "reop1", "race0", "race1",
+-                        # R-1 (the rail's card predicate).
+-                        "r1arm"):
+-                cur.execute(
+-                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
+-                    "ontology_release, node_id, node_type, label, "
+-                    "epistemic_class, provenance) VALUES "
+-                    "(%s,%s,%s,%s,'space',%s,'asserted_fact',%s) "
+-                    "ON CONFLICT DO NOTHING",
+-                    (T1, RELEASE, cls.ontology, f"space-d6-{sfx}",
+-                     f"Lifecycle Hall {sfx}",
+-                     '{"source_document": "plan.pdf"}'))
++        initialize_lifecycle(cls)
+ 
+     @classmethod
+     def tearDownClass(cls):
+diff --git a/packages/spine/tests/test_writer_order.py b/packages/spine/tests/test_writer_order.py
+new file mode 100644
+index 00000000..95235eaf
+--- /dev/null
++++ b/packages/spine/tests/test_writer_order.py
+@@ -0,0 +1,513 @@
++"""Ordinary writer transactions on real PostgreSQL, before the store fence.
++
++Two writers use real connections and real producers. Cursor hooks only pause
++before/after an actual SQL statement; they never substitute a lock or result.
++The observer proves blocking with pg_blocking_pids, never an elapsed sleep.
++Direct ordinary SQL remains outside this Python prerequisite's guarantee.
++"""
++import json
++import threading
++import time
++import unittest
++import uuid
++from datetime import timedelta
++
++import psycopg
++
++from packages.spine.notify.compose import record_approval
++from packages.spine.notify.draft import assess_and_draft
++from packages.spine.notify.lifecycle import (
++    complete_protect, reject_notice, withdraw_from_approved_notice)
++from packages.spine.notify.reassess import reassess_notice
++from packages.spine.tests import db_util
++from packages.spine.tests import test_lifecycle as lifecycle_fixture
++
++NOW, T1 = lifecycle_fixture.NOW, lifecycle_fixture.T1
++from packages.spine.triage.ratify import dispose_not_campus
++
++
++class ObservedCursor(psycopg.Cursor):
++    def execute(self, query, params=None, **kwargs):
++        if self.connection.before_sql:
++            self.connection.before_sql(str(query), params)
++        answer = super().execute(query, params, **kwargs)
++        if self.connection.after_sql:
++            self.connection.after_sql(str(query), params)
++        return answer
++
++
++class ObservedConnection(psycopg.Connection):
++    before_sql = None
++    after_sql = None
++
++
++class WriterOrder(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        lifecycle_fixture.initialize_lifecycle(cls)
++        cls.addClassCleanup(cls.conn.close)
++        cls.addClassCleanup(cls.client.close)
++
++    _drafted = lifecycle_fixture.Lifecycle._drafted
++    _approved = lifecycle_fixture.Lifecycle._approved
++
++    def setUp(self):
++        self.threads = []
++        self.releases = []
++        self.connections = []
++        self.addCleanup(self._close)
++
++    def _close(self):
++        for release in self.releases:
++            release.set()
++        for thread in self.threads:
++            thread.join(15)
++        for conn in self.connections:
++            if any(t.is_alive() for t in self.threads):
++                conn.cancel()
++        for thread in self.threads:
++            thread.join(5)
++        for conn in self.connections:
++            conn.close()
++        self.assertFalse(any(t.is_alive() for t in self.threads),
++                         "an owned writer did not stop")
++
++    def _conn(self, role="postgres"):
++        c = ObservedConnection.connect(db_util.DSN, autocommit=True,
++                                       cursor_factory=ObservedCursor)
++        self.connections.append(c)
++        c.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        c.execute("SET statement_timeout = '12s'")
++        if role == "spine_app":
++            c.execute("SET ROLE spine_app")
++        self.assertEqual(c.execute("SELECT current_user").fetchone()[0], role)
++        return c
++
++    def _start(self, fn):
++        out = {}
++
++        def run():
++            try:
++                out["value"] = fn()
++            except Exception as exc:
++                out["error"] = exc
++            finally:
++                out["done"] = True
++
++        t = threading.Thread(target=run)
++        self.threads.append(t)
++        t.start()
++        return t, out
++
++    def _pause(self, conn, prefix, when="before_sql"):
++        reached, release = threading.Event(), threading.Event()
++        self.releases.append(release)
++
++        def hook(query, params):
++            if query.startswith(prefix):
++                setattr(conn, when, None)
++                reached.set()
++                if not release.wait(10):
++                    raise AssertionError("SQL progress barrier timed out")
++
++        setattr(conn, when, hook)
++        return reached, release
++
++    def _wait_or_done(self, waiter, blocker, out):
++        deadline = time.monotonic() + 8
++        pace = threading.Event()
++        while time.monotonic() < deadline:
++            if out.get("done"):
++                return "finished"
++            row = self.conn.execute("SELECT pg_blocking_pids(%s)",
++                                    (waiter.info.backend_pid,)).fetchone()
++            if blocker.info.backend_pid in row[0]:
++                return "blocked_by_first"
++            pace.wait(.01)
++        self.fail("neither completed nor observed waiting for the first writer")
++
++    def _join(self, *threads):
++        for t in threads:
++            t.join(15)
++            self.assertFalse(t.is_alive(), "writer did not finish in its bound")
++
++    def _readback(self, card):
++        with self.conn.cursor() as cur:
++            cur.execute("SELECT base, protect FROM spine.cards WHERE "
++                        "tenant_id=%s AND card_id=%s", (T1, card))
++            state = cur.fetchone()
++            cur.execute("SELECT audience_idx,status FROM spine.audiences "
++                        "WHERE tenant_id=%s AND card_id=%s ORDER BY audience_idx",
++                        (T1, card))
++            audiences = cur.fetchall()
++            cur.execute("SELECT state,approval_id::text FROM spine.notices "
++                        "WHERE tenant_id=%s AND card_id=%s ORDER BY notice_id",
++                        (T1, card))
++            notices = cur.fetchall()
++            cur.execute("SELECT literal,count(*) FROM spine.event_staging "
++                        "WHERE tenant_id=%s AND card_id=%s GROUP BY literal "
++                        "ORDER BY literal", (T1, card))
++            seals = dict(cur.fetchall())
++            cur.execute("SELECT count(*) FROM spine.approvals WHERE "
++                        "tenant_id=%s AND card_id=%s", (T1, card))
++            approvals = cur.fetchone()[0]
++            cur.execute("SELECT count(*) FROM spine.impact_snapshots WHERE "
++                        "tenant_id=%s AND card_id=%s", (T1, card))
++            snapshots = cur.fetchone()[0]
++        return dict(state=state, audiences=audiences, notices=notices,
++                    seals=seals, approvals=approvals, snapshots=snapshots)
++
++    def _record(self, label, progress, outcomes, card):
++        got = self._readback(card)
++        print("WRITER_WITNESS " + json.dumps(dict(
++            case=label, progress=progress, outcomes={
++                k: {"error": type(v["error"]).__name__,
++                    "sqlstate": getattr(v["error"], "sqlstate", None),
++                    "message": str(v["error"])} if "error" in v else v
++                for k, v in outcomes.items()}, durable=got), default=str),
++              flush=True)
++        return got
++
++    def _empty_card(self, *, completed_candidate=False):
++        base, resolve, protect = (("active", "owner_assigned", "guiding")
++                                  if completed_candidate else
++                                  ("triaged", "none", "none"))
++        card = str(self.conn.execute(
++            "INSERT INTO spine.cards (tenant_id,base,resolve,protect) "
++            "VALUES (%s,%s,%s,%s) RETURNING card_id",
++            (T1, base, resolve, protect)).fetchone()[0])
++        self.conn.execute(
++            "INSERT INTO spine.memberships (tenant_id,member_ref,entity_ref,"
++            "relation,valid_from,source,as_of,mirrored_at) VALUES "
++            "(%s,%s,'space-d6-res','residence',%s,'sis.housing',%s,%s)",
++            (T1, 'writer-' + uuid.uuid4().hex,
++             NOW - timedelta(days=30), NOW - timedelta(hours=1), NOW))
++        if completed_candidate:
++            self.conn.execute("INSERT INTO spine.audiences "
++                              "(tenant_id,card_id,audience_idx,status) "
++                              "VALUES (%s,%s,1,'served')", (T1, card))
++        return card
++
++    @staticmethod
++    def _draft(c, card):
++        return assess_and_draft(c, tenant_id=T1, card_id=card,
++                                entities=["space-d6-res"], owner_ref="ops-lead",
++                                now=NOW)
++
++    def _end_card(self, c, card, completion):
++        if not completion:
++            return dispose_not_campus(c, tenant_id=T1, card_id=card,
++                                      actor_ref="ops-lead",
++                                      reason="the reported room is off campus")
++        with c.transaction(), c.cursor() as cur:
++            return complete_protect(cur, tenant_id=T1, card_id=card)
++
++    def _seat_loses(self, completion):
++        card = self._empty_card(completed_candidate=completion)
++        first, seat = self._conn(), self._conn()
++        reached, release = self._pause(first, "UPDATE spine.cards SET base =")
++        a, oa = self._start(lambda: self._end_card(first, card, completion))
++        self.assertTrue(reached.wait(8), "engine never reached its guarded write")
++        b, ob = self._start(lambda: self._draft(seat, card))
++        progress = self._wait_or_done(seat, first, ob)
++        release.set()
++        self._join(a, b)
++        got = self._record("seat_loses_completion" if completion else
++                           "seat_loses_terminal", progress, {"first": oa,
++                           "seat": ob}, card)
++        self.assertNotIn("error", oa)
++        self.assertIsInstance(ob.get("error"), ValueError)
++        self.assertEqual(progress, "blocked_by_first")
++        self.assertEqual(got["audiences"], [(1, "served")] if completion else [])
++        self.assertEqual(got["notices"], [])
++        self.assertEqual(got["approvals"], 0)
++        self.assertEqual(got["snapshots"], 1,
++                         "the independently committed assessment is retained")
++        self.assertEqual(got["seals"].get("notice.drafted", 0), 0)
++
++    def test_a_terminal_wins_before_initial_seating(self):
++        self._seat_loses(False)
++
++    def test_completed_protect_wins_before_initial_seating(self):
++        self._seat_loses(True)
++
++    def _notice_race(self, waiting_act, role="postgres"):
++        draft, card, _ = self._drafted("res", routed=True)
++        if waiting_act == "reassess":
++            record_approval(self.conn, tenant_id=T1, notice_id=draft,
++                            approver_ref="dean-rivera", reason="the hall is dark")
++        first, second = self._conn(role), self._conn(role)
++        ready, go = threading.Event(), threading.Event()
++        self.releases.append(go)
++
++        def approve(c):
++            return record_approval(c, tenant_id=T1, notice_id=draft,
++                                   approver_ref="dean-rivera",
++                                   reason="the hall is dark")
++
++        def reject(c):
++            return reject_notice(c, tenant_id=T1, notice_id=draft,
++                                 actor_ref="ops-lead", reason="the draft is wrong")
++
++        def withdraw(c):
++            return withdraw_from_approved_notice(
++                c, tenant_id=T1, notice_id=draft, actor_ref="ops-lead",
++                reason="the signed draft must not fly")
++
++        def parent_first():
++            # The existing completion engine documents retaining its card
++            # lock on a refused evaluation inside the caller's transaction.
++            # Evaluate, then perform the named notice act in that same short
++            # transaction: no invented state, event or mocked lock.
++            with first.transaction(), first.cursor() as cur:
++                self.assertFalse(complete_protect(cur, tenant_id=T1,
++                                                  card_id=card))
++                ready.set()
++                self.assertTrue(go.wait(10))
++                return (approve(first) if waiting_act == "end" else
++                        withdraw(first) if waiting_act == "reassess" else
++                        reject(first))
++
++        calls = {"approve": lambda: approve(second),
++                 "end": lambda: reject(second),
++                 "reassess": lambda: reassess_notice(
++                     second, tenant_id=T1, card_id=card, notice_id=draft,
++                     entities=["space-d6-res"], now=NOW,
++                     criteria_version="criteria/writer-order")}
++        a, oa = self._start(parent_first)
++        self.assertTrue(ready.wait(8))
++        b, ob = self._start(calls[waiting_act])
++        progress = self._wait_or_done(second, first, ob)
++        go.set()
++        self._join(a, b)
++        got = self._record("parent_then_" + waiting_act + "_" + role,
++                           progress, {"first": oa, "second": ob}, card)
++        self.assertEqual(progress, "blocked_by_first")
++        self.assertNotIn("error", oa)
++        self.assertIsInstance(ob.get("error"), ValueError)
++        self.assertEqual(got["audiences"], [(0, "unserved")])
++        self.assertEqual(got["state"][1], "guiding")
++        if waiting_act == "approve":
++            self.assertEqual(got["approvals"], 0)
++            self.assertEqual(got["seals"].get("notice.approved", 0), 0)
++            self.assertEqual(got["notices"], [("rejected", None)])
++        elif waiting_act == "end":
++            self.assertEqual(got["approvals"], 1)
++            self.assertEqual(got["seals"].get("notice.rejected", 0), 0)
++            self.assertEqual(got["notices"][0][0], "approved")
++        else:
++            self.assertEqual(got["approvals"], 1)
++            self.assertEqual(got["notices"], [("withdrawn", None)])
++            self.assertEqual(got["seals"].get("impact.reassessed", 0), 0)
++            self.assertEqual(got["snapshots"], 2)
++
++    def test_parent_then_approval_has_no_lock_cycle_or_orphan(self):
++        self._notice_race("approve")
++
++    def test_parent_then_ending_has_no_lock_cycle_or_orphan(self):
++        self._notice_race("end")
++
++    def test_parent_then_reassessment_has_no_lock_cycle_or_orphan(self):
++        self._notice_race("reassess")
++
++    def test_the_same_notice_acts_under_the_ordinary_app_role(self):
++        for act in ("approve", "end", "reassess"):
++            with self.subTest(act=act):
++                self._notice_race(act, role="spine_app")
++
++
++    def test_initial_seating_wins_before_terminal_or_completion(self):
++        from packages.spine.route.apply import ActionRefused
++        for completion in (False, True):
++            with self.subTest(completion=completion):
++                card = self._empty_card(completed_candidate=completion)
++                seat, ending = self._conn(), self._conn()
++                reached, release = self._pause(
++                    seat, "INSERT INTO spine.audiences", when="after_sql")
++                a, oa = self._start(lambda: self._draft(seat, card))
++                self.assertTrue(reached.wait(8))
++                b, ob = self._start(lambda: self._end_card(ending, card, completion))
++                progress = self._wait_or_done(ending, seat, ob)
++                release.set()
++                self._join(a, b)
++                got = self._record("seat_first_" + str(completion), progress,
++                                   {"seat": oa, "ending": ob}, card)
++                self.assertEqual(progress, "blocked_by_first")
++                self.assertNotIn("error", oa)
++                if completion:
++                    self.assertNotIn("error", ob)
++                    self.assertFalse(ob["value"])
++                    self.assertEqual(got["state"], ("active", "guiding"))
++                else:
++                    self.assertIsInstance(ob.get("error"), ActionRefused)
++                    self.assertEqual(got["state"][0], "triaged")
++                self.assertIn((0, "unserved"), got["audiences"])
++                self.assertEqual(len(got["notices"]), 1)
++                self.assertEqual(got["seals"].get("notice.drafted"), 1)
++
++    def test_notice_writers_acquire_first_and_parent_evaluation_waits(self):
++        for act in ("approve", "end", "reassess"):
++            with self.subTest(act=act):
++                notice, card, _ = self._drafted("res", routed=True)
++                if act == "reassess":
++                    record_approval(self.conn, tenant_id=T1, notice_id=notice,
++                                    approver_ref="ops-lead", reason="the hall is dark")
++                writer, evaluator = self._conn(), self._conn()
++                reached, release = self._pause(
++                    writer, "SELECT base, protect FROM spine.cards", when="after_sql")
++
++                def write():
++                    if act == "approve":
++                        return record_approval(writer, tenant_id=T1, notice_id=notice,
++                                               approver_ref="ops-lead", reason="the hall is dark")
++                    if act == "end":
++                        return reject_notice(writer, tenant_id=T1, notice_id=notice,
++                                             actor_ref="ops-lead", reason="wrong draft")
++                    return reassess_notice(writer, tenant_id=T1, card_id=card,
++                                           notice_id=notice, entities=["space-d6-res"],
++                                           now=NOW, criteria_version="criteria/reverse-order")
++
++                def evaluate():
++                    with evaluator.transaction(), evaluator.cursor() as cur:
++                        return complete_protect(cur, tenant_id=T1, card_id=card)
++
++                a, oa = self._start(write)
++                self.assertTrue(reached.wait(8))
++                b, ob = self._start(evaluate)
++                progress = self._wait_or_done(evaluator, writer, ob)
++                release.set()
++                self._join(a, b)
++                got = self._record("writer_first_" + act, progress,
++                                   {"writer": oa, "evaluation": ob}, card)
++                self.assertEqual(progress, "blocked_by_first")
++                self.assertNotIn("error", oa)
++                self.assertNotIn("error", ob)
++                self.assertFalse(ob["value"])
++                self.assertEqual(got["state"], ("active", "guiding"))
++                self.assertEqual(got["audiences"], [(0, "unserved")])
++                self.assertEqual(got["notices"][0][0], {
++                    "approve": "approved", "end": "rejected",
++                    "reassess": "pending_approval"}[act])
++                self.assertEqual(got["approvals"], 0 if act == "end" else 1)
++                self.assertEqual(got["seals"].get("impact.reassessed", 0),
++                                 int(act == "reassess"))
++
++    def test_changed_parent_after_locator_refuses_without_a_new_seal(self):
++        for act in ("approve", "end", "reassess"):
++            with self.subTest(act=act):
++                notice, old_card, _ = self._drafted("res", routed=True)
++                _, new_card, _ = self._drafted("res", routed=True)
++                if act == "reassess":
++                    record_approval(self.conn, tenant_id=T1, notice_id=notice,
++                                    approver_ref="ops-lead", reason="the hall is dark")
++                writer = self._conn()
++                reached, release = self._pause(
++                    writer, "SELECT card_id, audience_idx, harm_correction FROM spine.notices",
++                    when="after_sql")
++                old_before, new_before = self._readback(old_card), self._readback(new_card)
++
++                def write():
++                    if act == "approve":
++                        return record_approval(writer, tenant_id=T1, notice_id=notice,
++                                               approver_ref="ops-lead", reason="the hall is dark")
++                    if act == "reassess":
++                        return reassess_notice(writer, tenant_id=T1, card_id=old_card,
++                                               notice_id=notice, entities=["space-d6-res"],
++                                               now=NOW, criteria_version="criteria/moved-parent")
++                    return reject_notice(writer, tenant_id=T1, notice_id=notice,
++                                         actor_ref="ops-lead", reason="wrong draft")
++
++                a, oa = self._start(write)
++                self.assertTrue(reached.wait(8))
++                # Reassessment has now committed its independent assessment.
++                old_before, new_before = self._readback(old_card), self._readback(new_card)
++                # Ordinary existing privilege/constraints, no disabled trigger:
++                # a draft can be reparented while an unlocked locator is stale.
++                self.conn.execute("UPDATE spine.notices SET card_id=%s WHERE "
++                                  "tenant_id=%s AND notice_id=%s", (new_card, T1, notice))
++                release.set()
++                self._join(a)
++                self._record("changed_parent_" + act, "locator_read_then_moved",
++                             {"writer": oa}, old_card)
++                self._record("changed_parent_destination_" + act, "same_act",
++                             {"writer": oa}, new_card)
++                self.assertIsInstance(oa.get("error"), ValueError)
++                self.assertIn("changed identity", str(oa["error"]))
++                for card, before in ((old_card, old_before), (new_card, new_before)):
++                    after = self._readback(card)
++                    self.assertEqual(after["approvals"], before["approvals"])
++                    self.assertEqual(after["seals"], before["seals"])
++                    self.assertEqual(after["audiences"], before["audiences"])
++                self.assertEqual(self.conn.execute("SELECT state FROM spine.notices "
++                                                  "WHERE notice_id=%s", (notice,)).fetchone()[0],
++                                 "approved" if act == "reassess" else "draft")
++
++    def test_seat_and_protect_move_roll_back_as_one_act(self):
++        card = self._empty_card()
++        self.conn.execute("UPDATE spine.cards SET base='active', resolve='owner_assigned', "
++                          "protect='impact_assessing' WHERE card_id=%s", (card,))
++        writer = self._conn()
++        # Raise after the actual protect UPDATE to exercise rollback of both
++        # writes, not a replacement lock or fabricated SQL result.
++        def abandon(query, params):
++            if query.startswith("UPDATE spine.cards SET protect ="):
++                writer.after_sql = None
++                raise RuntimeError("caller abandoned the seating act")
++        writer.after_sql = abandon
++        with self.assertRaisesRegex(RuntimeError, "caller abandoned"):
++            self._draft(writer, card)
++        got = self._record("seat_rollback", "real_slot_and_move_then_exception", {}, card)
++        self.assertEqual(got["audiences"], [])
++        self.assertEqual(got["state"], ("active", "impact_assessing"))
++        self.assertEqual(got["notices"], [])
++        self.assertEqual(got["snapshots"], 1)
++        self.assertEqual(got["seals"], {"impact.assessed": 1})
++
++    def test_app_role_seat_refuses_completed_parent_but_keeps_frozen_slot(self):
++        card = self._empty_card(completed_candidate=True)
++        self.assertTrue(self._end_card(self.conn, card, True))
++        writer = self._conn("spine_app")
++        with self.assertRaisesRegex(ValueError, "no new duty"):
++            self._draft(writer, card)
++        self.conn.execute("INSERT INTO spine.audiences (tenant_id,card_id,audience_idx,status) "
++                          "VALUES (%s,%s,0,'served')", (T1, card))
++        result = self._draft(writer, card)
++        got = self._record("app_role_frozen_slot_rerun", "existing_slot", {"rerun": {"value": result}}, card)
++        self.assertEqual(got["state"], ("active", "protect_complete"))
++        self.assertEqual(got["audiences"], [(0, "served"), (1, "served")])
++        self.assertEqual(got["notices"][0][0], "draft")
++
++
++    def test_reassessment_cannot_replace_a_newer_baseline_approval(self):
++        notice, card, _ = self._drafted("res", routed=True)
++        original = record_approval(self.conn, tenant_id=T1, notice_id=notice,
++                                   approver_ref="ops-lead", reason="the hall is dark")
++        writer = self._conn()
++        reached, release = self._pause(
++            writer, "SELECT card_id, audience_idx, harm_correction FROM spine.notices")
++        a, oa = self._start(lambda: reassess_notice(
++            writer, tenant_id=T1, card_id=card, notice_id=notice,
++            entities=["space-d6-res"], now=NOW, criteria_version="criteria/first-relook"))
++        self.assertTrue(reached.wait(8))
++        reassess_notice(self.conn, tenant_id=T1, card_id=card, notice_id=notice,
++                        entities=["space-d6-res"], now=NOW,
++                        criteria_version="criteria/newer-relook")
++        newer = record_approval(self.conn, tenant_id=T1, notice_id=notice,
++                                approver_ref="ops-lead", reason="the new audience was reviewed")
++        self.assertNotEqual(original, newer)
++        before = self._readback(card)
++        release.set()
++        self._join(a)
++        got = self._record("newer_baseline", "assessment_then_new_ceremony",
++                           {"older_reassessment": oa}, card)
++        self.assertIsInstance(oa.get("error"), ValueError)
++        self.assertEqual(got, before)
++        self.assertEqual(got["notices"], [("approved", newer)])
++        self.assertEqual(got["approvals"], 2)
++        self.assertEqual(got["snapshots"], 3)
++        self.assertEqual(got["seals"].get("impact.reassessed"), 1)
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/session/HANDOFF_LOG.md b/session/HANDOFF_LOG.md
+index 73861b0d..b30cbd7c 100644
+--- a/session/HANDOFF_LOG.md
++++ b/session/HANDOFF_LOG.md
+@@ -1519,4 +1519,4 @@ you are writing a plan, and a plan does not go in this file.
+ 
+ ## 2026-09-26 16:05 IST — records part 13 of 2026-09-26: the docket and register to the cut, records door 4625's report as evidence; no ledger row moves; ruling 89's one line — cut from main 5f149842
+ 
+-## 2026-09-28 08:56 IST — unpublished integration test branch only; no landing or status change — cut from main ac26388c
++## 2026-09-28 10:00 IST — unpublished fixed-base integration only; no landing/status change — cut from main ac26388c

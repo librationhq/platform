@@ -1,0 +1,53 @@
+{
+  "started": "2026-09-28T04:11:53.490704+00:00",
+  "finished": "2026-09-28T04:12:29.574589+00:00",
+  "worker": 7002,
+  "port": 12503,
+  "observed": [
+    {
+      "id": "afd56e27f993952f2998cea948e48d0f39eb56779ccdc0833eacdc06695e466a",
+      "name": "/spine-intake-test-pg-7002",
+      "created": "2026-09-28T04:11:53.832295004Z",
+      "volumes": [
+        "2ffd09532a8fdbe9680da767447216f1b17e3099636634be835a7a159d4f97dc"
+      ]
+    },
+    {
+      "id": "d86976e4e77f912acdde76a53f42e89cff7d4005057cca4e3b23ec06050a4411",
+      "name": "/spine-intake-test-pg-7002",
+      "created": "2026-09-28T04:12:09.901896095Z",
+      "volumes": [
+        "4049a67b28e35a87ae5510c962db395fc2798331f99d5b375a1dff2221a9a3c2"
+      ]
+    }
+  ],
+  "closures": [
+    {
+      "type": "container",
+      "identity": "afd56e27f993952f2998cea948e48d0f39eb56779ccdc0833eacdc06695e466a",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: afd56e27f993952f2998cea948e48d0f39eb56779ccdc0833eacdc06695e466a\n"
+    },
+    {
+      "type": "volume",
+      "identity": "2ffd09532a8fdbe9680da767447216f1b17e3099636634be835a7a159d4f97dc",
+      "absent": true,
+      "stderr": "Error response from daemon: get 2ffd09532a8fdbe9680da767447216f1b17e3099636634be835a7a159d4f97dc: no such volume\n"
+    },
+    {
+      "type": "container",
+      "identity": "d86976e4e77f912acdde76a53f42e89cff7d4005057cca4e3b23ec06050a4411",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: d86976e4e77f912acdde76a53f42e89cff7d4005057cca4e3b23ec06050a4411\n"
+    },
+    {
+      "type": "volume",
+      "identity": "4049a67b28e35a87ae5510c962db395fc2798331f99d5b375a1dff2221a9a3c2",
+      "absent": true,
+      "stderr": "Error response from daemon: get 4049a67b28e35a87ae5510c962db395fc2798331f99d5b375a1dff2221a9a3c2: no such volume\n"
+    }
+  ],
+  "observer_errors": [],
+  "route_returncode": 0,
+  "boundary": "external name observer, 350ms intervals; two expected fixture starts; no complete process-tree claim"
+}

@@ -1,0 +1,29 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "launch_evidence": {
+    "argv": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_stranger",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_tenancy_guard",
+      "-v"
+    ],
+    "explicit_environment_assignments": {
+      "PYTHONDONTWRITEBYTECODE": "1"
+    },
+    "SPINE_TEST_WORKER_at_launch": "not recorded; no explicit command assignment",
+    "SPINE_WORKER_at_launch": "not recorded; no explicit command assignment"
+  },
+  "later_parent_environment_readback": {
+    "SPINE_TEST_WORKER": null,
+    "SPINE_WORKER": null
+  },
+  "limit": "Later null values mean absent at readback, not independently captured launch-time values. Source-derived legacy0 argv in prior JSON is conditional on the inherited value being unchanged.",
+  "observed_run_failure": "RuntimeError: container start failed: permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock",
+  "earlier_rm": "db_util ignores returncode and captures/discards stdout/stderr from docker rm -f -v; neither status nor output retained in this run. Do not infer its result or resource absence.",
+  "aggregate": "27 tests in 28.782s; 19 synthetic + 6 suite-integrity + 2 static tenancy census passed; TenancyGuard class setup ERROR before its DB-backed test methods. Aggregate exit 1, not a green check and not wholly source-only.",
+  "no_further_runtime": "No Docker retry, escalation, daemon inspection or cleanup."
+}

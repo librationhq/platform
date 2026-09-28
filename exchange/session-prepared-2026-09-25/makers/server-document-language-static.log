@@ -1,0 +1,90 @@
+test_every_detail_a_page_can_render_passed_the_typeof_rule (packages.spine.tests.test_console_lexicon.NoReaderRendersARawDetail.test_every_detail_a_page_can_render_passed_the_typeof_rule) ... ok
+test_the_scan_reads_code_not_comments_or_strings (packages.spine.tests.test_console_lexicon.NoReaderRendersARawDetail.test_the_scan_reads_code_not_comments_or_strings)
+The witness of the scan's own failure mode: a comment or string ... ok
+test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_every_DELIBERATELY_RAW_word_is_ON_the_lines_it_cites)
+The drawings really do write these raw, on those lines. ... ok
+test_the_DELIBERATELY_RAW_words_are_real_and_are_NOT_in_the_map (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_DELIBERATELY_RAW_words_are_real_and_are_NOT_in_the_map)
+An exclusion must be a decision about a word that exists. ... ok
+test_the_RULED_RAW_words_are_real_and_are_NOT_in_the_map (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_RULED_RAW_words_are_real_and_are_NOT_in_the_map)
+Same two teeth as the drawn-raw set: a decision about a word that ... ok
+test_the_derivation_SEES_every_shape_a_migration_may_seed (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_derivation_SEES_every_shape_a_migration_may_seed)
+**THE DOMAIN IS ONLY AS TOTAL AS THE READ THAT DERIVES IT.** ... ok
+test_the_map_is_TOTAL_over_every_registry_a_surface_reads (packages.spine.tests.test_console_lexicon.TheLexiconIsTotal.test_the_map_is_TOTAL_over_every_registry_a_surface_reads) ... ok
+test_no_surface_composes_prose_where_the_map_answers_null (packages.spine.tests.test_console_lexicon.TheMapIsTheOnlyHome.test_no_surface_composes_prose_where_the_map_answers_null)
+**RE-GRADED, NEVER LOOSENED (E19.7) — the re-door's c9f0232 F3.** ... ok
+test_no_surface_renders_a_CHANNEL_without_asking_the_map (packages.spine.tests.test_console_lexicon.TheMapIsTheOnlyHome.test_no_surface_renders_a_CHANNEL_without_asking_the_map)
+**A CALL SITE THAT NEVER ASKS HAS NO `??` TO FIND.** ... ok
+test_A20_carries_the_DERIVED_counts_and_not_last_months (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_A20_carries_the_DERIVED_counts_and_not_last_months)
+**A20 QUOTES SIX NUMBERS ABOUT THE MAP AND NOTHING HELD ANY OF ... ok
+test_A35_carries_exactly_the_unmapped_words (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_A35_carries_exactly_the_unmapped_words) ... ok
+test_every_RATIFIED_sentence_is_recorded_in_the_register (packages.spine.tests.test_console_lexicon.TheRegisterAgreesWithTheMap.test_every_RATIFIED_sentence_is_recorded_in_the_register)
+**WHAT MAKES THE NEW CITE SHAPE CHECKABLE.** ... ok
+test_every_cited_line_really_carries_those_words (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_every_cited_line_really_carries_those_words)
+The strongest form of "his, verbatim": read the HTML. ... ok
+test_every_sentence_cites_a_drawing_line_or_declares_itself_mine (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_every_sentence_cites_a_drawing_line_or_declares_itself_mine)
+**EXTENDED, NOT LOOSENED, FOR THE RATIFICATION (E19.7).** ... ok
+test_the_DRAWN_sentences_are_HIS_EXACT_WORDS_and_no_other (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_the_DRAWN_sentences_are_HIS_EXACT_WORDS_and_no_other)
+**THE SECOND LOCK ON HIS AUTHORITY** — the residual `cite_refusal` ... ok
+test_the_authority_check_REFUSES_a_fragment_of_the_cited_line (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_the_authority_check_REFUSES_a_fragment_of_the_cited_line)
+**THE P1, PLANTED AND REFUSED — IN MEMORY, NEVER ON THE MAP.** ... ok
+test_the_sentences_that_are_NOT_his_are_named_as_such (packages.spine.tests.test_console_lexicon.TheSentencesAreHis.test_the_sentences_that_are_NOT_his_are_named_as_such)
+**THE DECLARATION IS GONE, AND ITS TEETH ARE NOT.** ... ok
+test_both_themes_actually_redeclare_tokens (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_both_themes_actually_redeclare_tokens) ... ok
+test_every_declared_pair_meets_its_floor (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_every_declared_pair_meets_its_floor) ... ok
+test_every_light_pair_is_mirrored_in_dark (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_every_light_pair_is_mirrored_in_dark) ... ok
+test_the_THREE_CURED_defects_are_still_CATCHABLE (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_the_THREE_CURED_defects_are_still_CATCHABLE) ... ok
+test_the_TIGHTEST_translucent_pair_is_pinned_to_its_VALUE (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_the_TIGHTEST_translucent_pair_is_pinned_to_its_VALUE) ... ok
+test_the_ledger_is_wired_at_all (packages.spine.tests.test_console_design.ConsoleContrastLedgerTest.test_the_ledger_is_wired_at_all) ... ok
+test_ACT_PANELS_names_only_files_the_console_HAS (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_ACT_PANELS_names_only_files_the_console_HAS)
+A census entry for a file that is gone is a floor nobody will ever ... ok
+test_NO_DECLARED_PANEL_HAS_STOPPED_MATCHING_THE_MARKER (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_NO_DECLARED_PANEL_HAS_STOPPED_MATCHING_THE_MARKER)
+**COMPLETENESS, DIRECTION TWO — and this is the direction the ... ok
+test_NO_PANEL_COLLECTS_A_TYPED_REASON_WITHOUT_BEING_DECLARED (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_NO_PANEL_COLLECTS_A_TYPED_REASON_WITHOUT_BEING_DECLARED)
+**THE COMPLETENESS HALF, DIRECTION ONE — the reason the list is ... ok
+test_a_console_COMPONENT_never_carries_an_inline_style (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_a_console_COMPONENT_never_carries_an_inline_style)
+§2.0's "the palette has exactly one home", and §3.2's closed ... ok
+test_colour_literals_live_ONLY_in_the_token_sheet (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_colour_literals_live_ONLY_in_the_token_sheet) ... ok
+test_every_font_size_comes_from_the_closed_ladder (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_every_font_size_comes_from_the_closed_ladder) ... ok
+test_font_family_is_only_ever_one_of_the_two_voices (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_font_family_is_only_ever_one_of_the_two_voices) ... ok
+test_no_console_act_commits_on_an_INLINED_setTimeout_literal (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_no_console_act_commits_on_an_INLINED_setTimeout_literal)
+R2 door F1: the hold guards bind the CONSTANT, but the act commits ... ok
+test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_CLOCK_THAT_COMMITS_matches_the_ring_it_draws) ... ok
+test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_MACHINE_COMPOSED_reason_stays_in_the_MACHINE_VOICE)
+**C5-8's ONE REAL DECISION, MADE MACHINE-CHECKABLE** (the fifth ... ok
+test_the_UNREACHED_row_is_amber_attention_NEVER_alarm (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_UNREACHED_row_is_amber_attention_NEVER_alarm) ... ok
+test_the_font_guards_CATCH_the_three_sneaks_they_now_claim_to (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_font_guards_CATCH_the_three_sneaks_they_now_claim_to)
+**THE DOOR ON THE TWO GUARDS ABOVE AND BELOW, and it is not ... ok
+test_the_literal_guard_CATCHES_every_form_it_claims_to (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_literal_guard_CATCHES_every_form_it_claims_to) ... ok
+test_the_two_SAFETY_durations_survive_REDUCED_MOTION (packages.spine.tests.test_console_design.ConsoleTokenDisciplineTest.test_the_two_SAFETY_durations_survive_REDUCED_MOTION) ... ok
+test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing (packages.spine.tests.test_console_panel_sentences.TheAuthoritiesAreREAD.test_every_L_cite_is_REALLY_ON_that_line_of_the_drawing) ... ok
+test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER (packages.spine.tests.test_console_panel_sentences.TheAuthoritiesAreREAD.test_every_RATIFIED_cite_is_RECORDED_IN_HIS_REGISTER)
+**WHAT MAKES THE RATIFICATION CITE CHECKABLE.** ... ok
+test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES (packages.spine.tests.test_console_panel_sentences.TheCitesHaveAShapeAndNothingElse.test_every_marker_carries_a_cite_of_ONE_OF_TWO_SHAPES) ... ok
+test_every_marker_SITS_AT_the_sentence_it_cites (packages.spine.tests.test_console_panel_sentences.TheRatifiedSentencesAreReallyThere.test_every_marker_SITS_AT_the_sentence_it_cites)
+**"AT THE SENTENCE" WAS A DOCSTRING CLAIM AND NOTHING MORE** ... ok
+test_every_ratified_sentence_carries_ITS_MARKER_in_that_file (packages.spine.tests.test_console_panel_sentences.TheRatifiedSentencesAreReallyThere.test_every_ratified_sentence_carries_ITS_MARKER_in_that_file)
+The cite lives where the sentence lives, never only in a table ... ok
+test_every_ratified_sentence_is_IN_ITS_FILE (packages.spine.tests.test_console_panel_sentences.TheRatifiedSentencesAreReallyThere.test_every_ratified_sentence_is_IN_ITS_FILE) ... ok
+test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF (packages.spine.tests.test_console_panel_sentences.TheRatifiedSentencesAreReallyThere.test_no_marker_names_a_sentence_THIS_TABLE_NEVER_HEARD_OF)
+The other direction, and it is the one that catches a forged ... ok
+test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_EVERY_console_surface_is_RULED_or_DOCKETED_never_merely_NEW)
+**THE CENSUS TOOTH — what the four-constant tuple could not be.** ... ok
+test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_NO_UNRATIFIED_SENTENCE_renders_on_ANY_RULED_SURFACE)
+**PER SURFACE, AND WHOLE-STRING** (bc8f690's P2-1). ... ok
+test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_a_FORGED_CITE_on_a_DUPLICATED_KEY_is_READ)
+**THE FIFTH SABOTAGE — WAVE-4's F-3 / bc8f690's P2-2.** The ... ok
+test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_a_RATIFIED_sentence_PLANTED_ON_ANOTHER_SURFACE_is_REFUSED)
+**THE FOURTH SABOTAGE — bc8f690's P2-1, driven on main.** The ... ok
+test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_a_THIRD_AUTHORITY_HIDING_BEHIND_A_STAR_is_READ)
+**THE SIXTH SABOTAGE — WAVE-4's F-6.** The cites group stopped ... ok
+test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_in_an_ARROW_COMPONENT)
+**THE THIRD SABOTAGE — WAVE-4's F-4.** `rendered()` found ... ok
+test_the_SCAN_would_SEE_a_sentence_nobody_ratified (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_nobody_ratified)
+**THE SABOTAGE, STANDING.** A guard whose scan is subtly wrong ... ok
+test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE (packages.spine.tests.test_console_panel_sentences.TheRuledSurfacesHaveNoOTHERSentences.test_the_SCAN_would_SEE_a_sentence_planted_in_a_JSX_ATTRIBUTE)
+**THE SECOND SABOTAGE, AND IT IS A44's OWN.** The whole reason ... ok
+
+----------------------------------------------------------------------
+Ran 52 tests in 0.590s
+
+OK

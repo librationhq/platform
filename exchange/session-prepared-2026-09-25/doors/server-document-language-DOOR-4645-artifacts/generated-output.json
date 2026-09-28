@@ -1,0 +1,461 @@
+{
+  "base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "head": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+  "source_hashes": {
+    "ac26388c7d8173a6d0942dbbfb351a58ace913b3": "5a6409cd43d791835090390bca0227f394399fb03672b767a1766e755ce92f12",
+    "f72717b4c8a455beaee9dde87a918c98c0165fab": "80eb73f8a4421cc5dc5d2eb5925d453bc19f780155a384d39911b87611536b1f"
+  },
+  "observations": {
+    "ac26388c7d8173a6d0942dbbfb351a58ace913b3": [
+      {
+        "case": "notice-active-counted",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was counted as a page fetch on this notice's delivery record. A fetch is not a claim that anyone read it. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "756",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-active-uncounted",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "698",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-clock-expired",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has expired</strong> \u2014 it expired on 2030-01-01 00:00:00+00:00. It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice was valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "856",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-no-expiry",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>No expiry was recorded for this notice.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "684",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-no-approval",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>This page's notice carries no recorded approval, which should not happen; nothing was sent on its authority.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "749",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-unknown",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>The status of this notice could not be determined, so this page does not say whether it is still in effect.</strong></p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "826",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-notice_resolved",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has been resolved.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "814",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-expired",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has expired.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "808",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-withdrawn",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice was withdrawn before it was ever approved, and a message should not have gone out for it.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "885",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-rejected",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice was not approved, and a message should not have gone out for it.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "860",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "email_stop_confirm",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Stop routine email</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Stop routine email</h1><p>This stops routine campus notices by email to the address this link was sent to. Emergency alerts may still be sent to it. Text messages are not affected.</p><p>Opening this page changed nothing. Only the button below stops the email.</p><form method=post><button type=submit>Stop routine email</button></form><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "592",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "exact real route final helper call expression only; no token check/DB/ASGI"
+      },
+      {
+        "case": "email_stop_record",
+        "body": "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Routine email stopped</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Routine email stopped</h1><p>Routine email to this address is stopped. Emergency alerts may still be sent to it.</p><p>Text messages are not affected: to stop routine texts, reply STOP to a campus text.</p><p>Nothing here can turn routine email back on yet.</p><p>If this is an emergency, call 911.</p></body>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "520",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "exact real route final helper call expression only; no token check/DB/ASGI"
+      }
+    ],
+    "f72717b4c8a455beaee9dde87a918c98c0165fab": [
+      {
+        "case": "notice-active-counted",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was counted as a page fetch on this notice's delivery record. A fetch is not a claim that anyone read it. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "777",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-active-uncounted",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "719",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-clock-expired",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has expired</strong> \u2014 it expired on 2030-01-01 00:00:00+00:00. It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>This notice was valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "877",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-no-expiry",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>No expiry was recorded for this notice.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "705",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-no-approval",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>This page's notice carries no recorded approval, which should not happen; nothing was sent on its authority.</p><p>This notice is valid until 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "770",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-unknown",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>The status of this notice could not be determined, so this page does not say whether it is still in effect.</strong></p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "847",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-notice_resolved",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has been resolved.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "835",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-expired",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice has expired.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "829",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-withdrawn",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice was withdrawn before it was ever approved, and a message should not have gone out for it.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "906",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "notice-rejected",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Campus notice</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Campus notice</h1><p><strong>This notice was not approved, and a message should not have gone out for it.</strong> It is shown so the record of what you were told does not vanish.</p><p>Owner: Campus desk &lt;north&gt; &amp; caf\u00e9.</p><p>Approved by campus-operator on 2029-12-01 00:00:00+00:00.</p><p>Its recorded expiry was 2030-01-01 00:00:00+00:00.</p><p>This page carries the record of who authorized this notice. The notice's own content is not published here yet.</p><p>Opening this page was not added to this notice's delivery record. Nothing about your device or location is added to that record.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "881",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "pure helper plus exact final route response expression; no DB/ASGI"
+      },
+      {
+        "case": "email_stop_confirm",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Stop routine email</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Stop routine email</h1><p>This stops routine campus notices by email to the address this link was sent to. Emergency alerts may still be sent to it. Text messages are not affected.</p><p>Opening this page changed nothing. Only the button below stops the email.</p><form method=post><button type=submit>Stop routine email</button></form><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "613",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "exact real route final helper call expression only; no token check/DB/ASGI"
+      },
+      {
+        "case": "email_stop_record",
+        "body": "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Routine email stopped</title><body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'><h1>Routine email stopped</h1><p>Routine email to this address is stopped. Emergency alerts may still be sent to it.</p><p>Text messages are not affected: to stop routine texts, reply STOP to a campus text.</p><p>Nothing here can turn routine email back on yet.</p><p>If this is an emergency, call 911.</p></body></html>",
+        "headers": {
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
+          "content-length": "541",
+          "content-type": "text/html; charset=utf-8"
+        },
+        "status": 200,
+        "measurement": "exact real route final helper call expression only; no token check/DB/ASGI"
+      }
+    ]
+  },
+  "comparisons": [
+    {
+      "case": "notice-active-counted",
+      "before_bytes": 756,
+      "after_bytes": 777,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-active-uncounted",
+      "before_bytes": 698,
+      "after_bytes": 719,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-clock-expired",
+      "before_bytes": 856,
+      "after_bytes": 877,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-no-expiry",
+      "before_bytes": 684,
+      "after_bytes": 705,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-no-approval",
+      "before_bytes": 749,
+      "after_bytes": 770,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-unknown",
+      "before_bytes": 826,
+      "after_bytes": 847,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-notice_resolved",
+      "before_bytes": 814,
+      "after_bytes": 835,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-expired",
+      "before_bytes": 808,
+      "after_bytes": 829,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-withdrawn",
+      "before_bytes": 885,
+      "after_bytes": 906,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "notice-rejected",
+      "before_bytes": 860,
+      "after_bytes": 881,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "email_stop_confirm",
+      "before_bytes": 592,
+      "after_bytes": 613,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    },
+    {
+      "case": "email_stop_record",
+      "before_bytes": 520,
+      "after_bytes": 541,
+      "delta": 21,
+      "only_root_and_closure": true,
+      "parser_other_events_preserved": true,
+      "status": 200,
+      "nonlength_headers_preserved": true,
+      "content_length_correct": true
+    }
+  ],
+  "limits": "Pure exact-source generator/return-expression observations; no route execution, authorization check, browser, AT, or conformance claim."
+}

@@ -1,0 +1,14 @@
+{
+  "original_sources_all_single_parent": true,
+  "r6_handoff_starts_with_base_bytes": true,
+  "r5_r6_merge_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "lifecycle_initialization_bytes_equal_after_indentation_only_dedent": true,
+  "lifecycle_initialization_lines": 53,
+  "source_head": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+  "source_status": "",
+  "card_line": [
+    "CARD_SHA256 = \"e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a\""
+  ],
+  "vision_sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+  "cut_log_explicit_conflict_markers": 2
+}

@@ -1,0 +1,195 @@
+*Landed copy: 17 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+RESOURCE_RESERVED spine-intake-test-pg-4650 port 10151
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": [], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "1ed43328addad1d390c9019b145ea6f74719bc43e40c7178fc4e75b2bd859846", "volumes": ["1d99434e489ccc5ae14e139e86476d952e0f32b3205e28de6cf5e29f8c14ffc3"]}
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_EXPIRE_is_the_same_act_shape (packages.spine.tests.test_lifecycle.Lifecycle.test_EXPIRE_is_the_same_act_shape) ... ok
+test_NEITHER_path_completes_protect_VACUOUSLY (packages.spine.tests.test_lifecycle.Lifecycle.test_NEITHER_path_completes_protect_VACUOUSLY)
+`obligations_met` is `all()` over the audiences, and `all()` over ... ok
+test_REJECTING_every_draft_NEVER_completes_the_protect_track (packages.spine.tests.test_lifecycle.Lifecycle.test_REJECTING_every_draft_NEVER_completes_the_protect_track)
+**AC-1's D-057 NEGATIVE LEG — THE PROTECT-DISCHARGE LAW (§5.9, ... ok
+test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act (packages.spine.tests.test_lifecycle.Lifecycle.test_RESOLVE_moves_seals_and_ENDS_the_held_rows_in_one_act)
+The whole point of D6 in one witness: ops clears the outage, ... ok
+test_UNLAWFUL_moves_and_BLANK_actors_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_UNLAWFUL_moves_and_BLANK_actors_refuse) ... ok
+test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_FROM_APPROVED_recalls_supersedes_and_seals)
+The fork in one witness: a named human ends an approved-but- ... ok
+test_WITHDRAW_and_REJECT_are_draft_side_acts (packages.spine.tests.test_lifecycle.Lifecycle.test_WITHDRAW_and_REJECT_are_draft_side_acts)
+(The rows-exist refusal in `_end_notice` is deliberately ... ok
+test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft (packages.spine.tests.test_lifecycle.Lifecycle.test_a_COMPLETED_track_REFUSES_to_approve_a_resting_draft)
+Door 4450 A2, probe G's shape. A routed card is drafted to ... ok
+test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_OFF_the_live_span_is_REFUSED_and_ROUTED_to_reopen)
+Door 4463 A1, probe P3's shape. A completed card leaves `active` ... ok
+test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_REOPENS_a_completed_track_and_the_stored_card_stays_lawful)
+Door 4450 A1, probe H's shape — the presumed ruling (SR-7). A ... ok
+test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_GUIDING_track_appends_its_audience_and_leaves_protect)
+The other half of the edge: `guiding` stays `guiding` — the ... ok
+test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_REOPENED_card_rides_the_FROZEN_audience)
+Door 4463 A2, settled by the hand on canon's letter (§5.9: *"a ... ok
+test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_on_a_TERMINAL_whose_track_is_OPEN_is_REFUSED)
+Door 4471 A2, its P6 shape: `(closed_not_campus, guiding, ... ok
+test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first (packages.spine.tests.test_lifecycle.Lifecycle.test_a_CONFESSION_refused_OFF_the_live_span_seals_NOTHING_first)
+Door 4471 A1, its C1 driven through the console. A completed card ... ok
+test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_a_DISCHARGE_holding_the_card_makes_a_racing_APPROVAL_refuse)
+The other order. The discharge holds the card lock through its ... ok
+test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes (packages.spine.tests.test_lifecycle.Lifecycle.test_a_REASSESSMENT_taking_the_LAST_notice_out_of_flight_completes)
+Door 4463 A6, probe P6's shape. A guiding card's first notice ... ok
+test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete (packages.spine.tests.test_lifecycle.Lifecycle.test_a_RESOLVED_notice_marks_its_audience_SERVED_and_the_card_reaches_protect_complete)
+D-6's positive witness over REAL rows. A card where routing leaves ... ok
+test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED (packages.spine.tests.test_lifecycle.Lifecycle.test_a_RESTING_draft_on_a_card_that_has_LEFT_the_live_span_is_REFUSED)
+Door 4471 O1, its §6(1) normal path. A routed card is drafted to ... ok
+test_a_WITHDRAWN_approved_notice_CANNOT_FLY (packages.spine.tests.test_lifecycle.Lifecycle.test_a_WITHDRAWN_approved_notice_CANNOT_FLY)
+The safety property: the wrong approval is now recallable AND ... ok
+test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved (packages.spine.tests.test_lifecycle.Lifecycle.test_a_ZERO_audience_estimate_RESTS_and_a_card_off_the_track_is_NOT_moved)
+The mover's two quiet cases. An estimate that names nobody moves ... ok
+test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVAL_holding_its_locks_makes_a_racing_DISCHARGE_refuse)
+Door 4482 A2, its P9 exactly. Before U11j the discharge's ... ok
+test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED (packages.spine.tests.test_lifecycle.Lifecycle.test_an_APPROVED_notice_on_a_card_OFF_the_live_span_is_never_ARMED)
+Door 4482 A5: `_arm_approved` read no card, so the one writer of ... ok
+test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved (packages.spine.tests.test_lifecycle.Lifecycle.test_on_a_REOPENED_card_only_the_CORRECTIONS_notice_is_approved)
+Door 4482 A1, settled on canon's letter: §5.9's reopen opens *"a ... ok
+test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis (packages.spine.tests.test_lifecycle.Lifecycle.test_re_running_the_ASSESSMENT_on_a_COMPLETED_card_leaves_the_axis)
+Door 4450 A5 (i): `_estimate_and_guide` is a compare-and-swap on ... ok
+test_route_409_for_a_non_approved_notice_and_422_for_blank_reason (packages.spine.tests.test_lifecycle.Lifecycle.test_route_409_for_a_non_approved_notice_and_422_for_blank_reason)
+The wrong-state CAS refusal is a 409 (distinct from the 404 miss); ... ok
+test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body (packages.spine.tests.test_lifecycle.Lifecycle.test_route_DERIVES_the_withdrawer_from_the_session_NOT_the_body)
+A reason-only body + the session → the seal names the SESSION ... ok
+test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_a_body_that_TRIES_to_name_a_withdrawer)
+The withdraw door's parity nit, taken as the honest posture: a body ... ok
+test_route_REFUSES_without_a_session (packages.spine.tests.test_lifecycle.Lifecycle.test_route_REFUSES_without_a_session)
+No cookie → the acting-plane guard's flat 401, before any notice ... ok
+test_route_WITHDRAWS_and_seals_the_SESSION_operator (packages.spine.tests.test_lifecycle.Lifecycle.test_route_WITHDRAWS_and_seals_the_SESSION_operator)
+POST /api/console/notices/{id}/withdraw behind require_operator: ... ok
+test_route_flat_404_for_a_notice_this_seat_cannot_see (packages.spine.tests.test_lifecycle.Lifecycle.test_route_flat_404_for_a_notice_this_seat_cannot_see)
+A nonexistent (or cross-tenant — the same tenant-scoped miss) id ... ok
+test_the_PAGE_finally_meets_a_REAL_resolved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_the_PAGE_finally_meets_a_REAL_resolved_notice)
+The page's over-state messages were built and witnessed against ... ok
+test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself (packages.spine.tests.test_lifecycle.Lifecycle.test_the_seal_SURVIVES_THE_FOLD_into_the_chain_itself)
+**THE DOOR'S P0, AS A WITNESS.** The first version sealed with ... ok
+test_withdraw_from_approved_REFUSES_a_non_approved_notice (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_a_non_approved_notice)
+The CAS: withdraw-from-approved moves ONLY from 'approved'. A draft ... ok
+test_withdraw_from_approved_REFUSES_blank_reason_and_actor (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_REFUSES_blank_reason_and_actor) ... ok
+test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost (packages.spine.tests.test_lifecycle.Lifecycle.test_withdraw_from_approved_is_LOOKUPERROR_for_a_ghost)
+A notice this tenant cannot see (absent / cross-tenant) is a ... ok
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["1d99434e489ccc5ae14e139e86476d952e0f32b3205e28de6cf5e29f8c14ffc3"], "all_absent": true}
+RESOURCE_ACQUIRED {"container": "spine-intake-test-pg-4650", "id": "c311bc71d67a2455cabfc3f3840c08d7a4fd5a0c9573fd9c4a5d1d2b48bb2f75", "volumes": ["1d99434e489ccc5ae14e139e86476d952e0f32b3205e28de6cf5e29f8c14ffc3", "c755d99cd46706f3374f2093836955c659c037f1bbb899be8f991245454a5e07"]}
+test_a_terminal_wins_before_initial_seating (packages.spine.tests.test_writer_order.WriterOrder.test_a_terminal_wins_before_initial_seating) ... WRITER_WITNESS {"case": "seat_loses_terminal", "progress": "finished", "outcomes": {"first": {"value": null, "done": true}, "seat": {"value": {"snapshot_id": "b36d6905-3f6f-409d-9d35-3552ce9d84a3", "notice_id": "0490e29a-221e-4725-9e11-76fcd05d1d55", "recipient_count": 1, "margin_expanded": false}, "done": true}}, "durable": {"state": ["closed_not_campus", "none"], "audiences": [[0, "unserved"]], "notices": [["draft", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1, "report.dispositioned": 1}, "approvals": 0, "snapshots": 1}}
+FAIL
+test_completed_protect_wins_before_initial_seating (packages.spine.tests.test_writer_order.WriterOrder.test_completed_protect_wins_before_initial_seating) ... WRITER_WITNESS {"case": "seat_loses_completion", "progress": "finished", "outcomes": {"first": {"value": true, "done": true}, "seat": {"value": {"snapshot_id": "9bc671a4-2407-47e7-b4d1-c74977436dc1", "notice_id": "0da9b8e8-321b-422b-b4a8-dde76ea5abd9", "recipient_count": 2, "margin_expanded": false}, "done": true}}, "durable": {"state": ["active", "protect_complete"], "audiences": [[0, "unserved"], [1, "served"]], "notices": [["draft", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1}, "approvals": 0, "snapshots": 1}}
+FAIL
+test_parent_then_approval_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_approval_has_no_lock_cycle_or_orphan) ... WRITER_WITNESS {"case": "parent_then_approve_postgres", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "060219fa-7f82-48d9-aac7-ecd2c62f84da", "state": "rejected", "held_rows_withdrawn": 0}, "done": true}, "second": {"error": "DeadlockDetected", "sqlstate": "40P01", "message": "deadlock detected\nDETAIL:  Process 973 waits for ShareLock on transaction 940; blocked by process 972.\nProcess 972 waits for ShareLock on transaction 942; blocked by process 973.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,6) in relation \"cards\""}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["rejected", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1, "notice.rejected": 1}, "approvals": 0, "snapshots": 1}}
+FAIL
+test_parent_then_ending_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_ending_has_no_lock_cycle_or_orphan) ... WRITER_WITNESS {"case": "parent_then_end_postgres", "progress": "blocked_by_first", "outcomes": {"first": {"value": "7637789c-73a0-4b6f-84b2-2ea195492701", "done": true}, "second": {"error": "DeadlockDetected", "sqlstate": "40P01", "message": "deadlock detected\nDETAIL:  Process 975 waits for ShareLock on transaction 949; blocked by process 974.\nProcess 974 waits for ShareLock on transaction 951; blocked by process 975.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,8) in relation \"cards\""}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["approved", "7637789c-73a0-4b6f-84b2-2ea195492701"]], "seals": {"impact.assessed": 1, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 1}}
+FAIL
+test_parent_then_reassessment_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_reassessment_has_no_lock_cycle_or_orphan) ... WRITER_WITNESS {"case": "parent_then_reassess_postgres", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "fd6d0c7c-0eb3-4b67-a54a-d2a6953bfa72", "state": "withdrawn", "held_rows_withdrawn": 0, "superseded_approval_id": "7d2c291c-4f53-40c4-8c4d-38521fd67e6a"}, "done": true}, "second": {"error": "DeadlockDetected", "sqlstate": "40P01", "message": "deadlock detected\nDETAIL:  Process 977 waits for ShareLock on transaction 959; blocked by process 976.\nProcess 976 waits for ShareLock on transaction 962; blocked by process 977.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,10) in relation \"cards\""}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["withdrawn", null]], "seals": {"impact.assessed": 2, "notice.approved": 1, "notice.drafted": 1, "notice.withdrawn": 1}, "approvals": 1, "snapshots": 2}}
+FAIL
+test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) ... WRITER_WITNESS {"case": "parent_then_approve_spine_app", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "78fc7343-a834-4977-9327-093a96830824", "state": "rejected", "held_rows_withdrawn": 0}, "done": true}, "second": {"error": "DeadlockDetected", "sqlstate": "40P01", "message": "deadlock detected\nDETAIL:  Process 979 waits for ShareLock on transaction 969; blocked by process 978.\nProcess 978 waits for ShareLock on transaction 971; blocked by process 979.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,12) in relation \"cards\""}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["rejected", null]], "seals": {"impact.assessed": 1, "notice.drafted": 1, "notice.rejected": 1}, "approvals": 0, "snapshots": 1}}
+
+  test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) (act='approve') ... FAIL
+WRITER_WITNESS {"case": "parent_then_end_spine_app", "progress": "blocked_by_first", "outcomes": {"first": {"value": "36508fbf-afc8-4834-a01d-b09664a624b6", "done": true}, "second": {"error": "DeadlockDetected", "sqlstate": "40P01", "message": "deadlock detected\nDETAIL:  Process 981 waits for ShareLock on transaction 978; blocked by process 980.\nProcess 980 waits for ShareLock on transaction 980; blocked by process 981.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,14) in relation \"cards\""}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["approved", "36508fbf-afc8-4834-a01d-b09664a624b6"]], "seals": {"impact.assessed": 1, "notice.approved": 1, "notice.drafted": 1}, "approvals": 1, "snapshots": 1}}
+  test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) (act='end') ... FAIL
+WRITER_WITNESS {"case": "parent_then_reassess_spine_app", "progress": "blocked_by_first", "outcomes": {"first": {"value": {"notice_id": "d4e89106-866f-46c2-884f-916997a0e690", "state": "withdrawn", "held_rows_withdrawn": 0, "superseded_approval_id": "3a10e51f-1434-47e9-920e-c62db1476a78"}, "done": true}, "second": {"error": "DeadlockDetected", "sqlstate": "40P01", "message": "deadlock detected\nDETAIL:  Process 983 waits for ShareLock on transaction 988; blocked by process 982.\nProcess 982 waits for ShareLock on transaction 991; blocked by process 983.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,16) in relation \"cards\""}}, "durable": {"state": ["active", "guiding"], "audiences": [[0, "unserved"]], "notices": [["withdrawn", null]], "seals": {"impact.assessed": 2, "notice.approved": 1, "notice.drafted": 1, "notice.withdrawn": 1}, "approvals": 1, "snapshots": 2}}
+  test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) (act='reassess') ... FAIL
+
+======================================================================
+FAIL: test_a_terminal_wins_before_initial_seating (packages.spine.tests.test_writer_order.WriterOrder.test_a_terminal_wins_before_initial_seating)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 228, in test_a_terminal_wins_before_initial_seating
+    self._seat_loses(False)
+    ~~~~~~~~~~~~~~~~^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 218, in _seat_loses
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_completed_protect_wins_before_initial_seating (packages.spine.tests.test_writer_order.WriterOrder.test_completed_protect_wins_before_initial_seating)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 231, in test_completed_protect_wins_before_initial_seating
+    self._seat_loses(True)
+    ~~~~~~~~~~~~~~~~^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 218, in _seat_loses
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_parent_then_approval_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_approval_has_no_lock_cycle_or_orphan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 304, in test_parent_then_approval_has_no_lock_cycle_or_orphan
+    self._notice_race("approve")
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 286, in _notice_race
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: DeadlockDetected('deadlock detected\nDETAIL:  Process 973 waits for ShareLock on transaction 940; blocked by process 972.\nProcess 972 waits for ShareLock on transaction 942; blocked by process 973.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,6) in relation "cards"') is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_parent_then_ending_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_ending_has_no_lock_cycle_or_orphan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 307, in test_parent_then_ending_has_no_lock_cycle_or_orphan
+    self._notice_race("end")
+    ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 286, in _notice_race
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: DeadlockDetected('deadlock detected\nDETAIL:  Process 975 waits for ShareLock on transaction 949; blocked by process 974.\nProcess 974 waits for ShareLock on transaction 951; blocked by process 975.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,8) in relation "cards"') is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_parent_then_reassessment_has_no_lock_cycle_or_orphan (packages.spine.tests.test_writer_order.WriterOrder.test_parent_then_reassessment_has_no_lock_cycle_or_orphan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 310, in test_parent_then_reassessment_has_no_lock_cycle_or_orphan
+    self._notice_race("reassess")
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 286, in _notice_race
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: DeadlockDetected('deadlock detected\nDETAIL:  Process 977 waits for ShareLock on transaction 959; blocked by process 976.\nProcess 976 waits for ShareLock on transaction 962; blocked by process 977.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,10) in relation "cards"') is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) (act='approve')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 315, in test_the_same_notice_acts_under_the_ordinary_app_role
+    self._notice_race(act, role="spine_app")
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 286, in _notice_race
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: DeadlockDetected('deadlock detected\nDETAIL:  Process 979 waits for ShareLock on transaction 969; blocked by process 978.\nProcess 978 waits for ShareLock on transaction 971; blocked by process 979.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,12) in relation "cards"') is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) (act='end')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 315, in test_the_same_notice_acts_under_the_ordinary_app_role
+    self._notice_race(act, role="spine_app")
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 286, in _notice_race
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: DeadlockDetected('deadlock detected\nDETAIL:  Process 981 waits for ShareLock on transaction 978; blocked by process 980.\nProcess 980 waits for ShareLock on transaction 980; blocked by process 981.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,14) in relation "cards"') is not an instance of <class 'ValueError'>
+
+======================================================================
+FAIL: test_the_same_notice_acts_under_the_ordinary_app_role (packages.spine.tests.test_writer_order.WriterOrder.test_the_same_notice_acts_under_the_ordinary_app_role) (act='reassess')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 315, in test_the_same_notice_acts_under_the_ordinary_app_role
+    self._notice_race(act, role="spine_app")
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_writer_order.py", line 286, in _notice_race
+    self.assertIsInstance(ob.get("error"), ValueError)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: DeadlockDetected('deadlock detected\nDETAIL:  Process 983 waits for ShareLock on transaction 988; blocked by process 982.\nProcess 982 waits for ShareLock on transaction 991; blocked by process 983.\nHINT:  See server log for query details.\nCONTEXT:  while locking tuple (0,16) in relation "cards"') is not an instance of <class 'ValueError'>
+
+----------------------------------------------------------------------
+Ran 41 tests in 41.063s
+
+FAILED (failures=8)
+RESOURCE_CLOSURE {"container": "spine-intake-test-pg-4650", "volumes": ["1d99434e489ccc5ae14e139e86476d952e0f32b3205e28de6cf5e29f8c14ffc3", "c755d99cd46706f3374f2093836955c659c037f1bbb899be8f991245454a5e07"], "all_absent": true}

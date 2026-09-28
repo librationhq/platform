@@ -1,0 +1,70 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "rev-parse",
+      "refs/heads/main"
+    ],
+    "returncode": 0,
+    "stdout": "cc207fd5e66645188f922f54b4ccd6929262b01d\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "rev-parse",
+      "refs/remotes/origin/main"
+    ],
+    "returncode": 0,
+    "stdout": "ac26388c7d8173a6d0942dbbfb351a58ace913b3\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "merge-base",
+      "refs/heads/main",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3"
+    ],
+    "returncode": 0,
+    "stdout": "cc207fd5e66645188f922f54b4ccd6929262b01d\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "reflog",
+      "show",
+      "-1",
+      "--date=iso-strict",
+      "refs/heads/main"
+    ],
+    "returncode": 0,
+    "stdout": "cc207fd5 refs/heads/main@{2026-09-24T18:00:06+05:30}: pull -q --ff-only origin main: Fast-forward\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "show",
+      "-s",
+      "--format=%H%n%aI%n%cI%n%s",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3"
+    ],
+    "returncode": 0,
+    "stdout": "ac26388c7d8173a6d0942dbbfb351a58ace913b3\n2026-09-26T16:05:54+05:30\n2026-09-26T16:19:56+05:30\nrecords: part 13 of 2026-09-26 \u2014 the docket and register to the cut, records door 4625's report as evidence\n",
+    "stderr": ""
+  }
+]

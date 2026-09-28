@@ -1,0 +1,25 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: declare English on notice and email opt-out documents
+
+Both server-rendered pages omitted the document language. Add lang=en to
+an explicit html root and close it, preserving every existing response
+byte other than these tags and the derived Content-Length.
+
+Work manifest:
+- packages/spine/api/app.py: four lines, root and closure in both HTML generators.
+
+Validation: twelve before/after generator cases differ only by21 root-tag
+bytes; text, controls, status and non-length email headers are unchanged.
+Existing notice/email route module:23 tests passed/35.300s. Required
+lexicon/design/panel sentence guards:52 passed/0.590s. Web Vitest:281 tests
+in10 files passed/29.79s. Both observed fictional worker7002 containers and
+attached volumes verified absent. No permanent test added for metadata.
+
+T1 off-cliff source preparation under ruling100 and PR-39 including its
+pre-edit header precision. No full accessibility or capability admission.
+This maker commit awaits a different hand's independent review.
+
+Landing-Basis: unattended · ruling100 and PR-39; source preparation only, independent checker pending
+Codex-Session: /root · server-document-language
+Co-Authored-By: Codex GPT-6 Astra <[an address-shaped token the person-data guard refuses, redacted]>

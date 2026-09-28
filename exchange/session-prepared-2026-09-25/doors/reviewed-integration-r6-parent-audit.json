@@ -1,0 +1,12 @@
+{
+  "time": "2026-09-28 10:13:37 IST",
+  "report_bytes": 21492,
+  "report_sha256": "9b08e1154c9a62654864757d90cc0f5495265ebacd20c9d209b4e3b1ce94cbd5",
+  "whole_report_and_scripts_read": true,
+  "all_manifest_entries_verified": true,
+  "all_nonmap_picked_hunk_hashes_recomputed": true,
+  "all_final_blobs_checked": true,
+  "base_metadata_equal": true,
+  "runtime_result_not_inferred": true,
+  "source_snapshot_policy": "364 reconstructible map inputs remain scratch; complete hash manifest and generating audit retained"
+}

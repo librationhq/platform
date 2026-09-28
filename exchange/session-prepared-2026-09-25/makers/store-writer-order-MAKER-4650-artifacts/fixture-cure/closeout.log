@@ -1,0 +1,4 @@
+head 4189f0503a713be01b0b48aacf3edc07e03606cc clean True
+exactly two real acquisitions; exact worker and both volumes absent
+production unchanged; original tests/helpers and initialization equality verified
+archmap: ARCHITECTURE_MAP.md is byte-equal to regeneration

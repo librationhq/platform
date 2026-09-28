@@ -1,0 +1,87 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay; 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "rev-parse",
+      "HEAD",
+      "HEAD^",
+      "codex/accessibility-matrix"
+    ],
+    "exit": 0,
+    "stdout": "f72717b4c8a455beaee9dde87a918c98c0165fab\nac26388c7d8173a6d0942dbbfb351a58ace913b3\n7eb613638f5528fc7c4924041c3501348a40de1d\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "status",
+      "--porcelain"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "show",
+      "--format=fuller",
+      "--no-patch",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "commit f72717b4c8a455beaee9dde87a918c98c0165fab\nAuthor:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nAuthorDate: Mon Sep 28 09:45:29 2026 +0530\nCommit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>\nCommitDate: Mon Sep 28 09:45:29 2026 +0530\n\n    fix: declare English on notice and email opt-out documents\n    \n    Both server-rendered pages omitted the document language. Add lang=en to\n    an explicit html root and close it, preserving every existing response\n    byte other than these tags and the derived Content-Length.\n    \n    Work manifest:\n    - packages/spine/api/app.py: four lines, root and closure in both HTML generators.\n    \n    Validation: twelve before/after generator cases differ only by21 root-tag\n    bytes; text, controls, status and non-length email headers are unchanged.\n    Existing notice/email route module:23 tests passed/35.300s. Required\n    lexicon/design/panel sentence guards:52 passed/0.590s. Web Vitest:281 tests\n    in10 files passed/29.79s. Both observed fictional worker7002 containers and\n    attached volumes verified absent. No permanent test added for metadata.\n    \n    T1 off-cliff source preparation under ruling100 and PR-39 including its\n    pre-edit header precision. No full accessibility or capability admission.\n    This maker commit awaits a different hand's independent review.\n    \n    Landing-Basis: unattended \u00b7 ruling100 and PR-39; source preparation only, independent checker pending\n    Codex-Session: /root \u00b7 server-document-language\n    Co-Authored-By: Codex GPT-6 Astra <[an address-shaped token the person-data guard refuses, redacted]>\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "diff",
+      "--numstat",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "4\t4\tpackages/spine/api/app.py\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "diff",
+      "--check",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "diff",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "HEAD",
+      "--",
+      "packages/spine/api/app.py"
+    ],
+    "exit": 0,
+    "stdout": "diff --git a/packages/spine/api/app.py b/packages/spine/api/app.py\nindex fc409c54..6bfd3804 100644\n--- a/packages/spine/api/app.py\n+++ b/packages/spine/api/app.py\n@@ -1251,7 +1251,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,\n     else:\n         validity = f\"This notice is valid until {esc(expiry)}.\"\n     return (\n-        \"<!doctype html><meta charset=utf-8>\"\n+        \"<!doctype html><html lang=en><meta charset=utf-8>\"\n         \"<meta name=viewport content='width=device-width,initial-scale=1'>\"\n         \"<title>Campus notice</title>\"\n         \"<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>\"\n@@ -1291,7 +1291,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,\n         + \" Nothing about your device or location is added to that \"\n         \"record.</p>\"\n         \"<p>If this is an emergency, call 911.</p>\"\n-        \"</body>\")\n+        \"</body></html>\")\n \n \n #: THE EMAIL OPT-OUT's ONE REFUSAL (ruling 116) \u2014 the same sentence for a\n@@ -1339,7 +1339,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:\n     script, no address and no person on it (a forwarded email forwards the\n     link), and the capability kept out of any Referer.\"\"\"\n     return HTMLResponse(\n-        \"<!doctype html><meta charset=utf-8>\"\n+        \"<!doctype html><html lang=en><meta charset=utf-8>\"\n         \"<meta name=viewport content='width=device-width,initial-scale=1'>\"\n         f\"<title>{title}</title>\"\n         \"<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>\"\n@@ -1347,7 +1347,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:\n         + \"\".join(f\"<p>{line}</p>\" for line in lines)\n         + (\"<form method=post><button type=submit>Stop routine email\"\n            \"</button></form>\" if button else \"\")\n-        + \"<p>If this is an emergency, call 911.</p></body>\",\n+        + \"<p>If this is an emergency, call 911.</p></body></html>\",\n         headers={\"Referrer-Policy\": \"no-referrer\",\n                  \"X-Content-Type-Options\": \"nosniff\",\n                  \"Cache-Control\": \"no-store\"})\n",
+    "stderr": ""
+  }
+]
