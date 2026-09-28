@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**88 modules · 403 public symbols**
+**89 modules · 413 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -99,6 +99,7 @@ The operator console's OWN read edge.
 - `def console_handoff_confirmed` — **THE HOLD RELEASES — ruling ④'s human half (M5a).** No emergency
 - `def console_health` — THE HONEST PICTURE, OPERATOR-GATED — the founder's ruling
 - `def console_issue_correction` — **A NAMED HUMAN SAYS OUR GUIDANCE HARMED THESE PEOPLE.**
+- `def console_late_disposition` — Gated historical facts only; no preparation or terminal authorization.
 - `def console_lift_freeze` — **THE SAME CEREMONY, REVERSED** — a named human lets this campus send
 - `def console_quarantine` — **WHAT THE MACHINE DESTROYED** — the OPEN `spine.staging_quarantine`
 - `def console_ratify_card` — **THE FIRST HANDS THIS MACHINE HAS EVER HAD ON A CARD** (founder
@@ -174,6 +175,20 @@ THE DISPATCHER LANE'S READ — the open pages and the open assignments.
 - `class DispatchPage` — One UNACKED page — the lane asked a human and no name has answered.
 - `class OpenDispatch` — Both organs of the one lane. BOTH lists empty is §7.1's best state —
 - `def open_dispatch` — The unanswered pages and unacknowledged assignments, together.
+
+### `packages/spine/console/disposition_read.py`
+
+Selected-card late disposition facts, never a readiness verdict.
+
+- `class AudienceFact` — —
+- `class DeliveryCount` — —
+- `class DispositionFacts` — —
+- `class Fact` — —
+- `class LastInchFact` — —
+- `class NoticeFact` — —
+- `class UnavailableCapabilities` — —
+- `class WorkOrderFact` — —
+- `def read_disposition_facts` — One repeatable, read-only snapshot; any failed query fails the read.
 
 ### `packages/spine/console/escalation_read.py`
 
@@ -845,7 +860,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**137 files** (`*.py` directly under the directory; 131 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**138 files** (`*.py` directly under the directory; 132 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `corpus_harness.py`
@@ -897,6 +912,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_criteria_seal.py`
 - `test_crucible_boot.py`
 - `test_damper.py`
+- `test_disposition_preflight.py`
 - `test_door_files.py`
 - `test_door_verdict.py`
 - `test_drain_worker.py`
@@ -1167,7 +1183,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**53 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 35 · `api/session.py::router` 5
+**54 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 36 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1183,6 +1199,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | GET | `/api/console/cards/{card_id}/export` | `api/console_api.py::router` | `console_card_export` |
 | POST | `/api/console/cards/{card_id}/handoff-confirmed` | `api/console_api.py::router` | `console_handoff_confirmed` |
 | GET | `/api/console/cards/{card_id}/holds` | `api/console_api.py::router` | `console_card_holds` |
+| GET | `/api/console/cards/{card_id}/late-disposition` | `api/console_api.py::router` | `console_late_disposition` |
 | GET | `/api/console/cards/{card_id}/ledger` | `api/console_api.py::router` | `console_card_ledger` |
 | POST | `/api/console/cards/{card_id}/not-campus` | `api/console_api.py::router` | `console_dispose_not_campus` |
 | GET | `/api/console/cards/{card_id}/notices` | `api/console_api.py::router` | `console_card_notices` |
