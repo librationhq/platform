@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**93 modules · 445 public symbols**
+**94 modules · 448 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -339,6 +339,14 @@ The STANDING drain — the half of §5.0 step 4 the arrival path cannot be.
 ### `packages/spine/notify/__init__.py`
 
 —
+
+### `packages/spine/notify/audience_delta.py`
+
+Pure, unused audience diagnostics; NEVER an authorization object.
+
+- `class Diagnostic` — Immutable, opaque normal interface; field access is explicitly sensitive.
+- `class DiagnosticError` — A fixed code/schema path, never an input value or user type repr.
+- `def evaluate` — Evaluate a stable, primitive, explicitly declared in-memory input view.
 
 ### `packages/spine/notify/cascade.py`
 
@@ -911,7 +919,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**154 files** (`*.py` directly under the directory; 145 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**155 files** (`*.py` directly under the directory; 146 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -929,6 +937,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_archmap.py`
 - `test_assignment.py`
 - `test_assignment_words.py`
+- `test_audience_delta.py`
 - `test_beat_watch.py`
 - `test_campus_window.py`
 - `test_capability_ledger.py`
