@@ -1,0 +1,21 @@
+{
+  "label": "guards",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_archmap",
+    "packages.spine.tests.test_fictional_register",
+    "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+  ],
+  "started": "2026-09-28T22:07:08.299651+00:00",
+  "finished": "2026-09-28T22:07:53.775200+00:00",
+  "elapsed_seconds": 45.4753784580098,
+  "exit": 1,
+  "reaped": true,
+  "group_gone": true,
+  "timeout": false
+}

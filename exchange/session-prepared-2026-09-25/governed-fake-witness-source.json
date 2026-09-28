@@ -1,0 +1,9 @@
+{
+  "head": "c7e903158e71d553f7e60f78511e38252104a92d",
+  "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n7\t0\tpackages/spine/tests/test_governed_handoff.py\n217\t0\tpackages/spine/tests/test_governed_handoff_races.py",
+  "new_witness_sha256": "2aa7b3be81eaef547b0e6490e946acb78c6fdaba79c66fe8ecf3fb9019f0630d",
+  "cut_a_ast_unchanged": true,
+  "runtime": "unrun futurefake controls; no missingimportRED",
+  "product": "unchanged76ba"
+}

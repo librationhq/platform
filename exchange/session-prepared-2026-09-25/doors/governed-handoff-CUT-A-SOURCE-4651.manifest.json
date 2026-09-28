@@ -1,0 +1,160 @@
+*Landed copy: 11 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_utc": "2026-09-28T21:51:07.251551+00:00",
+  "verdict": "Bounded SAFE Cut-A source/evidence review; actual405 corrects predicted404; no future implementation/admission signature",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CUT-A-SOURCE-4651.md",
+    "bytes": 9274,
+    "sha256": "0cebe6abcd01a2a3f639282006e03ca7c8d4742dad696de58719de955fca5824"
+  },
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CUT-A-SOURCE-4651-artifacts/PR81-record-excerpt.txt",
+      "bytes": 4217,
+      "sha256": "7e10fd165bcf34fa85a006c5c827b1f9f40f8965bcb6ca421ed841a1a68fd4c8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CUT-A-SOURCE-4651-artifacts/source-receipts-final.json",
+      "bytes": 3725,
+      "sha256": "d115c5bd651ea09e61e44f902f72284e191ddbe7764766b890228346e94b8411"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CUT-A-SOURCE-4651-artifacts/source-receipts.json",
+      "bytes": 3603,
+      "sha256": "1547e0d8fcbdff0c31efd717d96ea22b6087ad5c912c28fea1f56b09feb06a3e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CUT-A-SOURCE-4651-artifacts/test_governed_handoff.source.txt",
+      "bytes": 4863,
+      "sha256": "57b18ebe1912dbb6ab9994ae249314ac46e9a16ef45b02c49194897d5463de3f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CUT-A-SOURCE-4651-artifacts/unit.diff",
+      "bytes": 6123,
+      "sha256": "ff7ec91aa9bbb51967059193ee8b0413ce59b6f2dec8a336467e0116684a59e8"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-CONTRACT-4650.md",
+      "bytes": 58377,
+      "sha256": "b97f700bc66c5cbee9bb142716f79dbbe90c78bece5c2a100bbb545770722b37"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645.md",
+      "bytes": 21365,
+      "sha256": "7e4903d5b3fae6f21fd542879733b89eec8f91226e26aa6c9256f80ae172e748"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-handoff-cut-a-r1/stdout.txt",
+      "bytes": 478,
+      "sha256": "425313e82987661cc0cfca1b7201e7022014754753cc2e617441a564e8f5c7c0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-handoff-cut-a-r1/stderr.txt",
+      "bytes": 1369,
+      "sha256": "8ecb1812a85f4deec5b8af2d92c5118db4cbb84818a4aa86c277b351a525e036"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-handoff-cut-a-r1/result.json",
+      "bytes": 1551,
+      "sha256": "ae905f6be020afefdd4e8270ad5289a15c9aaf8d2041ef7b1b939901ca6fe8a3"
+    }
+  ],
+  "source_receipts": {
+    "source": "c13bb387248c1186b22d59678912c06074270138",
+    "base": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+    "changed_paths": [
+      "ARCHITECTURE_MAP.md",
+      "packages/spine/tests/test_governed_handoff.py"
+    ],
+    "sources": [
+      {
+        "path": "packages/spine/tests/test_governed_handoff.py",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "ba68ad83ce1a071fbf5a5d744e4c7ce676a99378",
+        "bytes": 4863,
+        "sha256": "57b18ebe1912dbb6ab9994ae249314ac46e9a16ef45b02c49194897d5463de3f",
+        "reading_scope": "whole103 lines; AST parse only",
+        "same_as_product_base": false
+      },
+      {
+        "path": "packages/spine/tests/db_util.py",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "ef0a37a89084d7ffb2a5a3367fadbe41826e9873",
+        "bytes": 3843,
+        "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+        "reading_scope": "whole",
+        "same_as_product_base": true
+      },
+      {
+        "path": "packages/spine/api/app.py",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "8cee2801dc269fb194903a64bb64043a349b0534",
+        "bytes": 86409,
+        "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+        "reading_scope": "70\u2013120,130\u2013175; router include and targeted route search",
+        "same_as_product_base": true
+      },
+      {
+        "path": "packages/spine/api/session.py",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+        "bytes": 45653,
+        "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+        "reading_scope": "190\u2013304,465\u2013590,610\u2013710 selected ranges",
+        "same_as_product_base": true
+      },
+      {
+        "path": "packages/spine/api/console_api.py",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+        "bytes": 191483,
+        "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+        "reading_scope": "327\u2013375; targeted route search",
+        "same_as_product_base": true
+      },
+      {
+        "path": "packages/spine/api/oidc.py",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "e4509248c0669757f8ed0803c7cf0e73e3ff3f26",
+        "bytes": 21633,
+        "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+        "reading_scope": "50\u2013140,165\u2013215 selected ranges",
+        "same_as_product_base": true
+      },
+      {
+        "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "3a947163a8669deca9a854ff3b1130449c46d452",
+        "bytes": 5632,
+        "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+        "reading_scope": "35\u2013102",
+        "same_as_product_base": true
+      },
+      {
+        "path": "ARCHITECTURE_MAP.md",
+        "commit": "c13bb387248c1186b22d59678912c06074270138",
+        "git_blob": "218fa98bdb38ece16edeb44c343e7b36a8b1bbee",
+        "bytes": 86296,
+        "sha256": "1791ac9589968611d52be1cccd235d585762a36a5a1fd336a12d8ae8eafb595a",
+        "reading_scope": "complete unit diff only",
+        "same_as_product_base": false
+      }
+    ],
+    "static_ast_test_methods": [
+      "test_cut_a_authenticated_artifact_is_committed_with_named_proof"
+    ],
+    "map_counts_from_tree_names": {
+      "python_files": 161,
+      "test_glob_files": 152
+    },
+    "no_runtime": true,
+    "additional_app_read_scope": "1505\u20131604 whole mount_console/catchall block, source-only after actual405 supplied"
+  },
+  "runtime_attribution": "Root supplied already-completed1FAIL15.239s. Reviewer executed no project runtime; read full stdout/stderr/result only. Separate route diagnostic not relied on as measured by reviewer.",
+  "scope": "No future-source execution, no runtime/resources/source/index/ref mutation. Scratch reports only.",
+  "stop": true
+}

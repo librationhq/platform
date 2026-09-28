@@ -1,0 +1,24 @@
+check_landing: base 76ba356a4829  head 2c5163e269c9  5 commit(s)  4 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✗ REFUSED 5 commit(s), parsed by `git interpret-trailers --parse`
+  ✗ 2c5163e:
+      landing-basis is 'founder 2026-09-29; live continuation, PR84 local fictional fixture correction' — it must begin `founder <YYYY-MM-DD>` (his live word, on a date that exists) or `unattended` (ruling 19 of 2026-09-13)
+  ✗ 64dd0d5:
+      landing-basis is 'founder 2026-09-29; live continuation, PR81/82 root fictional intermediate engin' — it must begin `founder <YYYY-MM-DD>` (his live word, on a date that exists) or `unattended` (ruling 19 of 2026-09-13)
+  ✗ 6f694d8:
+      landing-basis is 'founder 2026-09-29; live continuation, PR81/82 root fictional intermediate engin' — it must begin `founder <YYYY-MM-DD>` (his live word, on a date that exists) or `unattended` (ruling 19 of 2026-09-13)
+  ✗ eec7dd0:
+      landing-basis is 'founder 2026-09-29; live continuation, PR81/82 root fictional engineering; local' — it must begin `founder <YYYY-MM-DD>` (his live word, on a date that exists) or `unattended` (ruling 19 of 2026-09-13)
+  ✗ 0f497ca:
+      landing-basis is 'founder 2026-09-29; live continuation, PR81 root witness-first engineering; loca' — it must begin `founder <YYYY-MM-DD>` (his live word, on a date that exists) or `unattended` (ruling 19 of 2026-09-13)
+  A TRAILER IS A KEY IN THE COMMIT MESSAGE'S LAST PARAGRAPH.
+  A blank line above a key puts it OUTSIDE the trailer block and
+  git does not parse it. Keep the declaration, the session and
+  the attribution CONTIGUOUS, with no blank line between them.
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 698 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✗ REFUSED — check(s) 3

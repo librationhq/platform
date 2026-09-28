@@ -1,0 +1,103 @@
+*Landed copy: 19 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "5812028b06d3aaf058dcfaba2546aff80d535894",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-fake-root/handoff_fake.py",
+      "bytes": 16525,
+      "sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-fake-root/test_governed_handoff_races.py",
+      "bytes": 11197,
+      "sha256": "1fef124f49ba48a4946b35f3545331951e9d21f6976a655c5a35543df0d2343d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-candidate-source.json",
+      "bytes": 521,
+      "sha256": "0872353732466aa9e656da06054d0b2bb7cb256f2c340c1af2ff4a775b7660ca"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-witness-source.json",
+      "bytes": 483,
+      "sha256": "b1d6da322bcbf11926c457734c6f4074288bdd90d55eb5b806d1136295c87559"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-cut-a-route-diagnosis.json",
+      "bytes": 812,
+      "sha256": "36a25d77803953f3bf95c50ed1cf1481e785a3091aaa48c5d5766732d93a2f36"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-pure-r1/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-pure-r1/result.json",
+      "bytes": 657,
+      "sha256": "f159fdaf4dc9e18b5a30c038525a123c7934ebd2786c226fec41f07d4c3a4b16"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-pure-r1/stderr.txt",
+      "bytes": 2009,
+      "sha256": "9be12f309d44a553660a0cc74e65519c3ef6baec7a005f28b74c735363919dc5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/result.json",
+      "bytes": 1875,
+      "sha256": "e73edcefe486df0586c3406b2d82b629ea49851c837caa1e472eb3e0ee013d01"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/diff/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/diff/result.json",
+      "bytes": 448,
+      "sha256": "0eaba4f183f42c5d1929110e037c53626972d28915b0c43feddd0f1718cead81"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/diff/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/all-five/stdout.txt",
+      "bytes": 1909,
+      "sha256": "057d46a9bbe20273b88ea39f34361ba8e076f3e6be1a3aa4d20a9e8e6cf04542"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/all-five/result.json",
+      "bytes": 434,
+      "sha256": "b794962ab986239b300b0a3bb6d5344852614540edbc8bb116a071a3249f8be3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/all-five/stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/guards/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/guards/result.json",
+      "bytes": 521,
+      "sha256": "0d268f64b1c7b1d3529e478a1fe5068b3c66b1eb96a094dd426d336ca16a4cb6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/governed-fake-source-guards-r1/guards/stderr.txt",
+      "bytes": 9597,
+      "sha256": "d19f7e05efe5e5e28a2d1b8ea98c9ec48be558a6a840cc3618930754cd9855d1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-fake-ROOT.md",
+      "bytes": 5817,
+      "sha256": "e029bafefaf6e54da5c52ee9d015f0cb9821c25bb330477e53ba920aacbef8ce"
+    }
+  ],
+  "state": "knownstaticandtrailersRED; functional10GREEN; independentordinarypending"
+}

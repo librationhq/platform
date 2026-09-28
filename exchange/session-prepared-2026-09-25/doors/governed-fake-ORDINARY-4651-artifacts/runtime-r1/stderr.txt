@@ -1,0 +1,33 @@
+test_accept_commits_original_entry_and_independent_hash (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_accept_commits_original_entry_and_independent_hash) ... ok
+test_clean_refusal_is_durable_and_never_accepted (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_clean_refusal_is_durable_and_never_accepted) ... ok
+test_missing_wrong_store_and_symlink_do_not_initialize_history (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_missing_wrong_store_and_symlink_do_not_initialize_history) ... ok
+test_new_fixture_cannot_overwrite_and_receipts_are_append_only (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_new_fixture_cannot_overwrite_and_receipts_are_append_only) ... ok
+test_ordinary_sms_interface_cleanly_refuses (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_ordinary_sms_interface_cleanly_refuses) ... ok
+test_receipt_survives_actual_process_exit (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_receipt_survives_actual_process_exit) ... ok
+test_reopen_and_same_payload_keep_first_entry_despite_new_permit (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_reopen_and_same_payload_keep_first_entry_despite_new_permit) ... ok
+test_same_identity_different_payload_refuses_without_any_write (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_same_identity_different_payload_refuses_without_any_write) ... ok
+test_strict_request_and_entry_refusals_have_no_receipt (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_strict_request_and_entry_refusals_have_no_receipt) ... ok
+test_two_concurrent_accepts_have_one_receipt (packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest.test_two_concurrent_accepts_have_one_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.129s
+
+OK
+test_busy_writer_is_unavailable_then_recovers (__main__.Independent.test_busy_writer_is_unavailable_then_recovers) ... ok
+test_corrupt_configuration_json_is_unavailable (__main__.Independent.test_corrupt_configuration_json_is_unavailable) ... ok
+test_corrupt_receipt_hash_is_conflict_without_rewrite (__main__.Independent.test_corrupt_receipt_hash_is_conflict_without_rewrite) ... ok
+test_deep_corrupt_configuration_is_unavailable (__main__.Independent.test_deep_corrupt_configuration_is_unavailable) ... ok
+test_duplicate_nested_float_nonfinite_and_template_controls (__main__.Independent.test_duplicate_nested_float_nonfinite_and_template_controls) ... ok
+test_identity_scope_and_conflicting_semantics (__main__.Independent.test_identity_scope_and_conflicting_semantics) ... ok
+test_independent_digest_and_returned_mutation (__main__.Independent.test_independent_digest_and_returned_mutation) ... ok
+test_missing_file_is_not_recreated_and_corrupt_database_refuses (__main__.Independent.test_missing_file_is_not_recreated_and_corrupt_database_refuses) ... ok
+test_process_exit_immediately_after_receipt_commit (__main__.Independent.test_process_exit_immediately_after_receipt_commit) ... ok
+test_process_exit_immediately_before_receipt_commit (__main__.Independent.test_process_exit_immediately_before_receipt_commit) ... ok
+test_replay_rejects_invalid_new_metadata_preserves_original (__main__.Independent.test_replay_rejects_invalid_new_metadata_preserves_original) ... ok
+test_two_processes_same_identity_different_payload_one_wins (__main__.Independent.test_two_processes_same_identity_different_payload_one_wins) ... ok
+test_unproven_epoch_is_only_preserved_not_authenticated (__main__.Independent.test_unproven_epoch_is_only_preserved_not_authenticated) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.435s
+
+OK

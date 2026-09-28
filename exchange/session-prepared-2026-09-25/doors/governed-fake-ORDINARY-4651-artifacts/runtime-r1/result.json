@@ -1,0 +1,39 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "5812028b06d3aaf058dcfaba2546aff80d535894",
+  "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+  "source_hashes": {
+    "packages/spine/triage/handoff_fake.py": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+    "packages/spine/tests/test_governed_handoff_races.py": "14529cf701749b16bdbafe6513be6e89875b94615becacf2d35342070d2e1a91",
+    "packages/spine/tests/test_governed_handoff.py": "f5c2b829792ba7d70ddb3368fe718faea433bb17a2ad0aa76f3aca477cb16aee",
+    "ARCHITECTURE_MAP.md": "35edee999185545eb6edbf05efad57ceb4c4156864c9861f9360dd4d82da5a2f"
+  },
+  "argv": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/probe.py",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "fixture_parent": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1/fixtures",
+  "outer_deadline_seconds": 180,
+  "nested_deadline_seconds": 15,
+  "probe_sha256": "52bec4353a13ee13f05008b5f8a8ca75440e015e9de72ac298b9c924fef8f8bb",
+  "controller_sha256": "8576b94d2d0d38e133e31956184bbead153e9a932ff552eaacf2d65cb01f2057",
+  "runtime_scope": "pure SQLite only; no PostgreSQL/Docker/network",
+  "pid": 79028,
+  "returncode": 0,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 0.6705803749791812,
+  "group_gone_after_child": true,
+  "group_gone_final": true,
+  "fixture_entries_after_tests": [],
+  "owned_cleanup_paths": [],
+  "fixture_parent_exists": true,
+  "fixture_parent_empty": true,
+  "source_unchanged": true,
+  "head_unchanged": true,
+  "source_status_after": ""
+}

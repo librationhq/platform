@@ -1,0 +1,40 @@
+{
+  "at": "2026-09-28T22:25:07.715234+00:00",
+  "source": "7acd5fd66d79cf45c97e04146c090835837ce603",
+  "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+  "branch": "codex/governed-handoff-root-r3",
+  "commits": [
+    {
+      "previous": "0f497ca958dd6eff3101d4fe18b4ed98a0ed0df7",
+      "recut": "3c791d7f6a0ebacb7150da517f1961884dfec7a0",
+      "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+      "tree_equal": true
+    },
+    {
+      "previous": "eec7dd01eab9df0c0e3845e41bb3754044b67d4e",
+      "recut": "0a29206744bb0f15810cf59543ce87686bf093df",
+      "tree": "7166128aec3dd08fa0ae792e36ffd21205164363",
+      "tree_equal": true
+    },
+    {
+      "previous": "6f694d838e0edd4a2d2407aed68ce417d8b08bfc",
+      "recut": "40655db4038c583d962464d237d110573bcd2501",
+      "tree": "aa907749fb8dcd240772fa2040a1de7577b2b2db",
+      "tree_equal": true
+    },
+    {
+      "previous": "64dd0d58de85e1ed0a146f2b7b776c5d26fa0697",
+      "recut": "73e5c477e02189118c6b03096e2cfdcfbc798e3c",
+      "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+      "tree_equal": true
+    },
+    {
+      "previous": "2c5163e269c922037fe1eebc11d010470bf80303",
+      "recut": "7acd5fd66d79cf45c97e04146c090835837ce603",
+      "tree": "9fdfd14017a831d1f82a5249b976d6b3b2f027e5",
+      "tree_equal": true
+    }
+  ],
+  "all_original_refs_retained": true,
+  "source_tree_equal": true
+}

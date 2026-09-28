@@ -1,0 +1,15 @@
+check_landing: base 76ba356a4829  head 7acd5fd66d79  5 commit(s)  4 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 5 commit(s), parsed by `git interpret-trailers --parse`
+  · 7acd5fd declares: founder 2026-09-29 · live continuation, PR84 local fictional fixture c
+  · 73e5c47 declares: founder 2026-09-29 · live continuation, PR81/82 root fictional interme
+  · 40655db declares: founder 2026-09-29 · live continuation, PR81/82 root fictional interme
+  · 0a29206 declares: founder 2026-09-29 · live continuation, PR81/82 root fictional enginee
+  · 3c791d7 declares: founder 2026-09-29 · live continuation, PR81 root witness-first engine
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 698 added line(s) in 4 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

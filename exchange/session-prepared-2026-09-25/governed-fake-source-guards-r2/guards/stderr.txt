@@ -1,0 +1,74 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_NO_test_METHOD_is_DEFINED_TWICE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_METHOD_is_DEFINED_TWICE)
+**THE AXIS THE SET CONVERSION DROPPED — and it needs its own ... ok
+test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_SKIPPED_or_EXPECTED_to_FAIL)
+**v1.20 makes skipping an existing check a campaign P0, and ... ~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+ok
+test_NO_test_is_STRUCTURALLY_UNREACHABLE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_NO_test_is_STRUCTURALLY_UNREACHABLE)
+**A DEF THE LOADER CAN NEVER REACH, whatever its name.** ... ok
+test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DB_TOUCHING_TestCase_BUILDS_ITS_OWN_DATABASE)
+**THE PROPERTY THAT MAKES THE SHARD COUNT IRRELEVANT TO STATE — ... ok
+test_every_DEFINED_test_is_actually_COLLECTED (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_every_DEFINED_test_is_actually_COLLECTED) ... ok
+test_this_guard_can_actually_SEE_the_suite (packages.spine.tests.test_suite_integrity.SuiteIntegrityTest.test_this_guard_can_actually_SEE_the_suite)
+The reachability half. A glob that matched nothing, or a scan ... ok
+test_a_refusal_is_this_modules_own_failure (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_refusal_is_this_modules_own_failure)
+F7: a planted refused shape — a module that is a symlink out of ... ok
+test_a_router_the_reader_cannot_resolve_is_listed (packages.spine.tests.test_archmap.ArchitectureMapTest.test_a_router_the_reader_cannot_resolve_is_listed)
+F8b: a route whose receiver is not a name bound once, at module ... ok
+test_an_openssl_run_through_a_name_is_seen (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_openssl_run_through_a_name_is_seen)
+F9: an argument list headed by a name the module binds to an ... ok
+test_an_unread_shape_is_listed_never_dropped (packages.spine.tests.test_archmap.ArchitectureMapTest.test_an_unread_shape_is_listed_never_dropped)
+F8: every shape the header names as listed — route, router prefix, ... ok
+test_every_read_goes_through_read (packages.spine.tests.test_archmap.ArchitectureMapTest.test_every_read_goes_through_read)
+F3: `_read` is the only door. No `open(`, `.open(`, ... ok
+test_no_read_or_process_escapes_at_run_time (packages.spine.tests.test_archmap.ArchitectureMapTest.test_no_read_or_process_escapes_at_run_time)
+F3 at run time (door 4532 A10; door 4531 A2's residual): a fresh ... ok
+test_only_the_explorer_is_imported (packages.spine.tests.test_archmap.ArchitectureMapTest.test_only_the_explorer_is_imported)
+F5: a generation in a fresh interpreter imports no project module ... ok
+test_read_resolves_before_it_opens (packages.spine.tests.test_archmap.ArchitectureMapTest.test_read_resolves_before_it_opens)
+F3: `_read` resolves a path BEFORE it opens it. A `..` spelling ... ok
+test_the_committed_map_is_the_tree (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_committed_map_is_the_tree)
+F1: the committed bytes ARE a fresh regeneration, or RED. ... ok
+test_the_generator_calls_no_clock (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_calls_no_clock)
+F4b: no clock in `tools/archmap.py` — no import of `datetime`, ... ok
+test_the_generator_reads_only_its_walk (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_generator_reads_only_its_walk)
+F3: every file read during a generation is inside the walk, and ... ok
+test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_map_leaks_no_private_symbol_person_shape_path_or_stamp)
+F4, by the map's own bytes. ... ok
+test_the_teeth_run_the_generator_unpatched (packages.spine.tests.test_archmap.ArchitectureMapTest.test_the_teeth_run_the_generator_unpatched)
+F3c: every function of the generator the teeth run is the tool's ... ok
+test_THE_EXEMPTION_TABLES_HOLD_EXACTLY_THESE_ROWS (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_THE_EXEMPTION_TABLES_HOLD_EXACTLY_THESE_ROWS)
+**A PIN ON THE PINS — because every leg above constrains the ... ok
+test_a_PLANTED_violation_is_caught (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_a_PLANTED_violation_is_caught)
+And that it would actually fire. Asserting a clean tree is ... ok
+test_every_ARM_of_the_walker_has_a_ROW_THAT_DIES_WITHOUT_IT (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_every_ARM_of_the_walker_has_a_ROW_THAT_DIES_WITHOUT_IT)
+**THE ARM-TO-ROW MAPPING, COMPUTED — because the typed one drifted ... ok
+test_every_email_address_is_in_the_fictional_register (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_every_email_address_is_in_the_fictional_register) ... ok
+test_every_telephone_number_is_in_the_fictional_register (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_every_telephone_number_is_in_the_fictional_register) ... ok
+test_the_COMMIT_TRAILER_pin_is_ONE_ADDRESS_IN_ONE_TREE (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_COMMIT_TRAILER_pin_is_ONE_ADDRESS_IN_ONE_TREE)
+**THE EXEMPTION, DRIVEN — because an exemption nobody drives is a ... ok
+test_the_EMAIL_scan_is_NOT_VACUOUS_AND_THE_PIN_DID_NOT_SWALLOW_IT (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_EMAIL_scan_is_NOT_VACUOUS_AND_THE_PIN_DID_NOT_SWALLOW_IT)
+**THE EMAIL HALF NEVER HAD THE LEG ITS TELEPHONE SIBLING HAS**, ... ok
+test_the_SEALED_FOREIGN_pin_is_ONE_ADDRESS_AT_ONE_PATH (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_SEALED_FOREIGN_pin_is_ONE_ADDRESS_AT_ONE_PATH)
+**THE OLDER PIN, DRIVEN AT LAST — and it took a door to notice it ... ok
+test_the_SUBJECT_is_the_TRACKED_tree_and_NOT_the_FILESYSTEM (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_SUBJECT_is_the_TRACKED_tree_and_NOT_the_FILESYSTEM)
+RULING 88 OF 2026-09-24 (SR-2(ii)), DRIVEN IN A THROWAWAY REPO — ... ok
+test_the_TELEPHONE_pattern_does_not_cry_wolf (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_TELEPHONE_pattern_does_not_cry_wolf)
+The other edge of the same blade. A pattern loose enough to ... ok
+test_the_TELEPHONE_pattern_is_not_vacuous (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_TELEPHONE_pattern_is_not_vacuous)
+A door measured ZERO phone matches across 60 files while the ... ok
+test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_WITNESS_SHARES_NO_NAME_WITH_THE_SUBJECT)
+**THE ENUMERATION, DERIVED — and it exists because three ... ok
+test_the_scan_REACHES_EVERY_FILE_THE_REPO_HAS (packages.spine.tests.test_fictional_register.FictionalRegisterTest.test_the_scan_REACHES_EVERY_FILE_THE_REPO_HAS)
+The witness that this witness is not inert. ... ok
+test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_a_param_form_tenant_filter_is_a_subject_the_prose_match_MISSED)
+A real reader whose query filters `tenant_id = %(t)s` never ... ok
+test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject (packages.spine.tests.test_tenancy_guard.CensusDetectionTest.test_the_literal_in_a_DOCSTRING_ALONE_is_NOT_a_subject)
+A reword of prose must not change the verdict. When the only ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 45.252s
+
+OK

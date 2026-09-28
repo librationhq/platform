@@ -1,0 +1,761 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index 61552438..0b739416 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -12,7 +12,7 @@
+ 
+ *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
+ 
+-**95 modules · 450 public symbols**
++**96 modules · 455 public symbols**
+ 
+ ### `packages/spine/__init__.py`
+ 
+@@ -720,6 +720,16 @@ One guard for the silent-zero a forgotten tenant context produces.
+ 
+ —
+ 
++### `packages/spine/triage/handoff_fake.py`
++
++A fixture-owned, independently durable fictional handoff receipt store.
++
++- `class GovernedHandoffFake` — Only a specific preinitialized fixture; no implicit creation or egress.
++- `class Lookup` — —
++- `def canonical_entry` — —
++- `def canonical_request` — —
++- `def initialize_fake_store` — Explicit fixture setup only, before any worker exists; never overwrite.
++
+ ### `packages/spine/triage/order.py`
+ 
+ §5.1a(iv)'s LEP triage floor — the queue an operator works, ordered.
+@@ -926,7 +936,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**160 files** (`*.py` directly under the directory; 151 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**162 files** (`*.py` directly under the directory; 153 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -994,6 +1004,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_freeze.py`
+ - `test_full_loop_rehearsal.py`
+ - `test_gate_shards.py`
++- `test_governed_handoff.py`
++- `test_governed_handoff_races.py`
+ - `test_graph_release.py`
+ - `test_health_seam.py`
+ - `test_human_act_actor.py`
+@@ -1429,10 +1441,11 @@ already refused to default, and the refusals are not mine:
+ 
+ *Every class in a module of §1 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*
+ 
+-**2 declarations**
++**3 declarations**
+ 
+ - `packages/spine/notify/email.py::EmailAdapter` — `wire: str`
+ - `packages/spine/notify/sms.py::SmsAdapter` — `wire: str`
++- `packages/spine/triage/handoff_fake.py::GovernedHandoffFake` — `wire = 'governed_handoff_fake'`
+ 
+ ### Modules whose docstring's first line names a seam, an adapter or a stub
+ 
+diff --git a/packages/spine/tests/test_governed_handoff.py b/packages/spine/tests/test_governed_handoff.py
+new file mode 100644
+index 00000000..e9ee3410
+--- /dev/null
++++ b/packages/spine/tests/test_governed_handoff.py
+@@ -0,0 +1,110 @@
++"""PR81 Cut A: real authenticated standing-artifact producer, before product.
++
++The first assertion on the new route must fail at HTTP404 on76ba, after a
++successful incumbent sandbox login. Future table reads run only after201;
++no future imports, SQL-seeded authority, mock route or missing-import credit.
++This owner-connected fixture alone does not establish spine_app privileges,
++institutional ratification, folded proof or any handoff delivery.
++"""
++import importlib
++import json
++import os
++import unittest
++from unittest.mock import patch
++from uuid import UUID, uuid4
++
++import psycopg
++from fastapi.testclient import TestClient
++
++from packages.spine.tests import db_util
++
++
++class GovernedHandoffProducer(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        cls.api = importlib.import_module("packages.spine.api.app")
++
++    def setUp(self):
++        env = patch.dict(os.environ, SPINE_DATABASE_URL=db_util.DSN,
++                         SPINE_TENANT_ID=db_util.TENANT,
++                         SPINE_SESSION_SECRET="fictional-handoff-cut-a-key")
++        env.start()
++        self.addCleanup(env.stop)
++        self.client = TestClient(self.api.app)
++        self.addCleanup(self.client.close)
++        self.conn = psycopg.connect(db_util.DSN, autocommit=True)
++        self.addCleanup(self.conn.close)
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",
++                          (db_util.TENANT,))
++
++    def test_cut_a_authenticated_artifact_is_committed_with_named_proof(self):
++        login = self.client.post("/api/console/session/login", json={
++            "handle": "dean-rivera", "password": "meridian-sandbox"})
++        self.assertEqual(login.status_code, 200, login.text)
++        who = self.client.get("/api/console/session/whoami")
++        self.assertEqual(who.status_code, 200, who.text)
++        self.assertEqual(who.json()["handle"], "dean-rivera")
++        request_id = str(uuid4())
++        body = {
++            "request_id": request_id,
++            "replaces_artifact_id": None,
++            "reason": "Fictional campus approves its simulated safety ladder.",
++            "owner_handle": "dean-rivera",
++            "contacts": [{"contact_ref": "fictional-safety-desk",
++                          "endpoint": "555-0142"}],
++            "template_id": "fictional_referral_v1",
++            "mode": "fake_auto",
++        }
++        response = self.client.post(
++            "/api/console/emergency-handoff/artifacts", json=body)
++        print("GOVERNED_HANDOFF_CUT_A", json.dumps({
++            "login_status": login.status_code,
++            "witnessed_handle": who.json()["handle"],
++            "request": body, "status": response.status_code,
++            "response": response.json()}), flush=True)
++        self.assertEqual(response.status_code, 201, response.text)
++        artifact = response.json()
++        self.assertEqual(artifact["request_id"], request_id)
++        self.assertEqual(artifact["class"], "emergency_handoff")
++        self.assertIs(artifact["simulation"], True)
++        self.assertEqual(artifact["mode"], "fake_auto")
++        self.assertEqual(artifact["ratified_by"], "dean-rivera")
++        self.assertEqual(artifact["owner_handle"], "dean-rivera")
++        self.assertEqual(str(UUID(artifact["artifact_id"])),
++                         artifact["artifact_id"])
++        self.assertRegex(artifact["artifact_sha256"], r"^[0-9a-f]{64}$")
++        # Independent connection: response must mean committed, not a savepoint.
++        rows = self.conn.execute(
++            "SELECT to_jsonb(a) FROM spine.emergency_handoff_artifacts a "
++            "WHERE tenant_id=%s AND artifact_id=%s",
++            (db_util.TENANT, artifact["artifact_id"])).fetchall()
++        self.assertEqual(len(rows), 1)
++        self.assertEqual(rows[0][0]["request_id"], request_id)
++        self.assertEqual(rows[0][0]["artifact_sha256"],
++                         artifact["artifact_sha256"])
++        facts = self.conn.execute(
++            "SELECT card_id,payload FROM spine.event_staging "
++            "WHERE tenant_id=%s AND literal=%s AND payload->>'request_id'=%s",
++            (db_util.TENANT, "emergency_handoff.artifact_ratified",
++             request_id)).fetchall()
++        self.assertEqual(len(facts), 1)
++        card, proof = facts[0]
++        self.assertIsNone(card)
++        self.assertEqual(proof["schema"], "emergency-handoff/v1")
++        self.assertEqual(proof["scope"], "tenant")
++        self.assertIs(proof["simulation"], True)
++        self.assertEqual(proof["artifact_id"], artifact["artifact_id"])
++        self.assertEqual(proof["artifact_sha256"],
++                         artifact["artifact_sha256"])
++        self.assertEqual(proof["_actor"],
++                         {"type": "human", "ref": "dean-rivera"})
++        self.assertEqual(proof["reason"], body["reason"])
++
++
++# Cut-A observation correction (PR82): the original docstring predicted404.
++# The actual authenticated POST reached assert201 and returned405 because the
++# mounted GET-only SPA catchall was a PARTIAL method match. A private omission
++# of only that catchall yielded404. Preserve the prediction and actual failure;
++# no assertion or product routing was changed. Post201 SQL stayed unexecuted.
+diff --git a/packages/spine/tests/test_governed_handoff_races.py b/packages/spine/tests/test_governed_handoff_races.py
+new file mode 100644
+index 00000000..1b3aae8a
+--- /dev/null
++++ b/packages/spine/tests/test_governed_handoff_races.py
+@@ -0,0 +1,221 @@
++"""Concrete fictional receipt controls; PG/process-boundary races follow at C.
++
++These tests do not qualify the handoff performer, actual DB-role authority,
++real delivery, hostile-host storage, or power-loss recovery. Future fake imports
++are deliberately method-local; no missing-import failure earns predecessor RED.
++"""
++import hashlib
++import importlib
++import json
++from pathlib import Path
++import sqlite3
++import subprocess
++import sys
++import tempfile
++import unittest
++from concurrent.futures import ThreadPoolExecutor
++from contextlib import closing
++from uuid import uuid4
++
++
++def encoded(value):
++    return json.dumps(value, sort_keys=True, separators=(",", ":"),
++                      ensure_ascii=True, allow_nan=False).encode()
++
++
++class GovernedFakeReceiptTest(unittest.TestCase):
++    def setUp(self):
++        self.fake_module = importlib.import_module(
++            "packages.spine.triage.handoff_fake")
++        self.temp = tempfile.TemporaryDirectory(prefix="fictional-handoff-")
++        self.addCleanup(self.temp.cleanup)
++        self.directory = Path(self.temp.name).resolve()
++        self.store_uuid = str(uuid4())
++        self.path = self.fake_module.initialize_fake_store(
++            self.directory, store_uuid=self.store_uuid,
++            refused_contact_refs=("fictional-refusing-desk",))
++        self.fake = self.fake_module.GovernedHandoffFake(
++            self.path, store_uuid=self.store_uuid)
++        card, report = str(uuid4()), str(uuid4())
++        rendered = (f"Fictional emergency handoff for card {card}; report "
++                    f"{report}. Use the campus manual safety protocol.")
++        self.request = {
++            "schema": "emergency-handoff/v1", "tenant_id": str(uuid4()),
++            "episode_id": str(uuid4()), "attempt_id": str(uuid4()),
++            "contact_index": 0, "artifact_id": str(uuid4()),
++            "artifact_sha256": "a" * 64, "contact_ref": "fictional-safety-desk",
++            "endpoint": "555-0142", "rendered_text": rendered,
++            "rendered_sha256": hashlib.sha256(rendered.encode()).hexdigest(),
++        }
++        self.entry = {
++            "entry_at_db": "2026-01-01T00:00:00.000000Z",
++            "first_due_at_db": "2026-01-01T00:01:00.000000Z",
++            "permit_id": str(uuid4()), "lease_generation": 1,
++            "entry_epoch": {"fixture": "declared-only", "version": 1},
++        }
++
++    def accept(self, request=None, entry=None):
++        return self.fake.accept(encoded(request or self.request),
++                                entry=encoded(entry or self.entry))
++
++    def lookup(self):
++        return self.fake.lookup(
++            tenant_id=self.request["tenant_id"],
++            attempt_id=self.request["attempt_id"],
++            request_sha256=hashlib.sha256(encoded(self.request)).hexdigest())
++
++    def rows(self):
++        with closing(sqlite3.connect(self.path)) as conn:
++            return {name: conn.execute(f"SELECT * FROM {name}").fetchall()
++                    for name in ("receipts", "calls", "store")}
++
++    def test_accept_commits_original_entry_and_independent_hash(self):
++        self.assertEqual(self.lookup().status, "not_seen")
++        result = self.accept()
++        self.assertEqual(result.status, "accepted")
++        self.assertFalse(result.replay)
++        receipt = result.receipt
++        for key, value in self.entry.items():
++            self.assertEqual(receipt["entry"][key], value)
++        self.assertEqual(receipt["request"], self.request)
++        self.assertEqual(receipt["store_uuid"], self.store_uuid)
++        self.assertIsNotNone(receipt["accepted_at_fake"])
++        original = dict(receipt)
++        digest = original.pop("receipt_sha256")
++        self.assertEqual(hashlib.sha256(encoded(original)).hexdigest(), digest)
++        self.assertEqual(self.lookup().receipt, receipt)
++        self.assertEqual(len(self.rows()["receipts"]), 1)
++
++    def test_reopen_and_same_payload_keep_first_entry_despite_new_permit(self):
++        first = self.accept().receipt
++        self.fake = self.fake_module.GovernedHandoffFake(
++            self.path, store_uuid=self.store_uuid)
++        later = dict(self.entry, permit_id=str(uuid4()), lease_generation=2,
++                     entry_at_db="2026-01-01T00:00:20Z")
++        result = self.fake.accept(json.dumps(self.request, indent=2).encode(),
++                                entry=encoded(later))
++        self.assertTrue(result.replay)
++        self.assertEqual(result.receipt, first)
++        self.assertEqual(len(self.rows()["receipts"]), 1)
++        self.assertEqual(len(self.rows()["calls"]), 2)
++
++    def test_same_identity_different_payload_refuses_without_any_write(self):
++        self.accept()
++        before = self.rows()
++        changed = dict(self.request, endpoint="555-0143")
++        self.assertEqual(self.accept(changed).status, "conflict")
++        self.assertEqual(self.rows(), before)
++        other_hash = hashlib.sha256(encoded(changed)).hexdigest()
++        self.assertEqual(self.fake.lookup(
++            tenant_id=changed["tenant_id"], attempt_id=changed["attempt_id"],
++            request_sha256=other_hash).status, "conflict")
++        self.assertEqual(self.rows(), before)
++
++    def test_strict_request_and_entry_refusals_have_no_receipt(self):
++        base = encoded(self.request)
++        invalid = [base[:-1] + b',"contact_index":0}',
++                   base.replace(b'"contact_index":0', b'"contact_index":NaN'),
++                   base.replace(b'"contact_index":0', b'"contact_index":1.0')]
++        for key, value in [("contact_index", True), ("contact_index", -1),
++                           ("contact_index", 4), ("endpoint", "555-0242"),
++                           ("schema", "future"), ("extra", "refused"),
++                           ("rendered_text", "An arbitrary message"),
++                           ("artifact_sha256", "A" * 64)]:
++            invalid.append(encoded(dict(self.request, **{key: value})))
++        altered = self.request["rendered_text"].replace(". Use", "! Use")
++        invalid.append(encoded(dict(self.request, rendered_text=altered,
++            rendered_sha256=hashlib.sha256(altered.encode()).hexdigest())))
++        for value in invalid:
++            with self.subTest(request=value):
++                self.assertEqual(self.fake.accept(
++                    value, entry=encoded(self.entry)).status, "conflict")
++        for key, value in [("lease_generation", True), ("lease_generation", 0),
++                           ("entry_at_db", "2026-01-01T00:00:00"),
++                           ("first_due_at_db", "not-a-date"), ("extra", 1),
++                           ("entry_epoch", {"oversize": "x" * 9000})]:
++            with self.subTest(entry=key):
++                self.assertEqual(self.fake.accept(base, entry=encoded(
++                    dict(self.entry, **{key: value}))).status, "conflict")
++        duplicate = encoded(self.entry)[:-1] + b',"lease_generation":1}'
++        self.assertEqual(self.fake.accept(base, entry=duplicate).status, "conflict")
++        self.assertEqual(len(self.rows()["receipts"]), 0)
++        self.assertEqual(len(self.rows()["calls"]), 0)
++
++    def test_clean_refusal_is_durable_and_never_accepted(self):
++        self.request["contact_ref"] = "fictional-refusing-desk"
++        first = self.accept()
++        self.assertEqual(first.status, "refused")
++        self.assertIsNone(first.receipt["accepted_at_fake"])
++        self.assertEqual(self.lookup().receipt, first.receipt)
++        self.assertTrue(self.accept().replay)
++        self.assertEqual(len(self.rows()["receipts"]), 1)
++
++    def test_two_concurrent_accepts_have_one_receipt(self):
++        with ThreadPoolExecutor(max_workers=2) as pool:
++            results = list(pool.map(lambda _: self.accept(), range(2)))
++        self.assertEqual([r.status for r in results], ["accepted", "accepted"])
++        self.assertEqual(sorted(r.replay for r in results), [False, True])
++        self.assertEqual(results[0].receipt, results[1].receipt)
++        self.assertEqual(len(self.rows()["receipts"]), 1)
++
++    def test_receipt_survives_actual_process_exit(self):
++        code = (
++            "import os,sys; from packages.spine.triage.handoff_fake import "
++            "GovernedHandoffFake; f=GovernedHandoffFake(sys.argv[1],"
++            "store_uuid=sys.argv[2]); r=f.accept(sys.argv[3].encode(),"
++            "entry=sys.argv[4].encode()); assert r.status=='accepted'; "
++            "os._exit(23)")
++        result = subprocess.run([sys.executable, "-B", "-c", code,
++                                 str(self.path), self.store_uuid,
++                                 encoded(self.request).decode(),
++                                 encoded(self.entry).decode()],
++                                capture_output=True, text=True, timeout=15)
++        self.assertEqual(result.returncode, 23, result.stderr)
++        recovered = self.lookup()
++        self.assertEqual(recovered.status, "accepted")
++        self.assertEqual(recovered.receipt["entry"]["entry_at_db"],
++                         self.entry["entry_at_db"])
++        self.assertEqual(len(self.rows()["receipts"]), 1)
++
++    def test_missing_wrong_store_and_symlink_do_not_initialize_history(self):
++        missing = self.directory / "absent.sqlite3"
++        fake = self.fake_module.GovernedHandoffFake(
++            missing, store_uuid=self.store_uuid)
++        self.assertEqual(fake.lookup(
++            tenant_id=self.request["tenant_id"],
++            attempt_id=self.request["attempt_id"],
++            request_sha256="a" * 64).status, "unavailable")
++        self.assertFalse(missing.exists())
++        wrong = self.fake_module.GovernedHandoffFake(
++            self.path, store_uuid=str(uuid4()))
++        self.assertEqual(wrong.accept(encoded(self.request),
++                                      entry=encoded(self.entry)).status,
++                         "unavailable")
++        link = self.directory / "linked.sqlite3"
++        link.symlink_to(self.path)
++        linked = self.fake_module.GovernedHandoffFake(
++            link, store_uuid=self.store_uuid)
++        self.assertEqual(linked.accept(encoded(self.request),
++                                       entry=encoded(self.entry)).status,
++                         "unavailable")
++        self.assertEqual(len(self.rows()["receipts"]), 0)
++
++    def test_new_fixture_cannot_overwrite_and_receipts_are_append_only(self):
++        self.accept()
++        before = self.rows()
++        with self.assertRaises(ValueError):
++            self.fake_module.initialize_fake_store(
++                self.directory, store_uuid=str(uuid4()))
++        with closing(sqlite3.connect(self.path)) as conn:
++            for sql in ("DELETE FROM receipts", "UPDATE receipts SET receipt='{}'",
++                        "DELETE FROM store", "DELETE FROM calls"):
++                with self.subTest(sql=sql), self.assertRaises(sqlite3.DatabaseError):
++                    conn.execute(sql)
++        self.assertEqual(self.rows(), before)
++
++    def test_ordinary_sms_interface_cleanly_refuses(self):
++        from packages.spine.notify.sms import SendRefused
++        with self.assertRaises(SendRefused):
++            self.fake.send(endpoint="555-0142", body="Fictional SMS",
++                           client_ref="fictional-ref")
++        self.assertEqual(len(self.rows()["receipts"]), 0)
+diff --git a/packages/spine/triage/handoff_fake.py b/packages/spine/triage/handoff_fake.py
+new file mode 100644
+index 00000000..499bf505
+--- /dev/null
++++ b/packages/spine/triage/handoff_fake.py
+@@ -0,0 +1,351 @@
++"""A fixture-owned, independently durable fictional handoff receipt store.
++
++Only the future governed performer may interpret database authority. This fake
++validates its closed payload/receipt protocol, not a claimed epoch's authority,
++a witnessed session, institutional ratification or actual delivery. SQLite WAL
++and FULL synchronization support the named process-exit model, not hostile-host,
++power-loss, filesystem replacement or external-provider guarantees. A callback
++budget cannot preempt a stuck filesystem. No network, credentials or factory.
++"""
++from __future__ import annotations
++
++from dataclasses import dataclass
++from datetime import datetime, timezone
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import sqlite3
++import stat
++from uuid import UUID
++
++from packages.spine.notify.sms import SendRefused
++
++SCHEMA = "emergency-handoff/v1"
++_REQUEST_KEYS = frozenset({"schema", "tenant_id", "episode_id", "attempt_id",
++    "contact_index", "artifact_id", "artifact_sha256", "contact_ref", "endpoint",
++    "rendered_text", "rendered_sha256"})
++_ENTRY_KEYS = frozenset({"entry_at_db", "first_due_at_db", "permit_id",
++                        "lease_generation", "entry_epoch"})
++_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
++_RENDERED = re.compile(r"Fictional emergency handoff for card (" + _UUID +
++    r"); report (" + _UUID + r")\. Use the campus manual safety protocol\.")
++_REF = re.compile(r"[!-~]{1,200}")
++_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z")
++_TABLES = {"store", "receipts", "calls"}
++_TRIGGERS = {f"{table}_{act}_refused" for table in _TABLES
++             for act in ("update", "delete")}
++
++
++@dataclass(frozen=True)
++class Lookup:
++    status: str
++    receipt: dict | None = None
++    replay: bool = False
++
++
++def _pairs(pairs):
++    result = {}
++    for key, value in pairs:
++        if key in result:
++            raise ValueError("duplicate JSON key")
++        result[key] = value
++    return result
++
++
++def _reject_constant(_):
++    raise ValueError("nonfinite JSON scalar")
++
++
++def _tree(value, depth=0):
++    if depth > 20:
++        raise ValueError("JSON nesting exceeds the finite protocol")
++    if isinstance(value, dict):
++        if not all(type(key) is str for key in value):
++            raise ValueError("JSON keys must be strings")
++        for child in value.values():
++            _tree(child, depth + 1)
++    elif isinstance(value, list):
++        for child in value:
++            _tree(child, depth + 1)
++    elif type(value) not in (str, int, bool, type(None)):
++        raise ValueError("unsupported JSON scalar")
++    if isinstance(value, str):
++        value.encode("utf-8")  # Unpaired surrogate is not storable text.
++
++
++def _json(raw):
++    if not isinstance(raw, bytes) or len(raw) > 65536:
++        raise ValueError("bounded UTF-8 JSON bytes required")
++    value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
++                       parse_constant=_reject_constant)
++    _tree(value)
++    if type(value) is not dict:
++        raise ValueError("JSON object required")
++    return value
++
++
++def _canonical(value):
++    return json.dumps(value, sort_keys=True, separators=(",", ":"),
++                      ensure_ascii=True, allow_nan=False).encode("utf-8")
++
++
++def _uuid(value):
++    if type(value) is not str or str(UUID(value)) != value:
++        raise ValueError("canonical UUID required")
++
++
++def _hash(value):
++    if type(value) is not str or not re.fullmatch(r"[0-9a-f]{64}", value):
++        raise ValueError("canonical SHA256 required")
++
++
++def _time(value):
++    if type(value) is not str or not _TIME.fullmatch(value):
++        raise ValueError("RFC3339 UTC timestamp required")
++    datetime.fromisoformat(value.replace("Z", "+00:00"))
++
++
++def canonical_request(raw: bytes) -> bytes:
++    value = _json(raw)
++    if value.keys() != _REQUEST_KEYS or value["schema"] != SCHEMA:
++        raise ValueError("unknown handoff request shape")
++    for name in ("tenant_id", "episode_id", "attempt_id", "artifact_id"):
++        _uuid(value[name])
++    for name in ("artifact_sha256", "rendered_sha256"):
++        _hash(value[name])
++    index = value["contact_index"]
++    if type(index) is not int or not 0 <= index <= 3:
++        raise ValueError("finite contact index required")
++    if type(value["contact_ref"]) is not str or not _REF.fullmatch(value["contact_ref"]):
++        raise ValueError("bounded visible fictional contact reference required")
++    if type(value["endpoint"]) is not str or not re.fullmatch(r"555-01[0-9]{2}", value["endpoint"]):
++        raise ValueError("reserved fictional endpoint required")
++    rendered = value["rendered_text"]
++    if type(rendered) is not str or not _RENDERED.fullmatch(rendered):
++        raise ValueError("fixed fictional reference-only template required")
++    if hashlib.sha256(rendered.encode()).hexdigest() != value["rendered_sha256"]:
++        raise ValueError("rendered content hash mismatch")
++    result = _canonical(value)
++    if len(result) > 4096:
++        raise ValueError("request exceeds the finite receipt protocol")
++    return result
++
++
++def canonical_entry(raw: bytes) -> bytes:
++    value = _json(raw)
++    if value.keys() != _ENTRY_KEYS:
++        raise ValueError("unknown entry metadata shape")
++    _time(value["entry_at_db"])
++    _time(value["first_due_at_db"])
++    _uuid(value["permit_id"])
++    if type(value["lease_generation"]) is not int or value["lease_generation"] < 1:
++        raise ValueError("positive integer lease generation required")
++    if type(value["entry_epoch"]) is not dict or not value["entry_epoch"]:
++        raise ValueError("declared entry epoch required")
++    # This store cannot certify that a database epoch was lawful. The performer
++    # must enforce its exact semantic fields under the actual database fence.
++    result = _canonical(value)
++    if len(result) > 8192:
++        raise ValueError("entry metadata exceeds the finite receipt protocol")
++    return result
++
++
++def _regular_path(path):
++    if not path.is_absolute() or path.parent.is_symlink() or path.is_symlink():
++        raise ValueError("absolute nonsymlink fixture path required")
++    if path.resolve() != path or not stat.S_ISREG(path.stat().st_mode):
++        raise ValueError("existing regular fixture file required")
++
++
++def initialize_fake_store(directory: Path, *, store_uuid: str,
++                          refused_contact_refs: tuple[str, ...] = ()) -> Path:
++    """Explicit fixture setup only, before any worker exists; never overwrite."""
++    directory = Path(directory)
++    _uuid(store_uuid)
++    if (not directory.is_absolute() or directory.is_symlink()
++            or directory.resolve() != directory or not directory.is_dir()
++            or any(directory.iterdir())):
++        raise ValueError("fresh empty absolute fixture directory required")
++    if (type(refused_contact_refs) not in (tuple, list)
++            or any(type(v) is not str or not _REF.fullmatch(v)
++                   for v in refused_contact_refs)
++            or len(set(refused_contact_refs)) != len(refused_contact_refs)):
++        raise ValueError("unique fictional refusal references required")
++    path = directory / "handoff-receipts.sqlite3"
++    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
++    os.close(descriptor)
++    # A setup failure leaves its owned incomplete file visible. Construction
++    # never replaces it with an empty successful history.
++    conn = sqlite3.connect(path, isolation_level=None)
++    try:
++        conn.execute("PRAGMA journal_mode=WAL")
++        conn.execute("PRAGMA synchronous=FULL")
++        conn.execute("PRAGMA busy_timeout=100")
++        conn.executescript("""
++            BEGIN IMMEDIATE;
++            CREATE TABLE store (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
++                version INTEGER NOT NULL CHECK(version=1), store_uuid TEXT NOT NULL,
++                refused_refs BLOB NOT NULL);
++            CREATE TABLE receipts (store_uuid TEXT NOT NULL, tenant_id TEXT NOT NULL,
++                attempt_id TEXT NOT NULL, request_sha256 TEXT NOT NULL,
++                request BLOB NOT NULL, receipt BLOB NOT NULL,
++                PRIMARY KEY(store_uuid,tenant_id,attempt_id));
++            CREATE TABLE calls (call_id INTEGER PRIMARY KEY, store_uuid TEXT NOT NULL,
++                tenant_id TEXT NOT NULL, attempt_id TEXT NOT NULL,
++                observation TEXT NOT NULL CHECK(observation IN ('accepted','refused','replay')));
++        """)
++        conn.execute("INSERT INTO store VALUES (1,1,?,?)",
++                     (store_uuid, _canonical(list(refused_contact_refs))))
++        for table in sorted(_TABLES):
++            for act in ("update", "delete"):
++                conn.execute(f"CREATE TRIGGER {table}_{act}_refused BEFORE {act.upper()} "
++                             f"ON {table} BEGIN SELECT RAISE(ABORT,'immutable fake history'); END")
++        conn.execute("COMMIT")
++    finally:
++        conn.close()
++    return path
++
++
++class GovernedHandoffFake:
++    """Only a specific preinitialized fixture; no implicit creation or egress."""
++    wire = "governed_handoff_fake"
++
++    def __init__(self, path: Path, *, store_uuid: str):
++        self.path = Path(path)
++        self.store_uuid = store_uuid
++
++    def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
++        raise SendRefused("This fictional handoff store cannot send ordinary SMS.")
++
++    def _connect(self):
++        _uuid(self.store_uuid)
++        _regular_path(self.path)
++        conn = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True,
++                               timeout=0.1, isolation_level=None)
++        try:
++            conn.execute("PRAGMA busy_timeout=100")
++            conn.execute("PRAGMA synchronous=FULL")
++            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
++                raise ValueError("fixture is not the initialized WAL store")
++            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
++            triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
++            if tables != _TABLES or triggers != _TRIGGERS:
++                raise ValueError("fixture schema unavailable")
++            rows = conn.execute("SELECT version,store_uuid,refused_refs FROM store").fetchall()
++            if len(rows) != 1 or rows[0][:2] != (1, self.store_uuid):
++                raise ValueError("fixture identity unavailable")
++            refs = json.loads(bytes(rows[0][2]).decode(), object_pairs_hook=_pairs,
++                              parse_constant=_reject_constant)
++            if (type(refs) is not list or any(type(v) is not str or not _REF.fullmatch(v) for v in refs)
++                    or len(set(refs)) != len(refs) or _canonical(refs) != rows[0][2]):
++                raise ValueError("fixture refusal configuration unavailable")
++            return conn, frozenset(refs)
++        except BaseException:
++            conn.close()
++            raise
++
++    def _existing(self, conn, tenant_id, attempt_id, request_sha256):
++        row = conn.execute("SELECT request_sha256,request,receipt FROM receipts "
++                           "WHERE store_uuid=? AND tenant_id=? AND attempt_id=?",
++                           (self.store_uuid, tenant_id, attempt_id)).fetchone()
++        if row is None:
++            return Lookup("not_seen")
++        try:
++            if row[0] != request_sha256:
++                return Lookup("conflict")
++            request_bytes = canonical_request(bytes(row[1]))
++            if request_bytes != row[1] or hashlib.sha256(request_bytes).hexdigest() != row[0]:
++                return Lookup("conflict")
++            receipt = _json(bytes(row[2]))
++            if set(receipt) != {"store_uuid", "request", "request_sha256", "outcome",
++                                "accepted_at_fake", "decided_at_fake", "entry", "receipt_sha256"}:
++                return Lookup("conflict")
++            bare = dict(receipt)
++            digest = bare.pop("receipt_sha256")
++            if (hashlib.sha256(_canonical(bare)).hexdigest() != digest
++                    or _canonical(receipt) != row[2]
++                    or receipt["store_uuid"] != self.store_uuid
++                    or _canonical(receipt["request"]) != request_bytes
++                    or receipt["request_sha256"] != row[0]
++                    or receipt["request"]["tenant_id"] != tenant_id
++                    or receipt["request"]["attempt_id"] != attempt_id
++                    or receipt["outcome"] not in ("accepted", "refused")):
++                return Lookup("conflict")
++            _time(receipt["decided_at_fake"])
++            expected_time = receipt["decided_at_fake"] if receipt["outcome"] == "accepted" else None
++            if receipt["accepted_at_fake"] != expected_time:
++                return Lookup("conflict")
++            entry = dict(receipt["entry"])
++            if entry.pop("backend_decided_at") != receipt["decided_at_fake"]:
++                return Lookup("conflict")
++            canonical_entry(_canonical(entry))
++            return Lookup(receipt["outcome"], receipt)
++        except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
++            return Lookup("conflict")
++
++    def lookup(self, *, tenant_id: str, attempt_id: str, request_sha256: str) -> Lookup:
++        try:
++            _uuid(tenant_id)
++            _uuid(attempt_id)
++            _hash(request_sha256)
++        except (ValueError, TypeError, AttributeError):
++            return Lookup("conflict")
++        conn = None
++        try:
++            conn, _ = self._connect()
++            return self._existing(conn, tenant_id, attempt_id, request_sha256)
++        except (OSError, sqlite3.Error, ValueError, TypeError):
++            return Lookup("unavailable")
++        finally:
++            if conn is not None:
++                conn.close()
++
++    def accept(self, request: bytes, *, entry: bytes) -> Lookup:
++        try:
++            request_bytes = canonical_request(request)
++            entry_bytes = canonical_entry(entry)
++        except (ValueError, TypeError, AttributeError, UnicodeError, RecursionError):
++            return Lookup("conflict")
++        body = _json(request_bytes)
++        digest = hashlib.sha256(request_bytes).hexdigest()
++        conn = None
++        try:
++            conn, refused = self._connect()
++            conn.execute("BEGIN IMMEDIATE")
++            existing = self._existing(conn, body["tenant_id"], body["attempt_id"], digest)
++            if existing.status == "conflict":
++                conn.execute("ROLLBACK")
++                return existing
++            if existing.status in ("accepted", "refused"):
++                # Hash equality alone never substitutes different canonical bytes.
++                if _canonical(existing.receipt["request"]) != request_bytes:
++                    conn.execute("ROLLBACK")
++                    return Lookup("conflict")
++                receipt, observation, replay = existing.receipt, "replay", True
++            else:
++                decided = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
++                outcome = "refused" if body["contact_ref"] in refused else "accepted"
++                metadata = _json(entry_bytes)
++                metadata["backend_decided_at"] = decided
++                receipt = {"store_uuid": self.store_uuid, "request": body,
++                    "request_sha256": digest, "outcome": outcome,
++                    "accepted_at_fake": decided if outcome == "accepted" else None,
++                    "decided_at_fake": decided, "entry": metadata}
++                receipt["receipt_sha256"] = hashlib.sha256(_canonical(receipt)).hexdigest()
++                conn.execute("INSERT INTO receipts VALUES (?,?,?,?,?,?)", (
++                    self.store_uuid, body["tenant_id"], body["attempt_id"], digest,
++                    request_bytes, _canonical(receipt)))
++                observation, replay = outcome, False
++            conn.execute("INSERT INTO calls (store_uuid,tenant_id,attempt_id,observation) VALUES (?,?,?,?)",
++                         (self.store_uuid, body["tenant_id"], body["attempt_id"], observation))
++            conn.execute("COMMIT")
++            return Lookup(receipt["outcome"], receipt, replay)
++        except (OSError, sqlite3.Error, ValueError, TypeError):
++            # A failed commit acknowledgement does not assert that nothing was
++            # accepted. Caller must reconcile the same identity through lookup.
++            return Lookup("unavailable")
++        finally:
++            if conn is not None:
++                conn.close()

@@ -1,0 +1,68 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "2c5163e269c922037fe1eebc11d010470bf80303",
+  "commands": [
+    {
+      "label": "guards",
+      "argv": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "-v",
+        "packages.spine.tests.test_suite_integrity",
+        "packages.spine.tests.test_archmap",
+        "packages.spine.tests.test_fictional_register",
+        "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+      ],
+      "started": "2026-09-28T22:18:39.924518+00:00",
+      "finished": "2026-09-28T22:19:25.463234+00:00",
+      "elapsed_seconds": 45.54103695900994,
+      "exit": 0,
+      "reaped": true,
+      "group_gone": true,
+      "timeout": false
+    },
+    {
+      "label": "all-five",
+      "argv": [
+        "python3",
+        "-B",
+        "evals/check_landing.py",
+        "--base",
+        "76ba356a48290a665aaa9a988f574b219e00e9ba",
+        "--head",
+        "2c5163e269c922037fe1eebc11d010470bf80303"
+      ],
+      "started": "2026-09-28T22:19:25.463458+00:00",
+      "finished": "2026-09-28T22:19:26.146438+00:00",
+      "elapsed_seconds": 0.6830585410061758,
+      "exit": 1,
+      "reaped": true,
+      "group_gone": true,
+      "timeout": false
+    },
+    {
+      "label": "diff",
+      "argv": [
+        "git",
+        "-C",
+        "~/.codex/worktrees/platform-landing/Libration AI Platform",
+        "diff",
+        "--check",
+        "76ba356a",
+        "2c5163e269c922037fe1eebc11d010470bf80303"
+      ],
+      "started": "2026-09-28T22:19:26.146653+00:00",
+      "finished": "2026-09-28T22:19:26.166136+00:00",
+      "elapsed_seconds": 0.019486250006593764,
+      "exit": 0,
+      "reaped": true,
+      "group_gone": true,
+      "timeout": false
+    }
+  ],
+  "source_unchanged": true,
+  "scope": "Static source/collection/tenancy-census tests only; no DB classes, SQLite runtime, web/build or external action"
+}

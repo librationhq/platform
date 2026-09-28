@@ -1,0 +1,75 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "source-only scoped instrument read receipt",
+  "created_utc": "2026-09-28T21:58:50.155485+00:00",
+  "basis": {
+    "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "tree": "d33a53ad962cb03299bde25bab90d390abecf195"
+  },
+  "inputs": [
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "ccb80d14ca240933382efb91809b98556ff916bb",
+      "bytes": 118406,
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a",
+      "read_scope": "Targeted guard/citation search;40\u2013145,515\u2013548,1310\u20131582 relevant definitions/guards,1700\u20131852. Combined output truncated; exact1568\u20131582,1700\u20131780 and1476\u20131520 retrieved separately. Existing1670/1676 census reused from prior exact-source review. No import or execution."
+    },
+    {
+      "path": "db/apply_harness.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "e9a03551e65bf847a43fea1b62e6a2feeb3ffe4f",
+      "bytes": 157059,
+      "sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875",
+      "read_scope": "50\u2013110 globals;165\u2013203 psql helper;260\u2013455 live catalogue/policy/anchor filters;730\u2013831 old named refusals/opposite positives;2360\u20132415 page widening probes. Source read only; main not imported or run."
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "read_scope": "40\u201387 literal/card_scope;95\u2013150 page/schema definitions."
+    },
+    {
+      "path": "db/migrations/0121_the_high_need_arm.sql",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "1f8d7f0e9d1838c740643dff069587ce7bdaaed8",
+      "bytes": 3160,
+      "sha256": "d1715f8abe5c3832b7b69624919a64cd728498032273150539a7327ac37ca74c",
+      "read_scope": "Whole56-line migration; guessed filename failed first."
+    },
+    {
+      "path": "packages/spine/tests/test_rls_probe.py",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "c16264196afea57e651768a126cf005fa85d177f",
+      "bytes": 19480,
+      "sha256": "7433127225e0fe3f5d34cb432cd0c163b8d36b9833d30b5f236d4b26b096efba",
+      "read_scope": "76\u201389 imported global classification;89\u2013270 generic row-probe apparatus;270\u2013297 derived classification. Read-only, no instrument exercise."
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "read_scope": "78\u201397 ruling64 selected terms;989\u20131016 ruling89 selected/amendment terms.100 previously read at unchanged source in09-25 file; not newly re-read."
+    }
+  ],
+  "public_sealed_boundary": "Supplied user AGENTS named canonical/sealed instructions plus public ruling64 reservation; no sealed file or full pin census reopened. Parent states apply_harness not named sealed.",
+  "prior_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645.md",
+    "bytes": 21365,
+    "sha256": "7e4903d5b3fae6f21fd542879733b89eec8f91226e26aa6c9256f80ae172e748"
+  },
+  "limits": [
+    "No candidate0127 DDL exists in the reviewed basis; exact final flagged occurrence counts and constraint names remain patch-bound.",
+    "A broad combined read truncated; material guard bodies retrieved in smaller ranges. Wrong0121 filename failed before exact lookup/read.",
+    "Only read/hash/report standard library tooling; no product imports/tests/harness execution or database/resource probe.",
+    "No new source/index/ref changes, network, provider, external or held actions.",
+    "No new runtime evidence or resource closure measurement; supplied CutA405 and PR81/82 are parent context."
+  ],
+  "stop": true
+}

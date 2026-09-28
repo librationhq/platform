@@ -1,0 +1,92 @@
+{
+  "source": "c13bb387248c1186b22d59678912c06074270138",
+  "base": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+  "changed_paths": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/tests/test_governed_handoff.py"
+  ],
+  "sources": [
+    {
+      "path": "packages/spine/tests/test_governed_handoff.py",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "ba68ad83ce1a071fbf5a5d744e4c7ce676a99378",
+      "bytes": 4863,
+      "sha256": "57b18ebe1912dbb6ab9994ae249314ac46e9a16ef45b02c49194897d5463de3f",
+      "reading_scope": "whole103 lines; AST parse only",
+      "same_as_product_base": false
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "ef0a37a89084d7ffb2a5a3367fadbe41826e9873",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "reading_scope": "whole",
+      "same_as_product_base": true
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "8cee2801dc269fb194903a64bb64043a349b0534",
+      "bytes": 86409,
+      "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+      "reading_scope": "70\u2013120,130\u2013175; router include and targeted route search",
+      "same_as_product_base": true
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "bytes": 45653,
+      "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+      "reading_scope": "190\u2013304,465\u2013590,610\u2013710 selected ranges",
+      "same_as_product_base": true
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "reading_scope": "327\u2013375; targeted route search",
+      "same_as_product_base": true
+    },
+    {
+      "path": "packages/spine/api/oidc.py",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "e4509248c0669757f8ed0803c7cf0e73e3ff3f26",
+      "bytes": 21633,
+      "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+      "reading_scope": "50\u2013140,165\u2013215 selected ranges",
+      "same_as_product_base": true
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "3a947163a8669deca9a854ff3b1130449c46d452",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "reading_scope": "35\u2013102",
+      "same_as_product_base": true
+    },
+    {
+      "path": "ARCHITECTURE_MAP.md",
+      "commit": "c13bb387248c1186b22d59678912c06074270138",
+      "git_blob": "218fa98bdb38ece16edeb44c343e7b36a8b1bbee",
+      "bytes": 86296,
+      "sha256": "1791ac9589968611d52be1cccd235d585762a36a5a1fd336a12d8ae8eafb595a",
+      "reading_scope": "complete unit diff only",
+      "same_as_product_base": false
+    }
+  ],
+  "static_ast_test_methods": [
+    "test_cut_a_authenticated_artifact_is_committed_with_named_proof"
+  ],
+  "map_counts_from_tree_names": {
+    "python_files": 161,
+    "test_glob_files": 152
+  },
+  "no_runtime": true,
+  "additional_app_read_scope": "1505\u20131604 whole mount_console/catchall block, source-only after actual405 supplied"
+}

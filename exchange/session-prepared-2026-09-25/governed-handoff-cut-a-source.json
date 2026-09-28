@@ -1,0 +1,10 @@
+{
+  "head": "c13bb387248c1186b22d59678912c06074270138",
+  "tree": "78e76c5caf2a92d82c39cd00e2a3353a6d9055f9",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n103\t0\tpackages/spine/tests/test_governed_handoff.py",
+  "test_bytes": 4863,
+  "test_sha256": "57b18ebe1912dbb6ab9994ae249314ac46e9a16ef45b02c49194897d5463de3f",
+  "source_clean": true,
+  "runtime": "unrun; requires finite owned release",
+  "product": "unchanged76ba"
+}

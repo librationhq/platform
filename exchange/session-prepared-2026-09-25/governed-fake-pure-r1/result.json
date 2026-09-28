@@ -1,0 +1,22 @@
+{
+  "source": "5812028b06d3aaf058dcfaba2546aff80d535894",
+  "started": "2026-09-28T22:05:26.718988+00:00",
+  "finished": "2026-09-28T22:05:26.959667+00:00",
+  "elapsed_seconds": 0.2405774999933783,
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_governed_handoff_races.GovernedFakeReceiptTest"
+  ],
+  "exit": 0,
+  "timeout": false,
+  "reaped": true,
+  "group_gone": true,
+  "fixture_root_empty": true,
+  "source_clean": true,
+  "source_unchanged": true,
+  "limits": "Pure SQLite fixture controls and one intentional childexit; no PostgreSQL/worker/human/proof-authority or universal hostloss claim"
+}

@@ -1,0 +1,180 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "results": [
+    {
+      "label": "stock",
+      "tests": 10,
+      "failures": [],
+      "errors": [],
+      "skipped": [],
+      "success": true
+    },
+    {
+      "label": "independent",
+      "tests": 13,
+      "failures": [],
+      "errors": [],
+      "skipped": [],
+      "success": true
+    }
+  ],
+  "observations": [
+    {
+      "test": "__main__.Independent.test_busy_writer_is_unavailable_then_recovers",
+      "busy_status": "unavailable"
+    },
+    {
+      "test": "__main__.Independent.test_corrupt_configuration_json_is_unavailable",
+      "malformed_configuration": "unavailable"
+    },
+    {
+      "test": "__main__.Independent.test_corrupt_receipt_hash_is_conflict_without_rewrite",
+      "malformed_receipt": "conflict",
+      "no_rewrite": true
+    },
+    {
+      "test": "__main__.Independent.test_deep_corrupt_configuration_is_unavailable",
+      "injected_corruption_bytes": 2401,
+      "outcomes": {
+        "lookup": "unavailable",
+        "accept": "unavailable"
+      },
+      "qualification": "owned malformed-store fixture; no hostile-host protection claim"
+    },
+    {
+      "test": "__main__.Independent.test_duplicate_nested_float_nonfinite_and_template_controls",
+      "invalid_request_cases": 9,
+      "invalid_entry_cases": 4,
+      "no_writes": true
+    },
+    {
+      "test": "__main__.Independent.test_identity_scope_and_conflicting_semantics",
+      "conflicts": 5,
+      "tenant_scoped_identity": true
+    },
+    {
+      "test": "__main__.Independent.test_independent_digest_and_returned_mutation",
+      "status": "accepted",
+      "digest": "4af9573b3dd1b8cc044d4d2f6a7ea373488b337abaae7cf80ae7c74829cd1f33",
+      "caller_mutation_did_not_change_store": true
+    },
+    {
+      "test": "__main__.Independent.test_missing_file_is_not_recreated_and_corrupt_database_refuses",
+      "no_implicit_initialization": true
+    },
+    {
+      "test": "__main__.Independent.test_process_exit_immediately_after_receipt_commit",
+      "exit_code": 25,
+      "lookup": "accepted",
+      "boundary": "after",
+      "qualification": "child-only connection proxy injects process exit at SQLite COMMIT; product source unchanged"
+    },
+    {
+      "test": "__main__.Independent.test_process_exit_immediately_before_receipt_commit",
+      "exit_code": 24,
+      "lookup": "not_seen",
+      "boundary": "before",
+      "qualification": "child-only connection proxy injects process exit at SQLite COMMIT; product source unchanged"
+    },
+    {
+      "test": "__main__.Independent.test_replay_rejects_invalid_new_metadata_preserves_original",
+      "first_entry_preserved": true
+    },
+    {
+      "test": "__main__.Independent.test_two_processes_same_identity_different_payload_one_wins",
+      "statuses": [
+        "accepted",
+        "conflict"
+      ]
+    },
+    {
+      "test": "__main__.Independent.test_unproven_epoch_is_only_preserved_not_authenticated",
+      "limit": "fake does not authenticate PostgreSQL authority/session"
+    }
+  ],
+  "children": [
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "-c",
+        "import os,sys; from packages.spine.triage.handoff_fake import GovernedHandoffFake; f=GovernedHandoffFake(sys.argv[1],store_uuid=sys.argv[2]); r=f.accept(sys.argv[3].encode(),entry=sys.argv[4].encode()); assert r.status=='accepted'; os._exit(23)",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1/fixtures/fictional-handoff-ue4_4kdu/handoff-receipts.sqlite3",
+        "e583cadc-9264-4bbb-8006-9b63efa224db",
+        "{\"artifact_id\":\"d127ad6d-1d5e-4754-a1d0-06aa079914bb\",\"artifact_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"attempt_id\":\"516deaf8-64fe-4902-b756-fddaa77203d6\",\"contact_index\":0,\"contact_ref\":\"fictional-safety-desk\",\"endpoint\":\"555-0142\",\"episode_id\":\"06d7f1a3-c9cd-43e9-8049-98312c46ef15\",\"rendered_sha256\":\"201fd23b8ed2127de9a7585c0681569143231b50f6eddac76237b2ae0fee9c5a\",\"rendered_text\":\"Fictional emergency handoff for card 7db5dad7-2891-422e-918e-2bcf28a7ff74; report 6a886d34-fa44-4ae9-9870-b0668afea14f. Use the campus manual safety protocol.\",\"schema\":\"emergency-handoff/v1\",\"tenant_id\":\"54f84b81-5239-4a32-9f07-cff94a65f40f\"}",
+        "{\"entry_at_db\":\"2026-01-01T00:00:00.000000Z\",\"entry_epoch\":{\"fixture\":\"declared-only\",\"version\":1},\"first_due_at_db\":\"2026-01-01T00:01:00.000000Z\",\"lease_generation\":1,\"permit_id\":\"7ae75530-bb82-48a8-a200-0d3de14d9af4\"}"
+      ],
+      "returncode": 23,
+      "stdout": "",
+      "stderr": "",
+      "elapsed": 0.0698119169974234
+    },
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "-c",
+        "import os,sys\nimport packages.spine.triage.handoff_fake as m\noriginal=m.sqlite3.connect\nclass Proxy:\n def __init__(self,c):self.c=c\n def __getattr__(self,n):return getattr(self.c,n)\n def execute(self,sql,*a,**kw):\n  if sql=='COMMIT' and sys.argv[5]=='before':os._exit(24)\n  result=self.c.execute(sql,*a,**kw)\n  if sql=='COMMIT' and sys.argv[5]=='after':os._exit(25)\n  return result\nm.sqlite3.connect=lambda *a,**kw:Proxy(original(*a,**kw))\nf=m.GovernedHandoffFake(sys.argv[1],store_uuid=sys.argv[2]);f.accept(sys.argv[3].encode(),entry=sys.argv[4].encode());os._exit(99)\n",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1/fixtures/ordinary4651-z73skz6s/handoff-receipts.sqlite3",
+        "24900933-9137-4a07-91ab-c67fbaefbab7",
+        "{\"artifact_id\":\"2f84b308-c27f-49ca-845b-09458d90181a\",\"artifact_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"attempt_id\":\"9f8af0d2-e70d-4ce0-a1bc-bec0fd7c932b\",\"contact_index\":0,\"contact_ref\":\"fictional-desk\",\"endpoint\":\"555-0123\",\"episode_id\":\"53d71a3a-e4a9-4dbd-a135-f681d79b2fcf\",\"rendered_sha256\":\"0c80151b86621a2f6574bb2b21ffdac6a2092f836bad9e17a139b2b6c5146e28\",\"rendered_text\":\"Fictional emergency handoff for card 5ce74eec-0ea6-417b-8637-33597a8d2e0d; report 3e0073cf-eb34-4e38-9731-3dc4afe24a57. Use the campus manual safety protocol.\",\"schema\":\"emergency-handoff/v1\",\"tenant_id\":\"1a243e9e-3d74-4a3d-b4f7-61085040cf96\"}",
+        "{\"entry_at_db\":\"2026-01-01T00:00:00Z\",\"entry_epoch\":{\"source\":\"caller-declaration-only\"},\"first_due_at_db\":\"2026-01-01T00:01:00Z\",\"lease_generation\":1,\"permit_id\":\"199d79e3-3196-4e1d-80ab-0067b169cb13\"}",
+        "after"
+      ],
+      "returncode": 25,
+      "stdout": "",
+      "stderr": "",
+      "elapsed": 0.06819474999792874
+    },
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "-c",
+        "import os,sys\nimport packages.spine.triage.handoff_fake as m\noriginal=m.sqlite3.connect\nclass Proxy:\n def __init__(self,c):self.c=c\n def __getattr__(self,n):return getattr(self.c,n)\n def execute(self,sql,*a,**kw):\n  if sql=='COMMIT' and sys.argv[5]=='before':os._exit(24)\n  result=self.c.execute(sql,*a,**kw)\n  if sql=='COMMIT' and sys.argv[5]=='after':os._exit(25)\n  return result\nm.sqlite3.connect=lambda *a,**kw:Proxy(original(*a,**kw))\nf=m.GovernedHandoffFake(sys.argv[1],store_uuid=sys.argv[2]);f.accept(sys.argv[3].encode(),entry=sys.argv[4].encode());os._exit(99)\n",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1/fixtures/ordinary4651-5e4edv1t/handoff-receipts.sqlite3",
+        "3e16d496-3357-4ef8-bd31-32b0c8e8ba8e",
+        "{\"artifact_id\":\"177cb2e3-9ec8-41b3-9cf3-ea1d3444164a\",\"artifact_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"attempt_id\":\"ce35e8a0-f2af-43b5-b895-da904dff91e5\",\"contact_index\":0,\"contact_ref\":\"fictional-desk\",\"endpoint\":\"555-0123\",\"episode_id\":\"8f5447f1-c810-41d7-871a-83e8b91f97c0\",\"rendered_sha256\":\"41382310064f27111baac6ba25aa12a153f6bfcb39d3a7baa25167cc2e35c60d\",\"rendered_text\":\"Fictional emergency handoff for card 1eec4068-c4e4-4ca5-ae28-d85456242b2d; report a202fb07-fd9f-4638-805d-4c0e8b8e4df3. Use the campus manual safety protocol.\",\"schema\":\"emergency-handoff/v1\",\"tenant_id\":\"28cc5f68-2aca-4d70-90cc-4ed3c7ddff5d\"}",
+        "{\"entry_at_db\":\"2026-01-01T00:00:00Z\",\"entry_epoch\":{\"source\":\"caller-declaration-only\"},\"first_due_at_db\":\"2026-01-01T00:01:00Z\",\"lease_generation\":1,\"permit_id\":\"99e4ed37-b72b-4d2c-8e57-2d791dec1197\"}",
+        "before"
+      ],
+      "returncode": 24,
+      "stdout": "",
+      "stderr": "",
+      "elapsed": 0.0676509999902919
+    },
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "-c",
+        "import sys,json;from packages.spine.triage.handoff_fake import GovernedHandoffFake;f=GovernedHandoffFake(sys.argv[1],store_uuid=sys.argv[2]);r=f.accept(sys.argv[3].encode(),entry=sys.argv[4].encode());print(json.dumps({\"status\":r.status,\"receipt\":r.receipt}))",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1/fixtures/ordinary4651-6c9_8v1j/handoff-receipts.sqlite3",
+        "db86769d-a612-44fc-aaa2-462806dfad98",
+        "{\"artifact_id\":\"740a5970-3f09-474a-8c97-22f16e0004bc\",\"artifact_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"attempt_id\":\"31e69f4d-3cee-45b9-ac8a-971fb6ab2e67\",\"contact_index\":0,\"contact_ref\":\"fictional-desk\",\"endpoint\":\"555-0124\",\"episode_id\":\"9319e4e4-6cba-4d82-b4eb-656ead245214\",\"rendered_sha256\":\"e43d00d517d0964bd7b6a15a4ef335d198bafe9ee59d4a9506735d45ca895095\",\"rendered_text\":\"Fictional emergency handoff for card 50c8a694-0682-4ec5-8ea0-4b47cd0fe2b9; report 6097adfb-4378-4b55-86d1-12ee42e29e7f. Use the campus manual safety protocol.\",\"schema\":\"emergency-handoff/v1\",\"tenant_id\":\"bfe470a0-6a74-4018-8333-8459d86c05d5\"}",
+        "{\"entry_at_db\":\"2026-01-01T00:00:00Z\",\"entry_epoch\":{\"source\":\"caller-declaration-only\"},\"first_due_at_db\":\"2026-01-01T00:01:00Z\",\"lease_generation\":1,\"permit_id\":\"36abade3-9932-4105-913a-19d11a8168de\"}"
+      ],
+      "returncode": 0,
+      "stdout": "{\"status\": \"accepted\", \"receipt\": {\"store_uuid\": \"db86769d-a612-44fc-aaa2-462806dfad98\", \"request\": {\"artifact_id\": \"740a5970-3f09-474a-8c97-22f16e0004bc\", \"artifact_sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"attempt_id\": \"31e69f4d-3cee-45b9-ac8a-971fb6ab2e67\", \"contact_index\": 0, \"contact_ref\": \"fictional-desk\", \"endpoint\": \"555-0124\", \"episode_id\": \"9319e4e4-6cba-4d82-b4eb-656ead245214\", \"rendered_sha256\": \"e43d00d517d0964bd7b6a15a4ef335d198bafe9ee59d4a9506735d45ca895095\", \"rendered_text\": \"Fictional emergency handoff for card 50c8a694-0682-4ec5-8ea0-4b47cd0fe2b9; report 6097adfb-4378-4b55-86d1-12ee42e29e7f. Use the campus manual safety protocol.\", \"schema\": \"emergency-handoff/v1\", \"tenant_id\": \"bfe470a0-6a74-4018-8333-8459d86c05d5\"}, \"request_sha256\": \"cf2716cb93178bc5631e9c63a6c78637def310abc3eb5395702724b6d18d64b6\", \"outcome\": \"accepted\", \"accepted_at_fake\": \"2026-09-28T22:09:41.202507Z\", \"decided_at_fake\": \"2026-09-28T22:09:41.202507Z\", \"entry\": {\"entry_at_db\": \"2026-01-01T00:00:00Z\", \"entry_epoch\": {\"source\": \"caller-declaration-only\"}, \"first_due_at_db\": \"2026-01-01T00:01:00Z\", \"lease_generation\": 1, \"permit_id\": \"36abade3-9932-4105-913a-19d11a8168de\", \"backend_decided_at\": \"2026-09-28T22:09:41.202507Z\"}, \"receipt_sha256\": \"82da27f2845d12b2e51cf8973df5b3d78bd23078e6dd3c7407727b7fa908de51\"}}\n",
+      "stderr": "",
+      "elapsed": 0.07907729200087488
+    },
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-B",
+        "-c",
+        "import sys,json;from packages.spine.triage.handoff_fake import GovernedHandoffFake;f=GovernedHandoffFake(sys.argv[1],store_uuid=sys.argv[2]);r=f.accept(sys.argv[3].encode(),entry=sys.argv[4].encode());print(json.dumps({\"status\":r.status,\"receipt\":r.receipt}))",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-fake-ORDINARY-4651-artifacts/runtime-r1/fixtures/ordinary4651-6c9_8v1j/handoff-receipts.sqlite3",
+        "db86769d-a612-44fc-aaa2-462806dfad98",
+        "{\"artifact_id\":\"740a5970-3f09-474a-8c97-22f16e0004bc\",\"artifact_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"attempt_id\":\"31e69f4d-3cee-45b9-ac8a-971fb6ab2e67\",\"contact_index\":0,\"contact_ref\":\"fictional-desk\",\"endpoint\":\"555-0123\",\"episode_id\":\"9319e4e4-6cba-4d82-b4eb-656ead245214\",\"rendered_sha256\":\"e43d00d517d0964bd7b6a15a4ef335d198bafe9ee59d4a9506735d45ca895095\",\"rendered_text\":\"Fictional emergency handoff for card 50c8a694-0682-4ec5-8ea0-4b47cd0fe2b9; report 6097adfb-4378-4b55-86d1-12ee42e29e7f. Use the campus manual safety protocol.\",\"schema\":\"emergency-handoff/v1\",\"tenant_id\":\"bfe470a0-6a74-4018-8333-8459d86c05d5\"}",
+        "{\"entry_at_db\":\"2026-01-01T00:00:00Z\",\"entry_epoch\":{\"source\":\"caller-declaration-only\"},\"first_due_at_db\":\"2026-01-01T00:01:00Z\",\"lease_generation\":1,\"permit_id\":\"36abade3-9932-4105-913a-19d11a8168de\"}"
+      ],
+      "returncode": 0,
+      "stdout": "{\"status\": \"conflict\", \"receipt\": null}\n",
+      "stderr": "",
+      "elapsed": 0.07943483299459331
+    }
+  ]
+}

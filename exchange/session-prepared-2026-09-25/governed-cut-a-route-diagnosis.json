@@ -1,0 +1,23 @@
+{
+  "hypothesis": "GET-only SPA fallback is the sole partial match for missing POST producer; its machine-prefix404 is unreachable for POST.",
+  "actual_matches": [
+    {
+      "path": "/{spa_path:path}",
+      "match": "PARTIAL",
+      "type": "APIRoute",
+      "methods": [
+        "GET"
+      ]
+    }
+  ],
+  "real_app_status": 405,
+  "real_app_body": {
+    "detail": "Method Not Allowed"
+  },
+  "private_omit_only_catchall_status": 404,
+  "private_omit_only_catchall_body": {
+    "detail": "Not Found"
+  },
+  "source": "c13bb387248c1186b22d59678912c06074270138",
+  "limits": "No auth/DB call, middleware change or product mutation; private route-list control only. Real authenticated request is independently recorded in Cut-A run. No missing-producer implementation or post201 assertion coverage claimed."
+}

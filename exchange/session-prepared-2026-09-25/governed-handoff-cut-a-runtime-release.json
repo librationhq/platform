@@ -1,0 +1,13 @@
+{
+  "source": "c13bb387248c1186b22d59678912c06074270138",
+  "worker": 85,
+  "port": 5586,
+  "r16_lease_closed": true,
+  "selectors": [
+    "packages.spine.tests.test_governed_handoff.GovernedHandoffProducer.test_cut_a_authenticated_artifact_is_committed_with_named_proof"
+  ],
+  "timeout_seconds": 300,
+  "scope": "One genuine Cut-A producer404 witness; root-only resource ownership. Same controller mechanism, worker/closure labels only; no product source or other tests.",
+  "controller_sha256": "15f1c78d2f52b4e125f2f5d6a0c21dc6f0ecde7b86cc5cda34f2ecf5b0ab5cf6",
+  "predecessor_product": "76ba356a48290a665aaa9a988f574b219e00e9ba"
+}

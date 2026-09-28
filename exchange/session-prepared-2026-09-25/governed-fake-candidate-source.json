@@ -1,0 +1,12 @@
+{
+  "witness_correction": "5d039ed5d43ee0e83b787cf646e3542aa4b6833b",
+  "source": "5812028b06d3aaf058dcfaba2546aff80d535894",
+  "tree": "286bb5cd569fb0ef08a716519046f3fdc4a00388",
+  "fake_sha256": "3d1ecd30d9db5bcce0f88137600c72be63e628888187a6557c360ed47e5e4ee7",
+  "fake_bytes": 16525,
+  "new_test_sha256": "14529cf701749b16bdbafe6513be6e89875b94615becacf2d35342070d2e1a91",
+  "test_methods": 10,
+  "existing_assertion_asts_conserved": true,
+  "worker_confirmation_paging": "byte-identical76ba",
+  "runtime": "unrun"
+}

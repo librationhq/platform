@@ -1,0 +1,33 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "independent source-only scope report manifest",
+  "created_utc": "2026-09-28T21:58:50.173031+00:00",
+  "verdict": "Support narrowly recorded16-path scope; no demonstrated17th path, no future sufficiency guarantee",
+  "basis": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-INSTRUMENT-SCOPE-DOOR-4645.md",
+      "bytes": 15964,
+      "sha256": "421fcfdfdc9c0c3f26877bfc33cd4d1f6c681185a22239d9090ebbccc5d65035"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-INSTRUMENT-SCOPE-DOOR-4645-read-receipt.json",
+      "bytes": 4342,
+      "sha256": "99d57cc956d474fd2a27b3472456ec3fd55082fbd308fde8984ddc82aaa3af5a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645.md",
+      "bytes": 21365,
+      "sha256": "7e4903d5b3fae6f21fd542879733b89eec8f91226e26aa6c9256f80ae172e748"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-handoff-CONTRACT-DOOR-4645.manifest.json",
+      "bytes": 2920,
+      "sha256": "d6f3583d30f25e671927a3d2e810d2d397f2ddfbb789923d5e50bf733a94cd3e"
+    }
+  ],
+  "source_bindings": "Six immutable source entries in read receipt, scoped reads only.",
+  "authority": "No source/runtime/register/admission grant; all existing holds preserved.",
+  "next_action": "STOP"
+}

@@ -1,0 +1,19 @@
+{
+  "label": "all-five",
+  "argv": [
+    "python3",
+    "-B",
+    "evals/check_landing.py",
+    "--base",
+    "76ba356a48290a665aaa9a988f574b219e00e9ba",
+    "--head",
+    "5812028b06d3aaf058dcfaba2546aff80d535894"
+  ],
+  "started": "2026-09-28T22:07:53.775456+00:00",
+  "finished": "2026-09-28T22:07:54.377905+00:00",
+  "elapsed_seconds": 0.6024502920045052,
+  "exit": 1,
+  "reaped": true,
+  "group_gone": true,
+  "timeout": false
+}
