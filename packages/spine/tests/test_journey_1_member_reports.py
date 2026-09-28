@@ -133,6 +133,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from packages.spine.tests import stranger_capture as capture
 import uuid
 from datetime import timedelta
 
@@ -775,7 +777,10 @@ class JourneyOne(unittest.TestCase):
             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
                         "WHERE tenant_id = %s", (T1,))
             head_seq, head_hash = cur.fetchone()
-        bundle = self.client.get(f"/api/console/cards/{first}/export").json()
+        capture_before = capture.before_response(self, T1)
+        captured_response = self.client.get(f"/api/console/cards/{first}/export")
+        capture.response(self, "secondary", captured_response, ca_path, capture_before)
+        bundle = captured_response.json()
         [mine] = [e for e in bundle["events"] if e["card_id"] == first
                   and e["literal"] == "report.received"]
         mine["actor_ref"] = WREN
@@ -784,10 +789,12 @@ class JourneyOne(unittest.TestCase):
         forged_path = os.path.join(d, "re-attributed.json")
         with open(forged_path, "w", encoding="utf-8") as f:
             json.dump(bundle, f)
+        capture.before_invocation(self, "rewrite", [sys.executable, VERIFIER, forged_path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
         refused = subprocess.run(
             [sys.executable, VERIFIER, forged_path, "--ca", ca_path,
              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
             capture_output=True, text=True, timeout=600)
+        capture.invocation(self, "rewrite", refused)
         self.assertEqual(refused.returncode, 1,
                          refused.stdout + refused.stderr)
         self.assertTrue(refused.stdout.startswith("RED [canonical]"),
