@@ -1,0 +1,29 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/HANDOFF.md",
+    "bytes": 4201,
+    "sha256": "3b332bd3d29f13961b36f0740f8b6a6cfd9eb50ee7f1c0e65e165d2d59914e24"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/append.py.txt",
+    "bytes": 39540,
+    "sha256": "ec960a3a4a888dea428bea6063441fb3b80a258b7ad37eb9cf12c3978e63e0c2"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/inputs.json",
+    "bytes": 7077,
+    "sha256": "776283a188257eae70ff5d59e97f962db506c039a76ced1b741d87b7b577db1a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/selectors.json",
+    "bytes": 3042,
+    "sha256": "1b862be453701dbfb02d3a7f2ba8412ec83eec9c8c030a96fc4e02d5b2a60394"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-cut-b-witnesses-4650-r2/producer-walking-FROZEN/test_governed_handoff.candidate.py.txt",
+    "bytes": 44796,
+    "sha256": "3f32ef94b29934d93fc41eea88b1bded76192d81aa76dd010ed454f15dd775f8"
+  }
+]

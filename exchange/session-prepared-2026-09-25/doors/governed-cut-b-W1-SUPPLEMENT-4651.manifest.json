@@ -1,0 +1,52 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "reviewer": "Codex4651",
+  "created_at_utc": "2026-09-28T23:40:17.616370+00:00",
+  "disposition": "W1 closed; bounded source-witness SAFE, unrun",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-W1-SUPPLEMENT-4651.md",
+    "bytes": 3967,
+    "sha256": "66fdb4af6f6c825278bb7fffef0517f35fdfe9e8b28f2d2df6900f726cd7a9bb",
+    "scope": "whole authored supplement"
+  },
+  "source": {
+    "repository": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "base": "858d47be9688206fbdc06d2403537ca7b5b2f975",
+    "head": "bbca550c1878246894873f4f7d4b409ec36fad63",
+    "head_tree": "fd59dd96e90b7987df661fa6dffab60323dad304",
+    "path": "packages/spine/tests/test_governed_handoff.py",
+    "base_bytes": 46344,
+    "base_sha256": "5cbb790f7df81e4a70d9abf867c85bbb3ce632910e28a82ff5bd0b0134b03d95",
+    "head_bytes": 46397,
+    "head_sha256": "7196e3a98af468dc2ac0f1dfb8356d0c38bd063e882c2f094a1c5ec07bd3d429",
+    "numstat": "3\t2\tpackages/spine/tests/test_governed_handoff.py\n",
+    "diff_sha256": "181f18d2147b11437f3717425de063f06143e58ffcb6d59cce464b4f3eee6c08",
+    "exact_two_to_three_line_replacement": true,
+    "old_prefix_bytes": 5256,
+    "old_prefix_sha256": "f5c2b829792ba7d70ddb3368fe718faea433bb17a2ad0aa76f3aca477cb16aee",
+    "old_prefix_exact": true,
+    "unchanged_method_count": 21,
+    "changed_methods": [
+      "GovernedHandoffCutBProducer.test_z_settings_are_exact_immutable_global_data_and_tenant_relations_force_rls"
+    ]
+  },
+  "prior_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-first-witness-ORDINARY-4651.md",
+      "bytes": 11353,
+      "sha256": "025fd6905973d724dd4b025599eee632f6e4ebdedb805647db5cb3f9b1833d04",
+      "scope": "prior whole review retained; hash verified"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/governed-cut-b-first-witness-ORDINARY-4651.manifest.json",
+      "bytes": 12382,
+      "sha256": "d43971b780fc88412b48130b463d57b9ab4d6e25da998cb661cfc723a7608820",
+      "scope": "preserved identity verified"
+    }
+  ],
+  "project_runtime": false,
+  "network": false,
+  "resource_acquisition": false,
+  "checkout_edits": false
+}

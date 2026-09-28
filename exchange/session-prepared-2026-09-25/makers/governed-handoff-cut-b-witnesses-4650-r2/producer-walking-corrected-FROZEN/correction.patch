@@ -1,0 +1,56 @@
+--- frozen-first/append.py.txt
++++ corrected/append.py.txt
+@@ -344,7 +344,7 @@
+     def test_body_uuid_spelling_is_canonical_before_replay(self):
+         self._login_handoff()
+         body = self._handoff_body()
+-        body['request_id'] = str(uuid4())
++        body['request_id'] = 'abcdefab-cdef-4abc-8def-abcdefabcdef'
+         for alternate in (body['request_id'].upper(), UUID(body['request_id']).hex,
+                           '{' + body['request_id'] + '}'):
+             with self.subTest(alternate=alternate):
+@@ -471,7 +471,25 @@
+         _, valid = self._ratify_handoff()
+         actor = self.conn.execute('SELECT operator_id FROM spine.operators WHERE tenant_id=%s AND handle=%s',
+                                   (db_util.TENANT, 'dean-rivera')).fetchone()[0]
+-        for declared in ('', 'system_job/emergency_handoff_worker', str(uuid4())):
++        disabled, foreign_tenant, foreign = str(uuid4()), str(uuid4()), str(uuid4())
++        self.conn.execute('INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash,active) '
++            "VALUES(%s,%s,%s,'Fictional Disabled Operator',crypt('meridian-sandbox',gen_salt('bf')),false)",
++            (db_util.TENANT,disabled,'fictional-disabled-'+uuid4().hex[:8]))
++        self.conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) '
++            "VALUES(%s,%s,'Fictional Foreign Campus',true)",
++            (foreign_tenant,'fictional-foreign-'+uuid4().hex[:8]))
++        self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(foreign_tenant,))
++        try:
++            self.conn.execute('INSERT INTO spine.operators(tenant_id,operator_id,handle,display_name,password_hash) '
++                "VALUES(%s,%s,%s,'Fictional Foreign Operator',crypt('meridian-sandbox',gen_salt('bf')))",
++                (foreign_tenant,foreign,'fictional-foreign-'+uuid4().hex[:8]))
++            self.assertEqual(self.conn.execute('SELECT active FROM spine.operators WHERE operator_id=%s',
++                                               (foreign,)).fetchone()[0],True)
++        finally:
++            self.conn.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
++        self.assertEqual(self.conn.execute('SELECT active FROM spine.operators WHERE operator_id=%s',
++                                           (disabled,)).fetchone()[0],False)
++        for declared in ('', 'system_job/emergency_handoff_worker', str(uuid4()), disabled, foreign):
+             with self.subTest(declared=declared), self.conn.transaction():
+                 self.conn.execute('SET LOCAL ROLE spine_app')
+                 self.conn.execute("SELECT set_config('app.handoff_actor_id',%s,true)", (declared,))
+@@ -583,7 +601,7 @@
+         authority = load_authority(self.conn, tenant_id=db_util.TENANT, artifact_id=artifact['artifact_id'])
+         self.assertEqual(authority.artifact_id, artifact['artifact_id'])
+         path, fake = handoff_owned_fake(self)
+-        with closing(sqlite3.connect(path)) as observer:
++        with closing(sqlite3.Connection(path)) as observer:
+             self.assertEqual(observer.execute('SELECT count(*) FROM receipts').fetchone()[0], 0)
+             self.assertEqual(observer.execute('SELECT count(*) FROM calls').fetchone()[0], 0)
+         result = beat(self.conn, tenant_id=db_util.TENANT, adapter=fake,
+@@ -592,7 +610,7 @@
+         self.assertIn('unconfigured', result['understanding'])
+         self.assertIn('unconfigured', result['page'])
+         self.assertIn('chain', result)  # folds even with sign=None
+-        with closing(sqlite3.connect(path)) as observer:
++        with closing(sqlite3.Connection(path)) as observer:
+             rows = observer.execute('SELECT attempt_id,request,receipt FROM receipts WHERE tenant_id=?',
+                                     (db_util.TENANT,)).fetchall()
+             calls = observer.execute("SELECT count(*) FROM calls WHERE observation='accepted'").fetchone()[0]

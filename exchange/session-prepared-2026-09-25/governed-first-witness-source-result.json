@@ -1,0 +1,18 @@
+{
+  "at": "2026-09-28T23:32:11.855139+00:00",
+  "base": "de98eb615064cf4889e316d202c273685d45f16a",
+  "head": "858d47be9688206fbdc06d2403537ca7b5b2f975",
+  "tree": "fad9d3424fbe0c401cbcd80bcad210d124fb31b9",
+  "shortstat": "1 file changed, 645 insertions(+)",
+  "numstat": "645\t0\tpackages/spine/tests/test_governed_handoff.py",
+  "changed": [
+    "packages/spine/tests/test_governed_handoff.py"
+  ],
+  "candidate_sha256": "5cbb790f7df81e4a70d9abf867c85bbb3ce632910e28a82ff5bd0b0134b03d95",
+  "methods_total": 22,
+  "old_methods_preserved": 1,
+  "new_methods": 21,
+  "clean": true,
+  "runtime": false,
+  "product_unchanged": true
+}
