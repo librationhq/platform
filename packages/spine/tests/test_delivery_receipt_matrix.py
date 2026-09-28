@@ -119,7 +119,7 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                 outbox = None
         return card, notice, ref, outbox
 
-    def _insert(self, notice, channel, state, ref=None, receipt=None):
+    def _insert(self, notice, channel, state, ref=None, receipt=None, legacy_accept=False):
         key = uuid.uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
         ref = ref or key
         receipt = receipt or "seed-"+key
@@ -129,8 +129,8 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                         "recipient_ref,channel,endpoint,state,receipt_ref,accepted_at) "
                         "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING delivery_id",
                         (T1, notice, ref, channel, endpoint, state, receipt,
-                         NOW if state in ("dispatched", "gateway_accepted",
-                                          "carrier_delivered") else None))
+                         NOW if not legacy_accept and state in (
+                             "dispatched", "gateway_accepted", "carrier_delivered") else None))
             delivery = str(cur.fetchone()[0])
         return delivery, receipt, endpoint
 
@@ -377,3 +377,20 @@ class DeliveryReceiptMatrix(unittest.TestCase):
                                               "WHERE delivery_id=%s", (value, delivery))
                     self.assertEqual(self._row(delivery), before)
                     self._observe("store-refusal", channel=channel, field=column, row=before)
+
+    def test_legacy_email_null_accept_anchor_fills_once_then_stays(self):
+        card, notice, _, _ = self._notice()
+        delivery, receipt, _ = self._insert(notice, "email", "dispatched", legacy_accept=True)
+        self.assertIsNone(self._row(delivery)["accepted_at"])
+        before = self._events(card)
+        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
+        first = self._row(delivery)
+        events = self._events(card)
+        self.assertEqual(first["state"], "gateway_accepted")
+        self.assertIsNotNone(first["accepted_at"])
+        self.assertEqual(len(events)-len(before), 1)
+        send.record_dlr(self.conn, tenant_id=T1, provider_ref=receipt, status="delivered")
+        self.assertEqual(self._row(delivery), first)
+        self.assertEqual(self._events(card), events)
+        self._observe("legacy-email-null-anchor", row=first, first_event_delta=1,
+                      replay_event_delta=0)
