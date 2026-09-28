@@ -1265,7 +1265,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     else:
         validity = f"This notice is valid until {esc(expiry)}."
     return (
-        "<!doctype html><meta charset=utf-8>"
+        "<!doctype html><html lang=en><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
         "<title>Campus notice</title>"
         "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
@@ -1305,7 +1305,7 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
         + " Nothing about your device or location is added to that "
         "record.</p>"
         "<p>If this is an emergency, call 911.</p>"
-        "</body>")
+        "</body></html>")
 
 
 #: THE EMAIL OPT-OUT's ONE REFUSAL (ruling 116) — the same sentence for a
@@ -1353,7 +1353,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
     script, no address and no person on it (a forwarded email forwards the
     link), and the capability kept out of any Referer."""
     return HTMLResponse(
-        "<!doctype html><meta charset=utf-8>"
+        "<!doctype html><html lang=en><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
         f"<title>{title}</title>"
         "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
@@ -1361,7 +1361,7 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
         + "".join(f"<p>{line}</p>" for line in lines)
         + ("<form method=post><button type=submit>Stop routine email"
            "</button></form>" if button else "")
-        + "<p>If this is an emergency, call 911.</p></body>",
+        + "<p>If this is an emergency, call 911.</p></body></html>",
         headers={"Referrer-Policy": "no-referrer",
                  "X-Content-Type-Options": "nosniff",
                  "Cache-Control": "no-store"})
