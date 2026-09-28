@@ -1030,6 +1030,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_reason_visible.py`
 - `test_reassess.py`
 - `test_reassess_identity.py`
+- `test_reassess_rides_order.py`
 - `test_replay.py`
 - `test_restore_reach.py`
 - `test_revoked_during_hold.py`
