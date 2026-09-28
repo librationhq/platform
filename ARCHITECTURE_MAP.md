@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**89 modules · 413 public symbols**
+**92 modules · 440 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -480,6 +480,47 @@ The words a member reads: SELECTED from a release, FILLED from the record.
 - `def load_token` — **THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**
 - `def snapshot_commitment` — The composite §5.6 calls *"the impact.assessed snapshot digest"*.
 
+### `packages/spine/operations/__init__.py`
+
+Independent operational observations; no production transport.
+
+### `packages/spine/operations/alert_port.py`
+
+Typed fictional Unix-socket acceptance only; no real provider is present.
+
+- `class FictionalLocalPort` — Only AF_UNIX. Never consult proxies, URLs or ambient sender credentials.
+- `class Outcome` — —
+- `def canonical` — —
+- `def payload_digest` — —
+- `def read_line` — —
+- `def validate_receipt` — Transport success without all boundary identities is unknown.
+
+### `packages/spine/operations/beat_watch.py`
+
+Independent, explicitly configured observation of recorded beat completion.
+
+- `class Config` — —
+- `class Journal` — One append-only event stream with explicit short FULL-sync commits.
+- `class NonsecretParser` — —
+- `class Policy` — —
+- `class ReadDeadlineConnection` — Bound libpq's nonblocking query waits, including ordinary read stalls.
+- `class Refusal` — —
+- `def dispatch_pending` — —
+- `def evaluate` — Pure inputs; continuity only within this run, conservative read brackets.
+- `def initialize` — —
+- `def label` — —
+- `def lifetime_lock` — —
+- `def load_config` — —
+- `def main` — —
+- `def materialize` — —
+- `def message_event` — —
+- `def probe` — —
+- `def record_observation` — —
+- `def run` — —
+- `def source_connection` — —
+- `def timestamp` — —
+- `def utc_now` — —
+
 ### `packages/spine/paging.py`
 
 THE PAGE LANE — the law runs and records; no page reaches anyone yet.
@@ -860,9 +901,10 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**138 files** (`*.py` directly under the directory; 132 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**143 files** (`*.py` directly under the directory; 136 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
+- `beat_watch_receiver.py`
 - `corpus_harness.py`
 - `db_util.py`
 - `local_tsa.py`
@@ -875,6 +917,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_archmap.py`
 - `test_assignment.py`
 - `test_assignment_words.py`
+- `test_beat_watch.py`
 - `test_campus_window.py`
 - `test_capability_ledger.py`
 - `test_cascade.py`
