@@ -1,0 +1,150 @@
+*Landed copy: 17 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+.................................................EEEEEEEE............................~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+....email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+email webhook: delivered event refused — a 'email' delivery at 'failed' has no lawful move for a provider 'delivered' — §5.6a licenses no such rung, and a late contradiction to a state already recorded is refused loudly rather than written over — and ANOTHER PROVIDER EVENT put the row at 'failed' while this one was deciding, so this 'delivered' is NOT on the record
+.............email webhook: delivered event refused — no delivery carries ref 'SES-nothing-here' — a DLR for a send this record does not know is refused, never absorbed
+.....................................................................................................................................................................................................................................................................................................................................................................................................
+======================================================================
+ERROR: test_the_limit_is_not_person_attached (packages.spine.tests.test_damper.DamperTest.test_the_limit_is_not_person_attached)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_the_short_clock_clears_the_key_the_write_path_touches (packages.spine.tests.test_damper.DamperTest.test_the_short_clock_clears_the_key_the_write_path_touches)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_the_throttle_actually_sheds_load (packages.spine.tests.test_damper.DamperTest.test_the_throttle_actually_sheds_load)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_the_worker_is_what_makes_the_clock_real (packages.spine.tests.test_damper.DamperTest.test_the_worker_is_what_makes_the_clock_real)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_two_drainers_never_double_land_door_f3 (packages.spine.tests.test_damper.DamperTest.test_two_drainers_never_double_land_door_f3)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_unknown_channel_is_refused_at_entry_not_enqueued (packages.spine.tests.test_damper.DamperTest.test_unknown_channel_is_refused_at_entry_not_enqueued)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_verified_intake_is_not_damped_by_unverified_flood (packages.spine.tests.test_damper.DamperTest.test_verified_intake_is_not_damped_by_unverified_flood)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_world_shaped_failures_never_delete_a_good_row_door_r5a (packages.spine.tests.test_damper.DamperTest.test_world_shaped_failures_never_delete_a_good_row_door_r5a)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+----------------------------------------------------------------------
+Ran 491 tests in 544.606s
+
+FAILED (errors=8)

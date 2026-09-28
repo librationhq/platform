@@ -1,0 +1,5 @@
+{
+  "original_sha256": "3537df269adc34299d7b25fee7fe47649e03f0696e70e3b3ee2d95eacd627558",
+  "r2_sha256": "fb50a61a28ce533e7e8561ef7a44e1ae00805dcf0a7b58c47a9474c1e409b2ff",
+  "change": "Preserve unexecuted original parser draft. r2 allows unittest optional description lines between an error header and separator; actual complete streams demonstrate this shape. No changed diagnostic output/source or test selection."
+}

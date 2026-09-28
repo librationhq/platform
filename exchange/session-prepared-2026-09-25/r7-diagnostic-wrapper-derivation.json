@@ -1,0 +1,12 @@
+{
+  "original": "run-reviewed-integration-r7.py",
+  "original_sha256": "0e7d31375d8cba208ef63743e3430bd8a51ce54ffed6ebb59a520e86b7720080",
+  "diagnostic": "run-r7-diagnostic-observed.py",
+  "diagnostic_sha256": "d25504d02c496b2bbc72807cc0d546c324aa58962d06cdc57505e3858fec3d59",
+  "changes": [
+    "two artifact filenames",
+    "child executable path to unchanged-runner-function diagnostic",
+    "result field renamed diagnostic_exit"
+  ],
+  "note": "Only a diagnostic partition child result; no full-oracle verdict or sealed/product source change."
+}

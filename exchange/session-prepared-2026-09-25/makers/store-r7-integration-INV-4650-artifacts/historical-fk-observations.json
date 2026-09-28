@@ -1,0 +1,57 @@
+{
+  "source": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+  "migration_count": 125,
+  "catalogue": [
+    [
+      "audiences_tenant_card_fkey",
+      false,
+      false
+    ]
+  ],
+  "new_trigger_absent": true,
+  "observations": [
+    {
+      "isolation": "READ COMMITTED",
+      "card": "6dbd413a-caf3-43ea-9953-d806e6ec145a",
+      "fixture": "fictional newly committed terminal parent; owed child",
+      "before_parent": 0,
+      "creator_committed_parent": "closed_not_campus",
+      "old_snapshot_parent_count": 1,
+      "committed": true,
+      "sqlstate": null,
+      "constraint": null,
+      "error": null,
+      "durable_parent": [
+        [
+          "closed_not_campus",
+          "none"
+        ]
+      ],
+      "durable_children": [
+        [
+          "unserved"
+        ]
+      ]
+    },
+    {
+      "isolation": "REPEATABLE READ",
+      "card": "5d7a3cca-4f01-4a55-a9f6-2a3a254491dd",
+      "fixture": "fictional newly committed terminal parent; owed child",
+      "before_parent": 0,
+      "creator_committed_parent": "closed_not_campus",
+      "old_snapshot_parent_count": 0,
+      "committed": false,
+      "sqlstate": "23503",
+      "constraint": "audiences_tenant_card_fkey",
+      "error": "insert or update on table \"audiences\" violates foreign key constraint \"audiences_tenant_card_fkey\"\nDETAIL:  Key (tenant_id, card_id)=(00000000-0000-4000-8000-000000000001, 5d7a3cca-4f01-4a55-a9f6-2a3a254491dd) is not present in table \"cards\".",
+      "durable_parent": [
+        [
+          "closed_not_campus",
+          "none"
+        ]
+      ],
+      "durable_children": []
+    }
+  ],
+  "scope": "historical FK visibility only, not a candidate safety verdict"
+}

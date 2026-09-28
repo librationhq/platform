@@ -1,0 +1,117 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+............................................................................................................~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+................................................................................../opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/traceback.py:271: ResourceWarning: unclosed <socket.socket fd=5, family=2, type=1, proto=6, laddr=('0.0.0.0', 0)>
+  tb.tb_frame.clear()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.......................................................................................................................................................................an authenticated identity holds no seat on this campus — refused, and NOTHING was provisioned
+.an authenticated identity holds no seat on this campus — refused, and NOTHING was provisioned
+.the identity provider names a different issuer than SPINE_OIDC_ISSUER — a deployment misconfiguration
+.an OIDC id_token failed validation and was refused
+.an OIDC callback arrived with no matching flow cookie
+.an OIDC id_token failed validation and was refused
+.an OIDC callback arrived with no matching flow cookie
+.an OIDC id_token failed validation and was refused
+.an OIDC id_token failed validation and was refused
+.an OIDC id_token failed validation and was refused
+.an OIDC id_token failed validation and was refused
+.an OIDC callback arrived without an authorization code
+.an OIDC callback arrived with no matching flow cookie
+.the OIDC code exchange failed
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/session.py", line 826, in oidc_callback
+    raw = oidc.exchange_code(doc, prov, code=code,
+                             redirect_uri=_redirect_uri(request))
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/oidc.py", line 302, in exchange_code
+    answer = _fetch(doc["token_endpoint"],
+                    data=urllib.parse.urlencode(form).encode(),
+                    headers=headers)
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/oidc.py", line 230, in _fetch
+    with _OPENER.open(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+         ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 493, in open
+    response = meth(req, response)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 602, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 531, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 611, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+..an OIDC id_token failed validation and was refused
+an OIDC id_token failed validation and was refused
+.an OIDC id_token failed validation and was refused
+.an authenticated identity holds no seat on this campus — refused, and NOTHING was provisioned
+.the identity provider's discovery could not be read
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1321, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              encode_chunked=req.has_header('Transfer-encoding'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1358, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1404, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1353, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1113, in _send_output
+    self.send(msg)
+    ~~~~~~~~~^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1057, in send
+    self.connect()
+    ~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1023, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 870, in create_connection
+    raise exceptions[0]
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/socket.py", line 855, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/tests/__init__.py", line 77, in refuse
+    return original(self, address, *args, **kwargs)
+ConnectionRefusedError: [Errno 61] Connection refused
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/session.py", line 748, in oidc_start
+    doc = oidc.discover(prov.issuer)
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/oidc.py", line 255, in discover
+    doc = _fetch(issuer.rstrip("/") + "/.well-known/openid-configuration")
+  File "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/packages/spine/api/oidc.py", line 230, in _fetch
+    with _OPENER.open(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+         ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 487, in open
+    response = self._open(req, data)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 504, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1350, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1324, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 61] Connection refused>
+.an OIDC id_token failed validation and was refused
+an OIDC id_token failed validation and was refused
+..an OIDC id_token failed validation and was refused
+...an OIDC callback arrived with no matching flow cookie
+.............................................................................................
+----------------------------------------------------------------------
+Ran 474 tests in 519.425s
+
+OK

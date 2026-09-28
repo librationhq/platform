@@ -1,0 +1,17 @@
+{
+  "source": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "oracle_exit": 1,
+  "finished": "2026-09-28T06:18:20.706494+00:00",
+  "observed_containers": 136,
+  "unique_volumes": 135,
+  "absence_checks": 271,
+  "all_observed_absent": true,
+  "ports_free": true,
+  "source_clean": true,
+  "owned_dependency_link_removed_real_target_preserved": true,
+  "parent_preliminary_errors": [
+    "First expected-GREEN assertion failed before closure audit write; actual oracle is RED.",
+    "Second correctly-RED audit reached port recheck but normal sandbox denied socket bind; rerun unchanged with ordinary escalation."
+  ],
+  "limits": "350ms exact-name observations; no universal missed-resource/descendant/host-loss guarantee"
+}

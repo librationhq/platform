@@ -1,0 +1,21 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "original_read": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-BYPASS-HAND.md",
+    "bytes": 7067,
+    "sha256": "195c4baf92a0f2d76c3f2cafe4892ff45367aa5a8127c0f77625c97ca5efb187"
+  },
+  "current_append_only_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-BYPASS-HAND.md",
+    "bytes": 7827,
+    "sha256": "6d7fb535aceb555e7d508f1f38ca9ba90de41b6b2b35aa672be187b944e62850"
+  },
+  "original_prefix_preserved": true,
+  "append": "\n## Append-only evidence filename correction \u2014 2026-09-28 11:45:42 IST\n\nThe earlier reference to store-terminal-parent-source-audit.json for final95f conservation collided with a historical ac-source31file census already retained under that name. The checkpoint guard refused the replacement before committing. The historical file is restored byte-for-byte (SHA25627b449a686b69e61feb96e4bf1677cac980d3c5d7e683aa0d20af7cadb7c2f2f); the final95f conservation audit is preserved separately as store-terminal-parent-final-source-audit.json (SHA256912ca171456509be66bf516409a7b0d486cef8a3a150fc51d0ab3a6ea2b8b27d). Both records remain, and only that new filename carries the125migration/41otherAPIfunction/unchanged0126 result. No product or measurement changed.\n",
+  "corrected_final_audit": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-parent-final-source-audit.json",
+    "bytes": 352,
+    "sha256": "912ca171456509be66bf516409a7b0d486cef8a3a150fc51d0ab3a6ea2b8b27d"
+  }
+}

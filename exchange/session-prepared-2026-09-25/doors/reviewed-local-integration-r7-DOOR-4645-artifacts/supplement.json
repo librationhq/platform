@@ -1,0 +1,646 @@
+{
+  "prefix44_tree": "ddcd12b9a38a0f8301ee4cb82fc1e13e86d1dfaf",
+  "r6_pre_metadata_tree": "ddcd12b9a38a0f8301ee4cb82fc1e13e86d1dfaf",
+  "m5_combination_before_store": "3003d9b1d4483bd70c1c668c83a029da37006f05",
+  "m5_tree_difference_only_handoff": true,
+  "modes": [
+    {
+      "path": "db/migrations/0126_stored_terminal_holds.sql",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "design/ACCESSIBILITY_MATRIX.md",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "infra/BEAT_WATCH.md",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "infra/README.md",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/console/disposition_read.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/intake/tripwire.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/notify/lifecycle.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/notify/locking.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/notify/restore_reach.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/operations/__init__.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/operations/alert_port.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/operations/beat_watch.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/beat_watch_receiver.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_api.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_beat_watch.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_console_panel_sentences.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_damper.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_disposition_preflight.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_intake.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_intake_interstitial.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_migration_release.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_process_export.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_readability_floor.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_sms_help.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_store_hold_api.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_store_hold_upgrade.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_store_terminal_holds.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_stranger.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_terminal_organ.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_walked_reach.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_worker_seams.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "tools/STRANGER_STAGE1.md",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "tools/stranger.py",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "tools/stranger_sources.json",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/ReportPage.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/a11y.test.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/console/CaseRoom.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/console/ConsoleShell.test.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/console/LateDisposition.test.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/console/LateDisposition.tsx",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    },
+    {
+      "path": "web/src/tokens.css",
+      "source": [
+        "100644",
+        "blob"
+      ],
+      "final": [
+        "100644",
+        "blob"
+      ]
+    }
+  ],
+  "head": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "branch": "codex/reviewed-integration-r7-door-4645",
+  "status": "",
+  "web_dependencies_absent": true,
+  "preserved_refs": {
+    "codex/store-terminal-fence-door-4645": "95f6558528d88e343dffd000bc9443a0e58533f5",
+    "codex/stranger-cure-door-4645": "cc50e961636cac641338655e141c9eab8302ec02",
+    "codex/server-language-door-4645": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "codex/accessibility-matrix": "7eb613638f5528fc7c4924041c3501348a40de1d"
+  },
+  "metadata_state_rows_exploratory": {}
+}

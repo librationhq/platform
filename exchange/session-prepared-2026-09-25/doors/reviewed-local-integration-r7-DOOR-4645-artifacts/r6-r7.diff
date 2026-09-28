@@ -1,0 +1,3140 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index b247f6a6..5a7c062d 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -908,7 +908,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**144 files** (`*.py` directly under the directory; 137 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**149 files** (`*.py` directly under the directory; 141 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -917,6 +917,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `local_tsa.py`
+ - `oidc_expiry_rsa.py`
+ - `sqltext.py`
++- `stranger_capture.py`
+ - `test_access_matrix.py`
+ - `test_adapter_sources.py`
+ - `test_api.py`
+@@ -1035,6 +1036,10 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_stale_clock.py`
+ - `test_statespec.py`
+ - `test_stop_during_hold.py`
++- `test_store_hold_api.py`
++- `test_store_hold_upgrade.py`
++- `test_store_terminal_holds.py`
++- `test_stranger.py`
+ - `test_suite_integrity.py`
+ - `test_taxonomy.py`
+ - `test_tenancy_guard.py`
+@@ -1059,7 +1064,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ *Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\n]*`, left to right. The regexes: `CREATE POLICY` = `\bCREATE\s+POLICY\b`; `CREATE TRIGGER` = `\bCREATE\s+TRIGGER\b`; `CHECK (` = `\bCHECK\s*\(`; `FORCE ROW LEVEL SECURITY` = `\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b`; `GRANT` = `\bGRANT\b`.*
+ 
+-**125 migrations**
++**126 migrations**
+ 
+ | Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |
+ |---|---:|---:|---:|---:|---:|
+@@ -1188,7 +1193,8 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ | `0123_the_second_ratification_names_the_first.sql` | 0 | 0 | 0 | 0 | 0 |
+ | `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |
+ | `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |
+-| **Total** | **57** | **58** | **189** | **56** | **52** |
++| `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |
++| **Total** | **57** | **60** | **189** | **56** | **52** |
+ 
+ ## 3 · The state model — `packages/spine/statespec/`
+ 
+diff --git a/db/migrations/0126_stored_terminal_holds.sql b/db/migrations/0126_stored_terminal_holds.sql
+new file mode 100644
+index 00000000..ea2f1545
+--- /dev/null
++++ b/db/migrations/0126_stored_terminal_holds.sql
+@@ -0,0 +1,196 @@
++-- 0126_stored_terminal_holds.sql — PR-42, the stored tuple holds.
++-- This is I1 plus the owed/flight legs of the four terminals, and no flight
++-- at resolved_pending_proof. Its existing scalar I3 supplies protect_complete.
++-- Full I6, escalation/provenance and overlay expansion are NOT this predicate.
++-- 0004 already supplies tenant/card composite FKs: retain those real keys.
++--
++-- Rollout: quiesce/co-ordinate old writers before this atomic installation.
++-- The write-excluding locks precede the all-tenant audit. Invalid history is
++-- refused unchanged; this migration never repairs an obligation or notice.
++-- No real deployment or privilege change follows from this source migration.
++BEGIN;
++
++LOCK TABLE spine.cards, spine.audiences, spine.notices
++    IN SHARE ROW EXCLUSIVE MODE;
++
++DO $$
++BEGIN
++    IF pg_catalog.row_security_active('spine.cards'::regclass)
++       OR pg_catalog.row_security_active('spine.audiences'::regclass)
++       OR pg_catalog.row_security_active('spine.notices'::regclass) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514',
++            CONSTRAINT = 'card_hold_upgrade_visibility',
++            MESSAGE = 'stored hold installation requires authorized complete visibility';
++    END IF;
++    IF EXISTS (
++        SELECT 1 FROM spine.audiences a
++        LEFT JOIN spine.cards c USING (tenant_id, card_id)
++        WHERE c.card_id IS NULL
++    ) OR EXISTS (
++        SELECT 1 FROM spine.notices n
++        LEFT JOIN spine.cards c USING (tenant_id, card_id)
++        LEFT JOIN spine.audiences a USING (tenant_id, card_id, audience_idx)
++        WHERE c.card_id IS NULL OR a.card_id IS NULL
++    ) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514',
++            CONSTRAINT = 'card_hold_relationship',
++            MESSAGE = 'stored hold installation found an incoherent relationship';
++    END IF;
++    IF EXISTS (
++        SELECT 1 FROM spine.cards c WHERE
++        ((c.protect = 'protect_complete'
++          OR c.base IN ('resolved','closed_unverified','closed_not_campus','merged'))
++         AND EXISTS (SELECT 1 FROM spine.audiences a
++                     WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id
++                       AND a.status = 'unserved'))
++        OR (c.base IN ('resolved','closed_unverified','closed_not_campus','merged',
++                       'resolved_pending_proof')
++            AND EXISTS (SELECT 1 FROM spine.notices n
++                        WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id
++                          AND n.state IN ('approved','dispatching','notice_active')))
++    ) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514',
++            CONSTRAINT = 'card_hold_consistency',
++            MESSAGE = 'stored card holds are inconsistent';
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.assert_card_hold_context(affected_tenant uuid) RETURNS void
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
++DECLARE session_tenant uuid;
++BEGIN
++    BEGIN
++        session_tenant := spine.current_tenant();
++    EXCEPTION WHEN invalid_text_representation THEN
++        RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
++            MESSAGE = 'stored hold validation requires the current tenant context';
++    END;
++    IF session_tenant IS NULL OR session_tenant IS DISTINCT FROM affected_tenant THEN
++        RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
++            MESSAGE = 'stored hold validation requires the current tenant context';
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.validate_card_holds(affected_tenant uuid, affected_card uuid)
++RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER
++SET search_path = pg_catalog, spine AS $$
++DECLARE current_base text; current_protect text;
++BEGIN
++    -- Context is checked BEFORE any RLS-filtered read. With the existing
++    -- tenant-isolation policy, a matching context cannot hide this parent.
++    PERFORM spine.assert_card_hold_context(affected_tenant);
++    SELECT base, protect INTO current_base, current_protect
++    FROM spine.cards WHERE tenant_id = affected_tenant AND card_id = affected_card;
++    IF NOT FOUND THEN
++        -- Existing immediate FKs forbid orphan children. An authorized owner
++        -- may have removed children and parent together; no DELETE is granted.
++        RETURN;
++    END IF;
++    IF ((current_protect = 'protect_complete'
++         OR current_base IN ('resolved','closed_unverified','closed_not_campus','merged'))
++        AND EXISTS (SELECT 1 FROM spine.audiences
++                    WHERE tenant_id = affected_tenant AND card_id = affected_card
++                      AND status = 'unserved'))
++       OR (current_base IN ('resolved','closed_unverified','closed_not_campus','merged',
++                           'resolved_pending_proof')
++           AND EXISTS (SELECT 1 FROM spine.notices
++                       WHERE tenant_id = affected_tenant AND card_id = affected_card
++                         AND state IN ('approved','dispatching','notice_active'))) THEN
++        RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_consistency',
++            MESSAGE = 'stored card holds are inconsistent';
++    END IF;
++END $$;
++
++CREATE FUNCTION spine.card_holds_at_constraint() RETURNS trigger
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
++BEGIN
++    IF TG_OP = 'DELETE' THEN
++        PERFORM spine.validate_card_holds(OLD.tenant_id, OLD.card_id);
++    ELSE
++        -- A parent re-key with dependents already fails the immediate composite
++        -- FKs. Validate its new identity; do not ban empty-parent maintenance.
++        PERFORM spine.validate_card_holds(NEW.tenant_id, NEW.card_id);
++    END IF;
++    RETURN NULL;
++END $$;
++
++CREATE FUNCTION spine.child_card_holds() RETURNS trigger
++LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, spine AS $$
++DECLARE
++    old_tenant uuid; old_card uuid; old_idx integer; old_hold boolean := false;
++    new_tenant uuid; new_card uuid; new_idx integer; new_hold boolean := false;
++    affected record;
++BEGIN
++    IF TG_OP <> 'INSERT' THEN
++        old_tenant := OLD.tenant_id; old_card := OLD.card_id; old_idx := OLD.audience_idx;
++        IF TG_TABLE_NAME = 'audiences' THEN
++            old_hold := OLD.status = 'unserved';
++        ELSE
++            old_hold := OLD.state IN ('approved','dispatching','notice_active');
++        END IF;
++    END IF;
++    IF TG_OP <> 'DELETE' THEN
++        new_tenant := NEW.tenant_id; new_card := NEW.card_id; new_idx := NEW.audience_idx;
++        IF TG_TABLE_NAME = 'audiences' THEN
++            new_hold := NEW.status = 'unserved';
++        ELSE
++            new_hold := NEW.state IN ('approved','dispatching','notice_active');
++        END IF;
++    END IF;
++    -- Membership and identity, not every live-to-live or payload update.
++    IF (TG_OP = 'INSERT' AND new_hold)
++       OR (TG_OP = 'DELETE' AND old_hold)
++       OR (TG_OP = 'UPDATE' AND (
++            old_hold IS DISTINCT FROM new_hold
++            OR (old_tenant,old_card,old_idx) IS DISTINCT FROM (new_tenant,new_card,new_idx))) THEN
++        FOR affected IN
++            SELECT DISTINCT t, c FROM (VALUES (old_tenant,old_card),(new_tenant,new_card)) keys(t,c)
++            WHERE t IS NOT NULL AND c IS NOT NULL ORDER BY t,c
++        LOOP
++            IF TG_WHEN = 'BEFORE' THEN
++                PERFORM spine.assert_card_hold_context(affected.t);
++                -- A real non-key tuple write, even when protect is unchanged.
++                -- It serializes RC and invalidates an older RR writer snapshot.
++                -- No counter or business-axis change; no equality WHEN filter.
++                UPDATE spine.cards SET protect = protect
++                WHERE tenant_id = affected.t AND card_id = affected.c;
++                IF NOT FOUND THEN
++                    RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
++                        MESSAGE = 'stored hold mutation requires a readable parent';
++                END IF;
++            ELSE
++                -- Essential even though the touch also queued a parent check:
++                -- in IMMEDIATE mode its nested statement precedes this child's
++                -- actual write. This AFTER event sees the completed child row.
++                PERFORM spine.validate_card_holds(affected.t, affected.c);
++            END IF;
++        END LOOP;
++    END IF;
++    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
++    RETURN NEW;
++END $$;
++
++CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR UPDATE OR DELETE
++ON spine.audiences FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++CREATE TRIGGER zz_card_hold_serialize BEFORE INSERT OR UPDATE OR DELETE
++ON spine.notices FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++
++CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
++ON spine.cards DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.card_holds_at_constraint();
++CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
++ON spine.audiences DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++CREATE CONSTRAINT TRIGGER card_hold_consistency AFTER INSERT OR UPDATE OR DELETE
++ON spine.notices DEFERRABLE INITIALLY DEFERRED
++FOR EACH ROW EXECUTE FUNCTION spine.child_card_holds();
++
++ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER card_hold_consistency;
++ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER card_hold_consistency;
++ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER card_hold_consistency;
++ALTER TABLE spine.audiences ENABLE ALWAYS TRIGGER zz_card_hold_serialize;
++ALTER TABLE spine.notices ENABLE ALWAYS TRIGGER zz_card_hold_serialize;
++
++INSERT INTO spine.schema_migrations (version, file_sha256)
++VALUES ('0126', '(computed by the apply harness at apply time)');
++COMMIT;
+diff --git a/packages/spine/api/console_api.py b/packages/spine/api/console_api.py
+index 2a8a5ca3..cb5746db 100644
+--- a/packages/spine/api/console_api.py
++++ b/packages/spine/api/console_api.py
+@@ -361,6 +361,25 @@ def _conn():
+             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
+                         (os.environ["SPINE_TENANT_ID"],))
+         yield conn
++    except psycopg.errors.CheckViolation as exc:
++        # Includes a performer's final outer COMMIT, after nested savepoints
++        # returned. Match schema identity, never echo database row values.
++        if exc.diag.constraint_name not in {
++                "card_hold_consistency", "card_hold_context"}:
++            raise
++        # A caller may already have committed earlier steps. This boundary
++        # refuses the current step; it does not promise request-wide rollback.
++        raise HTTPException(
++            status_code=409,
++            detail="the current step could not complete. "
++                   "Refresh and review the card before acting again.") from None
++    except psycopg.errors.SerializationFailure:
++        # A relevant child really writes its parent tuple: an older snapshot
++        # must abort. Never replay a named human's act automatically.
++        raise HTTPException(
++            status_code=409,
++            detail="the current step could not complete. "
++                   "Refresh and review the card before acting again.") from None
+     finally:
+         conn.close()
+ 
+diff --git a/packages/spine/tests/stranger_capture.py b/packages/spine/tests/stranger_capture.py
+new file mode 100644
+index 00000000..b71b0290
+--- /dev/null
++++ b/packages/spine/tests/stranger_capture.py
+@@ -0,0 +1,550 @@
++"""Explicit Stage-1 journey artifact retention; unset capture is entirely inert.
++
++No discovery hook, patch, environment reader, result facade or resource manager.
++The ordinary fixture statements call these helpers; only the dedicated replay
++binds a Capture. A successful replay is not a fresh-source M5 ceremony.
++"""
++from __future__ import annotations
++
++import base64
++from contextlib import contextmanager
++from datetime import datetime, timezone
++import hashlib
++import json
++from pathlib import Path
++import re
++import shutil
++import sys
++
++STAGE = 'named-replay-v1'
++STORIES = (
++    'packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG',
++    'packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT',
++    'packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them',
++    'packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night',
++    'packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE',
++)
++LEDGER = 'packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth'
++REQUIRED = (*STORIES, LEDGER)
++# label: (original response, expected status, head pinned, verification mode)
++CONTROLS = {
++    story: {'primary': ('primary', 0, True, 'ordinary'),
++            'rewrite': ('secondary', 1, i != 3, 'ordinary')}
++    for i, story in enumerate(STORIES[:4])
++}
++CONTROLS[STORIES[4]] = {
++    'primary': ('primary', 0, True, 'ordinary'),
++    'flipped.json': ('secondary', 1, True, 'ordinary'),
++    'rewritten.json': ('secondary', 1, True, 'ordinary'),
++    'rewritten-unpinned.json': ('secondary', 1, False, 'ordinary'),
++    'honest-ess.json': ('secondary', 0, True, 'ESS-emulation'),
++    'planted.json': ('secondary', 1, True, 'ESS-emulation'),
++}
++
++
++class Refused(Exception):
++    """Evidence could not establish the bounded replay claim."""
++
++
++class ReplayLifecycle:
++    """One public-event protocol, used live and when re-reading retained evidence.
++
++Observation latches errors rather than changing unittest's control flow. Fixture
++errors remain normal recorded results; they can never finalize complete evidence.
++"""
++    ORIGINAL = frozenset({'original-response', 'cli-start', 'original-cli'})
++    COMPLETION = frozenset({'additional-cli', 'original-verified'})
++    NEGATIVE = frozenset({'addError', 'addFailure', 'addSkip',
++                          'addExpectedFailure', 'addUnexpectedSuccess'})
++
++    def __init__(self, required):
++        self.required = list(required)
++        if not self.required or len(set(self.required)) != len(self.required):
++            raise Refused('invalid required lifecycle selection')
++        self.phase = 'setup'
++        self.active = None
++        self.outcome = False
++        self.test_failed = False
++        self.next_test = 0
++        self.successes = []
++        self.errors = []
++        self.provenance_seen = False
++
++    def require_active(self, story):
++        if (self.phase != 'running' or self.active != story or
++                self.outcome):
++            raise Refused('capture/result lacks its matching active test')
++
++    def observe(self, event):
++        try:
++            self._step(event['kind'], event['data'])
++        except (Refused, KeyError, TypeError, IndexError, AttributeError) as exc:
++            self.errors.append(str(exc))
++
++    def _step(self, kind, data):
++        if kind == 'provenance':
++            if self.phase != 'setup' or self.provenance_seen:
++                raise Refused('provenance is setup metadata only')
++            self.provenance_seen = True
++        elif kind == 'startTestRun':
++            if self.phase != 'setup':
++                raise Refused('duplicate or misplaced run start')
++            self.phase = 'running'
++        elif kind == 'startTest':
++            if (self.phase != 'running' or self.active is not None or
++                    self.next_test >= len(self.required) or
++                    data['test_id'] != self.required[self.next_test]):
++                self.errors.append('test start outside exact ordered lifecycle')
++            self.active = data['test_id']
++            if self.active in self.required:
++                self.next_test = self.required.index(self.active)
++            self.outcome = False
++            self.test_failed = False
++        elif kind in ('addSuccess', 'addSubTest'):
++            self.require_active(data['test_id'])
++            if kind == 'addSubTest':
++                if data['error'] is not None:
++                    self.errors.append('failed subtest')
++                    self.test_failed = True
++            else:
++                if self.test_failed:
++                    raise Refused('success after failed subtest')
++                self.successes.append(data['test_id'])
++                self.outcome = True
++        elif kind == 'stopTest':
++            if (self.phase != 'running' or self.active != data['test_id'] or
++                    not (self.outcome or self.test_failed)):
++                self.errors.append('test stop without matching start and outcome')
++            self.active = None
++            self.next_test += 1
++        elif kind == 'stopTestRun':
++            if (self.phase != 'running' or self.active is not None or
++                    self.next_test != len(self.required)):
++                raise Refused('run stop before all required tests finish')
++            self.phase = 'finished'
++        elif kind in self.NEGATIVE:
++            self.errors.append('negative or fixture callback: ' + kind)
++            if self.active is not None and data.get('test_id') == self.active:
++                self.outcome = True
++                self.test_failed = True
++        elif kind in self.ORIGINAL:
++            if data['story'] not in STORIES:
++                raise Refused('original capture is not a named story')
++            self.require_active(data['story'])
++        elif kind in self.COMPLETION:
++            if self.errors:
++                raise Refused('completion follows an invalid lifecycle')
++            self.finish()
++        else:
++            raise Refused('unknown replay event: ' + str(kind))
++
++    def finish(self, summary=None):
++        if (self.errors or self.phase != 'finished' or self.active is not None or
++                self.next_test != len(self.required) or self.successes != self.required):
++            raise Refused('incomplete lifecycle: ' + '; '.join(self.errors))
++        if summary is not None and (
++                type(summary.get('ordinary_tests_run')) is not int or
++                summary['ordinary_tests_run'] != self.next_test or
++                summary.get('ordinary_was_successful') is not True or
++                summary.get('named_success_callbacks') != self.successes):
++            raise Refused('structured ordinary summary contradicts lifecycle')
++        return True
++
++
++def validate_lifecycle(events, required, summary=None):
++    state = ReplayLifecycle(required)
++    for event in events:
++        state.observe(event)
++    return state.finish(summary)
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def encoded(value):
++    return (json.dumps(value, sort_keys=True, ensure_ascii=True, indent=2)
++            + '\n').encode()
++
++
++class Store:
++    """Exclusive new run directory; every event is immutable and hash checked."""
++    def __init__(self, root, run_id):
++        if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', run_id):
++            raise Refused('invalid run identity')
++        self.root = Path(root)
++        self.root.mkdir(parents=True, exist_ok=False)
++        (self.root / 'blobs').mkdir()
++        self.run_id = run_id
++        self.events = []
++        self.files = {}
++        self.lifecycle = None
++
++    def write(self, name, data):
++        with (self.root / name).open('xb') as handle:
++            handle.write(data)
++            handle.flush()
++        self.files[name] = digest(data)
++
++    def blob(self, data):
++        if not isinstance(data, bytes):
++            raise Refused('artifact must be original bytes')
++        name = 'blobs/' + digest(data)
++        path = self.root / name
++        if path.exists():
++            if path.read_bytes() != data:
++                raise Refused('blob collision or corruption')
++        else:
++            self.write(name, data)
++        return {'$blob': name, 'sha256': digest(data), 'bytes': len(data)}
++
++    def emit(self, kind, data):
++        event = {'run_id': self.run_id, 'stage': STAGE,
++                 'sequence': len(self.events), 'kind': kind, 'data': data}
++        self.write(f'event-{len(self.events):05d}.json', encoded(event))
++        self.events.append(event)
++        if self.lifecycle is not None:
++            self.lifecycle.observe(event)
++
++    def read_blob(self, ref):
++        if ref.get('$blob') != 'blobs/' + ref.get('sha256', ''):
++            raise Refused('invalid blob reference')
++        if not re.fullmatch(r'[0-9a-f]{64}', ref['sha256']):
++            raise Refused('invalid blob digest')
++        body = (self.root / ref['$blob']).read_bytes()
++        if digest(body) != ref['sha256'] or len(body) != ref['bytes']:
++            raise Refused('changed artifact bytes')
++        return body
++
++    def audit(self):
++        actual = {p.relative_to(self.root).as_posix()
++                  for p in self.root.rglob('*') if p.is_file()}
++        if actual != set(self.files):
++            raise Refused('missing or unexpected artifact')
++        for name, sha in self.files.items():
++            path = self.root / name
++            if path.is_symlink() or digest(path.read_bytes()) != sha:
++                raise Refused('changed artifact: ' + name)
++        for i, expected in enumerate(self.events):
++            event = json.loads((self.root / f'event-{i:05d}.json').read_bytes())
++            if event != expected or event['run_id'] != self.run_id or event['stage'] != STAGE:
++                raise Refused('wrong-run or changed event')
++        return dict(self.files)
++
++
++def _head(conn, tenant):
++    with conn.cursor() as cur:
++        cur.execute('SELECT head_seq, head_hash FROM spine.chain_state '
++                    'WHERE tenant_id = %s', (tenant,))
++        seq, value = cur.fetchone()
++    return f'{seq}:{bytes(value).hex()}'
++
++
++def _option(argv, name):
++    if argv.count(name) != 1 or argv.index(name) + 1 >= len(argv):
++        raise Refused('missing or duplicate option ' + name)
++    return argv[argv.index(name) + 1]
++
++
++class Capture:
++    """One source-bound replay's explicit responses and original CLI calls."""
++    def __init__(self, store, source, verifier, openssl):
++        self.store = store
++        self.source = source
++        self.source_id = digest(encoded(source))
++        self.verifier = Path(verifier).resolve()
++        self.verifier_sha = digest(self.verifier.read_bytes())
++        self.openssl = Path(openssl).resolve()
++        self.toolchain = {
++            'python': sys.version, 'executable': sys.executable,
++            'python_sha256': digest(Path(sys.executable).resolve().read_bytes()),
++            'openssl_path': str(self.openssl),
++            'openssl_sha256': digest(self.openssl.read_bytes()),
++        }
++        self.responses = {}
++        self.calls = {}
++        self.started_calls = {}
++        self.closed = False
++        store.emit('provenance', {'source': source, 'source_id': self.source_id,
++                                 'verifier_sha256': self.verifier_sha,
++                                 'verifier_path': str(self.verifier),
++                                 'toolchain': self.toolchain})
++
++    def check_story(self, test):
++        story = test.id()
++        if self.closed or story not in STORIES:
++            raise Refused('capture outside the five checked stories')
++        if self.store.lifecycle is None:
++            raise Refused('capture has no active test lifecycle')
++        self.store.lifecycle.require_active(story)
++        return story
++
++    def retain_response(self, test, label, response, ca_path, before):
++        story = self.check_story(test)
++        if label not in ('primary', 'secondary') or (story, label) in self.responses:
++            raise Refused('unexpected or duplicate original response')
++        if before is None or before['story'] != story:
++            raise Refused('response lacks its before-head observation')
++        after = _head(test.conn, before['tenant'])
++        if response.status_code != 200 or before['head'] != after:
++            raise Refused('response failed or head changed around export')
++        raw = response.content
++        events = json.loads(raw)['events']
++        tail = max(events, key=lambda event: event['seq'])
++        observed = f"{tail['seq']}:{base64.b64decode(tail['row_hash'], validate=True).hex()}"
++        if observed != after:
++            raise Refused('original response does not reach independently read head')
++        record = {
++            'story': story, 'label': label, 'source_id': self.source_id,
++            'body': self.store.blob(raw), 'ca': self.store.blob(Path(ca_path).read_bytes()),
++            'head': after, 'before_head': before['head'], 'after_head': after,
++            'head_origin': 'extra capture-only fixture DB reads bracketing this response',
++            'trust_origin': 'fictional local test authority; public CA only; validity is time limited',
++            'observed_at': datetime.now(timezone.utc).isoformat(),
++            'verifier_sha256': self.verifier_sha, 'mode': 'ordinary',
++        }
++        self.responses[story, label] = record
++        self.store.emit('original-response', record)
++
++    def start_call(self, test, label, argv):
++        story = self.check_story(test)
++        if label not in CONTROLS[story] or (story, label) in self.started_calls:
++            raise Refused('unexpected or repeated CLI start')
++        argv = list(argv)
++        if len(argv) < 5 or argv[0] != sys.executable or Path(argv[1]).resolve() != self.verifier:
++            raise Refused('wrong CLI source at start')
++        record = {'story': story, 'label': label, 'argv': argv,
++                  'body': self.store.blob(Path(argv[2]).read_bytes()),
++                  'ca': self.store.blob(Path(_option(argv, '--ca')).read_bytes()),
++                  'source_id': self.source_id, 'verifier_sha256': self.verifier_sha}
++        self.started_calls[story, label] = record
++        self.store.emit('cli-start', record)
++
++    def retain_call(self, test, label, result):
++        story = self.check_story(test)
++        if label not in CONTROLS[story] or (story, label) in self.calls:
++            raise Refused('unexpected or duplicate original CLI invocation')
++        response_label, expected, pinned, mode = CONTROLS[story][label]
++        original = self.responses.get((story, response_label))
++        if original is None:
++            raise Refused('CLI has no retained original response')
++        argv = list(result.args)
++        if len(argv) < 5 or argv[0] != sys.executable or Path(argv[1]).resolve() != self.verifier:
++            raise Refused('wrong interpreter or verifier source')
++        if digest(self.verifier.read_bytes()) != self.verifier_sha:
++            raise Refused('verifier source changed')
++        ca = self.store.blob(Path(_option(argv, '--ca')).read_bytes())
++        head = _option(argv, '--head') if '--head' in argv else None
++        actual_mode = 'ESS-emulation' if '--openssl' in argv else 'ordinary'
++        if (ca != original['ca'] or bool(head) != pinned or
++                (pinned and head != original['head']) or actual_mode != mode):
++            raise Refused('CLI trust/head/mode does not match reviewed control')
++        record = {'story': story, 'label': label, 'original': response_label,
++                  'source_id': self.source_id, 'argv': argv,
++                  'body': self.store.blob(Path(argv[2]).read_bytes()), 'ca': ca,
++                  'head': head, 'mode': mode, 'verifier_sha256': self.verifier_sha,
++                  'returncode': result.returncode,
++                  'stdout': result.stdout, 'stderr': result.stderr,
++                  'expected_returncode': expected,
++                  'head_origin': ('existing argv; J5 controls derive from earlier DB-pinned verified tail'
++                                  if story == STORIES[4] and label != 'primary'
++                                  else 'existing argv, unchanged')}
++        if mode == 'ESS-emulation':
++            record['shim'] = self.store.blob(Path(_option(argv, '--openssl')).read_bytes())
++            record['openssl_under_shim'] = self.toolchain
++        started = self.started_calls.get((story, label))
++        if started is None or any(started[k] != record[k] for k in
++                                  ('argv', 'body', 'ca', 'source_id', 'verifier_sha256')):
++            raise Refused('CLI completion differs from retained start')
++        self.calls[story, label] = record
++        self.store.emit('original-cli', record)
++
++    @staticmethod
++    def same_verification(original, call):
++        return all(original[key] == call[key] for key in
++                   ('body', 'ca', 'head', 'source_id', 'verifier_sha256', 'mode'))
++
++    def complete_exports(self, run):
++        validate_lifecycle(self.store.events, REQUIRED)
++        expected_responses = {(s, label) for s in STORIES for label in ('primary', 'secondary')}
++        expected_calls = {(s, label) for s in STORIES for label in CONTROLS[s]}
++        if set(self.responses) != expected_responses or set(self.calls) != expected_calls:
++            raise Refused('incomplete ten-response/fourteen-invocation coverage')
++        for call in self.calls.values():
++            prefix = 'GREEN:' if call['expected_returncode'] == 0 else 'RED ['
++            if call['returncode'] != call['expected_returncode'] or not call['stdout'].startswith(prefix):
++                raise Refused('original CLI outcome does not match control')
++        # Primary inputs must be the raw route bytes, not only another successful control.
++        for story in STORIES:
++            if not self.same_verification(self.responses[story, 'primary'], self.calls[story, 'primary']):
++                raise Refused('primary CLI did not verify exact original response')
++        self.store.audit()
++        if digest(self.verifier.read_bytes()) != self.verifier_sha:
++            raise Refused('verifier changed before additional verification')
++        additional = 0
++        for key, original in self.responses.items():
++            reused = next((c for c in self.calls.values()
++                           if c['returncode'] == 0 and self.same_verification(original, c)), None)
++            if reused:
++                self.store.emit('original-verified', {'story': key[0], 'label': key[1],
++                                                     'existing_cli': [reused['story'], reused['label']]})
++                continue
++            additional += 1
++            if additional > 5:
++                raise Refused('unexpected extra verification scope')
++            argv = [sys.executable, str(self.verifier),
++                    str(self.store.root / original['body']['$blob']), '--ca',
++                    str(self.store.root / original['ca']['$blob']), '--head', original['head']]
++            result = run(argv, capture_output=True, text=True, timeout=600)
++            self.store.emit('additional-cli', {'story': key[0], 'label': key[1],
++                             'argv': argv, 'returncode': result.returncode,
++                             'stdout': result.stdout, 'stderr': result.stderr,
++                             'original': original, 'mode': 'ordinary',
++                             'input_path': argv[2], 'ca_path': argv[4]})
++            if result.returncode != 0 or not result.stdout.startswith('GREEN:') or 'head pinned and reached' not in result.stdout:
++                raise Refused('additional original-export verification failed')
++            self.store.emit('original-verified', {'story': key[0], 'label': key[1],
++                                                 'additional_cli': True})
++        self.store.audit()
++        audit_exports(self.store.events, self.store.read_blob, self.source)
++        self.closed = True
++        return {'original_responses': 10, 'original_cli': 14,
++                'additional_cli': additional, 'originals_verified': 10}
++
++
++def audit_exports(events, read_blob, source):
++    """Reconstruct coverage from retained events, not headline result counts."""
++    provenances = [e['data'] for e in events if e['kind'] == 'provenance']
++    if len(provenances) != 1 or provenances[0]['source'] != source:
++        raise Refused('missing or changed source provenance')
++    provenance = provenances[0]
++    source_id = digest(encoded(source))
++    if provenance['source_id'] != source_id:
++        raise Refused('wrong source identity')
++    responses, calls, extras, verified, starts = {}, {}, {}, {}, {}
++    for event in events:
++        kind, data = event['kind'], event['data']
++        if kind not in ('original-response', 'cli-start', 'original-cli', 'additional-cli', 'original-verified'):
++            continue
++        key = (data['story'], data['label'])
++        table = {'original-response': responses, 'original-cli': calls,
++                 'additional-cli': extras, 'original-verified': verified, 'cli-start': starts}[kind]
++        if key in table:
++            raise Refused('duplicate retained coverage record')
++        if kind == 'original-response':
++            if key[0] not in STORIES or key[1] not in ('primary', 'secondary'):
++                raise Refused('unexpected original response')
++            if (data['source_id'] != source_id or data['mode'] != 'ordinary' or
++                    data['verifier_sha256'] != provenance['verifier_sha256'] or
++                    data['head'] != data['before_head'] or data['head'] != data['after_head']):
++                raise Refused('original trust/source/head identity differs')
++            raw = read_blob(data['body'])
++            read_blob(data['ca'])
++            tail = max(json.loads(raw)['events'], key=lambda e: e['seq'])
++            if f"{tail['seq']}:{base64.b64decode(tail['row_hash'], validate=True).hex()}" != data['head']:
++                raise Refused('retained original does not reach observed head')
++        elif kind == 'cli-start':
++            if key[0] not in CONTROLS or key[1] not in CONTROLS[key[0]]:
++                raise Refused('unexpected CLI start')
++            read_blob(data['body']); read_blob(data['ca'])
++        elif kind == 'original-cli':
++            if key[0] not in CONTROLS or key[1] not in CONTROLS[key[0]]:
++                raise Refused('unexpected original CLI')
++            started = starts.get(key)
++            if started is None or any(started[k] != data[k] for k in
++                                      ('argv', 'body', 'ca', 'source_id', 'verifier_sha256')):
++                raise Refused('CLI completion lacks matching start')
++            label, expected, pinned, mode = CONTROLS[key[0]][key[1]]
++            original = responses.get((key[0], label))
++            if original is None:
++                raise Refused('CLI precedes original')
++            if (data['original'] != label or data['expected_returncode'] != expected or
++                    data['returncode'] != expected or data['mode'] != mode or
++                    data['source_id'] != source_id or data['ca'] != original['ca'] or
++                    data['verifier_sha256'] != original['verifier_sha256'] or
++                    data['head'] != (original['head'] if pinned else None) or
++                    not data['stdout'].startswith('GREEN:' if expected == 0 else 'RED [')):
++                raise Refused('retained CLI result/trust/control mismatch')
++            read_blob(data['body']); read_blob(data['ca'])
++            argv = data['argv']
++            if (argv[0] != provenance['toolchain']['executable'] or
++                    str(Path(argv[1]).resolve()) != provenance['verifier_path']):
++                raise Refused('retained CLI source path mismatch')
++            expected_argv = argv[:3] + ['--ca', _option(argv, '--ca')]
++            if mode == 'ESS-emulation':
++                read_blob(data['shim'])
++                expected_argv += ['--openssl', _option(argv, '--openssl'), '--explain']
++                if data['openssl_under_shim'] != provenance['toolchain']:
++                    raise Refused('ESS underlying toolchain differs')
++            if pinned:
++                expected_argv += ['--head', original['head']]
++            if argv != expected_argv:
++                raise Refused('retained argv differs from existing control')
++        elif kind == 'additional-cli':
++            original = responses.get(key)
++            if (original is None or data['original'] != original or data['mode'] != 'ordinary' or
++                    data['returncode'] != 0 or not data['stdout'].startswith('GREEN:') or
++                    'head pinned and reached' not in data['stdout'] or
++                    data['argv'] != [provenance['toolchain']['executable'], provenance['verifier_path'],
++                                     data['input_path'], '--ca', data['ca_path'], '--head', original['head']] or
++                    not data['input_path'].endswith('/' + original['body']['$blob']) or
++                    not data['ca_path'].endswith('/' + original['ca']['$blob'])):
++                raise Refused('additional original verification is not successful')
++        else:
++            original = responses.get(key)
++            if original is None:
++                raise Refused('verification has no original')
++            if 'existing_cli' in data:
++                call = calls.get(tuple(data['existing_cli']))
++                if call is None or call['returncode'] != 0 or not Capture.same_verification(original, call):
++                    raise Refused('reused invocation does not verify exact original')
++            elif data.get('additional_cli') is not True or key not in extras:
++                raise Refused('original verification lacks a successful invocation')
++        table[key] = data
++    expected_responses = {(s, label) for s in STORIES for label in ('primary', 'secondary')}
++    expected_calls = {(s, label) for s in STORIES for label in CONTROLS[s]}
++    if (set(responses) != expected_responses or set(calls) != expected_calls or
++            set(starts) != expected_calls or
++            set(verified) != expected_responses or len(extras) > 5):
++        raise Refused('incomplete retained export coverage')
++    for story in STORIES:
++        if not Capture.same_verification(responses[story, 'primary'], calls[story, 'primary']):
++            raise Refused('primary CLI input is not original bytes')
++    return True
++
++
++_active = None
++
++
++@contextmanager
++def activated(capture):
++    global _active
++    if _active is not None:
++        raise Refused('capture already active')
++    _active = capture
++    try:
++        yield capture
++    finally:
++        _active = None
++
++
++def before_response(test, tenant):
++    if _active is None:
++        return None
++    story = _active.check_story(test)
++    return {'story': story, 'tenant': tenant, 'head': _head(test.conn, tenant)}
++
++
++def response(test, label, served, ca_path, before):
++    if _active is not None:
++        _active.retain_response(test, label, served, ca_path, before)
++
++
++def invocation(test, label, result):
++    if _active is not None:
++        _active.retain_call(test, label, result)
++
++
++def before_invocation(test, label, argv):
++    if _active is not None:
++        _active.start_call(test, label, argv)
+diff --git a/packages/spine/tests/test_journey_1_member_reports.py b/packages/spine/tests/test_journey_1_member_reports.py
+index 7e1071f6..9f820fea 100644
+--- a/packages/spine/tests/test_journey_1_member_reports.py
++++ b/packages/spine/tests/test_journey_1_member_reports.py
+@@ -133,6 +133,8 @@ import subprocess
+ import sys
+ import tempfile
+ import unittest
++
++from packages.spine.tests import stranger_capture as capture
+ import uuid
+ from datetime import timedelta
+ 
+@@ -775,7 +777,10 @@ class JourneyOne(unittest.TestCase):
+             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                         "WHERE tenant_id = %s", (T1,))
+             head_seq, head_hash = cur.fetchone()
+-        bundle = self.client.get(f"/api/console/cards/{first}/export").json()
++        capture_before = capture.before_response(self, T1)
++        captured_response = self.client.get(f"/api/console/cards/{first}/export")
++        capture.response(self, "secondary", captured_response, ca_path, capture_before)
++        bundle = captured_response.json()
+         [mine] = [e for e in bundle["events"] if e["card_id"] == first
+                   and e["literal"] == "report.received"]
+         mine["actor_ref"] = WREN
+@@ -784,10 +789,12 @@ class JourneyOne(unittest.TestCase):
+         forged_path = os.path.join(d, "re-attributed.json")
+         with open(forged_path, "w", encoding="utf-8") as f:
+             json.dump(bundle, f)
++        capture.before_invocation(self, "rewrite", [sys.executable, VERIFIER, forged_path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
+         refused = subprocess.run(
+             [sys.executable, VERIFIER, forged_path, "--ca", ca_path,
+              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+             capture_output=True, text=True, timeout=600)
++        capture.invocation(self, "rewrite", refused)
+         self.assertEqual(refused.returncode, 1,
+                          refused.stdout + refused.stderr)
+         self.assertTrue(refused.stdout.startswith("RED [canonical]"),
+diff --git a/packages/spine/tests/test_journey_2_operator_accepts.py b/packages/spine/tests/test_journey_2_operator_accepts.py
+index 7322d1b2..2e7695cc 100644
+--- a/packages/spine/tests/test_journey_2_operator_accepts.py
++++ b/packages/spine/tests/test_journey_2_operator_accepts.py
+@@ -151,6 +151,8 @@ import sys
+ import tempfile
+ import time
+ import unittest
++
++from packages.spine.tests import stranger_capture as capture
+ from datetime import datetime, timedelta, timezone
+ from unittest import mock
+ 
+@@ -807,7 +809,10 @@ class OperatorAccepts(unittest.TestCase):
+                         "WHERE tenant_id = %s", (T1,))
+             head_seq, head_hash = cur.fetchone()
+         self._sign_in(DISPATCHER)
+-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
++        capture_before = capture.before_response(self, T1)
++        captured_response = self.client.get(f"/api/console/cards/{card}/export")
++        capture.response(self, "secondary", captured_response, ca_path, capture_before)
++        bundle = captured_response.json()
+         forged_bundle = copy.deepcopy(bundle)
+         [mine] = [e for e in forged_bundle["events"] if e["card_id"] == card
+                   and e["literal"] == "assign.acknowledged"]
+@@ -817,10 +822,12 @@ class OperatorAccepts(unittest.TestCase):
+         path = os.path.join(work, "re-attributed.json")
+         with open(path, "w", encoding="utf-8") as f:
+             json.dump(forged_bundle, f)
++        capture.before_invocation(self, "rewrite", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
+         refused = subprocess.run(
+             [sys.executable, VERIFIER, path, "--ca", ca_path,
+              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+             capture_output=True, text=True, timeout=600)
++        capture.invocation(self, "rewrite", refused)
+         self.assertEqual(refused.returncode, 1,
+                          refused.stdout + refused.stderr)
+         self.assertTrue(refused.stdout.startswith("RED [canonical]"),
+diff --git a/packages/spine/tests/test_journey_3_recipient_guided.py b/packages/spine/tests/test_journey_3_recipient_guided.py
+index dc6003c0..ccaaa5c9 100644
+--- a/packages/spine/tests/test_journey_3_recipient_guided.py
++++ b/packages/spine/tests/test_journey_3_recipient_guided.py
+@@ -157,6 +157,8 @@ import sys
+ import tempfile
+ import time
+ import unittest
++
++from packages.spine.tests import stranger_capture as capture
+ import uuid
+ from datetime import datetime, timedelta, timezone
+ from urllib.parse import urlsplit
+@@ -531,7 +533,10 @@ class RecipientGuided(unittest.TestCase):
+             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
+                         "WHERE tenant_id = %s", (T1,))
+             head_seq, head_hash = cur.fetchone()
+-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
++        capture_before = capture.before_response(self, T1)
++        captured_response = self.client.get(f"/api/console/cards/{card}/export")
++        capture.response(self, "secondary", captured_response, ca_path, capture_before)
++        bundle = captured_response.json()
+         [dressed] = [e for e in bundle["events"] if e["card_id"] == card
+                      and e["literal"] == "delivery.state_changed"
+                      and e["payload"]["to"] == "failed"]
+@@ -541,10 +546,12 @@ class RecipientGuided(unittest.TestCase):
+         path = os.path.join(d, "dressed.json")
+         with open(path, "w", encoding="utf-8") as f:
+             json.dump(bundle, f)
++        capture.before_invocation(self, "rewrite", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
+         stranger = subprocess.run(
+             [sys.executable, VERIFIER, path, "--ca", ca_path,
+              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+             capture_output=True, text=True, timeout=600)
++        capture.invocation(self, "rewrite", stranger)
+         self.assertEqual(stranger.returncode, 1,
+                          stranger.stdout + stranger.stderr)
+         self.assertTrue(stranger.stdout.startswith("RED [canonical]"),
+diff --git a/packages/spine/tests/test_journey_4_maintainer_recovers.py b/packages/spine/tests/test_journey_4_maintainer_recovers.py
+index 02b2c2c3..bed5c081 100644
+--- a/packages/spine/tests/test_journey_4_maintainer_recovers.py
++++ b/packages/spine/tests/test_journey_4_maintainer_recovers.py
+@@ -137,6 +137,8 @@ import sys
+ import tempfile
+ import time
+ import unittest
++
++from packages.spine.tests import stranger_capture as capture
+ from unittest import mock
+ 
+ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+@@ -540,7 +542,10 @@ class MaintainerRecovers(unittest.TestCase):
+         # …and the stranger refuses the night rewritten: the walk made to
+         # name another seat is RED in the CLI's own process.
+         self._sign_in()
+-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
++        capture_before = capture.before_response(self, loop.T1)
++        captured_response = self.client.get(f"/api/console/cards/{card}/export")
++        capture.response(self, "secondary", captured_response, ca_path, capture_before)
++        bundle = captured_response.json()
+         [walk] = [e for e in bundle["events"] if e["card_id"] == card
+                   and e["literal"] == "restore_reach.resolved"]
+         walk["actor_ref"] = loop.OTHER_SEAT
+@@ -549,9 +554,11 @@ class MaintainerRecovers(unittest.TestCase):
+         path = os.path.join(d, "rewritten.json")
+         with open(path, "w", encoding="utf-8") as f:
+             json.dump(bundle, f)
++        capture.before_invocation(self, "rewrite", [sys.executable, tpv.VERIFIER, path, '--ca', ca_path])
+         r = subprocess.run([sys.executable, tpv.VERIFIER, path,
+                             "--ca", ca_path],
+                            capture_output=True, text=True, timeout=600)
++        capture.invocation(self, "rewrite", r)
+         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+         self.assertTrue(r.stdout.startswith(
+             f"RED [canonical]: event seq {walk['seq']} "), r.stdout)
+diff --git a/packages/spine/tests/test_journey_5_verifier_establishes.py b/packages/spine/tests/test_journey_5_verifier_establishes.py
+index a72521d0..d3f136d6 100644
+--- a/packages/spine/tests/test_journey_5_verifier_establishes.py
++++ b/packages/spine/tests/test_journey_5_verifier_establishes.py
+@@ -91,6 +91,8 @@ import subprocess
+ import sys
+ import tempfile
+ import unittest
++
++from packages.spine.tests import stranger_capture as capture
+ from datetime import datetime, timedelta, timezone
+ 
+ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+@@ -132,9 +134,11 @@ class VerifierEstablishes(unittest.TestCase):
+         path = os.path.join(self.workdir, name)
+         with open(path, "w", encoding="utf-8") as f:
+             json.dump(bundle, f)
++        capture.before_invocation(self, name, [sys.executable, tpv.VERIFIER, path, '--ca', self.ca_path, *args])
+         r = subprocess.run(
+             [sys.executable, tpv.VERIFIER, path, "--ca", self.ca_path, *args],
+             capture_output=True, text=True, timeout=600)
++        capture.invocation(self, name, r)
+         return r.returncode, r.stdout + r.stderr
+ 
+     def test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE(
+@@ -264,7 +268,10 @@ class VerifierEstablishes(unittest.TestCase):
+             "the human who made it — the machine, another seat, or one "
+             "approval too many or too few")
+         self._sign_in()
+-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
++        capture_before = capture.before_response(self, loop.T1)
++        captured_response = self.client.get(f"/api/console/cards/{card}/export")
++        capture.response(self, "secondary", captured_response, self.ca_path, capture_before)
++        bundle = captured_response.json()
+         self.assertEqual(sorted(bundle["events"], key=lambda e: e["seq"]),
+                          events, "the operator's copy is not the verified one")
+         self.assertIn(back["checkpoint_id"],
+diff --git a/packages/spine/tests/test_lifecycle.py b/packages/spine/tests/test_lifecycle.py
+index e9cef7c0..a2f042aa 100644
+--- a/packages/spine/tests/test_lifecycle.py
++++ b/packages/spine/tests/test_lifecycle.py
+@@ -1532,18 +1532,23 @@ class Lifecycle(unittest.TestCase):
+         for base in ("resolved_pending_proof", "resolved",
+                      "closed_unverified", "closed_not_campus", "merged"):
+             with self.subTest(base=base):
+-                with self.conn.cursor() as cur:
+-                    cur.execute(
+-                        "UPDATE spine.cards SET base = %s, resolve = %s, "
+-                        "protect = 'protect_complete' WHERE tenant_id = %s "
+-                        "AND card_id = %s",
+-                        (base, "closed_unverified"
+-                         if base == "closed_unverified"
+-                         else "verified_resolved", T1, card))
+-                self.assertEqual(
+-                    self._would_arm(draft), 0,
+-                    f"an approved ordinary notice on a {base!r} card was "
+-                    "put on the rail toward the wire")
++                # PR-42: this state is now uncommittable. Retain the real
++                # rail guard witness in a rollback-only enclosing transaction;
++                # _would_arm already supports a nested savepoint. Direct-store
++                # tests separately require each final commit to refuse.
++                with self.conn.transaction(force_rollback=True):
++                    with self.conn.cursor() as cur:
++                        cur.execute(
++                            "UPDATE spine.cards SET base = %s, resolve = %s, "
++                            "protect = 'protect_complete' WHERE tenant_id = %s "
++                            "AND card_id = %s",
++                            (base, "closed_unverified"
++                             if base == "closed_unverified"
++                             else "verified_resolved", T1, card))
++                    self.assertEqual(
++                        self._would_arm(draft), 0,
++                        f"an approved ordinary notice on a {base!r} card was "
++                        "put on the rail toward the wire")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/packages/spine/tests/test_living_loop.py b/packages/spine/tests/test_living_loop.py
+index 86419d24..a50ce6a3 100644
+--- a/packages/spine/tests/test_living_loop.py
++++ b/packages/spine/tests/test_living_loop.py
+@@ -77,6 +77,8 @@ import sys
+ import threading
+ import time
+ import unittest
++
++from packages.spine.tests import stranger_capture as capture
+ from unittest import mock
+ from datetime import datetime, timedelta, timezone
+ 
+@@ -2609,17 +2611,21 @@ class LivingLoop(unittest.TestCase):
+ 
+         # ── THE SKEPTIC: the route's bytes, a file, another process.
+         self._sign_in()
++        capture_before = capture.before_response(self, T1)
+         served = self.client.get(f"/api/console/cards/{card}/export")
+         self.assertEqual(served.status_code, 200, served.text)
++        capture.response(self, "primary", served, ca_path, capture_before)
+         d = tempfile.mkdtemp(prefix="libration-terminal-proof-")
+         self.addCleanup(shutil.rmtree, d, True)
+         path = os.path.join(d, "proof.json")
+         with open(path, "wb") as f:
+             f.write(served.content)
++        capture.before_invocation(self, "primary", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
+         skeptic = subprocess.run(
+             [sys.executable, VERIFIER, path, "--ca", ca_path,
+              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
+             capture_output=True, text=True, timeout=600)
++        capture.invocation(self, "primary", skeptic)
+         self.assertEqual(skeptic.returncode, 0,
+                          skeptic.stdout + skeptic.stderr)
+         self.assertTrue(skeptic.stdout.startswith("GREEN:"), skeptic.stdout)
+diff --git a/packages/spine/tests/test_store_hold_api.py b/packages/spine/tests/test_store_hold_api.py
+new file mode 100644
+index 00000000..5af7642d
+--- /dev/null
++++ b/packages/spine/tests/test_store_hold_api.py
+@@ -0,0 +1,166 @@
++"""Real HTTP refusal at an approval's outer commit and an old RR snapshot.
++
++The wrapper supplies a competing SQL writer or an enclosing transaction;
++it calls the real approval, never substitutes a database error or a lock.
++"""
++import json
++import unittest
++from unittest.mock import patch
++
++import psycopg
++
++from packages.spine.api import console_api
++from packages.spine.tests import db_util, test_lifecycle as lifecycle
++
++
++class StoreHoldAPI(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        lifecycle.initialize_lifecycle(cls)
++        cls.addClassCleanup(cls.conn.close)
++        from fastapi.testclient import TestClient
++        app = cls.client.app
++        cls.client.close()
++        cls.client = TestClient(app, raise_server_exceptions=False)
++        cls.addClassCleanup(cls.client.close)
++
++    _drafted = lifecycle.Lifecycle._drafted
++    _sign_in = lifecycle.Lifecycle._sign_in
++
++    def _snapshot(self, card):
++        return self.conn.execute(
++            "SELECT (SELECT count(*) FROM spine.approvals WHERE card_id=%s),"
++            "(SELECT count(*) FROM spine.event_staging WHERE card_id=%s "
++            "AND literal='notice.approved'),"
++            "(SELECT base FROM spine.cards WHERE card_id=%s),"
++            "(SELECT state FROM spine.notices WHERE card_id=%s)",
++            (card, card, card, card)).fetchone()
++
++    def _exercise(self, *, serial):
++        notice, card, _ = self._drafted('race1' if serial else 'race0', routed=True)
++        self.assertEqual(self._sign_in().status_code, 200)
++        before = self._snapshot(card)
++        real_approval = console_api.record_approval
++        observations = []
++        calls = []
++
++        def enclosing_act(conn, **kwargs):
++            calls.append(kwargs['notice_id'])
++            try:
++                with conn.transaction():
++                    if serial:
++                        conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                        conn.execute('SELECT protect FROM spine.cards WHERE card_id=%s',
++                                     (card,)).fetchone()
++                        # A separate real connection commits a relevant child
++                        # change after the route's transaction took its snapshot.
++                        self.conn.execute("UPDATE spine.audiences SET status='discharged',"
++                                          "discharge_reason='fictional second writer',"
++                                          "discharged_by='fixture-operator' WHERE card_id=%s",
++                                          (card,))
++                    approved = real_approval(conn, **kwargs)
++                    if not serial:
++                        self.assertIsNotNone(approved)
++                        self.assertEqual(conn.execute(
++                            'SELECT count(*) FROM spine.approvals WHERE card_id=%s',
++                            (card,)).fetchone()[0], before[0] + 1)
++                        # The nested real approval has returned. Only the outer
++                        # commit can reject this subsequent contradictory writer.
++                        conn.execute("UPDATE spine.cards SET base='closed_not_campus' "
++                                     'WHERE card_id=%s', (card,))
++                    return approved
++            except psycopg.Error as exc:
++                observations.append({'sqlstate': exc.sqlstate,
++                                     'constraint': exc.diag.constraint_name})
++                raise
++
++        with patch.object(console_api, 'record_approval', enclosing_act):
++            response = self.client.post(f'/api/console/notices/{notice}/approve',
++                                        json={'reason': 'fictional private reason'})
++        after = self._snapshot(card)
++        print('STORE_API', json.dumps({'serial': serial, 'status': response.status_code,
++              'body': response.text, 'database_errors': observations,
++              'before': before, 'after': after, 'calls': len(calls)}), flush=True)
++        self.assertEqual(observations, [{'sqlstate': '40001' if serial else '23514',
++                                        'constraint': None if serial else 'card_hold_consistency'}])
++        self.assertEqual(after, before, 'the refused API act left approval/state/seal residue')
++        self.assertEqual(len(calls), 1, 'an aborted act must not be blindly retried')
++        self.assertEqual(response.status_code, 409, response.text)
++        self.assertIn('current step', response.json()['detail'])
++        self.assertNotIn('Nothing was written', response.json()['detail'])
++        for secret in (card, notice, 'fictional private reason', 'CONTEXT', 'UPDATE spine'):
++            self.assertNotIn(secret, response.text)
++
++    def test_outer_commit_refuses_after_real_nested_approval_returned(self):
++        self._exercise(serial=False)
++
++    def test_real_old_snapshot_40001_is_a_safe_http_refusal_without_retry(self):
++        self._exercise(serial=True)
++
++    def _prefix_commit_then_refusal(self, *, serial):
++        from fastapi import FastAPI
++        from fastapi.testclient import TestClient
++
++        notice, card, _ = self._drafted('apprv' if serial else 'guard', routed=True)
++        before = self._snapshot(card)
++        errors, calls = [], []
++        app = FastAPI()
++
++        @app.post('/boundary-witness')
++        def boundary_witness():
++            # A test-only HTTP entry to the REAL shared connection context.
++            # This demonstrates its scope; it is not an organic confession race.
++            with console_api._conn() as conn:
++                calls.append('entered')
++                conn.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
++                             "VALUES (%s,%s,'notice.drafted',%s::jsonb)",
++                             (db_util.TENANT, card, json.dumps({
++                                 'fixture': 'durable prefix',
++                                 '_actor': {'type': 'system_job', 'ref': 'store-fixture'}})))
++                try:
++                    with conn.transaction():
++                        if serial:
++                            conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                            conn.execute('SELECT protect FROM spine.cards WHERE card_id=%s',
++                                         (card,)).fetchone()
++                            self.conn.execute("UPDATE spine.audiences SET status='discharged',"
++                                              "discharge_reason='fictional second writer',"
++                                              "discharged_by='fixture-operator' WHERE card_id=%s",
++                                              (card,))
++                            conn.execute('UPDATE spine.cards SET protect=protect WHERE card_id=%s',
++                                         (card,))
++                        else:
++                            conn.execute("UPDATE spine.cards SET base='closed_not_campus' "
++                                         'WHERE card_id=%s', (card,))
++                except psycopg.Error as exc:
++                    errors.append({'sqlstate': exc.sqlstate,
++                                   'constraint': exc.diag.constraint_name})
++                    raise
++            return {'completed': True}
++
++        with TestClient(app) as client:
++            response = client.post('/boundary-witness')
++        durable = self.conn.execute("SELECT count(*) FROM spine.event_staging WHERE card_id=%s "
++                                    "AND payload->>'fixture'='durable prefix'", (card,)).fetchone()[0]
++        print('STORE_API_PREFIX', json.dumps({'serial': serial, 'status': response.status_code,
++              'body': response.text, 'database_errors': errors,
++              'durable_earlier_rows': durable, 'before': before,
++              'after': self._snapshot(card), 'calls': len(calls)}), flush=True)
++        self.assertEqual(errors, [{'sqlstate': '40001' if serial else '23514',
++                                   'constraint': None if serial else 'card_hold_consistency'}])
++        self.assertEqual(durable, 1, 'the earlier real commit must remain')
++        self.assertEqual(self._snapshot(card), before, 'the later step must roll back')
++        self.assertEqual(len(calls), 1)
++        self.assertEqual(response.status_code, 409)
++        for secret in (card, notice, 'durable prefix', 'CONTEXT', 'UPDATE spine'):
++            self.assertNotIn(secret, response.text)
++        self.assertNotIn('Nothing was written', response.json()['detail'])
++        self.assertIn('current step', response.json()['detail'])
++
++    def test_named_hold_refusal_does_not_deny_an_earlier_real_commit(self):
++        self._prefix_commit_then_refusal(serial=False)
++
++    def test_serialization_refusal_does_not_deny_an_earlier_real_commit(self):
++        self._prefix_commit_then_refusal(serial=True)
+diff --git a/packages/spine/tests/test_store_hold_upgrade.py b/packages/spine/tests/test_store_hold_upgrade.py
+new file mode 100644
+index 00000000..b3b54802
+--- /dev/null
++++ b/packages/spine/tests/test_store_hold_upgrade.py
+@@ -0,0 +1,168 @@
++"""Upgrade real pre-0126 data, refusing invalid history without changing it."""
++import json
++import threading
++import time
++import unittest
++from unittest.mock import patch
++
++import psycopg
++
++from packages.spine.tests import db_util, test_store_terminal_holds as rows
++
++MIGRATION = db_util.REPO / 'db/migrations/0126_stored_terminal_holds.sql'
++
++
++class StoreHoldUpgrade(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        # A declared historical fixture, not a change to the migration runner.
++        # The exact old files still run; only the candidate is applied later.
++        with patch.object(db_util, 'MIGRATIONS', [p for p in db_util.MIGRATIONS
++                                               if p.name < MIGRATION.name]):
++            db_util.start_db()
++        cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
++        cls.addClassCleanup(cls.admin.close)
++        cls.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (rows.T1,))
++        cls.admin.execute("INSERT INTO spine.tenants (tenant_id,slug,display_name,synthetic) "
++                          "VALUES (%s,'old-hold-fixture','Old Hold College',true)", (rows.T2,))
++
++    _axes = staticmethod(rows.StoredTerminalHolds._axes)
++    _card = rows.StoredTerminalHolds._card
++    _aud = staticmethod(rows.StoredTerminalHolds._aud)
++    _notice = staticmethod(rows.StoredTerminalHolds._notice)
++    _readback = rows.StoredTerminalHolds._readback
++
++    def _history(self, cards):
++        # Full stored business rows, including the immutable approval bytes.
++        return {table: self.admin.execute(
++            f'SELECT to_jsonb(r) FROM spine.{table} r WHERE card_id=ANY(%s::uuid[]) '
++            'ORDER BY to_jsonb(r)::text', (cards,)).fetchall()
++            for table in ('cards', 'audiences', 'notices', 'approvals')}
++
++    def _install_behind_old_writer(self, card):
++        installer = psycopg.connect(db_util.DSN, autocommit=True)
++        self.addCleanup(installer.close)
++        installer.execute("SET lock_timeout='8s'")
++        pid = installer.info.backend_pid
++        result = {}
++        def install():
++            try:
++                installer.execute(MIGRATION.read_text(), prepare=False)
++            except Exception as exc:
++                result['error'] = repr(exc)
++            finally:
++                result['done'] = True
++        thread = threading.Thread(target=install)
++        with self.admin.transaction():
++            self.admin.execute('UPDATE spine.cards SET protect=protect WHERE card_id=%s', (card,))
++            thread.start()
++            self.addCleanup(thread.join, 12)
++            deadline = time.monotonic() + 5
++            blocked = False
++            pace = threading.Event()
++            while time.monotonic() < deadline and not result.get('done'):
++                blockers = self.admin.execute('SELECT pg_blocking_pids(%s)', (pid,)).fetchone()[0]
++                if self.admin.info.backend_pid in blockers:
++                    blocked = True
++                    break
++                pace.wait(.01)
++            self.assertTrue(blocked, result)
++            self.assertIsNone(self.admin.execute(
++                "SELECT to_regprocedure('spine.validate_card_holds(uuid,uuid)')").fetchone()[0])
++        thread.join(12)
++        self.assertFalse(thread.is_alive())
++        self.assertEqual(result, {'done': True})
++        print('STORE_UPGRADE_LOCK', json.dumps({'old_writer_blocked_install': blocked,
++              'partial_install_visible': False, 'installed_after_writer_commit': True}), flush=True)
++
++    def test_all_tenant_upgrade_refuses_invalid_history_atomically_then_preserves_valid_rows(self):
++        cases = [(base, leg) for base in (*rows.TERMINALS, 'resolved_pending_proof')
++                 for leg in ('owed', 'flight')]
++        cases.append(('active', 'owed'))  # I1 independently of a terminal.
++        historical_cards = []
++        for base, leg in cases:
++            with self.subTest(base=base, leg=leg):
++                card = self._card(self.admin, base=base, protect='protect_complete')
++                historical_cards.append(card)
++                self._aud(self.admin, card, 'unserved' if leg == 'owed' else 'served')
++                if leg == 'flight':
++                    self._notice(self.admin, card)
++                before = self._history([card])
++                # Audit must cover all rows, not only the selected campus.
++                self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (rows.T2,))
++                with self.assertRaises(psycopg.errors.CheckViolation) as caught:
++                    self.admin.execute(MIGRATION.read_text(), prepare=False)
++                self.admin.execute('ROLLBACK')
++                error = caught.exception
++                self.assertEqual(error.diag.constraint_name, rows.HOLD)
++                self.assertEqual(error.diag.message_primary, 'stored card holds are inconsistent')
++                self.assertEqual(self._history([card]), before)
++                self.assertIsNone(self.admin.execute(
++                    "SELECT to_regprocedure('spine.validate_card_holds(uuid,uuid)')").fetchone()[0])
++                self.assertEqual(self.admin.execute(
++                    "SELECT count(*) FROM spine.schema_migrations WHERE version='0126'"
++                ).fetchone()[0], 0)
++                print('STORE_UPGRADE', json.dumps({'base': base, 'leg': leg,
++                      'sqlstate': error.sqlstate, 'constraint': error.diag.constraint_name,
++                      'unchanged': True, 'installed': False}), flush=True)
++                # Fixture-only transition AFTER the unchanged-history audit:
++                # keep every immutable approval, restore an ordinary live card
++                # so the NEXT case is the only contradiction being measured.
++                # This is never executed by the candidate migration.
++                self.admin.execute("UPDATE spine.cards SET base='active',"
++                                   "resolve='owner_assigned',protect='guiding' WHERE card_id=%s",
++                                   (card,))
++                self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (rows.T1,))
++
++        active = self._card(self.admin)
++        self._aud(self.admin, active)
++        self._notice(self.admin, active)
++        terminal = self._card(self.admin, base='resolved')
++        self._aud(self.admin, terminal, 'served')
++        other = self._card(self.admin, base='closed_not_campus', tenant=rows.T2)
++        before = self._history([*historical_cards, active, terminal, other])
++        self._install_behind_old_writer(active)
++        self.assertEqual(self._history([*historical_cards, active, terminal, other]), before)
++        self.assertEqual(self.admin.execute(
++            "SELECT count(*) FROM spine.schema_migrations WHERE version='0126'"
++        ).fetchone()[0], 1)
++        print('STORE_UPGRADE', json.dumps({'valid_multi_tenant': True, 'unchanged': True,
++                                         'installed': True}), flush=True)
++
++        triggers = self.admin.execute("SELECT c.relname,t.tgname,t.tgenabled,"
++            "t.tgdeferrable,t.tginitdeferred,pg_get_triggerdef(t.oid) FROM pg_trigger t "
++            "JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
++            "WHERE n.nspname='spine' AND c.relname IN ('cards','audiences','notices') "
++            "AND NOT t.tgisinternal ORDER BY c.relname,t.tgname").fetchall()
++        functions = self.admin.execute("SELECT proname,provolatile,prosecdef,proconfig "
++            "FROM pg_proc JOIN pg_namespace ON pg_namespace.oid=pronamespace "
++            "WHERE nspname='spine' AND proname IN ('assert_card_hold_context',"
++            "'validate_card_holds','card_holds_at_constraint','child_card_holds') "
++            "ORDER BY proname").fetchall()
++        keys = self.admin.execute("SELECT conname,convalidated,condeferrable,"
++            "pg_get_constraintdef(oid) FROM pg_constraint WHERE conname IN "
++            "('audiences_tenant_card_fkey','notices_tenant_card_fkey',"
++            "'notices_tenant_id_card_id_audience_idx_fkey') ORDER BY conname").fetchall()
++        privileges = self.admin.execute("SELECT rolsuper,rolbypassrls,"
++            "has_table_privilege('spine_app','spine.cards','DELETE'),"
++            "has_table_privilege('spine_app','spine.audiences','DELETE'),"
++            "has_table_privilege('spine_app','spine.notices','DELETE') "
++            "FROM pg_roles WHERE rolname='spine_app'").fetchone()
++        print('STORE_CATALOGUE', json.dumps({'triggers': triggers, 'functions': functions,
++                                           'existing_keys': keys, 'app_privileges': privileges}), flush=True)
++        self.assertEqual(len(functions), 4)
++        self.assertTrue(all(f[1:3] == ('v', False) for f in functions))
++        self.assertEqual(privileges, (False, False, False, False, False))
++        holds = [t for t in triggers if t[1] == 'card_hold_consistency']
++        touches = [t for t in triggers if t[1] == 'zz_card_hold_serialize']
++        self.assertEqual(len(holds), 3)
++        self.assertTrue(all(t[2:5] == ('A', True, True) for t in holds))
++        self.assertEqual(len(touches), 2)
++        self.assertTrue(all(t[2:5] == ('A', False, False) for t in touches))
++        self.assertEqual(len(keys), 3)
++        self.assertTrue(all(k[1:3] == (True, False) for k in keys))
++        # Measured actual interactions: the only user card trigger is our
++        # deferred check; the notice's prior immutable-content trigger remains.
++        self.assertEqual([t[1] for t in triggers if t[0] == 'cards'], ['card_hold_consistency'])
++        self.assertTrue(any('sealed' in t[1] for t in triggers if t[0] == 'notices'))
+diff --git a/packages/spine/tests/test_store_terminal_holds.py b/packages/spine/tests/test_store_terminal_holds.py
+new file mode 100644
+index 00000000..810910fa
+--- /dev/null
++++ b/packages/spine/tests/test_store_terminal_holds.py
+@@ -0,0 +1,566 @@
++"""Direct stored-tuple consistency: real SQL, independent of Python guards.
++
++Every refusing witness names the new constraint and records the original
++outcome and committed rows before asserting. Existing FK protections are
++separate positive controls. Fixture rows are fictional, with scalar checks,
++approval FKs and expiry satisfied; this does not claim human approval provenance.
++"""
++import json
++import unittest
++import uuid
++
++import psycopg
++
++from packages.spine.tests import db_util
++
++T1 = db_util.TENANT
++T2 = "00000000-0000-4000-8000-000000000002"
++TERMINALS = ("resolved", "closed_unverified", "closed_not_campus", "merged")
++FLIGHT = ("approved", "dispatching", "notice_active")
++HOLD = "card_hold_consistency"
++CONTEXT = "card_hold_context"
++
++
++class StoredTerminalHolds(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.addClassCleanup(db_util.stop_db)
++        db_util.start_db()
++        cls.admin = psycopg.connect(db_util.DSN, autocommit=True)
++        cls.addClassCleanup(cls.admin.close)
++        cls.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
++        cls.admin.execute("INSERT INTO spine.tenants "
++                          "(tenant_id,slug,display_name,synthetic) VALUES "
++                          "(%s,'cedar-store-fixture','Cedar Fixture University',true) "
++                          "ON CONFLICT DO NOTHING", (T2,))
++
++    def _conn(self, role="postgres", tenant=T1):
++        c = psycopg.connect(db_util.DSN, autocommit=True)
++        self.addCleanup(c.close)
++        c.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
++        c.execute("SET statement_timeout='12s'")
++        if role == "spine_app":
++            c.execute("SET ROLE spine_app")
++        self.assertEqual(c.execute("SELECT current_user").fetchone()[0], role)
++        return c
++
++    @staticmethod
++    def _axes(base, protect="guiding", overlay="none"):
++        resolve = ("verified_resolved" if base in ("resolved", "resolved_pending_proof")
++                   else "closed_unverified" if base == "closed_unverified"
++                   else "owner_assigned")
++        if base in ("resolved", "resolved_pending_proof"):
++            protect = "protect_complete"
++        prior = "resolved" if base == "reopened_for_correction" else None
++        return base, resolve, protect, overlay, prior
++
++    def _card(self, c, base="active", protect="guiding", overlay="none", tenant=T1, card=None):
++        card = card or str(uuid.uuid4())
++        c.execute("INSERT INTO spine.cards "
++                  "(card_id,tenant_id,base,resolve,protect,overlay,prior_terminal) "
++                  "VALUES (%s,%s,%s,%s,%s,%s,%s)",
++                  (card, tenant, *self._axes(base, protect, overlay)))
++        return card
++
++    def _end(self, c, card, base, protect="guiding"):
++        c.execute("UPDATE spine.cards SET base=%s,resolve=%s,protect=%s,"
++                  "overlay=%s,prior_terminal=%s WHERE tenant_id=%s AND card_id=%s",
++                  (*self._axes(base, protect), T1, card))
++
++    @staticmethod
++    def _aud(c, card, status="unserved", idx=0, tenant=T1):
++        c.execute("INSERT INTO spine.audiences (tenant_id,card_id,audience_idx,"
++                  "status,discharge_reason,discharged_by) VALUES (%s,%s,%s,%s,%s,%s)",
++                  (tenant, card, idx, status,
++                   "fictional waived obligation" if status == "discharged" else None,
++                   "fixture-operator" if status == "discharged" else None))
++
++    @staticmethod
++    def _notice(c, card, state="approved", idx=0, correction=False):
++        approval = str(uuid.uuid4())
++        notice = str(uuid.uuid4())
++        c.execute("INSERT INTO spine.approvals (approval_id,tenant_id,card_id,"
++                  "approver_ref,reason,rendering_hash,artifact) VALUES "
++                  "(%s,%s,%s,'fixture-operator','fictional store witness',%s,%s::jsonb)",
++                  (approval, T1, card, bytes(32), '{"fixture":"stored tuple"}'))
++        c.execute("INSERT INTO spine.notices (notice_id,tenant_id,card_id,audience_idx,"
++                  "state,owner_ref,approval_id,expiry,harm_correction) VALUES "
++                  "(%s,%s,%s,%s,%s,'fixture-operator',%s,now()+interval '1 day',%s)",
++                  (notice, T1, card, idx, state,
++                   approval if state in FLIGHT else None, correction))
++        return notice, approval
++
++    def _readback(self, cards):
++        result = {}
++        for card in cards:
++            row = self.admin.execute("SELECT tenant_id::text,base,resolve,protect,overlay "
++                                     "FROM spine.cards WHERE card_id=%s", (card,)).fetchone()
++            aud = self.admin.execute("SELECT audience_idx,status FROM spine.audiences "
++                                     "WHERE card_id=%s ORDER BY audience_idx", (card,)).fetchall()
++            notices = self.admin.execute("SELECT notice_id::text,state,approval_id::text "
++                                         "FROM spine.notices WHERE card_id=%s ORDER BY notice_id",
++                                         (card,)).fetchall()
++            approvals = self.admin.execute("SELECT count(*) FROM spine.approvals WHERE card_id=%s",
++                                           (card,)).fetchone()[0]
++            seals = self.admin.execute("SELECT literal,count(*) FROM spine.event_staging "
++                                      "WHERE card_id=%s GROUP BY literal ORDER BY literal", (card,)).fetchall()
++            result[card] = dict(card=row, audiences=aud, notices=notices,
++                                approvals=approvals, seals=seals)
++        return result
++
++    def _attempt(self, c, label, operation, cards, expected=HOLD):
++        error = None
++        try:
++            with c.transaction():
++                operation()
++        except Exception as exc:
++            error = exc
++        diag = getattr(error, "diag", None)
++        observed = dict(case=label, committed=error is None,
++                        error=type(error).__name__ if error else None,
++                        sqlstate=getattr(error, "sqlstate", None),
++                        constraint=getattr(diag, "constraint_name", None),
++                        message=str(error) if error else None,
++                        durable=self._readback(cards))
++        print("STORE_WITNESS " + json.dumps(observed, default=str), flush=True)
++        if expected is None:
++            self.assertIsNone(error, observed)
++        else:
++            self.assertIsInstance(error, psycopg.IntegrityError, observed)
++            self.assertEqual(diag.constraint_name, expected, observed)
++            if expected in (HOLD, CONTEXT):
++                self.assertEqual(error.sqlstate, "23514", observed)
++        return observed
++
++    def test_each_terminal_refuses_each_independent_hold_on_card_update(self):
++        c = self._conn()
++        for base in TERMINALS:
++            for leg in ("owed", *FLIGHT):
++                with self.subTest(base=base, leg=leg):
++                    card = self._card(c)
++                    self._aud(c, card, "unserved" if leg == "owed" else "served")
++                    # More than one slot: ending one obligation is not all.
++                    self._aud(c, card, "served", idx=1)
++                    if leg != "owed":
++                        self._notice(c, card, leg)
++                    self._attempt(c, "parent_update_" + base + "_" + leg,
++                                  lambda: self._end(c, card, base), [card])
++
++    def test_terminal_first_inserts_refuse_the_final_owed_or_live_tuple(self):
++        c = self._conn()
++        for base in TERMINALS:
++            for leg in ("owed", "approved"):
++                with self.subTest(base=base, leg=leg):
++                    card = str(uuid.uuid4())
++                    def insert():
++                        self._card(c, base=base, card=card)
++                        self._aud(c, card, "unserved" if leg == "owed" else "served")
++                        if leg != "owed":
++                            self._notice(c, card)
++                    self._attempt(c, "terminal_insert_" + base + "_" + leg, insert, [card])
++                    self.assertIsNone(self._readback([card])[card]["card"])
++
++    def test_reverse_audience_creation_and_frozen_status_reset(self):
++        c = self._conn("spine_app")
++        for base in TERMINALS:
++            for prior in (None, "served", "discharged"):
++                with self.subTest(base=base, prior=prior):
++                    card = self._card(c, base)
++                    if prior:
++                        self._aud(c, card, prior)
++                    def owe():
++                        if prior:
++                            c.execute("UPDATE spine.audiences SET status='unserved' "
++                                      "WHERE tenant_id=%s AND card_id=%s", (T1, card))
++                        else:
++                            self._aud(c, card)
++                    self._attempt(c, "reverse_audience_" + base + "_" + str(prior), owe, [card])
++
++    def test_reverse_notice_insertion_and_entry_into_each_flight_state(self):
++        c = self._conn("spine_app")
++        for base in TERMINALS:
++            for state in FLIGHT:
++                for insert in (False, True):
++                    with self.subTest(base=base, state=state, insert=insert):
++                        card = self._card(c, base)
++                        self._aud(c, card, "served")
++                        if not insert:
++                            notice, approval = self._notice(c, card, "draft")
++                        def fly():
++                            if insert:
++                                self._notice(c, card, state)
++                            else:
++                                c.execute("UPDATE spine.notices SET state=%s,approval_id=%s "
++                                          "WHERE tenant_id=%s AND notice_id=%s",
++                                          (state, approval, T1, notice))
++                        self._attempt(c, "reverse_notice_" + base + "_" + state + "_" + str(insert),
++                                      fly, [card])
++
++    def test_protect_complete_cannot_owe_even_outside_terminals(self):
++        c = self._conn()
++        for base in ("active", "triaged", "reopened_for_correction"):
++            with self.subTest(base=base):
++                card = self._card(c, base)
++                self._aud(c, card)
++                self._attempt(c, "I1_parent_" + base,
++                              lambda: c.execute("UPDATE spine.cards SET protect='protect_complete' "
++                                                "WHERE card_id=%s", (card,)), [card])
++                clean = self._card(c, base, "protect_complete")
++                self._attempt(c, "I1_child_" + base, lambda: self._aud(c, clean), [clean])
++
++    def test_pending_proof_rejects_both_holds_but_preserves_overlay(self):
++        c = self._conn()
++        for leg in ("owed", "notice_active"):
++            with self.subTest(leg=leg):
++                card = self._card(c, "resolved_pending_proof", overlay="engaged")
++                if leg != "owed":
++                    self._aud(c, card, "served")
++                self._attempt(c, "pending_proof_" + leg,
++                              lambda: self._aud(c, card) if leg == "owed" else self._notice(c, card, leg),
++                              [card])
++        card = str(uuid.uuid4())
++        self._attempt(c, "pending_proof_overlay_allowed",
++                      lambda: self._card(c, "resolved_pending_proof", overlay="engaged", card=card),
++                      [card], expected=None)
++
++    def test_valid_pretrack_completed_draft_and_reopened_correction_controls(self):
++        c = self._conn("spine_app")
++        for base, protect, status, state in (
++                ("triaged", "none", "unserved", "draft"),
++                ("active", "guiding", "unserved", "approved"),
++                ("active", "protect_complete", "served", "draft"),
++                # Full I6 is explicitly outside this bounded store predicate.
++                ("active", "protect_complete", "served", "approved"),
++                ("reopened_for_correction", "protect_complete", "served", "notice_active"),
++                ("reopened_for_correction", "protect_complete", "discharged", "approved")):
++            with self.subTest(base=base, protect=protect, status=status, state=state):
++                card = str(uuid.uuid4())
++                def lawful():
++                    self._card(c, base, protect, card=card)
++                    self._aud(c, card, status)
++                    self._notice(c, card, state, correction=base == "reopened_for_correction")
++                self._attempt(c, "lawful_" + base + "_" + protect + "_" + status + "_" + state,
++                              lawful, [card], expected=None)
++
++    def test_reparented_owed_audience_and_live_notice_validate_new_parent(self):
++        c = self._conn()
++        for table in ("audiences", "notices"):
++            with self.subTest(table=table):
++                old, new = self._card(c), self._card(c, "closed_not_campus")
++                self._aud(c, old, "unserved" if table == "audiences" else "served")
++                if table == "notices":
++                    self._aud(c, new, "served")
++                    self._notice(c, old)
++                self._attempt(c, "reparent_" + table,
++                              lambda: c.execute("UPDATE spine." + table + " SET card_id=%s "
++                                                "WHERE tenant_id=%s AND card_id=%s", (new, T1, old)),
++                              [old, new])
++
++    def test_existing_composite_fk_already_refuses_parent_tenant_split(self):
++        c = self._conn()
++        card = self._card(c)
++        self._aud(c, card)
++        self._attempt(c, "existing_parent_tenant_fk",
++                      lambda: c.execute("UPDATE spine.cards SET tenant_id=%s WHERE card_id=%s", (T2, card)),
++                      [card], expected="audiences_tenant_card_fkey")
++
++    def test_complete_owner_removal_and_empty_parent_tenant_move_are_not_blanket_forbidden(self):
++        c = self._conn()
++        card = self._card(c)
++        self._aud(c, card)
++        def remove():
++            c.execute("DELETE FROM spine.audiences WHERE card_id=%s", (card,))
++            c.execute("DELETE FROM spine.cards WHERE card_id=%s", (card,))
++        self._attempt(c, "owner_removes_debt_and_parent", remove, [card], expected=None)
++        card = self._card(c)
++        def move():
++            c.execute("SELECT set_config('app.tenant_id',%s,true)", (T2,))
++            c.execute("UPDATE spine.cards SET tenant_id=%s WHERE card_id=%s", (T2, card))
++        self._attempt(c, "empty_parent_moves_tenant", move, [card], expected=None)
++
++    def test_final_lawful_multi_statement_states_in_both_orders(self):
++        c = self._conn()
++        for parent_first in (False, True):
++            for leg in ("owed", "flight"):
++                with self.subTest(parent_first=parent_first, leg=leg):
++                    card = self._card(c)
++                    self._aud(c, card, "unserved" if leg == "owed" else "served")
++                    if leg == "flight":
++                        notice, _ = self._notice(c, card)
++                    def finish():
++                        def parent():
++                            self._end(c, card, "closed_not_campus", "protect_complete")
++                        def child():
++                            if leg == "owed":
++                                c.execute("UPDATE spine.audiences SET status='served' WHERE card_id=%s", (card,))
++                            else:
++                                c.execute("UPDATE spine.notices SET state='notice_resolved' WHERE notice_id=%s", (notice,))
++                        (parent if parent_first else child)()
++                        (child if parent_first else parent)()
++                        c.execute("SET CONSTRAINTS ALL IMMEDIATE")
++                    self._attempt(c, "lawful_final_" + leg + "_" + str(parent_first),
++                                  finish, [card], expected=None)
++
++    def test_immediate_mode_checks_child_after_its_real_write(self):
++        c = self._conn()
++        card = self._card(c, "closed_not_campus")
++        def immediate():
++            c.execute("SET CONSTRAINTS ALL IMMEDIATE")
++            self._aud(c, card)
++        self._attempt(c, "immediate_child_insert", immediate, [card])
++        self.assertEqual(self._readback([card])[card]["audiences"], [])
++
++    def test_nested_savepoint_can_finish_but_outer_commit_refuses_atomically(self):
++        c = self._conn()
++        card = self._card(c)
++        self._aud(c, card)
++        before = self._readback([card])
++        reached = []
++        def stage():
++            with c.transaction():
++                c.execute("UPDATE spine.cards SET protect='protect_complete' WHERE card_id=%s", (card,))
++                self._notice(c, card, "draft")
++                c.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) "
++                          "VALUES (%s,%s,'notice.drafted',%s::jsonb)",
++                          (T1, card, '{"fixture":"deferred rollback","_actor":{"type":"system_job","ref":"store-fixture"}}'))
++            reached.append("savepoint_returned")
++        self._attempt(c, "outer_commit_after_savepoint", stage, [card])
++        self.assertEqual(reached, ["savepoint_returned"])
++        self.assertEqual(self._readback([card]), before)
++
++    def test_deferred_fire_rechecks_current_tenant_for_owner_and_app(self):
++        for role in ("postgres", "spine_app"):
++            for changed in ("", "not-a-tenant", T2):
++                with self.subTest(role=role, changed=changed):
++                    c = self._conn(role)
++                    card = str(uuid.uuid4())
++                    def lose_context():
++                        self._card(c, card=card)
++                        c.execute("SELECT set_config('app.tenant_id',%s,true)", (changed,))
++                    self._attempt(c, "deferred_context_" + role + "_" + changed,
++                                  lose_context, [card], expected=CONTEXT)
++                    self.assertIsNone(self._readback([card])[card]["card"])
++
++
++    def _thread(self, operation):
++        import threading
++        outcome = {}
++        def run():
++            try:
++                outcome["value"] = operation()
++            except Exception as exc:
++                outcome["error"] = exc
++            finally:
++                outcome["done"] = True
++        thread = threading.Thread(target=run)
++        thread.start()
++        self.addCleanup(thread.join, 15)
++        return thread, outcome
++
++    def _blocked_or_finished(self, waiter, first, outcome):
++        import threading
++        import time
++        deadline, pace = time.monotonic() + 8, threading.Event()
++        while time.monotonic() < deadline:
++            if outcome.get("done"):
++                return "finished"
++            pids = self.admin.execute("SELECT pg_blocking_pids(%s)",
++                                      (waiter.info.backend_pid,)).fetchone()[0]
++            if first.info.backend_pid in pids:
++                return "blocked_by_first"
++            pace.wait(.01)
++        self.fail("neither a completed transaction nor its actual blocking PID was observed")
++
++    def _race_operations(self, c, card, kind, notice=None, approval=None):
++        def parent():
++            if kind == "complete":
++                c.execute("UPDATE spine.cards SET protect='protect_complete' WHERE card_id=%s", (card,))
++            else:
++                self._end(c, card, "closed_not_campus")
++        def child():
++            if kind == "flight":
++                c.execute("UPDATE spine.notices SET state='approved',approval_id=%s "
++                          "WHERE notice_id=%s", (approval, notice))
++            else:
++                self._aud(c, card)
++        return parent, child
++
++    def _race_record(self, label, card, outcomes, progress):
++        observed = {key: dict(error=type(out["error"]).__name__,
++                             sqlstate=getattr(out["error"], "sqlstate", None),
++                             constraint=getattr(getattr(out["error"], "diag", None), "constraint_name", None),
++                             message=str(out["error"])) if "error" in out else out
++                    for key, out in outcomes.items()}
++        got = self._readback([card])[card]
++        print("STORE_RACE " + json.dumps(dict(case=label, outcomes=observed,
++              progress=progress, durable=got), default=str), flush=True)
++        return got
++
++    def _assert_consistent(self, got):
++        _, base, _, protect, _ = got["card"]
++        owed = any(status == "unserved" for _, status in got["audiences"])
++        flight = any(state in FLIGHT for _, state, _ in got["notices"])
++        self.assertFalse(protect == "protect_complete" and owed, got)
++        self.assertFalse(base in TERMINALS and (owed or flight), got)
++        self.assertFalse(base == "resolved_pending_proof" and flight, got)
++
++    def test_real_RC_transactions_serialize_both_acquisition_orders(self):
++        import threading
++        for kind in ("owed", "flight", "complete"):
++            for parent_first in (True, False):
++                with self.subTest(kind=kind, parent_first=parent_first):
++                    setup = self._conn()
++                    card = self._card(setup)
++                    notice = approval = None
++                    if kind == "flight":
++                        self._aud(setup, card, "served")
++                        notice, approval = self._notice(setup, card, "draft")
++                    first, second = self._conn(), self._conn()
++                    p1, c1 = self._race_operations(first, card, kind, notice, approval)
++                    p2, c2 = self._race_operations(second, card, kind, notice, approval)
++                    ready, release = threading.Event(), threading.Event()
++                    # Registered after joins below so teardown releases before joining.
++                    def hold_first():
++                        with first.transaction():
++                            (p1 if parent_first else c1)()
++                            ready.set()
++                            if not release.wait(10):
++                                raise AssertionError("first writer release timed out")
++                    def finish_second():
++                        with second.transaction():
++                            (c2 if parent_first else p2)()
++                    a, oa = self._thread(hold_first)
++                    self.addCleanup(release.set)
++                    self.assertTrue(ready.wait(8))
++                    b, ob = self._thread(finish_second)
++                    self.addCleanup(release.set)
++                    progress = self._blocked_or_finished(second, first, ob)
++                    release.set()
++                    a.join(15); b.join(15)
++                    self.assertFalse(a.is_alive() or b.is_alive())
++                    got = self._race_record("RC_" + kind + "_" + str(parent_first), card,
++                                            {"first": oa, "second": ob}, progress)
++                    self.assertNotIn("error", oa)
++                    self.assertIsInstance(ob.get("error"), psycopg.IntegrityError)
++                    self.assertEqual(ob["error"].diag.constraint_name, HOLD)
++                    self.assertEqual(progress, "blocked_by_first")
++                    self._assert_consistent(got)
++
++    def test_real_old_repeatable_read_snapshot_requires_parent_version_conflict(self):
++        for kind in ("owed", "flight", "complete"):
++            with self.subTest(kind=kind):
++                setup = self._conn()
++                card = self._card(setup)
++                notice = approval = None
++                if kind == "flight":
++                    self._aud(setup, card, "served")
++                    notice, approval = self._notice(setup, card, "draft")
++                older, fresh = self._conn(), self._conn()
++                parent, _ = self._race_operations(older, card, kind, notice, approval)
++                _, child = self._race_operations(fresh, card, kind, notice, approval)
++                error = None
++                try:
++                    with older.transaction():
++                        older.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
++                        older.execute("SELECT protect FROM spine.cards WHERE card_id=%s", (card,)).fetchone()
++                        older.execute("SELECT count(*) FROM spine.audiences WHERE card_id=%s", (card,)).fetchone()
++                        with fresh.transaction():
++                            child()
++                        parent()
++                except Exception as exc:
++                    error = exc
++                got = self._race_record("RR_old_snapshot_" + kind, card,
++                                        {"older": {"error": error} if error else {"committed": True},
++                                         "fresh": {"committed": True}}, "older_snapshot_then_fresh_commit")
++                self.assertIsInstance(error, psycopg.errors.SerializationFailure)
++                self.assertEqual(error.sqlstate, "40001")
++                self._assert_consistent(got)
++
++    def test_serializable_old_snapshot_safely_aborts_without_blind_retry(self):
++        setup = self._conn()
++        card = self._card(setup)
++        older, fresh = self._conn(), self._conn()
++        error = None
++        try:
++            with older.transaction():
++                older.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
++                older.execute("SELECT protect FROM spine.cards WHERE card_id=%s", (card,)).fetchone()
++                older.execute("SELECT count(*) FROM spine.audiences WHERE card_id=%s", (card,)).fetchone()
++                with fresh.transaction():
++                    fresh.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
++                    self._aud(fresh, card)
++                self._end(older, card, "closed_not_campus")
++        except Exception as exc:
++            error = exc
++        got = self._race_record("serializable_old_snapshot", card,
++                                {"older": {"error": error} if error else {"committed": True},
++                                 "fresh": {"committed": True}}, "older_snapshot_then_fresh_commit")
++        self.assertIsInstance(error, psycopg.errors.SerializationFailure)
++        self.assertEqual(error.sqlstate, "40001")
++        self._assert_consistent(got)
++
++    def test_parent_touch_changes_the_tuple_only_and_preserves_notice_content_seal(self):
++        c = self._conn('spine_app')
++        card = self._card(c)
++        def parent():
++            return c.execute('SELECT ctid::text,xmin::text,to_jsonb(c) FROM spine.cards c '
++                             'WHERE tenant_id=%s AND card_id=%s', (T1, card)).fetchone()
++        initial = parent()
++        self._aud(c, card)
++        after_audience = parent()
++        self.assertNotEqual(initial[:2], after_audience[:2])
++        self.assertEqual(initial[2], after_audience[2])
++        notice, approval = self._notice(c, card)
++        after_notice = parent()
++        self.assertNotEqual(after_audience[:2], after_notice[:2])
++        self.assertEqual(initial[2], after_notice[2])
++        signed = c.execute('SELECT rendering_hash,artifact FROM spine.approvals '
++                           'WHERE approval_id=%s', (approval,)).fetchone()
++        c.execute("UPDATE spine.notices SET state='dispatching' WHERE notice_id=%s", (notice,))
++        self.assertEqual(parent(), after_notice, 'live-to-live needlessly touched the parent')
++        # Existing BEFORE content seal must still refuse the original edit;
++        # the new serializer must not hide or relax it.
++        with self.assertRaises(psycopg.errors.RaiseException) as caught:
++            c.execute("UPDATE spine.notices SET instruction='Different fictional words' "
++                      'WHERE notice_id=%s', (notice,))
++        self.assertNotEqual(caught.exception.diag.constraint_name, HOLD)
++        self.assertIn('change to CONTENT', str(caught.exception))
++        self.assertEqual(caught.exception.sqlstate, 'P0001')
++        self.assertEqual(parent(), after_notice)
++        self.assertEqual(c.execute('SELECT rendering_hash,artifact FROM spine.approvals '
++                                  'WHERE approval_id=%s', (approval,)).fetchone(), signed)
++        self.assertEqual(c.execute('SELECT count(*) FROM spine.event_staging WHERE card_id=%s',
++                                   (card,)).fetchone()[0], 0)
++        print('STORE_TOUCH', json.dumps({'card_axes_identical': True,
++              'real_tuple_versions': [initial[:2], after_audience[:2], after_notice[:2]],
++              'live_to_live_untouched': True, 'signed_artifact_identical': True,
++              'content_refusal': caught.exception.diag.constraint_name,
++              'content_sqlstate': caught.exception.sqlstate}), flush=True)
++
++    def test_old_repeatable_read_child_cannot_miss_a_new_parent_terminal(self):
++        for leg in ('owed', 'flight'):
++            with self.subTest(leg=leg):
++                fresh, older = self._conn(), self._conn('spine_app')
++                card = self._card(fresh)
++                if leg == 'flight':
++                    self._aud(fresh, card, 'served')
++                error = None
++                try:
++                    with older.transaction():
++                        older.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
++                        older.execute('SELECT base FROM spine.cards WHERE card_id=%s', (card,)).fetchone()
++                        self._end(fresh, card, 'closed_not_campus')
++                        if leg == 'owed':
++                            self._aud(older, card)
++                        else:
++                            self._notice(older, card)
++                except psycopg.Error as exc:
++                    error = exc
++                got = self._race_record('old_rr_child_' + leg, card,
++                    {'older': {'error': error} if error else {'committed': True},
++                     'fresh': {'committed': True}}, 'older_snapshot_then_parent_commit')
++                self.assertIsInstance(error, psycopg.errors.SerializationFailure)
++                self._assert_consistent(got)
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/packages/spine/tests/test_stranger.py b/packages/spine/tests/test_stranger.py
+new file mode 100644
+index 00000000..3c5087dc
+--- /dev/null
++++ b/packages/spine/tests/test_stranger.py
+@@ -0,0 +1,609 @@
++"""Stage-1 instrument witnesses: stdlib synthetic fixtures, no platform runtime."""
++import io
++import json
++import subprocess
++import sys
++import tempfile
++import types
++import unittest
++from pathlib import Path
++
++from tools import stranger
++from packages.spine.tests import stranger_capture as capture
++
++
++class StrangerInstrument(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.root = Path(self.tmp.name)
++
++    def run_case(self, body=None, **fixtures):
++        module = types.ModuleType('stranger_fixture')
++        fixture = self.root / 'fixture.py'
++        fixture.write_text("import unittest\nclass Example(unittest.TestCase):\n"
++                           "    def test_example(self):\n"
++                           "        if BODY: BODY(self)\n")
++        module.__file__ = str(fixture)
++        module.BODY = body
++        sys.modules[module.__name__] = module
++        self.addCleanup(sys.modules.pop, module.__name__, None)
++        exec(compile(fixture.read_text(), str(fixture), 'exec'), module.__dict__)
++        for name, value in fixtures.items():
++            setattr(module.Example, name, value)
++        suite = unittest.defaultTestLoader.loadTestsFromName('stranger_fixture.Example.test_example')
++        case = next(iter(suite))
++        store = capture.Store(self.root / 'events', 'synthetic')
++        report = stranger.run_suite(unittest.TestSuite([case]), [case.id()], store)
++        return report, store
++
++    def test_success_is_named_but_never_a_ceremony_or_cleanup_claim(self):
++        report, store = self.run_case()
++        self.assertTrue(report['tests_complete'])
++        self.assertFalse(report['ceremony_complete'])
++        self.assertEqual(report['resource_cleanup'], 'unmeasured')
++        self.assertEqual([e['kind'] for e in store.events],
++                         ['startTestRun', 'startTest', 'addSuccess', 'stopTest',
++                          'stopTestRun'])
++
++    def test_runtime_skip_xfail_and_failed_subtest_never_fill_success(self):
++        bodies = [lambda t: t.skipTest('fictional skip'),
++                  lambda t: t.fail('fictional failure')]
++        for i, body in enumerate(bodies):
++            with self.subTest(case=i):
++                self.root = Path(self.tmp.name) / str(i)
++                self.root.mkdir()
++                report, _ = self.run_case(body)
++                self.assertFalse(report['tests_complete'])
++        self.root = Path(self.tmp.name) / 'subtest'
++        self.root.mkdir()
++        def body(t):
++            with t.subTest(part='fictional'):
++                t.assertEqual(1, 2)
++        report, store = self.run_case(body)
++        self.assertFalse(report['tests_complete'])
++        self.assertIn('addSubTest', [e['kind'] for e in store.events])
++
++    def test_late_class_cleanup_cannot_leave_a_successful_stage(self):
++        def cleanup():
++            raise RuntimeError('fictional cleanup error')
++        def setup(cls):
++            cls.addClassCleanup(cleanup)
++        report, store = self.run_case(setUpClass=classmethod(setup))
++        self.assertIn('addSuccess', [e['kind'] for e in store.events])
++        self.assertIn('addError', [e['kind'] for e in store.events])
++        self.assertFalse(report['tests_complete'])
++
++    def test_selection_refuses_duplicates_missing_and_extra(self):
++        case = unittest.FunctionTestCase(lambda: None)
++        for ids in ([case.id(), case.id()], ['absent'], []):
++            with self.subTest(ids=ids), self.assertRaises(capture.Refused):
++                stranger.check_selection(unittest.TestSuite([case]), ids)
++        with self.assertRaises(capture.Refused):
++            stranger.check_selection(unittest.TestSuite([case, case]), [case.id()])
++
++    def test_disabled_capture_does_not_inspect_any_argument(self):
++        class Untouchable:
++            def __getattribute__(self, name):
++                raise AssertionError(name)
++        x = Untouchable()
++        self.assertIsNone(capture.before_response(x, x))
++        capture.response(x, x, x, x, x)
++        capture.before_invocation(x, x, x)
++        capture.invocation(x, x, x)
++        self.assertEqual(list(self.root.iterdir()), [])
++
++    def test_store_refuses_reuse_corruption_and_missing_events(self):
++        store = capture.Store(self.root / 'capture', 'fictional-run')
++        record = store.blob(b'{ "events": [] }\n')
++        store.emit('original', {'body': record})
++        store.audit()
++        with self.assertRaises(FileExistsError):
++            capture.Store(store.root, 'another-run')
++        (store.root / record['$blob']).write_bytes(b'changed')
++        with self.assertRaises(capture.Refused):
++            store.audit()
++
++    def test_child_exit_zero_without_a_complete_matching_report_is_incomplete(self):
++        result = stranger.supervise(
++            [sys.executable, '-c', 'pass'], self.root / 'child', 'run-one', 5)
++        self.assertFalse(result['evidence_complete'])
++        self.assertEqual(result['child_exit'], 0)
++        self.assertFalse(result['ceremony_complete'])
++
++    def test_child_timeout_preserves_partial_output_and_refuses(self):
++        result = stranger.supervise(
++            [sys.executable, '-u', '-c',
++             "import time; print('fictional partial'); time.sleep(10)"],
++            self.root / 'child', 'run-two', 0.2)
++        self.assertFalse(result['evidence_complete'])
++        self.assertTrue(result['timed_out'])
++        self.assertIn('fictional partial',
++                      (self.root / 'child' / 'stdout.txt').read_text())
++        self.assertEqual(result['resource_cleanup'], 'unmeasured')
++
++    def load_fixture(self, source):
++        name = 'stranger_fixture_' + str(len(list(self.root.iterdir())))
++        path = self.root / (name + '.py')
++        path.write_text(source)
++        module = types.ModuleType(name)
++        module.__file__ = str(path)
++        sys.modules[name] = module
++        self.addCleanup(sys.modules.pop, name, None)
++        exec(compile(source, str(path), 'exec'), module.__dict__)
++        return unittest.defaultTestLoader.loadTestsFromModule(module)
++
++    def test_all_fixture_failure_and_skip_shapes_remain_incomplete(self):
++        cases = {
++            'setup_class': '    @classmethod\n    def setUpClass(cls): raise RuntimeError("setup")\n',
++            'skip_class': '    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest("skip")\n',
++            'teardown_class': '    @classmethod\n    def tearDownClass(cls): raise RuntimeError("teardown")\n',
++            'setup': '    def setUp(self): raise RuntimeError("setup")\n',
++            'teardown': '    def tearDown(self): raise RuntimeError("teardown")\n',
++            'cleanup': '    def setUp(self): self.addCleanup(lambda: self.fail("cleanup"))\n',
++            'module_setup': '\ndef setUpModule(): raise RuntimeError("module setup")\n',
++            'module_teardown': '\ndef tearDownModule(): raise RuntimeError("module teardown")\n',
++            'module_cleanup': '\ndef setUpModule(): unittest.addModuleCleanup(lambda: 1/0)\n',
++        }
++        for key, fixture in cases.items():
++            with self.subTest(shape=key):
++                source = 'import unittest\nclass Example(unittest.TestCase):\n    def test_example(self): pass\n' + fixture
++                suite = self.load_fixture(source)
++                required = [next(iter(next(iter(suite)))).id()]
++                report = stranger.run_suite(suite, required,
++                                            capture.Store(self.root / key, 'fixture-run'))
++                self.assertFalse(report['tests_complete'])
++
++    def test_expected_failure_unexpected_success_and_skipped_subtest_are_not_success(self):
++        bodies = [
++            '    @unittest.expectedFailure\n    def test_example(self): self.fail("expected")\n',
++            '    @unittest.expectedFailure\n    def test_example(self): pass\n',
++            '    def test_example(self):\n        with self.subTest(part="fictional"): self.skipTest("skip")\n',
++            '    @unittest.skip("decorator")\n    def test_example(self): pass\n',
++        ]
++        for i, body in enumerate(bodies):
++            with self.subTest(shape=i):
++                suite = self.load_fixture('import unittest\nclass Example(unittest.TestCase):\n' + body)
++                required = [next(iter(next(iter(suite)))).id()]
++                store = capture.Store(self.root / ('result-' + str(i)), 'fixture-run')
++                report = stranger.run_suite(suite, required, store)
++                self.assertFalse(report['tests_complete'])
++                self.assertEqual(report['ordinary_tests_run'], 1)
++
++    def test_observation_preserves_standard_counts_and_successful_subtests(self):
++        source = ('import unittest\nclass Example(unittest.TestCase):\n'
++                  '    def test_example(self):\n'
++                  '        with self.subTest(part="fictional"): self.assertEqual(1,1)\n')
++        suite = self.load_fixture(source)
++        required = [next(iter(next(iter(suite)))).id()]
++        store = capture.Store(self.root / 'observed', 'fixture-run')
++        report = stranger.run_suite(suite, required, store)
++        plain = unittest.TextTestRunner(stream=io.StringIO()).run(self.load_fixture(source))
++        self.assertTrue(report['tests_complete'])
++        self.assertEqual(report['ordinary_tests_run'], plain.testsRun)
++        self.assertEqual(report['ordinary_was_successful'], plain.wasSuccessful())
++        self.assertEqual(sum(e['kind'] == 'addSuccess' for e in store.events), 1)
++        self.assertEqual(sum(e['kind'] == 'addSubTest' for e in store.events), 1)
++
++    def run_named_body(self, store, body, labels):
++        source = ('import unittest\nclass Example(unittest.TestCase):\n'
++                  '    def id(self): return self.label\n'
++                  '    def test_example(self): BODY(self)\n')
++        suite = self.load_fixture(source)
++        cls = type(next(iter(next(iter(suite)))))
++        sys.modules[cls.__module__].BODY = body
++        cases = []
++        for label in labels:
++            case = cls('test_example'); case.label = label; cases.append(case)
++        return stranger.run_suite(unittest.TestSuite(cases), labels, store)
++
++    def populated_capture(self, suffix='artifacts', source=None, verifier=None):
++        import base64
++        fake = verifier or self.root / 'verifier.py'
++        if verifier is None:
++            fake.write_text("print('GREEN: head pinned and reached')\n")
++        ca = self.root / 'public-ca.txt'
++        ca.write_bytes(b'fictional public CA, not a private key')
++        shim = self.root / 'ess-shim'
++        shim.write_text('fictional ESS emulation')
++        store = capture.Store(self.root / suffix, 'artifact-run')
++        cap = capture.Capture(store, source or {'fictional_source': 'one'}, fake, sys.executable)
++        class Cursor:
++            def __enter__(self): return self
++            def __exit__(self, *args): pass
++            def execute(self, sql, args): pass
++            def fetchone(self): return (1, b'\x00' * 32)
++        conn = types.SimpleNamespace(cursor=Cursor)
++        def populate_story(test):
++            story = test.id()
++            if story == capture.LEDGER:
++                return
++            number = capture.STORIES.index(story)
++            test.conn = conn
++            for label in ('primary', 'secondary'):
++                raw = json.dumps({'events': [{'seq': 1, 'row_hash': base64.b64encode(b'\x00'*32).decode()}],
++                                  'fictional_story': number, 'response': label}, indent=2).encode() + b'\n'
++                before = capture.before_response(test, 'fictional-tenant')
++                capture.response(test, label, types.SimpleNamespace(content=raw, status_code=200), ca, before)
++            for label, (original, code, pinned, mode) in capture.CONTROLS[story].items():
++                body = store.read_blob(cap.responses[story, original]['body'])
++                # Primary preserves route bytes; controls deliberately serialize a copy.
++                if label != 'primary':
++                    body = json.dumps(json.loads(body)).encode()
++                path = self.root / ('input-' + str(number) + '-' + label)
++                path.write_bytes(body)
++                argv = [sys.executable, str(fake), str(path), '--ca', str(ca)]
++                if mode == 'ESS-emulation':
++                    argv += ['--openssl', str(shim), '--explain']
++                if pinned:
++                    argv += ['--head', '1:' + '00'*32]
++                result = subprocess.CompletedProcess(argv, code,
++                          'GREEN: head pinned and reached' if code == 0 else 'RED [canonical]: fictional', '')
++                capture.before_invocation(test, label, argv)
++                capture.invocation(test, label, result)
++        with capture.activated(cap):
++            cap.test_report = self.run_named_body(store, populate_story, list(capture.REQUIRED))
++        self.assertTrue(cap.test_report['tests_complete'], cap.test_report)
++        return cap
++
++    def test_original_bytes_are_distinct_from_reserialized_controls_and_all_are_verified(self):
++        cap = self.populated_capture()
++        original = cap.responses[capture.STORIES[0], 'secondary']
++        control = cap.calls[capture.STORIES[0], 'rewrite']
++        self.assertNotEqual(original['body'], control['body'])
++        calls = []
++        def run(argv, **kwargs):
++            calls.append(argv)
++            return subprocess.CompletedProcess(argv, 0, 'GREEN: head pinned and reached', '')
++        self.assertEqual(cap.complete_exports(run),
++                         {'original_responses': 10, 'original_cli': 14,
++                          'additional_cli': 5, 'originals_verified': 10})
++        self.assertEqual(len(calls), 5)
++        self.assertEqual(sum(c['head'] is None for c in cap.calls.values()), 2)
++        self.assertEqual(sum(c['returncode'] == 0 for c in cap.calls.values()), 6)
++
++    def test_reuse_requires_bytes_trust_head_source_verifier_and_mode_identity(self):
++        cap = self.populated_capture()
++        original = cap.responses[capture.STORIES[0], 'primary']
++        call = cap.calls[capture.STORIES[0], 'primary']
++        self.assertTrue(cap.same_verification(original, call))
++        for key in ('body', 'ca', 'head', 'source_id', 'verifier_sha256', 'mode'):
++            with self.subTest(changed=key):
++                changed = dict(call, **{key: 'different'})
++                self.assertFalse(cap.same_verification(original, changed))
++
++    def test_missing_control_and_failed_additional_verifier_refuse_completion(self):
++        cap = self.populated_capture()
++        removed = cap.calls.pop((capture.STORIES[0], 'rewrite'))
++        with self.assertRaises(capture.Refused):
++            cap.complete_exports(lambda *a, **kw: self.fail('must not run'))
++        cap.calls[capture.STORIES[0], 'rewrite'] = removed
++        def failed(argv, **kwargs):
++            return subprocess.CompletedProcess(argv, 2, 'UNUSABLE: fictional failure', '')
++        with self.assertRaises(capture.Refused):
++            cap.complete_exports(failed)
++        self.assertFalse(cap.closed)
++        self.assertEqual(sum(e['kind'] == 'additional-cli' for e in cap.store.events), 1)
++
++    def test_duplicate_original_and_wrong_story_are_refused(self):
++        cap = self.populated_capture()
++        with capture.activated(cap):
++            wrong = types.SimpleNamespace(id=lambda: capture.LEDGER)
++            with self.assertRaises(capture.Refused):
++                capture.before_response(wrong, 'fictional')
++            test = types.SimpleNamespace(id=lambda: capture.STORIES[0])
++            with self.assertRaises(capture.Refused):
++                capture.response(test, 'primary', None, None, None)
++
++    def test_missing_wrong_run_and_changed_event_are_detected(self):
++        for mode in ('missing', 'wrong-run', 'changed'):
++            with self.subTest(mode=mode):
++                store = capture.Store(self.root / mode, 'original-run')
++                store.emit('example', {'fictional': True})
++                event = store.root / 'event-00000.json'
++                if mode == 'missing':
++                    event.unlink()
++                else:
++                    data = json.loads(event.read_text())
++                    data['run_id' if mode == 'wrong-run' else 'kind'] = 'altered'
++                    event.write_text(json.dumps(data))
++                with self.assertRaises(capture.Refused):
++                    store.audit()
++
++    def test_extra_file_and_duplicate_record_path_are_refused(self):
++        store = capture.Store(self.root / 'store', 'run')
++        store.emit('example', {})
++        with self.assertRaises(FileExistsError):
++            store.write('event-00000.json', b'{}')
++        (store.root / 'unexpected').write_text('fictional')
++        with self.assertRaises(capture.Refused):
++            store.audit()
++
++    def test_capture_rejects_head_that_changed_around_original_response(self):
++        cap = self.populated_capture()
++        # Use a fresh session to exercise acquisition, not an already-filled label.
++        fresh = capture.Capture(capture.Store(self.root / 'fresh', 'fresh-run'),
++                                cap.source, cap.verifier, cap.openssl)
++        class Cursor:
++            def __enter__(self): return self
++            def __exit__(self, *args): pass
++            def execute(self, *args): pass
++            def fetchone(self): return (2, b'\x01'*32)
++        test = types.SimpleNamespace(id=lambda: capture.STORIES[0],
++                                     conn=types.SimpleNamespace(cursor=Cursor))
++        def body(case):
++            case.conn = test.conn
++            with self.assertRaisesRegex(capture.Refused, 'head changed'):
++                capture.response(case, 'primary', types.SimpleNamespace(status_code=200), None,
++                                 {'story': case.id(), 'tenant': 'fictional', 'head': '1:'+'00'*32})
++        with capture.activated(fresh):
++            report = self.run_named_body(fresh.store, body, [capture.STORIES[0]])
++        self.assertTrue(report['tests_complete'])
++
++    def test_source_contract_matches_actual_capture_bindings(self):
++        contract = stranger.check_source()
++        self.assertEqual(contract['required_ids'], list(capture.REQUIRED))
++        self.assertEqual(sum(len(v) for v in capture.CONTROLS.values()), 14)
++        self.assertEqual(len(capture.STORIES), 5)
++
++    def test_retained_export_audit_refuses_identity_and_coverage_substitutions(self):
++        import copy
++        cap = self.populated_capture()
++        cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
++            argv, 0, 'GREEN: head pinned and reached', ''))
++        capture.audit_exports(cap.store.events, cap.store.read_blob, cap.source)
++        variants = []
++        def changed(kind, key, value):
++            events = copy.deepcopy(cap.store.events)
++            next(e['data'] for e in events if e['kind'] == kind)[key] = value
++            return events
++        variants += [changed('original-response', 'source_id', 'different'),
++                     changed('original-cli', 'mode', 'ESS-emulation'),
++                     changed('original-cli', 'returncode', 2),
++                     changed('additional-cli', 'ca_path', '/fictional/wrong-ca'),
++                     changed('original-verified', 'existing_cli', [capture.STORIES[0], 'rewrite'])]
++        variants.append([e for e in cap.store.events if e['kind'] != 'additional-cli'])
++        variants.append(cap.store.events + [next(e for e in cap.store.events if e['kind'] == 'original-response')])
++        for i, events in enumerate(variants):
++            with self.subTest(substitution=i), self.assertRaises(capture.Refused):
++                capture.audit_exports(events, cap.store.read_blob, cap.source)
++
++    def test_no_partial_or_wrong_run_child_report_can_clear_the_supervisor(self):
++        for i, report in enumerate(({}, {'run_id': 'another', 'evidence_complete': True},
++                                   {'run_id': 'child-run', 'stage': capture.STAGE,
++                                    'evidence_complete': True, 'tests_complete': True,
++                                    'ceremony_complete': False, 'resource_cleanup': 'unmeasured',
++                                    'required_ids': list(capture.REQUIRED), 'files': {}})):
++            with self.subTest(report=i):
++                output = self.root / ('child-report-' + str(i))
++                code = ('from pathlib import Path; '
++                        f'Path({str(output / "result.json")!r}).write_text({json.dumps(report)!r})')
++                result = stranger.supervise([sys.executable, '-c', code], output, 'child-run', 5)
++                self.assertEqual(result['child_exit'], 0)
++                self.assertFalse(result['evidence_complete'])
++
++    def test_source_drift_and_loader_error_refuse_before_execution(self):
++        import shutil
++        contract = stranger.check_source()
++        clone = self.root / 'source'
++        for name in ['tools/stranger_sources.json', *contract['files']]:
++            target = clone / name
++            target.parent.mkdir(parents=True, exist_ok=True)
++            shutil.copyfile(stranger.ROOT / name, target)
++        (clone / 'packages/spine/tests/test_journey_1_member_reports.py').write_text('changed')
++        with self.assertRaises(capture.Refused):
++            stranger.check_source(clone)
++        loader = unittest.TestLoader()
++        suite = loader.loadTestsFromNames(['fictional_missing_module.Test.test_example'])
++        self.assertTrue(loader.errors)
++        with self.assertRaises(capture.Refused):
++            stranger.check_selection(suite, ['fictional_missing_module.Test.test_example'])
++
++    def test_enabled_response_checks_do_not_trust_a_bundle_head(self):
++        cap = self.populated_capture()
++        fresh = capture.Capture(capture.Store(self.root / 'forged-head', 'head-run'),
++                                cap.source, cap.verifier, cap.openssl)
++        class Cursor:
++            def __enter__(self): return self
++            def __exit__(self, *args): pass
++            def execute(self, *args): pass
++            def fetchone(self): return (1, b'\x00'*32)
++        test = types.SimpleNamespace(id=lambda: capture.STORIES[0],
++                                     conn=types.SimpleNamespace(cursor=Cursor))
++        raw = b'{"events":[{"seq":2,"row_hash":"AA=="}]}'
++        def body(case):
++            case.conn = test.conn
++            before = capture.before_response(case, 'fictional')
++            with self.assertRaisesRegex(capture.Refused, 'does not reach'):
++                capture.response(case, 'primary', types.SimpleNamespace(content=raw, status_code=200), None, before)
++        with capture.activated(fresh):
++            report = self.run_named_body(fresh.store, body, [capture.STORIES[0]])
++        self.assertTrue(report['tests_complete'])
++
++    def test_completed_synthetic_child_manifest_is_revalidated_then_corruption_refused(self):
++        # Exercise the parent validator over a complete synthetic stream, never
++        # load or execute the six platform fixtures. IDs model its contract.
++        output = self.root / 'complete-child'
++        output.mkdir()
++        cap = self.populated_capture('complete-child/capture', stranger.check_source(),
++                                     stranger.ROOT / 'verifier/verify_libration_export.py')
++        fresh = cap.store
++        report = dict(cap.test_report)
++        report['exports'] = cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
++            argv, 0, 'GREEN: head pinned and reached', ''))
++        report.update(evidence_complete=True, files=fresh.audit())
++        stranger.write_json(output / 'result.json', report)
++        self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
++        first = output / 'capture/event-00000.json'
++        first.write_bytes(first.read_bytes() + b' ')
++        with self.assertRaises(capture.Refused):
++            stranger.validate_child(output, 'artifact-run')
++
++
++    def test_child_worker_matches_db_util_contract_and_drops_ambient_provider_keys(self):
++        import ast
++        command, env = stranger.child_command(self.root / 'out', 'fictional-run', 4651,
++                        {'PATH': '/fictional/bin', 'SPINE_TEST_WORKER': '0',
++                         'FICTIONAL_PROVIDER_SECRET': 'must not pass'})
++        self.assertEqual(env, {'PATH': '/fictional/bin', 'SPINE_TEST_WORKER': '4651',
++                               'PYTHONDONTWRITEBYTECODE': '1'})
++        self.assertEqual(command[-2:], ['--reserved-worker', '4651'])
++        tree = ast.parse((stranger.ROOT / 'packages/spine/tests/db_util.py').read_text())
++        assignment = next(n for n in tree.body if isinstance(n, ast.Assign)
++                          and any(isinstance(t, ast.Name) and t.id == 'WORKER' for t in n.targets))
++        keys = [n.value for n in ast.walk(assignment) if isinstance(n, ast.Constant)
++                and isinstance(n.value, str)]
++        self.assertIn('SPINE_TEST_WORKER', keys)
++        self.assertNotIn('SPINE_WORKER', env)
++
++
++
++    def test_timeout_leaves_started_cli_bytes_but_cannot_complete_coverage(self):
++        cap = self.populated_capture()
++        cap.calls.pop((capture.STORIES[0], 'rewrite'))
++        start = cap.started_calls[capture.STORIES[0], 'rewrite']
++        self.assertTrue(cap.store.read_blob(start['body']))
++        with self.assertRaises(capture.Refused):
++            cap.complete_exports(lambda *a, **kw: self.fail('must not run'))
++        self.assertFalse(cap.closed)
++
++
++    def completed_child(self, name):
++        output = self.root / name
++        output.mkdir()
++        cap = self.populated_capture(name + '/capture', stranger.check_source(),
++                                     stranger.ROOT / 'verifier/verify_libration_export.py')
++        report = dict(cap.test_report)
++        report['exports'] = cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
++            argv, 0, 'GREEN: head pinned and reached', ''))
++        report.update(evidence_complete=True, files=cap.store.audit())
++        stranger.write_json(output / 'result.json', report)
++        return output
++
++    def rewrite_synthetic_stream(self, output, mutate, summary=None):
++        report = json.loads((output / 'result.json').read_text())
++        root = output / 'capture'
++        names = sorted(n for n in report['files'] if n.startswith('event-'))
++        events = [json.loads((root / n).read_text()) for n in names]
++        mutate(events)
++        for name in names:
++            (root / name).unlink()
++            del report['files'][name]
++        for i, event in enumerate(events):
++            event['sequence'] = i
++            name = f'event-{i:05d}.json'
++            data = capture.encoded(event)
++            (root / name).write_bytes(data)
++            report['files'][name] = capture.digest(data)
++        if summary:
++            report.update(summary)
++        (output / 'result.json').write_bytes(capture.encoded(report))
++        # The semantic regression starts AFTER the integrity boundary passes.
++        for name, sha in report['files'].items():
++            self.assertEqual(capture.digest((root / name).read_bytes()), sha)
++
++    def test_rehashed_lifecycle_and_summary_contradictions_are_refused(self):
++        def move_before(events, kind, before):
++            event = next(e for e in events if e['kind'] == kind)
++            events.remove(event)
++            events.insert(next(i for i, e in enumerate(events) if e['kind'] == before), event)
++        def append_callback(events):
++            events.append({'kind': 'addSubTest', 'data': {'test_id': capture.STORIES[0],
++                           'subtest': 'fictional post-run', 'error': None},
++                           'stage': capture.STAGE, 'run_id': 'artifact-run'})
++        def unknown_callback(events):
++            index = next(i for i, e in enumerate(events) if e['kind'] == 'addSuccess')
++            events.insert(index, {'kind': 'unknownCallback', 'data': {},
++                                  'stage': capture.STAGE, 'run_id': 'artifact-run'})
++        def duplicate(events, kind):
++            index = next(i for i, e in enumerate(events) if e['kind'] == kind)
++            events.insert(index, dict(events[index]))
++        variants = [
++            ('early_run_stop', lambda es: move_before(es, 'stopTestRun', 'startTest'), None),
++            ('early_success', lambda es: move_before(es, 'addSuccess', 'startTest'), None),
++            ('completion_before_run_stop', lambda es: move_before(es, 'original-verified', 'stopTestRun'), None),
++            ('late_provenance', lambda es: move_before(es, 'provenance', 'stopTestRun'), None),
++            ('summary_count', lambda es: None, {'ordinary_tests_run': 0}),
++            ('summary_success', lambda es: None, {'ordinary_was_successful': False}),
++            ('summary_callbacks', lambda es: None, {'named_success_callbacks': []}),
++            ('summary', lambda es: None, {'ordinary_tests_run': 0,
++              'ordinary_was_successful': False, 'named_success_callbacks': []}),
++            ('post_run', append_callback, None), ('unknown', unknown_callback, None),
++            ('missing_success', lambda es: es.remove(next(e for e in es if e['kind'] == 'addSuccess')), None),
++        ]
++        variants += [('duplicate_' + kind, lambda es, k=kind: duplicate(es, k), None)
++                     for kind in ('startTestRun', 'startTest', 'addSuccess',
++                                  'stopTest', 'stopTestRun')]
++        for name, mutate, summary in variants:
++            with self.subTest(variant=name):
++                output = self.completed_child(name)
++                self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
++                self.rewrite_synthetic_stream(output, mutate, summary)
++                with self.assertRaises(capture.Refused) as refused:
++                    stranger.validate_child(output, 'artifact-run')
++                self.assertLess(len(str(refused.exception)), 10000,
++                                'completion must not recursively duplicate earlier errors')
++
++    def test_rehashed_original_capture_must_belong_to_the_active_story(self):
++        for phase in ('before_run', 'after_success', 'after_stop', 'wrong_story'):
++            with self.subTest(phase=phase):
++                output = self.completed_child(phase)
++                def move(events):
++                    group = [e for e in events if e['kind'] in
++                             ('original-response', 'cli-start', 'original-cli')
++                             and e['data']['story'] == capture.STORIES[0]]
++                    events[:] = [e for e in events if e not in group]
++                    if phase == 'before_run':
++                        index = next(i for i, e in enumerate(events) if e['kind'] == 'startTestRun')
++                    elif phase == 'after_success':
++                        index = next(i for i, e in enumerate(events) if e['kind'] == 'addSuccess') + 1
++                    elif phase == 'after_stop':
++                        index = next(i for i, e in enumerate(events) if e['kind'] == 'stopTest') + 1
++                    else:
++                        index = next(i for i, e in enumerate(events) if e['kind'] == 'startTest'
++                                     and e['data']['test_id'] == capture.STORIES[1]) + 1
++                    events[index:index] = group
++                self.rewrite_synthetic_stream(output, move)
++                with self.assertRaises(capture.Refused) as refused:
++                    stranger.validate_child(output, 'artifact-run')
++                self.assertLess(len(str(refused.exception)), 10000,
++                                'completion must not recursively duplicate earlier errors')
++
++    def test_capture_refuses_before_start_after_stop_and_another_active_story(self):
++        cap = self.populated_capture()
++        fresh = capture.Capture(capture.Store(self.root / 'active-binding', 'phase-run'),
++                                cap.source, cap.verifier, cap.openssl)
++        test = types.SimpleNamespace(id=lambda: capture.STORIES[0])
++        with capture.activated(fresh):
++            with self.assertRaisesRegex(capture.Refused, 'active'):
++                capture.before_response(test, 'fictional')
++            def wrong_story_body(case):
++                with self.assertRaisesRegex(capture.Refused, 'active'):
++                    capture.before_response(test, 'fictional')
++            report = self.run_named_body(fresh.store, wrong_story_body, [capture.STORIES[1]])
++            self.assertTrue(report['tests_complete'])
++            with self.assertRaisesRegex(capture.Refused, 'active'):
++                capture.before_response(test, 'fictional')
++
++
++    def test_prior_failure_does_not_change_later_active_test_execution(self):
++        cap = self.populated_capture()
++        fresh = capture.Capture(capture.Store(self.root / 'ordinary-failure', 'failure-run'),
++                                cap.source, cap.verifier, cap.openssl)
++        def body(case):
++            if case.id() == capture.STORIES[0]:
++                case.fail('fictional first test failure')
++            self.assertEqual(fresh.check_story(case), capture.STORIES[1])
++        with capture.activated(fresh):
++            report = self.run_named_body(fresh.store, body, list(capture.STORIES[:2]))
++        self.assertFalse(report['tests_complete'])
++        self.assertEqual(report['ordinary_tests_run'], 2)
++        kinds = [e['kind'] for e in fresh.store.events]
++        self.assertEqual(kinds.count('addFailure'), 1)
++        self.assertEqual(kinds.count('addError'), 0)
++        self.assertEqual(kinds.count('addSuccess'), 1)
++
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/packages/spine/tests/test_terminal_organ.py b/packages/spine/tests/test_terminal_organ.py
+index a9ebddd3..1908a814 100644
+--- a/packages/spine/tests/test_terminal_organ.py
++++ b/packages/spine/tests/test_terminal_organ.py
+@@ -433,12 +433,12 @@ class TheTerminalHolds(unittest.TestCase):
+             cur.execute("INSERT INTO spine.escalation_tasks (tenant_id, "
+                         "card_id, kind) VALUES (%s,%s,'notice_draft')",
+                         (tenant, tasked))
+-        live = self._card(conn, tenant, "resolved_pending_proof")
+-        self._notice(conn, tenant, live, "notice_active")
+-        unserved = self._card(conn, tenant, "resolved_pending_proof")
+-        with conn.cursor() as cur:
+-            cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
+-                        "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
++        # PR-42: pending-proof plus owed/live children cannot commit. The
++        # full beat still runs on valid rows (these two held by the permitted
++        # pending-proof overlay); below, the real terminal organ reads each
++        # child clause without that overlay in a rollback-only transaction.
++        live = self._card(conn, tenant, "resolved_pending_proof", overlay="engaged")
++        unserved = self._card(conn, tenant, "resolved_pending_proof", overlay="engaged")
+         engaged = self._card(conn, tenant, "resolved_pending_proof",
+                              overlay="engaged")
+         control = self._card(conn, tenant)
+@@ -463,6 +463,27 @@ class TheTerminalHolds(unittest.TestCase):
+              unserved: "resolved_pending_proof",
+              engaged: "resolved_pending_proof", control: "resolved"})
+ 
++        with conn.transaction(force_rollback=True):
++            conn.execute("UPDATE spine.cards SET overlay='none' WHERE "
++                         "tenant_id=%s AND card_id IN (%s,%s)", (tenant, live, unserved))
++            self._notice(conn, tenant, live, "notice_active")
++            with conn.cursor() as cur:
++                cur.execute("INSERT INTO spine.audiences (tenant_id, card_id, "
++                            "audience_idx) VALUES (%s,%s,0)", (tenant, unserved))
++            guarded = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
++                                       trusted_ca_pem=self.ca)
++            self.assertEqual(guarded["resolved"], 0)
++            self.assertEqual(
++                {h["card_id"]: (h["layer"], h["detail"])
++                 for h in guarded["held"] if h["card_id"] in (live, unserved)},
++                {live: ("guard", "seal_proof"), unserved: ("guard", "seal_proof")})
++            self.assertEqual(conn.execute(
++                "SELECT overlay FROM spine.cards WHERE card_id IN (%s,%s)",
++                (live, unserved)).fetchall(), [("none",), ("none",)])
++        self.assertEqual(conn.execute(
++            "SELECT count(*) FROM spine.audiences WHERE card_id IN (%s,%s)",
++            (live, unserved)).fetchone()[0], 0, "temporary contradictions escaped rollback")
++
+     def test_an_OPEN_CLOCK_keeps_the_card_ACTIVE_until_a_human_answers_it(
+             self):
+         tenant = "00000000-0000-4000-8000-0000000000e2"
+diff --git a/session/HANDOFF_LOG.md b/session/HANDOFF_LOG.md
+index b30cbd7c..67d07a79 100644
+--- a/session/HANDOFF_LOG.md
++++ b/session/HANDOFF_LOG.md
+@@ -1519,4 +1519,4 @@ you are writing a plan, and a plan does not go in this file.
+ 
+ ## 2026-09-26 16:05 IST — records part 13 of 2026-09-26: the docket and register to the cut, records door 4625's report as evidence; no ledger row moves; ruling 89's one line — cut from main 5f149842
+ 
+-## 2026-09-28 10:00 IST — unpublished fixed-base integration only; no landing/status change — cut from main ac26388c
++## 2026-09-28 11:34 IST — unpublished fixed-base integration only; no landing/status change — cut from main ac26388c
+diff --git a/tools/STRANGER_STAGE1.md b/tools/STRANGER_STAGE1.md
+new file mode 100644
+index 00000000..86af4674
+--- /dev/null
++++ b/tools/STRANGER_STAGE1.md
+@@ -0,0 +1,86 @@
++# Named replay instrument, Stage 1
++
++This is a development replay and artifact collector, not the M5 stranger ceremony.
++It does not acquire fresh source, install dependencies, build, run the full oracle,
++reserve Docker resources, clean up databases, reproduce all ledger claims, or
++establish examination readiness. Those Stage 2 obligations remain outstanding.
++No source ledger states or AMBER limitations change.
++
++After an external owner reserves an execution window and a db_util worker, the
++internal development invocation is:
++
++```
++PYTHONDONTWRITEBYTECODE=1 python3 tools/stranger.py replay --output /tmp/new-replay --reserved-worker 4651
++```
++
++Do not run it alongside an oracle or another owner of that worker. The actual
++fixture environment variable is SPINE_TEST_WORKER. The replay sets it in its child;
++it reserves nothing. Output must not already exist. Each run receives a fresh ID,
++and partial output is retained. Exit zero means only that the six named tests and
++their retained export evidence completed; resource_cleanup stays unmeasured and
++ceremony_complete stays false. A timeout kills only the known child process group;
++escaped sessions, Docker containers and volumes require the external owner's
++closure process. No generic sweep or host cleanup is attempted.
++
++The standard unittest loader runs the five whole story methods and the existing
++ledger test from the fixed REQUIRED list. A normal TextTestResult records public
++callbacks. Skips, expected failures, failed/skipped subtests, fixture errors, late
++cleanup failures, missing IDs or unfinished output cannot fill a required success.
++The source contract binds the named test/support/verifier bytes; it is reviewed
++source, not independent authenticity or a complete product-tree provenance claim.
++After a reviewed fixture or instrument change, regenerate only its file hashes
++and have the new contract reviewed with the change. Unlisted product bytes and
++fresh-acquisition provenance remain Stage 2 responsibilities.
++
++Capture is explicit and inactive outside this child: no environment opt-in, module
++hook, global patch or partial oracle collection. The six fixture files retain ten
++original successful response bodies before mutation and fourteen original CLI
++invocations: six expected successes, eight expected refusals, twelve head-pinned
++and two intentionally unpinned negatives. Those numbers describe required coverage,
++not a report that real journeys have run. Negative controls remain negative-only.
++Raw route bytes and reserialized/tampered inputs are distinct artifacts. Borrowed
++LivingLoop helpers identify the actual journey TestCase, not their source filename.
++
++For each response, extra capture-only fixture DB head reads bracket the request;
++the retained body must reach that head. Original CLI argv stays unchanged. J5's
++control head derives from its earlier DB-pinned verified tail. Only exact matching
++bytes, public CA, head, source and ordinary mode may reuse an existing success.
++Otherwise at most five extra separate-process pinned checks verify secondary raw
++originals. ESS controls retain the shim bytes and are explicitly emulation. The
++existing shim requires a shell-safe OpenSSL executable path. Binary digests and
++Python runtime identity are retained; broader toolchain parity belongs to Stage 2.
++
++Only public CA material is copied. No cookie, private key, whole TSA directory or
++full environment is retained. The local authority is fictional, not real-world
++independent trust; its short certificate validity can limit later CLI replay.
++Event files and content-addressed blobs are exclusive and checked again by the
++supervisor. Their hashes detect missing/changed evidence; they are not a signature
++against a party able to rewrite the instrument and the entire output together.
++
++The five story outcomes are bounded rehearsal evidence. All other 163 named ledger
++selectors at the reviewed baseline remain unmeasured, and the ledger test proves
++structure, not their execution. This output is not the 212-row ceremony transcript.
++
++Safe source/synthetic checks for a lease without database authority:
++
++```
++PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_stranger
++PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_suite_integrity
++PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_tenancy_guard.CensusDetectionTest
++```
++
++The WHOLE tenancy-guard module starts a database and is not a static check. The
++synthetic instrument suite uses temporary fictional modules, in-memory response
++objects and harmless child commands; it does not run the real six-fixture replay.
++Ordinary and distinct bypass review plus register/revert/digest and required gates
++remain necessary before an instrument landing. A maker's focused checks are not
++those independent doors.
++
++The retained stream is also checked as one chronological lifecycle: setup
++provenance, one run start, each ordered test's start/subtests/success/stop, and
++one run stop. Original response and CLI records must occur inside their matching
++active story before its outcome; additional verification records belong after
++the successful suite. The structured ordinary summary must agree with that
++stream. The same validator governs live capture and retained revalidation;
++normal negative and fixture callbacks are recorded without changing unittest
++semantics and make the evidence incomplete. Human text output is not authority.
+diff --git a/tools/stranger.py b/tools/stranger.py
+new file mode 100644
+index 00000000..99e3cb4d
+--- /dev/null
++++ b/tools/stranger.py
+@@ -0,0 +1,313 @@
++#!/usr/bin/env python3
++"""Stage-1 named replay only. NOT the fresh-clone M5 ceremony.
++
++No build/oracle, acquisition, install, claim-ledger promotion or Docker cleanup.
++Real replay requires an externally reserved worker and execution window. This
++entry point never establishes resource closure: Stage 2 still owes that proof.
++"""
++from __future__ import annotations
++
++import argparse
++import io
++import json
++import os
++from pathlib import Path
++import shutil
++import signal
++import subprocess
++import sys
++import traceback
++import unittest
++import uuid
++
++sys.dont_write_bytecode = True
++ROOT = Path(__file__).resolve().parents[1]
++if str(ROOT) not in sys.path:
++    sys.path.insert(0, str(ROOT))
++from packages.spine.tests import stranger_capture as capture
++
++
++def check_selection(suite, required):
++    def ids(node):
++        if isinstance(node, unittest.TestSuite):
++            return [name for child in node for name in ids(child)]
++        return [node.id()]
++    actual = ids(suite)
++    if (not required or len(set(required)) != len(required) or
++            len(set(actual)) != len(actual) or actual != list(required)):
++        raise capture.Refused('required selection is missing, duplicated, extra or reordered')
++    return actual
++
++
++class ReplayResult(unittest.TextTestResult):
++    """Normal public result callbacks, observed once; fixture errors stay errors."""
++    def __init__(self, *args, store, **kwargs):
++        super().__init__(*args, **kwargs)
++        self.store = store
++
++    def event(self, kind, test=None, **data):
++        if test is not None:
++            data['test_id'] = test.id()
++        self.store.emit(kind, data)
++
++    @staticmethod
++    def error(err):
++        return ''.join(traceback.format_exception(*err))
++
++    def startTestRun(self):
++        super().startTestRun()
++        self.event('startTestRun')
++
++    def stopTestRun(self):
++        super().stopTestRun()
++        self.event('stopTestRun')
++
++    def startTest(self, test):
++        super().startTest(test)
++        self.event('startTest', test)
++
++    def stopTest(self, test):
++        super().stopTest(test)
++        self.event('stopTest', test)
++
++    def addSuccess(self, test):
++        super().addSuccess(test)
++        self.event('addSuccess', test)
++
++    def addError(self, test, err):
++        super().addError(test, err)
++        self.event('addError', test, error=self.error(err))
++
++    def addFailure(self, test, err):
++        super().addFailure(test, err)
++        self.event('addFailure', test, error=self.error(err))
++
++    def addSkip(self, test, reason):
++        super().addSkip(test, reason)
++        self.event('addSkip', test, reason=reason)
++
++    def addExpectedFailure(self, test, err):
++        super().addExpectedFailure(test, err)
++        self.event('addExpectedFailure', test, error=self.error(err))
++
++    def addUnexpectedSuccess(self, test):
++        super().addUnexpectedSuccess(test)
++        self.event('addUnexpectedSuccess', test)
++
++    def addSubTest(self, test, subtest, err):
++        super().addSubTest(test, subtest, err)
++        self.event('addSubTest', test, subtest=subtest.id(),
++                   error=self.error(err) if err else None)
++
++
++def run_suite(suite, required, store):
++    actual = check_selection(suite, required)
++    if store.lifecycle is not None:
++        raise capture.Refused('store already has a replay lifecycle')
++    store.lifecycle = capture.ReplayLifecycle(actual)
++    for event in store.events:
++        store.lifecycle.observe(event)
++    stream = io.StringIO()
++    runner = unittest.TextTestRunner(
++        stream=stream, verbosity=2,
++        resultclass=lambda *a, **kw: ReplayResult(*a, store=store, **kw))
++    result = runner.run(suite)
++    report = {'stage': capture.STAGE, 'run_id': store.run_id,
++              'tests_complete': False, 'required_ids': actual,
++              'named_success_callbacks': [e['data']['test_id'] for e in store.events
++                                          if e['kind'] == 'addSuccess'],
++              'ordinary_tests_run': result.testsRun,
++              'ordinary_was_successful': result.wasSuccessful(),
++              'text_output': stream.getvalue(),
++              'ceremony_complete': False, 'resource_cleanup': 'unmeasured'}
++    try:
++        capture.validate_lifecycle(store.events, actual, report)
++        report['tests_complete'] = True
++    except capture.Refused as exc:
++        report['lifecycle_error'] = str(exc)
++    store.audit()
++    return report
++
++
++def check_source(root=ROOT):
++    contract = json.loads((root / 'tools/stranger_sources.json').read_bytes())
++    if contract['required_ids'] != list(capture.REQUIRED):
++        raise capture.Refused('source contract has another selection')
++    sources = contract['files']
++    required_files = {name.rsplit('.', 2)[0].replace('.', '/') + '.py'
++                      for name in capture.REQUIRED}
++    required_files |= {'packages/spine/tests/test_living_loop.py',
++                      'packages/spine/tests/stranger_capture.py', 'tools/stranger.py',
++                      'packages/spine/tests/test_third_party_verifier.py',
++                      'packages/spine/tests/local_tsa.py',
++                      'packages/spine/tests/db_util.py', 'packages/spine/tests/__init__.py',
++                      'verifier/verify_libration_export.py'}
++    if set(sources) != required_files:
++        raise capture.Refused('source contract coverage changed')
++    for name, expected in sources.items():
++        if capture.digest((root / name).read_bytes()) != expected:
++            raise capture.Refused('source differs from reviewed contract: ' + name)
++    return contract
++
++
++def write_json(path, value):
++    with Path(path).open('xb') as handle:
++        handle.write(capture.encoded(value))
++
++
++def child(output, run_id):
++    """Called in a new process; the standard loader owns real fixture imports."""
++    output = Path(output)
++    report = {'stage': capture.STAGE, 'run_id': run_id, 'evidence_complete': False,
++              'ceremony_complete': False, 'resource_cleanup': 'unmeasured'}
++    store = None
++    try:
++        source = check_source()
++        store = capture.Store(output / 'capture', run_id)
++        openssl = shutil.which('openssl')
++        if not openssl or any(c in openssl for c in ' \t\n\r;|&$`<>"\'()'):
++            raise capture.Refused('existing ESS fixture requires a shell-safe OpenSSL path')
++        capturer = capture.Capture(store, source,
++                                   ROOT / 'verifier/verify_libration_export.py', openssl)
++        loader = unittest.TestLoader()
++        suite = loader.loadTestsFromNames(list(capture.REQUIRED))
++        if loader.errors:
++            raise capture.Refused('loader errors: ' + '\n'.join(loader.errors))
++        with capture.activated(capturer):
++            report.update(run_suite(suite, list(capture.REQUIRED), store))
++        if not report['tests_complete']:
++            raise capture.Refused('required named replay did not complete successfully')
++        report['exports'] = capturer.complete_exports(subprocess.run)
++        if check_source() != source:
++            raise capture.Refused('source changed during replay')
++        report['files'] = store.audit()
++        report['evidence_complete'] = True
++    except BaseException as exc:
++        report['error'] = type(exc).__name__ + ': ' + str(exc)
++        report['traceback'] = traceback.format_exc()
++        if store is not None:
++            report['partial_files'] = dict(store.files)
++    write_json(output / 'result.json', report)
++    return 0 if report['evidence_complete'] else 1
++
++
++def validate_child(output, run_id):
++    """Validate a completed report and its retained stream; exit zero is not proof."""
++    output = Path(output)
++    report = json.loads((output / 'result.json').read_bytes())
++    if (report.get('run_id') != run_id or report.get('stage') != capture.STAGE or
++            report.get('evidence_complete') is not True or
++            report.get('tests_complete') is not True or
++            report.get('ceremony_complete') is not False or
++            report.get('resource_cleanup') != 'unmeasured' or
++            report.get('required_ids') != list(capture.REQUIRED)):
++        raise capture.Refused('missing, partial or wrong-run child report')
++    files = report['files']
++    root = output / 'capture'
++    actual = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
++    if set(files) != actual:
++        raise capture.Refused('missing or extra child artifacts')
++    events = []
++    for name, sha in sorted(files.items()):
++        parts = Path(name).parts
++        if not parts or Path(name).is_absolute() or '..' in parts:
++            raise capture.Refused('invalid child artifact path')
++        path = root / name
++        if path.is_symlink() or capture.digest(path.read_bytes()) != sha:
++            raise capture.Refused('corrupt child artifact')
++        if name.startswith('event-'):
++            event = json.loads(path.read_bytes())
++            if (name != f'event-{len(events):05d}.json' or event['sequence'] != len(events) or
++                    event['stage'] != capture.STAGE or event['run_id'] != run_id):
++                raise capture.Refused('incomplete or wrong-run event stream')
++            events.append(event)
++    capture.validate_lifecycle(events, list(capture.REQUIRED), report)
++    def read_blob(ref):
++        sha = ref['sha256']
++        if ref['$blob'] != 'blobs/' + sha or ref['$blob'] not in files:
++            raise capture.Refused('unretained blob reference')
++        data = (root / ref['$blob']).read_bytes()
++        if capture.digest(data) != sha or len(data) != ref['bytes']:
++            raise capture.Refused('retained blob identity differs')
++        return data
++    source = check_source()
++    provenance = [e['data'] for e in events if e['kind'] == 'provenance']
++    if (len(provenance) != 1 or provenance[0]['verifier_sha256'] !=
++            source['files']['verifier/verify_libration_export.py']):
++        raise capture.Refused('child verifier is not the bound published source')
++    capture.audit_exports(events, read_blob, source)
++    return report
++
++
++def supervise(argv, output, run_id, timeout, env=None):
++    """Own only this child process group, never claim database/descendant closure."""
++    output = Path(output)
++    output.mkdir(parents=True, exist_ok=False)
++    report = {'run_id': run_id, 'stage': capture.STAGE, 'evidence_complete': False,
++              'ceremony_complete': False, 'resource_cleanup': 'unmeasured',
++              'timed_out': False, 'child_exit': None}
++    process = None
++    with (output / 'stdout.txt').open('xb') as out, (output / 'stderr.txt').open('xb') as err:
++        try:
++            process = subprocess.Popen(argv, stdout=out, stderr=err, env=env,
++                                       start_new_session=True)
++            try:
++                report['child_exit'] = process.wait(timeout=timeout)
++            except subprocess.TimeoutExpired:
++                report['timed_out'] = True
++                os.killpg(process.pid, signal.SIGKILL)
++                report['child_exit'] = process.wait()
++            if report['child_exit'] == 0 and not report['timed_out']:
++                validate_child(output, run_id)
++                report['evidence_complete'] = True
++        except BaseException as exc:
++            report['error'] = type(exc).__name__ + ': ' + str(exc)
++        finally:
++            if process is not None and process.poll() is None:
++                # Only the process group this invocation created. Docker and
++                # escaped descendants remain explicitly unmeasured.
++                try:
++                    os.killpg(process.pid, signal.SIGKILL)
++                except ProcessLookupError:
++                    pass
++                report['child_exit'] = process.wait()
++    write_json(output / 'supervisor.json', report)
++    return report
++
++
++def child_command(output, run_id, worker, environ):
++    """Explicit fixture worker, limited environment; no source or runtime action."""
++    env = {key: environ[key] for key in
++           ('PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG')
++           if key in environ}
++    env.update(PYTHONDONTWRITEBYTECODE='1', SPINE_TEST_WORKER=str(worker))
++    return ([sys.executable, str(Path(__file__).resolve()), '_child',
++             '--output', str(Path(output).resolve()), '--run-id', run_id,
++             '--reserved-worker', str(worker)], env)
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('command', choices=('replay', '_child'))
++    parser.add_argument('--output', type=Path, required=True,
++                        help='new external directory; retained even on failure')
++    parser.add_argument('--reserved-worker', type=int, required=True,
++                        help='externally reserved db_util worker; this tool reserves nothing')
++    parser.add_argument('--run-id', help=argparse.SUPPRESS)
++    parser.add_argument('--timeout', type=float, default=3600)
++    args = parser.parse_args(argv)
++    if not 1 <= args.reserved_worker <= 60000 or args.timeout <= 0:
++        parser.error('positive bounded worker and timeout required')
++    if args.command == '_child':
++        if not args.run_id or os.environ.get('SPINE_TEST_WORKER') != str(args.reserved_worker):
++            parser.error('child requires matching explicit run and worker')
++        return child(args.output, args.run_id)
++    run_id = uuid.uuid4().hex
++    command, env = child_command(args.output, run_id, args.reserved_worker, os.environ)
++    result = supervise(command, args.output, run_id, args.timeout, env)
++    print(json.dumps(result, sort_keys=True))
++    return 0 if result['evidence_complete'] else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tools/stranger_sources.json b/tools/stranger_sources.json
+new file mode 100644
+index 00000000..39f736c6
+--- /dev/null
++++ b/tools/stranger_sources.json
+@@ -0,0 +1,27 @@
++{
++  "reviewed_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
++  "required_ids": [
++    "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
++    "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
++    "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
++    "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
++    "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
++    "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
++  ],
++  "files": {
++    "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
++    "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
++    "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
++    "packages/spine/tests/stranger_capture.py": "110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1",
++    "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
++    "packages/spine/tests/test_journey_1_member_reports.py": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
++    "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
++    "packages/spine/tests/test_journey_3_recipient_guided.py": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
++    "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
++    "packages/spine/tests/test_journey_5_verifier_establishes.py": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
++    "packages/spine/tests/test_living_loop.py": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
++    "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
++    "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
++    "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
++  }
++}

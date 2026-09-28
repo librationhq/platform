@@ -1,0 +1,217 @@
+[
+  {
+    "line": 566,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id, card_id) VALUES \"\n             f\"('{TENANT}', '00000000-0000-4000-8000-0000000000e1');\",\n             tenant=TENANT)"
+  },
+  {
+    "line": 691,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"INSERT INTO spine.cards (tenant_id, card_id) VALUES \"\n             f\"('{TENANT}', '{E2}');\", tenant=TENANT)"
+  },
+  {
+    "line": 699,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"UPDATE spine.cards SET implicated_refs = \"\n             f\"ARRAY['seat-facilities-lead'] WHERE card_id = '{E2}';\",\n             tenant=TENANT)"
+  },
+  {
+    "line": 726,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"DELETE FROM spine.cards WHERE card_id = '{E2}';\",\n             tenant=TENANT)"
+  },
+  {
+    "line": 767,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'resolved_requires_verified'"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id, base) VALUES\"\n             f\" ('{TENANT}', 'resolved');\", tenant=TENANT, user=\"spine_app\",\n             expect_fail=True, named=\"resolved_requires_verified\")"
+  },
+  {
+    "line": 770,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'prior_terminal_discipline'"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id, prior_terminal) VALUES\"\n             f\" ('{TENANT}', 'resolved');\", tenant=TENANT, user=\"spine_app\",\n             expect_fail=True, named=\"prior_terminal_discipline\")"
+  },
+  {
+    "line": 773,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id) VALUES\"\n                    f\" ('{TENANT}') RETURNING card_id;\", tenant=TENANT,\n                    user=\"spine_app\")"
+  },
+  {
+    "line": 780,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'discharge_is_sealed'"
+    },
+    "call": "psql(\"INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status)\"\n             f\" VALUES ('{TENANT}', '{card}', 0, 'discharged');\",\n             tenant=TENANT, user=\"spine_app\", expect_fail=True,\n             named=\"discharge_is_sealed\")"
+  },
+  {
+    "line": 806,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'overlay_blocks_terminals'"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id, base, resolve, protect, overlay)\"\n             f\" VALUES ('{TENANT}', 'resolved', 'verified_resolved',\"\n             \" 'protect_complete', 'engaged');\", tenant=TENANT, user=\"spine_app\",\n             expect_fail=True, named=\"overlay_blocks_terminals\")"
+  },
+  {
+    "line": 810,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'closed_unverified_honest'"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id, base, resolve, protect)\"\n             f\" VALUES ('{TENANT}', 'closed_unverified', 'verified_resolved',\"\n             \" 'protect_complete');\", tenant=TENANT, user=\"spine_app\",\n             expect_fail=True, named=\"closed_unverified_honest\")"
+  },
+  {
+    "line": 830,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'audiences_tenant_card_fkey'"
+    },
+    "call": "psql(\"INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)\"\n             f\" VALUES ('{TENANT}', gen_random_uuid(), 0);\", tenant=TENANT,\n             user=\"spine_app\", expect_fail=True,\n             named=\"audiences_tenant_card_fkey\")"
+  },
+  {
+    "line": 834,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'"
+    },
+    "call": "psql(\"INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)\"\n             f\" VALUES ('{TENANT}', '{card}', 0);\", tenant=TENANT,\n             user=\"spine_app\")"
+  },
+  {
+    "line": 837,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'approval_before_flight'"
+    },
+    "call": "psql(\"INSERT INTO spine.notices (tenant_id, card_id, audience_idx,\"\n             \" state, owner_ref) VALUES\"\n             f\" ('{TENANT}', '{card}', 0, 'notice_active', 'op-1');\",\n             tenant=TENANT, user=\"spine_app\", expect_fail=True,\n             named=\"approval_before_flight\")"
+  },
+  {
+    "line": 842,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'"
+    },
+    "call": "psql(\"INSERT INTO spine.notices (tenant_id, card_id, audience_idx,\"\n             f\" owner_ref) VALUES ('{TENANT}', '{card}', 0, 'op-1');\",\n             tenant=TENANT, user=\"spine_app\")"
+  },
+  {
+    "line": 938,
+    "kwargs": {},
+    "call": "psql(f\"INSERT INTO spine.cards (tenant_id) VALUES ('{T2}')\"\n                      \" RETURNING card_id;\")"
+  },
+  {
+    "line": 940,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'audiences_tenant_card_fkey'"
+    },
+    "call": "psql(\"INSERT INTO spine.audiences (tenant_id, card_id, audience_idx)\"\n             f\" VALUES ('{TENANT}', '{t2card}', 1);\", tenant=TENANT,\n             user=\"spine_app\", expect_fail=True,\n             named=\"audiences_tenant_card_fkey\")"
+  },
+  {
+    "line": 954,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'"
+    },
+    "call": "psql(f\"UPDATE spine.notices SET state='approved', approval_id='{approval}'\"\n             f\" WHERE card_id='{card}' AND state='draft';\",\n             tenant=TENANT, user=\"spine_app\")"
+  },
+  {
+    "line": 1790,
+    "kwargs": {
+      "tenant": "TENANT",
+      "user": "'spine_app'",
+      "expect_fail": "True",
+      "named": "'expiry_in_flight'"
+    },
+    "call": "psql(\"INSERT INTO spine.notices (tenant_id, card_id, audience_idx,\"\n             f\" state, owner_ref, approval_id) VALUES ('{TENANT}', '{card}',\"\n             f\" 0, 'notice_active', 'op-1', '{approval}');\",\n             tenant=TENANT, user=\"spine_app\", expect_fail=True,\n             named=\"expiry_in_flight\")"
+  },
+  {
+    "line": 2251,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"INSERT INTO spine.cards (tenant_id, card_id, base, \"\n             f\"stale_pending) VALUES ('{TENANT}', '{SP1}', \"\n             \"'triage_review', true);\", tenant=TENANT)"
+  },
+  {
+    "line": 2254,
+    "kwargs": {
+      "tenant": "TENANT",
+      "expect_fail": "True",
+      "named": "'stale_blocks_terminals'"
+    },
+    "call": "psql(f\"UPDATE spine.cards SET base = 'closed_not_campus' \"\n             f\"WHERE tenant_id = '{TENANT}' AND card_id = '{SP1}';\",\n             tenant=TENANT, expect_fail=True,\n             named=\"stale_blocks_terminals\")"
+  },
+  {
+    "line": 2261,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"UPDATE spine.cards SET stale_pending = false \"\n             f\"WHERE tenant_id = '{TENANT}' AND card_id = '{SP1}';\",\n             tenant=TENANT)"
+  },
+  {
+    "line": 2264,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"UPDATE spine.cards SET base = 'closed_not_campus' \"\n             f\"WHERE tenant_id = '{TENANT}' AND card_id = '{SP1}';\",\n             tenant=TENANT)"
+  },
+  {
+    "line": 2299,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"INSERT INTO spine.cards (tenant_id, card_id) VALUES \"\n             f\"('{TENANT}', '{SP2}');\", tenant=TENANT)"
+  },
+  {
+    "line": 2307,
+    "kwargs": {
+      "tenant": "OT",
+      "expect_fail": "True",
+      "named": "'row-level security policy'"
+    },
+    "call": "psql(f\"SET ROLE spine_app; INSERT INTO spine.cards (tenant_id, \"\n             f\"card_id) VALUES ('{TENANT}', \"\n             \"'00000000-0000-4000-8000-000000000118');\",\n             tenant=OT, expect_fail=True,\n             named=\"row-level security policy\")"
+  },
+  {
+    "line": 2414,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(\"INSERT INTO spine.cards (tenant_id) VALUES \"\n                     f\"('{TENANT}') RETURNING card_id;\", tenant=TENANT)"
+  },
+  {
+    "line": 2199,
+    "kwargs": {
+      "tenant": "TENANT"
+    },
+    "call": "psql(f\"INSERT INTO spine.cards (tenant_id, card_id) VALUES \"\n                 f\"('{TENANT}', '{cd}');\", tenant=TENANT)"
+  }
+]

@@ -1,0 +1,95 @@
+*Landed copy: 12 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "kind": "diagnostic ordinary partition execution, not full oracle",
+  "shards": [
+    {
+      "worker": 1,
+      "exit": 1,
+      "tests": 344,
+      "ordinary_seconds": 501.264,
+      "ordinary_summary": "FAILED (failures=2)",
+      "error_or_failure_headers": [
+        "FAIL: test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING (packages.spine.tests.test_migrations.TestMigrationCorpus.test_ENABLE_REPLICA_TRIGGER_IS_AN_ENUMERATED_WEAKENING)",
+        "FAIL: test_counting_tripwire_no_invisible_shapes (packages.spine.tests.test_migrations.TestMigrationCorpus.test_counting_tripwire_no_invisible_shapes)"
+      ],
+      "stderr_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-1.stderr.txt",
+      "stderr_sha256": "e79578f2a3e80007893cfa2519d9c62843ddb3a4e9cd2e47bc342120da01bd7d",
+      "stdout_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-1.stdout.txt",
+      "stdout_sha256": "3bcd47a4ecd6aef4c926161183e41bfbdf2cd0969cc5dcfac030ccb1232b02d1"
+    },
+    {
+      "worker": 2,
+      "exit": 0,
+      "tests": 569,
+      "ordinary_seconds": 612.947,
+      "ordinary_summary": "OK",
+      "error_or_failure_headers": [],
+      "stderr_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-2.stderr.txt",
+      "stderr_sha256": "39323a096f76f886c2400eeb6ff587a0039f692821f3543d64f970c7cebc5fbc",
+      "stdout_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-2.stdout.txt",
+      "stdout_sha256": "0d2377dcf231435f8aa64481e7390fd61dbb6bc8b3289e6f4b00d815093856fb"
+    },
+    {
+      "worker": 3,
+      "exit": 0,
+      "tests": 457,
+      "ordinary_seconds": 575.092,
+      "ordinary_summary": "OK",
+      "error_or_failure_headers": [],
+      "stderr_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-3.stderr.txt",
+      "stderr_sha256": "ca423386400d29213096b08ccebcb9d3203a3e4f622e29c72ed781fff1610f79",
+      "stdout_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-3.stdout.txt",
+      "stdout_sha256": "cc660ef5248b38331822ced3b80064897df6ebdd6470fb04f4ebd55d652fa60a"
+    },
+    {
+      "worker": 4,
+      "exit": 0,
+      "tests": 474,
+      "ordinary_seconds": 519.425,
+      "ordinary_summary": "OK",
+      "error_or_failure_headers": [],
+      "stderr_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-4.stderr.txt",
+      "stderr_sha256": "e5f4dcd5c2a45ee564018a1d8e4e7f69707a12c0c614986aa9748f52662f157d",
+      "stdout_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-4.stdout.txt",
+      "stdout_sha256": "a3caa505b574dc8cadb39207b5b6904d9d4d79cc5aeeab9617bfd26e3acec476"
+    },
+    {
+      "worker": 5,
+      "exit": 1,
+      "tests": 491,
+      "ordinary_seconds": 544.606,
+      "ordinary_summary": "FAILED (errors=8)",
+      "error_or_failure_headers": [
+        "ERROR: test_the_limit_is_not_person_attached (packages.spine.tests.test_damper.DamperTest.test_the_limit_is_not_person_attached)",
+        "ERROR: test_the_short_clock_clears_the_key_the_write_path_touches (packages.spine.tests.test_damper.DamperTest.test_the_short_clock_clears_the_key_the_write_path_touches)",
+        "ERROR: test_the_throttle_actually_sheds_load (packages.spine.tests.test_damper.DamperTest.test_the_throttle_actually_sheds_load)",
+        "ERROR: test_the_worker_is_what_makes_the_clock_real (packages.spine.tests.test_damper.DamperTest.test_the_worker_is_what_makes_the_clock_real)",
+        "ERROR: test_two_drainers_never_double_land_door_f3 (packages.spine.tests.test_damper.DamperTest.test_two_drainers_never_double_land_door_f3)",
+        "ERROR: test_unknown_channel_is_refused_at_entry_not_enqueued (packages.spine.tests.test_damper.DamperTest.test_unknown_channel_is_refused_at_entry_not_enqueued)",
+        "ERROR: test_verified_intake_is_not_damped_by_unverified_flood (packages.spine.tests.test_damper.DamperTest.test_verified_intake_is_not_damped_by_unverified_flood)",
+        "ERROR: test_world_shaped_failures_never_delete_a_good_row_door_r5a (packages.spine.tests.test_damper.DamperTest.test_world_shaped_failures_never_delete_a_good_row_door_r5a)"
+      ],
+      "stderr_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-5.stderr.txt",
+      "stderr_sha256": "37825f7e0aace63f042037c3d070f71e00e74463492f42054be412c64bb55579",
+      "stdout_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-5.stdout.txt",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "worker": 6,
+      "exit": 0,
+      "tests": 300,
+      "ordinary_seconds": 556.41,
+      "ordinary_summary": "OK",
+      "error_or_failure_headers": [],
+      "stderr_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-6.stderr.txt",
+      "stderr_sha256": "3e4ed3566859d7842fd18c00389a821fa50f39638305a9489504eac5c7b80c42",
+      "stdout_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r7-partition-diagnostic/shard-6.stdout.txt",
+      "stdout_sha256": "26d32cbd7b3473167cec87c6a53a384378a26fa230829174689563c9a78d64ac"
+    }
+  ],
+  "total_tests": 2635,
+  "total_error_or_failure_headers": 10,
+  "limits": "A diagnostic execution of the same frozen partitions; original oracle remains RED. Complete raw streams retained; this index does not substitute for the tracebacks."
+}

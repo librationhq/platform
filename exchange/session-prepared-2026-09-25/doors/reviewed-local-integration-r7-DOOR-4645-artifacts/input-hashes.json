@@ -1,0 +1,74 @@
+*Landed copy: 14 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-inventory-r7.json",
+    "bytes": 5829,
+    "sha256": "5efbf6104c0663a4df7c2ad77951b49026549ad45b764f78e62558d60186cc7c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/local-integration-inventory-r6.json",
+    "bytes": 5130,
+    "sha256": "9317f5148226b3a81a3fdfbd39b44ca3aae96eb5d7aba1ba35504e8717b7ebe1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/prepare-reviewed-integration-r7.py",
+    "bytes": 4099,
+    "sha256": "aeb39b9930ef479b919477a67bea5c5089cd3889d576ea047a264e84b4c92359"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cut-local-integration-r7.sh",
+    "bytes": 11056,
+    "sha256": "1b3c0ca5a7956f7720f90773253854bfdd47b1d1f24d2562fc5cc675343e121e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r7-cut.log",
+    "bytes": 7157,
+    "sha256": "e75231dd647f13d4a40739a3e94cad1778d4cb6dd795558fa8457c35869f95e4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/blobs-reviewed-local-integration-r7.txt",
+    "bytes": 11923,
+    "sha256": "258bc0bc81b50a270b65f7ac2dc6dc394131062a90442cb2a828ea3baeef267f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/check-landing-reviewed-local-integration-r7.txt",
+    "bytes": 5666,
+    "sha256": "1fb9ca9be9e40b0f786a3d8791850810e713efd7d5710f2d717e86864daf7252"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reviewed-integration-r6-BOUNDARY-4645.md",
+    "bytes": 21492,
+    "sha256": "9b08e1154c9a62654864757d90cc0f5495265ebacd20c9d209b4e3b1ce94cbd5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-DOOR-4650.md",
+    "bytes": 8684,
+    "sha256": "34e40cb351a7eb5287b44b75947acf03c49cbefcc16b988881f62c8e3e365f8a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-R6-binding-BYPASS-HAND.md",
+    "bytes": 3119,
+    "sha256": "3794ca3ccec5fcf2ea08ab4813c74eae21ab83c534377673b1dfef1575f2613d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-R6-binding-MAKER-4651.md",
+    "bytes": 8696,
+    "sha256": "43d3ba060e1eb4271914a7cd100206d2f96549d1b8b3066d70191e6293f0fa01"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-fence-DOOR-4645.md",
+    "bytes": 22186,
+    "sha256": "cb443089021f4a2891df0f8c36752d204889d081440f37905d4007e92cfc4be6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/store-terminal-BYPASS-HAND.md",
+    "bytes": 7067,
+    "sha256": "195c4baf92a0f2d76c3f2cafe4892ff45367aa5a8127c0f77625c97ca5efb187"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-terminal-fence-MAKER-4650.md",
+    "bytes": 28223,
+    "sha256": "ad05825f9f76963fc8062d2895f6cd7bc535facd6533588300b0b8b5eddde20a"
+  }
+]

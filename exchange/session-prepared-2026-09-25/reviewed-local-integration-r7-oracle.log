@@ -1,0 +1,56 @@
+Exact source dedb9b2348e1ca6d21e257206b641fc69df990c0 ; reserved legacy0, workers1-6/7000 and fixed spine-scratch-pg; all names absent/ports free; owned dependency link prepared.
+== run_evals: the oracle ==
+• drift: ✓ loop.sh
+• drift: ✓ evals/run_evals.py
+• drift: ✓ .github/workflows/ai-code-gates.yml
+• drift: ✓ .gitignore
+• drift: ✓ evals/statespec_shards.py
+• card:  ✓ intact
+• gate: canon-pins             $ python3 evals/check_pins.py
+  ✓ pass
+• gate: spine-statespec        $ python3 evals/statespec_shards.py
+  ✗ FAIL (exit 1)
+        psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+        CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+        SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+        PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+        SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+        PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+        
+        ----------------------------------------------------------------------
+        Ran 491 tests in 569.551s
+        
+        FAILED (errors=8)
+    • shard 6/6: 23 modules   300 tests    579.0s  ✓
+    • shard 3/6: 24 modules   457 tests    589.7s  ✓
+    • shard 2/6: 24 modules   569 tests    638.0s  ✓
+    statespec-shards: RED ❌ · 141 modules · 2635 tests · 6 shards · wall 638.0s · per-shard 520.9/638.0/589.7/570.2/570.4/579.0s (slowest 638.0s, idlest 520.9s)
+• gate: db-apply               $ python3 db/apply_harness.py
+  ✗ FAIL (exit 1)
+    • applied 0125_the_return_reads_a_notices_seals_by_its_id.sql · sha reconciled 06b4ebe2bd4a…
+    • applied 0126_stored_terminal_holds.sql · sha reconciled b3a873bb02c0…
+    • catalog: every non-global spine table FORCE-RLS'd with a policy (68 tables, 14 enumerated globals)
+    • policies: the anchor is unredefined and all 54 tenant-scoped policies carry the tenant predicate ITSELF on BOTH read and write — not merely a policy count — plus the ONE reviewed second policy, global_episodes_visible, held to its own pinned '(tenant_id IS NULL)' (a WRITE grant too: any campus may write a tenant-NULL episode)
+    • behavior (spine_app, NOSUPERUSER): context sees 1 · no-context sees 0 · context-free INSERT refused
+    • console roles (both NOSUPERUSER, NOBYPASSRLS): reader SEALED OUT of spine.reports/spine.cards on all four reach shapes · its own projection still readable · no-context queue empty
+    • evidence surface (0028): reader DENIED spine.ai_runs on three reach shapes · `input_refs` denied to the OWNER itself (asked of has_column_privilege, not of a query shape) · its own projection readable · no-context empty · empty ancestry WITHHELD live (fail-closed)
+    • prose store (0124): reader DENIED spine.ai_prose on three reach shapes · `person_ref` and `card_id` denied to the OWNER itself · `prose` held by the OWNER, so the rationale surface can actually be built
+    • worker restraint (0048/0049): NO deployment role holds `assignment_states.assignee_ref` or `.assigned_by` — asked of has_column_privilege over every non-superuser role, with pg_read_all_data and the spine_app probe fixture NAMED rather than filtered, each with a live anchor; sweep anchored against console.queue
+    • queue existence-scoping (0038): implicated seat SILENT on real rows · bystander sees the SHIELDED shape · fresh-session no-claim sees the row (the COALESCE's NULL path, live) · fixture withdrawn behind itself
+    • sealed store: app-role INSERT lands · UPDATE raised · DELETE raised · replica-mode UPDATE still raised (ENABLE ALWAYS) · unknown literal (with card) FK-refused BY NAME · card-scoped literal without card CHECK-refused BY NAME
+    • tuple (0003): bad combos refused BY NAME (resolved-without-verified · prior-without-reopened · unsealed discharge) · valid card lands · card-less degrade WITHOUT scope refused · WITH scope lands · card-tied access literal card-less refused (F-3)
+    ✗ EMPTY WITNESS: refusal came from something other than 'audiences_tenant_card_fkey' (as spine_app):
+    psql:<stdin>:2: ERROR:  stored hold mutation requires a readable parent
+    CONTEXT:  PL/pgSQL function child_card_holds() line 41 at RAISE
+• gate-check: judgment-invariants    ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. No adverse-judgment surface exists in this repo yet: no authority-citation field, no bounds-check, no appeal path, and §18 still records the Judge-Agent charter as owed before the first feature that can judge a person. The waiver lifts in the act that builds that surface — a judgment the machine can make is what Gate 1 exists for, and may not ship unguarded.
+• gate-check: exit-drill             ⊘ WAIVED (founder, 2026-08-19, amendment 1 / vault f17bd89) — NOT REMOVED. There is no deployment, no infrastructure to rebuild and no restore target; DEPLOY_COUNCIL.md names IaC as what will make the drill's 'rebuild' a command, and it does not exist yet. test_proof_export.py round-trips a sealed proof through a file — the verifier half, carrying no freshness clock — so naming it here would report a quarterly operational drill as done by running a unit test. Lifts at the first environment; Gate 4 is 'built to be left', and an undrilled exit is a lock-in.
+• gate-check: notice-invariants      $ python3 -m unittest packages.spine.tests.test_console_notices
+  ✓ pass
+• gate-check: action-plane-typed     $ python3 -m unittest packages.spine.tests.test_understand
+  ✓ pass
+• gate-check: policy-floors          $ python3 -m unittest packages.spine.tests.test_policy_floors
+  ✓ pass
+• gate-check: pii-lint               $ python3 -m unittest packages.spine.tests.test_fictional_register packages.spine.tests.test_pii
+  ✓ pass
+== RESULT: RED ❌ ==
+Removed owned dependency link; target retained. Observed fixtures 136 closure errors 0 source clean True

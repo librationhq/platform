@@ -1,0 +1,6 @@
+test_console_quarantine:158:             cur.execute("DELETE FROM spine.cards")
+test_console_quarantine:183:             cur.execute("DELETE FROM spine.cards")
+test_damper:73:             cur.execute("DELETE FROM spine.cards")
+test_store_terminal_holds:272:             c.execute("DELETE FROM spine.audiences WHERE card_id=%s", (card,))
+test_store_terminal_holds:273:             c.execute("DELETE FROM spine.cards WHERE card_id=%s", (card,))
+test_tenancy_guard:648:         bad_delete = 'x = "DELETE FROM spine.notices WHERE notice_id = %s"'

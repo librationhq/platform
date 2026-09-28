@@ -1,0 +1,17 @@
+{
+  "prefix44_tree": "ddcd12b9a38a0f8301ee4cb82fc1e13e86d1dfaf",
+  "r6_pre_metadata_tree": "ddcd12b9a38a0f8301ee4cb82fc1e13e86d1dfaf",
+  "m5_combination_before_store": "3003d9b1d4483bd70c1c668c83a029da37006f05",
+  "m5_tree_difference_only_handoff": true,
+  "head": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "branch": "codex/reviewed-integration-r7-door-4645",
+  "status": "",
+  "web_dependencies_absent": true,
+  "preserved_refs": {
+    "codex/store-terminal-fence-door-4645": "95f6558528d88e343dffd000bc9443a0e58533f5",
+    "codex/stranger-cure-door-4645": "cc50e961636cac641338655e141c9eab8302ec02",
+    "codex/server-language-door-4645": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+    "codex/accessibility-matrix": "7eb613638f5528fc7c4924041c3501348a40de1d"
+  },
+  "metadata_state_rows_exploratory": {}
+}

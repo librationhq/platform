@@ -1,0 +1,9 @@
+{
+  "original_driver_sha256": "0010ff955ac4231c961128e78e7a526cb27c318add5b2ab9cb70b9e00f396a04",
+  "new_driver_sha256": "e9439d0a84f678ecb14b438747370471cfcd7f5eb2a3400c7093b6c694770299",
+  "only_driver_change": "require exactly the observed owned dependency symlink and matching package inputs; no other dirty source accepted",
+  "original_wrapper_sha256": "d25504d02c496b2bbc72807cc0d546c324aa58962d06cdc57505e3858fec3d59",
+  "new_wrapper_sha256": "61354ce0d2664719fe6acf65d943cc4f1fba9003018d93a4a29917c301abc0dd",
+  "only_wrapper_changes": "child filename and two diagnostic-r2 artifact filenames",
+  "original_abort": "No tests began; observer0resources, source clean after owned link removal. Original log/journal/closure retained."
+}

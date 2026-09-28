@@ -1,0 +1,205 @@
+*Landed copy: 16 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_SAYS_THE_SAME_WORDS (packages.spine.tests.test_damper.DamperTest.test_EVERY_HOME_OF_THE_CHANNEL_VOCABULARY_SAYS_THE_SAME_WORDS)
+**THE CLASS CURE.** The source-channel vocabulary is stated ... ok
+test_EVERY_HOME_OF_THE_TIER_VOCABULARY_SAYS_THE_SAME_WORDS (packages.spine.tests.test_damper.DamperTest.test_EVERY_HOME_OF_THE_TIER_VOCABULARY_SAYS_THE_SAME_WORDS)
+**THE SIBLING THE CHANNEL CURE LEFT BEHIND, FOUND BY THE .SQL ... ok
+test_NO_DIGEST_of_a_members_words_is_written_once_the_CAP_decides (packages.spine.tests.test_damper.DamperTest.test_NO_DIGEST_of_a_members_words_is_written_once_the_CAP_decides)
+**`and landed + queued < cap` — the P3-10 leg — had no ... ok
+test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO (packages.spine.tests.test_damper.DamperTest.test_TWO_RACING_DRAINERS_FILE_ONE_DEAD_LETTER_NOT_TWO)
+**THE RE-DOOR'S WAVE-2 F-1, CURED BY 0110 AND WITNESSED HERE.** ... ok
+test_a_BAD_PROVENANCE_PAST_THE_THROTTLE_is_refused_not_QUEUED (packages.spine.tests.test_damper.DamperTest.test_a_BAD_PROVENANCE_PAST_THE_THROTTLE_is_refused_not_QUEUED)
+**`_validate`'s `for leg in ("source", "chain")` loop had no ... ok
+test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF (packages.spine.tests.test_damper.DamperTest.test_a_FAILURE_BEFORE_THE_CLAIM_re_raises_ITSELF)
+**`"id" not in claimed` — the first leg of the drain's two-axis ... ok
+test_a_QUEUED_member_sms_report_LANDS_and_is_never_SWEPT (packages.spine.tests.test_damper.DamperTest.test_a_QUEUED_member_sms_report_LANDS_and_is_never_SWEPT)
+**THE INSTANCE, DRIVEN END TO END.** Before `0100` this is what ... ok
+test_a_SHORT_report_is_NOT_judged_by_its_STOPWORD_RATIO (packages.spine.tests.test_damper.DamperTest.test_a_SHORT_report_is_NOT_judged_by_its_STOPWORD_RATIO)
+**`if len(words) < 6: return False` had no witness.** Every LEP ... ok
+test_a_burst_of_identical_reports_collapses_to_the_queue (packages.spine.tests.test_damper.DamperTest.test_a_burst_of_identical_reports_collapses_to_the_queue) ... ok
+test_a_collapsed_LEP_report_keeps_its_lane (packages.spine.tests.test_damper.DamperTest.test_a_collapsed_LEP_report_keeps_its_lane) ... ok
+test_a_collapsed_row_is_deferred_not_dropped (packages.spine.tests.test_damper.DamperTest.test_a_collapsed_row_is_deferred_not_dropped) ... ok
+test_a_neighbours_flood_does_not_slow_this_tenants_intake (packages.spine.tests.test_damper.DamperTest.test_a_neighbours_flood_does_not_slow_this_tenants_intake) ... ok
+test_admission_count_is_indexed_at_flood_scale (packages.spine.tests.test_damper.DamperTest.test_admission_count_is_indexed_at_flood_scale) ... ok
+test_an_UNROUTABLE_channel_PAST_THE_THROTTLE_is_refused_not_QUEUED (packages.spine.tests.test_damper.DamperTest.test_an_UNROUTABLE_channel_PAST_THE_THROTTLE_is_refused_not_QUEUED)
+**`_validate`'s channel leg had no witness.** ... ok
+test_an_emergency_is_never_content_throttled (packages.spine.tests.test_damper.DamperTest.test_an_emergency_is_never_content_throttled) ... ok
+test_any_undrainable_row_quarantines_door_r3a (packages.spine.tests.test_damper.DamperTest.test_any_undrainable_row_quarantines_door_r3a) ... ok
+test_backlog_keeps_the_door_damped_door_f1 (packages.spine.tests.test_damper.DamperTest.test_backlog_keeps_the_door_damped_door_f1) ... ok
+test_backlog_read_saturates_at_the_cap (packages.spine.tests.test_damper.DamperTest.test_backlog_read_saturates_at_the_cap) ... ok
+test_bad_occurred_at_refused_at_entry_door_r5b (packages.spine.tests.test_damper.DamperTest.test_bad_occurred_at_refused_at_entry_door_r5b) ... ok
+test_bad_provenance_refused_at_entry_door_r4b (packages.spine.tests.test_damper.DamperTest.test_bad_provenance_refused_at_entry_door_r4b) ... ok
+test_cap_holds_under_concurrency_door_f6 (packages.spine.tests.test_damper.DamperTest.test_cap_holds_under_concurrency_door_f6) ... ok
+test_claim_order_matches_the_law (packages.spine.tests.test_damper.DamperTest.test_claim_order_matches_the_law) ... ok
+test_data_failures_are_still_poison_door_r5a (packages.spine.tests.test_damper.DamperTest.test_data_failures_are_still_poison_door_r5a) ... ok
+test_drain_claim_is_indexed_at_flood_scale (packages.spine.tests.test_damper.DamperTest.test_drain_claim_is_indexed_at_flood_scale) ... ok
+test_drain_preserves_occurred_at_door_f5 (packages.spine.tests.test_damper.DamperTest.test_drain_preserves_occurred_at_door_f5) ... ok
+test_drained_overflow_becomes_a_real_report (packages.spine.tests.test_damper.DamperTest.test_drained_overflow_becomes_a_real_report) ... ok
+test_drained_row_leaves_no_plaintext_behind_door_f4 (packages.spine.tests.test_damper.DamperTest.test_drained_row_leaves_no_plaintext_behind_door_f4) ... ok
+test_empty_content_refused_at_entry (packages.spine.tests.test_damper.DamperTest.test_empty_content_refused_at_entry) ... ok
+test_full_queue_still_drains_door_r2_1 (packages.spine.tests.test_damper.DamperTest.test_full_queue_still_drains_door_r2_1) ... ok
+test_infrastructure_failure_never_files_a_good_row_as_poison (packages.spine.tests.test_damper.DamperTest.test_infrastructure_failure_never_files_a_good_row_as_poison) ... ok
+test_marks_are_the_word_in_scripts_that_use_them (packages.spine.tests.test_damper.DamperTest.test_marks_are_the_word_in_scripts_that_use_them) ... ok
+test_near_duplicates_collapse_and_different_reports_do_not (packages.spine.tests.test_damper.DamperTest.test_near_duplicates_collapse_and_different_reports_do_not) ... ok
+test_odd_but_valid_timestamp_dialects_land_door_r6 (packages.spine.tests.test_damper.DamperTest.test_odd_but_valid_timestamp_dialects_land_door_r6) ... ok
+test_overflow_orders_tripwire_and_lep_first (packages.spine.tests.test_damper.DamperTest.test_overflow_orders_tripwire_and_lep_first) ... ok
+test_past_the_limit_overflows_and_is_never_dropped (packages.spine.tests.test_damper.DamperTest.test_past_the_limit_overflows_and_is_never_dropped) ... ok
+test_queue_age_is_observable (packages.spine.tests.test_damper.DamperTest.test_queue_age_is_observable) ... ok
+test_queue_age_read_is_indexed_at_flood_scale (packages.spine.tests.test_damper.DamperTest.test_queue_age_read_is_indexed_at_flood_scale) ... ok
+test_same_priority_drains_oldest_first (packages.spine.tests.test_damper.DamperTest.test_same_priority_drains_oldest_first) ... ok
+test_symbol_only_bodies_are_not_all_one_key (packages.spine.tests.test_damper.DamperTest.test_symbol_only_bodies_are_not_all_one_key) ... ok
+test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE (packages.spine.tests.test_damper.DamperTest.test_the_CAP_COUNTS_the_UNVERIFIED_TIER_ALONE)
+**`AND verification_tier = 'unverified'` in ... ok
+test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE (packages.spine.tests.test_damper.DamperTest.test_the_LANE_A_REPORT_LANDS_IN_MOVES_WITH_THE_UNICODE_TABLE)
+**PINS AN OPEN HOLE. IT IS GREEN BECAUSE THE HOLE IS OPEN, AND ... ok
+test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain (packages.spine.tests.test_damper.DamperTest.test_the_MOMENT_WE_RECEIVED_IT_survives_the_drain)
+**`arrived_at=queued_at` had no witness.** Its own comment says ... ok
+test_the_bad_TIMESTAMP_refusal_is_THE_DOORS_OWN_sentence (packages.spine.tests.test_damper.DamperTest.test_the_bad_TIMESTAMP_refusal_is_THE_DOORS_OWN_sentence)
+**`_validate`'s ISO-8601 leg had no witness.** Deleting the ... ok
+test_the_burst_throttle_never_drops_anything (packages.spine.tests.test_damper.DamperTest.test_the_burst_throttle_never_drops_anything) ... ok
+test_the_burst_window_is_short (packages.spine.tests.test_damper.DamperTest.test_the_burst_window_is_short) ... ok
+test_the_content_key_is_not_a_person_key (packages.spine.tests.test_damper.DamperTest.test_the_content_key_is_not_a_person_key) ... ok
+test_the_key_expires_with_the_burst (packages.spine.tests.test_damper.DamperTest.test_the_key_expires_with_the_burst) ... ok
+test_the_key_expiry_is_EXTENDED_by_each_hit (packages.spine.tests.test_damper.DamperTest.test_the_key_expiry_is_EXTENDED_by_each_hit) ... ok
+test_the_key_is_scoped_to_tenant_and_channel (packages.spine.tests.test_damper.DamperTest.test_the_key_is_scoped_to_tenant_and_channel) ... ok
+test_the_limit_is_not_person_attached (packages.spine.tests.test_damper.DamperTest.test_the_limit_is_not_person_attached) ... ERROR
+test_the_short_clock_clears_the_key_the_write_path_touches (packages.spine.tests.test_damper.DamperTest.test_the_short_clock_clears_the_key_the_write_path_touches) ... ERROR
+test_the_throttle_actually_sheds_load (packages.spine.tests.test_damper.DamperTest.test_the_throttle_actually_sheds_load) ... ERROR
+test_the_worker_is_what_makes_the_clock_real (packages.spine.tests.test_damper.DamperTest.test_the_worker_is_what_makes_the_clock_real) ... ERROR
+test_two_drainers_never_double_land_door_f3 (packages.spine.tests.test_damper.DamperTest.test_two_drainers_never_double_land_door_f3) ... ERROR
+test_unknown_channel_is_refused_at_entry_not_enqueued (packages.spine.tests.test_damper.DamperTest.test_unknown_channel_is_refused_at_entry_not_enqueued) ... ERROR
+test_verified_intake_is_not_damped_by_unverified_flood (packages.spine.tests.test_damper.DamperTest.test_verified_intake_is_not_damped_by_unverified_flood) ... ERROR
+test_world_shaped_failures_never_delete_a_good_row_door_r5a (packages.spine.tests.test_damper.DamperTest.test_world_shaped_failures_never_delete_a_good_row_door_r5a) ... ERROR
+
+======================================================================
+ERROR: test_the_limit_is_not_person_attached (packages.spine.tests.test_damper.DamperTest.test_the_limit_is_not_person_attached)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_the_short_clock_clears_the_key_the_write_path_touches (packages.spine.tests.test_damper.DamperTest.test_the_short_clock_clears_the_key_the_write_path_touches)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_the_throttle_actually_sheds_load (packages.spine.tests.test_damper.DamperTest.test_the_throttle_actually_sheds_load)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_the_worker_is_what_makes_the_clock_real (packages.spine.tests.test_damper.DamperTest.test_the_worker_is_what_makes_the_clock_real)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_two_drainers_never_double_land_door_f3 (packages.spine.tests.test_damper.DamperTest.test_two_drainers_never_double_land_door_f3)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_unknown_channel_is_refused_at_entry_not_enqueued (packages.spine.tests.test_damper.DamperTest.test_unknown_channel_is_refused_at_entry_not_enqueued)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_verified_intake_is_not_damped_by_unverified_flood (packages.spine.tests.test_damper.DamperTest.test_verified_intake_is_not_damped_by_unverified_flood)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+======================================================================
+ERROR: test_world_shaped_failures_never_delete_a_good_row_door_r5a (packages.spine.tests.test_damper.DamperTest.test_world_shaped_failures_never_delete_a_good_row_door_r5a)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_damper.py", line 73, in setUp
+    cur.execute("DELETE FROM spine.cards")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.CheckViolation: stored hold validation requires the current tenant context
+CONTEXT:  PL/pgSQL function assert_card_hold_context(uuid) line 11 at RAISE
+SQL statement "SELECT spine.assert_card_hold_context(affected_tenant)"
+PL/pgSQL function validate_card_holds(uuid,uuid) line 6 at PERFORM
+SQL statement "SELECT spine.validate_card_holds(OLD.tenant_id, OLD.card_id)"
+PL/pgSQL function card_holds_at_constraint() line 4 at PERFORM
+
+----------------------------------------------------------------------
+Ran 57 tests in 18.484s
+
+FAILED (errors=8)

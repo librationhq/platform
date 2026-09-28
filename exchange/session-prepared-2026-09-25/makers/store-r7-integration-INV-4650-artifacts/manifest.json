@@ -1,0 +1,354 @@
+*Landed copy: 70 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/damper-full.log",
+    "bytes": 18627,
+    "sha256": "a75d34db889fd5f546fc4c53b276b394ddfc21b250edada8ffe7b27c1b09fc69"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/damper-owned.json",
+    "bytes": 275,
+    "sha256": "3284488f52be00d1c0e90848e43518dd717d408b7cdb607aa8d19d752f60fbea"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/damper-result.json",
+    "bytes": 1295,
+    "sha256": "ef292e1d48e59e40a81b65a6de1e4db38a18397b06e1e10f9a1c52e7a737b972"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/db-apply-card-child-census.json",
+    "bytes": 8607,
+    "sha256": "f041c075b25f81a0d7098f554f4ee21667cde200c875ce1e6fb98b604b61f6e9"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/db-apply-source.py",
+    "bytes": 157048,
+    "sha256": "f2dde030a643d9bfb2e93baf76689be74966fd245c030317ea788b988de1078b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/delete-census.txt",
+    "bytes": 543,
+    "sha256": "42d9bf3642af805b79b16ab2c0c29c2d2300b2f0b3982c6cfc7b2be7636f828e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/historical-fk-full.log",
+    "bytes": 1080,
+    "sha256": "69003078a01ee967ba527149c2d991499a1ed2024b956df0cfaf2e61e84678a8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/historical-fk-observations.json",
+    "bytes": 1684,
+    "sha256": "4e640335d98b0e97850f9ac242560bd12a9306629909c0f3b53a238bebd312cd"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/historical-fk-owned.json",
+    "bytes": 276,
+    "sha256": "159442b8cf33ef36d9a2945155c4d8310236ebbdd2b2a4b1e6909eb05662b79f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/historical-fk-result.json",
+    "bytes": 1394,
+    "sha256": "4f6e183e54b1475104ebf9446b07003e1811ee19420ebaced4703c114a103ae3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/historical_fk_visibility.py",
+    "bytes": 2795,
+    "sha256": "bdf82eea9a7036a71ef9ac84b5c4008906674b0d749a98d1894591a93b34bc1b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/migration-0126.sql",
+    "bytes": 9739,
+    "sha256": "b3a873bb02c09b4154918cdf353d4153037672f7cc8f42929a5f885ad939811a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/oracle-retained.log",
+    "bytes": 6050,
+    "sha256": "6184778726f427614c09fe07b508eeee30d3eff5b4373627c8d2f6abd276b770"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/partition.json",
+    "bytes": 3749,
+    "sha256": "282bd59a466d7bcbf39658a015026811bf97bb3a0f2936fcb700672d5552e2e1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/restored-r7.json",
+    "bytes": 198,
+    "sha256": "7b4654502db400a2422d6cfc9bc455e340f50975b32d76686052e09f4ce75097"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/run_damper.py",
+    "bytes": 3128,
+    "sha256": "b4f4e64b603f271c616a43b42ec59d98cc02b18802c817399f0c2db8b10969f6"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/run_historical_fk.py",
+    "bytes": 3137,
+    "sha256": "6ec54c95e3925fcc728cfaf473ed3c605063a5d2f5ea12cab47051c66c6360b7"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/shards-source.py",
+    "bytes": 29014,
+    "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/static-census.json",
+    "bytes": 6223,
+    "sha256": "4651a583cabfc310082d143a1aaa2acefdc633e84404049e412b369f79270476"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/static-census.py",
+    "bytes": 3611,
+    "sha256": "9dfa506988d2f0ac284c1b1309f55039e326cfa7526fc1c13c26e44ac4a9ce93"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_adapter_sources.py",
+    "bytes": 25436,
+    "sha256": "399b88c54f75d39d901ad506063ec19ed1e51e4b316ce519e376a80470c55c25"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_archmap.py",
+    "bytes": 34154,
+    "sha256": "6d43c7e3906e905b490d896e53c2bfef479fb3f64ee2260001a1abb65f6f7ddc"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_beat_watch.py",
+    "bytes": 31027,
+    "sha256": "f017268d4578121912e560fa511fb8a144c9c1a081544d51f899fb902ec40a9e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_cascade.py",
+    "bytes": 12135,
+    "sha256": "ff583b72632382c727e12828f47df57761f1d02ac2a0f925622457f1ca9b1760"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_channel_suppressions.py",
+    "bytes": 16092,
+    "sha256": "1934f328b54f5054123d4df94cbb5e472dbe85060f2484249e22e5ad56191b29"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_client.py",
+    "bytes": 48000,
+    "sha256": "0a7dd0398e2fa7ac188fcf3f9c59e776821b6f0d864130196632c09605056392"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_confession.py",
+    "bytes": 190816,
+    "sha256": "d7c7fce7a07ae8a58ee0afbd56fb0587c0de289b45be54fae47f779d29f99614"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_console.py",
+    "bytes": 130807,
+    "sha256": "5e82354fd5d55dc8442b1f9142120131da1f66356bc0b9ceec4d94af66efae46"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_console_design.py",
+    "bytes": 65208,
+    "sha256": "ef5d131f0f5c88cde6bbf213aae3fa77e1559e49b2a7b501c3bffe20ed90733c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_console_freeze.py",
+    "bytes": 30683,
+    "sha256": "c91fa803d3bdb1bf98b6f670438ef4d99c4ac2d66c52f1cfb617b281ebbab40c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_console_ledger.py",
+    "bytes": 40714,
+    "sha256": "73aee38edecc7dc76d017bfdfbf094467dd1cfa19d1a4a02572f44a34a2c3637"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_console_panel_sentences.py",
+    "bytes": 77986,
+    "sha256": "6c40193a1f4b7a555efd2c33371d1f3a33c3231b773115645e76172e563e8d0b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_console_reject.py",
+    "bytes": 32041,
+    "sha256": "eb5f1b368233ccf4009f51ac998152b94b58930ae5d0424b6a5bece52a38bc69"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_corpus.py",
+    "bytes": 174616,
+    "sha256": "adb1985a102cb69c2a83a972e23669a236092cb469875b7b52687104f2abd2b5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_criteria_dedupe.py",
+    "bytes": 13677,
+    "sha256": "f10e44851d82835a4045ceae23c6a5ccaf3a5979d576bc7ec0fc1fd76dcb0da7"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_criteria_seal.py",
+    "bytes": 56027,
+    "sha256": "ac35da498d484bcc45eccdfcd79b7933a48404245ae0dc067267ded97b3d6f7b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_door_files.py",
+    "bytes": 8740,
+    "sha256": "9e03e4ba3549940d5c728a97043280a47c5d27fd2a52c3dcef6933851f761212"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_epoch_hold.py",
+    "bytes": 35562,
+    "sha256": "88472e99b44e0cdedf8c2af625ecb9ca117d63e1f2e3068380af445c6f8d0ee8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_full_loop_rehearsal.py",
+    "bytes": 72239,
+    "sha256": "3580d5c7c4efb93066c5e7f0b9804290c02b502ce2e31e0a2f758816959c3351"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_health_seam.py",
+    "bytes": 50228,
+    "sha256": "40e5a2547924239ac7d7559b7c52e13006a975a8fffbfbb720c31bc9fd98b295"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_intake_interstitial.py",
+    "bytes": 9149,
+    "sha256": "49ea0cf52eb2ed67310bc7521e7244e42a51288df0105e0a4a386f5309ed1f26"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_journey_3_recipient_guided.py",
+    "bytes": 32110,
+    "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_landing_control.py",
+    "bytes": 63684,
+    "sha256": "0f15b6c1e9337bd725f937ce9d0375fdcec504fabbd99e77c783a78c6a000aab"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_member_surface_floor.py",
+    "bytes": 16165,
+    "sha256": "6b5fbd62dc8c13b4f993e21b265fd135cf6fff8c3b3702247c0692727c8e3f28"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_migrations.py",
+    "bytes": 117607,
+    "sha256": "8e24f17dfd4397c667b02c173d1ef01951545bda3fcafb4b486600fd5608221a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_notice_templates.py",
+    "bytes": 102686,
+    "sha256": "1262b40f2c7adabe58845ee83cfc3d48764ed25b25ed4c0577117612d3634256"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_notify_token.py",
+    "bytes": 36452,
+    "sha256": "4c0563da5b422bd89037be81fb41579f0258835d0d83ea820d5269acb1c59868"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_overlay_release.py",
+    "bytes": 11859,
+    "sha256": "9c8add0576a2f0df8d3363bf145879e45ee82164a165b62cb5ab748cae45cd61"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_policy_floors.py",
+    "bytes": 36388,
+    "sha256": "42c91e400c8d2ae246c6a4c1e46edb0dcf758e1b9a0ee19f2b6008cfe3eb0caa"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_proof_chain.py",
+    "bytes": 14039,
+    "sha256": "a7f2ddd46961d26c396723b4ac2cea306d55e81f83c82ebbf198aa9ed328c36e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_proof_verify.py",
+    "bytes": 69715,
+    "sha256": "ea8dc3783fe3d248e096886220f53f0537f65f034d5b9dbf9a99032f93d3007e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_q34_q35.py",
+    "bytes": 9247,
+    "sha256": "050e8d939dd425dc5c43310e3a3362abdd0afac74febc06ef74b25cc71f51119"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_reassess.py",
+    "bytes": 12047,
+    "sha256": "9ee8629e88c04f9ca1f7a3cc5873eea9dc8b87ecf536d0c67dedf3806c22116b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_revoked_during_hold.py",
+    "bytes": 25365,
+    "sha256": "c0e13cbbf2829ad18b543bbe7336a991b314b5d434fa3f81bdeb926a5e8f9a18"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_rls_probe.py",
+    "bytes": 19480,
+    "sha256": "7433127225e0fe3f5d34cb432cd0c163b8d36b9833d30b5f236d4b26b096efba"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_route_properties.py",
+    "bytes": 62739,
+    "sha256": "b43110d5b815f56c427c5696db3a0c1bca6644e1610f779711b55617dcb0602a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_section22_seal.py",
+    "bytes": 31779,
+    "sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_send_policy.py",
+    "bytes": 26095,
+    "sha256": "b78d93ec31a5880683a646b229ed0e4ed10f5a62f9acffb0144f4a44a724dd18"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_session_oidc.py",
+    "bytes": 58228,
+    "sha256": "a96aab48b1c19ab30d5d3cc930078172adc1c198a89ec3c2455c3aebca966388"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_sms_inbound.py",
+    "bytes": 21633,
+    "sha256": "893aa306e6e3775bea3a8c27de8aee6a87fb6d52ac86d9cd0fb985e1960ffc42"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_statespec.py",
+    "bytes": 26377,
+    "sha256": "efff9f3ad5a0de46a312ef430a6d3246aad260e56f2d76f9fa63f8ab6236b29f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_store_hold_upgrade.py",
+    "bytes": 9709,
+    "sha256": "80dfd7d85258b2aa3b8be531c42a93e567f736fc3cabb4c6030e7f36772588b5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_store_terminal_holds.py",
+    "bytes": 30132,
+    "sha256": "ca93f58d5d5a4bcc545de2f4d5d2e9e8d7db7d48db794fd417ee2b4abd48588d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_suite_integrity.py",
+    "bytes": 28141,
+    "sha256": "126a6ebe5058226ef95ee0b5a549413cb42b38438d8e48a82a860c8e00bcbc01"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_tenancy_guard.py",
+    "bytes": 40962,
+    "sha256": "005fefe6b04d05d8cea69f28dc20860b6000abbec1e37277fd10f3169cc2b40b"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_tenant_coherence.py",
+    "bytes": 28919,
+    "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_tranche_stop_law.py",
+    "bytes": 43968,
+    "sha256": "ad6668db0ebdd27839526628ca773c7437a8113060df56725439d02c4710bca8"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_tsa_charter.py",
+    "bytes": 35212,
+    "sha256": "50ddf86422ebd8486503fef2fddff84fa59f4e35df6abccdef96c6f7747cc94e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_walk_front.py",
+    "bytes": 12914,
+    "sha256": "6657f9342327ac85ada46352ee625f9f684b33250dd17ac2711bd73e2166bd13"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/store-r7-integration-INV-4650-artifacts/test_walking_skeleton.py",
+    "bytes": 16603,
+    "sha256": "3e154a6e07f51d36f6e828ef0e7363b07c0d8b4346c5015c6077c8d55eee4cb9"
+  }
+]

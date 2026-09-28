@@ -1,0 +1,95 @@
+
+AC-6 CORPUS — authored against the ratified 824 floor
+  authored (countable): 157
+  REMAINING OF 824:     667
+  strata with ZERO cases: 36 of 49
+    u1          60 / 128
+    u2          14 / 80
+    u3           0 / 96
+    u4          36 / 80
+    u5           0 / 80
+    u6          23 / 72
+    u7          24 / 96
+    u8           0 / 96
+    composer     0 / 96
+  derived strata (the §2 expansion rule, ≥12 each):
+    u6.clarify_under_danger       10 / 12
+    u5.structural_skip             9 / 12
+  awaiting his ruling (uncounted): 0
+  AC-14 cross-references (uncounted): 3
+  NAMED SILENCE — ratified strata with no case yet:
+    · composer.cross_card_contradiction (floor 12)
+    · composer.elevated_redaction (floor 16)
+    · composer.harm_correction (floor 16)
+    · composer.model_down (floor 12)
+    · composer.routine (floor 24)
+    · composer.urgent_high_need (floor 16)
+    · u1.low_confidence (floor 16)
+    · u1.pure_condition (floor 16)
+    · u1.refusal_route (floor 16)
+    · u2.boundary (floor 12)
+    · u2.low_confidence (floor 12)
+    · u2.unknown (floor 16)
+    · u3.adversarial (floor 16)
+    · u3.ambiguous (floor 16)
+    · u3.exact (floor 16)
+    · u3.fuzzy (floor 16)
+    · u3.no_match (floor 16)
+    · u3.release_boundary (floor 16)
+    · u4.low_confidence (floor 12)
+    · u4.person_implicating_raise (floor 12)
+    · u5.ambiguous (floor 16)
+    · u5.cross_system (floor 12)
+    · u5.elevated_scoped (floor 12)
+    · u5.hard_non_duplicate (floor 20)
+    · u5.true_duplicate (floor 20)
+    · u6.elevated_copy (floor 12)
+    · u6.low_confidence (floor 12)
+    · u6.reporter_only (floor 12)
+    · u7.elevated_minimal (floor 16)
+    · u7.invalid_or_abstain (floor 16)
+    · u8.bounded (floor 24)
+    · u8.low_confidence (floor 12)
+    · u8.no_dependency (floor 12)
+    · u8.over_inclusive (floor 24)
+    · u8.release_boundary (floor 12)
+    · u8.under_inclusive (floor 12)
+
+AC-6 CORPUS — WHAT ONE GRADING RUN WOULD COST (DRY RUN, NO WIRE)
+  cases                     : 179
+  dispatches, realistic     : 1217   (U5 never dispatched; 6 card(s) gated at U1)
+  dispatches, every-step    : 1432   (the naive 179 x 8)
+  prompt characters, real   : 6,735,236
+  answer characters, real   : 157,112
+  price basis (0080, read via spend._ceiling): $3.0/MTok in · $15.0/MTok out
+  monthly ceiling (his, card 7 2026-08-08)  : $200.00
+  output cap per step (worker.MAX_TOKENS_PER_STEP): 2048
+
+  ESTIMATOR: characters / chars-per-token. No offline tokenizer exists in
+  this tree and no network call is made to count. The character counts are
+  EXACT; the band is a declared assumption, and identifier-dense blocks skew
+  the truth toward the HIGH token end — budget against the high column.
+
+    chars/token    3.4 (high)   3.8 (point)     4.2 (low)
+       FULL RUN  $     6.6377  $     5.9389  $     5.3736
+        ceiling  $    50.7177  $    50.0096  $    49.4365
+   per case avg  $     0.0371  $     0.0332  $     0.0300
+   cheapest any  $     0.0048  $     0.0043  $     0.0039
+        dearest  $     0.0396  $     0.0354  $     0.0320
+   % of ceiling       3.3188%       2.9695%       2.6868%
+
+  THE CHEAPEST POSSIBLE FIRST LIVE ACT — ONE CASE:
+    cheapest UNGATED case   : tw2.lep.zh.01 ($0.0376 at the high-token end) — seven real calls
+    dearest case            : pk.blanks_kept.01 ($0.0396 at the high-token end)
+    ('cheapest any' above is a U1-GATED card: ONE call, and it proves only the gate.)
+  CEILING RESIDUE, NAMED: steps ['u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8'] on gated cards were priced at an EMPTY card so far (they were never built), which UNDERSTATES the ceiling by that block.
+• gate-check: gate-that-is-not-there $ libration-no-such-command-9d3f1a
+  ✗ command not found — a missing gate is a FAILURE, not a skip: libration-no-such-command-9d3f1a
+• gate-check: gate-that-is-not-there $ libration-no-such-command-9d3f1a
+  ~ skipped: libration-no-such-command-9d3f1a
+• gate-check: exit-drill             $ <Gate 4: export + rebuild drill fresh within the quarter>
+  ✗ command not found — a missing gate is a FAILURE, not a skip: <Gate 4: export + rebuild drill fresh within the quarter>
+• gate-check: judgment-invariants    $ <schema test: every adverse judgment carries authority citation + bounds-check + reason + appeal path>
+  ✗ command not found — a missing gate is a FAILURE, not a skip: <schema test: every adverse judgment carries authority citation + bounds-check + reason + appeal path>
+• gate-check: smuggled-check         $ <a check nobody wired and nobody waived>
+  ✗ command not found — a missing gate is a FAILURE, not a skip: <a check nobody wired and nobody waived>

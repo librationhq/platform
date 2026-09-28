@@ -1,0 +1,3258 @@
+{
+  "map_path_exceptions": [
+    {
+      "source": "543f302c7a07b93ed4c2079790d105482acde332",
+      "picked": "3003d9b1d4483bd70c1c668c83a029da37006f05",
+      "source_paths": [
+        "ARCHITECTURE_MAP.md",
+        "tools/stranger_sources.json"
+      ],
+      "picked_paths": [
+        "tools/stranger_sources.json"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "unit": "worker_cleanup",
+      "source_tip": "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+      "picks": [
+        "95ee7a731b523ee256d4cee7a47c127062472c0d",
+        "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9"
+      ]
+    },
+    {
+      "unit": "fixture_init",
+      "source_tip": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+      "picks": [
+        "891cf74746cf925c23fcc365e54e821fc900d605",
+        "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4"
+      ]
+    },
+    {
+      "unit": "migration_host_docs",
+      "source_tip": "c94da15509e55c16388408bbdad90bb8a08a98c1",
+      "picks": [
+        "c94da15509e55c16388408bbdad90bb8a08a98c1"
+      ]
+    },
+    {
+      "unit": "sms_help",
+      "source_tip": "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+      "picks": [
+        "135bb251bb4976bee029180a64b95d7dd4baca6a",
+        "df88ac684f6e6de9f862e7069f24577d1b846d5d",
+        "4aca85397f849981dc145c7d04ffad0ab2aa355d",
+        "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c"
+      ]
+    },
+    {
+      "unit": "process_export",
+      "source_tip": "dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+      "picks": [
+        "357822db46466816869f3b781f76cf6499c13976",
+        "ef6fd900e23f647b45d5d182ed02e9327a1953e8",
+        "dbbe5a2910bf7052ad40ffe2287202649668c6ab"
+      ]
+    },
+    {
+      "unit": "outage_surface",
+      "source_tip": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "picks": [
+        "54c0e529aca14624fa087eabdb8c544d6af2a158",
+        "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+        "6fffab7bac34c1d6e6ca00048e830e6dafb66699"
+      ]
+    },
+    {
+      "unit": "walked_reach",
+      "source_tip": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+      "picks": [
+        "a71a9b057fc0af32d7ac14c769f3ce2946ac1b9d",
+        "1f6588a9081c8af8e7244c1e72310ac76ec9cd8d",
+        "c41670e7d45219886858db59d3aaa63e4eff506e",
+        "25dc69f71d4402d7a98899a92683f7039a46b3bd",
+        "3314aa485c715f59c51c2bad6fcc1b7603fbc521"
+      ]
+    },
+    {
+      "unit": "tripwire_anchor",
+      "source_tip": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "picks": [
+        "df20d00c81b126c867439400466d26052e532167",
+        "82dce495b6a2b238075d8cdc61611c46000b4da7"
+      ]
+    },
+    {
+      "unit": "readability_allowance",
+      "source_tip": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+      "picks": [
+        "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0"
+      ]
+    },
+    {
+      "unit": "late_disposition_preflight",
+      "source_tip": "ae19132e9342c684167a677b56b9b5387204d11e",
+      "picks": [
+        "761497f69795d9a19b325e7ff8e94d9be3cd2f7d",
+        "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+        "24c0c592dd1213c4fe80fca0f30cc7b06b9fca58",
+        "0fcf15946d151e1d9fb27ec49be94ed34f449801",
+        "ae19132e9342c684167a677b56b9b5387204d11e"
+      ]
+    },
+    {
+      "unit": "pending_preflight_word_docket",
+      "source_tip": "4345687966cc149979484ee284f62b080d3c0cf8",
+      "picks": [
+        "4345687966cc149979484ee284f62b080d3c0cf8"
+      ]
+    },
+    {
+      "unit": "fictional_stopped_beat_observer",
+      "source_tip": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+      "picks": [
+        "ff86d8ef326417b6d90afeda99033c83011e233d",
+        "965030d439d66f352778b9fb145b1ae902554072",
+        "53157fc204496045f2b63f63b1cb1102272c2570",
+        "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+        "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+        "1da5cfba9e62ea1f73e25e80fd98abe544a6671d",
+        "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+        "1296b7a713ce12330c27061ddc690c1bc7cdef22"
+      ]
+    },
+    {
+      "unit": "observed_console_session_reads",
+      "source_tip": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "standalone_reviewed_tip": "b2abf8b44cc3519be143d2609ed4fc9ba56fb5ca",
+      "identity_basis": "Complete byte and ordered-line equivalence independently verified; door4650 appended explicit same-delta qualification for4305-to10c on ae. No combined SAFE.",
+      "picks": [
+        "4305a4e6b5d089e9ecd2a979005f55972748259a",
+        "10c831b2fe4dadd0937f688d24eb10c58ea532d5"
+      ]
+    },
+    {
+      "unit": "direct_preflight_tenant_guard",
+      "source_tip": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+      "picks": [
+        "67b51cf5596c5657f6e7477e726bc81b3ab319ab"
+      ]
+    },
+    {
+      "unit": "accessibility_matrix",
+      "source_tip": "7eb613638f5528fc7c4924041c3501348a40de1d",
+      "picks": [
+        "7eb613638f5528fc7c4924041c3501348a40de1d"
+      ]
+    },
+    {
+      "unit": "server_document_language",
+      "source_tip": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+      "picks": [
+        "f72717b4c8a455beaee9dde87a918c98c0165fab"
+      ]
+    },
+    {
+      "unit": "writer_order_prerequisite",
+      "source_tip": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+      "picks": [
+        "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+        "4189f0503a713be01b0b48aacf3edc07e03606cc"
+      ]
+    },
+    {
+      "unit": "bounded_stranger_stage1_reviewed_binding",
+      "source_tip": "543f302c7a07b93ed4c2079790d105482acde332",
+      "picks": [
+        "3b7b6c8e2210473439d5beb84f2127016005b101",
+        "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+        "0f714acfc320f50d2660b77162d66d196e4d62cf",
+        "cc50e961636cac641338655e141c9eab8302ec02",
+        "543f302c7a07b93ed4c2079790d105482acde332"
+      ]
+    },
+    {
+      "unit": "stored_terminal_holds_and_truthful_refusal",
+      "source_tip": "95f6558528d88e343dffd000bc9443a0e58533f5",
+      "picks": [
+        "460d809779469c7c66215981dcb2f3e550d1185c",
+        "95f6558528d88e343dffd000bc9443a0e58533f5"
+      ]
+    }
+  ],
+  "commits": [
+    {
+      "source": "95ee7a731b523ee256d4cee7a47c127062472c0d",
+      "picked": "cefdceca5f99ea39d77d33c73784a8fbfc325f7e",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_worker_seams.py",
+          "equal": true,
+          "source_sha256": "2a665a354cef182f8ead6c21e13cb5a5718c3df280bea69cbc67bd1f3b67437e",
+          "picked_sha256": "2a665a354cef182f8ead6c21e13cb5a5718c3df280bea69cbc67bd1f3b67437e",
+          "lines": 61
+        }
+      ]
+    },
+    {
+      "source": "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+      "picked": "6fb549df01a713fdc5269f62de3d17c1c94830d8",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_worker_seams.py",
+          "equal": true,
+          "source_sha256": "ad0283d38217629af5c4571b1e522097408c659ba6555bf3e3709df61855e6da",
+          "picked_sha256": "ad0283d38217629af5c4571b1e522097408c659ba6555bf3e3709df61855e6da",
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "source": "891cf74746cf925c23fcc365e54e821fc900d605",
+      "picked": "34095d5503134f256c4366f623d4b800c692d14f",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_migration_release.py",
+          "equal": true,
+          "source_sha256": "e2d32d98ed7620990e752f97864856e1d37efb5282a304d82ead40c15e8cbd15",
+          "picked_sha256": "e2d32d98ed7620990e752f97864856e1d37efb5282a304d82ead40c15e8cbd15",
+          "lines": 10
+        }
+      ]
+    },
+    {
+      "source": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+      "picked": "368c188580695449b538b72e18d02e18008cc611",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_migration_release.py",
+          "equal": true,
+          "source_sha256": "628fb1950b8c14522508b4c505a69b6be5fff3aea4be56e23bb15620a9d7db7b",
+          "picked_sha256": "628fb1950b8c14522508b4c505a69b6be5fff3aea4be56e23bb15620a9d7db7b",
+          "lines": 4
+        }
+      ]
+    },
+    {
+      "source": "c94da15509e55c16388408bbdad90bb8a08a98c1",
+      "picked": "36a33696e696e13bb592fa42463d13b98409418c",
+      "paths": [
+        {
+          "path": "infra/README.md",
+          "equal": true,
+          "source_sha256": "1634feed574af7003adbd2c45582bae2f03aa78c3da65e4939519e7324fb4ac9",
+          "picked_sha256": "1634feed574af7003adbd2c45582bae2f03aa78c3da65e4939519e7324fb4ac9",
+          "lines": 50
+        }
+      ]
+    },
+    {
+      "source": "135bb251bb4976bee029180a64b95d7dd4baca6a",
+      "picked": "a42ec275aa87c0a915fed102873750a88cffee3d",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_sms_help.py",
+          "equal": true,
+          "source_sha256": "cc756f6a2b371a57565051416e56504e2f4e45921d56cd675ba5429c2f105857",
+          "picked_sha256": "cc756f6a2b371a57565051416e56504e2f4e45921d56cd675ba5429c2f105857",
+          "lines": 163
+        }
+      ]
+    },
+    {
+      "source": "df88ac684f6e6de9f862e7069f24577d1b846d5d",
+      "picked": "8718325df15cdc4fb8eee033a1324c943628afe4",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": true,
+          "source_sha256": "901ee3c655119177b123503818a3ddfb5e5ce37c02c80bab3c6af7314542fd7e",
+          "picked_sha256": "901ee3c655119177b123503818a3ddfb5e5ce37c02c80bab3c6af7314542fd7e",
+          "lines": 3
+        },
+        {
+          "path": "packages/spine/api/app.py",
+          "equal": true,
+          "source_sha256": "b836d53c156bea845d46e36053f20d2c4c76c636463bb4c85d6d0d2e360cfaf8",
+          "picked_sha256": "b836d53c156bea845d46e36053f20d2c4c76c636463bb4c85d6d0d2e360cfaf8",
+          "lines": 17
+        }
+      ]
+    },
+    {
+      "source": "4aca85397f849981dc145c7d04ffad0ab2aa355d",
+      "picked": "1d615cecdf2ff2270981a166b9eb86903be339ed",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_sms_help.py",
+          "equal": true,
+          "source_sha256": "2f97efe8488f71c0cece29fea435c9fe3646cb16d56fd284cecb3ef13b8d9053",
+          "picked_sha256": "2f97efe8488f71c0cece29fea435c9fe3646cb16d56fd284cecb3ef13b8d9053",
+          "lines": 11
+        }
+      ]
+    },
+    {
+      "source": "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c",
+      "picked": "cee5376e1ed40df6ddf0635aa42ced199bb608cc",
+      "paths": [
+        {
+          "path": "packages/spine/api/app.py",
+          "equal": true,
+          "source_sha256": "a5972682e31eed5c77ebd5efe14ed4b469d7e99fa1113dcba34721c8785f8864",
+          "picked_sha256": "a5972682e31eed5c77ebd5efe14ed4b469d7e99fa1113dcba34721c8785f8864",
+          "lines": 6
+        }
+      ]
+    },
+    {
+      "source": "357822db46466816869f3b781f76cf6499c13976",
+      "picked": "1e007c3b9813304b76d7d2a2c915ed9e43ab618a",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_process_export.py",
+          "equal": true,
+          "source_sha256": "e0e6d742f8407c7927d87a8cdb1391ebec3880a2a8d68babad9c7306ad801eda",
+          "picked_sha256": "e0e6d742f8407c7927d87a8cdb1391ebec3880a2a8d68babad9c7306ad801eda",
+          "lines": 250
+        }
+      ]
+    },
+    {
+      "source": "ef6fd900e23f647b45d5d182ed02e9327a1953e8",
+      "picked": "f020f32c9ae7db91ccdec49e94a999134aa8f9d9",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "66a328a8d5b5997fd30afa0366a84688aaf91f70ab952b36f7e74f466aeb28ef",
+          "picked_sha256": "06f01f2bdc7fc5e8e65a28001ad06dd0a6438ebff1fa2b530ad03bb6ff9db2ff",
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "source": "dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+      "picked": "87f5b38ae1cd65c970d68c92192f21913cd65fc0",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_process_export.py",
+          "equal": true,
+          "source_sha256": "d8562357956973247a67404c574a76931e00340c86298e1ec49192f133c9a38c",
+          "picked_sha256": "d8562357956973247a67404c574a76931e00340c86298e1ec49192f133c9a38c",
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "source": "54c0e529aca14624fa087eabdb8c544d6af2a158",
+      "picked": "d3939c4ad23e215640dbfe715d6118feb21de84d",
+      "paths": [
+        {
+          "path": "web/src/a11y.test.tsx",
+          "equal": true,
+          "source_sha256": "3d68889afb942845410be474faa654b7b871084e518dc941dc4af61c618b0c69",
+          "picked_sha256": "3d68889afb942845410be474faa654b7b871084e518dc941dc4af61c618b0c69",
+          "lines": 154
+        }
+      ]
+    },
+    {
+      "source": "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+      "picked": "37d1e22b3d47d30da7f3f518ad04c65f7f67206b",
+      "paths": [
+        {
+          "path": "web/src/a11y.test.tsx",
+          "equal": true,
+          "source_sha256": "79aad9869ab6555c1793d31e94d75a189536b9bd3e5dd5e74562ea44f04e097d",
+          "picked_sha256": "79aad9869ab6555c1793d31e94d75a189536b9bd3e5dd5e74562ea44f04e097d",
+          "lines": 16
+        }
+      ]
+    },
+    {
+      "source": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "picked": "69a78de7fd7e803526bdd1fbdcac41a619d91418",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": true,
+          "source_sha256": "9b8a11261306c2d928fa4a3e2b34547c2db7b1f1969c51274159c799f83843d2",
+          "picked_sha256": "9b8a11261306c2d928fa4a3e2b34547c2db7b1f1969c51274159c799f83843d2",
+          "lines": 2
+        },
+        {
+          "path": "packages/spine/api/app.py",
+          "equal": true,
+          "source_sha256": "0a23828f82fc716822588c5ca42db6fd8695c95e7bf647f34bdc0639aeff3b75",
+          "picked_sha256": "0a23828f82fc716822588c5ca42db6fd8695c95e7bf647f34bdc0639aeff3b75",
+          "lines": 28
+        },
+        {
+          "path": "packages/spine/tests/test_intake_interstitial.py",
+          "equal": true,
+          "source_sha256": "29dcbae99c51420d8ee0f6260bb9e29ceb04fa3cca12cebcdb2f35025d297e68",
+          "picked_sha256": "29dcbae99c51420d8ee0f6260bb9e29ceb04fa3cca12cebcdb2f35025d297e68",
+          "lines": 7
+        },
+        {
+          "path": "web/src/ReportPage.tsx",
+          "equal": true,
+          "source_sha256": "7e04529053dd86425a275796d53873c9b162872634cd5e36990c65b94ba6e29c",
+          "picked_sha256": "7e04529053dd86425a275796d53873c9b162872634cd5e36990c65b94ba6e29c",
+          "lines": 46
+        },
+        {
+          "path": "web/src/tokens.css",
+          "equal": true,
+          "source_sha256": "a55559d3d4eb77f52f64386723890ed73ab53f13abe8c30e351f1fce4b4fec5a",
+          "picked_sha256": "a55559d3d4eb77f52f64386723890ed73ab53f13abe8c30e351f1fce4b4fec5a",
+          "lines": 11
+        }
+      ]
+    },
+    {
+      "source": "a71a9b057fc0af32d7ac14c769f3ce2946ac1b9d",
+      "picked": "aa07ed81ce33a7a663b2909c86d1584ab6893abc",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_walked_reach.py",
+          "equal": true,
+          "source_sha256": "57a61ef33ae7cbe29d813bc1dfffc1006c05fb1cac7c5a2459c7ca94ad792ce9",
+          "picked_sha256": "57a61ef33ae7cbe29d813bc1dfffc1006c05fb1cac7c5a2459c7ca94ad792ce9",
+          "lines": 318
+        }
+      ]
+    },
+    {
+      "source": "1f6588a9081c8af8e7244c1e72310ac76ec9cd8d",
+      "picked": "dce995c31a4c4f2273c763a166d15eb8ae4bb7d6",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_walked_reach.py",
+          "equal": true,
+          "source_sha256": "2cac39ef9d46e2a88873b29e64ee95e7ecf3003184249f64104b589be87fa3be",
+          "picked_sha256": "2cac39ef9d46e2a88873b29e64ee95e7ecf3003184249f64104b589be87fa3be",
+          "lines": 15
+        }
+      ]
+    },
+    {
+      "source": "c41670e7d45219886858db59d3aaa63e4eff506e",
+      "picked": "af91071be50f95baa5773b906d3bfbe4abec94b9",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_walked_reach.py",
+          "equal": true,
+          "source_sha256": "63ea2dcc69063f991407d38ce7d5ba076d2ef811fcef7b89bd89e36fe839890c",
+          "picked_sha256": "63ea2dcc69063f991407d38ce7d5ba076d2ef811fcef7b89bd89e36fe839890c",
+          "lines": 22
+        }
+      ]
+    },
+    {
+      "source": "25dc69f71d4402d7a98899a92683f7039a46b3bd",
+      "picked": "f0aa0e0be1e5b6b2f881826fc1bfa14bee4b261e",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "b1976cb97122822cb550b62eab55c5fd3df0aded60c32aff57954f18472e3c15",
+          "picked_sha256": "e6361a0536b6cc1bffeb5f35757ba2124b0a54a991c011a3ff60c485026d4d22",
+          "lines": 3
+        },
+        {
+          "path": "packages/spine/notify/restore_reach.py",
+          "equal": true,
+          "source_sha256": "cea76bd3512ee0912649911124c586e9c35f034f49c34b49d1d59b857776b66f",
+          "picked_sha256": "cea76bd3512ee0912649911124c586e9c35f034f49c34b49d1d59b857776b66f",
+          "lines": 61
+        },
+        {
+          "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+          "equal": true,
+          "source_sha256": "abeeb322145956c64ddd9ab126d40fe3c4fdcdccd425805f04648a27af9cda39",
+          "picked_sha256": "abeeb322145956c64ddd9ab126d40fe3c4fdcdccd425805f04648a27af9cda39",
+          "lines": 7
+        }
+      ]
+    },
+    {
+      "source": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+      "picked": "30ef4c63c84bb63677860500107072481073a9df",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_living_loop.py",
+          "equal": true,
+          "source_sha256": "ec3a94e2cdaf4b548afc513622ee0197529d6890aa86fd0a4ed15d0f9daf900e",
+          "picked_sha256": "ec3a94e2cdaf4b548afc513622ee0197529d6890aa86fd0a4ed15d0f9daf900e",
+          "lines": 187
+        },
+        {
+          "path": "packages/spine/tests/test_walked_reach.py",
+          "equal": true,
+          "source_sha256": "084c0917a929a669d9792316e74a869d5c066f15ce46e595d40c3822b75b1e19",
+          "picked_sha256": "084c0917a929a669d9792316e74a869d5c066f15ce46e595d40c3822b75b1e19",
+          "lines": 5
+        }
+      ]
+    },
+    {
+      "source": "df20d00c81b126c867439400466d26052e532167",
+      "picked": "8b8dae70a61b5d6e56fb301a255d509c84c64668",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_api.py",
+          "equal": true,
+          "source_sha256": "661c51bb6d017851196379d7ce864523f4fdf2c502013a8f54e43ca20eac407c",
+          "picked_sha256": "661c51bb6d017851196379d7ce864523f4fdf2c502013a8f54e43ca20eac407c",
+          "lines": 71
+        },
+        {
+          "path": "packages/spine/tests/test_intake.py",
+          "equal": true,
+          "source_sha256": "57aa3c76714f4166973c9ac6224a1120bfe962f7f2792a4ed7351f10d2a3fa9b",
+          "picked_sha256": "57aa3c76714f4166973c9ac6224a1120bfe962f7f2792a4ed7351f10d2a3fa9b",
+          "lines": 15
+        }
+      ]
+    },
+    {
+      "source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "picked": "b84c8da658a1ef40415639bea583c61a1c23ef82",
+      "paths": [
+        {
+          "path": "packages/spine/intake/damper.py",
+          "equal": true,
+          "source_sha256": "4d65535e462363795aa568b91acad2b79ab4797418da947859bef0b0c1292fad",
+          "picked_sha256": "4d65535e462363795aa568b91acad2b79ab4797418da947859bef0b0c1292fad",
+          "lines": 3
+        },
+        {
+          "path": "packages/spine/intake/tripwire.py",
+          "equal": true,
+          "source_sha256": "06f0b7a4e97e2f7bdfdc00395941abb2dd257dab6512096017cf00708716b33f",
+          "picked_sha256": "06f0b7a4e97e2f7bdfdc00395941abb2dd257dab6512096017cf00708716b33f",
+          "lines": 13
+        },
+        {
+          "path": "packages/spine/tests/test_api.py",
+          "equal": true,
+          "source_sha256": "4e3cf60495dca6411d155372c42aa62f07a6f0c5792f016cff361dd7a3965b20",
+          "picked_sha256": "4e3cf60495dca6411d155372c42aa62f07a6f0c5792f016cff361dd7a3965b20",
+          "lines": 1
+        },
+        {
+          "path": "packages/spine/tests/test_damper.py",
+          "equal": true,
+          "source_sha256": "308043b1596020d5790eff9e6791075643afe73827f82867a02e920783cd27d4",
+          "picked_sha256": "308043b1596020d5790eff9e6791075643afe73827f82867a02e920783cd27d4",
+          "lines": 4
+        },
+        {
+          "path": "packages/spine/tests/test_intake.py",
+          "equal": true,
+          "source_sha256": "59b16198f9acddd22106ce112180b07bdc4c5247e5d96b4330bcae09f6857e53",
+          "picked_sha256": "59b16198f9acddd22106ce112180b07bdc4c5247e5d96b4330bcae09f6857e53",
+          "lines": 5
+        }
+      ]
+    },
+    {
+      "source": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+      "picked": "19840c1e9d2bdcb346fa77a08b71f6f25b361586",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_readability_floor.py",
+          "equal": true,
+          "source_sha256": "b07ed71e1fa23aa039e011471783cfffbbe3e40f17cf91e001787cafee0e6ebd",
+          "picked_sha256": "b07ed71e1fa23aa039e011471783cfffbbe3e40f17cf91e001787cafee0e6ebd",
+          "lines": 6
+        }
+      ]
+    },
+    {
+      "source": "761497f69795d9a19b325e7ff8e94d9be3cd2f7d",
+      "picked": "13195012be5365e4cbb7b0a74594f5a14c57c2c5",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_disposition_preflight.py",
+          "equal": true,
+          "source_sha256": "7954b9361ebe320e754b0adf18c30856fd4011966e0d96d96769592283100302",
+          "picked_sha256": "7954b9361ebe320e754b0adf18c30856fd4011966e0d96d96769592283100302",
+          "lines": 160
+        },
+        {
+          "path": "web/src/console/LateDisposition.test.tsx",
+          "equal": true,
+          "source_sha256": "619aa3e89f9c7a08aa1578bffa46ecf3fc2f1ed40a5d74930d2171eeb756fa06",
+          "picked_sha256": "619aa3e89f9c7a08aa1578bffa46ecf3fc2f1ed40a5d74930d2171eeb756fa06",
+          "lines": 81
+        }
+      ]
+    },
+    {
+      "source": "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+      "picked": "d0a359bf7ebdc87139c5552b12c49e7ad09796bc",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "a56b66ddddad1f1313399f94fa28e22ec00aa9134d4522a57313676f688679dc",
+          "picked_sha256": "53cde7d8bfab1007516393d0b287add50e12c3ce3224d8064290ac7d1e120ef7",
+          "lines": 23
+        },
+        {
+          "path": "packages/spine/api/console_api.py",
+          "equal": true,
+          "source_sha256": "e4f19c5993effbb45a1c10c122a840be1e6054d5bc2720b7715e625746c8d7ba",
+          "picked_sha256": "e4f19c5993effbb45a1c10c122a840be1e6054d5bc2720b7715e625746c8d7ba",
+          "lines": 16
+        },
+        {
+          "path": "packages/spine/console/disposition_read.py",
+          "equal": true,
+          "source_sha256": "f42f94e2efa9c9eef3e827c5d4d5191fb566a015efefcec35c708da40c96cca4",
+          "picked_sha256": "f42f94e2efa9c9eef3e827c5d4d5191fb566a015efefcec35c708da40c96cca4",
+          "lines": 177
+        },
+        {
+          "path": "packages/spine/tests/test_disposition_preflight.py",
+          "equal": true,
+          "source_sha256": "667607704ebe8d7d319b803ab6cdcaf5c202a0314bcdd44c934688c2117ad2b7",
+          "picked_sha256": "667607704ebe8d7d319b803ab6cdcaf5c202a0314bcdd44c934688c2117ad2b7",
+          "lines": 34
+        },
+        {
+          "path": "web/src/console/CaseRoom.tsx",
+          "equal": true,
+          "source_sha256": "89e383809b028f63245f90649d784cf7359dda1a9e68a26a136127b20021655b",
+          "picked_sha256": "89e383809b028f63245f90649d784cf7359dda1a9e68a26a136127b20021655b",
+          "lines": 2
+        },
+        {
+          "path": "web/src/console/ConsoleShell.tsx",
+          "equal": true,
+          "source_sha256": "f0288a6f31c74ae6cd76d916a21b0bc2a893f704c3069114cb5f51cb5d5bcc41",
+          "picked_sha256": "f0288a6f31c74ae6cd76d916a21b0bc2a893f704c3069114cb5f51cb5d5bcc41",
+          "lines": 2
+        },
+        {
+          "path": "web/src/console/LateDisposition.test.tsx",
+          "equal": true,
+          "source_sha256": "e093ffaefebdd3da37cdc3197eee8a3b0a2c59019d138a6f595e68a0b2ffbd83",
+          "picked_sha256": "e093ffaefebdd3da37cdc3197eee8a3b0a2c59019d138a6f595e68a0b2ffbd83",
+          "lines": 3
+        },
+        {
+          "path": "web/src/console/LateDisposition.tsx",
+          "equal": true,
+          "source_sha256": "b4779c933c56f486774458463d3143a546d460b957ca6346339154c1a4461e92",
+          "picked_sha256": "b4779c933c56f486774458463d3143a546d460b957ca6346339154c1a4461e92",
+          "lines": 102
+        }
+      ]
+    },
+    {
+      "source": "24c0c592dd1213c4fe80fca0f30cc7b06b9fca58",
+      "picked": "41cfbb5d803579b459e08b7271a49b5a9417ffd5",
+      "paths": [
+        {
+          "path": "web/src/console/LateDisposition.test.tsx",
+          "equal": true,
+          "source_sha256": "baee74d0d0c7934e5966daa20ed41fc9f9f8a176d93d012e68dd0d3917f397fc",
+          "picked_sha256": "baee74d0d0c7934e5966daa20ed41fc9f9f8a176d93d012e68dd0d3917f397fc",
+          "lines": 34
+        }
+      ]
+    },
+    {
+      "source": "0fcf15946d151e1d9fb27ec49be94ed34f449801",
+      "picked": "db0f7d2aa542cfca4c5ead9e5e634ae4671ec301",
+      "paths": [
+        {
+          "path": "web/src/console/LateDisposition.test.tsx",
+          "equal": true,
+          "source_sha256": "1d242162d27587680f4ae90def512cf81fd7119d6003b51a458ab9488748380b",
+          "picked_sha256": "1d242162d27587680f4ae90def512cf81fd7119d6003b51a458ab9488748380b",
+          "lines": 69
+        }
+      ]
+    },
+    {
+      "source": "ae19132e9342c684167a677b56b9b5387204d11e",
+      "picked": "f0f4453eaac70c32ea47518b2db9ba8f8c2d9ee8",
+      "paths": [
+        {
+          "path": "web/src/console/ConsoleShell.tsx",
+          "equal": true,
+          "source_sha256": "08f62b6b2bfcb302556355c9d1a4778f3ce381c158e078cecf1882901f76cc0a",
+          "picked_sha256": "08f62b6b2bfcb302556355c9d1a4778f3ce381c158e078cecf1882901f76cc0a",
+          "lines": 2
+        },
+        {
+          "path": "web/src/console/LateDisposition.tsx",
+          "equal": true,
+          "source_sha256": "d1ae8555676b00f426dea57c1e50ad6348ed4baef725b22e14898111e3a9b0bd",
+          "picked_sha256": "d1ae8555676b00f426dea57c1e50ad6348ed4baef725b22e14898111e3a9b0bd",
+          "lines": 30
+        }
+      ]
+    },
+    {
+      "source": "4345687966cc149979484ee284f62b080d3c0cf8",
+      "picked": "7874319c4fa33b8d3e87337bd054ec6c7c54378f",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_console_panel_sentences.py",
+          "equal": true,
+          "source_sha256": "e27af76513a91fabbd43908b1e31189144fe7e20e9f50707144d42be9a75c292",
+          "picked_sha256": "e27af76513a91fabbd43908b1e31189144fe7e20e9f50707144d42be9a75c292",
+          "lines": 115
+        }
+      ]
+    },
+    {
+      "source": "ff86d8ef326417b6d90afeda99033c83011e233d",
+      "picked": "bac3623bd1489e473768e9db4f1c0003f8b18f4f",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_beat_watch.py",
+          "equal": true,
+          "source_sha256": "2cd1861d65436c4982c904c60027b28e9b0790dc684f8ad418b383cd8c4eaa03",
+          "picked_sha256": "2cd1861d65436c4982c904c60027b28e9b0790dc684f8ad418b383cd8c4eaa03",
+          "lines": 165
+        }
+      ]
+    },
+    {
+      "source": "965030d439d66f352778b9fb145b1ae902554072",
+      "picked": "27528123ffa8290199cf8a0db55706432b75f64f",
+      "paths": [
+        {
+          "path": "infra/BEAT_WATCH.md",
+          "equal": true,
+          "source_sha256": "e7bbae8e4dd92c7d47aa01e4c94cb71ea8cb911b331b880ce3abcb63acddc85a",
+          "picked_sha256": "e7bbae8e4dd92c7d47aa01e4c94cb71ea8cb911b331b880ce3abcb63acddc85a",
+          "lines": 189
+        },
+        {
+          "path": "packages/spine/operations/__init__.py",
+          "equal": true,
+          "source_sha256": "9234b61ed0bd32e4109df78141653f94e063b4395a89fe5620abf7d4a7b98900",
+          "picked_sha256": "9234b61ed0bd32e4109df78141653f94e063b4395a89fe5620abf7d4a7b98900",
+          "lines": 1
+        },
+        {
+          "path": "packages/spine/operations/alert_port.py",
+          "equal": true,
+          "source_sha256": "b70b04e533fa1abb0eb5da3399f129043848ed88f4b3569cd81a1776f0408442",
+          "picked_sha256": "b70b04e533fa1abb0eb5da3399f129043848ed88f4b3569cd81a1776f0408442",
+          "lines": 82
+        },
+        {
+          "path": "packages/spine/operations/beat_watch.py",
+          "equal": true,
+          "source_sha256": "5df0d05182eeb6955ae2c0ff5a3a7c8c0e8de63649cbb24ec3f951f8495a9c82",
+          "picked_sha256": "5df0d05182eeb6955ae2c0ff5a3a7c8c0e8de63649cbb24ec3f951f8495a9c82",
+          "lines": 580
+        },
+        {
+          "path": "packages/spine/tests/beat_watch_receiver.py",
+          "equal": true,
+          "source_sha256": "204940b5a54b2f59e6c39716eaffb809fa9f228adf7016f4d9193e692ded2198",
+          "picked_sha256": "204940b5a54b2f59e6c39716eaffb809fa9f228adf7016f4d9193e692ded2198",
+          "lines": 113
+        }
+      ]
+    },
+    {
+      "source": "53157fc204496045f2b63f63b1cb1102272c2570",
+      "picked": "44b531a0b77daff993459d33e84bb5a61896a90b",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_beat_watch.py",
+          "equal": true,
+          "source_sha256": "9d8a096af3d0d3462b7f9ae0273cc23a37737899c0a4e608aee5896e0cf76a5d",
+          "picked_sha256": "9d8a096af3d0d3462b7f9ae0273cc23a37737899c0a4e608aee5896e0cf76a5d",
+          "lines": 317
+        }
+      ]
+    },
+    {
+      "source": "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+      "picked": "5179f024e1041b326a07faa5c6f39c475659927a",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_beat_watch.py",
+          "equal": true,
+          "source_sha256": "7b11d9d1d7def6452b178438adc6a52bf6e0ce2a27fda688edad4bf9a0787745",
+          "picked_sha256": "7b11d9d1d7def6452b178438adc6a52bf6e0ce2a27fda688edad4bf9a0787745",
+          "lines": 43
+        }
+      ]
+    },
+    {
+      "source": "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+      "picked": "f8886d9d79ff22f9c1a9c9cfe982fd0a1ee96f78",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "ca64ee16a7d3aface572c94c45988a3da9ab656213d3a92c4724039d8149b21a",
+          "picked_sha256": "aefa2f36afcf8ef4a302084009ef396ac24085958ef30c01f55e4e6982285228",
+          "lines": 47
+        },
+        {
+          "path": "infra/BEAT_WATCH.md",
+          "equal": true,
+          "source_sha256": "974bdd8e21adfa1c004b59c3aa3f432512246e8b4106854c09d957ee9aefc54a",
+          "picked_sha256": "974bdd8e21adfa1c004b59c3aa3f432512246e8b4106854c09d957ee9aefc54a",
+          "lines": 14
+        },
+        {
+          "path": "packages/spine/operations/beat_watch.py",
+          "equal": true,
+          "source_sha256": "7df43c7f9bed828d93cd897e1fc6368b6d4058cdef2c4ec039b4b0c584d7f224",
+          "picked_sha256": "7df43c7f9bed828d93cd897e1fc6368b6d4058cdef2c4ec039b4b0c584d7f224",
+          "lines": 43
+        }
+      ]
+    },
+    {
+      "source": "1da5cfba9e62ea1f73e25e80fd98abe544a6671d",
+      "picked": "c36073726e10e197777bd15ede08ee01735974a3",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_beat_watch.py",
+          "equal": true,
+          "source_sha256": "c9a34cf15cfa04dbff267024ca9b441b4ecb38c7e4963f90e811ff40e31e4283",
+          "picked_sha256": "c9a34cf15cfa04dbff267024ca9b441b4ecb38c7e4963f90e811ff40e31e4283",
+          "lines": 37
+        }
+      ]
+    },
+    {
+      "source": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+      "picked": "7ab0dd9e7502d4d24ad2b4caab686a6a14433195",
+      "paths": [
+        {
+          "path": "infra/BEAT_WATCH.md",
+          "equal": true,
+          "source_sha256": "73ad4aeefc740f21ad7b7484224974e6598c522383aedda0d307786a6bc7506d",
+          "picked_sha256": "73ad4aeefc740f21ad7b7484224974e6598c522383aedda0d307786a6bc7506d",
+          "lines": 6
+        },
+        {
+          "path": "packages/spine/operations/beat_watch.py",
+          "equal": true,
+          "source_sha256": "604dffbc009236fd2d77d004ef7606c55d92c19360e5b9f17bec6493aa01bfce",
+          "picked_sha256": "604dffbc009236fd2d77d004ef7606c55d92c19360e5b9f17bec6493aa01bfce",
+          "lines": 6
+        }
+      ]
+    },
+    {
+      "source": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+      "picked": "23617d7deb1fa98ba7acfb7133d3566bbf24a397",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_beat_watch.py",
+          "equal": true,
+          "source_sha256": "f460101cf0d10da6e1383f116d9b73b4515cedd9717449fa4647f4dc9d457c33",
+          "picked_sha256": "f460101cf0d10da6e1383f116d9b73b4515cedd9717449fa4647f4dc9d457c33",
+          "lines": 5
+        }
+      ]
+    },
+    {
+      "source": "4305a4e6b5d089e9ecd2a979005f55972748259a",
+      "picked": "ec95dee3ad88e8a9790d7948c416a3cd7fb09780",
+      "paths": [
+        {
+          "path": "web/src/console/ConsoleShell.test.tsx",
+          "equal": true,
+          "source_sha256": "babe59c424e5700a00f58a0e50febd9ef29b7e6eddee6fa31a3f5294cefed231",
+          "picked_sha256": "babe59c424e5700a00f58a0e50febd9ef29b7e6eddee6fa31a3f5294cefed231",
+          "lines": 69
+        }
+      ]
+    },
+    {
+      "source": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "picked": "7f652cc085c756ac08ffd94471c05e90c8c7626e",
+      "paths": [
+        {
+          "path": "web/src/console/ConsoleShell.test.tsx",
+          "equal": true,
+          "source_sha256": "ded80b9f4958f1afa90776678ea4ff7d90f9a6f24afc4b427a9b6c5bf79554f1",
+          "picked_sha256": "ded80b9f4958f1afa90776678ea4ff7d90f9a6f24afc4b427a9b6c5bf79554f1",
+          "lines": 166
+        },
+        {
+          "path": "web/src/console/ConsoleShell.tsx",
+          "equal": true,
+          "source_sha256": "02380956616b42d9ebbc9abb8eab2d9fb4953cf8cd83aa3994a2a034388de5d4",
+          "picked_sha256": "02380956616b42d9ebbc9abb8eab2d9fb4953cf8cd83aa3994a2a034388de5d4",
+          "lines": 43
+        }
+      ]
+    },
+    {
+      "source": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+      "picked": "c0886f2894833ae9a16a12e54ed94e62392eb63a",
+      "paths": [
+        {
+          "path": "packages/spine/console/disposition_read.py",
+          "equal": true,
+          "source_sha256": "790455553ba1a9f4006f60be6c67fd8f1136c3c7d1e810c24ff3ad8a3a867a45",
+          "picked_sha256": "790455553ba1a9f4006f60be6c67fd8f1136c3c7d1e810c24ff3ad8a3a867a45",
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "source": "7eb613638f5528fc7c4924041c3501348a40de1d",
+      "picked": "c86442cf97d83c25eefcca67d316dedf2a5de598",
+      "paths": [
+        {
+          "path": "design/ACCESSIBILITY_MATRIX.md",
+          "equal": true,
+          "source_sha256": "ab82c7bea42288c60498214900127e1586cd6c62d5a3cbb886edf6b8942e5bdf",
+          "picked_sha256": "ab82c7bea42288c60498214900127e1586cd6c62d5a3cbb886edf6b8942e5bdf",
+          "lines": 109
+        }
+      ]
+    },
+    {
+      "source": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+      "picked": "70eeb8ad24cb8a4eff683465e5103c69dd32d17a",
+      "paths": [
+        {
+          "path": "packages/spine/api/app.py",
+          "equal": true,
+          "source_sha256": "39eea9b98101b9b5c952bd14204f43e387f621c43fea3c276e84080f8126a0a2",
+          "picked_sha256": "39eea9b98101b9b5c952bd14204f43e387f621c43fea3c276e84080f8126a0a2",
+          "lines": 8
+        }
+      ]
+    },
+    {
+      "source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "picked": "db78ef9c30c898f848b171151460d895e4277227",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "a613dd911d795e04b9a6325f6b3894b5757e6fedf4f6ea5dadf6a80c191196ed",
+          "picked_sha256": "af882b4853859838e870a2db476330e7b90d5de3b22e4bd81884e311b9fcb26b",
+          "lines": 12
+        },
+        {
+          "path": "packages/spine/notify/compose.py",
+          "equal": true,
+          "source_sha256": "aee2303e237c2cac64b9445426baea0a6889a98e96a44bf40a1f2cd794a1cf90",
+          "picked_sha256": "aee2303e237c2cac64b9445426baea0a6889a98e96a44bf40a1f2cd794a1cf90",
+          "lines": 29
+        },
+        {
+          "path": "packages/spine/notify/draft.py",
+          "equal": true,
+          "source_sha256": "3c43c9e15882d31a17ca832b0e6b8be7e1a9d8a3410d6870ccaf8495700f6384",
+          "picked_sha256": "3c43c9e15882d31a17ca832b0e6b8be7e1a9d8a3410d6870ccaf8495700f6384",
+          "lines": 31
+        },
+        {
+          "path": "packages/spine/notify/lifecycle.py",
+          "equal": true,
+          "source_sha256": "2ba63e5456f410a8486fcf508adbf193b6e12a8f41b7260b30156376880b2f4c",
+          "picked_sha256": "2ba63e5456f410a8486fcf508adbf193b6e12a8f41b7260b30156376880b2f4c",
+          "lines": 5
+        },
+        {
+          "path": "packages/spine/notify/locking.py",
+          "equal": true,
+          "source_sha256": "273c0709ee9ff4b7b5eb62998e5a348cf8cac7e4166aca36b7e52389ae72009b",
+          "picked_sha256": "273c0709ee9ff4b7b5eb62998e5a348cf8cac7e4166aca36b7e52389ae72009b",
+          "lines": 43
+        },
+        {
+          "path": "packages/spine/notify/reassess.py",
+          "equal": true,
+          "source_sha256": "4a2e888ebe899729def1e0fe79e9684079f1029a3a4ec55fad2d1cb64dab2cde",
+          "picked_sha256": "4a2e888ebe899729def1e0fe79e9684079f1029a3a4ec55fad2d1cb64dab2cde",
+          "lines": 18
+        },
+        {
+          "path": "packages/spine/tests/test_writer_order.py",
+          "equal": true,
+          "source_sha256": "a04ce88ee6dfe825bf111b2bb81c7005c8d02287d948736f09d12f6d2abb0ba0",
+          "picked_sha256": "a04ce88ee6dfe825bf111b2bb81c7005c8d02287d948736f09d12f6d2abb0ba0",
+          "lines": 512
+        }
+      ]
+    },
+    {
+      "source": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+      "picked": "960997cdf0b2081deccb7042dafc0b812bd69877",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_lifecycle.py",
+          "equal": true,
+          "source_sha256": "458503ac5c6a2ba657215a524aa46ba047f51fad08741607fd40671cbed40a6d",
+          "picked_sha256": "458503ac5c6a2ba657215a524aa46ba047f51fad08741607fd40671cbed40a6d",
+          "lines": 110
+        },
+        {
+          "path": "packages/spine/tests/test_writer_order.py",
+          "equal": true,
+          "source_sha256": "e5ebfd8b798213116081eaae5acf4781512f6792d72f6f2f4e1ebf000216e608",
+          "picked_sha256": "e5ebfd8b798213116081eaae5acf4781512f6792d72f6f2f4e1ebf000216e608",
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "source": "3b7b6c8e2210473439d5beb84f2127016005b101",
+      "picked": "9a5d1042b0d5d8bb03d3d173da39039b74c2372c",
+      "paths": [
+        {
+          "path": "packages/spine/tests/test_stranger.py",
+          "equal": true,
+          "source_sha256": "c26bf97f02bc9b28789e49afe94486388a77382040590badc679c599bdec7970",
+          "picked_sha256": "c26bf97f02bc9b28789e49afe94486388a77382040590badc679c599bdec7970",
+          "lines": 118
+        }
+      ]
+    },
+    {
+      "source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "picked": "8455ba3e3b7ffd3bbde9c1746718f9f67762debe",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "1cb2737cd5fc6f618f9ce80e8131f64149388e35193cd17906242450fc412675",
+          "picked_sha256": "0b04d440d778de70b3e2d33784588737db334c5e71c38aad3b4e9e1bcdb62064",
+          "lines": 4
+        },
+        {
+          "path": "packages/spine/tests/stranger_capture.py",
+          "equal": true,
+          "source_sha256": "8930c653681856a96c8d039db5e582b075fc0a9f5c5e02371b7cb11f66d516d3",
+          "picked_sha256": "8930c653681856a96c8d039db5e582b075fc0a9f5c5e02371b7cb11f66d516d3",
+          "lines": 431
+        },
+        {
+          "path": "packages/spine/tests/test_journey_1_member_reports.py",
+          "equal": true,
+          "source_sha256": "5a7942e8d16048dac09707f4646a30c4c0e0e7c4a89376f8b566e42344d054d9",
+          "picked_sha256": "5a7942e8d16048dac09707f4646a30c4c0e0e7c4a89376f8b566e42344d054d9",
+          "lines": 9
+        },
+        {
+          "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+          "equal": true,
+          "source_sha256": "ad23e123bc2dbda7003d0952703c9cf72382df761ba69dc7a36039c18700aac1",
+          "picked_sha256": "ad23e123bc2dbda7003d0952703c9cf72382df761ba69dc7a36039c18700aac1",
+          "lines": 9
+        },
+        {
+          "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+          "equal": true,
+          "source_sha256": "1aa6d84f96eabe26bda35d7c2c8ce1670defdc19acfa143c1177ece2d590afcd",
+          "picked_sha256": "1aa6d84f96eabe26bda35d7c2c8ce1670defdc19acfa143c1177ece2d590afcd",
+          "lines": 9
+        },
+        {
+          "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+          "equal": true,
+          "source_sha256": "9d2fb06204d22859790a9bcbb80ba07505cbe8473c59c5dfb834f9e7c3c3c2a3",
+          "picked_sha256": "9d2fb06204d22859790a9bcbb80ba07505cbe8473c59c5dfb834f9e7c3c3c2a3",
+          "lines": 9
+        },
+        {
+          "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+          "equal": true,
+          "source_sha256": "8637323751f83c967891ec4cfc8569ba6cf47c16afcd3b25ba3df2783ef49943",
+          "picked_sha256": "8637323751f83c967891ec4cfc8569ba6cf47c16afcd3b25ba3df2783ef49943",
+          "lines": 9
+        },
+        {
+          "path": "packages/spine/tests/test_living_loop.py",
+          "equal": true,
+          "source_sha256": "56b9cec7cb7d9a0095264300e53f03cd6ff31a43958220c41ca4e9bfde8ad2ea",
+          "picked_sha256": "56b9cec7cb7d9a0095264300e53f03cd6ff31a43958220c41ca4e9bfde8ad2ea",
+          "lines": 6
+        },
+        {
+          "path": "packages/spine/tests/test_stranger.py",
+          "equal": true,
+          "source_sha256": "37e00ef953130f33ec4b2f95db5ca5ee1da11fa8b5dbdc6671f6b5f9e4ffc6b1",
+          "picked_sha256": "37e00ef953130f33ec4b2f95db5ca5ee1da11fa8b5dbdc6671f6b5f9e4ffc6b1",
+          "lines": 348
+        },
+        {
+          "path": "tools/STRANGER_STAGE1.md",
+          "equal": true,
+          "source_sha256": "022e4009d1e69427e8639aa1cc825508ca98ff0964f8a251d1f77b6473fbd2fb",
+          "picked_sha256": "022e4009d1e69427e8639aa1cc825508ca98ff0964f8a251d1f77b6473fbd2fb",
+          "lines": 77
+        },
+        {
+          "path": "tools/stranger.py",
+          "equal": true,
+          "source_sha256": "8e28c354b4f9d3dae213a2e2d8ec03558b6b95aa66904d482be75b1bf2423a25",
+          "picked_sha256": "8e28c354b4f9d3dae213a2e2d8ec03558b6b95aa66904d482be75b1bf2423a25",
+          "lines": 329
+        },
+        {
+          "path": "tools/stranger_sources.json",
+          "equal": true,
+          "source_sha256": "4807df48afd1bb4d0984fc24026147d296d9fe7c94cc31a25afb5fcf7c476310",
+          "picked_sha256": "4807df48afd1bb4d0984fc24026147d296d9fe7c94cc31a25afb5fcf7c476310",
+          "lines": 27
+        }
+      ]
+    },
+    {
+      "source": "0f714acfc320f50d2660b77162d66d196e4d62cf",
+      "picked": "1d953b1d69a42b20eaacc5a34d6f5c15202eb519",
+      "paths": [
+        {
+          "path": "packages/spine/tests/stranger_capture.py",
+          "equal": true,
+          "source_sha256": "416437dc50a78997aee2cc9e84d9626cefb943b1468d559d3b846855d2be7888",
+          "picked_sha256": "416437dc50a78997aee2cc9e84d9626cefb943b1468d559d3b846855d2be7888",
+          "lines": 117
+        },
+        {
+          "path": "packages/spine/tests/test_stranger.py",
+          "equal": true,
+          "source_sha256": "333e4a1ce516ff1b8f8bd3d5799918366be54fddc7ba5f4e52e587d88ae123cd",
+          "picked_sha256": "333e4a1ce516ff1b8f8bd3d5799918366be54fddc7ba5f4e52e587d88ae123cd",
+          "lines": 229
+        },
+        {
+          "path": "tools/STRANGER_STAGE1.md",
+          "equal": true,
+          "source_sha256": "0e4579ae76931b6234c01824c16d1b7593a87c2e0e31812190a7222ef7146b8d",
+          "picked_sha256": "0e4579ae76931b6234c01824c16d1b7593a87c2e0e31812190a7222ef7146b8d",
+          "lines": 9
+        },
+        {
+          "path": "tools/stranger.py",
+          "equal": true,
+          "source_sha256": "bfe7ca8a5acabca50059f3a90355fc8b0971809286d0dc5368c0aa51a06d2e1f",
+          "picked_sha256": "bfe7ca8a5acabca50059f3a90355fc8b0971809286d0dc5368c0aa51a06d2e1f",
+          "lines": 56
+        },
+        {
+          "path": "tools/stranger_sources.json",
+          "equal": true,
+          "source_sha256": "7b5f73c9a8e09f3796cba3b7fa84f99244e69eb9a04e76e1225e85a665b33d89",
+          "picked_sha256": "7b5f73c9a8e09f3796cba3b7fa84f99244e69eb9a04e76e1225e85a665b33d89",
+          "lines": 4
+        }
+      ]
+    },
+    {
+      "source": "cc50e961636cac641338655e141c9eab8302ec02",
+      "picked": "2fe210b0a84d5b747ea317403026aff0d942efd6",
+      "paths": [
+        {
+          "path": "packages/spine/tests/stranger_capture.py",
+          "equal": true,
+          "source_sha256": "602e760d039c1a970056ada3e2404f1d1dac4efb0fff3127c0ecf705f8b53215",
+          "picked_sha256": "602e760d039c1a970056ada3e2404f1d1dac4efb0fff3127c0ecf705f8b53215",
+          "lines": 2
+        },
+        {
+          "path": "packages/spine/tests/test_stranger.py",
+          "equal": true,
+          "source_sha256": "220bbc709299b34c40db471e5860bb5f486031af0d4107f6dc35d79129f6ef7d",
+          "picked_sha256": "220bbc709299b34c40db471e5860bb5f486031af0d4107f6dc35d79129f6ef7d",
+          "lines": 8
+        },
+        {
+          "path": "tools/stranger_sources.json",
+          "equal": true,
+          "source_sha256": "287307557acfe57832d4ab911db2917652fc88b2895c96f8e0f9c5903e327cb3",
+          "picked_sha256": "287307557acfe57832d4ab911db2917652fc88b2895c96f8e0f9c5903e327cb3",
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "source": "543f302c7a07b93ed4c2079790d105482acde332",
+      "picked": "3003d9b1d4483bd70c1c668c83a029da37006f05",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "bbe9aa9391b2b0933b63229f320549ae9056edb0cfebbbf63113d9fe786a243d",
+          "picked_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "lines": 6
+        },
+        {
+          "path": "tools/stranger_sources.json",
+          "equal": true,
+          "source_sha256": "28355f7124e90d72f95ad5de3bed95ec3a54773a459b2ed92c9ed3fc35365649",
+          "picked_sha256": "28355f7124e90d72f95ad5de3bed95ec3a54773a459b2ed92c9ed3fc35365649",
+          "lines": 4
+        }
+      ]
+    },
+    {
+      "source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "picked": "bf1c38b4c4d1a2f47e0438c33ef204f3c0b65a5c",
+      "paths": [
+        {
+          "path": "ARCHITECTURE_MAP.md",
+          "equal": false,
+          "source_sha256": "16a95ec72f9c1f2a6fc5c33e71c3aa6937c95e4d2dabe72769bf913e3a91e0e8",
+          "picked_sha256": "cdc2368c059a731102c5c069fdb56c4d10b80e3c135db94c19e2e79932de64bd",
+          "lines": 10
+        },
+        {
+          "path": "db/migrations/0126_stored_terminal_holds.sql",
+          "equal": true,
+          "source_sha256": "0533fe54daafaad9ff60a47022359a6e23a41bf556259c390225c78799e1ebb7",
+          "picked_sha256": "0533fe54daafaad9ff60a47022359a6e23a41bf556259c390225c78799e1ebb7",
+          "lines": 196
+        },
+        {
+          "path": "packages/spine/api/console_api.py",
+          "equal": true,
+          "source_sha256": "38d487cf7cd327fc38146b7de1ff3e92645ca41fad2809ec96b2735884ee10ca",
+          "picked_sha256": "38d487cf7cd327fc38146b7de1ff3e92645ca41fad2809ec96b2735884ee10ca",
+          "lines": 14
+        },
+        {
+          "path": "packages/spine/tests/test_lifecycle.py",
+          "equal": true,
+          "source_sha256": "fbf9cbc693e6cbe379e8c0fcbb16eaa2e7c0f1f2302b9003829a35ea50bf0c7a",
+          "picked_sha256": "fbf9cbc693e6cbe379e8c0fcbb16eaa2e7c0f1f2302b9003829a35ea50bf0c7a",
+          "lines": 29
+        },
+        {
+          "path": "packages/spine/tests/test_store_hold_api.py",
+          "equal": true,
+          "source_sha256": "ee78587200fcf62d985a1f2ec20f47ee0733721586eac9016e4e3f9809e01046",
+          "picked_sha256": "ee78587200fcf62d985a1f2ec20f47ee0733721586eac9016e4e3f9809e01046",
+          "lines": 99
+        },
+        {
+          "path": "packages/spine/tests/test_store_hold_upgrade.py",
+          "equal": true,
+          "source_sha256": "1709a30a50f36221d36158fc69a0d31a1421a895dbba550eb1761d860dedb950",
+          "picked_sha256": "1709a30a50f36221d36158fc69a0d31a1421a895dbba550eb1761d860dedb950",
+          "lines": 168
+        },
+        {
+          "path": "packages/spine/tests/test_store_terminal_holds.py",
+          "equal": true,
+          "source_sha256": "66b4c404c4f316ff8126e80f6f7ebea4f97e89128d0081b62bccb37627773ab1",
+          "picked_sha256": "66b4c404c4f316ff8126e80f6f7ebea4f97e89128d0081b62bccb37627773ab1",
+          "lines": 566
+        },
+        {
+          "path": "packages/spine/tests/test_terminal_organ.py",
+          "equal": true,
+          "source_sha256": "a2aa067940da534341a195349f6a46ab5b6fece2026508ca26e25f0997197a89",
+          "picked_sha256": "a2aa067940da534341a195349f6a46ab5b6fece2026508ca26e25f0997197a89",
+          "lines": 33
+        }
+      ]
+    },
+    {
+      "source": "95f6558528d88e343dffd000bc9443a0e58533f5",
+      "picked": "9ccac87bad1288ede60dbd6677b8d4d443a77787",
+      "paths": [
+        {
+          "path": "packages/spine/api/console_api.py",
+          "equal": true,
+          "source_sha256": "775ea80d3f888960c87fce8e9c7bd8523af2b8f7564b020ee80d89571e07fa67",
+          "picked_sha256": "775ea80d3f888960c87fce8e9c7bd8523af2b8f7564b020ee80d89571e07fa67",
+          "lines": 11
+        },
+        {
+          "path": "packages/spine/tests/test_store_hold_api.py",
+          "equal": true,
+          "source_sha256": "ed62cfc1701cca122d4c977d28faa33d0b8fe9c6a79d30d9ccb01c863c845324",
+          "picked_sha256": "ed62cfc1701cca122d4c977d28faa33d0b8fe9c6a79d30d9ccb01c863c845324",
+          "lines": 69
+        }
+      ]
+    }
+  ],
+  "map_diff_exceptions": [
+    [
+      "ef6fd900e23f647b45d5d182ed02e9327a1953e8",
+      "f020f32c9ae7db91ccdec49e94a999134aa8f9d9"
+    ],
+    [
+      "25dc69f71d4402d7a98899a92683f7039a46b3bd",
+      "f0aa0e0be1e5b6b2f881826fc1bfa14bee4b261e"
+    ],
+    [
+      "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+      "d0a359bf7ebdc87139c5552b12c49e7ad09796bc"
+    ],
+    [
+      "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+      "f8886d9d79ff22f9c1a9c9cfe982fd0a1ee96f78"
+    ],
+    [
+      "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "db78ef9c30c898f848b171151460d895e4277227"
+    ],
+    [
+      "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "8455ba3e3b7ffd3bbde9c1746718f9f67762debe"
+    ],
+    [
+      "543f302c7a07b93ed4c2079790d105482acde332",
+      "3003d9b1d4483bd70c1c668c83a029da37006f05"
+    ],
+    [
+      "460d809779469c7c66215981dcb2f3e550d1185c",
+      "bf1c38b4c4d1a2f47e0438c33ef204f3c0b65a5c"
+    ]
+  ],
+  "component_blobs": [
+    {
+      "path": "db/migrations/0126_stored_terminal_holds.sql",
+      "last_source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "source_blob": "ea2f15459d9ec82a5f1b244b54d08dc6199922d7",
+      "final_blob": "ea2f15459d9ec82a5f1b244b54d08dc6199922d7",
+      "equal": true
+    },
+    {
+      "path": "design/ACCESSIBILITY_MATRIX.md",
+      "last_source": "7eb613638f5528fc7c4924041c3501348a40de1d",
+      "source_blob": "8018fc77e9e4970ba4db425e1c0fe78f2fbb3f56",
+      "final_blob": "8018fc77e9e4970ba4db425e1c0fe78f2fbb3f56",
+      "equal": true
+    },
+    {
+      "path": "infra/BEAT_WATCH.md",
+      "last_source": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+      "source_blob": "712e012accef6e49ad8f1fe0252bd51e1cab8264",
+      "final_blob": "712e012accef6e49ad8f1fe0252bd51e1cab8264",
+      "equal": true
+    },
+    {
+      "path": "infra/README.md",
+      "last_source": "c94da15509e55c16388408bbdad90bb8a08a98c1",
+      "source_blob": "123534bb762af80789609f74ac4375ec91ef12dc",
+      "final_blob": "123534bb762af80789609f74ac4375ec91ef12dc",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "last_source": "f72717b4c8a455beaee9dde87a918c98c0165fab",
+      "source_blob": "6bfd3804af269a9ebd89cd97e113ce67cf0c9948",
+      "final_blob": "802f3c4463628128dbf6c28f358343dfbf0dd107",
+      "equal": false
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "last_source": "95f6558528d88e343dffd000bc9443a0e58533f5",
+      "source_blob": "554849719bc64b471392ededa5ed548124e6db4e",
+      "final_blob": "cb5746db96bacd38208ae65ead93b98a81231ed2",
+      "equal": false
+    },
+    {
+      "path": "packages/spine/console/disposition_read.py",
+      "last_source": "67b51cf5596c5657f6e7477e726bc81b3ab319ab",
+      "source_blob": "ec4846b339d2f74d99e0a2025b955d0cd611f076",
+      "final_blob": "ec4846b339d2f74d99e0a2025b955d0cd611f076",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/intake/damper.py",
+      "last_source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "source_blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+      "final_blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/intake/tripwire.py",
+      "last_source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "source_blob": "f748e8076dbb21ee532e5c257ce7ba17f7541e2d",
+      "final_blob": "f748e8076dbb21ee532e5c257ce7ba17f7541e2d",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "last_source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "source_blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "final_blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "last_source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "source_blob": "3e6e51925861d1680e8eacedbc520013353ae469",
+      "final_blob": "3e6e51925861d1680e8eacedbc520013353ae469",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/notify/lifecycle.py",
+      "last_source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "source_blob": "d30ba7d88d2d36d9143404500f174fe02925de36",
+      "final_blob": "d30ba7d88d2d36d9143404500f174fe02925de36",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/notify/locking.py",
+      "last_source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "source_blob": "ae3aefc99ac5755425cb60da39c81060df98a50f",
+      "final_blob": "ae3aefc99ac5755425cb60da39c81060df98a50f",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "last_source": "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83",
+      "source_blob": "56635f38318c140a0d6a97fdf7d7db36016b6699",
+      "final_blob": "56635f38318c140a0d6a97fdf7d7db36016b6699",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/notify/restore_reach.py",
+      "last_source": "25dc69f71d4402d7a98899a92683f7039a46b3bd",
+      "source_blob": "a0845fe183afabc17418e14318f3c459ae7b0555",
+      "final_blob": "a0845fe183afabc17418e14318f3c459ae7b0555",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/operations/__init__.py",
+      "last_source": "965030d439d66f352778b9fb145b1ae902554072",
+      "source_blob": "ceebc486e3f73cb7ee6101cebeb024da2ee07261",
+      "final_blob": "ceebc486e3f73cb7ee6101cebeb024da2ee07261",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/operations/alert_port.py",
+      "last_source": "965030d439d66f352778b9fb145b1ae902554072",
+      "source_blob": "5f01650f3c1a9227a8f1332be0c29048124b36b8",
+      "final_blob": "5f01650f3c1a9227a8f1332be0c29048124b36b8",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/operations/beat_watch.py",
+      "last_source": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+      "source_blob": "0ac2d8cb7e3ed716587d7fe1eb4a16ff901d7331",
+      "final_blob": "0ac2d8cb7e3ed716587d7fe1eb4a16ff901d7331",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/beat_watch_receiver.py",
+      "last_source": "965030d439d66f352778b9fb145b1ae902554072",
+      "source_blob": "b83cb3cf64919e48a64779f0de1c8dd53e0e91ab",
+      "final_blob": "b83cb3cf64919e48a64779f0de1c8dd53e0e91ab",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "last_source": "cc50e961636cac641338655e141c9eab8302ec02",
+      "source_blob": "b71b02901c1b59092d4c152f6248e037e7c1075a",
+      "final_blob": "b71b02901c1b59092d4c152f6248e037e7c1075a",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_api.py",
+      "last_source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "source_blob": "5275af01a53b1d42af6e2306d100e9abc5e3f57a",
+      "final_blob": "5275af01a53b1d42af6e2306d100e9abc5e3f57a",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_beat_watch.py",
+      "last_source": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+      "source_blob": "f81c6854cc4e19eab9cbaa83e0865477e31a39f3",
+      "final_blob": "f81c6854cc4e19eab9cbaa83e0865477e31a39f3",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_console_panel_sentences.py",
+      "last_source": "4345687966cc149979484ee284f62b080d3c0cf8",
+      "source_blob": "9a610b07778075bc1c43b791aa4e7cab77a12b66",
+      "final_blob": "9a610b07778075bc1c43b791aa4e7cab77a12b66",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_damper.py",
+      "last_source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "source_blob": "9b1c260b35d0fcd7516dfe097e2015df3cf7a37e",
+      "final_blob": "9b1c260b35d0fcd7516dfe097e2015df3cf7a37e",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_disposition_preflight.py",
+      "last_source": "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+      "source_blob": "53bb9f53f033c704a1ecbe90f8bb0d9b7c6839d1",
+      "final_blob": "53bb9f53f033c704a1ecbe90f8bb0d9b7c6839d1",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_intake.py",
+      "last_source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "source_blob": "183d59ae027d2db99e17033a0fc3fcca1f12a16b",
+      "final_blob": "183d59ae027d2db99e17033a0fc3fcca1f12a16b",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_intake_interstitial.py",
+      "last_source": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "source_blob": "9a7071cea13dc43883367e5d9e6921d16b64f40e",
+      "final_blob": "9a7071cea13dc43883367e5d9e6921d16b64f40e",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "last_source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "source_blob": "9f820feac30534d834ababd61cf4ec189d28105f",
+      "final_blob": "9f820feac30534d834ababd61cf4ec189d28105f",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "last_source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "source_blob": "2e7695cc76f4ba1695fae7d5b40fdaf0e866df05",
+      "final_blob": "2e7695cc76f4ba1695fae7d5b40fdaf0e866df05",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "last_source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "source_blob": "ef45ea826ea59c8620c5510c9859513f5db58f46",
+      "final_blob": "ccaaa5c98735ca0441564d88f3efed1c0e8e1338",
+      "equal": false
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "last_source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "source_blob": "bed5c0813a5cb7752d99db93ab0c3c97d39c0d5c",
+      "final_blob": "bed5c0813a5cb7752d99db93ab0c3c97d39c0d5c",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "last_source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "source_blob": "d3f136d6e9a88eb0132b281e1401339c62f01dda",
+      "final_blob": "d3f136d6e9a88eb0132b281e1401339c62f01dda",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_lifecycle.py",
+      "last_source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "source_blob": "a2f042aaa5ac3dda8062de832f9d5b4c2c2ac877",
+      "final_blob": "a2f042aaa5ac3dda8062de832f9d5b4c2c2ac877",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "last_source": "3a1c4021734d4eb02f7c47e78657bf5be7237631",
+      "source_blob": "a1d39ec967c019fcaacf0fd5012acb4a9106fa91",
+      "final_blob": "a50ce6a3a98e1d9efd39cc9776d163880d97d7e3",
+      "equal": false
+    },
+    {
+      "path": "packages/spine/tests/test_migration_release.py",
+      "last_source": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+      "source_blob": "7b496dbfa6529d5c5d3a9b11305b2fc40e371850",
+      "final_blob": "7b496dbfa6529d5c5d3a9b11305b2fc40e371850",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_process_export.py",
+      "last_source": "dbbe5a2910bf7052ad40ffe2287202649668c6ab",
+      "source_blob": "0949b2e48209864ae46f94b5831b2078305effec",
+      "final_blob": "0949b2e48209864ae46f94b5831b2078305effec",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_readability_floor.py",
+      "last_source": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+      "source_blob": "47ed237022a865e8089041ff25cb3373422b6c54",
+      "final_blob": "47ed237022a865e8089041ff25cb3373422b6c54",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_sms_help.py",
+      "last_source": "4aca85397f849981dc145c7d04ffad0ab2aa355d",
+      "source_blob": "861a35cfb28ada394ef5576b315a436810c46a52",
+      "final_blob": "861a35cfb28ada394ef5576b315a436810c46a52",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_store_hold_api.py",
+      "last_source": "95f6558528d88e343dffd000bc9443a0e58533f5",
+      "source_blob": "5af7642d88b18d6f102e078767c3dbdd31b1d4b9",
+      "final_blob": "5af7642d88b18d6f102e078767c3dbdd31b1d4b9",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_store_hold_upgrade.py",
+      "last_source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "source_blob": "b3b5480261f392e537696276190ab6820bffe765",
+      "final_blob": "b3b5480261f392e537696276190ab6820bffe765",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_store_terminal_holds.py",
+      "last_source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "source_blob": "810910faab8ac933d9ee880131a0969c9273d524",
+      "final_blob": "810910faab8ac933d9ee880131a0969c9273d524",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_stranger.py",
+      "last_source": "cc50e961636cac641338655e141c9eab8302ec02",
+      "source_blob": "3c5087dc4883cc45092860954b33650683100164",
+      "final_blob": "3c5087dc4883cc45092860954b33650683100164",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_terminal_organ.py",
+      "last_source": "460d809779469c7c66215981dcb2f3e550d1185c",
+      "source_blob": "1908a814c0bbc4849d5e182f37bea5295b47ca1f",
+      "final_blob": "1908a814c0bbc4849d5e182f37bea5295b47ca1f",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_walked_reach.py",
+      "last_source": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+      "source_blob": "3bb3fb9ae2a603a53b46baff9d1e0410e5c5ca3c",
+      "final_blob": "3bb3fb9ae2a603a53b46baff9d1e0410e5c5ca3c",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_worker_seams.py",
+      "last_source": "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+      "source_blob": "518523184d1aae46f7f6889e55c6cfa2123348e4",
+      "final_blob": "518523184d1aae46f7f6889e55c6cfa2123348e4",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "last_source": "4189f0503a713be01b0b48aacf3edc07e03606cc",
+      "source_blob": "95235eafee6562cfc0150be1102c9954e937344e",
+      "final_blob": "95235eafee6562cfc0150be1102c9954e937344e",
+      "equal": true
+    },
+    {
+      "path": "tools/STRANGER_STAGE1.md",
+      "last_source": "0f714acfc320f50d2660b77162d66d196e4d62cf",
+      "source_blob": "86af46741469cd07ad8e6f379ffcf5dc20827b23",
+      "final_blob": "86af46741469cd07ad8e6f379ffcf5dc20827b23",
+      "equal": true
+    },
+    {
+      "path": "tools/stranger.py",
+      "last_source": "0f714acfc320f50d2660b77162d66d196e4d62cf",
+      "source_blob": "99e3cb4d2e4d60c589df86c067d1d85cc856ea0d",
+      "final_blob": "99e3cb4d2e4d60c589df86c067d1d85cc856ea0d",
+      "equal": true
+    },
+    {
+      "path": "tools/stranger_sources.json",
+      "last_source": "543f302c7a07b93ed4c2079790d105482acde332",
+      "source_blob": "39f736c64884192928fc084d2872b0f6b49318b7",
+      "final_blob": "39f736c64884192928fc084d2872b0f6b49318b7",
+      "equal": true
+    },
+    {
+      "path": "web/src/ReportPage.tsx",
+      "last_source": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "source_blob": "cdd351cb4468b675ea7e54e0b0eba8d7668618f0",
+      "final_blob": "cdd351cb4468b675ea7e54e0b0eba8d7668618f0",
+      "equal": true
+    },
+    {
+      "path": "web/src/a11y.test.tsx",
+      "last_source": "83e253b9639458a3969fd82fbaa14ed4f802ccf3",
+      "source_blob": "a7554cdbebd2d0c32850047ca38c2b98b29a0f14",
+      "final_blob": "a7554cdbebd2d0c32850047ca38c2b98b29a0f14",
+      "equal": true
+    },
+    {
+      "path": "web/src/console/CaseRoom.tsx",
+      "last_source": "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+      "source_blob": "da5f60ba402332b3d275a3bd98df8877b6b40f7d",
+      "final_blob": "da5f60ba402332b3d275a3bd98df8877b6b40f7d",
+      "equal": true
+    },
+    {
+      "path": "web/src/console/ConsoleShell.test.tsx",
+      "last_source": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "source_blob": "451adabbb0d1db3f5883cf116dda0c40efe1b964",
+      "final_blob": "451adabbb0d1db3f5883cf116dda0c40efe1b964",
+      "equal": true
+    },
+    {
+      "path": "web/src/console/ConsoleShell.tsx",
+      "last_source": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "source_blob": "f251a70e469b3bfcf0a63c1d9daec784fdf2615f",
+      "final_blob": "f251a70e469b3bfcf0a63c1d9daec784fdf2615f",
+      "equal": true
+    },
+    {
+      "path": "web/src/console/LateDisposition.test.tsx",
+      "last_source": "0fcf15946d151e1d9fb27ec49be94ed34f449801",
+      "source_blob": "663a76511afd559f1015a9b9f3b0fc049f200ad5",
+      "final_blob": "663a76511afd559f1015a9b9f3b0fc049f200ad5",
+      "equal": true
+    },
+    {
+      "path": "web/src/console/LateDisposition.tsx",
+      "last_source": "ae19132e9342c684167a677b56b9b5387204d11e",
+      "source_blob": "5747c20ce42138eaac8dae1e6b869cd1c4cfe7c2",
+      "final_blob": "5747c20ce42138eaac8dae1e6b869cd1c4cfe7c2",
+      "equal": true
+    },
+    {
+      "path": "web/src/tokens.css",
+      "last_source": "6fffab7bac34c1d6e6ca00048e830e6dafb66699",
+      "source_blob": "c946619bf4e4a8d33e4941260cb2b142f8db5b5a",
+      "final_blob": "c946619bf4e4a8d33e4941260cb2b142f8db5b5a",
+      "equal": true
+    }
+  ],
+  "r6_r7_paths": [
+    "ARCHITECTURE_MAP.md",
+    "db/migrations/0126_stored_terminal_holds.sql",
+    "packages/spine/api/console_api.py",
+    "packages/spine/tests/stranger_capture.py",
+    "packages/spine/tests/test_journey_1_member_reports.py",
+    "packages/spine/tests/test_journey_2_operator_accepts.py",
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "packages/spine/tests/test_journey_5_verifier_establishes.py",
+    "packages/spine/tests/test_lifecycle.py",
+    "packages/spine/tests/test_living_loop.py",
+    "packages/spine/tests/test_store_hold_api.py",
+    "packages/spine/tests/test_store_hold_upgrade.py",
+    "packages/spine/tests/test_store_terminal_holds.py",
+    "packages/spine/tests/test_stranger.py",
+    "packages/spine/tests/test_terminal_organ.py",
+    "session/HANDOFF_LOG.md",
+    "tools/STRANGER_STAGE1.md",
+    "tools/stranger.py",
+    "tools/stranger_sources.json"
+  ],
+  "api_composition": "Full R6 API with only exact final T _conn including decorator",
+  "app_equal_r6": true,
+  "full_fixture_reversals": [
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "hunks": 4,
+      "restored_sha256": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847",
+      "r6_sha256": "b7e54946dccbe990ecc3beb59fd80e7f1a1306d522ed2ff31a4d771cb4656847"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "hunks": 4,
+      "restored_sha256": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4",
+      "r6_sha256": "668cad28aeef339ec74327a025bd1dd062aed0f860bc7fe30bc4d1fa702d7bf4"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "hunks": 4,
+      "restored_sha256": "021ea45e202ef3754845b4b7ba17d6a288b2f2de8b1e74a8b4ed5f731cdca772",
+      "r6_sha256": "021ea45e202ef3754845b4b7ba17d6a288b2f2de8b1e74a8b4ed5f731cdca772"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "hunks": 4,
+      "restored_sha256": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389",
+      "r6_sha256": "0894fdc97b5c57cfbff19c05043cba4f5c767bde14849bb7d10b805e0ccd8389"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "hunks": 4,
+      "restored_sha256": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9",
+      "r6_sha256": "a0adb5305c2c322ed5f5499bb0f1a34ff13ea77741a97224317d5851a1eabcf9"
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "hunks": 5,
+      "restored_sha256": "d37217360be949ee6933ae1a8162243aed3c712392efee791f683d66427f75dc",
+      "r6_sha256": "d37217360be949ee6933ae1a8162243aed3c712392efee791f683d66427f75dc"
+    }
+  ],
+  "source_bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "expected": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "actual": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "expected": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "actual": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "expected": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "actual": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457"
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "expected": "110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1",
+      "actual": "110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1"
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "expected": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "actual": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "expected": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "actual": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "expected": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "actual": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "expected": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "actual": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "expected": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "actual": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "expected": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "actual": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c"
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "expected": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "actual": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf"
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "expected": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "actual": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a"
+    },
+    {
+      "path": "tools/stranger.py",
+      "expected": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "actual": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "expected": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "actual": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  ],
+  "required_ids": [
+    "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+    "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+    "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+    "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+    "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+  ],
+  "changed_binding_values": [
+    "packages/spine/tests/test_journey_3_recipient_guided.py",
+    "packages/spine/tests/test_living_loop.py"
+  ],
+  "old_migrations": [
+    {
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "blob": "f73a61fee8b61c2c56203dd6825748c45298c5ec",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "blob": "6b2080f11ccdad5b82f44d6f2e20917ba59db3dd",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "blob": "6aa82b59a14cdecf8535f1bc7bbd8653a202c2d0",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0005_releases.sql",
+      "blob": "3ba5037ba82bc25339637d5b5211e64919084c8b",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0008_intake_read_paths.sql",
+      "blob": "1e479ce59bb767f2beb4e1ea823970f21a18565c",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0009_anchor_resolution.sql",
+      "blob": "0bf58adadbd00783a66de44b693a657b743335e9",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0010_overflow_channel.sql",
+      "blob": "3cc64e42d3548e37ad86893fe1144cbe2c95a465",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0011_content_keys.sql",
+      "blob": "32c2786cf4874ba440852739614f871ce5af34ec",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0012_burst_deferral.sql",
+      "blob": "927a0307079b3dc5ddbd84a18bc61cad5dca24f8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0013_triage_floor.sql",
+      "blob": "a0fa0e759ec8c1fdf72cef66992c9d132997c7eb",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0014_triage_read_paths.sql",
+      "blob": "ff616059a3be745e2c242422f5ea720500efd87e",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0015_console_read_path.sql",
+      "blob": "664b3a1c12bf7c5770608b6ef7c58fc1dfe0e6f1",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0016_queue_is_cards.sql",
+      "blob": "e1bbc0f86f5eda26a7800c55acba7040df2cfd3d",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0017_console_definer_view.sql",
+      "blob": "de4323408b8bf57b969c2e9dbdafc89eda44f157",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0018_one_triage_order.sql",
+      "blob": "a93e0b97abf0a3c6f75378782029e63fbafa53c6",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0019_queue_honesty.sql",
+      "blob": "8c511e07dd4dc48a40bf62535be53d355f0306be",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0020_overflow_is_visible.sql",
+      "blob": "e9d980cafa0d7fe859e40e2647850914c9877f61",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0021_shred_from_the_record.sql",
+      "blob": "8ae0ec2f461066c146769050133e1e865844dc73",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0022_no_phantom_cards.sql",
+      "blob": "212215af5c93dc358dee4e2f71919cf0fddd6ec0",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0023_backlog_says_deferred.sql",
+      "blob": "6f6c55a6c87a76fc7e95392fc74b092297e7fd66",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0024_the_queue_filters_early.sql",
+      "blob": "fd4ce33dc1624f5d56ad9f82c514b0a1d58477ba",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0025_raw_is_not_understood.sql",
+      "blob": "efaaca770f65d00727da213490e5afd728fb61a7",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0026_declined_is_not_understood.sql",
+      "blob": "0dd6d07358075c315d489f3413c4dc3fc3771986",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0027_the_comment_says_four_states.sql",
+      "blob": "e42e71adccd5414b93bf27054a2667044d1321d2",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0028_the_evidence_and_its_read_time_shield.sql",
+      "blob": "42a7216799f4e61cfa8a108df6efefefaaeb33ad",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0029_the_shield_learns_about_shredding.sql",
+      "blob": "3253d15935dd6cca12d9b88bbadd2992a1ceb48d",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0030_the_shred_follows_the_ancestry.sql",
+      "blob": "88fdd2ff39bb1a5e693153a8edb336cfaa59b3a4",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0031_the_graph_release.sql",
+      "blob": "61d0f6364158877e11ebb03a4072bbd566902019",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0032_the_synthetic_campus_graph.sql",
+      "blob": "b4fe6430d0f85adbdde4e2c61ebe06dd683c11bb",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0033_the_quarantine_follows_the_edges.sql",
+      "blob": "0c5590cb7d575bea411ce11f5eeb1819e5341794",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0034_the_type_gate_survives_replica_mode.sql",
+      "blob": "dc1826b0c1c88355daf31363de209064b41162ae",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0035_the_ri_hardening_becomes_a_law.sql",
+      "blob": "a0708345f5fa5fba9c1c8cfb23a7fde19f660978",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0036_the_class_gate_the_law_actually_names.sql",
+      "blob": "8817ae57372ce6dd7b677138be373dd5b93198ec",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0037_the_third_companion_and_a_real_confidence.sql",
+      "blob": "a1e8ad3a7a67fc58e5e5430a42318c3f8d84d52d",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0038_the_queue_owes_the_implicated_chain_its_silence.sql",
+      "blob": "60d68c0e739f5c651604fbb831cddfc4ad4aa846",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0039_in_force_means_most_recently_ratified.sql",
+      "blob": "8af6750fdc84c4ded22926ddd784e4ca6fd49113",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0040_the_work_order_store.sql",
+      "blob": "6ba35f779cf0e16c82f7f49f8b2ac6d0e57a0f35",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0041_the_coherence_law_walked_back_in.sql",
+      "blob": "65768f9fce64c2558332e46fca96c7e1f4af1d90",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0042_an_abandoned_draft_never_crossed.sql",
+      "blob": "542399323777cdd7bd4e703203cc8c3cea4599b6",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0043_a_node_id_is_a_name_and_two_corrections.sql",
+      "blob": "14d8796d9ef3747e9b4513d141f2aed1628ce019",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0044_the_cure_recreated_its_own_defect_one_field_over.sql",
+      "blob": "4aa127fd4a75f3cfa5182e47eac6802a5c27f9f4",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0045_one_law_both_engines_read_the_same.sql",
+      "blob": "b68baec6f7995c3112835cce10db26016d3468c3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0046_the_hardening_stops_naming_its_tables.sql",
+      "blob": "51538f9992dc6b532de477ca91cd657cf4d62b0b",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "blob": "05497c422d2d878f5ee8fcccb832a22db96d7d00",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0048_the_assignment_and_the_restraint.sql",
+      "blob": "2b0d48cc172be270ca252561a5811a2a4107f6c6",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0049_the_incumbent_and_the_person_i_left_out.sql",
+      "blob": "f5e9861ea781f5bee5c67cc649bd7ca930497e29",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "blob": "f0fa5ede66b86f63daf19b5df887d8c7375e2486",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0051_the_map_assembled_across_relations.sql",
+      "blob": "f40fc083bf3c79fd7ce111fdad2a81c08a08175f",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0052_the_expansion_law_reaches_its_reader.sql",
+      "blob": "415bad3b26a58d35aa5aa9b098500a407c7b94d2",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0053_the_replace_erased_what_0033_warned_about.sql",
+      "blob": "f399eb5059aac7278f8380ebafbb757def2965b5",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0054_a_declaration_is_the_members_own.sql",
+      "blob": "0c11b9cf372e9e6bb25da6f97c158eb5ae115e70",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+      "blob": "f75f4c9123c91c5e5874d89127272cf875d6e7b5",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0056_one_live_declaration_per_thing.sql",
+      "blob": "e8ac86d19c1fa511eec214883fb8ca224cb80967",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+      "blob": "db6d4187d01eaca320584f27bfd973ee90d77ee3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+      "blob": "e23411fabadfd786eb1d26baeffbd713edef0c0f",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0059_the_threshold_set_and_what_the_digest_does_not_cover.sql",
+      "blob": "03d6014cb5b875572fdf3d97425ff723a491b8ab",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0060_the_ratified_thresholds_are_named_not_denied.sql",
+      "blob": "d0925db10e8232df48757851398f3277b10944f8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0061_the_quotation_is_the_whole_row.sql",
+      "blob": "7252779a1849f4ca2a0ee553c11edfd382bc7316",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0062_the_content_law_is_total.sql",
+      "blob": "8fd99a2a655be86cf0d72351e5cfceb1b31705cb",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0063_what_the_alphabet_does_and_what_it_does_not.sql",
+      "blob": "24debffdcbad42ca3e824f6c052fc4dae0638e89",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0064_one_live_token_per_authorization.sql",
+      "blob": "ee64e2d20ea2fde9745af970465198df371bd7e3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0065_the_token_inherits_postgres_rendering.sql",
+      "blob": "5b99041a6467b4a8a69da75cc1da77246f8ed8f3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0066_the_breaker_holds_state.sql",
+      "blob": "c0ba6ce9b7fdf120165a6517424096792426589c",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "blob": "a8fb74923c47a40def0858a03c73375e034f16a0",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql",
+      "blob": "22ee078914d95a798e2b7af35b7532ff64b78981",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0069_the_machine_can_finally_reach_a_person.sql",
+      "blob": "0f75a860236fb5f571b58b39135efc888c25f259",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0070_one_delivery_truth_with_its_guards.sql",
+      "blob": "df4f628a9384b8abf5b87629a2aecfa916c46264",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0071_the_whole_tuple_and_the_members_withdrawal.sql",
+      "blob": "d005d5884e94695c5eb048c680c6812647d828ca",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0072_the_whole_tuple_means_the_whole_tuple.sql",
+      "blob": "2a6473c193a87299f63df0bc931944c26b9e76ae",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql",
+      "blob": "b9e6e0a30a552983ca7c885fd17e2475dcb01444",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0074_the_columns_say_only_what_a_fetch_can_prove.sql",
+      "blob": "bf3c7da3397ad66fa64c2ca07aacf6b7b6fe7dca",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql",
+      "blob": "61727118ad46496e78e4a15f5ef5981b251e46bc",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0076_the_rulings_become_rows.sql",
+      "blob": "77e022e122a4623559eec6f84af9b324e4b1098d",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0077_a_notice_can_end_and_its_held_rows_end_with_it.sql",
+      "blob": "4238896e699363474f6cfd2dc775c361d3ab6d5e",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "blob": "80772cb4f09223e35f7c58b5e73d2f76cdc890ea",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0079_the_refusal_gets_its_word.sql",
+      "blob": "9401ec583ad0f55a193ce4ac16514a255183c421",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0080_the_model_spend_has_a_ceiling.sql",
+      "blob": "12f7a796ab15cd4c66e3586edd3409e9919b1645",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql",
+      "blob": "06a6cac08e27199efa91626c2a210d9bbfbfe48c",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql",
+      "blob": "ce0c2064304f0687c57305f516afd04812b863e4",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0083_the_gravest_switch_learns_who_and_why.sql",
+      "blob": "c2b597a75b1d95cb75fedfd34a6c36a9bcc7ad9b",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0084_the_assignment_learns_its_words.sql",
+      "blob": "a115ceba2c605cf1911ea533267e548ba16bcaa3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0085_the_six_send_classes_are_named.sql",
+      "blob": "4c83b23f5df0a2c0cf23f9f02b9e6d45d1569b9c",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "blob": "ddce7e6b5fcf26f5ae10260127129ecba7da9c14",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0087_one_sealed_correction_is_confessed_once.sql",
+      "blob": "464c128230b5a20fb2ba7ca9da4ec149574929c8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0088_the_one_inbound_edge_an_esp_accept_needs.sql",
+      "blob": "c5a77b260aefe3cc18a8c2fccfbbec24882cb43d",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0089_the_accept_moment_stops_moving.sql",
+      "blob": "f25c65a4bad3f7cbfabe7af959cb846c6aaae956",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0090_one_store_for_one_law_the_other_is_dead.sql",
+      "blob": "e23f951b33fe376e12b4a13afc99becffa964ac7",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "blob": "d1dcb3959cfbaab0a1072353681910cb6088caea",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "blob": "3a947163a8669deca9a854ff3b1130449c46d452",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0093_the_tied_throws_learn_their_order.sql",
+      "blob": "878d69890a7ba9a9bc329cfd40c1b9d38e6b2aa7",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0094_the_last_inch_gets_its_word_and_its_seal.sql",
+      "blob": "e11ae8e92459ee873da556ec0bffedc122c34217",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0095_the_last_inch_gets_closed_by_a_name.sql",
+      "blob": "844ed1efe84330f5f6828cb569346dd86b7013f6",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0096_the_staged_seals_learn_their_order.sql",
+      "blob": "12737e40552759a0b92d00d6f9e9b6cf1c76ef18",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0097_one_rail_item_per_notice.sql",
+      "blob": "fdf01a55115d24facbb3085198a2c8ec4a767ac8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0098_the_heartbeat_leaves_one_honest_mark.sql",
+      "blob": "ae025424bd4e768d09b816f7e8ae3a2c71d86fc8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0099_the_seat_learns_the_name_its_campus_idp_uses.sql",
+      "blob": "9009adeb6cc810a2788081bd8f38ebb2b918812b",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0100_the_overflow_column_learns_the_founders_sms.sql",
+      "blob": "44828cd88490b6cd288faffd3b9cd9b3b8d26874",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0101_the_quarantine_learns_who_put_a_report_back.sql",
+      "blob": "92ed81676e2adba2767d8be07c19210de68541db",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0102_the_re_admission_gets_its_word.sql",
+      "blob": "923e432cdf640d41380161fa54031b83d07bae7d",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0103_the_words_a_person_reads_have_a_release.sql",
+      "blob": "56461a336d732a25b7347033b4898a873e958362",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0104_the_words_a_frightened_person_reads_are_his.sql",
+      "blob": "a9c17e8aab5947aeca6dcae79f38a58a86feda95",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0105_the_mind_is_routed_by_ratified_rows.sql",
+      "blob": "477b3d205ab5a54255fea473e0b906c3ae0f27ad",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0106_the_signed_words_cannot_move.sql",
+      "blob": "15c7ebc076af5d281860fa43be569be4a063ae94",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0107_a_stated_line_must_be_visible.sql",
+      "blob": "53e144f72ce67ffc39c0c96662cf78be76cb0921",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0108_the_seal_carries_the_model_that_answered.sql",
+      "blob": "a286b74491cb6bcdc3843df2dfe609ebdb7fe8bb",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0109_a_stated_line_may_not_reverse_itself.sql",
+      "blob": "10fb3095777b054e0e24555bad7d7ce9b47fba94",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0110_one_dead_letter_per_destroyed_report.sql",
+      "blob": "6ed9b9a358c0d2ff66d24dc75b77f3522beac51c",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0111_a_node_id_is_not_a_way_to_reach_a_person.sql",
+      "blob": "a3af5c9a28d518b78fdc4a6cb90efa88f01a85f3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "blob": "90e40be70ccaeedb5683757d729ad231a7380a3f",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0113_card_deadline_floors_the_queue.sql",
+      "blob": "040100de98b880a5f9d4f969f0988b104c5bca3a",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0114_the_card_lands_before_the_mind_concludes.sql",
+      "blob": "bc64859ecade33d55e1089265fa15772d76f6993",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0115_the_clock_over_waiting.sql",
+      "blob": "621f87433d4ead200cf8c6b739e14e767fed17e8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "blob": "e9be423cb54eeb083fa634b2d56119b0fe6708d6",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0117_the_meter_tells_the_truth.sql",
+      "blob": "e53636f3e238eb24984d4e28066d0cfdb2c1c91a",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0118_the_window_hour.sql",
+      "blob": "bd2bb13c1f2f8eb0428b3e2631eed64c9a364b15",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0119_the_campus_window.sql",
+      "blob": "36e16a4d35c73df216288bfd4d886ee60fa2e648",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0121_the_high_need_arm.sql",
+      "blob": "1f8d7f0e9d1838c740643dff069587ce7bdaaed8",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0122_the_assignment_grows_up.sql",
+      "blob": "82a54ee67798a5aa0efc40cdfcd1121e47642520",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0123_the_second_ratification_names_the_first.sql",
+      "blob": "c0117c1a9877aa7e664a7c02ede1305964589f85",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0124_a_shreddable_home_for_ai_prose.sql",
+      "blob": "fb519bb2167349870a7d49156ab483f0699fd968",
+      "equal": true
+    },
+    {
+      "path": "db/migrations/0125_the_return_reads_a_notices_seals_by_its_id.sql",
+      "blob": "495c642dfb26a2c36ed933168999413d471853bd",
+      "equal": true
+    }
+  ],
+  "metadata_blobs": {
+    "exchange/CAPABILITY_LEDGER.md": "d834912582443cf35868d2893fb0624b22a31ad4",
+    "exchange/TESTING_DOCTRINE.md": "2a391383fd40304b99aab24d4c6018a2f187efc5",
+    "exchange/CHECKER_CHANGES.md": "9aa06734a8bb807c45bc76f370ff21d456a5488a"
+  },
+  "handoff_append": "\n## 2026-09-28 11:34 IST \u2014 unpublished fixed-base integration only; no landing/status change \u2014 cut from main ac26388c\n",
+  "guard_conservation": [
+    {
+      "path": ".github/workflows/ai-code-gates.yml",
+      "blob": "828ac163ad5c336b2a44591654511c0c33b1e5b8",
+      "equal": true
+    },
+    {
+      "path": ".github/workflows/deploy-gate-a.yml",
+      "blob": "81c5dd7e601b363e15b74c596586f876282bcae3",
+      "equal": true
+    },
+    {
+      "path": ".github/workflows/door.yml",
+      "blob": "a708b3c772f518a0f96e97cbeebd4fbc6eb031ba",
+      "equal": true
+    },
+    {
+      "path": "evals/check_landing.py",
+      "blob": "4f6e7c3047bc29c4e4c933a19b46dc86216ebebc",
+      "equal": true
+    },
+    {
+      "path": "evals/check_pins.py",
+      "blob": "6dcf45a51028fe73606ae4dee892d24ce4bdf0e1",
+      "equal": true
+    },
+    {
+      "path": "evals/check_record.py",
+      "blob": "87a38a5c314407d43a59f02fa2b949dfee48b745",
+      "equal": true
+    },
+    {
+      "path": "evals/records/audit-the-ledger-2026-09-01.md",
+      "blob": "5969b6b057fcf52e8cff3ce9372662bb1e1088bc",
+      "equal": true
+    },
+    {
+      "path": "evals/records/canary62-lastfire.txt",
+      "blob": "13e94d8810a541341d55b8fab1a86ffaa74bf248",
+      "equal": true
+    },
+    {
+      "path": "evals/records/canary62-log.txt",
+      "blob": "d242462ffcc24a499182d9152b1fd2689628bb82",
+      "equal": true
+    },
+    {
+      "path": "evals/records/cold-restore-drill-2026-08-26.md",
+      "blob": "1b5e0ac8310ce8652fdcfc616dde1f0cddd366e7",
+      "equal": true
+    },
+    {
+      "path": "evals/records/dag-probe-2026-08-26-023319.json",
+      "blob": "73264d9ee60878dc76df420a03d402954efd751f",
+      "equal": true
+    },
+    {
+      "path": "evals/records/dag-probe-2026-08-26-023438.json",
+      "blob": "cb3bbc98c90cefa9a4be0bb5e3109ec3f5647af8",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-assign-forks-2026-08-29.md",
+      "blob": "bb056ec188dd2bc6b4e26270e0822b7cbe67c3be",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-book-deltas-2-2026-08-29.md",
+      "blob": "693807bb76f582b2d08abeb6b875299d9c700920",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d132-2026-08-26.md",
+      "blob": "fcfd486a2a0d629cf6a24eb14f87992d66eba4f9",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d133-2026-08-26.md",
+      "blob": "ea23431cf593b9371381fe9cf73fd48c7c2097db",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d134-2026-08-26.md",
+      "blob": "2982831795a42633ca4c3c0986bb6743a7fb6aec",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d135-2026-08-26.md",
+      "blob": "1a078af52962e62dbad87a67ea2172795e078350",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d136-2026-08-26.md",
+      "blob": "48d813e1a5917ad44abdd46c1ea8896c8fdf3f8f",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d137-2026-08-26.md",
+      "blob": "e61f4ee009154841d25bb65174f9b3cbf32945d4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d138-2026-08-27.md",
+      "blob": "0f7b86018858c14c70da5e607a4421875d0b1e1b",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d140-2026-08-27.md",
+      "blob": "09f0e8c9b03212de9af5f4c511c2bb9b9b41f633",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d141-2026-08-27.md",
+      "blob": "bb5bb077c006499da06612d631817d32065510ae",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-d142-the-hands-2026-08-27.md",
+      "blob": "075e43dfe7dfa54478bcaedee50cfdedade98de9",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-dispatch-lane-2026-08-29.md",
+      "blob": "3d6020920278662c5dbaaf2be02cba8b214c7350",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-h3-reporter-shield-2026-08-27.md",
+      "blob": "acfdf39605fdacdb13fcb5697d97eb134db24ee3",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-h4-probe-lease-2026-08-27.md",
+      "blob": "aa69e60cc100c0fabc215650d5b43500cc41d669",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-high-need-arm-2026-08-28.md",
+      "blob": "cb2a2cf3526c7946cc904dcb5e343db410ebfff4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-m2-the-clock-2026-08-27.md",
+      "blob": "876d84d2ef513e6584f3d21b359150f0d99708f7",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-m3-the-floor-2026-08-27.md",
+      "blob": "4bec0770bf9b6c404c030678219658485bbaba46",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-m4-the-purse-2026-08-27.md",
+      "blob": "6ecdf33681f139099a7d1e9539091110a35ed206",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-m5a-the-release-2026-08-28.md",
+      "blob": "6fd506e88fbf69aaf7f6cd819254ee6a1a1f8e03",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-page-lane-2026-08-28.md",
+      "blob": "e06b9774c799b38f39463b6faaab030c05d29747",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-r1-the-strand-reaper-2026-08-28.md",
+      "blob": "9647d2fb44875a4863f22edde707a319e48d5f31",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-r2-the-assignment-lane-2026-08-28.md",
+      "blob": "36106ee53ba21f5a71250d197ff508299b2f242a",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-r3-the-campus-window-2026-08-28.md",
+      "blob": "a792a55b721fa4c328465d9dd0c4ba4b8285eb54",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-r4-screen-2-storm-2026-08-28.md",
+      "blob": "03f3fe241db194f9e0a78e9bd83067dd81c23219",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-47-split-2026-08-29.md",
+      "blob": "787cbb9ce86ccc113fb1bc28b202d9a2a8e96a72",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-cut-2026-08-30.md",
+      "blob": "7efe99ac2fe43bed3b0826f079bcb95d2fabedfb",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-cut-three-2026-08-30.md",
+      "blob": "b4dfb797e663153e99ef347a86eb1f4219af87da",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-cut-two-2026-08-30.md",
+      "blob": "50ffe208edb215c0c15f4b4da0f35082b31801d1",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-2026-08-30.md",
+      "blob": "a7d4248b5a23e60f336a00388c4892dcae6950c5",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-2026-08-30.md",
+      "blob": "8364fefd7f886fab50e085dac622114be1c59738",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-eight-2026-08-30.md",
+      "blob": "ce1b86daa5c12c8dbf0a5888d0d13d34bc3f97c1",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-eleven-2026-08-31.md",
+      "blob": "98b95d98e928344ba2b99a81a51dc8f4cbf6b552",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-five-2026-08-30.md",
+      "blob": "459013a7351365244ef93b89f1112c496d0d08bb",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-four-2026-08-30.md",
+      "blob": "3a8372b00876412c6d2de93b5f613c20961dc3ac",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-fourteen-2026-09-01.md",
+      "blob": "64355176050d9c6e1d841e895a21f906ae0b1a60",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-nine-2026-08-30.md",
+      "blob": "440f29ecca4978b593daa02c163807a1e66983f0",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-seven-2026-08-30.md",
+      "blob": "51e4f452a2dd8741df4e312f24108b8a6ad52286",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-six-2026-08-30.md",
+      "blob": "45a42fb97fe4ac1d0685fa32a842d5e7d56718b3",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-ten-2026-08-31.md",
+      "blob": "8da7b04185ead21c4b3ccf34484bc473d564fa36",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-thirteen-2026-09-01.md",
+      "blob": "7f40043103da6ae2e100e517840613ddefb48cd9",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-three-2026-08-30.md",
+      "blob": "dc24b936e16b45b8f29c2beea307c444974b58b4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-twelve-2026-08-31.md",
+      "blob": "fb7c50446b3191db41d657ba634ead488e31ea85",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-census-tooth-cure-two-2026-08-30.md",
+      "blob": "dcbaaf5fa1024ce0bd5a680addc55b335a3a4a96",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-cure-rounds-2026-08-29.md",
+      "blob": "f2cc9455b256efdbd4966297b250ebecdb8bf141",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-dormant-fields-2026-09-01.md",
+      "blob": "3e1d4e1d4dea5cfe3215bf76320b857d24d0feba",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-fifth-arm-2026-09-01.md",
+      "blob": "7380c363b78fd8bd0684e0f503e15e61e1196274",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-guard-layer-derive-2026-08-30.md",
+      "blob": "0fd6a3e48e994f492b63813ee23e215b9ae57ba9",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-guard-layer-derive-five-2026-08-30.md",
+      "blob": "52104afb50070475db7eba14e68ddb53b95c5a76",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-guard-layer-derive-four-2026-08-30.md",
+      "blob": "b472cc2516af78bde5004eefd629b9d5806f04d4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-guard-layer-derive-six-2026-08-30.md",
+      "blob": "ac1a432c8e7b1c24c22b87dbe8dc66bd884d5293",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-guard-layer-derive-three-2026-08-30.md",
+      "blob": "011fca370b04eb01e83d39b9357fb1e18bac9501",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-guard-layer-derive-two-2026-08-30.md",
+      "blob": "0b369e4463fa79abfe9c3920f4de6ab0f43e2ded",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-loop-closes-2026-08-30.md",
+      "blob": "425ce3a0546afbaab6a2b9a161050e70bfee9a14",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-reason-guard-census-row-2026-08-31.md",
+      "blob": "73b2ddf4faa4492c194b0d86f91e6c403bc46770",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-reason-guard-fail-closed-2026-08-31.md",
+      "blob": "89fe5b28826c89ad947e2b19cb46a006d117c152",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-reason-guard-the-removal-2026-08-31.md",
+      "blob": "2d53e69adfeb98643cecca1f46109fd47b287dd2",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-road-walk-2026-08-29.md",
+      "blob": "40eef7eb891229aaa768a3825be7796e2095a794",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-strike-2026-08-30.md",
+      "blob": "58c5256ce947e105938a353bf04a06de17a285bb",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-tooth-and-the-fifth-family-2026-08-30.md",
+      "blob": "6888849b3827cabb1174cf6d3c97e075a7276d21",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-unicode-pin-cure-2026-08-30.md",
+      "blob": "caf73c65bfdf2d6ac70633e84dd7a6e7a91ce3c4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-the-unicode-table-round-2026-08-30.md",
+      "blob": "caabe530f293b5001220dbcb421139342b972426",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-tranche-2-2026-08-29.md",
+      "blob": "7882b6b39fd77a47c9fc771f4859c2a13d65f49d",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-verifier-pub-2026-08-28.md",
+      "blob": "72a39d144c1a50857c24a53ff897df378237ba8c",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-w4-stop-diagnosis-2026-08-26.md",
+      "blob": "6300185f01777e04877177a9e85e26c266d945c1",
+      "equal": true
+    },
+    {
+      "path": "evals/records/door-wh1-the-window-hour-2026-08-28.md",
+      "blob": "07d050074b8b5a4d174f851611b2c628bdaf7f3a",
+      "equal": true
+    },
+    {
+      "path": "evals/records/emergency03-repro.json",
+      "blob": "8c28c10b303a1996558c4ecb18cd8ad90c3361f8",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-census-tooth-cure-eleven-2026-08-31.md",
+      "blob": "51d8372958678df03bbdc78c3596571a28761af4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-census-tooth-cure-fourteen-2026-09-01.md",
+      "blob": "51fe9d12cc38f51c37c3986f40d793e318826b59",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-census-tooth-cure-ten-2026-08-31.md",
+      "blob": "266d975c40f40b628ac0b5683ef87592e7726eea",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-census-tooth-cure-thirteen-2026-09-01.md",
+      "blob": "de1f958eb4a2383f22eed55553b1493636f36a44",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-census-tooth-cure-twelve-2026-08-31.md",
+      "blob": "cdc4e188859dd4643bdbff953e9d6ebe8ef201f8",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-dormant-abstention-loop-2026-09-01.md",
+      "blob": "afa8daca6b038cba7faaa08a8b6e5674d664e27e",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-fifth-arm-2026-09-01.md",
+      "blob": "53268b51100c2442797e30a5a91dd4f7d22c68a1",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-reason-guard-fail-closed-2026-08-31.md",
+      "blob": "3de4709fce1d87599cacbaddfd5e6df44c5c2ff1",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-reason-guard-the-census-row-2026-08-31.md",
+      "blob": "59401e7e4693947c9b8d9b18fc35b8bdb018f0c4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/maker-the-reason-guard-the-removal-2026-08-31.md",
+      "blob": "d0d01db1605f5b7afe027a7cf3babd8645cc998a",
+      "equal": true
+    },
+    {
+      "path": "evals/records/microdoor-the-corpus-cure-2026-08-30.md",
+      "blob": "404571420d18aa0f230a33d075a382829f750ff6",
+      "equal": true
+    },
+    {
+      "path": "evals/records/microdoor-the-corpus-cure-five-2026-08-30.md",
+      "blob": "16cc06d591214635fce6dcba2b4a4bd72435840b",
+      "equal": true
+    },
+    {
+      "path": "evals/records/microdoor-the-corpus-cure-four-2026-08-30.md",
+      "blob": "06374055db9f4f6988e9e80a60a6f28e683fc321",
+      "equal": true
+    },
+    {
+      "path": "evals/records/microdoor-the-corpus-cure-three-2026-08-30.md",
+      "blob": "d713f35b8669e9a1a3cc65a6f91b302788b4a7b4",
+      "equal": true
+    },
+    {
+      "path": "evals/records/microdoor-the-corpus-cure-two-2026-08-30.md",
+      "blob": "e5361b038ba77fc9661c71f9284fffb098ca684c",
+      "equal": true
+    },
+    {
+      "path": "evals/records/microdoor-the-cure-rounds-2026-08-30.md",
+      "blob": "47ad7c184ef3faa06d34fa4c1dfff4a7c33906db",
+      "equal": true
+    },
+    {
+      "path": "evals/records/reckoning-blocker-taildrop-2026-08-27.txt",
+      "blob": "6448f59bd8bcbef1093431bc7909b43098e9f902",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d122-2026-08-24.md",
+      "blob": "888385f517bdcf256c7d3a8a19597b50d32922f0",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d124-2026-08-25.md",
+      "blob": "79853ad76ec84122501c962bf7da7223ddf304ea",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d125-2026-08-25.md",
+      "blob": "e1a03fefc71a08958861d66552488f4dc3348730",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d126-2026-08-25.md",
+      "blob": "7b1fbf326b273d665ffa2b1b5ec0fd0316449729",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d127-2026-08-25.md",
+      "blob": "98b2bbf1ccfa4fa468d7fdce6a6ca07481f11396",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d129-2026-08-26.md",
+      "blob": "9292c6ace12c201a07c823becfb3c516005324f3",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-d130-2026-08-26.md",
+      "blob": "200a82643ac8fc75284cac4bcb395656be59fbe0",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-the-47-split-2026-08-29.md",
+      "blob": "71caa40cc5277dea0818d4512272b6bedafdd2a5",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-wave1-2026-08-21.md",
+      "blob": "fc270f5d4fc12e73686d13fd543d6d6c6f0a3ac7",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-wave2-2026-08-21.md",
+      "blob": "a3ce25750daf8c16ff4d43331d3d8ab000bf5e45",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-wave3-2026-08-21.md",
+      "blob": "342c8d44711f1e0583af58e1fc6d0f9b79ac811f",
+      "equal": true
+    },
+    {
+      "path": "evals/records/redoor-wave4-2026-08-21.md",
+      "blob": "9afd6ea7922574f6c4e53225bfc966bbc0116a86",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-47-mind-outputs-2026-08-29.sql",
+      "blob": "de46a1464f193bc5df993bfcf5c8dd92b4230b04",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-47-split-2026-08-28.json",
+      "blob": "75f535273012f1e7585dc678cc372c0f12add819",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-47-split-2026-08-28.md",
+      "blob": "48866049f4ab971f568e7f8bf31ef16233b80dd8",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-20-stopped.json",
+      "blob": "566f08d899f2eaf580556e0422ddb9bf0f5316c3",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-25-fire2-airuns.csv",
+      "blob": "675e5f46e91425195a83741e3343b4cd81932905",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-25-fire2-eventstaging.csv",
+      "blob": "526c8166401a49d499a7b9b92e9535a4ffe90c7b",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-25-fire2-providerhealth.csv",
+      "blob": "d1713639001dbce6bd8973cdbe07a9543d9e1567",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-25-stop2.json",
+      "blob": "84d10e68fd7178ae303022a705e070c99f3cced7",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-25-stop3.json",
+      "blob": "428149106c7522a02397f209170c366845223b88",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-25.json",
+      "blob": "428149106c7522a02397f209170c366845223b88",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-26-realstop1.json",
+      "blob": "f99ed7f1720471460f09ae6625f6507574e2925d",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-26-stop1.json",
+      "blob": "31f58fd2283bec94fef58832e556b57e97af92d1",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-26-stop2.json",
+      "blob": "4ec4ec0f46c2ebb495e27a07641522833c4fa206",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-2026-08-26.json",
+      "blob": "eec557da39e4518834b428f27ca29f4764a57038",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-final-stop1.json",
+      "blob": "358eb8f40bb6d744a289b17fe1d812f723e75959",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-final-stop2.json",
+      "blob": "cf1fd7ec09877dbc32ff845d0880958e38b17885",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-final-stop3.json",
+      "blob": "bf151a5d3055720caa44387619275c1170b1a459",
+      "equal": true
+    },
+    {
+      "path": "evals/records/the-62-final.json",
+      "blob": "4eb494342f6e3040aa2698a45cec247ab4e3cbee",
+      "equal": true
+    },
+    {
+      "path": "evals/records/tsa/DIGEST.txt",
+      "blob": "32a7eef74820105040a2ee75794a979fd2513d00",
+      "equal": true
+    },
+    {
+      "path": "evals/records/tsa/digicert.tsr",
+      "blob": "295d44e842d3c94a1c33ee5116330cfb10516694",
+      "equal": true
+    },
+    {
+      "path": "evals/records/tsa/digicert.txt",
+      "blob": "2f92aaf88716835ad24de7668e9ed1fb91547ccf",
+      "equal": true
+    },
+    {
+      "path": "evals/records/tsa/sectigo.tsr",
+      "blob": "93e491691cae5516624edcfa0e9fe13394d39493",
+      "equal": true
+    },
+    {
+      "path": "evals/records/tsa/sectigo.txt",
+      "blob": "176bb8fe9dfa086b047681ed138e723bb25d728c",
+      "equal": true
+    },
+    {
+      "path": "evals/run_evals.py",
+      "blob": "0ee6f54f5d8e598820470af9eec3a2866984cfd7",
+      "equal": true
+    },
+    {
+      "path": "evals/statespec_shards.py",
+      "blob": "26c4e1e4bdca9e1fa1780675437e79c19fe367bb",
+      "equal": true
+    },
+    {
+      "path": "evals/tranche/README.md",
+      "blob": "b2b4dfdfb0ff29327dd9361fc3fe097e3e67a39f",
+      "equal": true
+    },
+    {
+      "path": "evals/tranche/canary62.py",
+      "blob": "e338a8c3a4f718bc5d1000927612ed32a0cc25cd",
+      "equal": true
+    },
+    {
+      "path": "evals/tranche/probe_dag.py",
+      "blob": "c7178f937716a1037b91a4689151aaf68b4af2e5",
+      "equal": true
+    },
+    {
+      "path": "evals/tranche/run62.sh",
+      "blob": "4115a1113da0bec9f02a9cab7143e299361753f0",
+      "equal": true
+    },
+    {
+      "path": "evals/tranche/run_tranche.py",
+      "blob": "6d0ab1af9981e0eff4b2a305cdcdfdeea0b4784a",
+      "equal": true
+    },
+    {
+      "path": "scripts/land.sh",
+      "blob": "e0b3f24be1c0833a592e8f4dc00fa5d58e82c802",
+      "equal": true
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639",
+      "equal": true
+    },
+    {
+      "path": "verifier/README.md",
+      "blob": "edd131a02eee0d8a51e5f8fe6319a184f4e700d2",
+      "equal": true
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+      "equal": true
+    },
+    {
+      "path": "tools/archmap.py",
+      "blob": "4baebae24c9869bbacfb3038cf4b9fe6a5febf3f",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_suite_integrity.py",
+      "blob": "43dc5e83fc83b4756b791d2f17e8e008557c3aab",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_tenancy_guard.py",
+      "blob": "5b264a098aafc40ded4438bfff8c1454787c427c",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "blob": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_readability_floor.py",
+      "blob": "47ed237022a865e8089041ff25cb3373422b6c54",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_door_files.py",
+      "blob": "816071aea91baa310b4b5980d9758872192dc105",
+      "equal": true
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "blob": "09e3baac47f01897563acf2c55f25d5c8ce216dc",
+      "equal": true
+    }
+  ],
+  "matrix_composition_only": true,
+  "cutter_equal_r6": true,
+  "pin_line": [
+    "CARD_SHA256 = \"e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a\""
+  ],
+  "vision_sha256": "512407f882187748aefa54ac0fb413b154f8800224cfa559200f72bf0179fd21",
+  "seconds": 44.322264375019586
+}

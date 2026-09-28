@@ -1,0 +1,95 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "source-contract",
+    "argv": [
+      "python3",
+      "-c",
+      "from tools.stranger import check_source; c=check_source(); print(\"actual check_source accepted\", len(c[\"files\"]), \"files\", len(c[\"required_ids\"]), \"selectors\")"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "returncode": 0,
+    "seconds": 0.12826029199641198,
+    "env_overrides": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SPINE_TEST_WORKER": null,
+      "SPINE_WORKER": null
+    }
+  },
+  {
+    "name": "map",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "returncode": 0,
+    "seconds": 1.2036393329908606,
+    "env_overrides": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SPINE_TEST_WORKER": null,
+      "SPINE_WORKER": null
+    }
+  },
+  {
+    "name": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "--head",
+      "dedb9b2348e1ca6d21e257206b641fc69df990c0"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "returncode": 0,
+    "seconds": 6.475674832996447,
+    "env_overrides": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SPINE_TEST_WORKER": null,
+      "SPINE_WORKER": null
+    }
+  },
+  {
+    "name": "diff",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "diff",
+      "--check",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "dedb9b2348e1ca6d21e257206b641fc69df990c0"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "returncode": 0,
+    "seconds": 0.04828879199340008,
+    "env_overrides": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SPINE_TEST_WORKER": null,
+      "SPINE_WORKER": null
+    }
+  },
+  {
+    "name": "focused",
+    "argv": [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_stranger",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+    ],
+    "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform",
+    "returncode": 0,
+    "seconds": 36.775638916995376,
+    "env_overrides": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SPINE_TEST_WORKER": null,
+      "SPINE_WORKER": null
+    }
+  }
+]

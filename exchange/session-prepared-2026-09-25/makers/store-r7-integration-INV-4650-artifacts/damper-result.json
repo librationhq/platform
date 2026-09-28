@@ -1,0 +1,49 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_damper"
+  ],
+  "cwd": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "env": {
+    "SPINE_TEST_WORKER": "4650",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "started": "2026-09-28T06:26:45.357945+00:00",
+  "initial_name_absent": true,
+  "initial_port_free": 10151,
+  "exit": 1,
+  "elapsed_seconds": 18.91849550002371,
+  "completed": "2026-09-28T06:27:04.393197+00:00",
+  "owned": [
+    {
+      "name": "spine-intake-test-pg-4650",
+      "id": "2f3df45799b2131c778982c14ee7cb99f11c711c034f0e15bf29c48a39237c0a",
+      "created": "2026-09-28T06:26:45.67085675Z",
+      "volumes": [
+        "7630e819b98c400a1afe4aa816e0a611cf1b4da8d414cbd8fb418628be1eb8be"
+      ]
+    }
+  ],
+  "closure": [
+    {
+      "kind": "container",
+      "id": "2f3df45799b2131c778982c14ee7cb99f11c711c034f0e15bf29c48a39237c0a",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "7630e819b98c400a1afe4aa816e0a611cf1b4da8d414cbd8fb418628be1eb8be",
+      "absent": true
+    }
+  ],
+  "final_name_absent": true,
+  "final_port_free": 10151,
+  "final_head": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "source_status": ""
+}

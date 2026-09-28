@@ -1,0 +1,14 @@
+{
+  "source": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+  "diagnostic_exit": 1,
+  "finished": "2026-09-28T06:46:43.503600+00:00",
+  "observed_containers": 131,
+  "unique_volumes": 130,
+  "absence_checks": 261,
+  "all_observed_absent": true,
+  "ports_free": true,
+  "source_clean": true,
+  "owned_dependency_link_removed_real_target_preserved": true,
+  "parent_preliminary_errors": [],
+  "limits": "350ms exact-name observations; no universal missed-resource/descendant/host-loss guarantee"
+}
