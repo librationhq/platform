@@ -185,6 +185,18 @@ class StrangerInstrument(unittest.TestCase):
         self.assertEqual(sum(e['kind'] == 'addSuccess' for e in store.events), 1)
         self.assertEqual(sum(e['kind'] == 'addSubTest' for e in store.events), 1)
 
+    def run_named_body(self, store, body, labels):
+        source = ('import unittest\nclass Example(unittest.TestCase):\n'
+                  '    def id(self): return self.label\n'
+                  '    def test_example(self): BODY(self)\n')
+        suite = self.load_fixture(source)
+        cls = type(next(iter(next(iter(suite)))))
+        sys.modules[cls.__module__].BODY = body
+        cases = []
+        for label in labels:
+            case = cls('test_example'); case.label = label; cases.append(case)
+        return stranger.run_suite(unittest.TestSuite(cases), labels, store)
+
     def populated_capture(self, suffix='artifacts', source=None, verifier=None):
         import base64
         fake = verifier or self.root / 'verifier.py'
@@ -202,30 +214,36 @@ class StrangerInstrument(unittest.TestCase):
             def execute(self, sql, args): pass
             def fetchone(self): return (1, b'\x00' * 32)
         conn = types.SimpleNamespace(cursor=Cursor)
-        for number, story in enumerate(capture.STORIES):
-            test = types.SimpleNamespace(id=lambda s=story: s, conn=conn)
-            with capture.activated(cap):
-                for label in ('primary', 'secondary'):
-                    raw = json.dumps({'events': [{'seq': 1, 'row_hash': base64.b64encode(b'\x00'*32).decode()}],
-                                      'fictional_story': number, 'response': label}, indent=2).encode() + b'\n'
-                    before = capture.before_response(test, 'fictional-tenant')
-                    capture.response(test, label, types.SimpleNamespace(content=raw, status_code=200), ca, before)
-                for label, (original, code, pinned, mode) in capture.CONTROLS[story].items():
-                    body = store.read_blob(cap.responses[story, original]['body'])
-                    # Primary preserves route bytes; controls deliberately serialize a copy.
-                    if label != 'primary':
-                        body = json.dumps(json.loads(body)).encode()
-                    path = self.root / ('input-' + str(number) + '-' + label)
-                    path.write_bytes(body)
-                    argv = [sys.executable, str(fake), str(path), '--ca', str(ca)]
-                    if mode == 'ESS-emulation':
-                        argv += ['--openssl', str(shim), '--explain']
-                    if pinned:
-                        argv += ['--head', '1:' + '00'*32]
-                    result = subprocess.CompletedProcess(argv, code,
-                              'GREEN: head pinned and reached' if code == 0 else 'RED [canonical]: fictional', '')
-                    capture.before_invocation(test, label, argv)
-                    capture.invocation(test, label, result)
+        def populate_story(test):
+            story = test.id()
+            if story == capture.LEDGER:
+                return
+            number = capture.STORIES.index(story)
+            test.conn = conn
+            for label in ('primary', 'secondary'):
+                raw = json.dumps({'events': [{'seq': 1, 'row_hash': base64.b64encode(b'\x00'*32).decode()}],
+                                  'fictional_story': number, 'response': label}, indent=2).encode() + b'\n'
+                before = capture.before_response(test, 'fictional-tenant')
+                capture.response(test, label, types.SimpleNamespace(content=raw, status_code=200), ca, before)
+            for label, (original, code, pinned, mode) in capture.CONTROLS[story].items():
+                body = store.read_blob(cap.responses[story, original]['body'])
+                # Primary preserves route bytes; controls deliberately serialize a copy.
+                if label != 'primary':
+                    body = json.dumps(json.loads(body)).encode()
+                path = self.root / ('input-' + str(number) + '-' + label)
+                path.write_bytes(body)
+                argv = [sys.executable, str(fake), str(path), '--ca', str(ca)]
+                if mode == 'ESS-emulation':
+                    argv += ['--openssl', str(shim), '--explain']
+                if pinned:
+                    argv += ['--head', '1:' + '00'*32]
+                result = subprocess.CompletedProcess(argv, code,
+                          'GREEN: head pinned and reached' if code == 0 else 'RED [canonical]: fictional', '')
+                capture.before_invocation(test, label, argv)
+                capture.invocation(test, label, result)
+        with capture.activated(cap):
+            cap.test_report = self.run_named_body(store, populate_story, list(capture.REQUIRED))
+        self.assertTrue(cap.test_report['tests_complete'], cap.test_report)
         return cap
 
     def test_original_bytes_are_distinct_from_reserialized_controls_and_all_are_verified(self):
@@ -313,9 +331,14 @@ class StrangerInstrument(unittest.TestCase):
             def fetchone(self): return (2, b'\x01'*32)
         test = types.SimpleNamespace(id=lambda: capture.STORIES[0],
                                      conn=types.SimpleNamespace(cursor=Cursor))
-        with capture.activated(fresh), self.assertRaises(capture.Refused):
-            capture.response(test, 'primary', types.SimpleNamespace(status_code=200), None,
-                             {'story': test.id(), 'tenant': 'fictional', 'head': '1:'+'00'*32})
+        def body(case):
+            case.conn = test.conn
+            with self.assertRaisesRegex(capture.Refused, 'head changed'):
+                capture.response(case, 'primary', types.SimpleNamespace(status_code=200), None,
+                                 {'story': case.id(), 'tenant': 'fictional', 'head': '1:'+'00'*32})
+        with capture.activated(fresh):
+            report = self.run_named_body(fresh.store, body, [capture.STORIES[0]])
+        self.assertTrue(report['tests_complete'])
 
     def test_source_contract_matches_actual_capture_bindings(self):
         contract = stranger.check_source()
@@ -388,10 +411,14 @@ class StrangerInstrument(unittest.TestCase):
         test = types.SimpleNamespace(id=lambda: capture.STORIES[0],
                                      conn=types.SimpleNamespace(cursor=Cursor))
         raw = b'{"events":[{"seq":2,"row_hash":"AA=="}]}'
+        def body(case):
+            case.conn = test.conn
+            before = capture.before_response(case, 'fictional')
+            with self.assertRaisesRegex(capture.Refused, 'does not reach'):
+                capture.response(case, 'primary', types.SimpleNamespace(content=raw, status_code=200), None, before)
         with capture.activated(fresh):
-            before = capture.before_response(test, 'fictional')
-            with self.assertRaises(capture.Refused):
-                capture.response(test, 'primary', types.SimpleNamespace(content=raw, status_code=200), None, before)
+            report = self.run_named_body(fresh.store, body, [capture.STORIES[0]])
+        self.assertTrue(report['tests_complete'])
 
     def test_completed_synthetic_child_manifest_is_revalidated_then_corruption_refused(self):
         # Exercise the parent validator over a complete synthetic stream, never
@@ -401,15 +428,7 @@ class StrangerInstrument(unittest.TestCase):
         cap = self.populated_capture('complete-child/capture', stranger.check_source(),
                                      stranger.ROOT / 'verifier/verify_libration_export.py')
         fresh = cap.store
-        source = ('import unittest\nclass Example(unittest.TestCase):\n'
-                  '    def id(self): return self.label\n'
-                  '    def test_example(self): pass\n')
-        fixture_suite = self.load_fixture(source)
-        cls = type(next(iter(next(iter(fixture_suite)))))
-        cases = []
-        for label in capture.REQUIRED:
-            case = cls('test_example'); case.label = label; cases.append(case)
-        report = stranger.run_suite(unittest.TestSuite(cases), list(capture.REQUIRED), fresh)
+        report = dict(cap.test_report)
         report['exports'] = cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
             argv, 0, 'GREEN: head pinned and reached', ''))
         report.update(evidence_complete=True, files=fresh.audit())
@@ -447,6 +466,138 @@ class StrangerInstrument(unittest.TestCase):
         with self.assertRaises(capture.Refused):
             cap.complete_exports(lambda *a, **kw: self.fail('must not run'))
         self.assertFalse(cap.closed)
+
+
+    def completed_child(self, name):
+        output = self.root / name
+        output.mkdir()
+        cap = self.populated_capture(name + '/capture', stranger.check_source(),
+                                     stranger.ROOT / 'verifier/verify_libration_export.py')
+        report = dict(cap.test_report)
+        report['exports'] = cap.complete_exports(lambda argv, **kw: subprocess.CompletedProcess(
+            argv, 0, 'GREEN: head pinned and reached', ''))
+        report.update(evidence_complete=True, files=cap.store.audit())
+        stranger.write_json(output / 'result.json', report)
+        return output
+
+    def rewrite_synthetic_stream(self, output, mutate, summary=None):
+        report = json.loads((output / 'result.json').read_text())
+        root = output / 'capture'
+        names = sorted(n for n in report['files'] if n.startswith('event-'))
+        events = [json.loads((root / n).read_text()) for n in names]
+        mutate(events)
+        for name in names:
+            (root / name).unlink()
+            del report['files'][name]
+        for i, event in enumerate(events):
+            event['sequence'] = i
+            name = f'event-{i:05d}.json'
+            data = capture.encoded(event)
+            (root / name).write_bytes(data)
+            report['files'][name] = capture.digest(data)
+        if summary:
+            report.update(summary)
+        (output / 'result.json').write_bytes(capture.encoded(report))
+        # The semantic regression starts AFTER the integrity boundary passes.
+        for name, sha in report['files'].items():
+            self.assertEqual(capture.digest((root / name).read_bytes()), sha)
+
+    def test_rehashed_lifecycle_and_summary_contradictions_are_refused(self):
+        def move_before(events, kind, before):
+            event = next(e for e in events if e['kind'] == kind)
+            events.remove(event)
+            events.insert(next(i for i, e in enumerate(events) if e['kind'] == before), event)
+        def append_callback(events):
+            events.append({'kind': 'addSubTest', 'data': {'test_id': capture.STORIES[0],
+                           'subtest': 'fictional post-run', 'error': None},
+                           'stage': capture.STAGE, 'run_id': 'artifact-run'})
+        def unknown_callback(events):
+            index = next(i for i, e in enumerate(events) if e['kind'] == 'addSuccess')
+            events.insert(index, {'kind': 'unknownCallback', 'data': {},
+                                  'stage': capture.STAGE, 'run_id': 'artifact-run'})
+        def duplicate(events, kind):
+            index = next(i for i, e in enumerate(events) if e['kind'] == kind)
+            events.insert(index, dict(events[index]))
+        variants = [
+            ('early_run_stop', lambda es: move_before(es, 'stopTestRun', 'startTest'), None),
+            ('early_success', lambda es: move_before(es, 'addSuccess', 'startTest'), None),
+            ('completion_before_run_stop', lambda es: move_before(es, 'original-verified', 'stopTestRun'), None),
+            ('late_provenance', lambda es: move_before(es, 'provenance', 'stopTestRun'), None),
+            ('summary_count', lambda es: None, {'ordinary_tests_run': 0}),
+            ('summary_success', lambda es: None, {'ordinary_was_successful': False}),
+            ('summary_callbacks', lambda es: None, {'named_success_callbacks': []}),
+            ('summary', lambda es: None, {'ordinary_tests_run': 0,
+              'ordinary_was_successful': False, 'named_success_callbacks': []}),
+            ('post_run', append_callback, None), ('unknown', unknown_callback, None),
+            ('missing_success', lambda es: es.remove(next(e for e in es if e['kind'] == 'addSuccess')), None),
+        ]
+        variants += [('duplicate_' + kind, lambda es, k=kind: duplicate(es, k), None)
+                     for kind in ('startTestRun', 'startTest', 'addSuccess',
+                                  'stopTest', 'stopTestRun')]
+        for name, mutate, summary in variants:
+            with self.subTest(variant=name):
+                output = self.completed_child(name)
+                self.assertTrue(stranger.validate_child(output, 'artifact-run')['evidence_complete'])
+                self.rewrite_synthetic_stream(output, mutate, summary)
+                with self.assertRaises(capture.Refused):
+                    stranger.validate_child(output, 'artifact-run')
+
+    def test_rehashed_original_capture_must_belong_to_the_active_story(self):
+        for phase in ('before_run', 'after_success', 'after_stop', 'wrong_story'):
+            with self.subTest(phase=phase):
+                output = self.completed_child(phase)
+                def move(events):
+                    group = [e for e in events if e['kind'] in
+                             ('original-response', 'cli-start', 'original-cli')
+                             and e['data']['story'] == capture.STORIES[0]]
+                    events[:] = [e for e in events if e not in group]
+                    if phase == 'before_run':
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'startTestRun')
+                    elif phase == 'after_success':
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'addSuccess') + 1
+                    elif phase == 'after_stop':
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'stopTest') + 1
+                    else:
+                        index = next(i for i, e in enumerate(events) if e['kind'] == 'startTest'
+                                     and e['data']['test_id'] == capture.STORIES[1]) + 1
+                    events[index:index] = group
+                self.rewrite_synthetic_stream(output, move)
+                with self.assertRaises(capture.Refused):
+                    stranger.validate_child(output, 'artifact-run')
+
+    def test_capture_refuses_before_start_after_stop_and_another_active_story(self):
+        cap = self.populated_capture()
+        fresh = capture.Capture(capture.Store(self.root / 'active-binding', 'phase-run'),
+                                cap.source, cap.verifier, cap.openssl)
+        test = types.SimpleNamespace(id=lambda: capture.STORIES[0])
+        with capture.activated(fresh):
+            with self.assertRaisesRegex(capture.Refused, 'active'):
+                capture.before_response(test, 'fictional')
+            def wrong_story_body(case):
+                with self.assertRaisesRegex(capture.Refused, 'active'):
+                    capture.before_response(test, 'fictional')
+            report = self.run_named_body(fresh.store, wrong_story_body, [capture.STORIES[1]])
+            self.assertTrue(report['tests_complete'])
+            with self.assertRaisesRegex(capture.Refused, 'active'):
+                capture.before_response(test, 'fictional')
+
+
+    def test_prior_failure_does_not_change_later_active_test_execution(self):
+        cap = self.populated_capture()
+        fresh = capture.Capture(capture.Store(self.root / 'ordinary-failure', 'failure-run'),
+                                cap.source, cap.verifier, cap.openssl)
+        def body(case):
+            if case.id() == capture.STORIES[0]:
+                case.fail('fictional first test failure')
+            self.assertEqual(fresh.check_story(case), capture.STORIES[1])
+        with capture.activated(fresh):
+            report = self.run_named_body(fresh.store, body, list(capture.STORIES[:2]))
+        self.assertFalse(report['tests_complete'])
+        self.assertEqual(report['ordinary_tests_run'], 2)
+        kinds = [e['kind'] for e in fresh.store.events]
+        self.assertEqual(kinds.count('addFailure'), 1)
+        self.assertEqual(kinds.count('addError'), 0)
+        self.assertEqual(kinds.count('addSuccess'), 1)
 
 
 
