@@ -1469,10 +1469,15 @@ def stop_email_by_link(cur, *, tenant_id: str, delivery_id: str,
 #: library-only, with no inbound route — so nothing is measured, and
 #: widening a canon-derived table on a defect nobody has seen is how a
 #: table stops meaning what §5.6a says. Docketed, not fixed by guess.
+#: PR58 TWO-KEY-ONLY ACCOUNT, RETAINED:
 #: PR58 measured both completed-call SMS retries against the real store.
 #: The identity entries below now acknowledge those already recorded facts
 #: without rewriting their rows or seals. They do NOT repair interruption
 #: between the carrier-state commit and the separate sibling cancellation.
+#: PR59 (2026-09-28) corrects that boundary: a carrier-delivered identity
+#: now retries the existing current-queued sibling cancellation below,
+#: without another primary move or seal. Recovery still requires a retry;
+#: this is not whole-call atomicity or a new reconciliation worker.
 _DLR_MOVE = {
     ("sms", "delivered", "gateway_accepted"): "carrier_delivered",
     ("sms", "failed", "gateway_accepted"): "failed",
@@ -1664,8 +1669,13 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
             # `api/app.py` carries the same law twice already
             # (`_sms_consent`'s `IS DISTINCT FROM`, the notice page's
             # first-counted-fetch-only seal); this is the third door.
-            # It is ALSO the whole answer for the racer that lost to
-            # another event carrying the SAME word.
+            # PRIOR ACCOUNT: this was the whole answer for a racer that
+            # lost to another event carrying the SAME word. PR59: the
+            # primary fact is complete, but its separate queued-sibling
+            # cancellation may have been interrupted. Reuse that same
+            # conditional transaction without moving or sealing it again.
+            if to == "carrier_delivered":
+                break
             return
         try:
             _move(conn, tenant_id=tenant_id, card_id=str(card_id),
