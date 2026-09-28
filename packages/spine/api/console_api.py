@@ -207,7 +207,8 @@ from packages.spine.console.escalation_read import (
 from packages.spine.console.holds import CardHolds, read_holds
 from packages.spine.console.disposition_read import (
     DispositionFacts, read_disposition_facts)
-from packages.spine.console.ledger import CardLedger, read_ledger
+from packages.spine.console.ledger import (
+    AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
 from packages.spine.console.quarantine_read import (
@@ -925,6 +926,35 @@ def console_card_ledger(
         try:
             return read_ledger(conn, tenant_id=tenant_id,
                                card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+
+
+@router.get("/cards/{card_id}/ledger/as-recorded", response_model=AsRecordedLedger)
+def console_card_ledger_as_recorded(
+    card_id: str,
+    recorded_before: str | None = None,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> AsRecordedLedger:
+    """Sealed entries whose stored timestamp is at or before the cutoff.
+
+    Supply an ISO timestamp with an explicit timezone. The response names
+    its stored-time basis and limits; it does not answer everything known
+    at that instant. Payload values remain withheld, as on the current ledger.
+    """
+    try:
+        cutoff = datetime.fromisoformat(recorded_before or "")
+        if cutoff.tzinfo is None or cutoff.utcoffset() is None:
+            raise ValueError
+        cutoff = cutoff.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail=(
+            "recorded_before must be an ISO timestamp with a timezone.")) from None
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        try:
+            return read_ledger_as_recorded(conn, tenant_id=tenant_id,
+                                           card_id=card_id, recorded_before=cutoff)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
 
