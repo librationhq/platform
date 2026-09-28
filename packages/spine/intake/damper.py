@@ -355,6 +355,9 @@ _TYPOGRAPHIC = str.maketrans({
 #     that SHIPS — and 0 of 384 at 15.0.0**, all 330 landing in
 #     `lep_low_confidence`. Whole plane, 5,026. Both disclosed at
 #     `tripwire.py`, above `_fold` and above `_PATTERN` respectively.
+#     2026-09-28 scope correction: these are prior-matcher measurements.
+#     v1.6 implements September 2 ruling 14 for EXACT's leading boundary
+#     only; see the dated correction above `_PATTERN`. No counts remeasured.
 #   · `combining()` itself moved for 12 code points, all at U+0897 or
 #     above, every one masked by the `ord(c) > 0x24F` test beside it —
 #     so that masking is contingent, not structural.
