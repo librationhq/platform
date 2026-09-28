@@ -1,0 +1,27 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T19:33:17.265873+00:00",
+  "manifest": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/records-r14-r15-DOOR-4651.r2.manifest.json",
+  "manifest_sha256": "2578d8090ffa4c51491f62685a5259c71f488a556b597fd768545c9cb25d5cb3",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/records-r14-r15-DOOR-4651.md",
+    "bytes": 15367,
+    "sha256": "b92eeaa9aedaf25cca04babc3bdd691dc78ff6acf61991b0ea8336dc05bc56c3"
+  },
+  "report_and_companions_originals_verified": 40,
+  "immutable_pairs": 334,
+  "final_reconciliation_rows_all_bound": true,
+  "initial_false_rows_preserved": [
+    "exchange/session-prepared-2026-09-25/checkpoint-ledger-cutoff-handoff.py",
+    "exchange/session-prepared-2026-09-25/checkpoint-r14-and-records.py",
+    "exchange/session-prepared-2026-09-25/checkpoint-r15-green-handoff.py",
+    "exchange/session-prepared-2026-09-25/commit-ledger-cutoff-product.py",
+    "exchange/session-prepared-2026-09-25/commit-ledger-cutoff-witnesses.py",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/source-conservation.json",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt"
+  ],
+  "record_prefixes_verified": 3,
+  "original_report_prefix_and_manifest_conserved": true,
+  "scope": "Byte/provenance reconciliation only; whole final report previously read by parent; no new feature signature or runtime."
+}

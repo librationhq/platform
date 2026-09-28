@@ -1,0 +1,20 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_mixed_card_checks_requested_report_before_and_after_web_seal (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_mixed_card_checks_requested_report_before_and_after_web_seal) ... FAIL
+
+======================================================================
+FAIL: test_mixed_card_checks_requested_report_before_and_after_web_seal (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_mixed_card_checks_requested_report_before_and_after_web_seal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 214, in test_mixed_card_checks_requested_report_before_and_after_web_seal
+    self._refuse(sms)
+    ~~~~~~~~~~~~^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":false}
+
+----------------------------------------------------------------------
+Ran 1 test in 15.091s
+
+FAILED (failures=1)

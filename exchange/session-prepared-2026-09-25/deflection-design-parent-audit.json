@@ -1,0 +1,8 @@
+{
+  "at": "2026-09-28T18:59:01.523336+00:00",
+  "whole_report_read": true,
+  "artifacts_verified": 9,
+  "immutable_receipts_verified": 27,
+  "original_prefix_verified": true,
+  "scope": "Bounded design only; implementation/runtime and ordinary/bypass reviews remain separate."
+}

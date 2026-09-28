@@ -1,0 +1,391 @@
+*Landed copy: 9 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 67449c558263b48b03d641f97832f55635f1bab0
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 23:08:58 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 23:08:58 2026 +0530
+
+    records: preserve R14 green and independent checkpoint review
+    
+    Exact reviewed fe19e2b5 fulloracle green: seven executed rows passed, two standing waivers unchanged, full log and finite resource closure preserved. Original failures remain. Whole independent records SAFE covers only the preceding 3a865a41..2958e3e0 checkpoint, not these appends. PR76 source approval is still pending; no retry or workaround. Separate existing as-recorded console feasibility is read-only and in progress. No acceptance, production, external act or completed-platform claim.
+    
+    Work manifest (git numstat):
+    5       0       exchange/DOCKET-2026-09-26.md
+    10      0       exchange/session-prepared-2026-09-25/audit-r14-green-oracle-closure.py
+    15      0       exchange/session-prepared-2026-09-25/briefs/as-recorded-console-FRONTIER-4651.md
+    11      0       exchange/session-prepared-2026-09-25/briefs/records-pr74-76-DOOR-4645.md
+    13      0       exchange/session-prepared-2026-09-25/checkpoint-pr74-76-finish-result.json
+    50      0       exchange/session-prepared-2026-09-25/checkpoint-r14-and-records.py
+    1056    0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/copy-reconciliation.json
+    602     0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/facts-audit.json
+    3644    0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/immutable-diff-whitespace.txt
+    942     0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/manifest-verification.json
+    2004    0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/range-and-copy-audit.json
+    184     0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/read-receipts.json
+    44      0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645.manifest.json
+    77      0       exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645.md
+    11      0       exchange/session-prepared-2026-09-25/makers/reviewed-local-integration-r14-ROOT.md
+    18      0       exchange/session-prepared-2026-09-25/preserve-pr74-76-records-review.py
+    26      0       exchange/session-prepared-2026-09-25/preserve-r14-green.py
+    15      0       exchange/session-prepared-2026-09-25/record-as-recorded-console-investigation.py
+    19      0       exchange/session-prepared-2026-09-25/record-checkpoint-and-review-dispatch.py
+    2964    0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-closure.json
+    14      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-green-parent-closure-audit.json
+    8       0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-invocation-result.json
+    26      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-oracle.log
+    143     0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-resources.jsonl
+    53      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r14-root.manifest.json
+    12      0       exchange/session-prepared-2026-09-25/root-usage-r14-green.json
+    5       0       exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md
+    
+    Landing-Basis: unattended under the door, rulings89 99 100; local continuity checkpoint, formal records review and landing owed
+    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit 1729efb08911c6c02a74775ae34a8731c00b5f4b
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 23:55:31 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 23:55:31 2026 +0530
+
+    records: preserve bounded Ledger UI and review handoff
+    
+    Store the whole feasibility and maker accounts, witness-first RED, original static failure, equivalent identity correction, final frontend/static/build results and fictional browser evidence. Preserve immediate port-bind failure and later positive closure separately. Two independent feature/copy truth reviews are now active, not presumed passed; Ledger exemption supplies no copy approval. Five exact raw transcripts/diff retain their measured whitespace; no source-check exception. Three fictional screenshots are byte-preserved. PR76 and external sequencing holds remain.
+    
+    Work manifest (git numstat):
+    11      0       exchange/DOCKET-2026-09-26.md
+    8       0       exchange/PRESUMED_RULINGS.md
+    267     0       exchange/session-prepared-2026-09-25/append-ledger-cutoff-witnesses.py
+    47      0       exchange/session-prepared-2026-09-25/as-recorded-console-contract.md
+    488     0       exchange/session-prepared-2026-09-25/as-recorded-console-root.manifest.json
+    15      0       exchange/session-prepared-2026-09-25/briefs/as-recorded-console-DOOR-4645.md
+    15      0       exchange/session-prepared-2026-09-25/briefs/as-recorded-console-DOOR-4651.md
+    56      0       exchange/session-prepared-2026-09-25/checkpoint-ledger-cutoff-handoff.py
+    22      0       exchange/session-prepared-2026-09-25/checkpoint-r14-and-records-result.json
+    80      0       exchange/session-prepared-2026-09-25/commit-ledger-cutoff-product.py
+    25      0       exchange/session-prepared-2026-09-25/commit-ledger-cutoff-witnesses.py
+    24      0       exchange/session-prepared-2026-09-25/correct-ledger-identity-expression.py
+    124     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/CONSOLE_VISION.md.txt
+    266     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__DESIGN.md.txt
+    96      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__THE_DESIGN_CHARGE.md.txt
+    35      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/design__console__variants__LOCK-CANDIDATE-the-quiet-cockpit.html.txt
+    100     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-24.md.txt
+    42      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__RULINGS_2026-09-25.md.txt
+    130     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__README.md.txt
+    68      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__authority-addendum.md.txt
+    89      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__evidence-candidate__candidate.patch.txt
+    94      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/exchange__wording-enactment-2026-09-14__v3__README.md.txt
+    65      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__api__console_api.py.txt
+    339     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__console__ledger.py.txt
+    194     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_design.py.txt
+    151     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_lexicon.py.txt
+    626     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_panel_sentences.py.txt
+    85      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/packages__spine__tests__test_console_text_boundary.py.txt
+    342     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/source-receipts.json
+    29      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/web__package.json.txt
+    350     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/web__src__console__Ledger.test.tsx.txt
+    335     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/web__src__console__Ledger.tsx.txt
+    33      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-artifacts/web__vitest.config.ts.txt
+    135     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651-manifest.json
+    67      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-FRONTIER-4651.md
+    261     0       exchange/session-prepared-2026-09-25/implement-ledger-cutoff.py
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/STOP
+    59      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/browser-final.json
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/browser-tab-closed.json
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/browser-warnings-errors.json
+    -       -       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/desktop-cutoff.png
+    31      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/empty-cutoff-dom.txt
+    36      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/final-cutoff-dom.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/index.html
+    28      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/main.tsx
+    29      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/naive-refusal-dom.txt
+    -       -       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/narrow-cutoff-focus.png
+    -       -       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/narrow-cutoff-limits.png
+    42      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/narrow-geometry.json
+    11      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/port-followup.json
+    28      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/reset-dom.txt
+    12      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/server-invocation.json
+    11      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/server-refusal-dom.txt
+    13      0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/server-result.json
+    8       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/server.mjs
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/server.stderr
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/server.stdout
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-final-checks/all-five.stderr
+    12      0       exchange/session-prepared-2026-09-25/ledger-cutoff-final-checks/all-five.stdout
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-final-checks/diff.stderr
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-final-checks/diff.stdout
+    329     0       exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff
+    8       0       exchange/session-prepared-2026-09-25/ledger-cutoff-identity-correction.json
+    5       0       exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/child.json
+    17      0       exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/invocation.json
+    14      0       exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/result.json
+    738     0       exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stderr.txt
+    746     0       exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt
+    16      0       exchange/session-prepared-2026-09-25/ledger-cutoff-product-commit.json
+    7       0       exchange/session-prepared-2026-09-25/ledger-cutoff-product-draft.json
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/archmap/child.json
+    17      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/archmap/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/archmap/result.json
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/archmap/stderr.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/archmap/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/console-guards/child.json
+    21      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/console-guards/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/console-guards/result.json
+    130     0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/console-guards/stderr.txt
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/console-guards/stdout.txt
+    59      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/result.json
+    5       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/source.json
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/typescript/child.json
+    16      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/typescript/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/typescript/result.json
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/typescript/stderr.txt
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/typescript/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vite-build/child.json
+    16      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vite-build/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vite-build/result.json
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vite-build/stderr.txt
+    9       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vite-build/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/child.json
+    17      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/result.json
+    114     0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stderr.txt
+    410     0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/archmap/child.json
+    17      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/archmap/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/archmap/result.json
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/archmap/stderr.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/archmap/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/console-guards/child.json
+    21      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/console-guards/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/console-guards/result.json
+    92      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/console-guards/stderr.txt
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/console-guards/stdout.txt
+    59      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/result.json
+    5       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/source.json
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/typescript/child.json
+    16      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/typescript/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/typescript/result.json
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/typescript/stderr.txt
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/typescript/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vite-build/child.json
+    16      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vite-build/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vite-build/result.json
+    0       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vite-build/stderr.txt
+    9       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vite-build/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/child.json
+    17      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/invocation.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/result.json
+    114     0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stderr.txt
+    410     0       exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stdout.txt
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-witness-commit.json
+    10      0       exchange/session-prepared-2026-09-25/ledger-cutoff-witness-source.json
+    39      0       exchange/session-prepared-2026-09-25/makers/as-recorded-console-ROOT.md
+    45      0       exchange/session-prepared-2026-09-25/prepare-ledger-browser.py
+    14      0       exchange/session-prepared-2026-09-25/record-ledger-doors.py
+    30      0       exchange/session-prepared-2026-09-25/release-as-recorded-console-root.py
+    19      0       exchange/session-prepared-2026-09-25/release-ledger-cutoff-product.py
+    12      0       exchange/session-prepared-2026-09-25/root-usage-ledger-cutoff-handoff.json
+    37      0       exchange/session-prepared-2026-09-25/run-ledger-browser-server-r2.py
+    37      0       exchange/session-prepared-2026-09-25/run-ledger-browser-server.py
+    33      0       exchange/session-prepared-2026-09-25/run-ledger-cutoff-red.py
+    8       0       exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md
+    62      0       exchange/session-prepared-2026-09-25/verify-ledger-cutoff-r1.py
+    62      0       exchange/session-prepared-2026-09-25/verify-ledger-cutoff-r2.py
+    
+    Landing-Basis: unattended under the door, rulings89 99 100; local continuity checkpoint, independent records review and external landing owed
+    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit b2b4b162223345bd0676a5ea6bb5ec2c0860dff9
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Tue Sep 29 00:23:07 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Tue Sep 29 00:23:07 2026 +0530
+
+    records: preserve Ledger reviews and green R15 integration
+    
+    Store both complete independent Ledger implementation and copy reviews, the original checker-query failure and appended case-count correction, and the full R15 oracle and positively audited resource closure. Seven executed rows pass with two unchanged standing waivers; no capability, historical-proof or real-use promotion. Preserve the complete source-only next-frontier proposal and dispatch of its independent design review, which is not yet signed at this checkpoint. Eight exact raw transcript/diff artifacts retain their measured whitespace; no product-check waiver. PR76 and every external sequencing hold remain.
+    
+    Work manifest (git numstat):
+    8       0       exchange/DOCKET-2026-09-26.md
+    8       0       exchange/PRESUMED_RULINGS.md
+    10      0       exchange/session-prepared-2026-09-25/audit-r15-green-oracle-closure.py
+    19      0       exchange/session-prepared-2026-09-25/briefs/deflection-channel-design-review-4645.md
+    11      0       exchange/session-prepared-2026-09-25/briefs/next-committed-frontier-4650.md
+    26      0       exchange/session-prepared-2026-09-25/checkpoint-ledger-cutoff-handoff-result.json
+    50      0       exchange/session-prepared-2026-09-25/checkpoint-r15-green-handoff.py
+    31      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/authority-final-binding.json
+    29      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/authority-receipts.json
+    181     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/evidence-assessment.json
+    26      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/read-coverage.json
+    566     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/root-manifest-verification.json
+    92      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/source-conservation.json
+    674     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645.manifest.json
+    74      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645.md
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/all-five/child.json
+    18      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/all-five/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/all-five/result.json
+    0       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/all-five/stderr.txt
+    12      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/all-five/stdout.txt
+    75      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/case-count-correction.json
+    295     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/closure.json
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/console-static/child.json
+    19      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/console-static/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/console-static/result.json
+    92      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/console-static/stderr.txt
+    0       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/console-static/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/diff/child.json
+    18      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/diff/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/diff/result.json
+    0       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/diff/stderr.txt
+    0       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/diff/stdout.txt
+    10      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-conservation.json
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/child.json
+    16      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/result.json
+    3       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stderr.txt
+    62      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt
+    12      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/index.html
+    2839    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/package-lock.json
+    29      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/package.json
+    23      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/EmergencyHelp.tsx
+    239     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/ReportPage.tsx
+    17      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/SafetyLine.tsx
+    575     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/a11y.test.tsx
+    1158    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/CaseRoom.test.tsx
+    945     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/CaseRoom.tsx
+    1158    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/ConsoleShell.test.tsx
+    957     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/ConsoleShell.tsx
+    524     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Dispatch.test.tsx
+    809     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Dispatch.tsx
+    59      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Entry.tsx
+    485     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Escalations.test.tsx
+    493     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Escalations.tsx
+    489     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Holds.test.tsx
+    714     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Holds.tsx
+    29      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Independent4651.test.tsx
+    29      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Independent4651r2.test.tsx
+    165     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/LateDisposition.test.tsx
+    120     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/LateDisposition.tsx
+    893     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Ledger.test.tsx
+    480     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Ledger.tsx
+    546     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Quarantine.test.tsx
+    499     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Quarantine.tsx
+    248     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Storm.test.tsx
+    273     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/Storm.tsx
+    833     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/console-shell.css
+    482     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/console-tokens.css
+    390     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/lexicon.ts
+    126     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/reason.test.tsx
+    48      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/console/reason.ts
+    11      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/main.tsx
+    117     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/router.tsx
+    84      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/src/tokens.css
+    15      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/tsconfig.json
+    11      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/vite.config.ts
+    33      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-web/vitest.config.ts
+    38      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt
+    3       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-numstat.txt
+    587     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/child.json
+    15      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/invocation.json
+    13      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/result.json
+    0       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stderr.txt
+    30      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/child.json
+    16      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/result.json
+    134     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stderr.txt
+    151     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stdout.txt
+    566     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/maker-manifest-verification.json
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/map/child.json
+    15      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/map/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/map/result.json
+    0       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/map/stderr.txt
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/map/stdout.txt
+    1       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/child.json
+    18      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/invocation.json
+    9       0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/result.json
+    740     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stderr.txt
+    746     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt
+    12      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/index.html
+    2839    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/package-lock.json
+    29      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/package.json
+    23      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/EmergencyHelp.tsx
+    239     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/ReportPage.tsx
+    17      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/SafetyLine.tsx
+    575     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/a11y.test.tsx
+    1158    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/CaseRoom.test.tsx
+    945     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/CaseRoom.tsx
+    1158    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/ConsoleShell.test.tsx
+    957     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/ConsoleShell.tsx
+    524     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Dispatch.test.tsx
+    809     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Dispatch.tsx
+    59      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Entry.tsx
+    485     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Escalations.test.tsx
+    493     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Escalations.tsx
+    489     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Holds.test.tsx
+    714     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Holds.tsx
+    165     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/LateDisposition.test.tsx
+    120     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/LateDisposition.tsx
+    893     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Ledger.test.tsx
+    335     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Ledger.tsx
+    546     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Quarantine.test.tsx
+    499     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Quarantine.tsx
+    248     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Storm.test.tsx
+    273     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/Storm.tsx
+    804     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/console-shell.css
+    482     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/console-tokens.css
+    390     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/lexicon.ts
+    126     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/reason.test.tsx
+    48      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/console/reason.ts
+    11      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/main.tsx
+    117     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/router.tsx
+    84      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/src/tokens.css
+    15      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/tsconfig.json
+    11      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/vite.config.ts
+    33      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-web/vitest.config.ts
+    90      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/reviewed-source.json
+    55      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/source.json
+    1247    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-manifest.before-case-count-correction.json
+    1263    0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-manifest.json
+    97      0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651.before-case-count-correction.md
+    103     0       exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651.md
+    15      0       exchange/session-prepared-2026-09-25/inspect-r15-processes.py
+    110     0       exchange/session-prepared-2026-09-25/integration-r15-independent-reviews-read.json
+    21      0       exchange/session-prepared-2026-09-25/invoke-r15-fulloracle.py
+    294     0       exchange/session-prepared-2026-09-25/local-integration-inventory-r15.json
+    1       0       exchange/session-prepared-2026-09-25/local-integration-r15-head.txt
+    208     0       exchange/session-prepared-2026-09-25/makers/next-committed-frontier-4650-artifacts/cross-channel-inputs.json
+    30      0       exchange/session-prepared-2026-09-25/makers/next-committed-frontier-4650-artifacts/final-manifest.json
+    288     0       exchange/session-prepared-2026-09-25/makers/next-committed-frontier-4650-artifacts/inputs.json
+    16      0       exchange/session-prepared-2026-09-25/makers/next-committed-frontier-4650-artifacts/manifest.json
+    99      0       exchange/session-prepared-2026-09-25/makers/next-committed-frontier-4650.md
+    13      0       exchange/session-prepared-2026-09-25/makers/reviewed-local-integration-r15-ROOT.md
+    9       0       exchange/session-prepared-2026-09-25/next-frontier-parent-input-audit.json
+    29      0       exchange/session-prepared-2026-09-25/pr77-independent-4651-r2.test.tsx
+    29      0       exchange/session-prepared-2026-09-25/pr77-independent-4651.test.tsx
+    21      0       exchange/session-prepared-2026-09-25/preserve-next-frontier-design-dispatch.py
+    37      0       exchange/session-prepared-2026-09-25/preserve-r15-green.py
+    16      0       exchange/session-prepared-2026-09-25/r15-oracle-wrapper-derivation.json
+    5       0       exchange/session-prepared-2026-09-25/r15-progress-process-read.json
+    16      0       exchange/session-prepared-2026-09-25/record-next-committed-frontier.py
+    13      0       exchange/session-prepared-2026-09-25/record-r15-invocation.py
+    71      0       exchange/session-prepared-2026-09-25/release-reviewed-r15.py
+    2964    0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-closure.json
+    14      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-green-parent-closure-audit.json
+    8       0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-invocation-result.json
+    11      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-invocation.json
+    26      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-oracle.log
+    143     0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-resources.jsonl
+    53      0       exchange/session-prepared-2026-09-25/reviewed-local-integration-r15-root.manifest.json
+    12      0       exchange/session-prepared-2026-09-25/root-usage-r15-green-checkpoint.json
+    76      0       exchange/session-prepared-2026-09-25/run-pr77-door-4651.py
+    30      0       exchange/session-prepared-2026-09-25/run-pr77-door-r2-4651.py
+    68      0       exchange/session-prepared-2026-09-25/run-reviewed-integration-r15.py
+    6       0       exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md
+    
+    Landing-Basis: unattended under the door, rulings89 99 100; local continuity checkpoint, independent records review and external landing owed
+    Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

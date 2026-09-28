@@ -1,0 +1,9 @@
+{
+  "at": "2026-09-28T19:27:28.991206+00:00",
+  "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "name_absent": true,
+  "port_free": true,
+  "image": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "name": "spine-intake-test-pg-83",
+  "port": 5584
+}

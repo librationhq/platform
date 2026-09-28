@@ -1,0 +1,98 @@
+{
+  "stdout_bytes": 33591,
+  "observations": [
+    {
+      "source": "member_sms",
+      "statuses": [
+        409,
+        409
+      ],
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "operator_console",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "coordinator_relay",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "campus_email",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "outage_page",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "perception_self_report",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "contact_attempted",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "contact_attempted",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    },
+    {
+      "source": "member_sms",
+      "overlay": "engaged",
+      "status": 409,
+      "state_unchanged": true
+    }
+  ],
+  "all_captured_refusals_preserve_state": true
+}

@@ -1,0 +1,18 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T19:33:18.385023+00:00",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650.md",
+    "bytes": 26581,
+    "sha256": "b992c316724158c4be5ec3e89f3c13c313779e321aa192700994784dd1269bc1",
+    "preserved_prefix_bytes": 25199,
+    "preserved_prefix_sha256": "e3e45ec4a8c868db62b8cf8a05e961e49cb6776973f691338c8a50b5241124c2"
+  },
+  "final_manifest_sha256": "37af1c7288736c94043667b56ac85e25b7a34d1fd97527bb7d605e38a25cf8a0",
+  "inputs_verified": 35,
+  "original_prefix_verified": true,
+  "whole_report_read_by_parent": true,
+  "parent_authority_read_scope": "ARCHITECTURE5.7/5.8 selected paragraphs; rulings72/100; migration0091 and0002 standing-command precedent. One combined tool output truncated in0002 lines5-18; no full source read claim.",
+  "disposition": "Completed source-only proposal saved as NEXT. Founder finish-and-stop instruction: no independent design dispatch, presumed implementation act, schema vocabulary approval or source/runtime task started."
+}

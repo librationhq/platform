@@ -1,0 +1,60 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "source-only initial phase; final bypass signature pending explicit runtime release",
+  "created_utc": "2026-09-28T19:24:35.817474+00:00",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.source-phase.md",
+    "bytes": 10005,
+    "sha256": "754aadb0195940caf5379e6745e5192f9adb538eaaad00e189edb84f9b9c381e"
+  },
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/frozen-unit.diff",
+      "bytes": 17874,
+      "sha256": "043f391aae7753e1f77ec804912b00dd2e6143e452a9b98d0ae907ae9b3ff74e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/initial-manifest-check.json",
+      "bytes": 5863,
+      "sha256": "1cb6b2750d87f2dd0c8917bfa9bbcb9cd9a40f00e987d8a52e7af024f48cf3ba"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/raw-observation-audit.json",
+      "bytes": 6296,
+      "sha256": "4f8b8c94d4c20a8a5b63ab121812ddd56c9d90fada2acf39f5055bc831c18d29"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/ruling100-receipt.json",
+      "bytes": 320,
+      "sha256": "f635774e404c3f5f50aa23203e19e713f7f4fc2d1017b93a561517c7f34f796f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/source-receipts.json",
+      "bytes": 2001,
+      "sha256": "6370d4012077846d89089bedb083bdb1fe8e5b3336ac26cb9603c1b5ffbc17e8"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/deflection-channel-bypass-review-4651.md",
+      "bytes": 4905,
+      "sha256": "10bf6654ee95bacaa2ffea6a9b7b9edf48cc51ac5d879a861088184123cf97ec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/deflection-channel-ROOT.md",
+      "bytes": 7023,
+      "sha256": "82223035d774f80e07630e17ec35175b5c96e87826882bd28a82bc7075b28019"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-root-initial.manifest.json",
+      "bytes": 5854,
+      "sha256": "f240b4243b57c953cf9cb0494bc31880e9b6e00019e4ccd39f04f3ee509434f3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.md",
+      "bytes": 18737,
+      "sha256": "907454434a40cfb39bbc0364910260bcee3dec9f98fe5ebb0fb4aeaa38c8cba8"
+    }
+  ]
+}

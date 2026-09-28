@@ -1,0 +1,22 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "label": "C1_late_refusal_rollback",
+  "expectation": "expected_equivalent_committed_state",
+  "tests_run": 12,
+  "failures": [
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_existing_app_role_can_refuse_sms_and_render_web_fixture",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 292, in test_existing_app_role_can_refuse_sms_and_render_web_fixture\n    self.assertEqual(roles, [\"spine_app\", \"spine_app\"])\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Lists differ: [] != ['spine_app', 'spine_app']\n\nSecond list contains 2 additional elements.\nFirst extra element 0:\n'spine_app'\n\n- []\n+ ['spine_app', 'spine_app']\n"
+    }
+  ],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": false,
+  "mutant_http_entries": 28,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "e5895a454422d821c1b9150b092a50e5a834f163ff10c0f76258535850f7b914",
+  "expected_observation": false
+}

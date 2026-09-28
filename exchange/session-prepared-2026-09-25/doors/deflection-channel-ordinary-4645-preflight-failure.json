@@ -1,0 +1,11 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "stage": "Docker exact-name preflight before project import/child acquisition",
+  "returncode": 1,
+  "error": "permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock",
+  "original_wrapper_sha256": "a543976dca2b728b908287f62911ee7eeb491bbf861fe3a7030f85bf2728ac50",
+  "r2_wrapper_sha256": "670997e6c6c59e2d7648f364dce29a97acfc70bc32745a83b88988e3a7a838f1",
+  "r2_difference": "output folder suffix only; preserves failed original folder and original wrapper",
+  "resource_acquired": false
+}

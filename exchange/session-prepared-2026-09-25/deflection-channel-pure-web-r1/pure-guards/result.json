@@ -1,0 +1,23 @@
+{
+  "label": "pure-guards",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_archmap",
+    "packages.spine.tests.test_fictional_register",
+    "packages.spine.tests.test_console_lexicon",
+    "packages.spine.tests.test_console_design",
+    "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+  ],
+  "started": "2026-09-28T19:26:15.771144+00:00",
+  "finished": "2026-09-28T19:26:30.829873+00:00",
+  "elapsed_seconds": 15.058616207999876,
+  "pid": 17078,
+  "exit": 0,
+  "reaped": true,
+  "group_gone": true,
+  "timeout": false
+}

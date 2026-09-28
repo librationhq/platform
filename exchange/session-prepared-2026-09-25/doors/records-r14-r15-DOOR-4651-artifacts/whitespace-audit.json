@@ -1,0 +1,84 @@
+[
+  {
+    "parent": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+    "head": "67449c558263b48b03d641f97832f55635f1bab0",
+    "diff_check_exit": 2,
+    "whitespace_paths": [
+      "exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/immutable-diff-whitespace.txt"
+    ],
+    "expected_paths": [
+      "exchange/session-prepared-2026-09-25/doors/records-pr74-76-DOOR-4645-artifacts/immutable-diff-whitespace.txt"
+    ],
+    "exact_paths": true,
+    "declared_hashes_match": true,
+    "declared_hashes": {},
+    "shortstat": "27 files changed, 11971 insertions(+)"
+  },
+  {
+    "parent": "67449c558263b48b03d641f97832f55635f1bab0",
+    "head": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+    "diff_check_exit": 2,
+    "whitespace_paths": [
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stderr.txt",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stdout.txt",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stdout.txt"
+    ],
+    "expected_paths": [
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stderr.txt",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stdout.txt",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stdout.txt"
+    ],
+    "exact_paths": true,
+    "declared_hashes_match": true,
+    "declared_hashes": {
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff": "a33f29e962fa70ed7c172af4a1e7cdab8605ea052f1c40b6c915ca2f10e64c67",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stderr.txt": "70fcee50862f211407047799bf4030353f5f98639d884ccd9cde7a5bbaa1af8a",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt": "083d715c89df6c6ba906470d4bcbd1f343b00490fd07db8ed674b4c573262fb8",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stdout.txt": "8da09cdb1966376ea5b1a51087121666c4b207293d648a478686d9f1a54b2b31",
+      "exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stdout.txt": "bccf9eadae6d615d7d964602cc82d7bc881c6503fbfd153337f0d6c1372a0874"
+    },
+    "shortstat": "138 files changed, 9439 insertions(+)"
+  },
+  {
+    "parent": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+    "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+    "diff_check_exit": 2,
+    "whitespace_paths": [
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stdout.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stderr.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stdout.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stderr.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt"
+    ],
+    "expected_paths": [
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stdout.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stderr.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stdout.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stderr.txt",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt"
+    ],
+    "exact_paths": true,
+    "declared_hashes_match": true,
+    "declared_hashes": {
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt": "cc7f378d994fa0447ab25bf592e24b8d360a1528fd21927c664ffdc8bb0e7070",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt": "3dbeac553aaa83689eae0861d1a4fb942c68cc57a6e9a863bae491639da0553f",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff": "1f81bd54cf3402e15c6084f4b0bcfec10d42a9fa5b8b339b2254c267800a8855",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stdout.txt": "f057ad8c7cf258faab52b3bdefe9b113bac212035049a37a957ee349166101b4",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stderr.txt": "93ed8eac2e0ce50555a59923a4c56360fca6cf49145d8c423cf5b61faf6927dd",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stdout.txt": "f0d25bde9b4f9cf14b0f8de65a372ba15d187aeacc8f5ee0660cf0afcdef31c2",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stderr.txt": "904cdcf2a9f3beb8fd3c7944adc80e7be330ad621a2ae94d93f0f86c913d9436",
+      "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt": "1fbfd6c08dadf9de1a298d375dd47eff1c59757819de0843565623eb8b449edf"
+    },
+    "shortstat": "177 files changed, 46858 insertions(+)"
+  }
+]

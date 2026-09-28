@@ -1,0 +1,73 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) ... 
+  test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='operator_console') ... FAIL
+  test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='coordinator_relay') ... FAIL
+  test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='campus_email') ... FAIL
+  test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='outage_page') ... FAIL
+  test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='perception_self_report') ... FAIL
+
+======================================================================
+FAIL: test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='operator_console')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":false}
+
+======================================================================
+FAIL: test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='coordinator_relay')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":false}
+
+======================================================================
+FAIL: test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='campus_email')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":false}
+
+======================================================================
+FAIL: test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='outage_page')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":false}
+
+======================================================================
+FAIL: test_every_other_enumerated_source_refuses_as_a_direct_fixture (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture) (channel='perception_self_report')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":false}
+
+----------------------------------------------------------------------
+Ran 1 test in 15.143s
+
+FAILED (failures=5)

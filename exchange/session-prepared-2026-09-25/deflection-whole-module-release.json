@@ -1,0 +1,11 @@
+{
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "r15_lease_closed": true,
+  "worker": 82,
+  "port": 5583,
+  "timeout_seconds": 300,
+  "selectors": [
+    "packages.spine.tests.test_deflection_channel"
+  ],
+  "scope": "Same sole root worker82 after positive predecessor closure; whole12-method new module including all negative/positive fixtures."
+}

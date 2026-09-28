@@ -1,0 +1,221 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started": "2026-09-28T19:30:29.838310+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe.py"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "SPINE_TEST_WORKER": "84",
+  "SPINE_WORKER": null,
+  "deadline_seconds": 900,
+  "probe_sha256": "c662c674877f092d1183f37bf55431c26e7c829ff98ce51078c1e01b51a7c46f",
+  "controller_sha256": "932bd4a8e0ecc54188e99142943ceea4064328f2f06b971ba01117cba7556795",
+  "pid": 18088,
+  "child_returncode": 1,
+  "reaped": true,
+  "group_gone": true,
+  "timeout": false,
+  "elapsed_seconds": 138.39022941701114,
+  "observed": {
+    "03beb78eb7067b890780b99cea37cd0bad74e30a1ff679ae2c40cf03cc979da0": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:30:30.499702465Z",
+      "volumes": [
+        "06963d5a59a7a449c9e8e92db629200c04a46673902a8b9602ddc8c043d965a5"
+      ]
+    },
+    "a08a3f00e52aac54b10160650538904a1a266a3504e8f4073ddf1208ed9ab417": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:30:46.381124791Z",
+      "volumes": [
+        "345189f7535e3b3ac0eb98416668c6a7da745e9d0d5ab8b711cf1575cc438f67"
+      ]
+    },
+    "6de6c1b71c9d3a8cf9f8bfe326e2ec13127bdf5653dd6cea71bb40a7aabb30f7": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:31:01.535903215Z",
+      "volumes": [
+        "96f3941326584190fd05fcd14ec8b38e7c57354785ec861bf011f6c3e13e945a"
+      ]
+    },
+    "cd6481dfa12f6050d1c328c052582b5b9110bc14e7111f5688a305cb223e0631": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:31:16.801141Z",
+      "volumes": [
+        "ddf646fd7aa325aa9463f9c201474931915afb763cb784db13acde73a2fcb7c9"
+      ]
+    },
+    "4839324b793e7193e271eda231eb32baf23c47cf88ae759799f5c4effcac4b71": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:31:31.891811965Z",
+      "volumes": [
+        "542777e2223b0e034cd6993ef387659947874cb555559cef787a3862fa781f47"
+      ]
+    },
+    "363ef0ea0b6e9cee03742c0c07342c54370dee0f2cf4b2f0243ac6f865b064f7": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:31:47.007557917Z",
+      "volumes": [
+        "28f9ca65eb028899b05480fb620a8795ec8b04eec1bdf615f9243c759df85f9f"
+      ]
+    },
+    "7a91c0c771c7ba61fbe96169ba66452f8fdadcdd10368493bb33eef92927e243": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:32:02.163061632Z",
+      "volumes": [
+        "3237a34e5bb54de3c97ed1104e9247ad266f87646a65c48a6c24beb33931624a"
+      ]
+    },
+    "ee3ea2e1b69afadc54817a26e5aa3bcd77714bdc0b5e33e8c8fd1fa4aa5ea3c0": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:32:17.215365792Z",
+      "volumes": [
+        "e322559a42c9bfdca22b94a95ce3edf6d11c9e60e5c7df4f6427335fac09e466"
+      ]
+    },
+    "bb818afd08b7e94eccecd6a7b7296c5a543cfe8d530e96fdaae35de793cc4797": {
+      "name": "/spine-intake-test-pg-84",
+      "created": "2026-09-28T19:32:32.161283299Z",
+      "volumes": [
+        "e7b87baf8db17d293678e37f3c517b1ca3da2132c38f8d51fbc4cb95f536a09c"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "completed": "2026-09-28T19:32:48.952879+00:00",
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "03beb78eb7067b890780b99cea37cd0bad74e30a1ff679ae2c40cf03cc979da0",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: 03beb78eb7067b890780b99cea37cd0bad74e30a1ff679ae2c40cf03cc979da0\n"
+    },
+    {
+      "kind": "volume",
+      "id": "06963d5a59a7a449c9e8e92db629200c04a46673902a8b9602ddc8c043d965a5",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 06963d5a59a7a449c9e8e92db629200c04a46673902a8b9602ddc8c043d965a5: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "a08a3f00e52aac54b10160650538904a1a266a3504e8f4073ddf1208ed9ab417",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: a08a3f00e52aac54b10160650538904a1a266a3504e8f4073ddf1208ed9ab417\n"
+    },
+    {
+      "kind": "volume",
+      "id": "345189f7535e3b3ac0eb98416668c6a7da745e9d0d5ab8b711cf1575cc438f67",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 345189f7535e3b3ac0eb98416668c6a7da745e9d0d5ab8b711cf1575cc438f67: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "6de6c1b71c9d3a8cf9f8bfe326e2ec13127bdf5653dd6cea71bb40a7aabb30f7",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: 6de6c1b71c9d3a8cf9f8bfe326e2ec13127bdf5653dd6cea71bb40a7aabb30f7\n"
+    },
+    {
+      "kind": "volume",
+      "id": "96f3941326584190fd05fcd14ec8b38e7c57354785ec861bf011f6c3e13e945a",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 96f3941326584190fd05fcd14ec8b38e7c57354785ec861bf011f6c3e13e945a: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "cd6481dfa12f6050d1c328c052582b5b9110bc14e7111f5688a305cb223e0631",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: cd6481dfa12f6050d1c328c052582b5b9110bc14e7111f5688a305cb223e0631\n"
+    },
+    {
+      "kind": "volume",
+      "id": "ddf646fd7aa325aa9463f9c201474931915afb763cb784db13acde73a2fcb7c9",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get ddf646fd7aa325aa9463f9c201474931915afb763cb784db13acde73a2fcb7c9: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "4839324b793e7193e271eda231eb32baf23c47cf88ae759799f5c4effcac4b71",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: 4839324b793e7193e271eda231eb32baf23c47cf88ae759799f5c4effcac4b71\n"
+    },
+    {
+      "kind": "volume",
+      "id": "542777e2223b0e034cd6993ef387659947874cb555559cef787a3862fa781f47",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 542777e2223b0e034cd6993ef387659947874cb555559cef787a3862fa781f47: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "363ef0ea0b6e9cee03742c0c07342c54370dee0f2cf4b2f0243ac6f865b064f7",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: 363ef0ea0b6e9cee03742c0c07342c54370dee0f2cf4b2f0243ac6f865b064f7\n"
+    },
+    {
+      "kind": "volume",
+      "id": "28f9ca65eb028899b05480fb620a8795ec8b04eec1bdf615f9243c759df85f9f",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 28f9ca65eb028899b05480fb620a8795ec8b04eec1bdf615f9243c759df85f9f: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "7a91c0c771c7ba61fbe96169ba66452f8fdadcdd10368493bb33eef92927e243",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: 7a91c0c771c7ba61fbe96169ba66452f8fdadcdd10368493bb33eef92927e243\n"
+    },
+    {
+      "kind": "volume",
+      "id": "3237a34e5bb54de3c97ed1104e9247ad266f87646a65c48a6c24beb33931624a",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get 3237a34e5bb54de3c97ed1104e9247ad266f87646a65c48a6c24beb33931624a: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "ee3ea2e1b69afadc54817a26e5aa3bcd77714bdc0b5e33e8c8fd1fa4aa5ea3c0",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: ee3ea2e1b69afadc54817a26e5aa3bcd77714bdc0b5e33e8c8fd1fa4aa5ea3c0\n"
+    },
+    {
+      "kind": "volume",
+      "id": "e322559a42c9bfdca22b94a95ce3edf6d11c9e60e5c7df4f6427335fac09e466",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get e322559a42c9bfdca22b94a95ce3edf6d11c9e60e5c7df4f6427335fac09e466: no such volume\n"
+    },
+    {
+      "kind": "container",
+      "id": "bb818afd08b7e94eccecd6a7b7296c5a543cfe8d530e96fdaae35de793cc4797",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: No such container: bb818afd08b7e94eccecd6a7b7296c5a543cfe8d530e96fdaae35de793cc4797\n"
+    },
+    {
+      "kind": "volume",
+      "id": "e7b87baf8db17d293678e37f3c517b1ca3da2132c38f8d51fbc4cb95f536a09c",
+      "absent": true,
+      "stdout": "[]\n",
+      "stderr": "Error response from daemon: get e7b87baf8db17d293678e37f3c517b1ca3da2132c38f8d51fbc4cb95f536a09c: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "name_absent_after": true,
+  "source_unchanged": true,
+  "limits": "350ms exact-name observations, finite normal run; no arbitrary descendant/host-loss guarantee"
+}

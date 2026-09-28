@@ -1,0 +1,11 @@
+{
+  "source": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "r15_lease_closed": true,
+  "worker": 82,
+  "port": 5583,
+  "timeout_seconds": 300,
+  "selectors": [
+    "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_real_sms_report_refuses_without_changing_state"
+  ],
+  "scope": "Sole root fictional predecessor; owner fixture real SMS route and render; actual result unmeasured before invocation."
+}

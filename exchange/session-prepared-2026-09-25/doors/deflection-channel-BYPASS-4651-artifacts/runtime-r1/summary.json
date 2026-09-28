@@ -1,0 +1,202 @@
+*Landed copy: 25 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "results": [
+    {
+      "label": "baseline",
+      "expectation": "baseline_green",
+      "tests_run": 12,
+      "failures": [],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": true,
+      "mutant_http_entries": 0,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "f7712bf8552078dbc21c9d78f9e0cde3e919c3a2c7aee7bccf0de781610edd85",
+      "expected_observation": true
+    },
+    {
+      "label": "independent_mixed",
+      "expectation": "positive_controls",
+      "tests_run": 2,
+      "failures": [],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": true,
+      "mutant_http_entries": 0,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "f7712bf8552078dbc21c9d78f9e0cde3e919c3a2c7aee7bccf0de781610edd85",
+      "expected_observation": true
+    },
+    {
+      "label": "M1_omitted_gate",
+      "expectation": "behavioral_kill",
+      "tests_run": 1,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_real_sms_report_refuses_without_changing_state",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 173, in test_real_sms_report_refuses_without_changing_state\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 1,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "c12d5e57541111756edab5f1040b707fc70e5cbd68d83b434dba994e7f4b3507",
+      "expected_observation": true
+    },
+    {
+      "label": "M2_cardwide_web",
+      "expectation": "behavioral_kill",
+      "tests_run": 1,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_mixed_card_checks_requested_report_before_and_after_web_seal",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 214, in test_mixed_card_checks_requested_report_before_and_after_web_seal\n    self._refuse(sms)\n    ~~~~~~~~~~~~^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 1,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "aa6197d684a8ddd297c73ae354e9a5b3dfa20422e33356570099f6124be4498f",
+      "expected_observation": true
+    },
+    {
+      "label": "M3_early_already_sealed",
+      "expectation": "behavioral_kill",
+      "tests_run": 2,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched (overlay='engaged')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 234, in test_legacy_false_sms_seals_remain_untouched\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}\n"
+        },
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched (overlay='contact_attempted')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 234, in test_legacy_false_sms_seals_remain_untouched\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}\n"
+        },
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 223, in test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers\n    self._refuse(sms)\n    ~~~~~~~~~~~~^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 3,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "d4421fd11e163f3cf5bb0428d512add46a6d2a51ce50e87cf835e98cf481e243",
+      "expected_observation": true
+    },
+    {
+      "label": "M4_sms_only",
+      "expectation": "behavioral_kill",
+      "tests_run": 1,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture (channel='operator_console')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        },
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture (channel='coordinator_relay')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        },
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture (channel='campus_email')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        },
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture (channel='outage_page')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        },
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_every_other_enumerated_source_refuses_as_a_direct_fixture (channel='perception_self_report')",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 209, in test_every_other_enumerated_source_refuses_as_a_direct_fixture\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 6,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "d41ca50a6b7ecf16d7899ed2faa032f9c5a4ee2ad52e343ffa45f907291bd3d2",
+      "expected_observation": true
+    },
+    {
+      "label": "M5_SQL_filters_nonweb",
+      "expectation": "behavioral_kill",
+      "tests_run": 1,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_real_sms_report_refuses_without_changing_state",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 173, in test_real_sms_report_refuses_without_changing_state\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 404 != 409 : {\"detail\":\"unknown report\"}\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 1,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "327139bb8033c5ff46bd9da808dec3998801a80e7b4cc260cab67ccc60492a58",
+      "expected_observation": true
+    },
+    {
+      "label": "M6_no_old_web_CAS",
+      "expectation": "behavioral_kill",
+      "tests_run": 1,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 225, in test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers\n    after = self._web_success(web, already=True)\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 140, in _web_success\n    self.assertEqual(after[\"card\"][\"overlay\"], \"contact_attempted\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'engaged' != 'contact_attempted'\n- engaged\n+ contact_attempted\n\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 2,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "039b1171c5630da2405cc25e0f73e81d0f6b8bf97dc9d182487b77d3ae5993e7",
+      "expected_observation": true
+    },
+    {
+      "label": "C1_late_refusal_rollback",
+      "expectation": "expected_equivalent_committed_state",
+      "tests_run": 12,
+      "failures": [
+        {
+          "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_existing_app_role_can_refuse_sms_and_render_web_fixture",
+          "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 292, in test_existing_app_role_can_refuse_sms_and_render_web_fixture\n    self.assertEqual(roles, [\"spine_app\", \"spine_app\"])\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: Lists differ: [] != ['spine_app', 'spine_app']\n\nSecond list contains 2 additional elements.\nFirst extra element 0:\n'spine_app'\n\n- []\n+ ['spine_app', 'spine_app']\n"
+        }
+      ],
+      "errors": [],
+      "skipped": [],
+      "unexpected_successes": [],
+      "expected_failures": [],
+      "was_successful": false,
+      "mutant_http_entries": 28,
+      "dispatched_call_identity_verified": true,
+      "handler_sha256": "e5895a454422d821c1b9150b092a50e5a834f163ff10c0f76258535850f7b914",
+      "expected_observation": false
+    }
+  ],
+  "all_expected": false,
+  "limits": "Finite fictional HTTP tests and six fault mutations plus transactional equivalence control; no universal concurrency or human-view/authentication proof."
+}

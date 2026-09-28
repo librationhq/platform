@@ -1,0 +1,16 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "started": "2026-09-28T19:30:29.838310+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe.py"
+  ],
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "SPINE_TEST_WORKER": "84",
+  "SPINE_WORKER": null,
+  "deadline_seconds": 900,
+  "probe_sha256": "c662c674877f092d1183f37bf55431c26e7c829ff98ce51078c1e01b51a7c46f",
+  "controller_sha256": "932bd4a8e0ecc54188e99142943ceea4064328f2f06b971ba01117cba7556795"
+}

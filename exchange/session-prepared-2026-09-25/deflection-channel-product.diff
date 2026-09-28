@@ -1,0 +1,38 @@
+diff --git a/packages/spine/api/app.py b/packages/spine/api/app.py
+index 802f3c44..8cee2801 100644
+--- a/packages/spine/api/app.py
++++ b/packages/spine/api/app.py
+@@ -417,7 +417,9 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
+     UNDER CONTENTION: the card row is locked FOR UPDATE for the
+     check-then-insert (the leg-3 door reproduced the unlocked race and
+     its duplicate landing in the INSERT-only chain). Refused 409 when
+-    the card carries no live deflection."""
++    the card carries no live deflection. Only reports created by member_web
++    intake are compatible with this incumbent callback. Source compatibility
++    does not authenticate its caller or prove that a person viewed guidance."""
+     from fastapi import HTTPException
+     tenant_id = os.environ["SPINE_TENANT_ID"]
+     with _conn() as conn:
+@@ -427,7 +429,8 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
+         with conn.transaction():
+             with conn.cursor() as cur:
+                 cur.execute(
+-                    "SELECT r.card_id, c.overlay FROM spine.reports r "
++                    "SELECT r.card_id, c.overlay, r.source_channel "
++                    "FROM spine.reports r "
+                     "JOIN spine.cards c ON c.tenant_id = r.tenant_id "
+                     "AND c.card_id = r.card_id "
+                     "WHERE r.tenant_id = %s AND r.report_id = %s "
+@@ -436,7 +439,11 @@ def deflection_rendered(report_id: uuid.UUID) -> DeflectionSealOut:
+                 row = cur.fetchone()
+                 if row is None:
+                     raise HTTPException(404, "unknown report")
+-                card_id, overlay = row
++                card_id, overlay, source_channel = row
++                if source_channel != MEMBER_WEB_CHANNEL:
++                    raise HTTPException(
++                        409, "This endpoint cannot confirm a web deflection "
++                             "for this report.")
+                 # `contact_attempted` is STILL the live §5.8 hold (M5a,
+                 # ruling ④): a re-confirmed render after the advance
+                 # below must answer already_sealed, never a false 409 —

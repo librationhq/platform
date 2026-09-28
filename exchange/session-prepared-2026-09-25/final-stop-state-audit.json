@@ -1,0 +1,190 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T19:39:20.995672+00:00",
+  "worktrees": {
+    "P": {
+      "path": "~/Work/Libration AI Platform",
+      "head": "cc207fd5e66645188f922f54b4ccd6929262b01d",
+      "tree": "b2eaed19f68cdef2dcb2b0f0d87de10a0dad6cda",
+      "branch": "main",
+      "status": ""
+    },
+    "C": {
+      "path": "~/Work/.libration-platform-worktrees/claude-continuation-20260923",
+      "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+      "tree": "4e23f72c1845b95a50fc531ec689f19087dc2b8b",
+      "branch": "claude/checkpoint-continuation-20260923",
+      "status": "M exchange/DOCKET-2026-09-26.md\n M exchange/PRESUMED_RULINGS.md\n M exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md\n?? exchange/session-prepared-2026-09-25/briefs/deflection-channel-bypass-review-4651.md\n?? exchange/session-prepared-2026-09-25/briefs/deflection-channel-ordinary-review-4645.md\n?? exchange/session-prepared-2026-09-25/briefs/governed-handoff-frontier-4650.md\n?? exchange/session-prepared-2026-09-25/briefs/records-r14-r15-review-4651.md\n?? exchange/session-prepared-2026-09-25/checkpoint-r15-green-handoff-result.json\n?? exchange/session-prepared-2026-09-25/commit-deflection-product-candidate.py\n?? exchange/session-prepared-2026-09-25/deflection-channel-parent-completed-checks.json\n?? exchange/session-prepared-2026-09-25/deflection-channel-predecessor-r1/\n?? exchange/session-prepared-2026-09-25/deflection-channel-product.diff\n?? exchange/session-prepared-2026-09-25/deflection-channel-pure-web-r1/\n?? exchange/session-prepared-2026-09-25/deflection-channel-regressions-r1/\n?? exchange/session-prepared-2026-09-25/deflection-channel-root-initial.manifest.json\n?? exchange/session-prepared-2026-09-25/deflection-channel-whole-parent-observations.json\n?? exchange/session-prepared-2026-09-25/deflection-channel-whole-r1/\n?? exchange/session-prepared-2026-09-25/deflection-channel-witness.py\n?? exchange/session-prepared-2026-09-25/deflection-design-parent-audit.json\n?? exchange/session-prepared-2026-09-25/deflection-independent-runtime-release.json\n?? exchange/session-prepared-2026-09-25/deflection-predecessor-release.json\n?? exchange/session-prepared-2026-09-25/deflection-product-candidate.json\n?? exchange/session-prepared-2026-09-25/deflection-product-release.json\n?? exchange/session-prepared-2026-09-25/deflection-regressions-release.json\n?? exchange/session-prepared-2026-09-25/deflection-whole-module-release.json\n?? exchange/session-prepared-2026-09-25/deflection-witness-install-result.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-DESIGN-DOOR-4645.manifest-final.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-DESIGN-DOOR-4645.manifest.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-DESIGN-DOOR-4645.md\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-DESIGN-DOOR-4645.sources.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ORDINARY-DOOR-4645-runtime-audit.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ORDINARY-DOOR-4645-source-audit.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ORDINARY-DOOR-4645.manifest.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ORDINARY-DOOR-4645.md\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-4645-boundary-r2/\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-4645-predecessor-r2/\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-4645-preflight-failure.json\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-4645-product-r2/\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-boundary-4645.py\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-owned-4645-r2.py\n?? exchange/session-prepared-2026-09-25/doors/deflection-channel-ordinary-owned-4645.py\n?? exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651-artifacts/\n?? exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651.before-pair-clarification.manifest.json\n?? exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651.before-pair-clarification.md\n?? exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651.manifest.json\n?? exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651.md\n?? exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651.r2.manifest.json\n?? exchange/session-prepared-2026-09-25/finish-stop-parent-audits.py\n?? exchange/session-prepared-2026-09-25/governed-handoff-frontier-parent-stop-audit.json\n?? exchange/session-prepared-2026-09-25/install-deflection-witness-root.py\n?? exchange/session-prepared-2026-09-25/makers/deflection-channel-ROOT-final-validation.md\n?? exchange/session-prepared-2026-09-25/makers/deflection-channel-ROOT.md\n?? exchange/session-prepared-2026-09-25/makers/governed-handoff-frontier-4650-final-manifest.json\n?? exchange/session-prepared-2026-09-25/makers/governed-handoff-frontier-4650-manifest.json\n?? exchange/session-prepared-2026-09-25/makers/governed-handoff-frontier-4650.md\n?? exchange/session-prepared-2026-09-25/patch-deflection-channel-root.py\n?? exchange/session-prepared-2026-09-25/preserve-deflection-red-and-release-product.py\n?? exchange/session-prepared-2026-09-25/preserve-deflection-whole-and-release-regressions.py\n?? exchange/session-prepared-2026-09-25/preserve-stop-completed-reviews.py\n?? exchange/session-prepared-2026-09-25/record-deflection-candidate-and-module-release.py\n?? exchange/session-prepared-2026-09-25/record-deflection-review-dispatches.py\n?? exchange/session-prepared-2026-09-25/record-r14-r15-records-review-dispatch-r2.py\n?? exchange/session-prepared-2026-09-25/record-r14-r15-records-review-dispatch.py\n?? exchange/session-prepared-2026-09-25/record-r15-checkpoint-and-handoff-inquiry.py\n?? exchange/session-prepared-2026-09-25/records-r14-r15-parent-final-audit.json\n?? exchange/session-prepared-2026-09-25/records-r14-r15-parent-initial-mismatches.json\n?? exchange/session-prepared-2026-09-25/records-r14-r15-parent-pair-checks.json\n?? exchange/session-prepared-2026-09-25/release-deflection-independent-runtime.py\n?? exchange/session-prepared-2026-09-25/release-deflection-predecessor.py\n?? exchange/session-prepared-2026-09-25/run-deflection-channel-owned.py\n?? exchange/session-prepared-2026-09-25/run-deflection-pure-and-web.py\n?? exchange/session-prepared-2026-09-25/scope-deflection-channel-root.py"
+    },
+    "W1": {
+      "path": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+      "branch": "codex/tenant-head-proof-4650",
+      "status": ""
+    },
+    "W2": {
+      "path": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+      "branch": "codex/deflection-channel-root",
+      "status": ""
+    },
+    "W3": {
+      "path": "~/.codex/worktrees/records-part14/Libration AI Platform",
+      "head": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+      "branch": "codex/living-signed-comparison-4650",
+      "status": ""
+    },
+    "W4": {
+      "path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "head": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+      "tree": "f0ebb4244b472af00a7f13b113fedf1082c011d5",
+      "branch": "codex/deflection-channel-predecessor-door",
+      "status": ""
+    }
+  },
+  "latest_fully_green_integration": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "pending_candidate": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "candidate_numstat": "2\t1\tARCHITECTURE_MAP.md\n10\t3\tpackages/spine/api/app.py\n296\t0\tpackages/spine/tests/test_deflection_channel.py",
+  "recorded_origin_main": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "origin_not_refetched_at_stop": true,
+  "ledger_counts": {
+    "GREEN": 59,
+    "AMBER": 59,
+    "RED": 64,
+    "WAITS-FOUNDER": 12,
+    "SUPERSEDED\u2192G-J1-b2": 1,
+    "SCOPE-PHASE-2": 12,
+    "SCOPE-PHASE-4": 2,
+    "SCOPE-PHASE-5": 3
+  },
+  "red_by_class": {
+    "ac": [
+      "AC-9",
+      "AC-13",
+      "G-A1-a",
+      "G-A1-b",
+      "G-A2-a",
+      "G-A2-b",
+      "G-A2-c",
+      "G-A3",
+      "G-A4-a",
+      "G-A4-b",
+      "G-A4-c",
+      "G-A4-d",
+      "G-A6-b",
+      "G-A7-a",
+      "G-A7-b",
+      "G-A7-c",
+      "G-A8-a",
+      "G-A8-b",
+      "G-A9-a",
+      "G-A9-b",
+      "G-A9-c",
+      "G-A10-a",
+      "G-A10-b",
+      "G-A10-c",
+      "G-A10-d",
+      "G-A11-a",
+      "G-A11-b",
+      "G-A12-a",
+      "G-A12-b",
+      "G-A13-b",
+      "G-A13-c",
+      "G-A13-d",
+      "G-A13-e",
+      "G-A14-a",
+      "G-A14-c",
+      "G-A15-a",
+      "G-A15-c",
+      "G-A15-d",
+      "G-A15-f",
+      "G-A16-a",
+      "G-A16-c",
+      "G-A16-d",
+      "G-FM-3",
+      "G-FM-4",
+      "G-A14-d",
+      "G-A14-e",
+      "G-A14-f"
+    ],
+    "loop": [
+      "G-LS-1",
+      "G-LS-2"
+    ],
+    "journey": [
+      "G-J4-a",
+      "G-J4-b",
+      "G-J4-c",
+      "G-J5-c",
+      "J-1.interrupted",
+      "J-1.appeals",
+      "G-J3-e",
+      "G-J3-f"
+    ],
+    "integration": [
+      "G-I-2g",
+      "G-I-4g"
+    ],
+    "refusal": [
+      "R-S7b.store",
+      "R-S1.sms-help",
+      "R-S1.overflow-delete"
+    ],
+    "scope": [
+      "SC-standing",
+      "SC-P1.dependency-register"
+    ]
+  },
+  "resource_preflight": {
+    "names": [
+      "spine-intake-test-pg",
+      "spine-intake-test-pg-1",
+      "spine-intake-test-pg-2",
+      "spine-intake-test-pg-3",
+      "spine-intake-test-pg-4",
+      "spine-intake-test-pg-5",
+      "spine-intake-test-pg-6",
+      "spine-intake-test-pg-7000",
+      "spine-intake-test-pg-82",
+      "spine-intake-test-pg-83",
+      "spine-intake-test-pg-84",
+      "spine-scratch-pg"
+    ],
+    "exit": 1,
+    "stdout": "\n",
+    "stderr": "Error response from daemon: No such container: spine-intake-test-pg\nError response from daemon: No such container: spine-intake-test-pg-1\nError response from daemon: No such container: spine-intake-test-pg-2\nError response from daemon: No such container: spine-intake-test-pg-3\nError response from daemon: No such container: spine-intake-test-pg-4\nError response from daemon: No such container: spine-intake-test-pg-5\nError response from daemon: No such container: spine-intake-test-pg-6\nError response from daemon: No such container: spine-intake-test-pg-7000\nError response from daemon: No such container: spine-intake-test-pg-82\nError response from daemon: No such container: spine-intake-test-pg-83\nError response from daemon: No such container: spine-intake-test-pg-84\nError response from daemon: No such container: spine-scratch-pg\n",
+    "ports_bind_free": [
+      5501,
+      5502,
+      5503,
+      5504,
+      5505,
+      5506,
+      5507,
+      12501,
+      5583,
+      5584,
+      5585
+    ],
+    "no_acquisition_or_removal": true
+  },
+  "reviewer_results_closed": true,
+  "dependency_links_absent_real_target_retained": true,
+  "usage": {
+    "timestamp": "2026-09-28T19:38:11.975Z",
+    "usage": {
+      "input_tokens": 328517837,
+      "cached_input_tokens": 321068800,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1617551,
+      "reasoning_output_tokens": 537514,
+      "total_tokens": 330135388
+    },
+    "scope": "Cumulative root only. Cached input and reasoning output are subsets; no child aggregate or dollar claim."
+  },
+  "limits": "Known exact names/ports and recorded child groups only, not an assertion about unrelated host processes or unobserved historical resources."
+}

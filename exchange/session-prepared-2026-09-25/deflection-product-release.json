@@ -1,0 +1,7 @@
+{
+  "at": "2026-09-29 00:39:51 IST",
+  "source": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "actual_predecessor": "one failure at200-versus409; report unchanged,engaged-to-contact_attempted and exactly two member_web staging events independently captured before assertion",
+  "scope": "PR79 existing app.py callback only; source predicate before staging/CAS/dedup; no witness or other product mutation",
+  "runtime_closed": true
+}

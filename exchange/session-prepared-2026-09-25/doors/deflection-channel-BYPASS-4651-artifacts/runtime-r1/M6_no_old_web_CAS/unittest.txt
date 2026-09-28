@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers) ... FAIL
+
+======================================================================
+FAIL: test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 225, in test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers
+    after = self._web_success(web, already=True)
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 140, in _web_success
+    self.assertEqual(after["card"]["overlay"], "contact_attempted")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'engaged' != 'contact_attempted'
+- engaged
++ contact_attempted
+
+
+----------------------------------------------------------------------
+Ran 1 test in 14.941s
+
+FAILED (failures=1)

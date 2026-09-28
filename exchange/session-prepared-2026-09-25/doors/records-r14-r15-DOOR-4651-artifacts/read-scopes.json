@@ -1,0 +1,37 @@
+{
+  "scope": "T0 immutable records transport, not renewed feature/design signature",
+  "full_byte_comparisons": "All 334 added paths and corresponding scratch originals; entire three modified records for prefix checks; Git tree mode/object comparison for all other old paths without content reads.",
+  "whole_load_bearing_reads": [
+    "briefs/records-r14-r15-review-4651.md",
+    "checkpoint-r14-and-records.py",
+    "checkpoint-ledger-cutoff-handoff.py",
+    "checkpoint-r15-green-handoff.py",
+    "run-reviewed-integration-r15.py",
+    "audit-r15-green-oracle-closure.py",
+    "makers/reviewed-local-integration-r14-ROOT.md",
+    "makers/reviewed-local-integration-r15-ROOT.md",
+    "doors/records-pr74-76-DOOR-4645.md",
+    "doors/as-recorded-console-DOOR-4645.md",
+    "doors/as-recorded-console-DOOR-4651.md",
+    "reviewed-local-integration-r14-oracle.log",
+    "reviewed-local-integration-r15-oracle.log"
+  ],
+  "whole_structured_checks": [
+    "Ten manifests enumerated in manifest-verification.json",
+    "Both invocation/result/closure/journal/parent-audit JSON structures",
+    "Both integration inventories",
+    "Three cumulative usage snapshots"
+  ],
+  "limited_semantic_reads": [
+    "Next-frontier report opening and entire additive appendix; whole final manifest; not a fresh whole design review",
+    "release-reviewed-r15.py load-bearing source and record fields; not asserting uninterrupted whole helper read",
+    "First console-guard failure stderr tail and complete predecessor result; raw originals all hashed",
+    "Prior feature report context reused for browser and matcher details; no new visual/runtime review"
+  ],
+  "commands": "Read-only git -C with immutable revs, Python standard-library read/hash/json/ast literal extraction. No project imports or scripts executed.",
+  "immutable_cut": {
+    "base": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+    "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9"
+  },
+  "exclusions": "No prohibited content paths, live C later appends, new runtime/resources or independent re-signature of own prior feature review."
+}

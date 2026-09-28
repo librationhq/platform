@@ -1,0 +1,427 @@
+*Landed copy: 22 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "at": "2026-09-28T19:22:26.494460+00:00",
+  "status": "Source review interim only; final implementation signature and own runtime pending explicit lease",
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+  "witness": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "base": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "whole_numstat": "2\t1\tARCHITECTURE_MAP.md\n10\t3\tpackages/spine/api/app.py\n296\t0\tpackages/spine/tests/test_deflection_channel.py\n",
+  "post_witness_paths": "M\tpackages/spine/api/app.py\n",
+  "source_receipts": [
+    {
+      "commit": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+      "path": "packages/spine/tests/test_deflection_channel.py",
+      "bytes": 14209,
+      "sha256": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c",
+      "read_scope": "whole"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_deflection_channel.py",
+      "bytes": 14209,
+      "sha256": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c",
+      "read_scope": "whole; identical witness"
+    },
+    {
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/api/app.py",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "read_scope": "prior design scoped reads; unchanged witness precursor"
+    },
+    {
+      "commit": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+      "path": "packages/spine/api/app.py",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "read_scope": "byte equality to base"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/api/app.py",
+      "bytes": 86409,
+      "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686",
+      "read_scope": "whole product diff and inherited handler trace"
+    },
+    {
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "ARCHITECTURE_MAP.md",
+      "bytes": 86236,
+      "sha256": "0d7c04957ef6568a98a164380f603f6b90b8f9721cf03fbcb8b2dce801d4c772",
+      "read_scope": "changed census hunk only"
+    },
+    {
+      "commit": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+      "path": "ARCHITECTURE_MAP.md",
+      "bytes": 86267,
+      "sha256": "5bc0214c20cb0f58e160de6e887b44a61ff4161bdca0ba8044c2ad2cb98b80ff",
+      "read_scope": "whole new census diff"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "ARCHITECTURE_MAP.md",
+      "bytes": 86267,
+      "sha256": "5bc0214c20cb0f58e160de6e887b44a61ff4161bdca0ba8044c2ad2cb98b80ff",
+      "read_scope": "byte equality to witness map"
+    }
+  ],
+  "initial_maker_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-root-initial.manifest.json",
+    "sha256": "f240b4243b57c953cf9cb0494bc31880e9b6e00019e4ccd39f04f3ee509434f3",
+    "verified_artifacts": [
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/deflection-channel-ROOT.md",
+        "bytes": 6125,
+        "sha256": "8b13e317cc7bbcad32e94d94157a0cb2a27e3ac8ba4c6ff48a9d4ad41430548b"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-product.diff",
+        "bytes": 2193,
+        "sha256": "af8147d69406db375b5bf778775044685740ce3f1d3613198de2735ddb61a477"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-witness-install-result.json",
+        "bytes": 501,
+        "sha256": "676cd0108d2c107360513ffff6fd8f7a115feaf720a11b002da840b0916dd542"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-product-candidate.json",
+        "bytes": 383,
+        "sha256": "595ad8a9de1fbe735c8fea6ddd3a8e8c8e6a8988e425578d6b15fd66f1d24e9f"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-parent-observations.json",
+        "bytes": 1983,
+        "sha256": "5b48194b7450c2252d42717c4fe4218c81bc58d140e9130b4986caba6b4d8703"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-deflection-channel-owned.py",
+        "bytes": 5691,
+        "sha256": "e6b49e2001c104091a1a5f5db90f5062379ef30c51af9fc1c0441b24ad3165a7"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.md",
+        "bytes": 18737,
+        "sha256": "907454434a40cfb39bbc0364910260bcee3dec9f98fe5ebb0fb4aeaa38c8cba8"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.manifest-final.json",
+        "bytes": 2871,
+        "sha256": "6d6f2514efd99fb64eaca2b6d7b7898f7bd8c63d365ef5c42688aea9ceb54d8d"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650.md",
+        "bytes": 22263,
+        "sha256": "d41697bcbaed68b9956593de73956cdeb241f80587656d155b5e6ca96782fb5f"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/stdout.txt",
+        "bytes": 3711,
+        "sha256": "1c9f643b5c2b231bb10977cf491ab6c2004c76a80ee9d3912f798318dabffa6a"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/observations.jsonl",
+        "bytes": 538,
+        "sha256": "d5fec5be8a5bc86e5da401590adb4379243273f7caf1d44cd3dc8c3cb5ca1006"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/result.json",
+        "bytes": 1534,
+        "sha256": "1ab9be31daeefdda640c39d79dedf2c9d4aeea0f7646fc4f4b5c9a41fd0014a1"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/pre-cleanup.json",
+        "bytes": 514,
+        "sha256": "d723e91e32f7939cf8319cfa2746fa9ae5200e4a50f57c70ed9016172b7e14c4"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/stderr.txt",
+        "bytes": 1517,
+        "sha256": "4dea5aaeafc51759e8920b5f83d05ad032d409f8ecffb7ad2e85cf31841c3bb7"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/preflight.json",
+        "bytes": 230,
+        "sha256": "e2d21d7ac7f52416310a40d3c8c05eae1a27407fee4926991bc20b6fc1dbc3c2"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/stdout.txt",
+        "bytes": 33591,
+        "sha256": "71a61906c1628136d58cdae79b5dc2aac79f2594a76f4547c80ead98b11f0c1b"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/observations.jsonl",
+        "bytes": 538,
+        "sha256": "5d5468070e72c8111ec3fa3278f89c5a043ec7817fdc9c6f4699a2ae4cc7f4cc"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/result.json",
+        "bytes": 1465,
+        "sha256": "dc246a79b9dabe8b4bd225ade0846a41d47931896fe4d5db1564ba4df3fef3d7"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/pre-cleanup.json",
+        "bytes": 515,
+        "sha256": "037c31962116a1fc87a48f3842f16b8b8c899099312b2977bf92a600d0791b43"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/stderr.txt",
+        "bytes": 2665,
+        "sha256": "9cbfc1a0c6c19df0ebb1bdf37d4ac0501c42cf813e03ccafb589a137d5c08723"
+      },
+      {
+        "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/preflight.json",
+        "bytes": 230,
+        "sha256": "7c5d8af6926256948080575cfa851af53796603fc280a09dc62f2aeef1473b1a"
+      }
+    ]
+  },
+  "independent_parse_of_root_original_stdout": {
+    "deflection-channel-predecessor-r1": [
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 200,
+        "body": {
+          "sealed": true,
+          "already_sealed": false
+        },
+        "report_equal": true,
+        "snapshot_equal": false,
+        "overlay_before": "engaged",
+        "overlay_after": "contact_attempted",
+        "new_events": [
+          [
+            "1cfda6bd-0ca2-42a8-8671-2bcfe1b76167",
+            "redirect.contact_attempted",
+            {
+              "_actor": {
+                "ref": "member_web_surface",
+                "type": "system_job"
+              },
+              "surface": "member_web",
+              "report_ref": "551db0bb-9846-42de-bcd7-374edafc5415"
+            },
+            "2026-09-28 19:08:13.276046+00",
+            false
+          ],
+          [
+            "4e3b290e-9a24-41f5-953d-02b96e188580",
+            "redirect.deflection_sealed",
+            {
+              "_actor": {
+                "ref": "member_web_surface",
+                "type": "system_job"
+              },
+              "surface": "member_web",
+              "report_ref": "551db0bb-9846-42de-bcd7-374edafc5415"
+            },
+            "2026-09-28 19:08:13.276046+00",
+            false
+          ]
+        ]
+      }
+    ],
+    "deflection-channel-whole-r1": [
+      {
+        "label": "CONCURRENT_SMS",
+        "source": "member_sms",
+        "status": [
+          409,
+          409
+        ],
+        "body": null,
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "operator_console",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "coordinator_relay",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "campus_email",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "outage_page",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "perception_self_report",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "contact_attempted",
+        "overlay_after": "contact_attempted",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "contact_attempted",
+        "overlay_after": "contact_attempted",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      },
+      {
+        "label": "DEFLECTION_CHANNEL_OBSERVATION",
+        "source": "member_sms",
+        "status": 409,
+        "body": {
+          "detail": "This endpoint cannot confirm a web deflection for this report."
+        },
+        "report_equal": true,
+        "snapshot_equal": true,
+        "overlay_before": "engaged",
+        "overlay_after": "engaged",
+        "new_events": []
+      }
+    ]
+  },
+  "limits": "Root records are audited historical evidence, not this reviewer runtime. No executable probe prepared; no project imports, tests, resource or source/ref/index mutation."
+}

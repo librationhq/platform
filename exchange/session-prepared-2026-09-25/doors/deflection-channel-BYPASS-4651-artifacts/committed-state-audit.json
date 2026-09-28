@@ -1,0 +1,396 @@
+[
+  {
+    "label": "baseline",
+    "captured_observations": [
+      {
+        "status": [
+          409,
+          409
+        ],
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "operator_console",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "coordinator_relay",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "campus_email",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "outage_page",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "perception_self_report",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "contact_attempted",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "contact_attempted",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      }
+    ]
+  },
+  {
+    "label": "independent_mixed",
+    "captured_observations": []
+  },
+  {
+    "label": "M1_omitted_gate",
+    "captured_observations": [
+      {
+        "status": 200,
+        "source": "member_sms",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      }
+    ]
+  },
+  {
+    "label": "M2_cardwide_web",
+    "captured_observations": [
+      {
+        "status": 200,
+        "source": "member_sms",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      }
+    ]
+  },
+  {
+    "label": "M3_early_already_sealed",
+    "captured_observations": [
+      {
+        "status": 200,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 200,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "contact_attempted",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 0
+      },
+      {
+        "status": 200,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      }
+    ]
+  },
+  {
+    "label": "M4_sms_only",
+    "captured_observations": [
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 200,
+        "source": "operator_console",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      },
+      {
+        "status": 200,
+        "source": "coordinator_relay",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      },
+      {
+        "status": 200,
+        "source": "campus_email",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      },
+      {
+        "status": 200,
+        "source": "outage_page",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      },
+      {
+        "status": 200,
+        "source": "perception_self_report",
+        "state_unchanged": false,
+        "before_overlay": "engaged",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 2
+      }
+    ]
+  },
+  {
+    "label": "M5_SQL_filters_nonweb",
+    "captured_observations": [
+      {
+        "status": 404,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      }
+    ]
+  },
+  {
+    "label": "M6_no_old_web_CAS",
+    "captured_observations": [
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      }
+    ]
+  },
+  {
+    "label": "C1_late_refusal_rollback",
+    "captured_observations": [
+      {
+        "status": [
+          409,
+          409
+        ],
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "operator_console",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "coordinator_relay",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "campus_email",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "outage_page",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "perception_self_report",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "contact_attempted",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "contact_attempted",
+        "after_overlay": "contact_attempted",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      },
+      {
+        "status": 409,
+        "source": "member_sms",
+        "state_unchanged": true,
+        "before_overlay": "engaged",
+        "after_overlay": "engaged",
+        "new_event_count": 0
+      }
+    ]
+  }
+]

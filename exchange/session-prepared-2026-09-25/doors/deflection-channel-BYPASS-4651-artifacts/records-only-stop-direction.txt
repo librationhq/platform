@@ -1,0 +1,7 @@
+Parent direction received after runtime-r1/result.json and summary.json existed:
+
+Your previous turn ended with a content-filter error after the finite local run had written runtime-r1/result.json and summary.json. Founder asks finish existing work then stop. Do not repeat or extend any tests, fault injections, or blocked action. Complete shutdown/accounting only: read already-existing output, verify the recorded owned-resource closure without acquiring anything, write an honest final review account and manifest of what actually completed (preserve the content-filter interruption as a limitation; do not fabricate a signature), then STOP. If this records-only completion is unavailable, return that fact and no further action. No new task, source edits or runtime lease is authorized. You spawn no agents.
+
+Reviewer qualification: content-filter interruption is reported by parent; no separate filter diagnostic or causal explanation was supplied. Existing local child result independently records exit1 explained by the retained C1 app-role assertion. Neither fact is rewritten into the other. No execution followed this direction.
+
+Precision: “No execution followed” above refers to project/test/probe runtime. Standard-library records reads, hashing and report writes followed as explicitly requested.

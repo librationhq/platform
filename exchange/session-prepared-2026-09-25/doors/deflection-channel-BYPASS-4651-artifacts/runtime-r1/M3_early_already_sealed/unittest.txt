@@ -1,0 +1,47 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_legacy_false_sms_seals_remain_untouched (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched) ... 
+  test_legacy_false_sms_seals_remain_untouched (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched) (overlay='engaged') ... FAIL
+  test_legacy_false_sms_seals_remain_untouched (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched) (overlay='contact_attempted') ... FAIL
+test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers) ... FAIL
+
+======================================================================
+FAIL: test_legacy_false_sms_seals_remain_untouched (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched) (overlay='engaged')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 234, in test_legacy_false_sms_seals_remain_untouched
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":true}
+
+======================================================================
+FAIL: test_legacy_false_sms_seals_remain_untouched (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched) (overlay='contact_attempted')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 234, in test_legacy_false_sms_seals_remain_untouched
+    self._refuse(report)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":true}
+
+======================================================================
+FAIL: test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers (packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 223, in test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers
+    self._refuse(sms)
+    ~~~~~~~~~~~~^^^^^
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py", line 129, in _refuse
+    self.assertEqual(response.status_code, 409, response.text)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 200 != 409 : {"sealed":true,"already_sealed":true}
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.111s
+
+FAILED (failures=3)

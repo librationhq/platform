@@ -1,0 +1,237 @@
+{
+  "results": [
+    {
+      "label": "baseline",
+      "tests": 12,
+      "failure_count": 0,
+      "error_count": 0,
+      "http_entries": 0,
+      "expected_observation": true,
+      "assertion_ends": []
+    },
+    {
+      "label": "independent_mixed",
+      "tests": 2,
+      "failure_count": 0,
+      "error_count": 0,
+      "http_entries": 0,
+      "expected_observation": true,
+      "assertion_ends": []
+    },
+    {
+      "label": "M1_omitted_gate",
+      "tests": 1,
+      "failure_count": 1,
+      "error_count": 0,
+      "http_entries": 1,
+      "expected_observation": true,
+      "assertion_ends": [
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}"
+      ]
+    },
+    {
+      "label": "M2_cardwide_web",
+      "tests": 1,
+      "failure_count": 1,
+      "error_count": 0,
+      "http_entries": 1,
+      "expected_observation": true,
+      "assertion_ends": [
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}"
+      ]
+    },
+    {
+      "label": "M3_early_already_sealed",
+      "tests": 2,
+      "failure_count": 3,
+      "error_count": 0,
+      "http_entries": 3,
+      "expected_observation": true,
+      "assertion_ends": [
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}",
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}",
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}"
+      ]
+    },
+    {
+      "label": "M4_sms_only",
+      "tests": 1,
+      "failure_count": 5,
+      "error_count": 0,
+      "http_entries": 6,
+      "expected_observation": true,
+      "assertion_ends": [
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}",
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}",
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}",
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}",
+        "AssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}"
+      ]
+    },
+    {
+      "label": "M5_SQL_filters_nonweb",
+      "tests": 1,
+      "failure_count": 1,
+      "error_count": 0,
+      "http_entries": 1,
+      "expected_observation": true,
+      "assertion_ends": [
+        "AssertionError: 404 != 409 : {\"detail\":\"unknown report\"}"
+      ]
+    },
+    {
+      "label": "M6_no_old_web_CAS",
+      "tests": 1,
+      "failure_count": 1,
+      "error_count": 0,
+      "http_entries": 2,
+      "expected_observation": true,
+      "assertion_ends": [
+        "+ contact_attempted"
+      ]
+    },
+    {
+      "label": "C1_late_refusal_rollback",
+      "tests": 12,
+      "failure_count": 1,
+      "error_count": 0,
+      "http_entries": 28,
+      "expected_observation": false,
+      "assertion_ends": [
+        "+ ['spine_app', 'spine_app']"
+      ]
+    }
+  ],
+  "child_exit": 1,
+  "monotonic_seconds": 138.39022941701114,
+  "started": "2026-09-28T19:30:29.838310+00:00",
+  "completed": "2026-09-28T19:32:48.952879+00:00",
+  "tests_run_total": 33,
+  "all_expected": false,
+  "closure": {
+    "observed_ids": 9,
+    "unique_volumes": 9,
+    "checks": 18,
+    "exact_identity_set": true,
+    "all_positive_absent": true,
+    "first_journal_identity_set_exact": true,
+    "name_created_match": true,
+    "observer_errors": [],
+    "reaped": true,
+    "group_gone": true,
+    "timeout": false,
+    "port_free_recorded": true,
+    "name_absent_recorded": true,
+    "source_unchanged_recorded": true,
+    "fresh_runtime_check": false
+  },
+  "independent_mixed": [
+    {
+      "old_seal": false,
+      "responses": [
+        {
+          "channel": "member_sms",
+          "status": 409,
+          "body": {
+            "detail": "This endpoint cannot confirm a web deflection for this report."
+          }
+        },
+        {
+          "channel": "member_web",
+          "status": 200,
+          "body": {
+            "sealed": true,
+            "already_sealed": false
+          }
+        }
+      ],
+      "before_overlay": "engaged",
+      "after_overlay": "contact_attempted",
+      "report_rows_unchanged": true,
+      "after_events": [
+        [
+          "50bbaab3-2744-42b3-9d5a-3388f2995cc0",
+          "redirect.contact_attempted",
+          {
+            "_actor": {
+              "ref": "member_web_surface",
+              "type": "system_job"
+            },
+            "surface": "member_web",
+            "report_ref": "f0dc3eb1-0270-490d-bb81-2aedf17cd9e6"
+          },
+          "2026-09-28 19:31:01.244416+00",
+          false
+        ],
+        [
+          "90e9d875-a259-416b-900d-6b0d116785cf",
+          "redirect.deflection_sealed",
+          {
+            "_actor": {
+              "ref": "member_web_surface",
+              "type": "system_job"
+            },
+            "surface": "member_web",
+            "report_ref": "f0dc3eb1-0270-490d-bb81-2aedf17cd9e6"
+          },
+          "2026-09-28 19:31:01.244416+00",
+          false
+        ]
+      ]
+    },
+    {
+      "old_seal": true,
+      "responses": [
+        {
+          "channel": "member_sms",
+          "status": 409,
+          "body": {
+            "detail": "This endpoint cannot confirm a web deflection for this report."
+          }
+        },
+        {
+          "channel": "member_web",
+          "status": 200,
+          "body": {
+            "sealed": true,
+            "already_sealed": true
+          }
+        }
+      ],
+      "before_overlay": "engaged",
+      "after_overlay": "contact_attempted",
+      "report_rows_unchanged": true,
+      "after_events": [
+        [
+          "68bed453-34cf-4694-8c37-d3e5e3e0acfe",
+          "redirect.deflection_sealed",
+          {
+            "_actor": {
+              "ref": "member_web_surface",
+              "type": "system_job"
+            },
+            "surface": "member_web",
+            "report_ref": "fe6d8a06-63b9-4343-82f8-a458fa8101f8"
+          },
+          "2026-09-28 19:31:01.274485+00",
+          false
+        ],
+        [
+          "cfefe205-5206-4d83-bb25-e1055b3a1d82",
+          "redirect.contact_attempted",
+          {
+            "_actor": {
+              "ref": "member_web_surface",
+              "type": "system_job"
+            },
+            "surface": "member_web",
+            "report_ref": "fe6d8a06-63b9-4343-82f8-a458fa8101f8"
+          },
+          "2026-09-28 19:31:01.284776+00",
+          false
+        ]
+      ]
+    }
+  ],
+  "qualification": "Six mutants have behavioral failures; C1 app-role failure is probe copied-globals mismatch, not product leak. No retry after finish/stop direction."
+}

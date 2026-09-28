@@ -1,0 +1,13 @@
+{
+  "head": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "tree": "f0ebb4244b472af00a7f13b113fedf1082c011d5",
+  "parent": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n296\t0\tpackages/spine/tests/test_deflection_channel.py\n",
+  "paths": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/tests/test_deflection_channel.py"
+  ],
+  "product_unchanged": true,
+  "clean": true,
+  "witness_sha256": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c"
+}

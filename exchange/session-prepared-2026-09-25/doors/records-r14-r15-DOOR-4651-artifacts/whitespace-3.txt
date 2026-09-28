@@ -1,0 +1,44 @@
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt:62: new blank line at EOF.
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:10: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:12: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:14: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:18: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:30: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:32: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt:35: trailing whitespace.
++    
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:266: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:268: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:272: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:388: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:410: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:467: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:489: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:512: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:518: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:525: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff:536: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stdout.txt:30: new blank line at EOF.
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stderr.txt:134: new blank line at EOF.
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stdout.txt:151: new blank line at EOF.
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stderr.txt:740: new blank line at EOF.
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt:492: trailing whitespace.
++ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 
+exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt:746: new blank line at EOF.

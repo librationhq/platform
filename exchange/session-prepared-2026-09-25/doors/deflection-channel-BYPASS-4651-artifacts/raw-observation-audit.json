@@ -1,0 +1,241 @@
+[
+  {
+    "run": "deflection-channel-predecessor-r1",
+    "source": "member_sms",
+    "status": 200,
+    "body": {
+      "sealed": true,
+      "already_sealed": false
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "contact_attempted",
+    "report_unchanged": true,
+    "state_unchanged": false,
+    "new_events": [
+      [
+        "1cfda6bd-0ca2-42a8-8671-2bcfe1b76167",
+        "redirect.contact_attempted",
+        {
+          "_actor": {
+            "ref": "member_web_surface",
+            "type": "system_job"
+          },
+          "surface": "member_web",
+          "report_ref": "551db0bb-9846-42de-bcd7-374edafc5415"
+        },
+        "2026-09-28 19:08:13.276046+00",
+        false
+      ],
+      [
+        "4e3b290e-9a24-41f5-953d-02b96e188580",
+        "redirect.deflection_sealed",
+        {
+          "_actor": {
+            "ref": "member_web_surface",
+            "type": "system_job"
+          },
+          "surface": "member_web",
+          "report_ref": "551db0bb-9846-42de-bcd7-374edafc5415"
+        },
+        "2026-09-28 19:08:13.276046+00",
+        false
+      ]
+    ]
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": [
+      409,
+      409
+    ],
+    "body": null,
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "operator_console",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "coordinator_relay",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "campus_email",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "outage_page",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "perception_self_report",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "contact_attempted",
+    "after_overlay": "contact_attempted",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "contact_attempted",
+    "after_overlay": "contact_attempted",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  },
+  {
+    "run": "deflection-channel-whole-r1",
+    "source": "member_sms",
+    "status": 409,
+    "body": {
+      "detail": "This endpoint cannot confirm a web deflection for this report."
+    },
+    "before_overlay": "engaged",
+    "after_overlay": "engaged",
+    "report_unchanged": true,
+    "state_unchanged": true,
+    "new_events": []
+  }
+]

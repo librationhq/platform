@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "label": "M1_omitted_gate",
+  "expectation": "behavioral_kill",
+  "tests_run": 1,
+  "failures": [
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_real_sms_report_refuses_without_changing_state",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 173, in test_real_sms_report_refuses_without_changing_state\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+    }
+  ],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": false,
+  "mutant_http_entries": 1,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "c12d5e57541111756edab5f1040b707fc70e5cbd68d83b434dba994e7f4b3507",
+  "expected_observation": true
+}

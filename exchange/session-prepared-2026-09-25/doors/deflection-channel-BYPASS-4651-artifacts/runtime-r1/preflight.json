@@ -1,0 +1,10 @@
+{
+  "at": "2026-09-28T19:30:29.836950+00:00",
+  "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "name": "spine-intake-test-pg-84",
+  "name_absent": true,
+  "port": 5585,
+  "port_bind_free": true,
+  "image_id": "sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a",
+  "project_imports_started": false
+}

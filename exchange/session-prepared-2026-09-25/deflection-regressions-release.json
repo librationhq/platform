@@ -1,0 +1,16 @@
+{
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "r15_lease_closed": true,
+  "worker": 82,
+  "port": 5583,
+  "timeout_seconds": 900,
+  "selectors": [
+    "packages.spine.tests.test_api",
+    "packages.spine.tests.test_sms_inbound",
+    "packages.spine.tests.test_console_holds",
+    "packages.spine.tests.test_overlay_release",
+    "packages.spine.tests.test_journey_1_member_reports",
+    "packages.spine.tests.test_journey_3_recipient_guided"
+  ],
+  "scope": "Root sole DB worker; six unchanged API/SMS/hold/release/positive journey modules including lawful SMS-to-notice-web; no weakening or test rewrite."
+}

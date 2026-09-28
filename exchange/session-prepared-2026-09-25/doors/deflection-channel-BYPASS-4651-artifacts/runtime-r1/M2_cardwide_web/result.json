@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "label": "M2_cardwide_web",
+  "expectation": "behavioral_kill",
+  "tests_run": 1,
+  "failures": [
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_mixed_card_checks_requested_report_before_and_after_web_seal",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 214, in test_mixed_card_checks_requested_report_before_and_after_web_seal\n    self._refuse(sms)\n    ~~~~~~~~~~~~^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":false}\n"
+    }
+  ],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": false,
+  "mutant_http_entries": 1,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "aa6197d684a8ddd297c73ae354e9a5b3dfa20422e33356570099f6124be4498f",
+  "expected_observation": true
+}

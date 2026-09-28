@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-09-28T19:38:11.975Z",
+  "usage": {
+    "input_tokens": 328517837,
+    "cached_input_tokens": 321068800,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1617551,
+    "reasoning_output_tokens": 537514,
+    "total_tokens": 330135388
+  },
+  "scope": "Cumulative root only. Cached input and reasoning output are subsets; no child aggregate or dollar claim."
+}

@@ -1,0 +1,28 @@
+{
+  "started": "2026-09-28T19:27:28.991206+00:00",
+  "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_deflection_channel"
+  ],
+  "pid": 17517,
+  "returncode": 0,
+  "elapsed_seconds": 16.121228583011543,
+  "timeout": false,
+  "reaped": true,
+  "group_gone": true,
+  "owned": {
+    "8a096e7bc01cf693f3acf1e0b8ed9db329c0ad82523035364b907b5d05aa2fb9": {
+      "name": "/spine-intake-test-pg-83",
+      "created": "2026-09-28T19:27:29.338471964Z",
+      "volumes": [
+        "eb9ca52c6902cbbe3fafce1757e6153cbf38d6dcbbc3f97a83e146c5509eb5c8"
+      ]
+    }
+  },
+  "observer_errors": []
+}

@@ -1,0 +1,28 @@
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:8: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:10: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:14: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:130: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:152: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:209: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:231: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:254: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:260: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:267: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-first-product.diff:278: trailing whitespace.
++ 
+exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stderr.txt:738: new blank line at EOF.
+exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt:492: trailing whitespace.
++ ↓ src/console/Ledger.test.tsx > PR77 bounded as-recorded Ledger > refuses an incomplete or naive cutoff without another request: 
+exchange/session-prepared-2026-09-25/ledger-cutoff-predecessor-red-r1/stdout.txt:746: new blank line at EOF.
+exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r1/vitest/stdout.txt:410: new blank line at EOF.
+exchange/session-prepared-2026-09-25/ledger-cutoff-verification-r2/vitest/stdout.txt:410: new blank line at EOF.

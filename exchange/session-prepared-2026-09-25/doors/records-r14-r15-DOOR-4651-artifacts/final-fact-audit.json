@@ -1,0 +1,153 @@
+{
+  "checked_at": "2026-09-28T19:06:21.944011+00:00",
+  "insertions": 68268,
+  "deletions": 0,
+  "binary_paths": [
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/desktop-cutoff.png",
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/narrow-cutoff-focus.png",
+    "exchange/session-prepared-2026-09-25/ledger-cutoff-browser-r1/narrow-cutoff-limits.png"
+  ],
+  "per_commit_prefixes": [
+    {
+      "parent": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "head": "67449c558263b48b03d641f97832f55635f1bab0",
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "old_bytes": 514382,
+      "new_bytes": 517234,
+      "prefix": true
+    },
+    {
+      "parent": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "head": "67449c558263b48b03d641f97832f55635f1bab0",
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "old_bytes": 163892,
+      "new_bytes": 163892,
+      "prefix": true
+    },
+    {
+      "parent": "2958e3e0b24e9c2713d2ad4d4bf588153b8b1b2d",
+      "head": "67449c558263b48b03d641f97832f55635f1bab0",
+      "path": "exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md",
+      "old_bytes": 217586,
+      "new_bytes": 219154,
+      "prefix": true
+    },
+    {
+      "parent": "67449c558263b48b03d641f97832f55635f1bab0",
+      "head": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "old_bytes": 517234,
+      "new_bytes": 524103,
+      "prefix": true
+    },
+    {
+      "parent": "67449c558263b48b03d641f97832f55635f1bab0",
+      "head": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "old_bytes": 163892,
+      "new_bytes": 166141,
+      "prefix": true
+    },
+    {
+      "parent": "67449c558263b48b03d641f97832f55635f1bab0",
+      "head": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "path": "exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md",
+      "old_bytes": 219154,
+      "new_bytes": 221578,
+      "prefix": true
+    },
+    {
+      "parent": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "old_bytes": 524103,
+      "new_bytes": 528518,
+      "prefix": true
+    },
+    {
+      "parent": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "old_bytes": 166141,
+      "new_bytes": 168389,
+      "prefix": true
+    },
+    {
+      "parent": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+      "path": "exchange/session-prepared-2026-09-25/scripts/cost-ledger-2026-09-26.md",
+      "old_bytes": 221578,
+      "new_bytes": 223344,
+      "prefix": true
+    }
+  ],
+  "manifests": [
+    {
+      "name": "reviewed-local-integration-r14-root.manifest.json",
+      "entries": 9,
+      "exact": 9,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "reviewed-local-integration-r15-root.manifest.json",
+      "entries": 9,
+      "exact": 9,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "as-recorded-console-root.manifest.json",
+      "entries": 93,
+      "exact": 93,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "doors/as-recorded-console-DOOR-4645.manifest.json",
+      "entries": 123,
+      "exact": 123,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "doors/as-recorded-console-DOOR-4651-manifest.json",
+      "entries": 250,
+      "exact": 250,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "doors/as-recorded-console-DOOR-4651-manifest.before-case-count-correction.json",
+      "entries": 247,
+      "exact": 246,
+      "historical_prefix_only": 1
+    },
+    {
+      "name": "doors/as-recorded-console-FRONTIER-4651-manifest.json",
+      "entries": 25,
+      "exact": 25,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "doors/records-pr74-76-DOOR-4645.manifest.json",
+      "entries": 7,
+      "exact": 7,
+      "historical_prefix_only": 0
+    },
+    {
+      "name": "makers/next-committed-frontier-4650-artifacts/manifest.json",
+      "entries": 2,
+      "exact": 1,
+      "historical_prefix_only": 1
+    },
+    {
+      "name": "makers/next-committed-frontier-4650-artifacts/final-manifest.json",
+      "entries": 4,
+      "exact": 4,
+      "historical_prefix_only": 0
+    }
+  ],
+  "wrapper_r15_exact_label_source_derivation": true,
+  "copy_classes": {
+    "exact": 235,
+    "account_only": 92,
+    "vendor_only": 2,
+    "both": 5
+  }
+}

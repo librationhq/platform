@@ -1,0 +1,15 @@
+{
+  "label": "independent_mixed",
+  "expectation": "positive_controls",
+  "tests_run": 2,
+  "failures": [],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": true,
+  "mutant_http_entries": 0,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "f7712bf8552078dbc21c9d78f9e0cde3e919c3a2c7aee7bccf0de781610edd85",
+  "expected_observation": true
+}

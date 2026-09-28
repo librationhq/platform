@@ -1,0 +1,298 @@
+*Landed copy: 31 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "created_utc": "2026-09-28T18:54:11.682019+00:00",
+  "scope": "T0 independent source/design review; no project imports, tests or runtime",
+  "metadata": {
+    "product_commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+    "product_tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+    "r15_commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+    "r15_tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+    "r15_changed_paths": [
+      "M\tweb/src/console/Ledger.test.tsx",
+      "M\tweb/src/console/Ledger.tsx",
+      "M\tweb/src/console/console-shell.css"
+    ],
+    "records_commit": "1729efb08911c6c02a74775ae34a8731c00b5f4b"
+  },
+  "verified_original_artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650.md",
+      "bytes": 22263,
+      "sha256": "d41697bcbaed68b9956593de73956cdeb241f80587656d155b5e6ca96782fb5f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/inputs.json",
+      "bytes": 13152,
+      "sha256": "d4cedd5f3a898110d3088056822dd6a1761b2e97ad2de9a376db1b9409e69f1b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/manifest.json",
+      "bytes": 577,
+      "sha256": "871c491215ea77c39da387257ce986e44a05e5fcf7dcf705b7a7d96c50f3c6cb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/cross-channel-inputs.json",
+      "bytes": 10778,
+      "sha256": "ae992bfc20d176d33f1fb12a0d8641ca58db3f61b30a1b557e3865cd3413f529"
+    }
+  ],
+  "original_prefix_verified": {
+    "bytes": 17529,
+    "sha256": "5b7b523ad685def23e92552c3b859fa3cec09962b41ab49063f439ce76d8cfd7"
+  },
+  "source_receipts": [
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/api/app.py",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "read_scope": "90\u2013175, 228\u2013280, 375\u2013650, 695\u2013831; targeted route/connection search",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "web/src/ReportPage.tsx",
+      "bytes": 8878,
+      "sha256": "4e7012b1d368474ae382bfda8479bac7535230438bf59b5a4e1a1e7436e78c51",
+      "read_scope": "whole 1\u2013239",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/triage/release.py",
+      "bytes": 4585,
+      "sha256": "56bc74e3fd2b54e75371155ee5a4334a4290e15b867b49bcb3fcceaab1f6ddd3",
+      "read_scope": "whole 1\u201384",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_api.py",
+      "bytes": 34340,
+      "sha256": "a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e",
+      "read_scope": "1\u2013105, 145\u2013260, 246\u2013412; targeted route search",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_sms_inbound.py",
+      "bytes": 21633,
+      "sha256": "893aa306e6e3775bea3a8c27de8aee6a87fb6d52ac86d9cd0fb985e1960ffc42",
+      "read_scope": "80\u2013130",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "bytes": 46691,
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "read_scope": "70\u2013105, 392\u2013455, 594\u2013632; targeted deflection/continuation search",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "bytes": 32110,
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "read_scope": "305\u2013365",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/tests/db_util.py",
+      "bytes": 3843,
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "read_scope": "whole 1\u201382; source only",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "packages/spine/intake/damper.py",
+      "bytes": 78102,
+      "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a",
+      "read_scope": "943\u2013984",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "bytes": 1644,
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+      "read_scope": "whole; source_channel_check census in migrations",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "ARCHITECTURE.md",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "read_scope": "829\u2013860, 1314\u20131377; bounded deflection/cross-channel/continuation/SMS-report search",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "GROUNDWORK.md",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "read_scope": "63\u201385; bounded deflection/cross-channel/continuation/SMS-report search",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "read_scope": "48\u201359; AC-4 used",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "read_scope": "1\u201350; ruling100 used",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "evidence/maps/journeys-2026-09-24.md",
+      "bytes": 82664,
+      "sha256": "e56e9751200e9b5a3213407d63a64f8f145b810609401ea8545fc1a5eb13e63d",
+      "read_scope": "91\u2013115; historical map only",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/SEATED_SENTENCES_2026-09-24.md",
+      "bytes": 5527,
+      "sha256": "e7114ed84f84c35d8f33fad0d0b736403c0cc203571065b6adf6d613d668366a",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-02.md",
+      "bytes": 7758,
+      "sha256": "415fc5f903f9340ac9b5c0bca904fad464cd48718c9eb943b49ba08b85f27ca7",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-03.md",
+      "bytes": 13686,
+      "sha256": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-05.md",
+      "bytes": 6175,
+      "sha256": "746fd5d4c6526bc39cdd1f0e073f19f3b87eca995d3e078dfcd0898baab7d0fa",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-08.md",
+      "bytes": 40577,
+      "sha256": "2af15abbbb987dc16351b406350e8e550052621cea8d30662a4f391b015855bd",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-12.md",
+      "bytes": 20139,
+      "sha256": "c9da669d366df893f085dd46859236c0cbd853600e8594542ba6fb84a8f01c46",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-13.md",
+      "bytes": 6393,
+      "sha256": "b10c87a37cd376fea4d7f719076e459814cce77366e464928dffc4a068b82b02",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-15.md",
+      "bytes": 17489,
+      "sha256": "b428a90075c3e137bbd26f067a2db77c79c9d50e45710e244942f576d3ec00b2",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-23.md",
+      "bytes": 13301,
+      "sha256": "bf0b405f4a2d5419484c7f2fde244abebfb9910865ff0db7c2f33989fbf6676c",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "path": "exchange/RULINGS_2026-09-26.md",
+      "bytes": 7973,
+      "sha256": "45c630dbf0445db525c243a27f001bc8276f25bc6de027a951dea19c2ed7b61a",
+      "read_scope": "bounded deflection/cross-channel/continuation/SMS-report phrase search only; not whole-text review",
+      "matches_provided_whole_blob_receipt": true
+    },
+    {
+      "repository": "~/Work/.libration-platform-worktrees/claude-continuation-20260923",
+      "commit": "1729efb08911c6c02a74775ae34a8731c00b5f4b",
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "bytes": 166141,
+      "sha256": "80e6097f642ebe50c90f8fb8acd946de8eef0137eddbea6a49c38b90b00a0ec5",
+      "read_scope": "970\u2013980, complete PR76 five fields and source hold",
+      "matches_provided_whole_blob_receipt": true
+    }
+  ],
+  "provided_input_entry_counts": {
+    "inputs.json": 31,
+    "cross-channel-inputs.json": 25
+  },
+  "qualification": "The four final-manifest artifacts and original prefix were independently byte-verified. The 27 unique source receipts here bind my actual bounded reads/searches; I did not independently review or verify all 56 provided source/input entries. Whole blob hashing does not claim whole text review. No forbidden source was opened merely to expand receipt verification.",
+  "read_errors": [
+    "Guessed web/src/member/ReportPage.tsx failed git show; corrected actual web/src/ReportPage.tsx read.",
+    "Guessed test_journey_3_operator_error.py failed git show; corrected actual test_journey_3_recipient_guided.py read."
+  ]
+}

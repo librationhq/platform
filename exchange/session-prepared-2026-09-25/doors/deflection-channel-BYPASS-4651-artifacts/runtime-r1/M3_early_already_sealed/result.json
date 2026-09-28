@@ -1,0 +1,30 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "label": "M3_early_already_sealed",
+  "expectation": "behavioral_kill",
+  "tests_run": 2,
+  "failures": [
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched (overlay='engaged')",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 234, in test_legacy_false_sms_seals_remain_untouched\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}\n"
+    },
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_legacy_false_sms_seals_remain_untouched (overlay='contact_attempted')",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 234, in test_legacy_false_sms_seals_remain_untouched\n    self._refuse(report)\n    ~~~~~~~~~~~~^^^^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}\n"
+    },
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 223, in test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers\n    self._refuse(sms)\n    ~~~~~~~~~~~~^^^^^\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 129, in _refuse\n    self.assertEqual(response.status_code, 409, response.text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 200 != 409 : {\"sealed\":true,\"already_sealed\":true}\n"
+    }
+  ],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": false,
+  "mutant_http_entries": 3,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "d4421fd11e163f3cf5bb0428d512add46a6d2a51ce50e87cf835e98cf481e243",
+  "expected_observation": true
+}

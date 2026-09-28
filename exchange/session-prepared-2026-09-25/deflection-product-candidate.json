@@ -1,0 +1,8 @@
+{
+  "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+  "parent": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "product_numstat": "10\t3\tpackages/spine/api/app.py\n",
+  "unit_numstat": "2\t1\tARCHITECTURE_MAP.md\n10\t3\tpackages/spine/api/app.py\n296\t0\tpackages/spine/tests/test_deflection_channel.py\n",
+  "clean": true
+}

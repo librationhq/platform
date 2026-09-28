@@ -1,0 +1,57 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "Complete independent source-only design account; no runtime or source action",
+  "preserved_report_prefix": {
+    "bytes": 17328,
+    "sha256": "954d854f5ccacf86d36c123cbcd1aef5f4e381f7e0bdab683f9747d4a505e274"
+  },
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.md",
+      "bytes": 18737,
+      "sha256": "907454434a40cfb39bbc0364910260bcee3dec9f98fe5ebb0fb4aeaa38c8cba8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.sources.json",
+      "bytes": 15332,
+      "sha256": "ee05449bebe152a55655564b71e1744d074822144f50db34bd35a9e2c182b482"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/deflection-channel-design-review-4645.md",
+      "bytes": 4681,
+      "sha256": "9a418c3e71b7568d6bed44b71ebef2a092ca0c87010d4ef371cbc92119d7606e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650.md",
+      "bytes": 22263,
+      "sha256": "d41697bcbaed68b9956593de73956cdeb241f80587656d155b5e6ca96782fb5f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/final-manifest.json",
+      "bytes": 1299,
+      "sha256": "486a0233edad5d89cda6da2f0b9c5b0a62141b7bc91154fd880745d50d19ee7c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/inputs.json",
+      "bytes": 13152,
+      "sha256": "d4cedd5f3a898110d3088056822dd6a1761b2e97ad2de9a376db1b9409e69f1b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/cross-channel-inputs.json",
+      "bytes": 10778,
+      "sha256": "ae992bfc20d176d33f1fb12a0d8641ca58db3f61b30a1b557e3865cd3413f529"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650-artifacts/manifest.json",
+      "bytes": 577,
+      "sha256": "871c491215ea77c39da387257ce986e44a05e5fcf7dcf705b7a7d96c50f3c6cb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.manifest.json",
+      "bytes": 2441,
+      "sha256": "84b5bd53affd8efe3fcbfb75b240294174e0f9fea4b3a200f367e537f18328f4"
+    }
+  ],
+  "source_receipts": "deflection-channel-DESIGN-DOOR-4645.sources.json"
+}

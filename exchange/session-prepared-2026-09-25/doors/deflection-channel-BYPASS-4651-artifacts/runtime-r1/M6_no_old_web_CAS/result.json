@@ -1,0 +1,22 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "label": "M6_no_old_web_CAS",
+  "expectation": "behavioral_kill",
+  "tests_run": 1,
+  "failures": [
+    {
+      "test": "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers",
+      "traceback": "Traceback (most recent call last):\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 225, in test_old_web_seal_engaged_refuses_sms_sibling_and_web_recovers\n    after = self._web_success(web, already=True)\n  File \"~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_deflection_channel.py\", line 140, in _web_success\n    self.assertEqual(after[\"card\"][\"overlay\"], \"contact_attempted\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'engaged' != 'contact_attempted'\n- engaged\n+ contact_attempted\n\n"
+    }
+  ],
+  "errors": [],
+  "skipped": [],
+  "unexpected_successes": [],
+  "expected_failures": [],
+  "was_successful": false,
+  "mutant_http_entries": 2,
+  "dispatched_call_identity_verified": true,
+  "handler_sha256": "039b1171c5630da2405cc25e0f73e81d0f6b8bf97dc9d182487b77d3ae5993e7",
+  "expected_observation": true
+}

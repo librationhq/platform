@@ -1,0 +1,426 @@
+*Landed copy: 82 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "schema": "PR79-bypass-final-accounting-v1",
+  "created_utc": "2026-09-28T19:38:25.309227+00:00",
+  "verdict": "INCOMPLETE; final bypass signature withheld; no rerun authorized",
+  "source": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.md",
+    "bytes": 15330,
+    "sha256": "69a15fd1f9812762f6ad71cf063a639fc7a4f10454acfe1238a99b8b3c567511"
+  },
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/committed-state-audit.json",
+      "bytes": 9944,
+      "sha256": "4a99b4f6a6f7917a597cec953ba2acd82ec7700ed7a7cbe3b15d96d6eef4dbd8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/controller.py",
+      "bytes": 5734,
+      "sha256": "932bd4a8e0ecc54188e99142943ceea4064328f2f06b971ba01117cba7556795"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/final-record-audit.json",
+      "bytes": 6588,
+      "sha256": "d665eecaaa23e1aad197cbdef41e601025380312013e01be7d96826a08cfa827"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/frozen-unit.diff",
+      "bytes": 17874,
+      "sha256": "043f391aae7753e1f77ec804912b00dd2e6143e452a9b98d0ae907ae9b3ff74e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/initial-manifest-check.json",
+      "bytes": 5863,
+      "sha256": "1cb6b2750d87f2dd0c8917bfa9bbcb9cd9a40f00e987d8a52e7af024f48cf3ba"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/maker-initial-prefix.md",
+      "bytes": 6125,
+      "sha256": "8b13e317cc7bbcad32e94d94157a0cb2a27e3ac8ba4c6ff48a9d4ad41430548b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/probe.py",
+      "bytes": 11228,
+      "sha256": "c662c674877f092d1183f37bf55431c26e7c829ff98ce51078c1e01b51a7c46f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/raw-observation-audit.json",
+      "bytes": 6296,
+      "sha256": "4f8b8c94d4c20a8a5b63ab121812ddd56c9d90fada2acf39f5055bc831c18d29"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/records-only-stop-direction.txt",
+      "bytes": 1316,
+      "sha256": "ee11433ebb099c080edf4a837d92fc9add6db13b4656bf63f675eb68b3731eae"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/ruling100-receipt.json",
+      "bytes": 320,
+      "sha256": "f635774e404c3f5f50aa23203e19e713f7f4fc2d1017b93a561517c7f34f796f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-preflight-approved-raw.json",
+      "bytes": 3743,
+      "sha256": "b0f14047cd73958b3153934d198824d4d77dc6c9a3051b50a34beb921f4b6885"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-preflight-raw.json",
+      "bytes": 611,
+      "sha256": "4e2e7c2184826b530d1e5dfe8162c76426f44c85fcb244c42632dc090ef03b82"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-preflight.json",
+      "bytes": 273,
+      "sha256": "87d28f9291d1e2b80811e5e20b3b07cd3e31b1abac07ac746e660de8ecfb1d2b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/C1_late_refusal_rollback/handler.py.txt",
+      "bytes": 6249,
+      "sha256": "604e06a124d11d22f4ae5c3d5baca1a5ee0137223b842600d91134323670e55d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/C1_late_refusal_rollback/result.json",
+      "bytes": 1177,
+      "sha256": "06aa3f789d230540b2e4cd3a2186dfcefb44809ed338e49fdd95ce2bec412920"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/C1_late_refusal_rollback/unittest.txt",
+      "bytes": 3283,
+      "sha256": "c9219d208b65febe956e9c32f8378957d1508f3a5955feb96d09666717868807"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M1_omitted_gate/handler.py.txt",
+      "bytes": 6024,
+      "sha256": "4752add3d477f1b6dec0821cfafa7464c3c1c69b54782342accfa25ba2b10994"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M1_omitted_gate/result.json",
+      "bytes": 1235,
+      "sha256": "8aa7daf3348deccf67c42584bae5aadf080a45483d6ed4e609fdec52d9a0c068"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M1_omitted_gate/unittest.txt",
+      "bytes": 1246,
+      "sha256": "e4c4eab4e645879d16a71cacc470f64019820b4777fce1e6ec742c9d080f4711"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M2_cardwide_web/handler.py.txt",
+      "bytes": 6442,
+      "sha256": "1e1c36684f4205d3e87c28f90749d9f420c123d95c684aa400b4475d0fa507ec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M2_cardwide_web/result.json",
+      "bytes": 1257,
+      "sha256": "2b168e97e7d69126e27a1238532cf6b4ae4ee2eade6f5bec8cad53199d0c6d02"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M2_cardwide_web/unittest.txt",
+      "bytes": 1310,
+      "sha256": "b589339bf78a56ef2812c080c4c34bf12b42fbbcf3d64bd891b5e1dd3f926941"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M3_early_already_sealed/handler.py.txt",
+      "bytes": 6356,
+      "sha256": "6d4ecd35545f0c8fdea54993c77151f10fe3539a1ff423c4723c0fb2e2d9ba9c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M3_early_already_sealed/result.json",
+      "bytes": 2914,
+      "sha256": "664f0e4b929caf0bf6a579366aa43d1024592d1ef3ddd5431507ea02718c8f93"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M3_early_already_sealed/unittest.txt",
+      "bytes": 3749,
+      "sha256": "9a0dd49f6c46b6258896bf1f23e6a0de7cfc7526a8c8db4157e040cf0c385819"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M4_sms_only/handler.py.txt",
+      "bytes": 6242,
+      "sha256": "828c7bc81dfdecad9dc84053b7a5706d834617fe7232cdea5647899c784cdad8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M4_sms_only/result.json",
+      "bytes": 4756,
+      "sha256": "8bdcf97bb339273afe12fff7cafe439b2642ddcbbdf4256508a4787534dcab6f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M4_sms_only/unittest.txt",
+      "bytes": 6537,
+      "sha256": "c25cd740482b4829b61dc0fca412aa86bdbc8ebae9462ea5c7c6a249ecc54afa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M5_SQL_filters_nonweb/handler.py.txt",
+      "bytes": 6285,
+      "sha256": "8197b0f7c52ad42dbd573423c90b7ab69cd66f139e5e4fcf7ec41c0ab21fa9fa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M5_SQL_filters_nonweb/result.json",
+      "bytes": 1230,
+      "sha256": "ea12b484b6cd444b103296706d68b7d4bb0d7081ef754295f1edfd78cf8dc5ce"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M5_SQL_filters_nonweb/unittest.txt",
+      "bytes": 1235,
+      "sha256": "bf5065a93f5ba37b7748f1775d8364a12941d84c139f68dd33f83a145a577a26"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M6_no_old_web_CAS/handler.py.txt",
+      "bytes": 6259,
+      "sha256": "6a47b9233790b1b4f9a77042d28b565d5e663d3ff5ff2d88c50a1bdc3e5d917c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M6_no_old_web_CAS/result.json",
+      "bytes": 1289,
+      "sha256": "803f36015f22912ddd3aebcdf13b8c89162c724d1758ee12c56dc8990a6f7a3b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M6_no_old_web_CAS/unittest.txt",
+      "bytes": 1327,
+      "sha256": "90d7c18eb8e9f31cf8fcb97f11ba303ce7a7b1cc6f3c8fc73f6a27f95fb4cf31"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/baseline/result.json",
+      "bytes": 407,
+      "sha256": "f97751a5dcb427c6c789634566f0ae41a85d0bb1edc80bc9b563ad2550840d73"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/baseline/unittest.txt",
+      "bytes": 2394,
+      "sha256": "0d7aa9cae534c9a09e3ccef9e97c5bf0c87adef17af77770bc9e1173c5ff5642"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/independent_mixed/result.json",
+      "bytes": 418,
+      "sha256": "ea7327660f534c12c426150c29dc50f99e53c6812270222bc465ee10d4aa0163"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/independent_mixed/unittest.txt",
+      "bytes": 327,
+      "sha256": "b5c8c60e80f4544336bbd8550103e73896f7dc9355d68081067a55759b469fdb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/invocation.json",
+      "bytes": 595,
+      "sha256": "0306fd1df00b66dffe674c7bf2ef4899ebbfba9b74571659dea15adb151ea80a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/observations.jsonl",
+      "bytes": 4839,
+      "sha256": "e7b95b1aa8118f4634c40f0aa751f01e776e6e62840994dbda9627550d7c6f49"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/pre-cleanup.json",
+      "bytes": 3263,
+      "sha256": "660a6b60a038e951f2924ff65681d116646409fcdf29c93cac70ab0059de2223"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/preflight.json",
+      "bytes": 328,
+      "sha256": "16ee5a03f1613b01543f5667162a0fb3ca72318fffdd722c8575474018c9a491"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/result.json",
+      "bytes": 8872,
+      "sha256": "e71c6b2bc84dc4f0e3f9e3451df01b49b1a67c15ef22f5fc471e454eef2350d0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/stderr.txt",
+      "bytes": 271,
+      "sha256": "343b0a9c2becdc600364e2fc4b9fdedb5dc2d56f93f643766031b1e82f534ab2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/stdout.txt",
+      "bytes": 120027,
+      "sha256": "406fbf2c494b8b90b1efde08d5a8bf7af016a2fecd6fc220751dc3d384f81561"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/summary.json",
+      "bytes": 15683,
+      "sha256": "de92c42747fbdbab85832c15d671b70453afc0a2800f38f6ae2b2813cd38453f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/source-receipts.json",
+      "bytes": 2001,
+      "sha256": "6370d4012077846d89089bedb083bdb1fe8e5b3336ac26cb9603c1b5ffbc17e8"
+    }
+  ],
+  "original_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/deflection-channel-bypass-review-4651.md",
+      "bytes": 4905,
+      "sha256": "10bf6654ee95bacaa2ffea6a9b7b9edf48cc51ac5d879a861088184123cf97ec"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/observations.jsonl",
+      "bytes": 538,
+      "sha256": "d5fec5be8a5bc86e5da401590adb4379243273f7caf1d44cd3dc8c3cb5ca1006"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/pre-cleanup.json",
+      "bytes": 514,
+      "sha256": "d723e91e32f7939cf8319cfa2746fa9ae5200e4a50f57c70ed9016172b7e14c4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "e2d21d7ac7f52416310a40d3c8c05eae1a27407fee4926991bc20b6fc1dbc3c2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/result.json",
+      "bytes": 1534,
+      "sha256": "1ab9be31daeefdda640c39d79dedf2c9d4aeea0f7646fc4f4b5c9a41fd0014a1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/stderr.txt",
+      "bytes": 1517,
+      "sha256": "4dea5aaeafc51759e8920b5f83d05ad032d409f8ecffb7ad2e85cf31841c3bb7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-predecessor-r1/stdout.txt",
+      "bytes": 3711,
+      "sha256": "1c9f643b5c2b231bb10977cf491ab6c2004c76a80ee9d3912f798318dabffa6a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-product.diff",
+      "bytes": 2193,
+      "sha256": "af8147d69406db375b5bf778775044685740ce3f1d3613198de2735ddb61a477"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/observations.jsonl",
+      "bytes": 3766,
+      "sha256": "f6f295bb7ee546d34b1a7e1c499371a9f32a1344148bb6cb7d8ab3eb32d3c6cf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/pre-cleanup.json",
+      "bytes": 2171,
+      "sha256": "e12eb361277ef9f003c719b0d8388b3c6373d0d6cd063914066378121751e940"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "8e3d447e7880e2e3999c216678d7aa98b45d252b64cd6da843d387c2b9b10fbc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/result.json",
+      "bytes": 6641,
+      "sha256": "c6773c36fb0a047cbb5c7b1d38a9f5cab0a57e1f2ec01281080c0c4667c05534"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/stderr.txt",
+      "bytes": 14844,
+      "sha256": "334d6affe7629c41a76de72d1c8732c0b756b46e44dc87490d05e73ae636aff3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-regressions-r1/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-root-initial.manifest.json",
+      "bytes": 5854,
+      "sha256": "f240b4243b57c953cf9cb0494bc31880e9b6e00019e4ccd39f04f3ee509434f3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-parent-observations.json",
+      "bytes": 1983,
+      "sha256": "5b48194b7450c2252d42717c4fe4218c81bc58d140e9130b4986caba6b4d8703"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/observations.jsonl",
+      "bytes": 538,
+      "sha256": "5d5468070e72c8111ec3fa3278f89c5a043ec7817fdc9c6f4699a2ae4cc7f4cc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/pre-cleanup.json",
+      "bytes": 515,
+      "sha256": "037c31962116a1fc87a48f3842f16b8b8c899099312b2977bf92a600d0791b43"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "7c5d8af6926256948080575cfa851af53796603fc280a09dc62f2aeef1473b1a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/result.json",
+      "bytes": 1465,
+      "sha256": "dc246a79b9dabe8b4bd225ade0846a41d47931896fe4d5db1564ba4df3fef3d7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/stderr.txt",
+      "bytes": 2665,
+      "sha256": "9cbfc1a0c6c19df0ebb1bdf37d4ac0501c42cf813e03ccafb589a137d5c08723"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-channel-whole-r1/stdout.txt",
+      "bytes": 33591,
+      "sha256": "71a61906c1628136d58cdae79b5dc2aac79f2594a76f4547c80ead98b11f0c1b"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-independent-runtime-release.json",
+      "bytes": 1062,
+      "sha256": "b6371d33951c09a333fdb73272618ef55a648fe19fa6760e38c9ad6dc6b351b4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-product-candidate.json",
+      "bytes": 383,
+      "sha256": "595ad8a9de1fbe735c8fea6ddd3a8e8c8e6a8988e425578d6b15fd66f1d24e9f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/deflection-witness-install-result.json",
+      "bytes": 501,
+      "sha256": "676cd0108d2c107360513ffff6fd8f7a115feaf720a11b002da840b0916dd542"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.source-phase.manifest.json",
+      "bytes": 3046,
+      "sha256": "14714ebe39e5ef6a4f5660646292931140f0dc4cb0953c2f9997cd47724043a0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-DOOR-4651.source-phase.md",
+      "bytes": 10005,
+      "sha256": "754aadb0195940caf5379e6745e5192f9adb538eaaad00e189edb84f9b9c381e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.manifest-final.json",
+      "bytes": 2871,
+      "sha256": "6d6f2514efd99fb64eaca2b6d7b7898f7bd8c63d365ef5c42688aea9ceb54d8d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-DESIGN-DOOR-4645.md",
+      "bytes": 18737,
+      "sha256": "907454434a40cfb39bbc0364910260bcee3dec9f98fe5ebb0fb4aeaa38c8cba8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/deflection-channel-ROOT.md",
+      "bytes": 7023,
+      "sha256": "82223035d774f80e07630e17ec35175b5c96e87826882bd28a82bc7075b28019"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/next-committed-frontier-4650.md",
+      "bytes": 22263,
+      "sha256": "d41697bcbaed68b9956593de73956cdeb241f80587656d155b5e6ca96782fb5f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-deflection-channel-owned.py",
+      "bytes": 5691,
+      "sha256": "e6b49e2001c104091a1a5f5db90f5062379ef30c51af9fc1c0441b24ad3165a7"
+    }
+  ],
+  "historical_prefix": {
+    "source": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/deflection-channel-ROOT.md",
+    "bytes": 6125,
+    "sha256": "8b13e317cc7bbcad32e94d94157a0cb2a27e3ac8ba4c6ff48a9d4ad41430548b",
+    "retained_prefix_copy": {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-BYPASS-4651-artifacts/maker-initial-prefix.md",
+      "bytes": 6125,
+      "sha256": "8b13e317cc7bbcad32e94d94157a0cb2a27e3ac8ba4c6ff48a9d4ad41430548b"
+    },
+    "meaning": "Initial manifest describes the exact original prefix; appended whole is separately bound above."
+  },
+  "closure": "Existing runtime-r1/result.json and final-record-audit.json bind nine IDs/nine volumes/eighteen positive absence checks. No new probe after stop.",
+  "limitation": "C1 copied globals bypassed connection-role patch; child exit1/all_expected false preserved. Parent-reported content-filter interruption recorded; no diagnostic cause inferred."
+}

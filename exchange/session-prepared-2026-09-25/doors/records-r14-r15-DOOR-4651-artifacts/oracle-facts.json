@@ -1,0 +1,170 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "version": "r14",
+    "invocation": {
+      "started": "2026-09-28T17:14:52.740025+00:00",
+      "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "argv": [
+        "python3",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r14.py"
+      ],
+      "log": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r14-oracle.log"
+    },
+    "result": {
+      "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "started": "2026-09-28T17:14:52.740025+00:00",
+      "finished": "2026-09-28T17:27:57.937677+00:00",
+      "exit": 0,
+      "wall_seconds": 785.1887205420062,
+      "scope": "Direct oracle-wrapper subprocess returned. Resource and source closure separately recorded by wrapper and require audit."
+    },
+    "source_tree": "3ba028e1e47e7ee9a82049ae30d3f0d9cbe86cee",
+    "inventory_units": 32,
+    "inventory_unique_picks": 81,
+    "ancestor_commits": 84,
+    "observed_ids": 141,
+    "unique_volumes": 140,
+    "closure_rows": 281,
+    "closure_set_exact": true,
+    "all_positive_absence": true,
+    "journal_acquisitions_equal": true,
+    "observer_errors": [],
+    "reserved": {
+      "event": "reserved",
+      "time": "2026-09-28T17:14:52.992063+00:00",
+      "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "names": [
+        "spine-intake-test-pg",
+        "spine-intake-test-pg-1",
+        "spine-intake-test-pg-2",
+        "spine-intake-test-pg-3",
+        "spine-intake-test-pg-4",
+        "spine-intake-test-pg-5",
+        "spine-intake-test-pg-6",
+        "spine-intake-test-pg-7000",
+        "spine-scratch-pg"
+      ],
+      "ports": [
+        5501,
+        5502,
+        5503,
+        5504,
+        5505,
+        5506,
+        5507,
+        12501
+      ],
+      "docker_context": "desktop-linux",
+      "limits": "cooperative root reservation; exact-name external 350ms observations, no universal descendant/host-loss guarantee"
+    },
+    "closed_event": {
+      "event": "closed",
+      "oracle_exit": 0,
+      "observed_containers": 141,
+      "observed_volumes": 140,
+      "errors": []
+    },
+    "source_clean_recorded": true,
+    "pass_row_count": 7,
+    "waiver_row_count": 2,
+    "parent_audit": {
+      "source": "fe19e2b53ccbb58cced41d2210ed5adbc4c1ce56",
+      "oracle_exit": 0,
+      "finished": "2026-09-28T17:27:57.929883+00:00",
+      "observed_containers": 141,
+      "unique_volumes": 140,
+      "absence_checks": 281,
+      "all_observed_absent": true,
+      "ports_free": true,
+      "source_clean": true,
+      "owned_dependency_link_removed_real_target_preserved": true,
+      "parent_preliminary_errors": [],
+      "limits": "350ms exact-name observations; no universal missed-resource/descendant/host-loss guarantee"
+    }
+  },
+  {
+    "version": "r15",
+    "invocation": {
+      "started": "2026-09-28T18:35:49.224350+00:00",
+      "source": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "argv": [
+        "python3",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reviewed-integration-r15.py"
+      ],
+      "log": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-local-integration-r15-oracle.log"
+    },
+    "result": {
+      "source": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "started": "2026-09-28T18:35:49.224350+00:00",
+      "finished": "2026-09-28T18:51:12.410279+00:00",
+      "exit": 0,
+      "wall_seconds": 923.1866633330064,
+      "scope": "Direct oracle-wrapper subprocess returned. Resource and source closure separately recorded by wrapper and require audit."
+    },
+    "source_tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+    "inventory_units": 33,
+    "inventory_unique_picks": 83,
+    "ancestor_commits": 86,
+    "observed_ids": 141,
+    "unique_volumes": 140,
+    "closure_rows": 281,
+    "closure_set_exact": true,
+    "all_positive_absence": true,
+    "journal_acquisitions_equal": true,
+    "observer_errors": [],
+    "reserved": {
+      "event": "reserved",
+      "time": "2026-09-28T18:35:49.960726+00:00",
+      "source": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "names": [
+        "spine-intake-test-pg",
+        "spine-intake-test-pg-1",
+        "spine-intake-test-pg-2",
+        "spine-intake-test-pg-3",
+        "spine-intake-test-pg-4",
+        "spine-intake-test-pg-5",
+        "spine-intake-test-pg-6",
+        "spine-intake-test-pg-7000",
+        "spine-scratch-pg"
+      ],
+      "ports": [
+        5501,
+        5502,
+        5503,
+        5504,
+        5505,
+        5506,
+        5507,
+        12501
+      ],
+      "docker_context": "desktop-linux",
+      "limits": "cooperative root reservation; exact-name external 350ms observations, no universal descendant/host-loss guarantee"
+    },
+    "closed_event": {
+      "event": "closed",
+      "oracle_exit": 0,
+      "observed_containers": 141,
+      "observed_volumes": 140,
+      "errors": []
+    },
+    "source_clean_recorded": true,
+    "pass_row_count": 7,
+    "waiver_row_count": 2,
+    "parent_audit": {
+      "source": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "oracle_exit": 0,
+      "finished": "2026-09-28T18:51:12.398495+00:00",
+      "observed_containers": 141,
+      "unique_volumes": 140,
+      "absence_checks": 281,
+      "all_observed_absent": true,
+      "ports_free": true,
+      "source_clean": true,
+      "owned_dependency_link_removed_real_target_preserved": true,
+      "parent_preliminary_errors": [],
+      "limits": "350ms exact-name observations; no universal missed-resource/descendant/host-loss guarantee"
+    }
+  }
+]

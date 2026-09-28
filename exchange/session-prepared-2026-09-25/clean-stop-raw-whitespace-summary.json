@@ -1,0 +1,217 @@
+{
+  "source_diagnostic_bytes": 265673,
+  "source_diagnostic_sha256": "3ade85c2a2bb132787cb53d90e670f1db4878339c7fe6058cc0500e41d9d2cd4",
+  "exit": 2,
+  "diagnostic_count": 1868,
+  "paths": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/deflection-channel-pure-web-r1/vitest/stdout.txt",
+      "sha256": "f333e92c9bf940e4e3b33b05684aaf4bdc51d391e4b94c20011fa306da35be38",
+      "bytes": 543,
+      "diagnostics": 1,
+      "kinds": {
+        "new blank line at EOF.": 1
+      },
+      "first": [
+        [
+          11,
+          "new blank line at EOF."
+        ]
+      ],
+      "last": [
+        [
+          11,
+          "new blank line at EOF."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/frozen-unit.diff",
+      "sha256": "043f391aae7753e1f77ec804912b00dd2e6143e452a9b98d0ae907ae9b3ff74e",
+      "bytes": 17874,
+      "diagnostics": 3,
+      "kinds": {
+        "trailing whitespace.": 3
+      },
+      "first": [
+        [
+          6,
+          "trailing whitespace."
+        ],
+        [
+          8,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          8,
+          "trailing whitespace."
+        ],
+        [
+          11,
+          "trailing whitespace."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M3_early_already_sealed/unittest.txt",
+      "sha256": "5b2981fb54cd37d99289cb61b6138cc78a912a8de070fd40c0ab83ddf60e9062",
+      "bytes": 3922,
+      "diagnostics": 1,
+      "kinds": {
+        "trailing whitespace.": 1
+      },
+      "first": [
+        [
+          3,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          3,
+          "trailing whitespace."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/deflection-channel-BYPASS-4651-artifacts/runtime-r1/M4_sms_only/unittest.txt",
+      "sha256": "fe39698ff9409f420eecfd054e21256d21279961d13a649fb691ddd4af0d9bab",
+      "bytes": 6635,
+      "diagnostics": 1,
+      "kinds": {
+        "trailing whitespace.": 1
+      },
+      "first": [
+        [
+          3,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          3,
+          "trailing whitespace."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651-artifacts/commits.txt",
+      "sha256": "5a56b4686248e7863f89d40a73bfa12f027f0488913b10d9a7687de66aca2906",
+      "bytes": 44086,
+      "diagnostics": 9,
+      "kinds": {
+        "trailing whitespace.": 9
+      },
+      "first": [
+        [
+          10,
+          "trailing whitespace."
+        ],
+        [
+          12,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          209,
+          "trailing whitespace."
+        ],
+        [
+          388,
+          "trailing whitespace."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651-artifacts/whitespace-1.txt",
+      "sha256": "704a5b809a42c12769e8fde5c0febc2110c8573e256960e0a74c6e53d10e9297",
+      "bytes": 281129,
+      "diagnostics": 1822,
+      "kinds": {
+        "trailing whitespace.": 1822
+      },
+      "first": [
+        [
+          2,
+          "trailing whitespace."
+        ],
+        [
+          4,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          3642,
+          "trailing whitespace."
+        ],
+        [
+          3644,
+          "trailing whitespace."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651-artifacts/whitespace-2.txt",
+      "sha256": "2f2f2b0778a9ef23d9962f475a7796b669d4ccefbf1375eebf145db8380ad214",
+      "bytes": 1770,
+      "diagnostics": 12,
+      "kinds": {
+        "trailing whitespace.": 12
+      },
+      "first": [
+        [
+          2,
+          "trailing whitespace."
+        ],
+        [
+          4,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          22,
+          "trailing whitespace."
+        ],
+        [
+          25,
+          "trailing whitespace."
+        ]
+      ]
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/records-r14-r15-DOOR-4651-artifacts/whitespace-3.txt",
+      "sha256": "904b1ce61d94acaaae66162f84dd6f188e6b476c9de789fb3adc77352ddc7e2d",
+      "bytes": 3400,
+      "diagnostics": 19,
+      "kinds": {
+        "trailing whitespace.": 19
+      },
+      "first": [
+        [
+          3,
+          "trailing whitespace."
+        ],
+        [
+          5,
+          "trailing whitespace."
+        ]
+      ],
+      "last": [
+        [
+          37,
+          "trailing whitespace."
+        ],
+        [
+          43,
+          "trailing whitespace."
+        ]
+      ]
+    }
+  ],
+  "scope": "All diagnostics are on these eight exact hash-bound raw artifacts, not product or authored handoff/record text. Raw nested diagnostics are regenerable from this staged diff; full diagnostic remains scratch to avoid recursively duplicating it into the next records diff."
+}

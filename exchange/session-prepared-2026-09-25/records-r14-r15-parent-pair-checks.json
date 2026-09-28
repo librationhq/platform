@@ -1,0 +1,47 @@
+{
+  "hash_mismatches": [],
+  "initial_transform_false_fields": [
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-ledger-cutoff-handoff.py",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 2,
+      "vendor_occurrences": 0
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-r14-and-records.py",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 2,
+      "vendor_occurrences": 0
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/checkpoint-r15-green-handoff.py",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 2,
+      "vendor_occurrences": 0
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/commit-ledger-cutoff-product.py",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 2,
+      "vendor_occurrences": 0
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/commit-ledger-cutoff-witnesses.py",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 2,
+      "vendor_occurrences": 0
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4645-artifacts/source-conservation.json",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 0,
+      "vendor_occurrences": 0
+    },
+    {
+      "path": "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt",
+      "body_exact_declared_transform": false,
+      "account_occurrences": 0,
+      "vendor_occurrences": 0
+    }
+  ]
+}

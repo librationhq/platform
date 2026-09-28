@@ -1,0 +1,46 @@
+{
+  "started": "2026-09-28T19:12:01.885161+00:00",
+  "child_returncode": 0,
+  "pid": 14100,
+  "reaped": true,
+  "timeout": false,
+  "group_gone": true,
+  "elapsed_seconds": 16.416957583016483,
+  "observed": {
+    "8b396374b1c5462c033dbb38b59f7ebfa5b08dd5305f7d9f8b90237c071ac511": {
+      "name": "/spine-intake-test-pg-82",
+      "created": "2026-09-28T19:12:02.346294627Z",
+      "volumes": [
+        "445e1ecf7265857bdc3fef81c954bedd1ec62427d264ea9fc375b2be78a9877c"
+      ]
+    }
+  },
+  "observer_errors": [],
+  "source_unchanged": true,
+  "completed": "2026-09-28T19:12:18.436873+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_deflection_channel"
+  ],
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "8b396374b1c5462c033dbb38b59f7ebfa5b08dd5305f7d9f8b90237c071ac511",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 8b396374b1c5462c033dbb38b59f7ebfa5b08dd5305f7d9f8b90237c071ac511\n"
+    },
+    {
+      "kind": "volume",
+      "id": "445e1ecf7265857bdc3fef81c954bedd1ec62427d264ea9fc375b2be78a9877c",
+      "absent": true,
+      "stderr": "Error response from daemon: get 445e1ecf7265857bdc3fef81c954bedd1ec62427d264ea9fc375b2be78a9877c: no such volume\n"
+    }
+  ],
+  "port_free_after": true,
+  "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "limits": "350ms exact-name observations, not universal resource/descendant/host-loss proof"
+}

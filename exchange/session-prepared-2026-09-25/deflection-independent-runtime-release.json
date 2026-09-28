@@ -1,0 +1,20 @@
+{
+  "at": "2026-09-29 00:53:19 IST",
+  "product": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "predecessor": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "root_regressions_closed": true,
+  "root_no_further_db_while_reviewers_active": true,
+  "ordinary": {
+    "reviewer": 4645,
+    "worker": 83,
+    "port": 5584,
+    "scope": "Exact predecessor selector, whole product module and own mixed-card/old-seal schedule, max300s per child"
+  },
+  "bypass": {
+    "reviewer": 4651,
+    "worker": 84,
+    "port": 5585,
+    "scope": "Baseline new module, finite six fault targets and transactional-equivalence control, own mixed-card schedule; private scratch/in-memory mutations only, max900s per child"
+  },
+  "conditions": "Independent exact-name/port/image preflight before db_util import/start; immediate owned fixture cleanup; exact ID/Created/volume receipt; process-group deadline/reap/gone and positive resource/port closure. No shared oracle/default workers/fixed scratch/source/ref/index mutation/provider/install; stop and report on approval rejection."
+}

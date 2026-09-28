@@ -1,0 +1,29 @@
+{
+  "head": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+  "shortstat": "177 files changed, 46858 insertions(+)",
+  "files": 177,
+  "clean": true,
+  "at": "2026-09-29 00:23:07 IST",
+  "preserved_raw_whitespace_paths": [
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/final-ledger/stdout.txt",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen-commits.txt",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/frozen.diff",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes-r2/stdout.txt",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stderr.txt",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/independent-probes/stdout.txt",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stderr.txt",
+    "exchange/session-prepared-2026-09-25/doors/as-recorded-console-DOOR-4651-artifacts/predecessor-red/stdout.txt"
+  ],
+  "usage": {
+    "timestamp": "2026-09-28T18:52:30.959Z",
+    "usage": {
+      "input_tokens": 318557862,
+      "cached_input_tokens": 311318144,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 1556413,
+      "reasoning_output_tokens": 517611,
+      "total_tokens": 320114275
+    },
+    "scope": "Cumulative root only; cached and reasoning are subsets. No child sum or dollars."
+  }
+}

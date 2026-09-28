@@ -1,0 +1,22 @@
+{
+  "at": "2026-09-29 01:14:10 IST",
+  "whole_final_report_read": true,
+  "manifest_sha256": "4917251944d716ce7f8a703cb7e72f8b2d9035237b55e73b15380a76e7543744",
+  "verified_whole_artifact_and_input_identities": 80,
+  "verified_immutable_source_receipts": 6,
+  "overall_child_exit": 1,
+  "planned_control_incomplete": true,
+  "signature_withheld": true,
+  "six_faults_reached_assertions": true,
+  "baseline_tests": 12,
+  "independent_schedules": 2,
+  "control_tests": 12,
+  "control_failures": 1,
+  "control_failure": "Copied handler globals retained original _conn; roles[] versus spine_app twice. Not a product fault or meaningful late-rollback kill.",
+  "resources_closed": {
+    "containers": 9,
+    "volumes": 9,
+    "absence_checks": 18
+  },
+  "no_rerun_or_new_task": true
+}

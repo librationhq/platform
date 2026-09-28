@@ -1,0 +1,478 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "Own finite normal-run evidence; parent/regression outcomes separately attributed",
+  "runs": [
+    {
+      "kind": "predecessor",
+      "tests": 1,
+      "unittest_seconds": 15.238,
+      "receipt": {
+        "started": "2026-09-28T19:26:54.862076+00:00",
+        "head": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_deflection_channel.DeflectionChannel.test_real_sms_report_refuses_without_changing_state"
+        ],
+        "pid": 17274,
+        "returncode": 1,
+        "elapsed_seconds": 15.692086208990077,
+        "timeout": false,
+        "reaped": true,
+        "group_gone": true,
+        "owned": {
+          "7c26d3c630a716554fdaa1cd4daeda1e2d65556af7cd9072d8c648c6038fce86": {
+            "name": "/spine-intake-test-pg-83",
+            "created": "2026-09-28T19:26:55.265020337Z",
+            "volumes": [
+              "446f4f8ac6acc2cc9a626ac3a7a0dfb38d46eff5e589a78c1dbe117d63e4534d"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T19:27:10.681789+00:00",
+        "closure": [
+          {
+            "kind": "container",
+            "id": "7c26d3c630a716554fdaa1cd4daeda1e2d65556af7cd9072d8c648c6038fce86",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 7c26d3c630a716554fdaa1cd4daeda1e2d65556af7cd9072d8c648c6038fce86\n"
+          },
+          {
+            "kind": "volume",
+            "id": "446f4f8ac6acc2cc9a626ac3a7a0dfb38d46eff5e589a78c1dbe117d63e4534d",
+            "absent": true,
+            "stderr": "Error response from daemon: get 446f4f8ac6acc2cc9a626ac3a7a0dfb38d46eff5e589a78c1dbe117d63e4534d: no such volume\n"
+          }
+        ],
+        "name_absent_after": true,
+        "port_free_after": true,
+        "source_clean_unchanged": true,
+        "limits": "150ms name observations and observed volumes; not exhaustive acquisition/descendant/host-loss proof"
+      },
+      "parsed_observations": [
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 200,
+          "responses": null,
+          "snapshot_equal": false,
+          "overlay_before": "engaged",
+          "overlay_after": "contact_attempted",
+          "reports_equal": true,
+          "added_events": [
+            [
+              "65f024b5-5b78-4e0b-9a8c-5ccba2e2e5a5",
+              "redirect.contact_attempted",
+              {
+                "_actor": {
+                  "ref": "member_web_surface",
+                  "type": "system_job"
+                },
+                "surface": "member_web",
+                "report_ref": "a00e25b3-b764-4255-acf5-04e3f5813a00"
+              },
+              "2026-09-28 19:27:10.260972+00",
+              false
+            ],
+            [
+              "856e227f-ffc7-43bf-bf5c-04acf696fec8",
+              "redirect.deflection_sealed",
+              {
+                "_actor": {
+                  "ref": "member_web_surface",
+                  "type": "system_job"
+                },
+                "surface": "member_web",
+                "report_ref": "a00e25b3-b764-4255-acf5-04e3f5813a00"
+              },
+              "2026-09-28 19:27:10.260972+00",
+              false
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "product",
+      "tests": 12,
+      "unittest_seconds": 15.721,
+      "receipt": {
+        "started": "2026-09-28T19:27:28.991206+00:00",
+        "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+        "argv": [
+          "python3",
+          "-B",
+          "-m",
+          "unittest",
+          "-v",
+          "packages.spine.tests.test_deflection_channel"
+        ],
+        "pid": 17517,
+        "returncode": 0,
+        "elapsed_seconds": 16.121228583011543,
+        "timeout": false,
+        "reaped": true,
+        "group_gone": true,
+        "owned": {
+          "8a096e7bc01cf693f3acf1e0b8ed9db329c0ad82523035364b907b5d05aa2fb9": {
+            "name": "/spine-intake-test-pg-83",
+            "created": "2026-09-28T19:27:29.338471964Z",
+            "volumes": [
+              "eb9ca52c6902cbbe3fafce1757e6153cbf38d6dcbbc3f97a83e146c5509eb5c8"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T19:27:45.241573+00:00",
+        "closure": [
+          {
+            "kind": "container",
+            "id": "8a096e7bc01cf693f3acf1e0b8ed9db329c0ad82523035364b907b5d05aa2fb9",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 8a096e7bc01cf693f3acf1e0b8ed9db329c0ad82523035364b907b5d05aa2fb9\n"
+          },
+          {
+            "kind": "volume",
+            "id": "eb9ca52c6902cbbe3fafce1757e6153cbf38d6dcbbc3f97a83e146c5509eb5c8",
+            "absent": true,
+            "stderr": "Error response from daemon: get eb9ca52c6902cbbe3fafce1757e6153cbf38d6dcbbc3f97a83e146c5509eb5c8: no such volume\n"
+          }
+        ],
+        "name_absent_after": true,
+        "port_free_after": true,
+        "source_clean_unchanged": true,
+        "limits": "150ms name observations and observed volumes; not exhaustive acquisition/descendant/host-loss proof"
+      },
+      "parsed_observations": [
+        {
+          "label": "CONCURRENT_SMS",
+          "status": [
+            409,
+            409
+          ],
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "contact_attempted",
+          "overlay_after": "contact_attempted",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "contact_attempted",
+          "overlay_after": "contact_attempted",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "DEFLECTION_CHANNEL_OBSERVATION",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        }
+      ]
+    },
+    {
+      "kind": "boundary",
+      "tests": 2,
+      "unittest_seconds": 15.028,
+      "receipt": {
+        "started": "2026-09-28T19:28:01.286163+00:00",
+        "head": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+        "argv": [
+          "python3",
+          "-B",
+          "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/deflection-channel-ordinary-boundary-4645.py"
+        ],
+        "pid": 17754,
+        "returncode": 0,
+        "elapsed_seconds": 15.711123791988939,
+        "timeout": false,
+        "reaped": true,
+        "group_gone": true,
+        "owned": {
+          "1eac2fe73aa06940733301226d5e4faf9762e2ab50fae8bb190cb46974abcd8c": {
+            "name": "/spine-intake-test-pg-83",
+            "created": "2026-09-28T19:28:01.919633924Z",
+            "volumes": [
+              "86115f901597bacee58de7ab327ff79d20ac8f258289995eda254a3398e2b79e"
+            ]
+          }
+        },
+        "observer_errors": [],
+        "completed": "2026-09-28T19:28:17.123624+00:00",
+        "closure": [
+          {
+            "kind": "container",
+            "id": "1eac2fe73aa06940733301226d5e4faf9762e2ab50fae8bb190cb46974abcd8c",
+            "absent": true,
+            "stderr": "Error response from daemon: No such container: 1eac2fe73aa06940733301226d5e4faf9762e2ab50fae8bb190cb46974abcd8c\n"
+          },
+          {
+            "kind": "volume",
+            "id": "86115f901597bacee58de7ab327ff79d20ac8f258289995eda254a3398e2b79e",
+            "absent": true,
+            "stderr": "Error response from daemon: get 86115f901597bacee58de7ab327ff79d20ac8f258289995eda254a3398e2b79e: no such volume\n"
+          }
+        ],
+        "name_absent_after": true,
+        "port_free_after": true,
+        "source_clean_unchanged": true,
+        "limits": "150ms name observations and observed volumes; not exhaustive acquisition/descendant/host-loss proof"
+      },
+      "parsed_observations": [
+        {
+          "label": "OWN_OLD_SEAL_REFUSAL",
+          "status": 409,
+          "responses": null,
+          "snapshot_equal": true,
+          "overlay_before": "engaged",
+          "overlay_after": "engaged",
+          "reports_equal": true,
+          "added_events": []
+        },
+        {
+          "label": "OWN_OLD_SEAL_RACE",
+          "status": null,
+          "responses": [
+            {
+              "id": "fa5d5dd1-d4df-40a0-97c9-e9b73aaa8ffd",
+              "status": 409,
+              "body": {
+                "detail": "This endpoint cannot confirm a web deflection for this report."
+              }
+            },
+            {
+              "id": "a5754733-4c6c-447c-b330-acfb6ad3711b",
+              "status": 200,
+              "body": {
+                "sealed": true,
+                "already_sealed": true
+              }
+            }
+          ],
+          "snapshot_equal": false,
+          "overlay_before": "engaged",
+          "overlay_after": "contact_attempted",
+          "reports_equal": true,
+          "added_events": [
+            [
+              "28f5e9f0-9b96-4dd2-ba35-6fc2e630fb07",
+              "redirect.contact_attempted",
+              {
+                "_actor": {
+                  "ref": "member_web_surface",
+                  "type": "system_job"
+                },
+                "surface": "member_web",
+                "report_ref": "a5754733-4c6c-447c-b330-acfb6ad3711b"
+              },
+              "2026-09-28 19:28:16.659795+00",
+              false
+            ]
+          ]
+        },
+        {
+          "label": "OWN_MIXED_COLD",
+          "status": null,
+          "responses": [
+            {
+              "id": "ba57c664-f1dd-4a7d-bf50-e022ec05eb70",
+              "status": 409,
+              "body": {
+                "detail": "This endpoint cannot confirm a web deflection for this report."
+              }
+            },
+            {
+              "id": "871049df-f183-43db-ace1-5d793c4578d9",
+              "status": 200,
+              "body": {
+                "sealed": true,
+                "already_sealed": false
+              }
+            }
+          ],
+          "snapshot_equal": false,
+          "overlay_before": "engaged",
+          "overlay_after": "contact_attempted",
+          "reports_equal": true,
+          "added_events": [
+            [
+              "0efeeb18-6dd2-4b20-850f-dae86f734449",
+              "redirect.contact_attempted",
+              {
+                "_actor": {
+                  "ref": "member_web_surface",
+                  "type": "system_job"
+                },
+                "surface": "member_web",
+                "report_ref": "871049df-f183-43db-ace1-5d793c4578d9"
+              },
+              "2026-09-28 19:28:16.701978+00",
+              false
+            ],
+            [
+              "4e247b4b-49c0-4ea8-93c1-e05e181cb9c9",
+              "redirect.deflection_sealed",
+              {
+                "_actor": {
+                  "ref": "member_web_surface",
+                  "type": "system_job"
+                },
+                "surface": "member_web",
+                "report_ref": "871049df-f183-43db-ace1-5d793c4578d9"
+              },
+              "2026-09-28 19:28:16.701978+00",
+              false
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "static_checks": {
+    "diff_check_returncode": 0,
+    "direct_test_directory_py_files": 160,
+    "test_glob_files": 151,
+    "generator_not_executed_by_reviewer": true
+  },
+  "root_whole_account": {
+    "bytes": 7023,
+    "sha256": "82223035d774f80e07630e17ec35175b5c96e87826882bd28a82bc7075b28019",
+    "original_6125_byte_prefix_verified": true
+  },
+  "worker_released": 83,
+  "port_released": 5584,
+  "last_positive_closure": "2026-09-28T19:28:17.123624+00:00"
+}

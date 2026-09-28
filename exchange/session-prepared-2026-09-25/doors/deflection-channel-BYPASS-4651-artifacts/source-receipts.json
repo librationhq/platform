@@ -1,0 +1,51 @@
+{
+  "checked_at": "2026-09-28T19:22:24.579515+00:00",
+  "base": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "witness": "4523d409853d5b941d37b9ea2a1ac50e6b642328",
+  "product": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+  "witness_tree": "f0ebb4244b472af00a7f13b113fedf1082c011d5",
+  "product_tree": "d33a53ad962cb03299bde25bab90d390abecf195",
+  "diff_numstat": "2\t1\tARCHITECTURE_MAP.md\n10\t3\tpackages/spine/api/app.py\n296\t0\tpackages/spine/tests/test_deflection_channel.py\n",
+  "witness_preserved": true,
+  "product_only_diff": [
+    "packages/spine/api/app.py"
+  ],
+  "source_receipts": [
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/api/app.py",
+      "bytes": 86409,
+      "sha256": "8eea063618e7bf36cc13f49d3b5783d7256701cde294098fc3fb5675a99e3686"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_deflection_channel.py",
+      "bytes": 14209,
+      "sha256": "94123a721ea22162ffb75c1912e9d40445c26375cf50d7078050791b0e6d3d4c"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "ARCHITECTURE_MAP.md",
+      "bytes": 86267,
+      "sha256": "5bc0214c20cb0f58e160de6e887b44a61ff4161bdca0ba8044c2ad2cb98b80ff"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "web/src/ReportPage.tsx",
+      "bytes": 8878,
+      "sha256": "4e7012b1d368474ae382bfda8479bac7535230438bf59b5a4e1a1e7436e78c51"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "bytes": 32110,
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5"
+    },
+    {
+      "commit": "76ba356a48290a665aaa9a988f574b219e00e9ba",
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "bytes": 46691,
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+    }
+  ]
+}

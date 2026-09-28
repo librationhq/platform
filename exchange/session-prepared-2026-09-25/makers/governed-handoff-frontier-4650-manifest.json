@@ -1,0 +1,327 @@
+*Landed copy: 35 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "source-only design read/hash receipt; no runtime or test evidence",
+  "product_commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+  "product_tree": "cb00756453f7c64a6d90bb2c7605bd3a204a0906",
+  "records_commit": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/governed-handoff-frontier-4650.md",
+    "bytes": 25199,
+    "sha256": "e3e45ec4a8c868db62b8cf8a05e961e49cb6776973f691338c8a50b5241124c2"
+  },
+  "inputs": [
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "ARCHITECTURE.md",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "read_scope": "L202-221;603-692;880-978;1016-1055;1305-1417. Whole relevant \u00a75.8 and atomicity/epoch paragraphs; relevant three-lock/closed-vocabulary portions, not entire document."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "git_blob": "d834912582443cf35868d2893fb0624b22a31ad4",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "read_scope": "Whole AC-4/G-A4-b rows; adjacent G-A4-a/c/d displayed as context only. No additional frontier comparison."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "read_scope": "L20-58: shared measurement law and complete AC-4 floor, AC-2 floor context."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "read_scope": "L390-454;420-458. Complete relevant rulings71/72."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "git_blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "read_scope": "Ruling100 complete; search displayed L1-47, other headings contextual only."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "exchange/THE_HANDOFF.md",
+      "git_blob": "127cf16ebc21586d9f8172955caac79a88c653bd",
+      "bytes": 149650,
+      "sha256": "c497bff92e9ace0797e6413e31836a1a3ffb487927d734bfbb9593ee45bbaf7c",
+      "read_scope": "L127-170 historical vocabulary/assignment account, not used as a present blocker."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "3_Engineering.md",
+      "git_blob": "0917603f2800ae5f87f7f40ac4604c5e0df254f5",
+      "bytes": 261483,
+      "sha256": "e305f312586468e3c459ac0142d92be40b5b572e233cb4dd5fe34ce9b2d7a82e",
+      "read_scope": "Targeted sealed/section22 search: output truncated. E14.1/E14.2,E15.1-4,E19.6-7 visible. No full-read claim from that search."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0001_tenants_and_rls.sql",
+      "git_blob": "f73a61fee8b61c2c56203dd6825748c45298c5ec",
+      "bytes": 3540,
+      "sha256": "f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df",
+      "read_scope": "Whole small migration via L1-125."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0002_sealed_store.sql",
+      "git_blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "read_scope": "L1-230: complete literal table, standing-command schema precedent, card_scope, staging/outbox. Remainder not read."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "git_blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "read_scope": "L1-205 read; approval/token/projection schema."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0067_the_kill_switch_and_the_cap_are_stored.sql",
+      "git_blob": "a8fb74923c47a40def0858a03c73375e034f16a0",
+      "bytes": 2400,
+      "sha256": "35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3",
+      "read_scope": "L20-EOF: send_policy and campus freeze tables and seeds."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0076_the_rulings_become_rows.sql",
+      "git_blob": "77e022e122a4623559eec6f84af9b324e4b1098d",
+      "bytes": 5860,
+      "sha256": "8a39780569379a003bf6926f994c491ece484bcca5b4e9fba827be3f1d2bf40b",
+      "read_scope": "L1-114; activation commentary/settings."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0091_the_restore_reach_slate_becomes_rows.sql",
+      "git_blob": "d1dcb3959cfbaab0a1072353681910cb6088caea",
+      "bytes": 12202,
+      "sha256": "92b2946e3e52210e7e415aaab49a8d299b5b80962be50f787b69483678937299",
+      "read_scope": "L60-122: historical vocabulary reservation."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "git_blob": "3a947163a8669deca9a854ff3b1130449c46d452",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "read_scope": "Whole via L1-200."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "git_blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "read_scope": "L1-148: page literals, contact/subject schema, page clock."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/notify/token.py",
+      "git_blob": "685cd1752eb94dabcd817278bb70c582f5af6039",
+      "bytes": 25480,
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac",
+      "read_scope": "L1-230 plus targeted issue/load searches. One combined output truncated; no complete-module claim."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/notify/compose.py",
+      "git_blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "bytes": 53354,
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452",
+      "read_scope": "L643-702;845-887, approval producer transaction."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/notify/dispatch.py",
+      "git_blob": "ecddd62416a9f337c33b5c73858455096c874db3",
+      "bytes": 62901,
+      "sha256": "429e8becb42f290dd733fad7e35c7796e843eea0604d2d38f35bc725af96e39c",
+      "read_scope": "L1-95;325-440 plus targeted epoch/lock/freeze searches across module. Not whole module."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/notify/freeze.py",
+      "git_blob": "199a2297748dd9144ee7de2103941b59a256a92e",
+      "bytes": 9486,
+      "sha256": "68c43de675250e6390a5fa5d60abce167040799456a9efbc214fa7cff6212b75",
+      "read_scope": "L1-180/EOF (whole)."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/notify/sms.py",
+      "git_blob": "36ab494c4f61c3b8eb99d5ee56644548369f3615",
+      "bytes": 2506,
+      "sha256": "37c185aed3cbaa4fe966ee39693fcee9352749f4aeddfb319a388bab99059659",
+      "read_scope": "Whole small module (fake adapter convention)."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/notify/send.py",
+      "git_blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "bytes": 100466,
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec",
+      "read_scope": "Targeted shadow search only, no match; not a global shadow absence proof."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/worker.py",
+      "git_blob": "a77f25b050fe57cbd9e15982dfb0ac3801868557",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9",
+      "read_scope": "L1625-1850;1860-1960;2213-2245 plus targeted run_forever/main/beat searches. No whole-worker claim."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/api/console_api.py",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "read_scope": "L1070-1118: complete existing named-human handoff route and neighboring models."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/api/session.py",
+      "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284",
+      "bytes": 45653,
+      "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+      "read_scope": "L1-170; directory/signed-session authorization."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/triage/release.py",
+      "git_blob": "bb4fbb2b517209c437e57beecf51d507e7990ee4",
+      "bytes": 4585,
+      "sha256": "56bc74e3fd2b54e75371155ee5a4334a4290e15b867b49bcb3fcceaab1f6ddd3",
+      "read_scope": "Whole via L1-220."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/paging.py",
+      "git_blob": "42017308d0981257ee1e152aaf76bcc12a349248",
+      "bytes": 16774,
+      "sha256": "48f60d0db8489b607fa2e5a8b6ab0ab7754257ca79530c3425e0679917fe8a95",
+      "read_scope": "L1-185; targeted def/_page/INSERT/ack searches with context, including L249-294 shape. Not whole module."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/escalation.py",
+      "git_blob": "f9adeda77144217c73a339e3cf4bf862ed64f423",
+      "bytes": 22458,
+      "sha256": "bf65735495c78ae77868c6657c2beb2fae75400e132bef0e5f7720af48d914eb",
+      "read_scope": "L1-135: waiting-task/state/proof producer."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/intake/damper.py",
+      "git_blob": "e0f931d0ba3d9509998ca51cda6730903cb6bc88",
+      "bytes": 78102,
+      "sha256": "27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a",
+      "read_scope": "L1-62: SEC-5 residual/no-person/no-drop laws."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/store/fold.py",
+      "git_blob": "997acfb434903c73843178c930ba11ee71c24cc7",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "read_scope": "L45-132: human literal attribution policy."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/statespec/model.py",
+      "git_blob": "7835f052dde16d5089f61ecd25f8ea8e73f052aa",
+      "bytes": 45503,
+      "sha256": "cfaf4f49e15c272f875b5b8f4a07ebd434940384e254746e1e8dc90e5fc86a06",
+      "read_scope": "L650-790; targeted redirect/action/overlay search (L89-93,427-436,715-728,822-830)."
+    },
+    {
+      "repository": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "commit": "173274fc65f5319a55b01d853965445498bf4ca2",
+      "path": "packages/spine/tests/test_section22_seal.py",
+      "git_blob": "388223e1f13676825d4bb2783e955a9d3a10f2a0",
+      "bytes": 31779,
+      "sha256": "90ea085c719af19427f6a921362d5610a775219871e854b808345e8e44d64af0",
+      "read_scope": "L1-110 context only; no test executed."
+    },
+    {
+      "repository": "~/Work/.libration-platform-worktrees/claude-continuation-20260923",
+      "commit": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "git_blob": "1c169010827bf1f79d7b5e6d8001d83505f0f979",
+      "bytes": 168389,
+      "sha256": "50c3543a5cfaeb84ca937f5a8f90245fb71cbe99f8f340b4828d4172b12e732b",
+      "read_scope": "Tail55 lines: PR73\u201378 and PR76 held context."
+    },
+    {
+      "repository": "~/Work/.libration-platform-worktrees/claude-continuation-20260923",
+      "commit": "b2b4b162223345bd0676a5ea6bb5ec2c0860dff9",
+      "path": "exchange/DOCKET-2026-09-26.md",
+      "git_blob": "98ee5a3692acf5a98f435b96f302ff9b0fc69dfc",
+      "bytes": 528518,
+      "sha256": "98dd246007fa202cf83158e8367f1d3cc7624eee3b55e9878b5fd23c71abe536",
+      "read_scope": "Tail5 lines: exact R15 completion/closure and task context."
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/governed-handoff-frontier-4650.md",
+      "bytes": 3522,
+      "sha256": "131a9b1a42ebf207f258cb99b100e2b0d0dde6e00d268c09e250541a5605df44",
+      "read_scope": "Whole task brief."
+    }
+  ],
+  "input_count": 34,
+  "limitations": [
+    "No project imports, tests, resources, source/ref/index changes, network or executable draft.",
+    "Full blob digests identify source; only named scopes were substantively read.",
+    "Read-only failed lookups included incorrect src/spine/release path, damper root path, two earlier migration filename guesses and an over-specific ruling100 pattern; corrected exact paths were read. Pipeline exits sometimes mask git-show failure; actual fatal output retained in session, never test failure.",
+    "A broad filename-only filter displayed forbidden-lane path names; no content of those paths was opened, hashed or relied upon.",
+    "No whole3_Engineering read claimed from its truncated targeted search; prior supplied door remains binding.",
+    "No dynamically measured absence, candidate safety, catalogue count, final path sufficiency or floor completion is claimed."
+  ]
+}

@@ -1,0 +1,120 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write (packages.spine.tests.test_api.ApiEvidenceTest.test_the_EVIDENCE_endpoint_carries_the_shield_it_did_not_write)
+G-15 piece 3's surface, reachable at last. ... ok
+test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent (packages.spine.tests.test_api.ApiSliceTest.test_a_CONSOLE_routes_422_carries_nothing_the_caller_sent)
+Door 4449 A4: every route but the two fixed ones answered FastAPI's ... ok
+test_deflection_seal_malformed_id_is_422 (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_malformed_id_is_422) ... ok
+test_deflection_seal_refused_without_live_deflection (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_refused_without_live_deflection) ... ok
+test_deflection_seal_stages_at_confirmed_render (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_stages_at_confirmed_render) ... ok
+test_deflection_seal_survives_concurrency (packages.spine.tests.test_api.ApiSliceTest.test_deflection_seal_survives_concurrency) ... ok
+test_emergency_deflection_does_not_wait_on_the_queue (packages.spine.tests.test_api.ApiSliceTest.test_emergency_deflection_does_not_wait_on_the_queue) ... ok
+test_emergency_text_returns_redirect_flag (packages.spine.tests.test_api.ApiSliceTest.test_emergency_text_returns_redirect_flag) ... ok
+test_empty_content_is_refused (packages.spine.tests.test_api.ApiSliceTest.test_empty_content_is_refused) ... ok
+test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too (packages.spine.tests.test_api.ApiSliceTest.test_every_bad_REPORT_body_gets_the_fixed_422_under_a_root_path_too)
+A NUL, a lone surrogate (as raw invalid UTF-8 and as a `\ud800` ... ok
+test_exact_leading_hit_reaches_priority_then_confirmed_deflection (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_reaches_priority_then_confirmed_deflection) ... ok
+test_exact_leading_hit_redirects_while_queued_without_a_card (packages.spine.tests.test_api.ApiSliceTest.test_exact_leading_hit_redirects_while_queued_without_a_card) ... ok
+test_flood_queues_at_the_edge_and_says_so_honestly (packages.spine.tests.test_api.ApiSliceTest.test_flood_queues_at_the_edge_and_says_so_honestly) ... ok
+test_forged_tier_and_channel_refused_at_the_edge (packages.spine.tests.test_api.ApiSliceTest.test_forged_tier_and_channel_refused_at_the_edge) ... ok
+test_handoff_confirmed_without_a_session_is_401 (packages.spine.tests.test_api.ApiSliceTest.test_handoff_confirmed_without_a_session_is_401)
+The M5a door's #9: the release route had no HTTP witness at ... ok
+test_invalid_tier_is_refused_typed (packages.spine.tests.test_api.ApiSliceTest.test_invalid_tier_is_refused_typed) ... ok
+test_openapi_schema_emits_the_seam (packages.spine.tests.test_api.ApiSliceTest.test_openapi_schema_emits_the_seam) ... ok
+test_oversize_reporter_ref_refused_door_f3 (packages.spine.tests.test_api.ApiSliceTest.test_oversize_reporter_ref_refused_door_f3) ... ok
+test_provenance_is_server_derived_door_f2 (packages.spine.tests.test_api.ApiSliceTest.test_provenance_is_server_derived_door_f2) ... ok
+test_provenance_shape_enforced_at_the_edge (packages.spine.tests.test_api.ApiSliceTest.test_provenance_shape_enforced_at_the_edge) ... ok
+test_server_seals_its_own_provenance (packages.spine.tests.test_api.ApiSliceTest.test_server_seals_its_own_provenance) ... ok
+test_the_OPENAPI_document_declares_the_answers_the_wire_gives (packages.spine.tests.test_api.ApiSliceTest.test_the_OPENAPI_document_declares_the_answers_the_wire_gives)
+Doors 4447 A5, 4455 A4: both fixed-body routes advertised FastAPI's ... ok
+test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it (packages.spine.tests.test_api.ApiSliceTest.test_the_confirmed_render_ADVANCES_the_overlay_and_seals_it)
+**RULING ④'s MACHINE HALF, witnessed at the route (the M5a ... ok
+test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too (packages.spine.tests.test_sms_inbound.SmsInbound.test_EVERY_validation_refusal_is_the_fixed_400_under_a_root_path_too)
+U2f (doors 4447 A6, 4455 A1/A2/A8). The handler matched this route ... ok
+test_START_re_enables_by_the_same_two_step (packages.spine.tests.test_sms_inbound.SmsInbound.test_START_re_enables_by_the_same_two_step) ... ok
+test_STOP_supersedes_THEN_inserts_and_the_index_refuses_reversal (packages.spine.tests.test_sms_inbound.SmsInbound.test_STOP_supersedes_THEN_inserts_and_the_index_refuses_reversal)
+Both orders, as the law demands. The flow's order works; the ... ok
+test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_LONE_SURROGATE_is_REFUSED_400_nothing_echoed_nothing_written)
+Invalid UTF-8 on the wire (a surrogate's 3-byte form, which JSON ... ok
+test_a_NUL_is_REFUSED_400_and_a_well_formed_STOP_still_opts_out (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_NUL_is_REFUSED_400_and_a_well_formed_STOP_still_opts_out)
+A NUL in `body` died at the report INSERT; in `from_number` it ... ok
+test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_TRIPWIRE_body_gets_the_emergency_redirect_in_the_reply) ... ok
+test_a_repeated_STOP_is_IDEMPOTENT_no_undeletable_churn (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_repeated_STOP_is_IDEMPOTENT_no_undeletable_churn)
+The door's P1-6: member_contacts is append-only and ... ok
+test_a_reserved_EMERGENCY_word_still_ENTERS_intake (packages.spine.tests.test_sms_inbound.SmsInbound.test_a_reserved_EMERGENCY_word_still_ENTERS_intake)
+The door's P1-3/P0-2: §5.1a's affirmative control, SMS-native. ... ok
+test_an_UNMATCHED_sender_still_enters_as_a_low_reliability_signal (packages.spine.tests.test_sms_inbound.SmsInbound.test_an_UNMATCHED_sender_still_enters_as_a_low_reliability_signal) ... ok
+test_an_inbound_report_walks_the_SAME_damped_path (packages.spine.tests.test_sms_inbound.SmsInbound.test_an_inbound_report_walks_the_SAME_damped_path) ... ok
+test_the_SAFETY_LINE_LEADS_every_reply_shape (packages.spine.tests.test_sms_inbound.SmsInbound.test_the_SAFETY_LINE_LEADS_every_reply_shape)
+The door's P2-12: the headline claim is the line rides EVERY ... ok
+test_the_STOP_reply_is_an_ANTI_ORACLE (packages.spine.tests.test_sms_inbound.SmsInbound.test_the_STOP_reply_is_an_ANTI_ORACLE)
+A confirmation that varies by match is a member-directory ... ok
+test_the_consent_replies_are_TRUTHFUL_and_CONDITIONAL (packages.spine.tests.test_sms_inbound.SmsInbound.test_the_consent_replies_are_TRUTHFUL_and_CONDITIONAL)
+The door's P1-4: an unmatched or unnormalized number writes ... ok
+test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD (packages.spine.tests.test_console_holds.Holds.test_BOTH_new_acts_and_the_read_are_behind_the_ACTING_PLANE_GUARD)
+STRUCTURAL, not behavioural — `test_console_approve.py`'s law: a ... ok
+test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS (packages.spine.tests.test_console_holds.Holds.test_ONE_of_TWO_notices_on_a_slot_serves_the_audience_and_clause_3_STILL_HOLDS)
+**THE SERVE WRITE IS PER-NOTICE, because `model.py::_serve` is** — ... ok
+test_THE_LOOP_CLOSES (packages.spine.tests.test_console_holds.Holds.test_THE_LOOP_CLOSES)
+**THE WHOLE ARC, IN ONE WITNESS.** An emergency card carrying all ... ok
+test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM (packages.spine.tests.test_console_holds.Holds.test_TWO_OF_THE_FOUR_HOLDS_ARE_ADVISORY_AND_THE_STORE_LETS_A_CARD_PAST_THEM)
+**THE VACUITY, PINNED RATHER THAN DESCRIBED — and it is the ... ok
+test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGED_audience_is_never_downgraded_by_a_notice_ending)
+The serve write's one guard, driven: a named human's own ruling ... ok
+test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_and_NAMES_THE_HONEST_ACT (packages.spine.tests.test_console_holds.Holds.test_a_DISCHARGE_over_a_LIVE_NOTICE_REFUSES_and_NAMES_THE_HONEST_ACT)
+**THE DOOR'S F1, PINNED — a permanent false seal was reachable.** ... ok
+test_a_RECALL_that_lands_the_LAST_notice_out_of_flight_completes_the_track (packages.spine.tests.test_console_holds.Holds.test_a_RECALL_that_lands_the_LAST_notice_out_of_flight_completes_the_track)
+Door 4450 A4, probe K's shape: the law can turn true on an act ... ok
+test_a_REJECTED_draft_leaves_the_obligation_OWED_and_the_axis_GUIDING (packages.spine.tests.test_console_holds.Holds.test_a_REJECTED_draft_leaves_the_obligation_OWED_and_the_axis_GUIDING)
+Leg 10's other half, FX-1's shape through the console: the ... ok
+test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED (packages.spine.tests.test_console_holds.Holds.test_a_SECOND_discharge_refuses_and_a_SERVED_audience_is_never_RE_SPELLED) ... ok
+test_a_SERVING_end_moves_ONLY_an_ACTIVE_GUIDING_card (packages.spine.tests.test_console_holds.Holds.test_a_SERVING_end_moves_ONLY_an_ACTIVE_GUIDING_card)
+Door 4450 A5 (ii): `complete_protect`'s compare-and-swap is the ... ok
+test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written (packages.spine.tests.test_console_holds.Holds.test_a_body_that_names_the_human_is_REFUSED_and_nothing_is_written) ... ok
+test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED (packages.spine.tests.test_console_holds.Holds.test_a_card_still_holding_ONE_of_the_four_is_still_REFUSED)
+The negative control, without which leg 8 proves only that the ... ok
+test_a_card_with_NO_holds_reports_four_empty_answers (packages.spine.tests.test_console_holds.Holds.test_a_card_with_NO_holds_reports_four_empty_answers)
+§7.1's calm, and it must be a real answer rather than a blank: ... ok
+test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY (packages.spine.tests.test_console_holds.Holds.test_an_UNSET_session_tenant_REFUSES_rather_than_reading_EMPTY)
+The silent-zero law: a card's holds reported as "none" about the ... ok
+test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO (packages.spine.tests.test_console_holds.Holds.test_resolving_a_notice_ENDS_ITS_AUDIENCE_TOO)
+`model.py::_serve` — declared by the statespec since 0002's ... ok
+test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN (packages.spine.tests.test_console_holds.Holds.test_the_DISCHARGE_seals_a_HUMAN_act_and_REACHES_THE_CHAIN) ... ok
+test_the_DISCHARGE_that_ends_the_LAST_obligation_completes_the_track (packages.spine.tests.test_console_holds.Holds.test_the_DISCHARGE_that_ends_the_LAST_obligation_completes_the_track)
+Door 4450 A3, driven. Slot 0 is SERVED by its notice's honest end ... ok
+test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING (packages.spine.tests.test_console_holds.Holds.test_the_HOLDS_read_is_GATED_and_the_refusal_NAMES_NOTHING) ... ok
+test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH (packages.spine.tests.test_console_holds.Holds.test_the_IN_FLIGHT_refusal_is_PER_SLOT_and_the_honest_act_CLEARS_BOTH)
+The predicate is the STORE's mirror of what the surface shows, ... ok
+test_the_LAST_TWO_obligations_ending_AT_ONCE_still_complete_the_track (packages.spine.tests.test_console_holds.Holds.test_the_LAST_TWO_obligations_ending_AT_ONCE_still_complete_the_track)
+The race `complete_protect`'s card lock closes. Two named humans ... ok
+test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete (packages.spine.tests.test_console_holds.Holds.test_the_LAST_obligation_ending_moves_the_PROTECT_AXIS_to_protect_complete)
+Leg 10's positive half, through the console's own doors, one ... ok
+test_the_REOPEN_door_refuses_401_422_404_FLAT_409_writing_nothing (packages.spine.tests.test_console_holds.Holds.test_the_REOPEN_door_refuses_401_422_404_FLAT_409_writing_nothing)
+The family's four refusals, and the store's own: a card outside ... ok
+test_the_REOPEN_door_reopens_a_RESOLVED_card_in_the_SESSIONS_name (packages.spine.tests.test_console_holds.Holds.test_the_REOPEN_door_reopens_a_RESOLVED_card_in_the_SESSIONS_name)
+§5.9's reopen row, performed: the base moves, the prior terminal ... ok
+test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle (packages.spine.tests.test_console_holds.Holds.test_the_new_doors_refuse_FLAT_with_no_enumeration_oracle) ... ok
+test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE (packages.spine.tests.test_console_holds.Holds.test_the_notice_resolve_refuses_a_notice_that_is_not_ACTIVE) ... ok
+test_a_LIVE_overlay_still_blocks_the_terminal_at_the_STORE (packages.spine.tests.test_overlay_release.OverlayRelease.test_a_LIVE_overlay_still_blocks_the_terminal_at_the_STORE)
+I2 is untouched by this movement: an engaged card cannot be ... ok
+test_a_SECOND_confirmation_is_refused_not_resealed (packages.spine.tests.test_overlay_release.OverlayRelease.test_a_SECOND_confirmation_is_refused_not_resealed)
+The CAS is the dedup: handoff_confirmed is not ... ok
+test_a_blank_reason_dies_at_the_MODEL_edge (packages.spine.tests.test_overlay_release.OverlayRelease.test_a_blank_reason_dies_at_the_MODEL_edge)
+The door's #4: a bare `str` let a blank reason past the model ... ok
+test_the_FIRST_emergency_card_EVER_to_TERMINATE (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_FIRST_emergency_card_EVER_to_TERMINATE)
+Before M5a this sequence was IMPOSSIBLE at the store: every ... ok
+test_the_handoff_RELEASES_and_seals_the_operators_own_name (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_RELEASES_and_seals_the_operators_own_name) ... ok
+test_the_handoff_needs_a_NAME_and_a_REASON (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_needs_a_NAME_and_a_REASON) ... ok
+test_the_handoff_refuses_every_WRONG_state_with_the_state_NAMED (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_refuses_every_WRONG_state_with_the_state_NAMED)
+§5.8's order is engaged → contact_attempted → ... ok
+test_the_handoff_seal_REACHES_THE_PERMANENT_CHAIN (packages.spine.tests.test_overlay_release.OverlayRelease.test_the_handoff_seal_REACHES_THE_PERMANENT_CHAIN)
+**THE M5a DOOR'S BLOCKING 1, WITNESSED THROUGH THE FOLD.** The ... ok
+test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG (packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG) ... ok
+test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them (packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them) ... ok
+
+----------------------------------------------------------------------
+Ran 71 tests in 128.170s
+
+OK
