@@ -58,6 +58,9 @@ class _OpaqueSequence(Sequence):
     def __setattr__(self, name, value):
         raise TypeError("immutable diagnostic")
 
+    def __delattr__(self, name):
+        raise TypeError("immutable diagnostic")
+
     def __getitem__(self, index):
         value = self._items[index]
         return _OpaqueSequence(value) if isinstance(index, slice) else value
@@ -88,6 +91,9 @@ class Diagnostic(Mapping):
             {key: _freeze(value) for key, value in values.items()}))
 
     def __setattr__(self, name, value):
+        raise TypeError("immutable diagnostic")
+
+    def __delattr__(self, name):
         raise TypeError("immutable diagnostic")
 
     def __getitem__(self, key):
@@ -539,6 +545,8 @@ def _history_binding(data):
     h_generation = data["sets"]["H"].get("generation")
     if h_generation is None:
         return _ne("unknown-accounting-generation")
+    if data["sets"]["H"]["completeness"] != "complete":
+        return _ne("incomplete-accounting-history")
     return _known({"mode": _HISTORY, "approval_epoch": root,
                    "h_generation": h_generation,
                    "prior_generation": _value(history["prior_generation"]),
