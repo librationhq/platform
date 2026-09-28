@@ -1,0 +1,14 @@
+{
+  "data": {
+    "existing_cli": [
+      "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+      "primary"
+    ],
+    "label": "primary",
+    "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+  },
+  "kind": "original-verified",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 62,
+  "stage": "named-replay-v1"
+}

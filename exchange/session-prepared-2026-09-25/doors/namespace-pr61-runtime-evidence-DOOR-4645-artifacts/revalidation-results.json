@@ -1,0 +1,123 @@
+*Landed copy: 20 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "read_only_calls": 6,
+  "new_supervision_or_resource_probe": false,
+  "original363_entries_unchanged_after": true,
+  "results": [
+    {
+      "case": 1,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "-B",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/observer/binding.json"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 0.06924499999149702,
+      "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "stderr": "",
+      "expected_exit": 0
+    },
+    {
+      "case": 2,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "-B",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/observer/binding.json"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 0.05823466699803248,
+      "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "stderr": "",
+      "expected_exit": 0
+    },
+    {
+      "case": 3,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "-B",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/observer/binding.json"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 0.05919524998171255,
+      "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "stderr": "",
+      "expected_exit": 0
+    },
+    {
+      "case": 4,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "-B",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/observer/binding.json"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 0.05890708402148448,
+      "stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "stderr": "",
+      "expected_exit": 0
+    },
+    {
+      "case": 5,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "-B",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/observer/binding.json"
+      ],
+      "exit": 2,
+      "elapsed_seconds": 0.05838324999785982,
+      "stdout": "",
+      "stderr": "namespace operation refused: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output/run/receipt.json'\n",
+      "expected_exit": 2
+    },
+    {
+      "case": 6,
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "-B",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/observer/binding.json"
+      ],
+      "exit": 2,
+      "elapsed_seconds": 0.05802054199739359,
+      "stdout": "",
+      "stderr": "namespace operation refused: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output/run/events.jsonl'\n",
+      "expected_exit": 2
+    }
+  ]
+}

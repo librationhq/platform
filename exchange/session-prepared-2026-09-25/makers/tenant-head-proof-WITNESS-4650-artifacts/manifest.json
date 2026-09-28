@@ -1,0 +1,21 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-WITNESS-4650.md",
+      "bytes": 12354,
+      "sha256": "8a6f432d349ed25891c1e2040a2f06ad2899e7e4a69aa12162b068c024d5d2c3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-WITNESS-4650-artifacts/final-state.json",
+      "bytes": 571,
+      "sha256": "02c6db4e3b8a89c783eecf8471cf8fed2a6ab082b5eee0b3c6b8c02b9feb76a4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-WITNESS-4650-artifacts/input-receipts.json",
+      "bytes": 792,
+      "sha256": "0e4d9c8c508495b1740debdad123a6208280473e18e3ff34c51c912ed5386ce4"
+    }
+  ]
+}

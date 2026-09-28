@@ -1,0 +1,38 @@
+[
+  {
+    "source": "run-reviewed-r9-stage1-replay.py",
+    "source_sha256": "ad3f122b889a7d70bc6fb10cdf526991d5986182a312c5a65db00e8c2c45d563",
+    "candidate": "run-reviewed-r10-stage1-replay.py",
+    "candidate_sha256": "41ba8133d716a4c5f4377d8cb46713b3e6bae387a4553298a29287cacd4bc518",
+    "bytes": 6287,
+    "only_changes": "r9/R9 labels to r10/R10 and exact source pin66325 to25b48",
+    "executed": false
+  },
+  {
+    "source": "release-r9-stage1-after-oracle.py",
+    "source_sha256": "1f4e089acad8ebcd43599703f0d40a0601466d9e5b956c4835d82a5e12e4adf7",
+    "candidate": "release-r10-stage1-after-oracle.py",
+    "candidate_sha256": "40edafab9bccf9feb9a848779b4e03d5d57f67ccad4f389a835917631c4c4fd4",
+    "bytes": 3914,
+    "only_changes": "r9/R9 labels to r10/R10 and exact source pin66325 to25b48",
+    "executed": false
+  },
+  {
+    "source": "audit-r9-oracle-closure.py",
+    "source_sha256": "39a3522adf92217d813cc7a519d59de7634953e8e4a80502b6b758b1772dd579",
+    "candidate": "audit-r10-oracle-closure.py",
+    "candidate_sha256": "6ce98eb7e0c22a7490ebcbcd5d048a1c1eb3e8a0620c9e4bc0c68955c3210aad",
+    "bytes": 1617,
+    "only_changes": "r9/R9 labels to r10/R10 and exact source pin66325 to25b48",
+    "executed": false
+  },
+  {
+    "source": "audit-r9-replay-and-preserve-raw.py",
+    "source_sha256": "114a3ba9d38f67cd7a71f84629b2d6cdbf63b5238f409e2bfbf1a35531b897bf",
+    "candidate": "audit-r10-replay-and-preserve-raw.py",
+    "candidate_sha256": "d041cec84676ef59b41c448e25ce41c86b34b9673d6cd06d4704511aa6655573",
+    "bytes": 4727,
+    "only_changes": "r9/R9 labels to r10/R10 and exact source pin66325 to25b48",
+    "executed": false
+  }
+]

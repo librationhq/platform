@@ -1,0 +1,56 @@
+*Landed copy: 10 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650.md",
+      "bytes": 18198,
+      "sha256": "6ed2440149164d623a5abd7817248736a012496703b235cfd84eb4fdfede7d59"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/R10-comparison.json",
+      "bytes": 48860,
+      "sha256": "41721c7233232af94eaa574695a60999177a220250df8ccccc802dd163b93afc"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/R10-full-numstat.txt",
+      "bytes": 263,
+      "sha256": "f581398bed98c58fc5575eed845ac7f0bdfaf0914ed89a6a3e656d8d91c54e3a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/R10-seam-diff.patch",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/final-provenance.json",
+      "bytes": 1673,
+      "sha256": "45ba9ce4e893ace01d14337c1688d026fa0acae1b29aa5a1c50a5e78d0e6c0bd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/packages__spine__proof__verify.py.source",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/packages__spine__store__anchor.py.source",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/packages__spine__tests__test_worker_seams.py.source",
+      "bytes": 43305,
+      "sha256": "ca36537b173657a379cf864a6433863092c5e0daf39cb5eb9acf5abd571f346c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/packages__spine__worker.py.source",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650-artifacts/verifier__verify_libration_export.py.source",
+      "bytes": 34415,
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  ]
+}

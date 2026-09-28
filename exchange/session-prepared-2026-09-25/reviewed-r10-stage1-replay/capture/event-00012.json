@@ -1,0 +1,29 @@
+{
+  "data": {
+    "after_head": "84:a5e0a8c0ec5a3ae4c245a79883923f98d1cf450c61777b123a45fdd080dbe80a",
+    "before_head": "84:a5e0a8c0ec5a3ae4c245a79883923f98d1cf450c61777b123a45fdd080dbe80a",
+    "body": {
+      "$blob": "blobs/5fabb1ac925293c03b15d4992bdd50697c1b1bb047f705d699ee7a81a4739756",
+      "bytes": 153087,
+      "sha256": "5fabb1ac925293c03b15d4992bdd50697c1b1bb047f705d699ee7a81a4739756"
+    },
+    "ca": {
+      "$blob": "blobs/5f3423eefe9faecb2c20d799a65b2adc01c65a1253e650b9cfb112204fd79492",
+      "bytes": 1123,
+      "sha256": "5f3423eefe9faecb2c20d799a65b2adc01c65a1253e650b9cfb112204fd79492"
+    },
+    "head": "84:a5e0a8c0ec5a3ae4c245a79883923f98d1cf450c61777b123a45fdd080dbe80a",
+    "head_origin": "extra capture-only fixture DB reads bracketing this response",
+    "label": "primary",
+    "mode": "ordinary",
+    "observed_at": "2026-09-28T11:37:24.463392+00:00",
+    "source_id": "360ae7ea262444f1556f563b11c048f1da4bb6fde625e27360e9e6801e273544",
+    "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+    "trust_origin": "fictional local test authority; public CA only; validity is time limited",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-response",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 12,
+  "stage": "named-replay-v1"
+}

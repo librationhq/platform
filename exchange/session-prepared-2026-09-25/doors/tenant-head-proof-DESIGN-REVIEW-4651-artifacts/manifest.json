@@ -1,0 +1,71 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651.md",
+      "bytes": 11940,
+      "sha256": "1329f76f0c9a7f3b1a73c5272de6d2f17f60445b9e94095f181e6feb1e211f77"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/db__migrations__0002_sealed_store.sql.source",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/db__migrations__0006_approvals_and_projections.sql.source",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/packages__spine__proof__verify.py.source",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/packages__spine__store__anchor.py.source",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/packages__spine__tests__test_migrations.py.source",
+      "bytes": 118406,
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/packages__spine__tests__test_tenant_coherence.py.source",
+      "bytes": 28919,
+      "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/packages__spine__tests__test_worker_seams.py.source",
+      "bytes": 43305,
+      "sha256": "ca36537b173657a379cf864a6433863092c5e0daf39cb5eb9acf5abd571f346c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/packages__spine__worker.py.source",
+      "bytes": 137443,
+      "sha256": "9a4c1f9fcf5ac11bfb7eadd90be3fdb599c389f9c5130589c4ae7dfed54e05b9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/receipt.py",
+      "bytes": 3626,
+      "sha256": "a1ca1653171d88224925287326374fc7d549e7f88dd153e8993d11715bc8c5b1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/receipts.json",
+      "bytes": 16644,
+      "sha256": "009390f82b9a8050949ad6a1eb47215bca7ef413e79f138c88d03745eae31a9e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/unsigned-digest-vector.json",
+      "bytes": 696,
+      "sha256": "333b79890e72465a262d09147ea2a2b3727d7a3750c494c1703e6c63da9429e2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651-artifacts/verifier__verify_libration_export.py.source",
+      "bytes": 34415,
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  ]
+}

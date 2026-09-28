@@ -1,0 +1,1 @@
+audit.py failed at line60 with KeyError: Init. Actual Docker inspect omits HostConfig.Init when unset; the reviewed controller explicitly uses host.get('Init'). V2 changes only the audit's indexing to that allowed absent/false test. No original source, record, claim or runtime was changed or rerun. Original audit preserved.

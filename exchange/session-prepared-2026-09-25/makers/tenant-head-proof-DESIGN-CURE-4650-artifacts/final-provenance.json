@@ -1,0 +1,35 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "design only; no source edits, imports, tests, runtime or resource acquisition",
+  "worktree": "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "status_porcelain": "",
+  "preserved_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650.md",
+      "bytes": 17996,
+      "sha256": "6aa4c7350a63440867fa58d913c9eea61dea8ae15ae1d578ab3621f98509a03e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/manifest.json",
+      "bytes": 1915,
+      "sha256": "d759dce9a2ee6919df72f82d67435cc7a4dc49479b8385489ac2b2edbb946511"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/tenant-head-proof-DESIGN-REVIEW-4651.md",
+      "bytes": 11940,
+      "sha256": "1329f76f0c9a7f3b1a73c5272de6d2f17f60445b9e94095f181e6feb1e211f77"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/tenant-head-proof-DESIGN-CURE-4650.md",
+      "bytes": 3694,
+      "sha256": "9a7b6213aa3b89b7ec4eb8af65eb7d1f208da1d68c8e6bd55f07b9ab07e3ef01"
+    }
+  ],
+  "report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-CURE-4650.md",
+    "bytes": 18198,
+    "sha256": "6ed2440149164d623a5abd7817248736a012496703b235cfd84eb4fdfede7d59"
+  }
+}

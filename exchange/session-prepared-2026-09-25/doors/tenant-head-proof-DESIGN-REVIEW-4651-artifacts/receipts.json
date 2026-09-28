@@ -1,0 +1,410 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "scope": "source reads and stdlib byte calculations only; no imports of product, tests, crypto or DB runtime",
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "tree": "e2dcebb6c6c61ee819e8a638e0d8f62f0fd97bb1",
+  "design_manifest": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/manifest.json",
+    "bytes": 1915,
+    "sha256": "d759dce9a2ee6919df72f82d67435cc7a4dc49479b8385489ac2b2edbb946511"
+  },
+  "design_entries_verified": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650.md",
+      "bytes": 17996,
+      "sha256": "6aa4c7350a63440867fa58d913c9eea61dea8ae15ae1d578ab3621f98509a03e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/db__migrations__0047_the_hardening_stops_naming_its_schema.sql.source",
+      "bytes": 6099,
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/db__migrations__0116_the_role_that_rls_binds.sql.source",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/final-state.json",
+      "bytes": 194,
+      "sha256": "23f03f6354f842eb395306ab79160e49013e1a8a88c6a4dc931aac26ea51b707"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/source-identities.json",
+      "bytes": 3582,
+      "sha256": "6669d9473c76471dadac0a157a470d67fcb6c63c13244c594d350248df76a664"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/tenant-head-proof-DESIGN-4650-artifacts/tools__stranger_sources.json.source",
+      "bytes": 2603,
+      "sha256": "4c27bd33c6fe8c9ded0fe9ca0164d392e3b4a3091ddf5c0fcb968a2242aac2ac"
+    }
+  ],
+  "prior_source_index": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650-artifacts/source-index.json",
+    "bytes": 19512,
+    "sha256": "b2bc45ac482e8142852505413130fc6bee4a2e90aa051ad33533efb0e5231f7e"
+  },
+  "prior_report": {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/member-appeal-INVESTIGATE-4650.md",
+    "bytes": 24195,
+    "sha256": "2f600c1fabc4edc592f61b5a48774ce79666f647c0f0e2ad9ba92495b8852968"
+  },
+  "snapshot_count": 44,
+  "snapshots_verified": [
+    {
+      "path": "GROUNDWORK.md",
+      "bytes": 65621,
+      "sha256": "85f844190a960897a0473076defbafb40bd08f68922bb795c022a6aaecac117c",
+      "git_blob": "2bd168790f887cd3f6bc5c375feb8a122b96c27b"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d"
+    },
+    {
+      "path": "FORKS.md",
+      "bytes": 46970,
+      "sha256": "88aa1e7b6a515987359bfe2d133738746425d81f3fcaccfd99965eebdd78bb37",
+      "git_blob": "71fb839d27fabe1472df4aa85d57d183d2624a4d"
+    },
+    {
+      "path": "exchange/MERGED_FLOORS_PROPOSAL.md",
+      "bytes": 18678,
+      "sha256": "a82123745586a55fa4476d06895274d45a9e3048bc6fc14615d603a45d513024",
+      "git_blob": "63905c0364ffc20aeb7a36cea06c5d2db27e6cc2"
+    },
+    {
+      "path": "exchange/CAPABILITY_LEDGER.md",
+      "bytes": 122608,
+      "sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+      "git_blob": "d834912582443cf35868d2893fb0624b22a31ad4"
+    },
+    {
+      "path": "exchange/PRESUMED_RULINGS.md",
+      "bytes": 36850,
+      "sha256": "1e800b944bfdabc616e1a1edb3b261baa4a2305ba930be1202706ec27e5dcacb",
+      "git_blob": "fca153a26a9b6a067a4d1c5c8f3007a7862ae45a"
+    },
+    {
+      "path": "exchange/SEATED_SENTENCES_2026-09-24.md",
+      "bytes": 5527,
+      "sha256": "e7114ed84f84c35d8f33fad0d0b736403c0cc203571065b6adf6d613d668366a",
+      "git_blob": "a3aff2426bc5d6b6df86707715c430fe7bb97ccd"
+    },
+    {
+      "path": "evidence/maps/acceptance-2026-09-24.md",
+      "bytes": 62929,
+      "sha256": "744509a9b9e597d987b1e6e87c29d8d100b82d317360414d368bbc9007e1c1b8",
+      "git_blob": "844626636ef4be10b0ba7ec915f67e5dc8e1e722"
+    },
+    {
+      "path": "evidence/maps/workstreams-2026-09-24.md",
+      "bytes": 106803,
+      "sha256": "93a549c6f3fd7092a76bb5761645d9d6ba4e0881fc96e48bd8f96608eb51fa10",
+      "git_blob": "e20bdb971d774a46b4e999cfe6a0accb34aefa53"
+    },
+    {
+      "path": "evidence/maps/sweep-2-founder-dependencies-2026-09-24.md",
+      "bytes": 54513,
+      "sha256": "69b8f3e8cd2b027becc8933283aff60a6067f1e7aca393bf55f24a060270813c",
+      "git_blob": "b2bb9f8ba4d2114cd9cc41078a7d7df48f8174a1"
+    },
+    {
+      "path": "packages/spine/api/app.py",
+      "bytes": 85938,
+      "sha256": "33a876f411b4d0f3f0b5c961afc8272aa28c29a1b9e6c8a9813aa87ac91cceb6",
+      "git_blob": "802f3c4463628128dbf6c28f358343dfbf0dd107"
+    },
+    {
+      "path": "packages/spine/api/session.py",
+      "bytes": 45653,
+      "sha256": "ab8445136da275c9b52d4a88192ecf3e5498cc37b89a1481b3138802ce532192",
+      "git_blob": "c23a3744b1ffe84a3265c4090471277377ff5284"
+    },
+    {
+      "path": "packages/spine/api/console_api.py",
+      "bytes": 191483,
+      "sha256": "79b0e629f63b3c4c186fc25be1bc28a2f041da57bbdc4410b726d4b769b8a240",
+      "git_blob": "f4179b6f515f1a8aa2f59c8bb42007bed35fb4e6"
+    },
+    {
+      "path": "packages/spine/api/oidc.py",
+      "bytes": 21633,
+      "sha256": "2da5c13290a320587d0cc5972a6666d954282942981fe8334b8b22896c7e8134",
+      "git_blob": "e4509248c0669757f8ed0803c7cf0e73e3ff3f26"
+    },
+    {
+      "path": "packages/spine/store/envelope.py",
+      "bytes": 10417,
+      "sha256": "ff55ac9dd6558a7230a49b770bcba06852ba469488015bc803adb26aae2e3382",
+      "git_blob": "08dbc2f1007e73a24f6ea8549e84bd359337a637"
+    },
+    {
+      "path": "packages/spine/store/fold.py",
+      "bytes": 31887,
+      "sha256": "ede317e4306685c71b5d97f71aad0fd6d7370af9c24425685c3acc64f214dbbc",
+      "git_blob": "997acfb434903c73843178c930ba11ee71c24cc7"
+    },
+    {
+      "path": "packages/spine/store/anchor.py",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7",
+      "git_blob": "fba54b743461d537d7be4ea4db8c47ded2e61942"
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0",
+      "git_blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851"
+    },
+    {
+      "path": "packages/spine/proof/verify.py",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13",
+      "git_blob": "038882d9bf97c03563752123702a79a18e4be141"
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a",
+      "git_blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "bytes": 34415,
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "git_blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef"
+    },
+    {
+      "path": "packages/spine/tests/test_appeal_permanence.py",
+      "bytes": 9316,
+      "sha256": "f0e27537b6422c1ff9d775deb46bd89cbf0baac2346fa96f3ebaccb0f1853c69",
+      "git_blob": "3387953565136413ff3ef30dada099b96d347383"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "bytes": 46691,
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "git_blob": "9f820feac30534d834ababd61cf4ec189d28105f"
+    },
+    {
+      "path": "packages/spine/tests/test_human_act_actor.py",
+      "bytes": 48377,
+      "sha256": "2e30efd7fd4955a9e4ce4a244750caedf5c029235f31445f402474d3d0922448",
+      "git_blob": "64173c788c958773e34bdc600f3fdffbb433c695"
+    },
+    {
+      "path": "packages/spine/tests/test_proof_verify.py",
+      "bytes": 69715,
+      "sha256": "ea8dc3783fe3d248e096886220f53f0537f65f034d5b9dbf9a99032f93d3007e",
+      "git_blob": "590a7e21acdbb433272bf7a3463dd85760f58240"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476",
+      "git_blob": "801888afe56b3659121d5361cf6e71c5cc8427d7"
+    },
+    {
+      "path": "db/migrations/0003_cards_and_tuple.sql",
+      "bytes": 7770,
+      "sha256": "4a46525ac69891c490b6a073c730ebfec33c416e3b21abc88b03883298df597d",
+      "git_blob": "6b2080f11ccdad5b82f44d6f2e20917ba59db3dd"
+    },
+    {
+      "path": "db/migrations/0004_intake_and_cures.sql",
+      "bytes": 11447,
+      "sha256": "ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04",
+      "git_blob": "6aa82b59a14cdecf8535f1bc7bbd8653a202c2d0"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "git_blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65"
+    },
+    {
+      "path": "db/migrations/0078_the_founders_pivot_reaches_the_intake_vocabulary.sql",
+      "bytes": 1644,
+      "sha256": "e7575282319bbe38a6cc6f9652afde95007f3923c1f0985f7e53602ff4b4e2a9",
+      "git_blob": "80772cb4f09223e35f7c58b5e73d2f76cdc890ea"
+    },
+    {
+      "path": "db/migrations/0092_the_seat_gets_a_witnessed_name.sql",
+      "bytes": 5632,
+      "sha256": "e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d",
+      "git_blob": "3a947163a8669deca9a854ff3b1130449c46d452"
+    },
+    {
+      "path": "db/migrations/0112_the_appeal_cannot_be_removed.sql",
+      "bytes": 5089,
+      "sha256": "3a434b756727715458b13c3d7f4608e16bf65dc72b227700864d5710795d624a",
+      "git_blob": "90e40be70ccaeedb5683757d729ad231a7380a3f"
+    },
+    {
+      "path": "db/migrations/0120_the_page_lane.sql",
+      "bytes": 14422,
+      "sha256": "fa5c1598f96c12876d48524dcd094d0b201a1817c0c193c96626c54922d59639",
+      "git_blob": "5584aec0c0cbed26cbb60fd96e9a0dbf6563bbb3"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-02.md",
+      "bytes": 7758,
+      "sha256": "415fc5f903f9340ac9b5c0bca904fad464cd48718c9eb943b49ba08b85f27ca7",
+      "git_blob": "320041f6bb38c0ffe0abcc72014ed8c25f0b2688"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-03.md",
+      "bytes": 13686,
+      "sha256": "d8ea2c8b0d3168abc98a4631916e923257f56d58a472301c1c085f39417efea5",
+      "git_blob": "4a958838d680f88e04f37742a115e63ac4f090d0"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-05.md",
+      "bytes": 6175,
+      "sha256": "746fd5d4c6526bc39cdd1f0e073f19f3b87eca995d3e078dfcd0898baab7d0fa",
+      "git_blob": "bc857f9c2213cf289ad4ee1073e05e9bbd9ac52b"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-08.md",
+      "bytes": 40577,
+      "sha256": "2af15abbbb987dc16351b406350e8e550052621cea8d30662a4f391b015855bd",
+      "git_blob": "21277c5d9b72b2a79db34521301c9ed22ee0dfaa"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-12.md",
+      "bytes": 20139,
+      "sha256": "c9da669d366df893f085dd46859236c0cbd853600e8594542ba6fb84a8f01c46",
+      "git_blob": "8167abcdb906b1909028c5c678a0228fd639c39b"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-13.md",
+      "bytes": 6393,
+      "sha256": "b10c87a37cd376fea4d7f719076e459814cce77366e464928dffc4a068b82b02",
+      "git_blob": "4b00fe1c9d9b62a366e0f4e84a6413429fe38a01"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-15.md",
+      "bytes": 17489,
+      "sha256": "b428a90075c3e137bbd26f067a2db77c79c9d50e45710e244942f576d3ec00b2",
+      "git_blob": "d0bdc5dd1d3a77b7022ab19733a1cdb13a06a638"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-23.md",
+      "bytes": 13301,
+      "sha256": "bf0b405f4a2d5419484c7f2fde244abebfb9910865ff0db7c2f33989fbf6676c",
+      "git_blob": "6ee565ab41f50f93482b474f1218fa73d4bd0881"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-24.md",
+      "bytes": 116281,
+      "sha256": "a7cf9277b0b5e27d08f793aaad69fc70bacfba62a79818f669ac90637a731a24",
+      "git_blob": "c53313fe7cf63afbf28b885d46e94bc6e0b37aad"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-25.md",
+      "bytes": 11326,
+      "sha256": "47cdcf350e7e009f019c79daf785de9090257ed084d57ae05d28e79018c753f1",
+      "git_blob": "6b8815514f6fccf7cd0c9c329f8245740d0174cb"
+    },
+    {
+      "path": "exchange/RULINGS_2026-09-26.md",
+      "bytes": 7973,
+      "sha256": "45c630dbf0445db525c243a27f001bc8276f25bc6de027a951dea19c2ed7b61a",
+      "git_blob": "cd2c989898791d7b0ab7940c2c6dcce63e2fe9c1"
+    }
+  ],
+  "design_source_count": 14,
+  "design_sources_verified": [
+    {
+      "path": "packages/spine/store/anchor.py",
+      "blob": "fba54b743461d537d7be4ea4db8c47ded2e61942",
+      "bytes": 10563,
+      "sha256": "c218c9e47011b3c72d28f32ecb073cd4de76d8071a5f5a7e518ecbde294bf7f7"
+    },
+    {
+      "path": "packages/spine/proof/export.py",
+      "blob": "9dd3028bf04c73879ab1d62d3a7f8f06f315a851",
+      "bytes": 9744,
+      "sha256": "066bf280f4b58d33e3c1392a020f5bb5cbb4210e0480a6b93da0a80b82797fc0"
+    },
+    {
+      "path": "packages/spine/proof/verify.py",
+      "blob": "038882d9bf97c03563752123702a79a18e4be141",
+      "bytes": 28822,
+      "sha256": "8c5def1fddb8d1aabd63650a4cb6caea0b92d75b0ad9dbe818cd170388fded13"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "blob": "cb01f8978afdd3fed7f1e395d2a69ac09c088eef",
+      "bytes": 34415,
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    },
+    {
+      "path": "verifier/EXPORT_FORMAT.md",
+      "blob": "ebc666ab6521c993ffeae6bb81c3de1f8b5b7639",
+      "bytes": 33223,
+      "sha256": "1852472c59a560a8ce93f209af8e4560323d7523578454ca4d107ce9dae3919a"
+    },
+    {
+      "path": "db/migrations/0002_sealed_store.sql",
+      "blob": "801888afe56b3659121d5361cf6e71c5cc8427d7",
+      "bytes": 12625,
+      "sha256": "784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92"
+    },
+    {
+      "path": "db/migrations/0047_the_hardening_stops_naming_its_schema.sql",
+      "blob": "05497c422d2d878f5ee8fcccb832a22db96d7d00",
+      "bytes": 6099,
+      "sha256": "669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6"
+    },
+    {
+      "path": "db/migrations/0116_the_role_that_rls_binds.sql",
+      "blob": "e9be423cb54eeb083fa634b2d56119b0fe6708d6",
+      "bytes": 4177,
+      "sha256": "fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4"
+    },
+    {
+      "path": "packages/spine/tests/test_migrations.py",
+      "blob": "ccb80d14ca240933382efb91809b98556ff916bb",
+      "bytes": 118406,
+      "sha256": "ba05854853499e43747287788031dc46fbd2e7d35635035978ee9e6e2045b71a"
+    },
+    {
+      "path": "packages/spine/tests/test_tenant_coherence.py",
+      "blob": "c01440b5a44f28acff7dfc81a62336f00ae88ab2",
+      "bytes": 28919,
+      "sha256": "5a88a54f1013bb34fa33213627992f7c261ebe9953a572902199b0a482ac5b22"
+    },
+    {
+      "path": "packages/spine/tests/test_schema_immutability.py",
+      "blob": "67f315b8b394bed1f1ff612f76c8cc03b411eebc",
+      "bytes": 28530,
+      "sha256": "863404a3370c535d4f807fd5be26463edfc7bdce670e7d481598007d1ee9097a"
+    },
+    {
+      "path": "tools/stranger_sources.json",
+      "blob": "1441a68bbb1c00bc1d365f7b16ca0997407083cd",
+      "bytes": 2603,
+      "sha256": "4c27bd33c6fe8c9ded0fe9ca0164d392e3b4a3091ddf5c0fcb968a2242aac2ac"
+    }
+  ],
+  "W2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "W2_status_porcelain": ""
+}

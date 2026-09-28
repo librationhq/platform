@@ -1,0 +1,14 @@
+{
+  "data": {
+    "existing_cli": [
+      "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+      "primary"
+    ],
+    "label": "secondary",
+    "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night"
+  },
+  "kind": "original-verified",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 67,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,54 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "map",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 1.045697958994424
+  },
+  {
+    "name": "all-five-new",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "--head",
+      "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+    ],
+    "exit": 0,
+    "seconds": 0.9491073749959469
+  },
+  {
+    "name": "all-five-recorded-base",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "--head",
+      "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+    ],
+    "exit": 0,
+    "seconds": 4.683980709000025
+  },
+  {
+    "name": "diff",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+      "diff",
+      "--check",
+      "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+      "25b48aef2bdf9ff39e5f97ef9dab211c354ff136"
+    ],
+    "exit": 0,
+    "seconds": 0.019790999998804182
+  }
+]

@@ -1,0 +1,39 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-j5-smqcmo8z/rewritten-unpinned.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-kmghfm7e/ca.crt"
+    ],
+    "body": {
+      "$blob": "blobs/6b67849492ab4adaf0e9a350c0d5ceab8bc4e5d94d68a6e17f0606ecc8d445f3",
+      "bytes": 77126,
+      "sha256": "6b67849492ab4adaf0e9a350c0d5ceab8bc4e5d94d68a6e17f0606ecc8d445f3"
+    },
+    "ca": {
+      "$blob": "blobs/51bf3e34287a5e6adc1d115e0fe70a113945b56bb5758a5213fcae97a8c89259",
+      "bytes": 1123,
+      "sha256": "51bf3e34287a5e6adc1d115e0fe70a113945b56bb5758a5213fcae97a8c89259"
+    },
+    "expected_returncode": 1,
+    "head": null,
+    "head_origin": "existing argv; J5 controls derive from earlier DB-pinned verified tail",
+    "label": "rewritten-unpinned.json",
+    "mode": "ordinary",
+    "original": "secondary",
+    "returncode": 1,
+    "source_id": "360ae7ea262444f1556f563b11c048f1da4bb6fde625e27360e9e6801e273544",
+    "stderr": "",
+    "stdout": "RED [merkle]: card f4227d5b-ffea-4e8f-949b-ef9facbfd398 \u2014 no checkpoint carries this card's recomputed Merkle root\n",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 48,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,9 @@
+{
+  "data": {
+    "test_id": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG"
+  },
+  "kind": "addSuccess",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 9,
+  "stage": "named-replay-v1"
+}

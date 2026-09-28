@@ -1,0 +1,34 @@
+*Landed copy: 6 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/namespace-pr61-runtime-evidence-DOOR-4645.md",
+    "bytes": 3777,
+    "sha256": "b0507863fec84a7c817a7f5ced4bd24963895be0c8ce765d6d779bc488c61f15"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr61-external-tool-start.json",
+    "bytes": 340,
+    "sha256": "ebe8a919e2912d2448c6ac1df73d96ff2affe2fc4829dc1c38552e0cb2612b7c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr61-external-tool-result.json",
+    "bytes": 1007,
+    "sha256": "0b2cafcf480044382a01d2849620a2867777e50ea7807ebe1716c89b9bee57ee"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr61-root-audit.json",
+    "bytes": 56284,
+    "sha256": "fc58e4788608d8d92ec5d96baa6932e1db1947b8866de002f711cd9671ac9caa"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/original-artifact-manifest.json",
+    "bytes": 62413,
+    "sha256": "e5abc4e66f38ead194e16b6e2fd0349d22e353643fb4ba25e9d98b68b64af92c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr61-launch-root-r1/manifest.json",
+    "bytes": 681,
+    "sha256": "c46fd00e186ba63b5ce3304a0d895a9082f73415d535ab61d507fca9ab884ffe"
+  }
+]

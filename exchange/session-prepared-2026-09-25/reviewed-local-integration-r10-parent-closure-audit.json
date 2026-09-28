@@ -1,0 +1,14 @@
+{
+  "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "oracle_exit": 0,
+  "finished": "2026-09-28T11:34:54.201237+00:00",
+  "observed_containers": 138,
+  "unique_volumes": 137,
+  "absence_checks": 275,
+  "all_observed_absent": true,
+  "ports_free": true,
+  "source_clean": true,
+  "owned_dependency_link_removed_real_target_preserved": true,
+  "parent_preliminary_errors": [],
+  "limits": "350ms exact-name observations; no universal missed-resource/descendant/host-loss guarantee"
+}

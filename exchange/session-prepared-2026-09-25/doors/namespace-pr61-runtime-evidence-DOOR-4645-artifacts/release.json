@@ -1,0 +1,9 @@
+{
+  "at": "2026-09-28T11:01:38.181800+00:00",
+  "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "status": "",
+  "resource_lease_or_probe": false,
+  "new_supervision": false,
+  "read_only_validation_calls_completed": 6,
+  "stop": "await separate task"
+}

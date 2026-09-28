@@ -1,0 +1,2210 @@
+*Landed copy: 30 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "folder": "preflight",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "context",
+        "inspect",
+        "desktop-linux"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203189.129374291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592432.1351418
+    },
+    "result": {
+      "elapsed_seconds": 0.1077057920047082,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "c5c0ce508cf70c9ced15b06866edbd8d460f1242466d3343d0bd1a8a7d005a13",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 848,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "preflight",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "image",
+        "inspect",
+        "78387bc3881b"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203189.237544791,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592432.2433121
+    },
+    "result": {
+      "elapsed_seconds": 0.02995116700185463,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "df682c236a3296a8644f97c6c02b2d70c5341360c0758d78cdbef0d2367a3784",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 1917,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "name=^/libration-pr57-pr61-root-r1-1$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203189.278735875,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592432.284503
+    },
+    "result": {
+      "elapsed_seconds": 1.7889949580130633,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "create",
+        "--pull=never",
+        "--name",
+        "libration-pr57-pr61-root-r1-1",
+        "--label",
+        "libration.pr57.attempt=pr57-pr61-root-r1-1",
+        "--network",
+        "none",
+        "--restart=no",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "32",
+        "--memory",
+        "128m",
+        "--cpus",
+        "1",
+        "--user",
+        "0:0",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16m",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+        "--entrypoint",
+        "python3",
+        "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+        "-I",
+        "/supervisor.py",
+        "supervise",
+        "--attempt",
+        "pr57-pr61-root-r1-1",
+        "--scenario",
+        "direct",
+        "--output",
+        "/evidence/run"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.068268041,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.074035
+    },
+    "result": {
+      "elapsed_seconds": 0.08180741698015481,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "b9c40a674830858a95fb9a1d85a260cd5a5238592816168d0942ce60c91cb593",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-003",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.151157208,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.156924
+    },
+    "result": {
+      "elapsed_seconds": 0.030513624980812892,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "f964650e2e21b24c748d1b18259302079f828696fe9b11739537a77ec6b0263c",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 9529,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-004",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "start",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.182813666,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.1885812
+    },
+    "result": {
+      "elapsed_seconds": 0.13394841700210236,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "b9c40a674830858a95fb9a1d85a260cd5a5238592816168d0942ce60c91cb593",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-005",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "wait",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.317466875,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.323234
+    },
+    "result": {
+      "elapsed_seconds": 0.45523641697946005,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 2,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-006",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "logs",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.773766791,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.779534
+    },
+    "result": {
+      "elapsed_seconds": 0.026935917005175725,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-007",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.801220291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.806987
+    },
+    "result": {
+      "elapsed_seconds": 0.02495979200466536,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e8a2aa896c6fbe7d8e935224ca0c5e5fb164285be08f0c92b9914543d7823b3d",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10076,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-008",
+    "start": {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-01-direct-positive/observer/binding.json"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.828096208,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.833863
+    },
+    "result": {
+      "elapsed_seconds": 0.06261995801469311,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 92,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-009",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.891201791,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.8969688
+    },
+    "result": {
+      "elapsed_seconds": 0.02211858399095945,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e8a2aa896c6fbe7d8e935224ca0c5e5fb164285be08f0c92b9914543d7823b3d",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10076,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-010",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "rm",
+        "-f",
+        "-v",
+        "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.913986125,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.919753
+    },
+    "result": {
+      "elapsed_seconds": 0.029141792008886114,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "b9c40a674830858a95fb9a1d85a260cd5a5238592816168d0942ce60c91cb593",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-01-direct-positive/observer",
+    "stem": "command-011",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.943545125,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.949312
+    },
+    "result": {
+      "elapsed_seconds": 0.025375666009495035,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "name=^/libration-pr57-pr61-root-r1-2$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.969909875,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.975677
+    },
+    "result": {
+      "elapsed_seconds": 0.021120207995409146,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "create",
+        "--pull=never",
+        "--name",
+        "libration-pr57-pr61-root-r1-2",
+        "--label",
+        "libration.pr57.attempt=pr57-pr61-root-r1-2",
+        "--network",
+        "none",
+        "--restart=no",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "32",
+        "--memory",
+        "128m",
+        "--cpus",
+        "1",
+        "--user",
+        "0:0",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16m",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+        "--entrypoint",
+        "python3",
+        "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+        "-I",
+        "/supervisor.py",
+        "supervise",
+        "--attempt",
+        "pr57-pr61-root-r1-2",
+        "--scenario",
+        "nested",
+        "--output",
+        "/evidence/run"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203191.991479666,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592434.997247
+    },
+    "result": {
+      "elapsed_seconds": 0.05705641600070521,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "3870db250aa1d2550461091d34f0028ef0d5a0f840fae94a60dbd6fabb66ef51",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-003",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.048988291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.054755
+    },
+    "result": {
+      "elapsed_seconds": 0.025231291976524517,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "29f020e60e51f58fdd43be12c70acd6aa290051c9937834fc01e269301b6eb96",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 9529,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-004",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "start",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.074844333,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.0806122
+    },
+    "result": {
+      "elapsed_seconds": 0.07704150001518428,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "3870db250aa1d2550461091d34f0028ef0d5a0f840fae94a60dbd6fabb66ef51",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-005",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "wait",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.152319625,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.158087
+    },
+    "result": {
+      "elapsed_seconds": 0.3573893330176361,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 2,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-006",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "logs",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.510372375,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.51614
+    },
+    "result": {
+      "elapsed_seconds": 0.02757541701430455,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-007",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.538548083,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.5443149
+    },
+    "result": {
+      "elapsed_seconds": 0.026162416994338855,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "5e875a94be17f927287fb9243ea00b9b137417b04bba29e3de4fa1aa2d0d799f",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10076,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-008",
+    "start": {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-02-nested-positive/observer/binding.json"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.566547833,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.572315
+    },
+    "result": {
+      "elapsed_seconds": 0.06844520900631323,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 92,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-009",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.635616041,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.641383
+    },
+    "result": {
+      "elapsed_seconds": 0.023525208001956344,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "5e875a94be17f927287fb9243ea00b9b137417b04bba29e3de4fa1aa2d0d799f",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10076,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-010",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "rm",
+        "-f",
+        "-v",
+        "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.659844083,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.665611
+    },
+    "result": {
+      "elapsed_seconds": 0.03344929200829938,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "3870db250aa1d2550461091d34f0028ef0d5a0f840fae94a60dbd6fabb66ef51",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-02-nested-positive/observer",
+    "stem": "command-011",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.693754083,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.699521
+    },
+    "result": {
+      "elapsed_seconds": 0.02461383299669251,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "name=^/libration-pr57-pr61-root-r1-3$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.719297166,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.725064
+    },
+    "result": {
+      "elapsed_seconds": 0.022608584025874734,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "create",
+        "--pull=never",
+        "--name",
+        "libration-pr57-pr61-root-r1-3",
+        "--label",
+        "libration.pr57.attempt=pr57-pr61-root-r1-3",
+        "--network",
+        "none",
+        "--restart=no",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "32",
+        "--memory",
+        "128m",
+        "--cpus",
+        "1",
+        "--user",
+        "0:0",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16m",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+        "--entrypoint",
+        "python3",
+        "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+        "-I",
+        "/supervisor.py",
+        "supervise",
+        "--attempt",
+        "pr57-pr61-root-r1-3",
+        "--scenario",
+        "fast-orphan",
+        "--output",
+        "/evidence/run"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.742418583,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.748186
+    },
+    "result": {
+      "elapsed_seconds": 0.056087000004481524,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "419c366d69677c39afc78289ac63f690e513b4c9d135aa388ae09cfe7a11b4be",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-003",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.798976708,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.804744
+    },
+    "result": {
+      "elapsed_seconds": 0.033401249995222315,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "c5753eb0e0c63351177cb9035d60cb2d4e39d19b5f8591d5004f7633ca7f8a6b",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 9549,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-004",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "start",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.833058625,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.838826
+    },
+    "result": {
+      "elapsed_seconds": 0.10267829097574577,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "419c366d69677c39afc78289ac63f690e513b4c9d135aa388ae09cfe7a11b4be",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-005",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "wait",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203192.936248,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592435.942015
+    },
+    "result": {
+      "elapsed_seconds": 0.4158877500158269,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 2,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-006",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "logs",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.352687083,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.358454
+    },
+    "result": {
+      "elapsed_seconds": 0.025959916994906962,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-007",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.379171625,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.384939
+    },
+    "result": {
+      "elapsed_seconds": 0.023460208991309628,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "4aa924ad193491ed7a3774abf0a87a803a6a6cbc3104795f15abca6fee459cf5",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10096,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-008",
+    "start": {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-03-fast-orphan-positive/observer/binding.json"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.404370916,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.4101381
+    },
+    "result": {
+      "elapsed_seconds": 0.05856274999678135,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 92,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-009",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.463605916,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.469373
+    },
+    "result": {
+      "elapsed_seconds": 0.023296874976949766,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "4aa924ad193491ed7a3774abf0a87a803a6a6cbc3104795f15abca6fee459cf5",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10096,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-010",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "rm",
+        "-f",
+        "-v",
+        "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.4877105,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.4934778
+    },
+    "result": {
+      "elapsed_seconds": 0.02955783298239112,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "419c366d69677c39afc78289ac63f690e513b4c9d135aa388ae09cfe7a11b4be",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-03-fast-orphan-positive/observer",
+    "stem": "command-011",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.51770925,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.523476
+    },
+    "result": {
+      "elapsed_seconds": 0.022296999988611788,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "name=^/libration-pr57-pr61-root-r1-4$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.540978916,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.546746
+    },
+    "result": {
+      "elapsed_seconds": 0.021417542011477053,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "create",
+        "--pull=never",
+        "--name",
+        "libration-pr57-pr61-root-r1-4",
+        "--label",
+        "libration.pr57.attempt=pr57-pr61-root-r1-4",
+        "--network",
+        "none",
+        "--restart=no",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "32",
+        "--memory",
+        "128m",
+        "--cpus",
+        "1",
+        "--user",
+        "0:0",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16m",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/container-output,dst=/evidence,bind-propagation=rprivate",
+        "--entrypoint",
+        "python3",
+        "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+        "-I",
+        "/supervisor.py",
+        "supervise",
+        "--attempt",
+        "pr57-pr61-root-r1-4",
+        "--scenario",
+        "held",
+        "--output",
+        "/evidence/run"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.562860666,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.568628
+    },
+    "result": {
+      "elapsed_seconds": 0.055078000004868954,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "374b909167e8ad806eeffe9b6df36b6be74a29a44a3ba9fa2cfc94b44ce79be5",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-003",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.618429833,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.624197
+    },
+    "result": {
+      "elapsed_seconds": 0.02481995802372694,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e41270c92b3fad1c52a4c346060e9e26b42b6dd372b8bfd26d3c781d50db110a",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 9521,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-004",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "start",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.643930375,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.649697
+    },
+    "result": {
+      "elapsed_seconds": 0.08145487500587478,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "374b909167e8ad806eeffe9b6df36b6be74a29a44a3ba9fa2cfc94b44ce79be5",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-005",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.867019666,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.872787
+    },
+    "result": {
+      "elapsed_seconds": 0.028323708014795557,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "65a1b506420fe11942311c7aed184b8ddecb8944a191f007d44307baac1b57e1",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10222,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-006",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "wait",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.896746375,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.9025128
+    },
+    "result": {
+      "elapsed_seconds": 0.05027491698274389,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 2,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-007",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "logs",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.947433291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.9532
+    },
+    "result": {
+      "elapsed_seconds": 0.034856374986702576,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-008",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203193.982836958,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592436.9886038
+    },
+    "result": {
+      "elapsed_seconds": 0.031881292001344264,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "7e7ef50144437dfa9500c1236483ac971afeaa8ca1236897305a56f459d774be",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10068,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-009",
+    "start": {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-04-held-positive/observer/binding.json"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.016945291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.022712
+    },
+    "result": {
+      "elapsed_seconds": 0.06687420900561847,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "411d1cc5a0a93f95688a8cb8b3c5b199e3d9e37252f2c5e3b4a34b77afb8b1ec",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 92,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-010",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.084440416,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.0902069
+    },
+    "result": {
+      "elapsed_seconds": 0.023738541989587247,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "7e7ef50144437dfa9500c1236483ac971afeaa8ca1236897305a56f459d774be",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10068,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-011",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "rm",
+        "-f",
+        "-v",
+        "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.108929166,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.114696
+    },
+    "result": {
+      "elapsed_seconds": 0.03112254198640585,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "374b909167e8ad806eeffe9b6df36b6be74a29a44a3ba9fa2cfc94b44ce79be5",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-04-held-positive/observer",
+    "stem": "command-012",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.140517708,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.146285
+    },
+    "result": {
+      "elapsed_seconds": 0.020781667000846937,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "name=^/libration-pr57-pr61-root-r1-5$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.162255083,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.168022
+    },
+    "result": {
+      "elapsed_seconds": 0.020454749988857657,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "create",
+        "--pull=never",
+        "--name",
+        "libration-pr57-pr61-root-r1-5",
+        "--label",
+        "libration.pr57.attempt=pr57-pr61-root-r1-5",
+        "--network",
+        "none",
+        "--restart=no",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "32",
+        "--memory",
+        "128m",
+        "--cpus",
+        "1",
+        "--user",
+        "0:0",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16m",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output,dst=/evidence,bind-propagation=rprivate",
+        "--entrypoint",
+        "python3",
+        "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+        "-I",
+        "/supervisor.py",
+        "supervise",
+        "--attempt",
+        "pr57-pr61-root-r1-5",
+        "--scenario",
+        "held",
+        "--output",
+        "/evidence/run"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.183118291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.188885
+    },
+    "result": {
+      "elapsed_seconds": 0.05477899999823421,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-003",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.238324041,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.2440908
+    },
+    "result": {
+      "elapsed_seconds": 0.02317545798723586,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "b21b81160d3456ba86f027fff60ea4187c8c493824399ae9535621268308f2ac",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 9535,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-004",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "start",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.26224675,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.2680142
+    },
+    "result": {
+      "elapsed_seconds": 0.07764500001212582,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-005",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.496931833,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.502699
+    },
+    "result": {
+      "elapsed_seconds": 0.028358834009850398,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "5d42fc69dd595123c9ba9f35517fd88ade906605556062facc48b021a7cbbbb6",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10236,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-006",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "kill",
+        "--signal",
+        "KILL",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.526084875,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.531852
+    },
+    "result": {
+      "elapsed_seconds": 0.04673262499272823,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-007",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "wait",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.5733145,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.579081
+    },
+    "result": {
+      "elapsed_seconds": 0.023921749991131946,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b9c2844b5a5c2677b3a2279db2ec8487491dd9a23d6b22fac153391b3bb63c",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 4,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-008",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "logs",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.597728791,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.6034958
+    },
+    "result": {
+      "elapsed_seconds": 0.02178687500418164,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-009",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.619973166,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.62574
+    },
+    "result": {
+      "elapsed_seconds": 0.021468459017341956,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e0c323dd32148cce449f748e7f24d413ad01dbb90861ae0ce2c7ea7118cc3e93",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10084,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-010",
+    "start": {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/observer/binding.json"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.642723125,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.64849
+    },
+    "result": {
+      "elapsed_seconds": 0.06364437498268671,
+      "exit": 2,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "6004226501d4061ed5f3b13a235cb97d146b7f7ebd68d6d73a4c201d33f6832d",
+    "stdout_bytes": 0,
+    "stderr_bytes": 266
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-011",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.706923416,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.7126899
+    },
+    "result": {
+      "elapsed_seconds": 0.02088770901900716,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e0c323dd32148cce449f748e7f24d413ad01dbb90861ae0ce2c7ea7118cc3e93",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10084,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-012",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "rm",
+        "-f",
+        "-v",
+        "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.728559958,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.734327
+    },
+    "result": {
+      "elapsed_seconds": 0.02783350000390783,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "2c5846ceed9a7e2f6780c9c22b05915ae35a2e49abde3e4e0f9700d8b49dcae3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-05-held-supervisor-loss/observer",
+    "stem": "command-013",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.756855333,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.7626219
+    },
+    "result": {
+      "elapsed_seconds": 0.02131454201298766,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-001",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "name=^/libration-pr57-pr61-root-r1-6$",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.779168833,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.784936
+    },
+    "result": {
+      "elapsed_seconds": 0.020714416983537376,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-002",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "create",
+        "--pull=never",
+        "--name",
+        "libration-pr57-pr61-root-r1-6",
+        "--label",
+        "libration.pr57.attempt=pr57-pr61-root-r1-6",
+        "--network",
+        "none",
+        "--restart=no",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "32",
+        "--memory",
+        "128m",
+        "--cpus",
+        "1",
+        "--user",
+        "0:0",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,size=16m",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py,dst=/supervisor.py,readonly,bind-propagation=rprivate",
+        "--mount",
+        "type=bind,src=/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output,dst=/evidence,bind-propagation=rprivate",
+        "--entrypoint",
+        "python3",
+        "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+        "-I",
+        "/supervisor.py",
+        "supervise",
+        "--attempt",
+        "pr57-pr61-root-r1-6",
+        "--scenario",
+        "held",
+        "--output",
+        "/evidence/run"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.800344208,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.8061109
+    },
+    "result": {
+      "elapsed_seconds": 0.059121792000951245,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "f2177913bb255ba9a45ee393812ac961165e22ddaaef4e7e322e3eb6f4bf349c",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-003",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.859955625,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.865723
+    },
+    "result": {
+      "elapsed_seconds": 0.033073833998059854,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "02c32e81a72987ed369050f174076a20f69f14687d8a8f148277e61114f89eeb",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 9539,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-004",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "start",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203194.893776708,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592437.899544
+    },
+    "result": {
+      "elapsed_seconds": 0.08626312500564381,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "f2177913bb255ba9a45ee393812ac961165e22ddaaef4e7e322e3eb6f4bf349c",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-005",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.119987666,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.1257548
+    },
+    "result": {
+      "elapsed_seconds": 0.022154167003463954,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "8872c837e7ac08deb7120b29a307b1a8095f687cc382f9bf373f3b4fcf1fc87c",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10240,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-006",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "wait",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.144296708,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.1500642
+    },
+    "result": {
+      "elapsed_seconds": 0.03926520797540434,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 2,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-007",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "logs",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.184104291,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.189871
+    },
+    "result": {
+      "elapsed_seconds": 0.02356420800788328,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "51b7561ccf8c95c2191ed0ac2cbbedb9517b7a7f65aa83b46e60e81b5414bc66",
+    "stdout_bytes": 0,
+    "stderr_bytes": 95
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-008",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.208084708,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.213852
+    },
+    "result": {
+      "elapsed_seconds": 0.02095333399483934,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "4d1695cc0dedd7aaa1695323484aaef0c71a42941edc1a7d030e4b135d26b4e2",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10085,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-009",
+    "start": {
+      "argv": [
+        "/opt/homebrew/opt/python@3.14/bin/python3.14",
+        "-I",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/supervisor.py",
+        "validate-records",
+        "--output",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output/run",
+        "--binding",
+        "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/observer/binding.json"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.230741583,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.236508
+    },
+    "result": {
+      "elapsed_seconds": 0.05857720802305266,
+      "exit": 2,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "6f97ecc26873fddcbed2b6e6b240976ce23f083d332fa811ac42ad6af713012e",
+    "stdout_bytes": 0,
+    "stderr_bytes": 268
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-010",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "inspect",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.290043208,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.29581
+    },
+    "result": {
+      "elapsed_seconds": 0.02098904101876542,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "4d1695cc0dedd7aaa1695323484aaef0c71a42941edc1a7d030e4b135d26b4e2",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 10085,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-011",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "rm",
+        "-f",
+        "-v",
+        "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.311778833,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.317546
+    },
+    "result": {
+      "elapsed_seconds": 0.029013374994974583,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "f2177913bb255ba9a45ee393812ac961165e22ddaaef4e7e322e3eb6f4bf349c",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 65,
+    "stderr_bytes": 0
+  },
+  {
+    "folder": "case-06-held-journal-path-loss/observer",
+    "stem": "command-012",
+    "start": {
+      "argv": [
+        "docker",
+        "--context",
+        "desktop-linux",
+        "container",
+        "ls",
+        "--all",
+        "--no-trunc",
+        "--filter",
+        "id=7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8",
+        "--format",
+        "{{.ID}}"
+      ],
+      "environment": "inherited host CLI environment; explicit desktop-linux context; no container env injection",
+      "monotonic": 203195.341211708,
+      "timeout_seconds": 5.0,
+      "utc_unix": 1790592438.3469791
+    },
+    "result": {
+      "elapsed_seconds": 0.023350208008196205,
+      "exit": 0,
+      "fault": null
+    },
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_bytes": 0,
+    "stderr_bytes": 0
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "data": {
+    "existing_cli": [
+      "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "primary"
+    ],
+    "label": "secondary",
+    "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them"
+  },
+  "kind": "original-verified",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 65,
+  "stage": "named-replay-v1"
+}

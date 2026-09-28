@@ -1,0 +1,1089 @@
+*Landed copy: 100 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+  "base": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "recorded_remote_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "source_picks": 63,
+  "units": 25,
+  "commits_over_recorded_base": 64,
+  "new_commits": 9,
+  "changed_paths": [
+    "ARCHITECTURE_MAP.md",
+    "packages/spine/notify/send.py",
+    "packages/spine/tests/delivery_receipt_model.py",
+    "packages/spine/tests/test_delivery_receipt_matrix.py",
+    "packages/spine/tests/test_stranger_ceremony.py",
+    "packages/spine/tests/test_stranger_namespace.py",
+    "tools/STRANGER_NAMESPACE.md",
+    "tools/STRANGER_STAGE2.md",
+    "tools/stranger_ceremony.py",
+    "tools/stranger_namespace.py"
+  ],
+  "new_paths": [
+    "packages/spine/tests/delivery_receipt_model.py",
+    "packages/spine/tests/test_delivery_receipt_matrix.py",
+    "packages/spine/tests/test_stranger_ceremony.py",
+    "packages/spine/tests/test_stranger_namespace.py",
+    "tools/STRANGER_NAMESPACE.md",
+    "tools/STRANGER_STAGE2.md",
+    "tools/stranger_ceremony.py",
+    "tools/stranger_namespace.py"
+  ],
+  "old_path_count": 1467,
+  "final_path_count": 1475,
+  "old_unchanged_count": 1465,
+  "old_test_paths": 164,
+  "migrations": 126,
+  "numstat": "5\t1\tARCHITECTURE_MAP.md\n19\t2\tpackages/spine/notify/send.py\n53\t0\tpackages/spine/tests/delivery_receipt_model.py\n498\t0\tpackages/spine/tests/test_delivery_receipt_matrix.py\n338\t0\tpackages/spine/tests/test_stranger_ceremony.py\n293\t0\tpackages/spine/tests/test_stranger_namespace.py\n223\t0\ttools/STRANGER_NAMESPACE.md\n140\t0\ttools/STRANGER_STAGE2.md\n333\t0\ttools/stranger_ceremony.py\n457\t0\ttools/stranger_namespace.py",
+  "adds": 2359,
+  "deletes": 3,
+  "non_map_checks": [
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "blob": "ca93305bc15224294faaacd7571e0eb4fe4d8469",
+      "whole_diff_sha256": "621c6a422c907b00dc48abb260eb22948d1da21504f0150d2b8068e4e792ef24",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "path": "tools/STRANGER_STAGE2.md",
+      "blob": "06c61680a924583c77d2262819d6b4d383cc7e33",
+      "whole_diff_sha256": "c4a1f9d1c44c066c1269e8054cd6857dcb4de7e112a9b08c3c43936a1d1f1fe1",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "73717c117ecbe4a390da078cc785788591c739c0",
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "path": "tools/stranger_ceremony.py",
+      "blob": "620ae69fe3ce5f946ce6aa47c3c67027b451bc55",
+      "whole_diff_sha256": "63e7c95fe609dce20433d8ade20e18ed345aebad7861ea78375e5d0c767f6085",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+      "integrated": "79a99d611a316e37dc06fe771ee5ddbfc297679b",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "blob": "328b4bee8e84f72a7540ede05a9b57d455db59d8",
+      "whole_diff_sha256": "be4dca2d064210b8f6f2605808b5e18b2f1c83fff8e06e529b3d9296498c9c61",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "blob": "212e97b41f581e65986dde7cb1eb7e44f8080272",
+      "whole_diff_sha256": "5c0c31b6c1e0f2edd8432a1f9568cbba18df276b7ea5a0b26028dfca5413e0da",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "path": "tools/STRANGER_STAGE2.md",
+      "blob": "2ee55fd8b630dba7642265de0354ce73679deca4",
+      "whole_diff_sha256": "e03975a57c6a1097a096015faa9d1054b780ad1cd664dc86bac5899e9d8d7d54",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "path": "tools/stranger_ceremony.py",
+      "blob": "1a2dd6b464b258627aafbdb0085b096b453e4e0d",
+      "whole_diff_sha256": "9e0526739c82f6b8dabef6f61270e08afa59dce97d6eb56287a76907ac5b5990",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "blob": "23ad4dc936bd875088a85cd1163b559472db019f",
+      "whole_diff_sha256": "60cf50e4cd77959ee96535070e92e9bdb2d931bae4fc22678c7cb201f5077ca8",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "blob": "dde1cf2ecd75b06e1753bf4c8169edfce4d55b77",
+      "whole_diff_sha256": "31288faeeef1ebccc0cd354180b3de7e25f391a88df66015b216fa375af22234",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "path": "tools/stranger_namespace.py",
+      "blob": "9db4531664d6a0195c0836840ed103488241bb21",
+      "whole_diff_sha256": "d685dd5ae94c4823146a95002a3b84b9b5acdd13566e9431d7b60ed2789473af",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "blob": "d46a95ef595e649d4ae5377dc6b1728b9eaa8ba8",
+      "whole_diff_sha256": "4f7374b3c06a93f590759bcf8a629c6be25b95ef48f1c64f7abbc6da204983d6",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "blob": "5cb73d158e7e3abbeac8d20310ea247c1cd59426",
+      "whole_diff_sha256": "1a2a8537021515d87eb47d10a3134dfd9d87f72dff2b2def21b77017752d6d88",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "path": "tools/stranger_namespace.py",
+      "blob": "09c1e11d630ee82d66e15c913193031f262aa17c",
+      "whole_diff_sha256": "051cbd0162829ea0bf8a65b3aa28007ba912a2ae1f44d4bd2bbc85e8d538c2bb",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "blob": "c85860473d1858b2194a0a74065454a0f98f4f4b",
+      "whole_diff_sha256": "289009575891fe4b04cd954d2b7f9226605fad44f436cbd175c34a46048dbd6f",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "blob": "a795d266ed74873da260687494e27bcb3570c79c",
+      "whole_diff_sha256": "b75faa35a00289185c39800215039d6288b84051d0ec9aa519cc7b832384eef7",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "path": "tools/stranger_namespace.py",
+      "blob": "5961f819b0a357e6f9360723fa889f978186fa7a",
+      "whole_diff_sha256": "315ea26ca0e4baafe4007ef47e3be84db6717c57b08aea8e6455614751575db1",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c",
+      "path": "packages/spine/tests/delivery_receipt_model.py",
+      "blob": "2e43365a34c7c4c547d12f09e0fa4ff4e75fba24",
+      "whole_diff_sha256": "f7ba47c00871cb96a5c8c14f985064b32fbd5292d7630c9147e8e1b62447c7c5",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c",
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "blob": "bc4ff47a60b0e5de565a413a807b423f9b5cb6f3",
+      "whole_diff_sha256": "54130999c0f5c058e2fcba0ff1506b1df4266ad4020271cc1a68904f7aa6856e",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+      "integrated": "9cbbda781b97a8f590b32ac9b074fddde1402d1b",
+      "path": "packages/spine/notify/send.py",
+      "blob": "12f33beba7e3533cb844b521b0e34f8b939aeb04",
+      "whole_diff_sha256": "ad910bb80047599baa41a228d36372847a3e94fa6031483f47db5edcee68d0f9",
+      "whole_diff_equal": true
+    },
+    {
+      "source": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "integrated": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "path": "packages/spine/notify/send.py",
+      "blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "whole_diff_sha256": "a8aed1322241eb51db6ff29fc81b15dfa5d4d4bfbb4b2d400289e1f47704ecff",
+      "whole_diff_equal": true
+    }
+  ],
+  "final_unit_blobs": [
+    {
+      "unit": "bounded_synthetic_ceremony_cure",
+      "path": "packages/spine/tests/test_stranger_ceremony.py",
+      "source_tip": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "blob": "212e97b41f581e65986dde7cb1eb7e44f8080272",
+      "sha256": "a97a8145fb792bb3582e2315bdbbeda0fb90c6789f74a4a2bf52b0bb372dbfd7"
+    },
+    {
+      "unit": "bounded_synthetic_ceremony_cure",
+      "path": "tools/STRANGER_STAGE2.md",
+      "source_tip": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "blob": "2ee55fd8b630dba7642265de0354ce73679deca4",
+      "sha256": "4297b6b2beda058c955b36cf972171dc26a1f1ce347be5b4afb33722afc599ea"
+    },
+    {
+      "unit": "bounded_synthetic_ceremony_cure",
+      "path": "tools/stranger_ceremony.py",
+      "source_tip": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "blob": "1a2dd6b464b258627aafbdb0085b096b453e4e0d",
+      "sha256": "62839f76cd3470a68f4d51de42c4c1dc8048096a3013dd0c2009ee9d62a88618"
+    },
+    {
+      "unit": "bounded_namespace_source_cure",
+      "path": "packages/spine/tests/test_stranger_namespace.py",
+      "source_tip": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "blob": "c85860473d1858b2194a0a74065454a0f98f4f4b",
+      "sha256": "dc4a94997fb8b6e8dda9b432d47b4c01a2a61001ea1cb396d85a98c38477a987"
+    },
+    {
+      "unit": "bounded_namespace_source_cure",
+      "path": "tools/STRANGER_NAMESPACE.md",
+      "source_tip": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "blob": "a795d266ed74873da260687494e27bcb3570c79c",
+      "sha256": "7934959c435e18d57c3019913927df843db02ac9fc5064459c5b3ab425d464b9"
+    },
+    {
+      "unit": "bounded_namespace_source_cure",
+      "path": "tools/stranger_namespace.py",
+      "source_tip": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "blob": "5961f819b0a357e6f9360723fa889f978186fa7a",
+      "sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"
+    },
+    {
+      "unit": "delivery_receipt_recovery",
+      "path": "packages/spine/notify/send.py",
+      "source_tip": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec"
+    },
+    {
+      "unit": "delivery_receipt_recovery",
+      "path": "packages/spine/tests/delivery_receipt_model.py",
+      "source_tip": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "blob": "2e43365a34c7c4c547d12f09e0fa4ff4e75fba24",
+      "sha256": "5dc37bce25f19c40447d8321bf578c06b866c5881a870b8787cf21c668cd9725"
+    },
+    {
+      "unit": "delivery_receipt_recovery",
+      "path": "packages/spine/tests/test_delivery_receipt_matrix.py",
+      "source_tip": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "blob": "bc4ff47a60b0e5de565a413a807b423f9b5cb6f3",
+      "sha256": "c464b9f85688558b8ea3b81043d57286d46fdbc62f7c2a6fa3217c2e38439afc"
+    }
+  ],
+  "bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4"
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673"
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457"
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14"
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618"
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c"
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf"
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a"
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5"
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+    }
+  ],
+  "maps": [
+    {
+      "integrated": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "map_sha256": "a42a37efc513c821c0fdd177fdc2d10b05ba814dc6f8952a36f839d67e39edd1",
+      "tree_derived_test_names_and_count_equal": false,
+      "difference": "--- tree-derived\n+++ historical-map\n@@ -911,7 +911,7 @@\n \n ### The tests \u2014 `packages/spine/tests/`, by name only\n \n-**151 files** (`*.py` directly under the directory; 143 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n+**150 files** (`*.py` directly under the directory; 142 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n \n - `__init__.py`\n - `beat_watch_receiver.py`\n"
+    },
+    {
+      "integrated": "79a99d611a316e37dc06fe771ee5ddbfc297679b",
+      "map_sha256": "a42a37efc513c821c0fdd177fdc2d10b05ba814dc6f8952a36f839d67e39edd1",
+      "tree_derived_test_names_and_count_equal": false,
+      "difference": "--- tree-derived\n+++ historical-map\n@@ -911,7 +911,7 @@\n \n ### The tests \u2014 `packages/spine/tests/`, by name only\n \n-**151 files** (`*.py` directly under the directory; 143 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n+**150 files** (`*.py` directly under the directory; 142 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n \n - `__init__.py`\n - `beat_watch_receiver.py`\n"
+    },
+    {
+      "integrated": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "map_sha256": "a42a37efc513c821c0fdd177fdc2d10b05ba814dc6f8952a36f839d67e39edd1",
+      "tree_derived_test_names_and_count_equal": false,
+      "difference": "--- tree-derived\n+++ historical-map\n@@ -911,7 +911,7 @@\n \n ### The tests \u2014 `packages/spine/tests/`, by name only\n \n-**151 files** (`*.py` directly under the directory; 143 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n+**150 files** (`*.py` directly under the directory; 142 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n \n - `__init__.py`\n - `beat_watch_receiver.py`\n"
+    },
+    {
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "map_sha256": "84fdf18ba4debf6be06a5e109d2dcc3096894cd17176450c9ede0bcd9c0867c2",
+      "tree_derived_test_names_and_count_equal": true,
+      "difference": ""
+    },
+    {
+      "integrated": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "map_sha256": "84fdf18ba4debf6be06a5e109d2dcc3096894cd17176450c9ede0bcd9c0867c2",
+      "tree_derived_test_names_and_count_equal": true,
+      "difference": ""
+    },
+    {
+      "integrated": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "map_sha256": "84fdf18ba4debf6be06a5e109d2dcc3096894cd17176450c9ede0bcd9c0867c2",
+      "tree_derived_test_names_and_count_equal": true,
+      "difference": ""
+    },
+    {
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c",
+      "map_sha256": "f710ae2f7bb9b496eff86b993f2f9911792f5374aea8d2f8da3e6424c42b30ce",
+      "tree_derived_test_names_and_count_equal": true,
+      "difference": ""
+    },
+    {
+      "integrated": "9cbbda781b97a8f590b32ac9b074fddde1402d1b",
+      "map_sha256": "f710ae2f7bb9b496eff86b993f2f9911792f5374aea8d2f8da3e6424c42b30ce",
+      "tree_derived_test_names_and_count_equal": true,
+      "difference": ""
+    },
+    {
+      "integrated": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "map_sha256": "f710ae2f7bb9b496eff86b993f2f9911792f5374aea8d2f8da3e6424c42b30ce",
+      "tree_derived_test_names_and_count_equal": true,
+      "difference": ""
+    }
+  ],
+  "conflicts": [
+    {
+      "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "integrated": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "conflict_sha256": "0397569828df7d4a0d15efe795c6994c26538f66ea1286ef583710587534d388",
+      "conflict_block": "<<<<<<< HEAD\n- `test_stranger_ceremony.py`\n=======\n- `test_stranger_namespace.py`\n>>>>>>> 24438a0f (feat: prepare bounded PID namespace qualification candidate)\n- `test_suite_integrity.py`\n- `test_taxonomy.py`\n- `test_tenancy_guard.py`\n- `test_tenant_coherence.py`\n- `test_terminal_organ.py`\n- `test_third_party_verifier.py`\n- `test_tranche_stop_law.py`\n- `test_triage.py`\n- `test_triage_exits.py`\n- `test_tsa_charter.py`\n- `test_understand.py`\n- `test_verification.py`\n- `test_walk_front.py`\n- `test_walk_join.py`\n- `test_walked_reach.py`\n- `test_walking_skeleton.py`\n- `test_worker_seams.py`\n- `test_workorder.py`\n- `test_writer_order.py`\n\n## 2 \u00b7 The migrations \u2014 `db/migrations/`\n\n*Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\\n]*`, left to right. The regexes: `CREATE POLICY` = `\\bCREATE\\s+POLICY\\b`; `CREATE TRIGGER` = `\\bCREATE\\s+TRIGGER\\b`; `CHECK (` = `\\bCHECK\\s*\\(`; `FORCE ROW LEVEL SECURITY` = `\\bFORCE\\s+ROW\\s+LEVEL\\s+SECURITY\\b`; `GRANT` = `\\bGRANT\\b`.*\n\n**126 migrations**\n\n| Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |\n|---|---:|---:|---:|---:|---:|\n| `0001_tenants_and_rls.sql` | 1 | 0 | 0 | 1 | 0 |\n| `0002_sealed_store.sql` | 8 | 1 | 4 | 8 | 0 |\n| `0003_cards_and_tuple.sql` | 4 | 0 | 13 | 4 | 0 |\n| `0004_intake_and_cures.sql` | 8 | 0 | 11 | 8 | 0 |\n| `0005_releases.sql` | 0 | 6 | 6 | 0 | 0 |\n| `0006_approvals_and_projections.sql` | 7 | 5 | 8 | 7 | 0 |\n| `0007_retention_and_residue.sql` | 11 | 4 | 7 | 11 | 0 |\n| `0008_intake_read_paths.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0009_anchor_resolution.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0010_overflow_channel.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0011_content_keys.sql` | 1 | 0 | 0 | 1 | 0 |\n| `0012_burst_deferral.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0013_triage_floor.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0014_triage_read_paths.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0015_console_read_path.sql` | 0 | 0 | 0 | 0 | 5 |\n| `0016_queue_is_cards.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0017_console_definer_view.sql` | 0 | 0 | 0 | 0 | 5 |\n| `0018_one_triage_order.sql` | 0 | 0 | 0 | 0 | 2 |\n| `0019_queue_honesty.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0020_overflow_is_visible.sql` | 0 | 0 | 0 | 0 | 2 |\n| `0021_shred_from_the_record.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0022_no_phantom_cards.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0023_backlog_says_deferred.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0024_the_queue_filters_early.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0025_raw_is_not_understood.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0026_declined_is_not_understood.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0027_the_comment_says_four_states.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0028_the_evidence_and_its_read_time_shield.sql` | 0 | 0 | 0 | 0 | 2 |\n| `0029_the_shield_learns_about_shredding.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0030_the_shred_follows_the_ancestry.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0031_the_graph_release.sql` | 3 | 3 | 3 | 3 | 9 |\n| `0032_the_synthetic_campus_graph.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0033_the_quarantine_follows_the_edges.sql` | 0 | 0 | 0 | 0 | 3 |\n| `0034_the_type_gate_survives_replica_mode.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0035_the_ri_hardening_becomes_a_law.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0036_the_class_gate_the_law_actually_names.sql` | 1 | 1 | 4 | 1 | 0 |\n| `0037_the_third_companion_and_a_real_confidence.sql` | 0 | 0 | 4 | 0 | 0 |\n| `0038_the_queue_owes_the_implicated_chain_its_silence.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0039_in_force_means_most_recently_ratified.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0040_the_work_order_store.sql` | 1 | 0 | 2 | 1 | 0 |\n| `0041_the_coherence_law_walked_back_in.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0042_an_abandoned_draft_never_crossed.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0043_a_node_id_is_a_name_and_two_corrections.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0044_the_cure_recreated_its_own_defect_one_field_over.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0045_one_law_both_engines_read_the_same.sql` | 0 | 1 | 5 | 0 | 0 |\n| `0046_the_hardening_stops_naming_its_tables.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0047_the_hardening_stops_naming_its_schema.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0048_the_assignment_and_the_restraint.sql` | 1 | 0 | 7 | 1 | 2 |\n| `0049_the_incumbent_and_the_person_i_left_out.sql` | 0 | 0 | 13 | 0 | 0 |\n| `0050_the_memberships_mirror.sql` | 1 | 0 | 10 | 1 | 0 |\n| `0051_the_map_assembled_across_relations.sql` | 0 | 1 | 2 | 0 | 0 |\n| `0052_the_expansion_law_reaches_its_reader.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0053_the_replace_erased_what_0033_warned_about.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0054_a_declaration_is_the_members_own.sql` | 0 | 1 | 5 | 0 | 0 |\n| `0055_a_revocation_can_be_made_but_not_moved.sql` | 0 | 1 | 0 | 0 | 0 |\n| `0056_one_live_declaration_per_thing.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0057_the_snapshot_says_what_it_counts.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0058_the_digest_binds_the_recipient_set.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0059_the_threshold_set_and_what_the_digest_does_not_cover.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0060_the_ratified_thresholds_are_named_not_denied.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0061_the_quotation_is_the_whole_row.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0062_the_content_law_is_total.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0063_what_the_alphabet_does_and_what_it_does_not.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0064_one_live_token_per_authorization.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0065_the_token_inherits_postgres_rendering.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0066_the_breaker_holds_state.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0067_the_kill_switch_and_the_cap_are_stored.sql` | 1 | 0 | 0 | 1 | 0 |\n| `0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql` | 0 | 2 | 1 | 0 | 0 |\n| `0069_the_machine_can_finally_reach_a_person.sql` | 2 | 1 | 3 | 2 | 0 |\n| `0070_one_delivery_truth_with_its_guards.sql` | 0 | 5 | 1 | 0 | 0 |\n| `0071_the_whole_tuple_and_the_members_withdrawal.sql` | 0 | 1 | 0 | 0 | 0 |\n| `0072_the_whole_tuple_means_the_whole_tuple.sql` | 0 | 1 | 0 | 0 | 0 |\n| `0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0074_the_columns_say_only_what_a_fetch_can_prove.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql` | 0 | 1 | 2 | 0 | 0 |\n| `0076_the_rulings_become_rows.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0077_a_notice_can_end_and_its_held_rows_end_with_it.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0078_the_founders_pivot_reaches_the_intake_vocabulary.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0079_the_refusal_gets_its_word.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0080_the_model_spend_has_a_ceiling.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql` | 1 | 4 | 1 | 1 | 0 |\n| `0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0083_the_gravest_switch_learns_who_and_why.sql` | 2 | 13 | 9 | 1 | 0 |\n| `0084_the_assignment_learns_its_words.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0085_the_six_send_classes_are_named.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0086_the_lineage_split_a_confession_is_not_an_assessment.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0087_one_sealed_correction_is_confessed_once.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0088_the_one_inbound_edge_an_esp_accept_needs.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0089_the_accept_moment_stops_moving.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0090_one_store_for_one_law_the_other_is_dead.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0091_the_restore_reach_slate_becomes_rows.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0092_the_seat_gets_a_witnessed_name.sql` | 1 | 0 | 3 | 1 | 0 |\n| `0093_the_tied_throws_learn_their_order.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0094_the_last_inch_gets_its_word_and_its_seal.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0095_the_last_inch_gets_closed_by_a_name.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0096_the_staged_seals_learn_their_order.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0097_one_rail_item_per_notice.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0098_the_heartbeat_leaves_one_honest_mark.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0099_the_seat_learns_the_name_its_campus_idp_uses.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0100_the_overflow_column_learns_the_founders_sms.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0101_the_quarantine_learns_who_put_a_report_back.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0102_the_re_admission_gets_its_word.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0103_the_words_a_person_reads_have_a_release.sql` | 0 | 1 | 9 | 0 | 0 |\n| `0104_the_words_a_frightened_person_reads_are_his.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0105_the_mind_is_routed_by_ratified_rows.sql` | 0 | 2 | 10 | 0 | 0 |\n| `0106_the_signed_words_cannot_move.sql` | 0 | 1 | 1 | 0 | 0 |\n| `0107_a_stated_line_must_be_visible.sql` | 0 | 0 | 10 | 0 | 0 |\n| `0108_the_seal_carries_the_model_that_answered.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0109_a_stated_line_may_not_reverse_itself.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0110_one_dead_letter_per_destroyed_report.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0111_a_node_id_is_not_a_way_to_reach_a_person.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0112_the_appeal_cannot_be_removed.sql` | 0 | 2 | 0 | 0 | 0 |\n| `0113_card_deadline_floors_the_queue.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0114_the_card_lands_before_the_mind_concludes.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0115_the_clock_over_waiting.sql` | 0 | 0 | 3 | 0 | 0 |\n| `0116_the_role_that_rls_binds.sql` | 0 | 0 | 0 | 0 | 17 |\n| `0117_the_meter_tells_the_truth.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0118_the_window_hour.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0119_the_campus_window.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0120_the_page_lane.sql` | 2 | 0 | 5 | 2 | 0 |\n| `0121_the_high_need_arm.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0122_the_assignment_grows_up.sql` | 0 | 0 | 3 | 0 | 0 |\n| `0123_the_second_ratification_names_the_first.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |\n| `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |\n| **Total** | **57** | **60** | **189** | **56** | **52** |\n\n## 3 \u00b7 The state model \u2014 `packages/spine/statespec/`\n\n*Measured by running `explore.explore()` at its own defaults (1 audience, 1 notice, commutation checked) \u2014 the one import this generator makes. The axes are the `enum.Enum` classes `model.py` declares, sorted by name, each member in the model's own order; the closed literals are `model.CLOSED_LITERALS`, sorted, by family.*\n\n**7144 reachable states \u00b7 29492 transitions \u00b7 45 actions** \u00b7 0 never fired \u00b7 0 invariant violations \u00b7 0 commutation violations\n\n### The axes\n\n- `Aud`: `unserved` \u00b7 `served` \u00b7 `discharged`\n- `Base`: `received` \u00b7 `understanding` \u00b7 `triage_review` \u00b7 `triaged` \u00b7 `routing_exception` \u00b7 `active` \u00b7 `resolved_pending_proof` \u00b7 `resolved` \u00b7 `closed_unverified` \u00b7 `closed_not_campus` \u00b7 `merged` \u00b7 `reopened_for_correction`\n- `Notice`: `draft` \u00b7 `pending_approval` \u00b7 `approved` \u00b7 `dispatching` \u00b7 `notice_active` \u00b7 `withdrawn` \u00b7 `rejected` \u00b7 `expired` \u00b7 `notice_resolved`\n- `Overlay`: `none` \u00b7 `engaged` \u00b7 `contact_attempted` \u00b7 `handoff_confirmed`\n- `Protect`: `none` \u00b7 `impact_assessing` \u00b7 `impact_estimated` \u00b7 `guiding` \u00b7 `protect_complete`\n- `Resolve`: `none` \u00b7 `owner_assigned` \u00b7 `acknowledged` \u00b7 `in_progress` \u00b7 `work_done` \u00b7 `verified_resolved` \u00b7 `closed_unverified`\n\n### The closed literals \u2014 89\n\n- `access.` `audience_viewed` \u00b7 `door_answered` \u00b7 `export_generated` \u00b7 `export_superseded` \u00b7 `holder_registered` \u00b7 `member_view`\n- `anchor.` `superseded`\n- `appeal.` `answered` \u00b7 `opened` \u00b7 `routed`\n- `assign.` `acknowledged` \u00b7 `acknowledged_on_behalf` \u00b7 `assigned` \u00b7 `reassigned` \u00b7 `stale_escalated`\n- `card.` `merged` \u00b7 `proof_finalized` \u00b7 `reopened` \u00b7 `reterminalized`\n- `claim.` `ratified` \u00b7 `reratified`\n- `correction.` `issued` \u00b7 `reach_expired`\n- `degrade.` `entered` \u00b7 `exited`\n- `delivery.` `endpoint_suppressed` \u00b7 `page_fetched` \u00b7 `post_gap_attested` \u00b7 `reconciled_send` \u00b7 `release_refused` \u00b7 `resent_on_ambiguity` \u00b7 `state_changed` \u00b7 `suppressed_shadow`\n- `impact.` `assessed` \u00b7 `danger_flagged` \u00b7 `expanded` \u00b7 `reassessed`\n- `notice.` `addition_dispatched` \u00b7 `approved` \u00b7 `clarify_sent` \u00b7 `corrected` \u00b7 `dispatched` \u00b7 `drafted` \u00b7 `expired` \u00b7 `rejected` \u00b7 `resolved` \u00b7 `stale_escalated` \u00b7 `updated` \u00b7 `withdrawn`\n- `page.` `acknowledged` \u00b7 `sent` \u00b7 `stale_escalated`\n- `protect.` `obligation_discharged`\n- `quarantine.` `readmitted`\n- `redirect.` `contact_attempted` \u00b7 `deflection_sealed` \u00b7 `handoff_confirmed`\n- `report.` `dispositioned` \u00b7 `media_stored` \u00b7 `received` \u00b7 `stale_escalated`\n- `restore.` `performed`\n- `restore_reach.` `opened` \u00b7 `resolved`\n- `retention.` `clock_paused` \u00b7 `clock_resumed` \u00b7 `exit_accounting` \u00b7 `hold_lifted` \u00b7 `hold_placed` \u00b7 `shredded`\n- `route.` `exception` \u00b7 `resolved`\n- `understand.` `abstained` \u00b7 `card_landed` \u00b7 `pipeline_completed` \u00b7 `pipeline_degraded` \u00b7 `step_completed`\n- `verification.` `class_selected` \u00b7 `confirmed` \u00b7 `ride_back_sent` \u00b7 `sample_sent` \u00b7 `unobtainable`\n- `workorder.` `closed` \u00b7 `conflict_detected` \u00b7 `drafted` \u00b7 `linked` \u00b7 `pushed` \u00b7 `status_changed` \u00b7 `sync_degraded`\n\n**Proposed literals:** none\n\n## 4 \u00b7 The routes\n\n*Read by `ast` over the route decorators \u2014 `@<receiver>.<verb>(\"<path>\")` on any function in `packages/spine/` \u2014 never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=\u2026)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*\n\n**55 routes** \u2014 `api/app.py::app` 12 \u00b7 `api/app.py::target` (inside `mount_console`) 1 \u00b7 `api/console_api.py::router` 37 \u00b7 `api/session.py::router` 5\n\n| Method | Path | Router | Handler |\n|---|---|---|---|\n| POST | `/api/console/assignments/{assignment_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_assignment` |\n| POST | `/api/console/assignments/{assignment_id}/acknowledge-on-behalf` | `api/console_api.py::router` | `console_acknowledge_on_behalf` |\n| POST | `/api/console/assignments/{assignment_id}/reassign` | `api/console_api.py::router` | `console_reassign_assignment` |\n| POST | `/api/console/cards/{card_id}/assign` | `api/console_api.py::router` | `console_assign_card` |\n| POST | `/api/console/cards/{card_id}/attest-verification` | `api/console_api.py::router` | `console_attest_verification` |\n| POST | `/api/console/cards/{card_id}/audiences/{audience_idx}/discharge` | `api/console_api.py::router` | `console_discharge_audience` |\n| POST | `/api/console/cards/{card_id}/confessions` | `api/console_api.py::router` | `console_authorize_confession` |\n| POST | `/api/console/cards/{card_id}/corrections` | `api/console_api.py::router` | `console_issue_correction` |\n| GET | `/api/console/cards/{card_id}/evidence` | `api/app.py::app` | `console_card_evidence` |\n| GET | `/api/console/cards/{card_id}/export` | `api/console_api.py::router` | `console_card_export` |\n| POST | `/api/console/cards/{card_id}/handoff-confirmed` | `api/console_api.py::router` | `console_handoff_confirmed` |\n| GET | `/api/console/cards/{card_id}/holds` | `api/console_api.py::router` | `console_card_holds` |\n| GET | `/api/console/cards/{card_id}/late-disposition` | `api/console_api.py::router` | `console_late_disposition` |\n| GET | `/api/console/cards/{card_id}/ledger` | `api/console_api.py::router` | `console_card_ledger` |\n| GET | `/api/console/cards/{card_id}/ledger/as-recorded` | `api/console_api.py::router` | `console_card_ledger_as_recorded` |\n| POST | `/api/console/cards/{card_id}/not-campus` | `api/console_api.py::router` | `console_dispose_not_campus` |\n| GET | `/api/console/cards/{card_id}/notices` | `api/console_api.py::router` | `console_card_notices` |\n| POST | `/api/console/cards/{card_id}/ratify` | `api/console_api.py::router` | `console_ratify_card` |\n| POST | `/api/console/cards/{card_id}/reopen` | `api/console_api.py::router` | `console_reopen_for_correction` |\n| POST | `/api/console/cards/{card_id}/route` | `api/console_api.py::router` | `console_route_card_manually` |\n| GET | `/api/console/dispatch` | `api/console_api.py::router` | `console_dispatch` |\n| GET | `/api/console/escalations` | `api/console_api.py::router` | `console_escalations` |\n| POST | `/api/console/escalations/{task_id}/resolve` | `api/console_api.py::router` | `console_resolve_escalation` |\n| GET | `/api/console/health` | `api/console_api.py::router` | `console_health` |\n| POST | `/api/console/notices/{notice_id}/approve` | `api/console_api.py::router` | `console_approve_notice` |\n| POST | `/api/console/notices/{notice_id}/instruction` | `api/console_api.py::router` | `console_set_notice_instruction` |\n| POST | `/api/console/notices/{notice_id}/reject` | `api/console_api.py::router` | `console_reject_notice` |\n| POST | `/api/console/notices/{notice_id}/resolve` | `api/console_api.py::router` | `console_resolve_notice` |\n| POST | `/api/console/notices/{notice_id}/withdraw` | `api/console_api.py::router` | `console_withdraw_notice` |\n| POST | `/api/console/pages/{page_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_page` |\n| GET | `/api/console/quarantine` | `api/console_api.py::router` | `console_quarantine` |\n| POST | `/api/console/quarantine/{quarantine_id}/readmit` | `api/console_api.py::router` | `console_readmit_quarantined` |\n| GET | `/api/console/queue` | `api/app.py::app` | `console_queue` |\n| GET | `/api/console/send-posture` | `api/console_api.py::router` | `console_send_posture` |\n| POST | `/api/console/send-posture/freeze` | `api/console_api.py::router` | `console_throw_freeze` |\n| POST | `/api/console/send-posture/freeze/lift` | `api/console_api.py::router` | `console_lift_freeze` |\n| POST | `/api/console/session/login` | `api/session.py::router` | `login` |\n| POST | `/api/console/session/logout` | `api/session.py::router` | `logout` |\n| GET | `/api/console/session/oidc/callback` | `api/session.py::router` | `oidc_callback` |\n| GET | `/api/console/session/oidc/start` | `api/session.py::router` | `oidc_start` |\n| GET | `/api/console/session/whoami` | `api/session.py::router` | `whoami` |\n| GET | `/api/console/stale` | `api/console_api.py::router` | `console_stale_tasks` |\n| POST | `/api/console/stale/{task_id}/resolve` | `api/console_api.py::router` | `console_resolve_stale` |\n| POST | `/api/console/work-orders/{wo_id}/close` | `api/console_api.py::router` | `console_close_work_order` |\n| GET | `/api/intake/safety-posture` | `api/app.py::app` | `intake_safety_posture` |\n| POST | `/api/reports` | `api/app.py::app` | `create_report` |\n| GET | `/api/reports/{report_id}` | `api/app.py::app` | `report_read` |\n| POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |\n| GET | `/healthz` | `api/app.py::app` | `healthz` |\n| GET | `/n/{token}` | `api/app.py::app` | `notice_page` |\n| GET | `/stop-email/{token}` | `api/app.py::app` | `email_stop_confirm` |\n| POST | `/stop-email/{token}` | `api/app.py::app` | `email_stop_record` |\n| POST | `/webhooks/email/events` | `api/app.py::app` | `email_events` |\n| POST | `/webhooks/sms/inbound` | `api/app.py::app` | `sms_inbound` |\n| GET | `/{spa_path:path}` | `api/app.py::target` (inside `mount_console`) | `console_spa` |\n\n**Mounts \u2014 1**\n\n- `/assets` \u2014 `api/app.py` (inside `mount_console`)\n\n## 5 \u00b7 The organs \u2014 `packages/spine/worker.py`\n\n*The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the order the beat runs them (the order is the law, so it is kept, not sorted). An organ whose seam argument is `None` reports `unconfigured` and drives nothing; the last column is the seam in `beat`'s own words.*\n\n**10 organs**\n\n| # | Organ | Runs | Seam | The seam, as `beat` names it |\n|---|---|---|---|---|\n| 1 | `understanding` | `_understand` | `understanding` | understanding (call \u00b7 prompts \u00b7 model \u00b7 release \u00b7 breaker) |\n| 2 | `lifecycle` | `_expire` | \u2014 | \u2014 |\n| 3 | `dispatch` | `_dispatch` | `adapter` | adapter (the SMS seam \u2014 no provider exists at T0) |\n| 4 | `last_inch` | `_sweep` | \u2014 | \u2014 |\n| 5 | `chain` | `_seal` | \u2014 | \u2014 |\n| 6 | `terminal` | `_terminal` | `trusted_ca_pem if sign is not None else None` | sign + trusted_ca_pem (the anchor, and the authority the export is verified against) |\n| 7 | `ratified` | `_route_ratified` | `window_at` | calendar_window (which seat answers now) |\n| 8 | `workorder` | `_draft_work_orders` | \u2014 | \u2014 |\n| 9 | `stale` | `sweep_stale` | \u2014 | \u2014 |\n| 10 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |\n\n## 6 \u00b7 The wires and seams \u2014 in their own words\n\n*Nothing here is classified by this generator: each seam is quoted as the code declares itself.*\n\n### The worker's declaration of its injected seams\n\n*`packages/spine/worker.py`'s module docstring, its `## WHAT THIS PROCESS MAY NOT INVENT` section, whole:*\n\n```text\n## WHAT THIS PROCESS MAY NOT INVENT \u2014 THE FIVE INJECTED SEAMS\n\nEvery seam below is an ARGUMENT with no default, and an unconfigured seam\nmakes its organ report `unconfigured` rather than pretend (\u00a78.4: *\"honest\nvisibility, never a pretended NOC\"*; the email seam is named at boot\ninstead \u2014 its bullet says why). Each one is a value this repo has\nalready refused to default, and the refusals are not mine:\n\n  * `understanding` \u2014 the model `call`, the per-card prompts, `model_for`\n    and the taxonomy release. `taxonomy.py`: *\"AND THERE IS NO DEFAULT\n    RELEASE \u2026 a module-level fallback would seal a release id nobody chose\n    into an unerasable row\"*. `pipeline.py`: `model_for` had a silent\n    `(\"fake-model\",\"v0\")` and a door called it a P1. `router.build_call`\n    refuses without a funded key. **`main()` NOW ASSEMBLES THIS SEAM FOR\n    REAL** (`assemble_understanding`, ARC-\u03b6 / founder ruling C3-1a) \u2014 the\n    call comes from `router.build_call` over the door-proven transport, the\n    breaker from `durable_health`, the release from the founder's own\n    `spine.releases` row, **the model and its price from his RATIFIED ROWS**\n    (`ai_model_routing` / `ai_model_prices`, 0105 \u2014 D-094, ratified on THE\n    HANDOFF 2026-08-20) \u2014 and it still refuses to invent the ingredients\n    nothing ratifies: the funded key, an unratified route or price, and\n    the calendar window. `understanding_gaps` returns those BY NAME, so an\n    unconfigured campus says what is owed rather than only that it is off.\n  * `adapter` \u2014 the SMS seam. There is no provider, no credential and no\n    network behind it in this repo (`sms.py`); the real Twilio adapter\n    lands at the wire gate. Unconfigured \u21d2 nothing is claimed, nothing is\n    driven, and the rail is left exactly where it was.\n  * `email_adapter` \u2014 the email seam (`email.py`), the fallback channel\n    `cascade.py` staggers behind SMS unless the class fires in parallel.\n    Founder ruling 71 of 2026-09-24 reads AC-1's two Phase-1 channels as\n    these two, shown on fakes whose states are disclosed as a fake's; no\n    provider here either (the SES adapter lands at the wire gate). It\n    rides the SAME fence: `_dispatch` hands it to `run_send` and\n    `release_deferred` beside the SMS seam. Unconfigured \u21d2 `run_send`\n    mints no email row (a row with no seam is stranded the day it is\n    born) and the organ runs on SMS alone \u2014 so `main()`'s boot line\n    names this gap, not the beat.\n  * `sign` \u2014 the RFC-3161 TSA. `anchor.py`: *\"which TSA is trusted is a\n    FOUNDER/config choice, named here and never invented\"*. Unconfigured \u21d2\n    the beat still FOLDS (the chain advances) and simply does not anchor.\n    `main()` assembles a LOCAL test authority when `SPINE_LOCAL_TSA_DIR`\n    names one (`assemble_signer`, D-8) and says `unconfigured` aloud when\n    it does not; which REAL authority is trusted stays his configuration.\n    Its twin, `trusted_ca_pem`, is THE PIN: `SPINE_TSA_CA`, else the\n    local authority's own `ca.crt` (said aloud at boot), read ONCE as bytes\n    by `assemble_signer` \u2014 every token the signer returns and every export\n    the terminal judges is verified against those same bytes; either\n    missing leaves the terminal organ `unconfigured`.\n  * `understanding.health` \u2014 the provider breaker, and it rides the SAME\n    bundle rather than being derived here. **That is a measured choice, not\n    tidiness:** the obvious version built `DbProviderHealth` from\n    `conn.info.dsn`, and psycopg does not return the PASSWORD in that\n    string \u2014 so the breaker's own connections would have failed\n    authentication on any password-protected campus, silently turning the\n    durable breaker back into the always-closed one Q-14 exists to abolish.\n    `api/app.py` builds it from the DSN it holds; so does\n    `assemble_understanding` (from `SPINE_DATABASE_URL`, the one variable\n    this process cannot run without), and `walk.py` already refuses a\n    `health=None` default for the same reason.\n```\n\n### Which wire answers \u2014 the `wire` declarations (ruling 71)\n\n*Every class in a module of \u00a71 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*\n\n**2 declarations**\n\n- `packages/spine/notify/email.py::EmailAdapter` \u2014 `wire: str`\n- `packages/spine/notify/sms.py::SmsAdapter` \u2014 `wire: str`\n\n### Modules whose docstring's first line names a seam, an adapter or a stub\n\n**9 modules**\n\n- `packages/spine/api/session.py` \u2014 THE OPERATOR SESSION SEAM \u2014 where the witnessed name becomes real.\n- `packages/spine/notify/email.py` \u2014 The EMAIL adapter SEAM (G-23 D3) \u2014 the fallback channel's boundary.\n- `packages/spine/notify/sms.py` \u2014 The SMS adapter SEAM (G-23 D1) \u2014 the boundary where bytes would leave.\n- `packages/spine/understand/client.py` \u2014 The client seam \u2014 \u00a75.1's budgets made REAL, on the socket.\n- `packages/spine/understand/provider.py` \u2014 The real provider `call`, assembled behind the seam (D5 piece 3).\n- `packages/spine/walk.py` \u2014 The walk orchestrators \u2014 the seams that carry a real card across the\n- `packages/spine/window.py` \u2014 The campus window's CLOCK \u2014 the seam `window_at` waited for.\n- `packages/spine/workorder/contract.py` \u2014 \u00a75.3's adapter CONTRACT \u2014 `contract/v1`. One typed port, and every\n- `packages/spine/workorder/stub.py` \u2014 The VENDOR adapter with the wire STUBBED \u2014 \u00a76 Phase 1, verbatim:\n\n## 7 \u00b7 The proof store's chain \u2014 by names only\n\n*The modules under `packages/spine/store/` and `packages/spine/proof/`: the `hashlib` constructors each calls, the `openssl` verbs it runs, and the `spine.*` tables its non-docstring strings (its SQL) name. An openssl run is an argument list whose first element is the literal `\"openssl\"`, or a name the module binds at its top level to an expression that holds a string literal and whose every string literal is `\"openssl\"` or a path ending `/openssl`; it is printed as `openssl` and the next two words. NOT SEEN by that rule: a path literal written in the list itself, a name imported from another module or bound inside a function, and a first element built any other way (a call, a lookup, an f-string).*\n\n| Module | hashlib | openssl | Tables its SQL names |\n|---|---|---|---|\n| `proof/__init__.py` | \u2014 | \u2014 | \u2014 |\n| `proof/export.py` | \u2014 | \u2014 | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |\n| `proof/tsa.py` | `sha256` | `openssl cms -verify`, `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | \u2014 |\n| `proof/verify.py` | `sha256` | `openssl ts -reply`, `openssl ts -verify` | \u2014 |\n| `store/__init__.py` | \u2014 | \u2014 | \u2014 |\n| `store/anchor.py` | `sha256` | `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |\n| `store/envelope.py` | `sha256` | \u2014 | `spine.ai_prose`, `spine.dek_registry`, `spine.reports` |\n| `store/fold.py` | `sha256` | \u2014 | `spine.chain_state`, `spine.event_staging`, `spine.events`, `spine.staging_quarantine` |\n| `store/merkle.py` | `sha256` | \u2014 | \u2014 |\n\n**The verifier's layers** (`proof/verify.py`'s docstring, in its own order): `(a) CANONICAL` \u00b7 `(b) CHAIN` \u00b7 `(b\u2032) HEAD` \u00b7 `(c) MERKLE` \u00b7 `(d) TIMESTAMP` \u00b7 `(e) COVERAGE`\n\n**The files that docstring names:** `store/anchor.py` \u00b7 `store/fold.py` \u00b7 `store/merkle.py` \u00b7 `verifier/verify_libration_export.py`\n\n## 8 \u00b7 The exclusions the code names about itself\n\n*The honest account `START_HERE.md` points at instead of any banner: the module docstrings of `packages/spine/tests/test_walk_join.py` and `packages/spine/walk.py`, quoted whole.*\n\n### `packages/spine/tests/test_walk_join.py`\n\n```text\nG-22 seam 1c \u2014 THE JOIN: one real card, front to back to PROOF.\n\nThe ruled arc's step 1, walked hop by hop: a member's report enters through\nthe REAL intake (`submit_report`, the damper path) \u2192 the front seam walks it\n(`understand_and_route`, DURABLE breaker, \u00a75.1's U1-U8 with a stubbed\nconfident `call`) \u2192 **the \u00a75.3 WORK ORDER is drafted from the sealed route**\n(`draft_work_order` + `OwnStore`, left honestly OPEN \u2014 the ops work is in\nflight when the notice is authorized) \u2192 the routed outcome's OWN entities +\nowner feed the back seam (`assess_and_draft` \u2192 a NAMED HUMAN's\n`record_approval` \u2192 `issue_token` \u2192 outbox \u2192 `claim_for_send` \u2192\n`proceed_to_wire`) \u2014 stopping AUTHORIZED-BUT-UNSENT. Then the crown:\n`fold_staging` \u2192 `checkpoint_card` (a REAL RFC-3161 token from the local\ntest-TSA) \u2192 `export_card` \u2192 a FILE \u2192 `verify_export` against a PINNED CA \u2014\n**the same walked card, PROVABLE by a skeptic with no access to us**; and a\ntampered byte of that file FAILS at `chain` (the witness carries its own\nsabotage).\n\n**THE ASSIGNMENT HOP IS NOT WALKED, AND THE REASON IS NAMED (the 1c\ndoor's P1 \u2014 the ruled sentence lists it):** \u00a75.4's assignment seals\n(`assign.assigned` / `assign.acknowledged`) are NOT in the ratified\nvocabulary \u2014 that ratification is founder-parked Q-18 \u2014 so an assignment\nhop would be an UNSEALABLE state change and therefore UNPROVABLE; putting\nit inside a provable walk would fake exactly what this skeleton exists to\nprove. It joins the walk the day Q-18 is ruled.\n\n**THE FIXTURE IS ITS OWN RELEASE** (the 1a/proof witnesses' pattern \u2014\nnothing is invented on the seeded campus): `space-join-hall`, a residence\nhall with a `route_to` owner seat and three fictional residents in\n`spine.memberships` \u2014 the engine's real inputs. The seams' data joints are\nthe point: the walk's `entities` list IS `assess_and_draft`'s, the\nAssignment's `owner_ref` IS the notice's owner, and every staged event\nbinds THIS card, so the tenant chain folds genesis-rooted and COVERAGE\nholds.\n\n**NOT DONE HERE (named):** ~~no production glue function~~ **\u2014 STRUCK FOR\nTHE WORK-ORDER HOP, 2026-09-24 (Journey 2 G1; old words kept):**\n`worker._draft_work_orders` (organ 9) now drafts the \u00a75.3 order in\nproduction through the same `draft_work_order` + `OwnStore` this witness\ncalls by hand at \u2461b; the rest of the sentence still holds \u2014 the human\napproval gate in the middle is the point, so production runs these seams\nat different moments; a future api caller of the walk must land with its\n`walk_known` enumeration + its own fires-pattern witness (the piece-3\ndoor's F1 law). The web/ render of the elevated interstitial is piece 4's\nother half.\n```\n\n### `packages/spine/walk.py`\n\n```text\nThe walk orchestrators \u2014 the seams that carry a real card across the\nlayer boundaries \u00a75 draws. Seam 1b (here) is the FRONT: understand \u2192\nroute. Seam 1a (`notify/draft.py::assess_and_draft`) is the back; 1c will\njoin them into one end-to-end walk.\n\n**1b lives ABOVE the layers, never inside one.** `run_pipeline`\n(understand) and `route_card` (route) do not know about each other; an\norchestrator that depends on both \u2014 and that neither depends on \u2014 is\nwhere the wire belongs, so the layers stay independently true.\n```\n\n## Could not read\n\n**0 shapes**\n\nnone\n",
+      "resolved_patch_equal_commit": true,
+      "map_sha256": "84fdf18ba4debf6be06a5e109d2dcc3096894cd17176450c9ede0bcd9c0867c2"
+    },
+    {
+      "source": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "integrated": "14e09f562df53d46a4be26303b05818265974a0c",
+      "conflict_sha256": "b557ce890fd4116af502bb9a3166c5dfdbd11835e86d75b48e3439839e287c2a",
+      "conflict_block": "<<<<<<< HEAD\n**152 files** (`*.py` directly under the directory; 144 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n=======\n**152 files** (`*.py` directly under the directory; 143 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)\n>>>>>>> 91b29587 (test: require receipt retry to finish queued sibling cancellation)\n\n- `__init__.py`\n- `beat_watch_receiver.py`\n- `corpus_harness.py`\n- `db_util.py`\n- `delivery_receipt_model.py`\n- `local_tsa.py`\n- `oidc_expiry_rsa.py`\n- `sqltext.py`\n- `stranger_capture.py`\n- `test_access_matrix.py`\n- `test_adapter_sources.py`\n- `test_api.py`\n- `test_appeal_permanence.py`\n- `test_archmap.py`\n- `test_assignment.py`\n- `test_assignment_words.py`\n- `test_beat_watch.py`\n- `test_campus_window.py`\n- `test_capability_ledger.py`\n- `test_cascade.py`\n- `test_cascade_cancel.py`\n- `test_cascade_wire.py`\n- `test_channel_suppressions.py`\n- `test_check_landing.py`\n- `test_check_record.py`\n- `test_client.py`\n- `test_confession.py`\n- `test_consent_carveout.py`\n- `test_console.py`\n- `test_console_approve.py`\n- `test_console_design.py`\n- `test_console_dispatch.py`\n- `test_console_escalations.py`\n- `test_console_freeze.py`\n- `test_console_holds.py`\n- `test_console_instruction.py`\n- `test_console_ledger.py`\n- `test_console_lexicon.py`\n- `test_console_notices.py`\n- `test_console_panel_sentences.py`\n- `test_console_posture.py`\n- `test_console_quarantine.py`\n- `test_console_reject.py`\n- `test_console_route_guard.py`\n- `test_console_text_boundary.py`\n- `test_corpus.py`\n- `test_correction.py`\n- `test_criteria_declared.py`\n- `test_criteria_dedupe.py`\n- `test_criteria_expand.py`\n- `test_criteria_people.py`\n- `test_criteria_seal.py`\n- `test_crucible_boot.py`\n- `test_damper.py`\n- `test_delivery_receipt_matrix.py`\n- `test_disposition_preflight.py`\n- `test_door_files.py`\n- `test_door_verdict.py`\n- `test_drain_worker.py`\n- `test_epoch_hold.py`\n- `test_fictional_register.py`\n- `test_freeze.py`\n- `test_full_loop_rehearsal.py`\n- `test_gate_shards.py`\n- `test_graph_release.py`\n- `test_health_seam.py`\n- `test_human_act_actor.py`\n- `test_intake.py`\n- `test_intake_interstitial.py`\n- `test_journey_1_member_reports.py`\n- `test_journey_2_operator_accepts.py`\n- `test_journey_3_recipient_guided.py`\n- `test_journey_4_maintainer_recovers.py`\n- `test_journey_5_verifier_establishes.py`\n- `test_landing_control.py`\n- `test_ledger_as_recorded.py`\n- `test_lifecycle.py`\n- `test_living_loop.py`\n- `test_member_surface_floor.py`\n- `test_memberships.py`\n- `test_migration_release.py`\n- `test_migrations.py`\n- `test_model_routing.py`\n- `test_notice_page.py`\n- `test_notice_templates.py`\n- `test_notify_compose.py`\n- `test_notify_dispatch.py`\n- `test_notify_token.py`\n- `test_oidc_expiry.py`\n- `test_openai_adapter.py`\n- `test_overlay_release.py`\n- `test_paging.py`\n- `test_pii.py`\n- `test_pipeline.py`\n- `test_policy_floors.py`\n- `test_process_export.py`\n- `test_prompts.py`\n- `test_proof_chain.py`\n- `test_proof_export.py`\n- `test_proof_merkle.py`\n- `test_proof_verify.py`\n- `test_provider.py`\n- `test_provider_health.py`\n- `test_q34_q35.py`\n- `test_readability_floor.py`\n- `test_reason_visible.py`\n- `test_reassess.py`\n- `test_replay.py`\n- `test_restore_reach.py`\n- `test_revoked_during_hold.py`\n- `test_rls_probe.py`\n- `test_route.py`\n- `test_route_properties.py`\n- `test_runs_domain_separation.py`\n- `test_schema_immutability.py`\n- `test_section22_seal.py`\n- `test_send_classes.py`\n- `test_send_deferral.py`\n- `test_send_policy.py`\n- `test_send_worker.py`\n- `test_session.py`\n- `test_session_oidc.py`\n- `test_session_tool.py`\n- `test_sms_help.py`\n- `test_sms_inbound.py`\n- `test_spend.py`\n- `test_stale_clock.py`\n- `test_statespec.py`\n- `test_stop_during_hold.py`\n- `test_store_hold_api.py`\n- `test_store_hold_upgrade.py`\n- `test_store_terminal_holds.py`\n- `test_stranger.py`\n- `test_stranger_ceremony.py`\n- `test_stranger_namespace.py`\n- `test_suite_integrity.py`\n- `test_taxonomy.py`\n- `test_tenancy_guard.py`\n- `test_tenant_coherence.py`\n- `test_terminal_organ.py`\n- `test_third_party_verifier.py`\n- `test_tranche_stop_law.py`\n- `test_triage.py`\n- `test_triage_exits.py`\n- `test_tsa_charter.py`\n- `test_understand.py`\n- `test_verification.py`\n- `test_walk_front.py`\n- `test_walk_join.py`\n- `test_walked_reach.py`\n- `test_walking_skeleton.py`\n- `test_worker_seams.py`\n- `test_workorder.py`\n- `test_writer_order.py`\n\n## 2 \u00b7 The migrations \u2014 `db/migrations/`\n\n*Each count is `len(re.findall(REGEX, code, re.IGNORECASE))` over the file's code: the file with every `--` comment and every single-quoted literal removed by `'(?:[^']|'')*'|--[^\\n]*`, left to right. The regexes: `CREATE POLICY` = `\\bCREATE\\s+POLICY\\b`; `CREATE TRIGGER` = `\\bCREATE\\s+TRIGGER\\b`; `CHECK (` = `\\bCHECK\\s*\\(`; `FORCE ROW LEVEL SECURITY` = `\\bFORCE\\s+ROW\\s+LEVEL\\s+SECURITY\\b`; `GRANT` = `\\bGRANT\\b`.*\n\n**126 migrations**\n\n| Migration | CREATE POLICY | CREATE TRIGGER | CHECK ( | FORCE ROW LEVEL SECURITY | GRANT |\n|---|---:|---:|---:|---:|---:|\n| `0001_tenants_and_rls.sql` | 1 | 0 | 0 | 1 | 0 |\n| `0002_sealed_store.sql` | 8 | 1 | 4 | 8 | 0 |\n| `0003_cards_and_tuple.sql` | 4 | 0 | 13 | 4 | 0 |\n| `0004_intake_and_cures.sql` | 8 | 0 | 11 | 8 | 0 |\n| `0005_releases.sql` | 0 | 6 | 6 | 0 | 0 |\n| `0006_approvals_and_projections.sql` | 7 | 5 | 8 | 7 | 0 |\n| `0007_retention_and_residue.sql` | 11 | 4 | 7 | 11 | 0 |\n| `0008_intake_read_paths.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0009_anchor_resolution.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0010_overflow_channel.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0011_content_keys.sql` | 1 | 0 | 0 | 1 | 0 |\n| `0012_burst_deferral.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0013_triage_floor.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0014_triage_read_paths.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0015_console_read_path.sql` | 0 | 0 | 0 | 0 | 5 |\n| `0016_queue_is_cards.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0017_console_definer_view.sql` | 0 | 0 | 0 | 0 | 5 |\n| `0018_one_triage_order.sql` | 0 | 0 | 0 | 0 | 2 |\n| `0019_queue_honesty.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0020_overflow_is_visible.sql` | 0 | 0 | 0 | 0 | 2 |\n| `0021_shred_from_the_record.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0022_no_phantom_cards.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0023_backlog_says_deferred.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0024_the_queue_filters_early.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0025_raw_is_not_understood.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0026_declined_is_not_understood.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0027_the_comment_says_four_states.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0028_the_evidence_and_its_read_time_shield.sql` | 0 | 0 | 0 | 0 | 2 |\n| `0029_the_shield_learns_about_shredding.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0030_the_shred_follows_the_ancestry.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0031_the_graph_release.sql` | 3 | 3 | 3 | 3 | 9 |\n| `0032_the_synthetic_campus_graph.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0033_the_quarantine_follows_the_edges.sql` | 0 | 0 | 0 | 0 | 3 |\n| `0034_the_type_gate_survives_replica_mode.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0035_the_ri_hardening_becomes_a_law.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0036_the_class_gate_the_law_actually_names.sql` | 1 | 1 | 4 | 1 | 0 |\n| `0037_the_third_companion_and_a_real_confidence.sql` | 0 | 0 | 4 | 0 | 0 |\n| `0038_the_queue_owes_the_implicated_chain_its_silence.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0039_in_force_means_most_recently_ratified.sql` | 0 | 0 | 0 | 0 | 1 |\n| `0040_the_work_order_store.sql` | 1 | 0 | 2 | 1 | 0 |\n| `0041_the_coherence_law_walked_back_in.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0042_an_abandoned_draft_never_crossed.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0043_a_node_id_is_a_name_and_two_corrections.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0044_the_cure_recreated_its_own_defect_one_field_over.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0045_one_law_both_engines_read_the_same.sql` | 0 | 1 | 5 | 0 | 0 |\n| `0046_the_hardening_stops_naming_its_tables.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0047_the_hardening_stops_naming_its_schema.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0048_the_assignment_and_the_restraint.sql` | 1 | 0 | 7 | 1 | 2 |\n| `0049_the_incumbent_and_the_person_i_left_out.sql` | 0 | 0 | 13 | 0 | 0 |\n| `0050_the_memberships_mirror.sql` | 1 | 0 | 10 | 1 | 0 |\n| `0051_the_map_assembled_across_relations.sql` | 0 | 1 | 2 | 0 | 0 |\n| `0052_the_expansion_law_reaches_its_reader.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0053_the_replace_erased_what_0033_warned_about.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0054_a_declaration_is_the_members_own.sql` | 0 | 1 | 5 | 0 | 0 |\n| `0055_a_revocation_can_be_made_but_not_moved.sql` | 0 | 1 | 0 | 0 | 0 |\n| `0056_one_live_declaration_per_thing.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0057_the_snapshot_says_what_it_counts.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0058_the_digest_binds_the_recipient_set.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0059_the_threshold_set_and_what_the_digest_does_not_cover.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0060_the_ratified_thresholds_are_named_not_denied.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0061_the_quotation_is_the_whole_row.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0062_the_content_law_is_total.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0063_what_the_alphabet_does_and_what_it_does_not.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0064_one_live_token_per_authorization.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0065_the_token_inherits_postgres_rendering.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0066_the_breaker_holds_state.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0067_the_kill_switch_and_the_cap_are_stored.sql` | 1 | 0 | 0 | 1 | 0 |\n| `0068_the_switch_cannot_be_mistyped_and_the_fence_reads_it.sql` | 0 | 2 | 1 | 0 | 0 |\n| `0069_the_machine_can_finally_reach_a_person.sql` | 2 | 1 | 3 | 2 | 0 |\n| `0070_one_delivery_truth_with_its_guards.sql` | 0 | 5 | 1 | 0 | 0 |\n| `0071_the_whole_tuple_and_the_members_withdrawal.sql` | 0 | 1 | 0 | 0 | 0 |\n| `0072_the_whole_tuple_means_the_whole_tuple.sql` | 0 | 1 | 0 | 0 | 0 |\n| `0073_the_inversion_becomes_real_and_the_page_gets_its_token.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0074_the_columns_say_only_what_a_fetch_can_prove.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0075_a_notice_learns_its_urgency_and_a_campus_gets_a_clock.sql` | 0 | 1 | 2 | 0 | 0 |\n| `0076_the_rulings_become_rows.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0077_a_notice_can_end_and_its_held_rows_end_with_it.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0078_the_founders_pivot_reaches_the_intake_vocabulary.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0079_the_refusal_gets_its_word.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0080_the_model_spend_has_a_ceiling.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0081_an_endpoint_can_say_stop_before_we_know_whose_it_is.sql` | 1 | 4 | 1 | 1 | 0 |\n| `0082_two_rulings_reconcile_the_clock_and_seal_the_ceiling.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0083_the_gravest_switch_learns_who_and_why.sql` | 2 | 13 | 9 | 1 | 0 |\n| `0084_the_assignment_learns_its_words.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0085_the_six_send_classes_are_named.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0086_the_lineage_split_a_confession_is_not_an_assessment.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0087_one_sealed_correction_is_confessed_once.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0088_the_one_inbound_edge_an_esp_accept_needs.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0089_the_accept_moment_stops_moving.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0090_one_store_for_one_law_the_other_is_dead.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0091_the_restore_reach_slate_becomes_rows.sql` | 0 | 0 | 2 | 0 | 0 |\n| `0092_the_seat_gets_a_witnessed_name.sql` | 1 | 0 | 3 | 1 | 0 |\n| `0093_the_tied_throws_learn_their_order.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0094_the_last_inch_gets_its_word_and_its_seal.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0095_the_last_inch_gets_closed_by_a_name.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0096_the_staged_seals_learn_their_order.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0097_one_rail_item_per_notice.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0098_the_heartbeat_leaves_one_honest_mark.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0099_the_seat_learns_the_name_its_campus_idp_uses.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0100_the_overflow_column_learns_the_founders_sms.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0101_the_quarantine_learns_who_put_a_report_back.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0102_the_re_admission_gets_its_word.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0103_the_words_a_person_reads_have_a_release.sql` | 0 | 1 | 9 | 0 | 0 |\n| `0104_the_words_a_frightened_person_reads_are_his.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0105_the_mind_is_routed_by_ratified_rows.sql` | 0 | 2 | 10 | 0 | 0 |\n| `0106_the_signed_words_cannot_move.sql` | 0 | 1 | 1 | 0 | 0 |\n| `0107_a_stated_line_must_be_visible.sql` | 0 | 0 | 10 | 0 | 0 |\n| `0108_the_seal_carries_the_model_that_answered.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0109_a_stated_line_may_not_reverse_itself.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0110_one_dead_letter_per_destroyed_report.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0111_a_node_id_is_not_a_way_to_reach_a_person.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0112_the_appeal_cannot_be_removed.sql` | 0 | 2 | 0 | 0 | 0 |\n| `0113_card_deadline_floors_the_queue.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0114_the_card_lands_before_the_mind_concludes.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0115_the_clock_over_waiting.sql` | 0 | 0 | 3 | 0 | 0 |\n| `0116_the_role_that_rls_binds.sql` | 0 | 0 | 0 | 0 | 17 |\n| `0117_the_meter_tells_the_truth.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0118_the_window_hour.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0119_the_campus_window.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0120_the_page_lane.sql` | 2 | 0 | 5 | 2 | 0 |\n| `0121_the_high_need_arm.sql` | 0 | 0 | 1 | 0 | 0 |\n| `0122_the_assignment_grows_up.sql` | 0 | 0 | 3 | 0 | 0 |\n| `0123_the_second_ratification_names_the_first.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0124_a_shreddable_home_for_ai_prose.sql` | 1 | 0 | 0 | 1 | 1 |\n| `0125_the_return_reads_a_notices_seals_by_its_id.sql` | 0 | 0 | 0 | 0 | 0 |\n| `0126_stored_terminal_holds.sql` | 0 | 2 | 0 | 0 | 0 |\n| **Total** | **57** | **60** | **189** | **56** | **52** |\n\n## 3 \u00b7 The state model \u2014 `packages/spine/statespec/`\n\n*Measured by running `explore.explore()` at its own defaults (1 audience, 1 notice, commutation checked) \u2014 the one import this generator makes. The axes are the `enum.Enum` classes `model.py` declares, sorted by name, each member in the model's own order; the closed literals are `model.CLOSED_LITERALS`, sorted, by family.*\n\n**7144 reachable states \u00b7 29492 transitions \u00b7 45 actions** \u00b7 0 never fired \u00b7 0 invariant violations \u00b7 0 commutation violations\n\n### The axes\n\n- `Aud`: `unserved` \u00b7 `served` \u00b7 `discharged`\n- `Base`: `received` \u00b7 `understanding` \u00b7 `triage_review` \u00b7 `triaged` \u00b7 `routing_exception` \u00b7 `active` \u00b7 `resolved_pending_proof` \u00b7 `resolved` \u00b7 `closed_unverified` \u00b7 `closed_not_campus` \u00b7 `merged` \u00b7 `reopened_for_correction`\n- `Notice`: `draft` \u00b7 `pending_approval` \u00b7 `approved` \u00b7 `dispatching` \u00b7 `notice_active` \u00b7 `withdrawn` \u00b7 `rejected` \u00b7 `expired` \u00b7 `notice_resolved`\n- `Overlay`: `none` \u00b7 `engaged` \u00b7 `contact_attempted` \u00b7 `handoff_confirmed`\n- `Protect`: `none` \u00b7 `impact_assessing` \u00b7 `impact_estimated` \u00b7 `guiding` \u00b7 `protect_complete`\n- `Resolve`: `none` \u00b7 `owner_assigned` \u00b7 `acknowledged` \u00b7 `in_progress` \u00b7 `work_done` \u00b7 `verified_resolved` \u00b7 `closed_unverified`\n\n### The closed literals \u2014 89\n\n- `access.` `audience_viewed` \u00b7 `door_answered` \u00b7 `export_generated` \u00b7 `export_superseded` \u00b7 `holder_registered` \u00b7 `member_view`\n- `anchor.` `superseded`\n- `appeal.` `answered` \u00b7 `opened` \u00b7 `routed`\n- `assign.` `acknowledged` \u00b7 `acknowledged_on_behalf` \u00b7 `assigned` \u00b7 `reassigned` \u00b7 `stale_escalated`\n- `card.` `merged` \u00b7 `proof_finalized` \u00b7 `reopened` \u00b7 `reterminalized`\n- `claim.` `ratified` \u00b7 `reratified`\n- `correction.` `issued` \u00b7 `reach_expired`\n- `degrade.` `entered` \u00b7 `exited`\n- `delivery.` `endpoint_suppressed` \u00b7 `page_fetched` \u00b7 `post_gap_attested` \u00b7 `reconciled_send` \u00b7 `release_refused` \u00b7 `resent_on_ambiguity` \u00b7 `state_changed` \u00b7 `suppressed_shadow`\n- `impact.` `assessed` \u00b7 `danger_flagged` \u00b7 `expanded` \u00b7 `reassessed`\n- `notice.` `addition_dispatched` \u00b7 `approved` \u00b7 `clarify_sent` \u00b7 `corrected` \u00b7 `dispatched` \u00b7 `drafted` \u00b7 `expired` \u00b7 `rejected` \u00b7 `resolved` \u00b7 `stale_escalated` \u00b7 `updated` \u00b7 `withdrawn`\n- `page.` `acknowledged` \u00b7 `sent` \u00b7 `stale_escalated`\n- `protect.` `obligation_discharged`\n- `quarantine.` `readmitted`\n- `redirect.` `contact_attempted` \u00b7 `deflection_sealed` \u00b7 `handoff_confirmed`\n- `report.` `dispositioned` \u00b7 `media_stored` \u00b7 `received` \u00b7 `stale_escalated`\n- `restore.` `performed`\n- `restore_reach.` `opened` \u00b7 `resolved`\n- `retention.` `clock_paused` \u00b7 `clock_resumed` \u00b7 `exit_accounting` \u00b7 `hold_lifted` \u00b7 `hold_placed` \u00b7 `shredded`\n- `route.` `exception` \u00b7 `resolved`\n- `understand.` `abstained` \u00b7 `card_landed` \u00b7 `pipeline_completed` \u00b7 `pipeline_degraded` \u00b7 `step_completed`\n- `verification.` `class_selected` \u00b7 `confirmed` \u00b7 `ride_back_sent` \u00b7 `sample_sent` \u00b7 `unobtainable`\n- `workorder.` `closed` \u00b7 `conflict_detected` \u00b7 `drafted` \u00b7 `linked` \u00b7 `pushed` \u00b7 `status_changed` \u00b7 `sync_degraded`\n\n**Proposed literals:** none\n\n## 4 \u00b7 The routes\n\n*Read by `ast` over the route decorators \u2014 `@<receiver>.<verb>(\"<path>\")` on any function in `packages/spine/` \u2014 never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=\u2026)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*\n\n**55 routes** \u2014 `api/app.py::app` 12 \u00b7 `api/app.py::target` (inside `mount_console`) 1 \u00b7 `api/console_api.py::router` 37 \u00b7 `api/session.py::router` 5\n\n| Method | Path | Router | Handler |\n|---|---|---|---|\n| POST | `/api/console/assignments/{assignment_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_assignment` |\n| POST | `/api/console/assignments/{assignment_id}/acknowledge-on-behalf` | `api/console_api.py::router` | `console_acknowledge_on_behalf` |\n| POST | `/api/console/assignments/{assignment_id}/reassign` | `api/console_api.py::router` | `console_reassign_assignment` |\n| POST | `/api/console/cards/{card_id}/assign` | `api/console_api.py::router` | `console_assign_card` |\n| POST | `/api/console/cards/{card_id}/attest-verification` | `api/console_api.py::router` | `console_attest_verification` |\n| POST | `/api/console/cards/{card_id}/audiences/{audience_idx}/discharge` | `api/console_api.py::router` | `console_discharge_audience` |\n| POST | `/api/console/cards/{card_id}/confessions` | `api/console_api.py::router` | `console_authorize_confession` |\n| POST | `/api/console/cards/{card_id}/corrections` | `api/console_api.py::router` | `console_issue_correction` |\n| GET | `/api/console/cards/{card_id}/evidence` | `api/app.py::app` | `console_card_evidence` |\n| GET | `/api/console/cards/{card_id}/export` | `api/console_api.py::router` | `console_card_export` |\n| POST | `/api/console/cards/{card_id}/handoff-confirmed` | `api/console_api.py::router` | `console_handoff_confirmed` |\n| GET | `/api/console/cards/{card_id}/holds` | `api/console_api.py::router` | `console_card_holds` |\n| GET | `/api/console/cards/{card_id}/late-disposition` | `api/console_api.py::router` | `console_late_disposition` |\n| GET | `/api/console/cards/{card_id}/ledger` | `api/console_api.py::router` | `console_card_ledger` |\n| GET | `/api/console/cards/{card_id}/ledger/as-recorded` | `api/console_api.py::router` | `console_card_ledger_as_recorded` |\n| POST | `/api/console/cards/{card_id}/not-campus` | `api/console_api.py::router` | `console_dispose_not_campus` |\n| GET | `/api/console/cards/{card_id}/notices` | `api/console_api.py::router` | `console_card_notices` |\n| POST | `/api/console/cards/{card_id}/ratify` | `api/console_api.py::router` | `console_ratify_card` |\n| POST | `/api/console/cards/{card_id}/reopen` | `api/console_api.py::router` | `console_reopen_for_correction` |\n| POST | `/api/console/cards/{card_id}/route` | `api/console_api.py::router` | `console_route_card_manually` |\n| GET | `/api/console/dispatch` | `api/console_api.py::router` | `console_dispatch` |\n| GET | `/api/console/escalations` | `api/console_api.py::router` | `console_escalations` |\n| POST | `/api/console/escalations/{task_id}/resolve` | `api/console_api.py::router` | `console_resolve_escalation` |\n| GET | `/api/console/health` | `api/console_api.py::router` | `console_health` |\n| POST | `/api/console/notices/{notice_id}/approve` | `api/console_api.py::router` | `console_approve_notice` |\n| POST | `/api/console/notices/{notice_id}/instruction` | `api/console_api.py::router` | `console_set_notice_instruction` |\n| POST | `/api/console/notices/{notice_id}/reject` | `api/console_api.py::router` | `console_reject_notice` |\n| POST | `/api/console/notices/{notice_id}/resolve` | `api/console_api.py::router` | `console_resolve_notice` |\n| POST | `/api/console/notices/{notice_id}/withdraw` | `api/console_api.py::router` | `console_withdraw_notice` |\n| POST | `/api/console/pages/{page_id}/acknowledge` | `api/console_api.py::router` | `console_acknowledge_page` |\n| GET | `/api/console/quarantine` | `api/console_api.py::router` | `console_quarantine` |\n| POST | `/api/console/quarantine/{quarantine_id}/readmit` | `api/console_api.py::router` | `console_readmit_quarantined` |\n| GET | `/api/console/queue` | `api/app.py::app` | `console_queue` |\n| GET | `/api/console/send-posture` | `api/console_api.py::router` | `console_send_posture` |\n| POST | `/api/console/send-posture/freeze` | `api/console_api.py::router` | `console_throw_freeze` |\n| POST | `/api/console/send-posture/freeze/lift` | `api/console_api.py::router` | `console_lift_freeze` |\n| POST | `/api/console/session/login` | `api/session.py::router` | `login` |\n| POST | `/api/console/session/logout` | `api/session.py::router` | `logout` |\n| GET | `/api/console/session/oidc/callback` | `api/session.py::router` | `oidc_callback` |\n| GET | `/api/console/session/oidc/start` | `api/session.py::router` | `oidc_start` |\n| GET | `/api/console/session/whoami` | `api/session.py::router` | `whoami` |\n| GET | `/api/console/stale` | `api/console_api.py::router` | `console_stale_tasks` |\n| POST | `/api/console/stale/{task_id}/resolve` | `api/console_api.py::router` | `console_resolve_stale` |\n| POST | `/api/console/work-orders/{wo_id}/close` | `api/console_api.py::router` | `console_close_work_order` |\n| GET | `/api/intake/safety-posture` | `api/app.py::app` | `intake_safety_posture` |\n| POST | `/api/reports` | `api/app.py::app` | `create_report` |\n| GET | `/api/reports/{report_id}` | `api/app.py::app` | `report_read` |\n| POST | `/api/reports/{report_id}/deflection-rendered` | `api/app.py::app` | `deflection_rendered` |\n| GET | `/healthz` | `api/app.py::app` | `healthz` |\n| GET | `/n/{token}` | `api/app.py::app` | `notice_page` |\n| GET | `/stop-email/{token}` | `api/app.py::app` | `email_stop_confirm` |\n| POST | `/stop-email/{token}` | `api/app.py::app` | `email_stop_record` |\n| POST | `/webhooks/email/events` | `api/app.py::app` | `email_events` |\n| POST | `/webhooks/sms/inbound` | `api/app.py::app` | `sms_inbound` |\n| GET | `/{spa_path:path}` | `api/app.py::target` (inside `mount_console`) | `console_spa` |\n\n**Mounts \u2014 1**\n\n- `/assets` \u2014 `api/app.py` (inside `mount_console`)\n\n## 5 \u00b7 The organs \u2014 `packages/spine/worker.py`\n\n*The `organ(name, fn, seam, seam_name)` calls in `beat()`, in the order the beat runs them (the order is the law, so it is kept, not sorted). An organ whose seam argument is `None` reports `unconfigured` and drives nothing; the last column is the seam in `beat`'s own words.*\n\n**10 organs**\n\n| # | Organ | Runs | Seam | The seam, as `beat` names it |\n|---|---|---|---|---|\n| 1 | `understanding` | `_understand` | `understanding` | understanding (call \u00b7 prompts \u00b7 model \u00b7 release \u00b7 breaker) |\n| 2 | `lifecycle` | `_expire` | \u2014 | \u2014 |\n| 3 | `dispatch` | `_dispatch` | `adapter` | adapter (the SMS seam \u2014 no provider exists at T0) |\n| 4 | `last_inch` | `_sweep` | \u2014 | \u2014 |\n| 5 | `chain` | `_seal` | \u2014 | \u2014 |\n| 6 | `terminal` | `_terminal` | `trusted_ca_pem if sign is not None else None` | sign + trusted_ca_pem (the anchor, and the authority the export is verified against) |\n| 7 | `ratified` | `_route_ratified` | `window_at` | calendar_window (which seat answers now) |\n| 8 | `workorder` | `_draft_work_orders` | \u2014 | \u2014 |\n| 9 | `stale` | `sweep_stale` | \u2014 | \u2014 |\n| 10 | `page` | `sweep_pages` | `window_at` | calendar_window (the page fires after hours) |\n\n## 6 \u00b7 The wires and seams \u2014 in their own words\n\n*Nothing here is classified by this generator: each seam is quoted as the code declares itself.*\n\n### The worker's declaration of its injected seams\n\n*`packages/spine/worker.py`'s module docstring, its `## WHAT THIS PROCESS MAY NOT INVENT` section, whole:*\n\n```text\n## WHAT THIS PROCESS MAY NOT INVENT \u2014 THE FIVE INJECTED SEAMS\n\nEvery seam below is an ARGUMENT with no default, and an unconfigured seam\nmakes its organ report `unconfigured` rather than pretend (\u00a78.4: *\"honest\nvisibility, never a pretended NOC\"*; the email seam is named at boot\ninstead \u2014 its bullet says why). Each one is a value this repo has\nalready refused to default, and the refusals are not mine:\n\n  * `understanding` \u2014 the model `call`, the per-card prompts, `model_for`\n    and the taxonomy release. `taxonomy.py`: *\"AND THERE IS NO DEFAULT\n    RELEASE \u2026 a module-level fallback would seal a release id nobody chose\n    into an unerasable row\"*. `pipeline.py`: `model_for` had a silent\n    `(\"fake-model\",\"v0\")` and a door called it a P1. `router.build_call`\n    refuses without a funded key. **`main()` NOW ASSEMBLES THIS SEAM FOR\n    REAL** (`assemble_understanding`, ARC-\u03b6 / founder ruling C3-1a) \u2014 the\n    call comes from `router.build_call` over the door-proven transport, the\n    breaker from `durable_health`, the release from the founder's own\n    `spine.releases` row, **the model and its price from his RATIFIED ROWS**\n    (`ai_model_routing` / `ai_model_prices`, 0105 \u2014 D-094, ratified on THE\n    HANDOFF 2026-08-20) \u2014 and it still refuses to invent the ingredients\n    nothing ratifies: the funded key, an unratified route or price, and\n    the calendar window. `understanding_gaps` returns those BY NAME, so an\n    unconfigured campus says what is owed rather than only that it is off.\n  * `adapter` \u2014 the SMS seam. There is no provider, no credential and no\n    network behind it in this repo (`sms.py`); the real Twilio adapter\n    lands at the wire gate. Unconfigured \u21d2 nothing is claimed, nothing is\n    driven, and the rail is left exactly where it was.\n  * `email_adapter` \u2014 the email seam (`email.py`), the fallback channel\n    `cascade.py` staggers behind SMS unless the class fires in parallel.\n    Founder ruling 71 of 2026-09-24 reads AC-1's two Phase-1 channels as\n    these two, shown on fakes whose states are disclosed as a fake's; no\n    provider here either (the SES adapter lands at the wire gate). It\n    rides the SAME fence: `_dispatch` hands it to `run_send` and\n    `release_deferred` beside the SMS seam. Unconfigured \u21d2 `run_send`\n    mints no email row (a row with no seam is stranded the day it is\n    born) and the organ runs on SMS alone \u2014 so `main()`'s boot line\n    names this gap, not the beat.\n  * `sign` \u2014 the RFC-3161 TSA. `anchor.py`: *\"which TSA is trusted is a\n    FOUNDER/config choice, named here and never invented\"*. Unconfigured \u21d2\n    the beat still FOLDS (the chain advances) and simply does not anchor.\n    `main()` assembles a LOCAL test authority when `SPINE_LOCAL_TSA_DIR`\n    names one (`assemble_signer`, D-8) and says `unconfigured` aloud when\n    it does not; which REAL authority is trusted stays his configuration.\n    Its twin, `trusted_ca_pem`, is THE PIN: `SPINE_TSA_CA`, else the\n    local authority's own `ca.crt` (said aloud at boot), read ONCE as bytes\n    by `assemble_signer` \u2014 every token the signer returns and every export\n    the terminal judges is verified against those same bytes; either\n    missing leaves the terminal organ `unconfigured`.\n  * `understanding.health` \u2014 the provider breaker, and it rides the SAME\n    bundle rather than being derived here. **That is a measured choice, not\n    tidiness:** the obvious version built `DbProviderHealth` from\n    `conn.info.dsn`, and psycopg does not return the PASSWORD in that\n    string \u2014 so the breaker's own connections would have failed\n    authentication on any password-protected campus, silently turning the\n    durable breaker back into the always-closed one Q-14 exists to abolish.\n    `api/app.py` builds it from the DSN it holds; so does\n    `assemble_understanding` (from `SPINE_DATABASE_URL`, the one variable\n    this process cannot run without), and `walk.py` already refuses a\n    `health=None` default for the same reason.\n```\n\n### Which wire answers \u2014 the `wire` declarations (ruling 71)\n\n*Every class in a module of \u00a71 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*\n\n**2 declarations**\n\n- `packages/spine/notify/email.py::EmailAdapter` \u2014 `wire: str`\n- `packages/spine/notify/sms.py::SmsAdapter` \u2014 `wire: str`\n\n### Modules whose docstring's first line names a seam, an adapter or a stub\n\n**9 modules**\n\n- `packages/spine/api/session.py` \u2014 THE OPERATOR SESSION SEAM \u2014 where the witnessed name becomes real.\n- `packages/spine/notify/email.py` \u2014 The EMAIL adapter SEAM (G-23 D3) \u2014 the fallback channel's boundary.\n- `packages/spine/notify/sms.py` \u2014 The SMS adapter SEAM (G-23 D1) \u2014 the boundary where bytes would leave.\n- `packages/spine/understand/client.py` \u2014 The client seam \u2014 \u00a75.1's budgets made REAL, on the socket.\n- `packages/spine/understand/provider.py` \u2014 The real provider `call`, assembled behind the seam (D5 piece 3).\n- `packages/spine/walk.py` \u2014 The walk orchestrators \u2014 the seams that carry a real card across the\n- `packages/spine/window.py` \u2014 The campus window's CLOCK \u2014 the seam `window_at` waited for.\n- `packages/spine/workorder/contract.py` \u2014 \u00a75.3's adapter CONTRACT \u2014 `contract/v1`. One typed port, and every\n- `packages/spine/workorder/stub.py` \u2014 The VENDOR adapter with the wire STUBBED \u2014 \u00a76 Phase 1, verbatim:\n\n## 7 \u00b7 The proof store's chain \u2014 by names only\n\n*The modules under `packages/spine/store/` and `packages/spine/proof/`: the `hashlib` constructors each calls, the `openssl` verbs it runs, and the `spine.*` tables its non-docstring strings (its SQL) name. An openssl run is an argument list whose first element is the literal `\"openssl\"`, or a name the module binds at its top level to an expression that holds a string literal and whose every string literal is `\"openssl\"` or a path ending `/openssl`; it is printed as `openssl` and the next two words. NOT SEEN by that rule: a path literal written in the list itself, a name imported from another module or bound inside a function, and a first element built any other way (a call, a lookup, an f-string).*\n\n| Module | hashlib | openssl | Tables its SQL names |\n|---|---|---|---|\n| `proof/__init__.py` | \u2014 | \u2014 | \u2014 |\n| `proof/export.py` | \u2014 | \u2014 | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |\n| `proof/tsa.py` | `sha256` | `openssl cms -verify`, `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | \u2014 |\n| `proof/verify.py` | `sha256` | `openssl ts -reply`, `openssl ts -verify` | \u2014 |\n| `store/__init__.py` | \u2014 | \u2014 | \u2014 |\n| `store/anchor.py` | `sha256` | `openssl ts -query`, `openssl ts -reply`, `openssl ts -verify` | `spine.card_merkle`, `spine.checkpoints`, `spine.events` |\n| `store/envelope.py` | `sha256` | \u2014 | `spine.ai_prose`, `spine.dek_registry`, `spine.reports` |\n| `store/fold.py` | `sha256` | \u2014 | `spine.chain_state`, `spine.event_staging`, `spine.events`, `spine.staging_quarantine` |\n| `store/merkle.py` | `sha256` | \u2014 | \u2014 |\n\n**The verifier's layers** (`proof/verify.py`'s docstring, in its own order): `(a) CANONICAL` \u00b7 `(b) CHAIN` \u00b7 `(b\u2032) HEAD` \u00b7 `(c) MERKLE` \u00b7 `(d) TIMESTAMP` \u00b7 `(e) COVERAGE`\n\n**The files that docstring names:** `store/anchor.py` \u00b7 `store/fold.py` \u00b7 `store/merkle.py` \u00b7 `verifier/verify_libration_export.py`\n\n## 8 \u00b7 The exclusions the code names about itself\n\n*The honest account `START_HERE.md` points at instead of any banner: the module docstrings of `packages/spine/tests/test_walk_join.py` and `packages/spine/walk.py`, quoted whole.*\n\n### `packages/spine/tests/test_walk_join.py`\n\n```text\nG-22 seam 1c \u2014 THE JOIN: one real card, front to back to PROOF.\n\nThe ruled arc's step 1, walked hop by hop: a member's report enters through\nthe REAL intake (`submit_report`, the damper path) \u2192 the front seam walks it\n(`understand_and_route`, DURABLE breaker, \u00a75.1's U1-U8 with a stubbed\nconfident `call`) \u2192 **the \u00a75.3 WORK ORDER is drafted from the sealed route**\n(`draft_work_order` + `OwnStore`, left honestly OPEN \u2014 the ops work is in\nflight when the notice is authorized) \u2192 the routed outcome's OWN entities +\nowner feed the back seam (`assess_and_draft` \u2192 a NAMED HUMAN's\n`record_approval` \u2192 `issue_token` \u2192 outbox \u2192 `claim_for_send` \u2192\n`proceed_to_wire`) \u2014 stopping AUTHORIZED-BUT-UNSENT. Then the crown:\n`fold_staging` \u2192 `checkpoint_card` (a REAL RFC-3161 token from the local\ntest-TSA) \u2192 `export_card` \u2192 a FILE \u2192 `verify_export` against a PINNED CA \u2014\n**the same walked card, PROVABLE by a skeptic with no access to us**; and a\ntampered byte of that file FAILS at `chain` (the witness carries its own\nsabotage).\n\n**THE ASSIGNMENT HOP IS NOT WALKED, AND THE REASON IS NAMED (the 1c\ndoor's P1 \u2014 the ruled sentence lists it):** \u00a75.4's assignment seals\n(`assign.assigned` / `assign.acknowledged`) are NOT in the ratified\nvocabulary \u2014 that ratification is founder-parked Q-18 \u2014 so an assignment\nhop would be an UNSEALABLE state change and therefore UNPROVABLE; putting\nit inside a provable walk would fake exactly what this skeleton exists to\nprove. It joins the walk the day Q-18 is ruled.\n\n**THE FIXTURE IS ITS OWN RELEASE** (the 1a/proof witnesses' pattern \u2014\nnothing is invented on the seeded campus): `space-join-hall`, a residence\nhall with a `route_to` owner seat and three fictional residents in\n`spine.memberships` \u2014 the engine's real inputs. The seams' data joints are\nthe point: the walk's `entities` list IS `assess_and_draft`'s, the\nAssignment's `owner_ref` IS the notice's owner, and every staged event\nbinds THIS card, so the tenant chain folds genesis-rooted and COVERAGE\nholds.\n\n**NOT DONE HERE (named):** ~~no production glue function~~ **\u2014 STRUCK FOR\nTHE WORK-ORDER HOP, 2026-09-24 (Journey 2 G1; old words kept):**\n`worker._draft_work_orders` (organ 9) now drafts the \u00a75.3 order in\nproduction through the same `draft_work_order` + `OwnStore` this witness\ncalls by hand at \u2461b; the rest of the sentence still holds \u2014 the human\napproval gate in the middle is the point, so production runs these seams\nat different moments; a future api caller of the walk must land with its\n`walk_known` enumeration + its own fires-pattern witness (the piece-3\ndoor's F1 law). The web/ render of the elevated interstitial is piece 4's\nother half.\n```\n\n### `packages/spine/walk.py`\n\n```text\nThe walk orchestrators \u2014 the seams that carry a real card across the\nlayer boundaries \u00a75 draws. Seam 1b (here) is the FRONT: understand \u2192\nroute. Seam 1a (`notify/draft.py::assess_and_draft`) is the back; 1c will\njoin them into one end-to-end walk.\n\n**1b lives ABOVE the layers, never inside one.** `run_pipeline`\n(understand) and `route_card` (route) do not know about each other; an\norchestrator that depends on both \u2014 and that neither depends on \u2014 is\nwhere the wire belongs, so the layers stay independently true.\n```\n\n## Could not read\n\n**0 shapes**\n\nnone\n",
+      "resolved_patch_equal_commit": true,
+      "map_sha256": "f710ae2f7bb9b496eff86b993f2f9911792f5374aea8d2f8da3e6424c42b30ce"
+    }
+  ],
+  "protected_unchanged": [
+    "1_Vision.md",
+    "3_Engineering.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "CAMPAIGN_CONTRACT.md",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "FORKS.md",
+    "GROUNDWORK.md",
+    "GROUNDWORK_VERIFICATION.md",
+    "RESEARCH.md",
+    "design/console/variants/v3-the-ledger.html",
+    "evals/records/audit-the-ledger-2026-09-01.md",
+    "evidence/briefs/door-arc3-ledger-prompt.md",
+    "evidence/briefs/drive_d02_claims.py",
+    "evidence/captures/land-capture-arc1-ledger.txt",
+    "evidence/captures/land-capture-arc2-ledger-retry.txt",
+    "evidence/captures/land-capture-arc2-ledger.txt",
+    "evidence/captures/land-capture-arc3-ledger-retry.txt",
+    "evidence/captures/land-capture-arc3-ledger.txt",
+    "evidence/captures/land-capture-arc3b-ledger.txt",
+    "evidence/captures/land-capture-arc4a-ledger.txt",
+    "evidence/captures/land-capture-arc5-ledger-retry.txt",
+    "evidence/captures/land-capture-arc5-ledger.txt",
+    "evidence/captures/land-capture-arc5b-ledger-3.txt",
+    "evidence/captures/land-capture-arc5b-ledger.txt",
+    "evidence/doors/m2-capability-ledger-2026-09-25/DOOR-4533.md",
+    "evidence/landings/2026-09-03/land-msg-arc1-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-arc2-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-arc3-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-arc3b-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-arc4a-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-arc5-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-arc5b-ledger.txt",
+    "evidence/landings/2026-09-03/land-msg-drafts-ledger.txt",
+    "evidence/makers/m2-capability-ledger-2026-09-25/MAKER-4528.md",
+    "exchange/CAPABILITY_LEDGER.md",
+    "exchange/CAPABILITY_LEDGER_IDS.txt",
+    "exchange/digests/cost-ledger-2026-09-24.md",
+    "exchange/digests/cost-ledger-2026-09-25.md",
+    "exchange/digests/cost-ledger-2026-09-26.md",
+    "fix_plan.md",
+    "packages/spine/console/ledger.py",
+    "packages/spine/tests/test_capability_ledger.py",
+    "packages/spine/tests/test_console_ledger.py",
+    "packages/spine/tests/test_fictional_register.py",
+    "packages/spine/tests/test_ledger_as_recorded.py",
+    "web/src/console/Ledger.test.tsx",
+    "web/src/console/Ledger.tsx"
+  ],
+  "new_commit_identities": [
+    {
+      "commit": "73717c117ecbe4a390da078cc785788591c739c0",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR53 and ruling100 \u00b7 bounded Stage2 synthetic groundwork; independent reviews pending\nCodex-Session: maker4650 \u00b7 stranger-stage2-synthetic \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "1660fed4e32fa5ddd60c4f593cac5ce38585c5d7",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR53 and ruling100 \u00b7 bounded Stage2 synthetic groundwork; independent reviews pending\nCodex-Session: maker4650 \u00b7 stranger-stage2-synthetic \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR53 and ruling100 \u00b7 bounded Stage2 synthetic groundwork; independent reviews pending\nCodex-Session: maker4650 \u00b7 stranger-stage2-synthetic \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "79a99d611a316e37dc06fe771ee5ddbfc297679b",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR53 and ruling100 \u00b7 bounded Stage2 synthetic groundwork; independent reviews pending\nCodex-Session: maker4650 \u00b7 stranger-stage2-synthetic \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR56 and ruling100 \u00b7 narrow correction of refused Stage2 synthetic predicate; independent reviews pending\nCodex-Session: maker4650 \u00b7 stranger-stage2-cure \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "d2dfc6a956275a3342b72c55a849393074e8d469",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR56 and ruling100 \u00b7 narrow correction of refused Stage2 synthetic predicate; independent reviews pending\nCodex-Session: maker4650 \u00b7 stranger-stage2-cure \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR55 and ruling100 \u00b7 source-only namespace qualification candidate; independent checks and runtime qualification pending\nCodex-Session: maker4651 \u00b7 stranger-namespace \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "9b4f87e2cffb4c9ffba0dad56d9b8c5e2e54c484",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR55 and ruling100 \u00b7 source-only namespace qualification candidate; independent checks and runtime qualification pending\nCodex-Session: maker4651 \u00b7 stranger-namespace \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "3c87ab3010ea5fb821c30ec1fb8584010eae588b",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR57 and ruling100 \u00b7 bounded namespace source/pure cure; independent review and runtime qualification pending\nCodex-Session: maker4651 \u00b7 stranger-namespace-cure \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "322398a8e3792f1cd765546f2ff5550dc8a505a7",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR57 and ruling100 \u00b7 bounded namespace source/pure cure; independent review and runtime qualification pending\nCodex-Session: maker4651 \u00b7 stranger-namespace-cure \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "452bc9c79443b44a71e70373ec014683884e6b08",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR57 and ruling100 \u00b7 bounded source/pure marker correction; independent review and runtime qualification pending\nCodex-Session: maker4651 \u00b7 stranger-namespace-cure \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "af52ef607a22c65092a74fb88fb70b1071464d66",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR57 and ruling100 \u00b7 bounded source/pure marker correction; independent review and runtime qualification pending\nCodex-Session: maker4651 \u00b7 stranger-namespace-cure \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "91b29587481936fd17f5983b4c686d94d83c89c1",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 positive witness-first recovery unit; independent reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "14e09f562df53d46a4be26303b05818265974a0c",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 positive witness-first recovery unit; independent reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 exact prior production control for isolated recovery red; reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "9cbbda781b97a8f590b32ac9b074fddde1402d1b",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 exact prior production control for isolated recovery red; reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "2e140b58cd1e5432bf1260c780740799262f2356",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 bounded retry of existing cancellation after isolated real red; reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    },
+    {
+      "commit": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "identity": [
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Codex <[an address-shaped token the person-data guard refuses, redacted]>"
+      ],
+      "trailers": "Landing-Basis: unattended \u00b7 PR59 and ruling100 \u00b7 bounded retry of existing cancellation after isolated real red; reviews pending\nCodex-Session: maker4650 \u00b7 delivery-receipt-recovery \u00b7 2026-09-28\nCo-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>\n"
+    }
+  ],
+  "legacy_non_codex_source_metadata": [
+    {
+      "source": "95ee7a731b523ee256d4cee7a47c127062472c0d",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "891cf74746cf925c23fcc365e54e821fc900d605",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "3314aa485c715f59c51c2bad6fcc1b7603fbc521",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "df20d00c81b126c867439400466d26052e532167",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "761497f69795d9a19b325e7ff8e94d9be3cd2f7d",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "24c0c592dd1213c4fe80fca0f30cc7b06b9fca58",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "0fcf15946d151e1d9fb27ec49be94ed34f449801",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "ae19132e9342c684167a677b56b9b5387204d11e",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "ff86d8ef326417b6d90afeda99033c83011e233d",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "965030d439d66f352778b9fb145b1ae902554072",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "53157fc204496045f2b63f63b1cb1102272c2570",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "2b8cd32db970cbf1fa49abe2d0580697835fc906",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "12341b0ab510bd7a4d3646eb7b6b96480de56772",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "1da5cfba9e62ea1f73e25e80fd98abe544a6671d",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "995096f68ddf5cd720e59eca6b1bd909e3880d99",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "1296b7a713ce12330c27061ddc690c1bc7cdef22",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "4305a4e6b5d089e9ecd2a979005f55972748259a",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    },
+    {
+      "source": "10c831b2fe4dadd0937f688d24eb10c58ea532d5",
+      "identity": [
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>",
+        "Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>"
+      ]
+    }
+  ],
+  "preserved_source_refs": {
+    "95ee7a731b523ee256d4cee7a47c127062472c0d": [
+      "refs/heads/codex/worker-seams-cleanup"
+    ],
+    "989a8d42200cc3b1040eb1fb8b4f7481ca2c82b9": [
+      "refs/heads/codex/worker-seams-cleanup"
+    ],
+    "891cf74746cf925c23fcc365e54e821fc900d605": [
+      "refs/heads/codex/migration-fixture-init"
+    ],
+    "37b4be3af84e44202522dbdd9ae0aaf2e85b94a4": [
+      "refs/heads/codex/migration-fixture-init"
+    ],
+    "c94da15509e55c16388408bbdad90bb8a08a98c1": [
+      "refs/heads/codex/migration-host-docs"
+    ],
+    "135bb251bb4976bee029180a64b95d7dd4baca6a": [
+      "refs/heads/codex/sms-help-card"
+    ],
+    "df88ac684f6e6de9f862e7069f24577d1b846d5d": [
+      "refs/heads/codex/sms-help-card"
+    ],
+    "4aca85397f849981dc145c7d04ffad0ab2aa355d": [
+      "refs/heads/codex/sms-help-card"
+    ],
+    "8ea5a6f808ef42f62c34a4b4e9053f964b1a0c9c": [
+      "refs/heads/codex/sms-help-card"
+    ],
+    "357822db46466816869f3b781f76cf6499c13976": [
+      "refs/heads/codex/process-export-witness"
+    ],
+    "ef6fd900e23f647b45d5d182ed02e9327a1953e8": [
+      "refs/heads/codex/process-export-witness"
+    ],
+    "dbbe5a2910bf7052ad40ffe2287202649668c6ab": [
+      "refs/heads/codex/process-export-witness"
+    ],
+    "54c0e529aca14624fa087eabdb8c544d6af2a158": [
+      "refs/heads/codex/intake-outage-guidance",
+      "refs/heads/codex/readability-allowance-retirement"
+    ],
+    "83e253b9639458a3969fd82fbaa14ed4f802ccf3": [
+      "refs/heads/codex/intake-outage-guidance",
+      "refs/heads/codex/readability-allowance-retirement"
+    ],
+    "6fffab7bac34c1d6e6ca00048e830e6dafb66699": [
+      "refs/heads/codex/intake-outage-guidance",
+      "refs/heads/codex/readability-allowance-retirement"
+    ],
+    "a71a9b057fc0af32d7ac14c769f3ce2946ac1b9d": [
+      "refs/heads/codex/walked-reach",
+      "refs/heads/codex/walked-reach-fixture-owner"
+    ],
+    "1f6588a9081c8af8e7244c1e72310ac76ec9cd8d": [
+      "refs/heads/codex/walked-reach",
+      "refs/heads/codex/walked-reach-fixture-owner"
+    ],
+    "c41670e7d45219886858db59d3aaa63e4eff506e": [
+      "refs/heads/codex/walked-reach",
+      "refs/heads/codex/walked-reach-fixture-owner"
+    ],
+    "25dc69f71d4402d7a98899a92683f7039a46b3bd": [
+      "refs/heads/codex/walked-reach",
+      "refs/heads/codex/walked-reach-fixture-owner"
+    ],
+    "3314aa485c715f59c51c2bad6fcc1b7603fbc521": [
+      "refs/heads/codex/walked-reach-fixture-owner"
+    ],
+    "df20d00c81b126c867439400466d26052e532167": [
+      "refs/heads/codex/tripwire-exact-anchor"
+    ],
+    "82dce495b6a2b238075d8cdc61611c46000b4da7": [
+      "refs/heads/codex/tripwire-exact-anchor"
+    ],
+    "5a89646ff84b87e5ad5d6ceeb3e0c9065e4d9fe0": [
+      "refs/heads/codex/readability-allowance-retirement"
+    ],
+    "761497f69795d9a19b325e7ff8e94d9be3cd2f7d": [
+      "refs/heads/codex/console-session-reads",
+      "refs/heads/codex/late-disposition-preflight",
+      "refs/heads/codex/late-preflight-door-4645",
+      "refs/heads/codex/late-session-recheck-4645",
+      "refs/heads/codex/preflight-pending-word-docket",
+      "refs/heads/codex/preflight-pending-word-docket-r2",
+      "refs/heads/codex/preflight-tenant-guard",
+      "refs/heads/codex/preflight-tenant-guard-door-4651",
+      "refs/heads/codex/preflight-word-docket-bypass-4645",
+      "refs/heads/codex/preflight-word-docket-door-4651"
+    ],
+    "cb37bcd2aa1c1b8bf6e1c7bd50e662e5a7dfdcba": [
+      "refs/heads/codex/console-session-reads",
+      "refs/heads/codex/late-disposition-preflight",
+      "refs/heads/codex/late-preflight-door-4645",
+      "refs/heads/codex/late-session-recheck-4645",
+      "refs/heads/codex/preflight-pending-word-docket",
+      "refs/heads/codex/preflight-pending-word-docket-r2",
+      "refs/heads/codex/preflight-tenant-guard",
+      "refs/heads/codex/preflight-tenant-guard-door-4651",
+      "refs/heads/codex/preflight-word-docket-bypass-4645",
+      "refs/heads/codex/preflight-word-docket-door-4651"
+    ],
+    "24c0c592dd1213c4fe80fca0f30cc7b06b9fca58": [
+      "refs/heads/codex/console-session-reads",
+      "refs/heads/codex/late-disposition-preflight",
+      "refs/heads/codex/late-session-recheck-4645",
+      "refs/heads/codex/preflight-pending-word-docket",
+      "refs/heads/codex/preflight-pending-word-docket-r2",
+      "refs/heads/codex/preflight-tenant-guard",
+      "refs/heads/codex/preflight-tenant-guard-door-4651",
+      "refs/heads/codex/preflight-word-docket-bypass-4645",
+      "refs/heads/codex/preflight-word-docket-door-4651"
+    ],
+    "0fcf15946d151e1d9fb27ec49be94ed34f449801": [
+      "refs/heads/codex/console-session-reads",
+      "refs/heads/codex/late-disposition-preflight",
+      "refs/heads/codex/late-session-recheck-4645",
+      "refs/heads/codex/preflight-pending-word-docket",
+      "refs/heads/codex/preflight-pending-word-docket-r2",
+      "refs/heads/codex/preflight-tenant-guard",
+      "refs/heads/codex/preflight-tenant-guard-door-4651",
+      "refs/heads/codex/preflight-word-docket-bypass-4645",
+      "refs/heads/codex/preflight-word-docket-door-4651"
+    ],
+    "ae19132e9342c684167a677b56b9b5387204d11e": [
+      "refs/heads/codex/console-session-reads",
+      "refs/heads/codex/late-disposition-preflight",
+      "refs/heads/codex/late-session-recheck-4645",
+      "refs/heads/codex/preflight-pending-word-docket",
+      "refs/heads/codex/preflight-pending-word-docket-r2",
+      "refs/heads/codex/preflight-tenant-guard",
+      "refs/heads/codex/preflight-tenant-guard-door-4651",
+      "refs/heads/codex/preflight-word-docket-bypass-4645",
+      "refs/heads/codex/preflight-word-docket-door-4651"
+    ],
+    "4345687966cc149979484ee284f62b080d3c0cf8": [
+      "refs/heads/codex/preflight-pending-word-docket-r2",
+      "refs/heads/codex/preflight-word-docket-bypass-4645",
+      "refs/heads/codex/preflight-word-docket-door-4651"
+    ],
+    "ff86d8ef326417b6d90afeda99033c83011e233d": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "965030d439d66f352778b9fb145b1ae902554072": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "53157fc204496045f2b63f63b1cb1102272c2570": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "2b8cd32db970cbf1fa49abe2d0580697835fc906": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "12341b0ab510bd7a4d3646eb7b6b96480de56772": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "1da5cfba9e62ea1f73e25e80fd98abe544a6671d": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "995096f68ddf5cd720e59eca6b1bd909e3880d99": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "1296b7a713ce12330c27061ddc690c1bc7cdef22": [
+      "refs/heads/codex/stopped-beat-bypass-4645",
+      "refs/heads/codex/stopped-beat-watch-cure-4650"
+    ],
+    "4305a4e6b5d089e9ecd2a979005f55972748259a": [
+      "refs/heads/codex/console-session-reads"
+    ],
+    "10c831b2fe4dadd0937f688d24eb10c58ea532d5": [
+      "refs/heads/codex/console-session-reads"
+    ],
+    "67b51cf5596c5657f6e7477e726bc81b3ab319ab": [
+      "refs/heads/codex/preflight-tenant-guard",
+      "refs/heads/codex/preflight-tenant-guard-door-4651"
+    ],
+    "7eb613638f5528fc7c4924041c3501348a40de1d": [
+      "refs/heads/codex/accessibility-matrix"
+    ],
+    "f72717b4c8a455beaee9dde87a918c98c0165fab": [
+      "refs/heads/codex/server-document-language",
+      "refs/heads/codex/server-language-door-4645"
+    ],
+    "dc2c34fe22d807a50fc1367cbfa1d1ba46203f83": [
+      "refs/heads/codex/store-terminal-fence",
+      "refs/heads/codex/store-terminal-fence-door-4645",
+      "refs/heads/codex/store-terminal-parent-door-20260928",
+      "refs/heads/codex/store-terminal-red-door-4645",
+      "refs/heads/codex/store-writer-order",
+      "refs/heads/codex/writer-order-parent-door"
+    ],
+    "4189f0503a713be01b0b48aacf3edc07e03606cc": [
+      "refs/heads/codex/store-terminal-fence",
+      "refs/heads/codex/store-terminal-fence-door-4645",
+      "refs/heads/codex/store-terminal-parent-door-20260928",
+      "refs/heads/codex/store-terminal-red-door-4645",
+      "refs/heads/codex/store-writer-order",
+      "refs/heads/codex/writer-order-parent-door"
+    ],
+    "3b7b6c8e2210473439d5beb84f2127016005b101": [
+      "refs/heads/codex/stranger-cure-door-4645",
+      "refs/heads/codex/stranger-replay-stage1",
+      "refs/heads/codex/stranger-stage1-door-4645"
+    ],
+    "3a1c4021734d4eb02f7c47e78657bf5be7237631": [
+      "refs/heads/codex/stranger-cure-door-4645",
+      "refs/heads/codex/stranger-replay-stage1",
+      "refs/heads/codex/stranger-stage1-door-4645"
+    ],
+    "0f714acfc320f50d2660b77162d66d196e4d62cf": [
+      "refs/heads/codex/stranger-cure-door-4645",
+      "refs/heads/codex/stranger-replay-stage1"
+    ],
+    "cc50e961636cac641338655e141c9eab8302ec02": [
+      "refs/heads/codex/stranger-cure-door-4645",
+      "refs/heads/codex/stranger-replay-stage1"
+    ],
+    "543f302c7a07b93ed4c2079790d105482acde332": [
+      "refs/heads/codex/stranger-r6-binding-door-4650",
+      "refs/heads/codex/stranger-reviewed-r6-binding"
+    ],
+    "460d809779469c7c66215981dcb2f3e550d1185c": [
+      "refs/heads/codex/store-terminal-fence",
+      "refs/heads/codex/store-terminal-fence-door-4645",
+      "refs/heads/codex/store-terminal-parent-door-20260928"
+    ],
+    "95f6558528d88e343dffd000bc9443a0e58533f5": [
+      "refs/heads/codex/store-terminal-fence",
+      "refs/heads/codex/store-terminal-fence-door-4645",
+      "refs/heads/codex/store-terminal-parent-door-20260928"
+    ],
+    "0ae8471493caf1601b450aa4cb9a6fc67549a374": [
+      "refs/heads/codex/as-recorded-ledger-4650",
+      "refs/heads/codex/as-recorded-ledger-door-4651",
+      "refs/heads/codex/delivery-receipt-matrix-4650",
+      "refs/heads/codex/delivery-receipt-recovery-4650",
+      "refs/heads/codex/delivery-receipt-recovery-door-4645",
+      "refs/heads/codex/r9-runtime-evidence-door-4645",
+      "refs/heads/codex/reviewed-local-integration-r10",
+      "refs/heads/codex/reviewed-local-integration-r9",
+      "refs/heads/codex/reviewed-local-integration-r9-door-4645",
+      "refs/heads/codex/store-r7-cure-root-bypass",
+      "refs/heads/codex/store-r7-integration-cure-4650-attribution",
+      "refs/heads/codex/store-r7-integration-door-4645",
+      "refs/heads/codex/stranger-explain-bypass",
+      "refs/heads/codex/stranger-explain-verdict-cure-4651",
+      "refs/heads/codex/stranger-explain-verdict-door-4645",
+      "refs/heads/codex/stranger-namespace-4651",
+      "refs/heads/codex/stranger-namespace-cure-4651",
+      "refs/heads/codex/stranger-namespace-cure-door-4645",
+      "refs/heads/codex/stranger-namespace-door-4645",
+      "refs/heads/codex/stranger-stage2-cure-4650",
+      "refs/heads/codex/stranger-stage2-cure-door-4645",
+      "refs/heads/codex/stranger-stage2-synthetic-4650",
+      "refs/heads/codex/stranger-stage2-synthetic-door-4645"
+    ],
+    "77475881def7f3594806c7e94623d0ab50b100c8": [
+      "refs/heads/codex/delivery-receipt-matrix-4650",
+      "refs/heads/codex/delivery-receipt-recovery-4650",
+      "refs/heads/codex/delivery-receipt-recovery-door-4645",
+      "refs/heads/codex/r9-runtime-evidence-door-4645",
+      "refs/heads/codex/reviewed-local-integration-r10",
+      "refs/heads/codex/reviewed-local-integration-r9",
+      "refs/heads/codex/reviewed-local-integration-r9-door-4645",
+      "refs/heads/codex/stranger-explain-bypass",
+      "refs/heads/codex/stranger-explain-verdict-cure-4651",
+      "refs/heads/codex/stranger-explain-verdict-door-4645",
+      "refs/heads/codex/stranger-namespace-4651",
+      "refs/heads/codex/stranger-namespace-cure-4651",
+      "refs/heads/codex/stranger-namespace-cure-door-4645",
+      "refs/heads/codex/stranger-namespace-door-4645",
+      "refs/heads/codex/stranger-stage2-cure-4650",
+      "refs/heads/codex/stranger-stage2-cure-door-4645",
+      "refs/heads/codex/stranger-stage2-synthetic-4650",
+      "refs/heads/codex/stranger-stage2-synthetic-door-4645"
+    ],
+    "7ef5c855734d926c152624986eb66adfa2ca677c": [
+      "refs/heads/codex/as-recorded-ledger-4650",
+      "refs/heads/codex/as-recorded-ledger-door-4651"
+    ],
+    "73717c117ecbe4a390da078cc785788591c739c0": [
+      "refs/heads/codex/stranger-stage2-cure-4650",
+      "refs/heads/codex/stranger-stage2-cure-door-4645",
+      "refs/heads/codex/stranger-stage2-synthetic-4650",
+      "refs/heads/codex/stranger-stage2-synthetic-door-4645"
+    ],
+    "b0208d8bd7ca400d7a0b82512598effb931a0d4f": [
+      "refs/heads/codex/stranger-stage2-cure-4650",
+      "refs/heads/codex/stranger-stage2-cure-door-4645",
+      "refs/heads/codex/stranger-stage2-synthetic-4650",
+      "refs/heads/codex/stranger-stage2-synthetic-door-4645"
+    ],
+    "b9a4a9ef339b8dca8b0e3811060ab90e276b5d8d": [
+      "refs/heads/codex/stranger-stage2-cure-4650",
+      "refs/heads/codex/stranger-stage2-cure-door-4645"
+    ],
+    "24438a0fbbb0a73fbee6b84e607e085f858b1b65": [
+      "refs/heads/codex/stranger-namespace-4651",
+      "refs/heads/codex/stranger-namespace-cure-4651",
+      "refs/heads/codex/stranger-namespace-cure-door-4645",
+      "refs/heads/codex/stranger-namespace-door-4645"
+    ],
+    "3c87ab3010ea5fb821c30ec1fb8584010eae588b": [
+      "refs/heads/codex/stranger-namespace-cure-4651",
+      "refs/heads/codex/stranger-namespace-cure-door-4645"
+    ],
+    "452bc9c79443b44a71e70373ec014683884e6b08": [
+      "refs/heads/codex/stranger-namespace-cure-4651",
+      "refs/heads/codex/stranger-namespace-cure-door-4645"
+    ],
+    "91b29587481936fd17f5983b4c686d94d83c89c1": [
+      "refs/heads/codex/delivery-receipt-recovery-4650",
+      "refs/heads/codex/delivery-receipt-recovery-door-4645"
+    ],
+    "fab50cd56a2703dc4ed8c9f3385b619ea7f86d73": [
+      "refs/heads/codex/delivery-receipt-recovery-4650",
+      "refs/heads/codex/delivery-receipt-recovery-door-4645"
+    ],
+    "2e140b58cd1e5432bf1260c780740799262f2356": [
+      "refs/heads/codex/delivery-receipt-recovery-4650",
+      "refs/heads/codex/delivery-receipt-recovery-door-4645"
+    ]
+  }
+}

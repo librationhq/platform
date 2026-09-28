@@ -1,0 +1,4 @@
+Root recorder first invocation: exit1 before copies, release receipt or ledger mutation.
+Traceback: record-r10-review-and-release.py line8 rows=json.loads(m.read_text())[entries]
+TypeError: list indices must be integers or slices, not str
+Transcribed from tool output; original script retained.

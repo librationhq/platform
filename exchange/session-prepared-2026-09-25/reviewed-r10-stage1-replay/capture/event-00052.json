@@ -1,0 +1,56 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-j5-smqcmo8z/planted.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-kmghfm7e/ca.crt",
+      "--openssl",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-j5-smqcmo8z/openssl-ess",
+      "--explain",
+      "--head",
+      "44:275913b48a8fa0b89b14af5f0cf3c59787a304377c1975e9cb20e5848bc91ad4"
+    ],
+    "body": {
+      "$blob": "blobs/d2f4eb55e897db93115ab2b0d2eb4dfdb0b57f3784e23359ed88d5635a0c9a6c",
+      "bytes": 77440,
+      "sha256": "d2f4eb55e897db93115ab2b0d2eb4dfdb0b57f3784e23359ed88d5635a0c9a6c"
+    },
+    "ca": {
+      "$blob": "blobs/51bf3e34287a5e6adc1d115e0fe70a113945b56bb5758a5213fcae97a8c89259",
+      "bytes": 1123,
+      "sha256": "51bf3e34287a5e6adc1d115e0fe70a113945b56bb5758a5213fcae97a8c89259"
+    },
+    "expected_returncode": 1,
+    "head": "44:275913b48a8fa0b89b14af5f0cf3c59787a304377c1975e9cb20e5848bc91ad4",
+    "head_origin": "existing argv; J5 controls derive from earlier DB-pinned verified tail",
+    "label": "planted.json",
+    "mode": "ESS-emulation",
+    "openssl_under_shim": {
+      "executable": "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "openssl_path": "/opt/homebrew/Cellar/openssl@3/3.6.3/bin/openssl",
+      "openssl_sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3",
+      "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+      "python_sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+    },
+    "original": "secondary",
+    "returncode": 1,
+    "shim": {
+      "$blob": "blobs/dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6",
+      "bytes": 137,
+      "sha256": "dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6"
+    },
+    "source_id": "360ae7ea262444f1556f563b11c048f1da4bb6fde625e27360e9e6801e273544",
+    "stderr": "",
+    "stdout": "  canonical: 44 events reflect their columns\n  chain: linked and genesis-rooted\n  head: reaches the pinned head\n    token: cms chain OK but imprint does not equal the digest\nRED [timestamp]: card f4227d5b-ffea-4e8f-949b-ef9facbfd398 \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path\nunverified: checkpoint 24cf75eb-014d-40fb-89ae-31e1975bf682 [timestamp] over card f4227d5b-ffea-4e8f-949b-ef9facbfd398's root\n",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 52,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,41 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-proof-4jqtm8zs/proof.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-ohkapq2r/ca.crt",
+      "--head",
+      "52:53a38f3e1c540039f26f7c7fce59db3a09d608274165334d97b79da2990d4a20"
+    ],
+    "body": {
+      "$blob": "blobs/d47b5d43a050a884468e37890f28fe301765361988c83151fad2d9c177c548fe",
+      "bytes": 88325,
+      "sha256": "d47b5d43a050a884468e37890f28fe301765361988c83151fad2d9c177c548fe"
+    },
+    "ca": {
+      "$blob": "blobs/26a2c2be1c887fcc04d7d20043a47bfbbc95d353ee4d71d86d4ae87cbd127e4c",
+      "bytes": 1123,
+      "sha256": "26a2c2be1c887fcc04d7d20043a47bfbbc95d353ee4d71d86d4ae87cbd127e4c"
+    },
+    "expected_returncode": 0,
+    "head": "52:53a38f3e1c540039f26f7c7fce59db3a09d608274165334d97b79da2990d4a20",
+    "head_origin": "existing argv, unchanged",
+    "label": "primary",
+    "mode": "ordinary",
+    "original": "primary",
+    "returncode": 0,
+    "source_id": "360ae7ea262444f1556f563b11c048f1da4bb6fde625e27360e9e6801e273544",
+    "stderr": "",
+    "stdout": "GREEN: 6 anchored card(s); all 52 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card efc989ab-10e6-4423-a82c-0f4f48bda091 at 2026-09-28T11:38:14Z (checkpoint 5572470a-c9a2-4914-80d5-2538b99e09c9)\nanchored: card cce82d07-4a71-41c3-a33a-8559a24c89ce at 2026-09-28T11:38:14Z (checkpoint d525df1e-8174-4bdc-bdb3-b5dfee9265cb)\nanchored: card 72fe65d4-c022-4cfb-8007-da3316b0a98d at 2026-09-28T11:38:14Z (checkpoint dfb0bb4c-30dc-46bd-afa9-0410306abc25)\nanchored: card e074f724-7bfa-42fc-bd57-673abc5a1458 at 2026-09-28T11:38:14Z (checkpoint 27b45a46-d18f-4f47-8d43-f79d12166a19)\nanchored: card 212e1648-3bb6-4fed-8413-2dd58d946da3 at 2026-09-28T11:38:14Z (checkpoint 9b5c4451-4190-4b30-be7e-286c85c11015)\nanchored: card 53b64f82-5788-4378-ba1b-43bb6248a897 at 2026-09-28T11:38:14Z (checkpoint da2d6695-1829-43a3-8eee-094d5512d870)\n",
+    "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "sequence": 32,
+  "stage": "named-replay-v1"
+}

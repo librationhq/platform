@@ -1,0 +1,7 @@
+3	1	ARCHITECTURE_MAP.md
+338	0	packages/spine/tests/test_stranger_ceremony.py
+293	0	packages/spine/tests/test_stranger_namespace.py
+223	0	tools/STRANGER_NAMESPACE.md
+140	0	tools/STRANGER_STAGE2.md
+333	0	tools/stranger_ceremony.py
+457	0	tools/stranger_namespace.py

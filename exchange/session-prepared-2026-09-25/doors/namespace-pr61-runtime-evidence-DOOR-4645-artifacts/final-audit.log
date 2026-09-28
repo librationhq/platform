@@ -1,0 +1,279 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "manifests": {
+    "controller": {
+      "entries": 363,
+      "bytes": 322688,
+      "manifest_sha256": "e5abc4e66f38ead194e16b6e2fd0349d22e353643fb4ba25e9d98b68b64af92c",
+      "exact_file_census": true,
+      "all_private_copies_byte_equal": true
+    },
+    "launcher": {
+      "entries": 5,
+      "bytes": 1632,
+      "manifest_sha256": "c46fd00e186ba63b5ce3304a0d895a9082f73415d535ab61d507fca9ab884ffe",
+      "exact_file_census": true,
+      "all_private_copies_byte_equal": true
+    }
+  },
+  "cases": [
+    {
+      "case": 1,
+      "scenario": "direct",
+      "control": "positive",
+      "container_id": "70ae208c4d41ed282c35aa1928b0cb6a5d905e18d5affb713179c208b3ce878f",
+      "created": "2026-09-28T10:47:14.120379875Z",
+      "commands": 11,
+      "actual_volume_count": 0,
+      "exit": 0,
+      "validator_exit": 0,
+      "validator_stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "validator_stderr": "",
+      "journal_rows": 6,
+      "kinds": [
+        "start",
+        "leader",
+        "launching_closed",
+        "reaped",
+        "empty",
+        "complete"
+      ],
+      "case_seconds": 2.690683790977346,
+      "timing": null,
+      "recorded_exact_id_absence": true,
+      "inspections": 3
+    },
+    {
+      "case": 2,
+      "scenario": "nested",
+      "control": "positive",
+      "container_id": "4f1d166229dac4d49bc1ccf0038b1fe1598ede5734a1ef380a112e01581da7fe",
+      "created": "2026-09-28T10:47:15.029182834Z",
+      "commands": 11,
+      "actual_volume_count": 0,
+      "exit": 0,
+      "validator_exit": 0,
+      "validator_stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "validator_stderr": "",
+      "journal_rows": 8,
+      "kinds": [
+        "start",
+        "leader",
+        "launching_closed",
+        "reaped",
+        "reaped",
+        "reaped",
+        "empty",
+        "complete"
+      ],
+      "case_seconds": 0.7489847079850733,
+      "timing": null,
+      "recorded_exact_id_absence": true,
+      "inspections": 3
+    },
+    {
+      "case": 3,
+      "scenario": "fast-orphan",
+      "control": "positive",
+      "container_id": "6d7d9b61741262046d7ace9f1eb863784befd4944d9517821e3ecf06372e4c45",
+      "created": "2026-09-28T10:47:15.779664959Z",
+      "commands": 11,
+      "actual_volume_count": 0,
+      "exit": 0,
+      "validator_exit": 0,
+      "validator_stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "validator_stderr": "",
+      "journal_rows": 7,
+      "kinds": [
+        "start",
+        "leader",
+        "launching_closed",
+        "reaped",
+        "reaped",
+        "empty",
+        "complete"
+      ],
+      "case_seconds": 0.8212480829970445,
+      "timing": null,
+      "recorded_exact_id_absence": true,
+      "inspections": 3
+    },
+    {
+      "case": 4,
+      "scenario": "held",
+      "control": "positive",
+      "container_id": "4348fa5f3175147d33d8bfc4155655078e24a2e3cd727703410f2489852f1d5c",
+      "created": "2026-09-28T10:47:16.599545876Z",
+      "commands": 12,
+      "actual_volume_count": 0,
+      "exit": 0,
+      "validator_exit": 0,
+      "validator_stdout": "{\"bounded_record_consistent\": true, \"ceremony_complete\": false, \"runtime_qualified\": false}\n",
+      "validator_stderr": "",
+      "journal_rows": 8,
+      "kinds": [
+        "start",
+        "leader",
+        "launching_closed",
+        "ready",
+        "release",
+        "reaped",
+        "empty",
+        "complete"
+      ],
+      "case_seconds": 0.6208285419852473,
+      "timing": {
+        "start_return_delay": 0.08193333298549987,
+        "ready_after_invocation": 0.2229156669927761,
+        "wait_after_invocation": 0.2528450419777073,
+        "remaining_at_ready": 9.777084333007224,
+        "suffix_bytes": 0,
+        "journal_inode": [
+          16777229,
+          95401500
+        ]
+      },
+      "recorded_exact_id_absence": true,
+      "inspections": 4
+    },
+    {
+      "case": 5,
+      "scenario": "held",
+      "control": "supervisor-loss",
+      "container_id": "e49edbb110f6a26e76875f086c8954b389827307247a6191d1ecd85e73403f34",
+      "created": "2026-09-28T10:47:17.218276043Z",
+      "commands": 13,
+      "actual_volume_count": 0,
+      "exit": 137,
+      "validator_exit": 2,
+      "validator_stdout": "",
+      "validator_stderr": "namespace operation refused: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-05-held-supervisor-loss/container-output/run/receipt.json'\n",
+      "journal_rows": 4,
+      "kinds": [
+        "start",
+        "leader",
+        "launching_closed",
+        "ready"
+      ],
+      "case_seconds": 0.6164770420000423,
+      "timing": {
+        "start_return_delay": 0.07806687499396503,
+        "ready_after_invocation": 0.2342993330094032,
+        "wait_after_invocation": 0.3110965420200955,
+        "remaining_at_ready": 9.765700666990597,
+        "suffix_bytes": 646,
+        "journal_inode": [
+          16777229,
+          95401578
+        ]
+      },
+      "recorded_exact_id_absence": true,
+      "inspections": 4
+    },
+    {
+      "case": 6,
+      "scenario": "held",
+      "control": "journal-path-loss",
+      "container_id": "7f9f6b35316f7a522cd6f98b7e124db3075d6814b5d896f2c6e4162c03db0ba8",
+      "created": "2026-09-28T10:47:17.834434043Z",
+      "commands": 12,
+      "actual_volume_count": 0,
+      "exit": 2,
+      "validator_exit": 2,
+      "validator_stdout": "",
+      "validator_stderr": "namespace operation refused: [Errno 2] No such file or directory: '/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/namespace-pr57-qualification-pr61-root-r1/case-06-held-journal-path-loss/container-output/run/events.jsonl'\n",
+      "journal_rows": 4,
+      "kinds": [
+        "start",
+        "leader",
+        "launching_closed",
+        "ready"
+      ],
+      "case_seconds": 0.5859036670008209,
+      "timing": {
+        "start_return_delay": 0.08668833298725076,
+        "ready_after_invocation": 0.22609275000286289,
+        "wait_after_invocation": 0.2505520829872694,
+        "remaining_at_ready": 9.773907249997137,
+        "suffix_bytes": 646,
+        "journal_inode": [
+          16777229,
+          95401651
+        ]
+      },
+      "recorded_exact_id_absence": true,
+      "inspections": 4
+    }
+  ],
+  "snapshot_manifests": [
+    {
+      "case": 1,
+      "path": "case-01-direct-positive/observer/terminal-originals/artifact-manifest.json",
+      "entries": 2,
+      "verified": true
+    },
+    {
+      "case": 2,
+      "path": "case-02-nested-positive/observer/terminal-originals/artifact-manifest.json",
+      "entries": 2,
+      "verified": true
+    },
+    {
+      "case": 3,
+      "path": "case-03-fast-orphan-positive/observer/terminal-originals/artifact-manifest.json",
+      "entries": 2,
+      "verified": true
+    },
+    {
+      "case": 4,
+      "path": "case-04-held-positive/observer/terminal-originals/artifact-manifest.json",
+      "entries": 4,
+      "verified": true
+    },
+    {
+      "case": 5,
+      "path": "case-05-held-supervisor-loss/observer/terminal-originals/artifact-manifest.json",
+      "entries": 2,
+      "verified": true
+    },
+    {
+      "case": 6,
+      "path": "case-06-held-journal-path-loss/observer/after-rename-before-release/artifact-manifest.json",
+      "entries": 2,
+      "verified": true
+    },
+    {
+      "case": 6,
+      "path": "case-06-held-journal-path-loss/observer/terminal-originals/artifact-manifest.json",
+      "entries": 3,
+      "verified": true
+    }
+  ],
+  "command_count": 72,
+  "all_command_faults_null": true,
+  "max_command_seconds": 1.7889949580130633,
+  "outer": {
+    "ceremony_complete": false,
+    "controller_exit": 0,
+    "controller_sha256_after": "46ae08492df882373acb0935b7aef8d73943045a3606a62f9245cebdc524a174",
+    "elapsed_seconds": 6.319470665999688,
+    "fault": null,
+    "own_controller_reaped": true,
+    "resource_closure": "not inferred; review exact controller observations separately",
+    "runtime_qualified": false,
+    "supervisor_sha256_after": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88",
+    "utc": "2026-09-28T10:47:18.397776+00:00"
+  },
+  "image": {
+    "id": "sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea",
+    "os": "linux",
+    "architecture": "arm64",
+    "python_version": [
+      "PYTHON_VERSION=3.12.14"
+    ]
+  },
+  "root_later_absence_records_matched": 6,
+  "new_resource_probe": false,
+  "source_sha256": "8f7bc96c1b092dfa7abba6b09f779de3c2ed9fc948b20e4917d2418c4aee3a88"
+}

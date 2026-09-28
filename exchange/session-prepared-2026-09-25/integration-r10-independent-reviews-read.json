@@ -1,0 +1,59 @@
+*Landed copy: 9 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "ordinary_bounded_safe": true,
+  "bypass_bounded_safe": true,
+  "composition_bounded_safe": true,
+  "all_leases_released": true,
+  "parent_accepted_complete_accounts": true,
+  "reports": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/local-integration-r10-COMPOSITION-4645.md",
+      "bytes": 15735,
+      "sha256": "aa8d98c38d5a820db36df40457ed27a8275aba66010aa04615914e5b595cfa84"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-CURE-4650.md",
+      "bytes": 9395,
+      "sha256": "ac1b2b715eebd9383a4ff11d00882bff2f168e4e4ce5441baf62c25743239da9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-cure-DOOR-4645.md",
+      "bytes": 16222,
+      "sha256": "bd17ff6cc906f4ec3f3e71b9aff398cd2abf941e5d217883b691993215763ffd"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-cure-BYPASS-root.md",
+      "bytes": 3800,
+      "sha256": "9dded18cea07138fc07a1d4ce1966c1e74dc5eb7290b39859b4b10d743b81cfa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-cure-DOOR-4645.md",
+      "bytes": 19466,
+      "sha256": "2123a78c418c4cdc03d0414505feaa95d6b1c5c24f1c76b756830e74e643dc8d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-namespace-cure-BYPASS-root.md",
+      "bytes": 6201,
+      "sha256": "ebaecdc4b69d1255ec335386cec0285eb7d2993f996dab5dcc374aa41bc16821"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-receipt-recovery-MAKER-4650.md",
+      "bytes": 19715,
+      "sha256": "19d5468540225faea537a5792f61bb769643b2c4c157bd38ee137dbe726a4088"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-DOOR-4645.md",
+      "bytes": 20625,
+      "sha256": "ebbd3eab7c5335c9c35d3d2d54d9f3209c7d58c809bf16256b7104a51954f37e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/delivery-receipt-recovery-root-source-audit.json",
+      "bytes": 2037,
+      "sha256": "f17e441e2ae83e59bad09c5dad1f85bd034fc4104cff437a1bb929ebe922d84d"
+    }
+  ],
+  "limits": "Final source only. Three stale intermediate maps and failed first audit remain. All prior scope limits/refusals and external/admission holds remain. New wrapper exactly prior R9 mechanism with labels and source pin changed, root reviewed; composition checker explicitly did not review it. Cooperative exact-name observation, no universal descendant/host-loss guarantee. Full oracle not yet invoked.",
+  "recorded": "2026-09-28T11:20:50.703087+00:00"
+}

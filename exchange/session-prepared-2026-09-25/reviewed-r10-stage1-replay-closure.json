@@ -1,0 +1,133 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "argv": [
+    "/opt/homebrew/opt/python@3.14/bin/python3.14",
+    "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/tools/stranger.py",
+    "replay",
+    "--output",
+    "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reviewed-r10-stage1-replay",
+    "--reserved-worker",
+    "7020",
+    "--timeout",
+    "1800"
+  ],
+  "replay_exit": 0,
+  "elapsed_seconds": 107.46848537499318,
+  "observed": [
+    {
+      "event": "acquired",
+      "id": "e56681f385225fb92b3a7920aaeda4c601a6c6a5149d5c806233b01365028945",
+      "name": "/spine-intake-test-pg-7020",
+      "created": "2026-09-28T11:36:48.041404596Z",
+      "volumes": [
+        "2716caa2b7fa8bb6780e4e74c961abd60024ebf525a4db33203d17ae7d685658"
+      ]
+    },
+    {
+      "event": "acquired",
+      "id": "cea9907d97adccfdf9c96f3f1b6acd307767321ced7b06e0308ddbd13d25ea17",
+      "name": "/spine-intake-test-pg-7020",
+      "created": "2026-09-28T11:37:07.041625591Z",
+      "volumes": [
+        "ea7a37857d7fae2b224b0ac92a4818a9b325a4dd36ab8bb5a3a4699b76be2c18"
+      ]
+    },
+    {
+      "event": "acquired",
+      "id": "c5be1387bc0faa2aba16cca5fa6d4196f61e98d311502c2ab1ae334f677ca3fd",
+      "name": "/spine-intake-test-pg-7020",
+      "created": "2026-09-28T11:37:25.009576169Z",
+      "volumes": [
+        "560c46dfd4df314e995aeef03e75390d3c799648b55a7c6543b48c81f1fab5ca"
+      ]
+    },
+    {
+      "event": "acquired",
+      "id": "3196c93370de779858ea97b375baef46c57e270c9c68f83e308a1ca2d908f817",
+      "name": "/spine-intake-test-pg-7020",
+      "created": "2026-09-28T11:37:51.516321292Z",
+      "volumes": [
+        "e85799bb87f059a2aa4e200856c1c2a09a52849b013ee79a4376d6ca76bbe8ac"
+      ]
+    },
+    {
+      "event": "acquired",
+      "id": "c9f7668cdd9e4e81e9372a0d973e52c6dd8f2453974fad27ee30eb35093c541a",
+      "name": "/spine-intake-test-pg-7020",
+      "created": "2026-09-28T11:38:15.296667762Z",
+      "volumes": [
+        "8f9dd89f40b1f0f9dde7b0dab5192de5dd148989622ce86bc3cce9f34d5c3cbf"
+      ]
+    }
+  ],
+  "closures": [
+    {
+      "type": "container",
+      "id": "e56681f385225fb92b3a7920aaeda4c601a6c6a5149d5c806233b01365028945",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: e56681f385225fb92b3a7920aaeda4c601a6c6a5149d5c806233b01365028945\n"
+    },
+    {
+      "type": "volume",
+      "id": "2716caa2b7fa8bb6780e4e74c961abd60024ebf525a4db33203d17ae7d685658",
+      "absent": true,
+      "stderr": "Error response from daemon: get 2716caa2b7fa8bb6780e4e74c961abd60024ebf525a4db33203d17ae7d685658: no such volume\n"
+    },
+    {
+      "type": "container",
+      "id": "cea9907d97adccfdf9c96f3f1b6acd307767321ced7b06e0308ddbd13d25ea17",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: cea9907d97adccfdf9c96f3f1b6acd307767321ced7b06e0308ddbd13d25ea17\n"
+    },
+    {
+      "type": "volume",
+      "id": "ea7a37857d7fae2b224b0ac92a4818a9b325a4dd36ab8bb5a3a4699b76be2c18",
+      "absent": true,
+      "stderr": "Error response from daemon: get ea7a37857d7fae2b224b0ac92a4818a9b325a4dd36ab8bb5a3a4699b76be2c18: no such volume\n"
+    },
+    {
+      "type": "container",
+      "id": "c5be1387bc0faa2aba16cca5fa6d4196f61e98d311502c2ab1ae334f677ca3fd",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: c5be1387bc0faa2aba16cca5fa6d4196f61e98d311502c2ab1ae334f677ca3fd\n"
+    },
+    {
+      "type": "volume",
+      "id": "560c46dfd4df314e995aeef03e75390d3c799648b55a7c6543b48c81f1fab5ca",
+      "absent": true,
+      "stderr": "Error response from daemon: get 560c46dfd4df314e995aeef03e75390d3c799648b55a7c6543b48c81f1fab5ca: no such volume\n"
+    },
+    {
+      "type": "container",
+      "id": "3196c93370de779858ea97b375baef46c57e270c9c68f83e308a1ca2d908f817",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: 3196c93370de779858ea97b375baef46c57e270c9c68f83e308a1ca2d908f817\n"
+    },
+    {
+      "type": "volume",
+      "id": "e85799bb87f059a2aa4e200856c1c2a09a52849b013ee79a4376d6ca76bbe8ac",
+      "absent": true,
+      "stderr": "Error response from daemon: get e85799bb87f059a2aa4e200856c1c2a09a52849b013ee79a4376d6ca76bbe8ac: no such volume\n"
+    },
+    {
+      "type": "container",
+      "id": "c9f7668cdd9e4e81e9372a0d973e52c6dd8f2453974fad27ee30eb35093c541a",
+      "absent": true,
+      "stderr": "Error response from daemon: No such container: c9f7668cdd9e4e81e9372a0d973e52c6dd8f2453974fad27ee30eb35093c541a\n"
+    },
+    {
+      "type": "volume",
+      "id": "8f9dd89f40b1f0f9dde7b0dab5192de5dd148989622ce86bc3cce9f34d5c3cbf",
+      "absent": true,
+      "stderr": "Error response from daemon: get 8f9dd89f40b1f0f9dde7b0dab5192de5dd148989622ce86bc3cce9f34d5c3cbf: no such volume\n"
+    }
+  ],
+  "errors": [],
+  "source_clean": true,
+  "observed_resource_closure": true,
+  "descendant_closure": "unmeasured",
+  "ceremony_complete": false,
+  "finished": "2026-09-28T11:38:34.785560+00:00"
+}

@@ -1,0 +1,14 @@
+{
+  "observed_at": "2026-09-28T11:32:39.733213+00:00",
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+  "branch": "codex/tenant-head-proof-4650",
+  "status_porcelain": "",
+  "preserved_prior_branch": "2e140b58cd1e5432bf1260c780740799262f2356",
+  "witness_paths": {
+    "packages/spine/tests/test_tenant_head_format.py": false,
+    "packages/spine/tests/test_tenant_head_proof.py": false
+  },
+  "source_delta_from_R10": "",
+  "runtime": "none; no lease, probe, imports, tests, OpenSSL, DB or container calls"
+}

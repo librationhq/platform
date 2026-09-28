@@ -1,0 +1,19 @@
+check_landing: base 66325fbbc8fe  head 25b48aef2bdf  9 commit(s)  10 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✓ 9 commit(s), parsed by `git interpret-trailers --parse`
+  · 25b48ae declares: unattended · PR59 and ruling100 · bounded retry of existing cancellati
+  · 9cbbda7 declares: unattended · PR59 and ruling100 · exact prior production control for i
+  · 14e09f5 declares: unattended · PR59 and ruling100 · positive witness-first recovery unit
+  · af52ef6 declares: unattended · PR57 and ruling100 · bounded source/pure marker correctio
+  · 322398a declares: unattended · PR57 and ruling100 · bounded namespace source/pure cure; 
+  · 9b4f87e declares: unattended · PR55 and ruling100 · source-only namespace qualification 
+  · d2dfc6a declares: unattended · PR56 and ruling100 · narrow correction of refused Stage2 
+  · 79a99d6 declares: unattended · PR53 and ruling100 · bounded Stage2 synthetic groundwork;
+  · 1660fed declares: unattended · PR53 and ruling100 · bounded Stage2 synthetic groundwork;
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 2359 added line(s) in 10 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
