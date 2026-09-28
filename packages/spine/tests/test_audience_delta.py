@@ -366,5 +366,37 @@ class AudienceDiagnosticContract(unittest.TestCase):
         self.assertEqual(hooks, [])
 
 
+    def test_partial_accounting_never_claims_complete_history_binding(self):
+        self.assertEqual(evaluate(fixture(1))["history_binding"]["status"], "known")
+        for supplied in (["f0001"], []):
+            with self.subTest(supplied=supplied):
+                request = fixture(1)
+                put_set(request, "H", supplied, "partial")
+                result = evaluate(request)
+                self.assertEqual(result["history_binding"]["status"], "not_evaluated")
+                self.assertEqual(result["b5_diagnostic"]["status"], "not_evaluated")
+                self.assertEqual(result["delta"]["status"], "known")
+                self.assertEqual(result["binding"]["sets"]["H"]["completeness"], "partial")
+                self.assertEqual(result["binding"]["history"]["value"]["completeness"], "complete")
+        request = fixture(1)
+        put_set(request, "H", completeness="unknown")
+        self.assertEqual(evaluate(request)["history_binding"]["status"], "not_evaluated")
+
+    def test_normal_attribute_deletion_is_refused_and_results_stay_usable(self):
+        for kind in ("mapping", "sequence"):
+            with self.subTest(kind=kind):
+                result = evaluate(fixture(2))
+                target = result if kind == "mapping" else result["delta"]["value"]["retained"]
+                before = len(target)
+                with self.assertRaisesRegex(TypeError, "^immutable diagnostic$"):
+                    if kind == "mapping":
+                        del target._data
+                    else:
+                        del target._items
+                self.assertEqual(len(target), before)
+                self.assertEqual(result["cardinalities"]["C"]["value"], 2)
+                self.assertEqual(tuple(result["delta"]["value"]["retained"]), ("f0001", "f0002"))
+
+
 if __name__ == "__main__":
     unittest.main()
