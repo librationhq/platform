@@ -421,7 +421,11 @@ def evaluate(config, sample, timing, episode=None):
     if mark is None and state['ever_recorded'] and not regressed:
         decision['condition'] = 'completion_mark_absent_after_rebaseline'
     if mark is None and not regressed and not state['ever_recorded']:
-        if active and same:
+        # Count only intervals whose earlier read was already at/after the
+        # expectation. A straddling interval has unproven post-start coverage;
+        # discard it rather than spending pre-expectation time as grace.
+        if (active and same and
+                timestamp(previous['db_time']) >= timestamp(config.expected_since)):
             state['null_observed_seconds'] += max(0.0, sample['mono_start'] - previous['mono_end'])
         anchored = consistent and now >= timestamp(config.expected_since)
         grace_elapsed = ((anchored and now - timestamp(config.expected_since) >= p.startup_grace_seconds)
