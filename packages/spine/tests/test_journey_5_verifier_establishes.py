@@ -91,6 +91,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from packages.spine.tests import stranger_capture as capture
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -132,9 +134,11 @@ class VerifierEstablishes(unittest.TestCase):
         path = os.path.join(self.workdir, name)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(bundle, f)
+        capture.before_invocation(self, name, [sys.executable, tpv.VERIFIER, path, '--ca', self.ca_path, *args])
         r = subprocess.run(
             [sys.executable, tpv.VERIFIER, path, "--ca", self.ca_path, *args],
             capture_output=True, text=True, timeout=600)
+        capture.invocation(self, name, r)
         return r.returncode, r.stdout + r.stderr
 
     def test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE(
@@ -264,7 +268,10 @@ class VerifierEstablishes(unittest.TestCase):
             "the human who made it — the machine, another seat, or one "
             "approval too many or too few")
         self._sign_in()
-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+        capture_before = capture.before_response(self, loop.T1)
+        captured_response = self.client.get(f"/api/console/cards/{card}/export")
+        capture.response(self, "secondary", captured_response, self.ca_path, capture_before)
+        bundle = captured_response.json()
         self.assertEqual(sorted(bundle["events"], key=lambda e: e["seq"]),
                          events, "the operator's copy is not the verified one")
         self.assertIn(back["checkpoint_id"],
