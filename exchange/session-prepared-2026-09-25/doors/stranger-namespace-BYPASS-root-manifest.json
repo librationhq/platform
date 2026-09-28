@@ -1,0 +1,513 @@
+{
+  "source": "24438a0fbbb0a73fbee6b84e607e085f858b1b65",
+  "files": [
+    {
+      "path": "doors/stranger-namespace-BYPASS-root.md",
+      "bytes": 3684,
+      "sha256": "56889626ca53ca5c2e168d12e958a18de65b9bedda008b4972c00cd10703caf4"
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root.py",
+      "bytes": 4851,
+      "sha256": "3a1a825d06e2f44cb433f874f993aa6af4b3bc4794824e1ee13c3a3d24f965ba"
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root.log",
+      "bytes": 5854,
+      "sha256": "da1d1e3a42ac0f14c19eec682fad5c86d256e4b3b821888e80f3db84d2f3e857"
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-observations.json",
+      "bytes": 5854,
+      "sha256": "da1d1e3a42ac0f14c19eec682fad5c86d256e4b3b821888e80f3db84d2f3e857"
+    }
+  ],
+  "reconstructible_fixture_inventory": [
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/bad_exit/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/bad_exit/events.jsonl",
+      "bytes": 1218,
+      "sha256": "9d0defcd87071c9ca655ab1e5bdef6f12f0743efbbc20f2da80699ccca6442e6",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/bad_exit/receipt.json",
+      "bytes": 310,
+      "sha256": "c691701cbdead44d18e4c3b2b0e615b2bcbcc355d15c652ebcad280a80aa9b5d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/bool_start_pid/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/bool_start_pid/events.jsonl",
+      "bytes": 1221,
+      "sha256": "120ecef1da25cdac71fb20cddf36e6264b1fd9bb8f73c9f787d30232d9be3c34",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/bool_start_pid/receipt.json",
+      "bytes": 310,
+      "sha256": "90c99a8e81743758abc26740e3759deb5e77295df49f7e712a50caa2144ffd1a",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/changed_leader/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/changed_leader/events.jsonl",
+      "bytes": 1218,
+      "sha256": "31c986e14c542a84d9f3f510591808c4b15c8b8b786dae2f9f7c476abbca2788",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/changed_leader/receipt.json",
+      "bytes": 310,
+      "sha256": "1c73b402d3b607016a58ef5909c1b32626db876241e11018f4a1b6396ecf7bb6",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/close_after_reap/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/close_after_reap/events.jsonl",
+      "bytes": 1218,
+      "sha256": "f48973365b5131f554a5da37171d5dee34b4b382240782355a28c4f709521e93",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/close_after_reap/receipt.json",
+      "bytes": 310,
+      "sha256": "7b32d49842d2c1150f58ae0f0094b400240fdf2e8c7b3458eed710b1dde5e940",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/container_running/binding.json",
+      "bytes": 545,
+      "sha256": "08f821f97b8ab0a8206ee8f34d40a91a8fa06dd8f4b222bda418184b85e041e3",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/container_running/events.jsonl",
+      "bytes": 1218,
+      "sha256": "bc6eb3393efb1d96fde073384f08942d946a8e463ba32cb48c776ef0a686d2cc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/container_running/receipt.json",
+      "bytes": 310,
+      "sha256": "103291909ab9ec5ee1217d21c29c4eb807420db207bb8c527251713f185b71c5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/container_signal/binding.json",
+      "bytes": 546,
+      "sha256": "928b019a98c2cc54c9df7c9210325e42ce592dffbe44660a18b2195e55ab8d51",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/container_signal/events.jsonl",
+      "bytes": 1218,
+      "sha256": "bc6eb3393efb1d96fde073384f08942d946a8e463ba32cb48c776ef0a686d2cc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/container_signal/receipt.json",
+      "bytes": 310,
+      "sha256": "103291909ab9ec5ee1217d21c29c4eb807420db207bb8c527251713f185b71c5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/duplicate_key/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/duplicate_key/events.jsonl",
+      "bytes": 1228,
+      "sha256": "8a0426d541f4319ed2eb33ef984dc24ad9b63d61d8b9b34bc7c2ffa68464e43a",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/duplicate_key/receipt.json",
+      "bytes": 310,
+      "sha256": "e56fb2c2541c70266eb0d3c7628d1f3baa31a1a198f3fe29e9edc20f4dcc889a",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/duplicate_reap/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/duplicate_reap/events.jsonl",
+      "bytes": 1437,
+      "sha256": "4b7b5e42507bd8c2ae64ce67a18e18b05e342a2ca0516e10f9a05e936b3d37ed",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/duplicate_reap/receipt.json",
+      "bytes": 310,
+      "sha256": "ea7aa1acf728ddbee80b87cd5ed511badc5d71b64bc58b567bca11a846dfd70f",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/extra_start_identity/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/extra_start_identity/events.jsonl",
+      "bytes": 1240,
+      "sha256": "63c12fa60c1689234571c1ec70f1433c9ba74337834dd2ca54d6ffc5ec4e02e8",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/extra_start_identity/receipt.json",
+      "bytes": 310,
+      "sha256": "7a409ea9adb60dfc02a74252dd18a093483c4c12c694ccd8323362463a07e1b9",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_exit/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_exit/events.jsonl",
+      "bytes": 1222,
+      "sha256": "2233385f7617ef562da433daa8a23f39aac004935cde4637f2ba91ce43ecbac0",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_exit/receipt.json",
+      "bytes": 310,
+      "sha256": "f8f95f37174f0f326fcfbe92a8059380486b57aafe0c0011e93adf131dde5d79",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_receipt_schema/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_receipt_schema/events.jsonl",
+      "bytes": 1218,
+      "sha256": "bc6eb3393efb1d96fde073384f08942d946a8e463ba32cb48c776ef0a686d2cc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_receipt_schema/receipt.json",
+      "bytes": 313,
+      "sha256": "7bb9a0aacf10d97ac2cfa5298ad86a0bef2c12ffce7f66a04ed7e6277c920054",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_seq/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_seq/events.jsonl",
+      "bytes": 1222,
+      "sha256": "f48c2ed7ea30d227c84d4ca4bfe2f45b5306dd5aa1b53502af94cab2ba72bb34",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/false_seq/receipt.json",
+      "bytes": 310,
+      "sha256": "1d3e747ade75f45b3d29e665c67da0add7b32ea7997d324d548ee3ef1c29a359",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_exit/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_exit/events.jsonl",
+      "bytes": 1220,
+      "sha256": "c2f969d1f470fff883d6167ea487082e07b76499da0e4aa92f6b3e4ff8a33fe7",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_exit/receipt.json",
+      "bytes": 310,
+      "sha256": "dcaa2b2e14e1666bdabe4333d8f482c94b780939a3ef2e9365425635c6cf4a40",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_seq/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_seq/events.jsonl",
+      "bytes": 1220,
+      "sha256": "51ca045254796a327774f01989a067b3b6793a439dbba8688050c9596e9ca19b",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_seq/receipt.json",
+      "bytes": 310,
+      "sha256": "676d4b9dd9d11d92380abeefdd396931d3c9f3734d177eddadcd5036d0604610",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_start_pid/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_start_pid/events.jsonl",
+      "bytes": 1220,
+      "sha256": "3963533e5cfbc5950e62c4e4be8900144346dfa00fc8b7ddadad2f1bbd48620c",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_start_pid/receipt.json",
+      "bytes": 310,
+      "sha256": "c393650524fc0c8b1e17d746a728de4ef5ca0166b73343b3c24c9a881cff9c63",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_start_ticks/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_start_ticks/events.jsonl",
+      "bytes": 1220,
+      "sha256": "aad19b86548e0487d668bccbb71399ae12b8ff9373b173f421cc08cabaf306af",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/float_start_ticks/receipt.json",
+      "bytes": 310,
+      "sha256": "5be1f2359393c5cc63551e07eba063261375b9a831ac49f1a3d52e53a7c55a8d",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/foreign_namespace/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/foreign_namespace/events.jsonl",
+      "bytes": 1218,
+      "sha256": "d21bcc98f6107c9ad3d5e90cc38dacf42cb36fcb73d0891d712662049648a1c0",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/foreign_namespace/receipt.json",
+      "bytes": 310,
+      "sha256": "00202e664b6b6d198eda3ec2c0a3990a67404be2ba0ec023d6c4171227231f4e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/lawful/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/lawful/events.jsonl",
+      "bytes": 1218,
+      "sha256": "bc6eb3393efb1d96fde073384f08942d946a8e463ba32cb48c776ef0a686d2cc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/lawful/receipt.json",
+      "bytes": 310,
+      "sha256": "103291909ab9ec5ee1217d21c29c4eb807420db207bb8c527251713f185b71c5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/missing_reap/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/missing_reap/events.jsonl",
+      "bytes": 999,
+      "sha256": "81c2a018cbe456f90888ddb8556d669f421ebaee7d6e7b4b6fa8c6b71b71bab6",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/missing_reap/receipt.json",
+      "bytes": 309,
+      "sha256": "34f8a8a9c172e71331c9488fd6c5c0614c0fe38487b72a9211df097c62297446",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/missing_start/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/missing_start/events.jsonl",
+      "bytes": 965,
+      "sha256": "0c32303d5c9ba7e556b67596dded2ac346ca94430a0e7147cd08464557dd11d4",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/missing_start/receipt.json",
+      "bytes": 309,
+      "sha256": "a3907bf9bd155dcac431ee378014a364e1136960c418c85b9508ad661da9baa5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/numeric_oom/binding.json",
+      "bytes": 540,
+      "sha256": "c3bfcad0fe09ef32898a34928f9c2a6cd9d454b63745f45bc69fe5006b338548",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/numeric_oom/events.jsonl",
+      "bytes": 1218,
+      "sha256": "bc6eb3393efb1d96fde073384f08942d946a8e463ba32cb48c776ef0a686d2cc",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/numeric_oom/receipt.json",
+      "bytes": 310,
+      "sha256": "103291909ab9ec5ee1217d21c29c4eb807420db207bb8c527251713f185b71c5",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/reap_after_complete/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/reap_after_complete/events.jsonl",
+      "bytes": 1437,
+      "sha256": "84324129bde808d32240add1a262dfbb0ad0a4e0be2877c09ab4e89eedd969e0",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/reap_after_complete/receipt.json",
+      "bytes": 310,
+      "sha256": "03494b789d3c04be62b55609b6ea7c9c410bcb1f63de62a9d7f5e506bad0d069",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/signal_exit/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/signal_exit/events.jsonl",
+      "bytes": 1219,
+      "sha256": "2f5bd9d9a445487740b256d696f0c48e22107619a175b9ba802be2ac152e543c",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/signal_exit/receipt.json",
+      "bytes": 310,
+      "sha256": "c4a7ef542333f20f9118b55c5457d6c1c10a942ce510833eee1ad79119991779",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/stale_identity/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/stale_identity/events.jsonl",
+      "bytes": 1217,
+      "sha256": "a20af492251ba21bf788f03cc1f3090b264c77439ab8fbc20d5c372e1540db42",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/stale_identity/receipt.json",
+      "bytes": 310,
+      "sha256": "88a61beb14b48e2638b9434ec9b0d3025502a96cdf3bea264636fa79c5f7486e",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/truncated/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/truncated/events.jsonl",
+      "bytes": 1217,
+      "sha256": "9cb6865b520a30def44101dd7484bb20ed1c9ac6d10ad8029ca568c0bb4df152",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/truncated/receipt.json",
+      "bytes": 310,
+      "sha256": "3715b7befd6d8bdf548c374d2b2b72843892538bc3b3e3265bed35b3c8433297",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/unknown_event/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/unknown_event/events.jsonl",
+      "bytes": 1228,
+      "sha256": "7f025edc832aeef28254a771fddeef56505cc93f44ec8351b1b7ae7a57548483",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/unknown_event/receipt.json",
+      "bytes": 310,
+      "sha256": "5df5700a313bad5ba1f6ada64bef12f09f02af9485e2df5e5ec681a0dad1da78",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/wrong_source/binding.json",
+      "bytes": 544,
+      "sha256": "4420173ca82bac13ee11550d059c54c015ffc37386bf87cf8961143098d2c416",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/wrong_source/events.jsonl",
+      "bytes": 1218,
+      "sha256": "30dc40b9d07b27ed1dd8c4f161f0001463dda446b964ab350cb3c0536861b1dd",
+      "copied": false
+    },
+    {
+      "path": "doors/stranger-namespace-bypass-root-artifacts/wrong_source/receipt.json",
+      "bytes": 310,
+      "sha256": "31a8774b170282065b5175df86ea7df87c0375522b40777fdb48eddd8e8823cd",
+      "copied": false
+    }
+  ]
+}

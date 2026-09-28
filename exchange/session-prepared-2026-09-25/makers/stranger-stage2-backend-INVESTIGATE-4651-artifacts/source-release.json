@@ -1,0 +1,52 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "head": {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "rev-parse",
+      "HEAD"
+    ],
+    "exit": 0,
+    "stdout": "7ef5c855734d926c152624986eb66adfa2ca677c\n",
+    "stderr": ""
+  },
+  "status": {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "status",
+      "--porcelain"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "branch": {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "branch",
+      "--show-current"
+    ],
+    "exit": 0,
+    "stdout": "codex/as-recorded-ledger-door-4651\n",
+    "stderr": ""
+  },
+  "git_common_dir": {
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "rev-parse",
+      "--git-common-dir"
+    ],
+    "exit": 0,
+    "stdout": "~/Work/Libration AI Platform/.git\n",
+    "stderr": ""
+  }
+}

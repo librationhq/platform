@@ -1,0 +1,7 @@
+8	3	ARCHITECTURE_MAP.md
+31	1	packages/spine/api/console_api.py
+82	0	packages/spine/console/ledger.py
+27	8	packages/spine/tests/stranger_capture.py
+208	0	packages/spine/tests/test_ledger_as_recorded.py
+98	0	packages/spine/tests/test_stranger.py
+1	1	tools/stranger_sources.json

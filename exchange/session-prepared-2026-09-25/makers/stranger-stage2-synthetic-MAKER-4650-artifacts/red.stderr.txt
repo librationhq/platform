@@ -1,0 +1,20 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_stranger_ceremony (unittest.loader._FailedTest.test_stranger_ceremony) ... ERROR
+
+======================================================================
+ERROR: test_stranger_ceremony (unittest.loader._FailedTest.test_stranger_ceremony)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_stranger_ceremony
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.14/3.14.3_1/Frameworks/Python.framework/Versions/3.14/lib/python3.14/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 11, in <module>
+    from tools import stranger_ceremony as ceremony
+ImportError: cannot import name 'stranger_ceremony' from 'tools' (unknown location)
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

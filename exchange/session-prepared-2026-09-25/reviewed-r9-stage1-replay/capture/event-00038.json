@@ -1,0 +1,9 @@
+{
+  "data": {
+    "test_id": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE"
+  },
+  "kind": "startTest",
+  "run_id": "c6e5ddc49f0b4aa3ae972f995b69f79c",
+  "sequence": 38,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,691 @@
+diff --git a/ARCHITECTURE_MAP.md b/ARCHITECTURE_MAP.md
+index 5a7c062d..02c4ce1d 100644
+--- a/ARCHITECTURE_MAP.md
++++ b/ARCHITECTURE_MAP.md
+@@ -908,7 +908,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ 
+ ### The tests — `packages/spine/tests/`, by name only
+ 
+-**149 files** (`*.py` directly under the directory; 141 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
++**150 files** (`*.py` directly under the directory; 142 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+ 
+ - `__init__.py`
+ - `beat_watch_receiver.py`
+@@ -1040,6 +1040,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
+ - `test_store_hold_upgrade.py`
+ - `test_store_terminal_holds.py`
+ - `test_stranger.py`
++- `test_stranger_ceremony.py`
+ - `test_suite_integrity.py`
+ - `test_taxonomy.py`
+ - `test_tenancy_guard.py`
+diff --git a/packages/spine/tests/test_stranger_ceremony.py b/packages/spine/tests/test_stranger_ceremony.py
+new file mode 100644
+index 00000000..328b4bee
+--- /dev/null
++++ b/packages/spine/tests/test_stranger_ceremony.py
+@@ -0,0 +1,234 @@
++"""Finite Stage2 models only; no backend, acquisition, Docker or real replay."""
++import copy
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import unittest
++
++from tools import stranger_ceremony as ceremony
++
++# Independent tiny ledger and command inventory, not an implementation factory.
++STORY = 'tests/test_journey_1_member_reports.py::JourneyOne::test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG'
++OTHER = 'tests/test_console_holds.py::Holds::test_THE_LOOP_CLOSES'
++LEDGER = ("A fictional scope qualification remains.\n\n"
++          "| id | class | capability | mechanism | witness | floor | evidence | state |\n"
++          "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
++          f"| J1 | journey | bounded story | fixture | {STORY} | UNMEASURED | partial | AMBER |\n"
++          f"| MIX | refusal | mixed | fixture | {STORY}; {OTHER} | UNMEASURED | unavailable | RED |\n\n"
++          "Published CLI platform qualification remains.\n")
++SOURCE = {'commit': 'a' * 40, 'tree': 'b' * 40, 'bindings': {'fixture.py': 'c' * 64}}
++STAGES = ['acquire', 'dependencies', 'web-test', 'web-build', 'console-guards',
++          'oracle', 'oracle-closure', 'replay', 'revalidate', 'ledger-snapshot', 'finalize']
++
++
++def digest(value):
++    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
++                                    ensure_ascii=False).encode()).hexdigest()
++
++
++def sealed(value):
++    return {'data': value, 'sha256': digest(value)}
++
++
++class CeremonyModels(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.root = Path(self.tmp.name)
++        (self.root / 'raw').mkdir()
++        (self.root / 'derivative').mkdir()
++        (self.root / 'raw/operation.txt').write_bytes(b'fictional /private/run path\n')
++        (self.root / 'derivative/operation.txt').write_bytes(b'fictional <run> path\n')
++        self.snapshot = ceremony.ledger_snapshot(LEDGER)
++
++    def model(self):
++        # Test-local adapter constructs observations; production has no adapter.
++        run = 'fictional-attempt-one'
++        chain = digest(SOURCE)
++        records = []
++        for index, name in enumerate(STAGES):
++            record = sealed({'index': index, 'id': name, 'run_id': run,
++                             'source': digest(SOURCE), 'input': chain,
++                             'plan': ceremony.command_plan()[index],
++                             'exit': 0, 'kind': 'simulated'})
++            records.append(record)
++            chain = record['sha256']
++        claims = []
++        for row in self.snapshot['rows']:
++            witnesses = []
++            for selector in row['selectors']:
++                witnesses.append({'selector': selector,
++                                  'disposition': 'simulated_story_observation' if selector == STORY
++                                  else 'unavailable_in_this_replay'})
++            claims.append({'row': copy.deepcopy(row), 'witnesses': witnesses, 'reproduced': False})
++        original = (self.root / 'raw/operation.txt').read_bytes()
++        derivative = (self.root / 'derivative/operation.txt').read_bytes()
++        files = [{'path': 'operation.txt', 'category': 'operational',
++                  'bytes': len(original), 'sha256': hashlib.sha256(original).hexdigest()}]
++        frozen = sealed({'run_id': run, 'source': digest(SOURCE), 'files': files})
++        return {'schema': 1, 'mode': 'simulated', 'run_id': run, 'source': SOURCE,
++                'finalized': True, 'stages': records, 'ledger': sealed(copy.deepcopy(self.snapshot)),
++                'claims': sealed(claims),
++                'resources': sealed({'kind': 'simulated', 'run_id': run, 'source': digest(SOURCE),
++                                     'continuous': True, 'endpoint': 'fictional-endpoint',
++                                     'objects': [{'id': 'fictional-child-start1', 'kind': 'process',
++                                                  'owned': True, 'absent': True}], 'errors': []}),
++                'copy': {'payload': frozen, 'receipt': sealed({'run_id': run, 'source': digest(SOURCE),
++                         'payload': frozen['sha256'], 'acknowledged': True, 'kind': 'simulated'}),
++                         'derivatives': [{'path': 'operation.txt', 'original': files[0],
++                                          'bytes': len(derivative), 'sha256': hashlib.sha256(derivative).hexdigest(),
++                                          'transform': 'redact-paths-v1', 'omission_reason': None}],
++                         'original_stage1_revalidation_from_this_copy': False},
++                'stage1': {'ceremony_complete': False, 'resource_cleanup': 'unmeasured'},
++                'ceremony_complete': False, 'readiness_claimed': False}
++
++    def verify(self, model):
++        return ceremony.verify_report(model, expected_source=SOURCE, ledger_text=LEDGER,
++                                      payload_root=self.root)
++
++    def reseal_stages(self, model):
++        chain = digest(model['source'])
++        for record in model['stages']:
++            record['data']['input'] = chain
++            record['sha256'] = digest(record['data'])
++            chain = record['sha256']
++
++    def test_lawful_model_accounts_partial_rows_but_cannot_complete(self):
++        result = self.verify(self.model())
++        self.assertTrue(result['model_valid'], result)
++        self.assertTrue(result['claims_accounted_for'])
++        self.assertFalse(result['ceremony_complete'])
++        self.assertFalse(result['normal_run_closure'])
++        self.assertFalse(result['readiness_claimed'])
++        self.assertEqual(result['source_counts'], {'rows': 2, 'selectors': 2, 'story': 1, 'nonstory': 1})
++
++    def test_rehashed_source_stage_and_summary_lies_refuse(self):
++        mutations = {
++            'source': lambda m: m['source'].update(tree='d'*40),
++            'missing': lambda m: m['stages'].pop(4),
++            'duplicate-oracle': lambda m: m['stages'].insert(6, copy.deepcopy(m['stages'][5])),
++            'duplicate-replay': lambda m: m['stages'].append(copy.deepcopy(m['stages'][7])),
++            'reorder': lambda m: m['stages'].reverse(),
++            'failed-prereq': lambda m: m['stages'][1]['data'].update(exit=9),
++            'unknown-exit': lambda m: m['stages'][1]['data'].update(exit=None),
++            'capture': lambda m: m['stages'][5]['data']['plan'].update(capture='enabled'),
++            'partial-shards': lambda m: m['stages'][5]['data']['plan'].update(shards=1),
++            'borrowed-run': lambda m: m['stages'][7]['data'].update(run_id='another-attempt'),
++            'unfinalized': lambda m: m.update(finalized=False),
++            'summary': lambda m: m.update(ceremony_complete=True),
++            'readiness': lambda m: m.update(readiness_claimed=True),
++            'real-label': lambda m: m.update(mode='measured'),
++            'stage1-promotion': lambda m: m['stage1'].update(ceremony_complete=True),
++        }
++        for name, mutate in mutations.items():
++            with self.subTest(name=name):
++                m = self.model(); mutate(m); self.reseal_stages(m)
++                self.assertFalse(self.verify(m)['model_valid'])
++
++    def test_rehashed_claim_losses_states_and_aggregate_promotion_refuse(self):
++        for kind in ('missing', 'duplicate', 'state', 'nonstory', 'promote', 'residue'):
++            with self.subTest(kind=kind):
++                m = self.model(); rows = m['claims']['data']
++                if kind == 'missing': rows.pop()
++                if kind == 'duplicate': rows.append(copy.deepcopy(rows[0]))
++                if kind == 'state': rows[1]['row']['state'] = 'GREEN'
++                if kind == 'nonstory': rows[1]['witnesses'][1]['disposition'] = 'aggregate_oracle_green'
++                if kind == 'promote': rows[1]['reproduced'] = True
++                if kind == 'residue': m['ledger']['data']['source_text'] = 'qualification erased'
++                m['claims'] = sealed(rows); m['ledger'] = sealed(m['ledger']['data'])
++                self.assertFalse(self.verify(m)['model_valid'])
++
++    def test_unknown_resource_observation_and_imported_closure_refuse(self):
++        for kind in ('real', 'loss', 'foreign', 'survivor', 'unknown', 'identity', 'cleanup'):
++            with self.subTest(kind=kind):
++                m = self.model(); r = m['resources']['data']
++                if kind == 'real': r['kind'] = 'measured'
++                if kind == 'loss': r['continuous'] = False
++                if kind == 'foreign': r['objects'][0]['owned'] = False
++                if kind == 'survivor': r['objects'][0]['absent'] = False
++                if kind == 'unknown': r['objects'][0]['absent'] = None
++                if kind == 'identity': r['objects'].append(copy.deepcopy(r['objects'][0]))
++                if kind == 'cleanup': r['errors'] = ['fictional cleanup failure']
++                m['resources'] = sealed(r)
++                self.assertFalse(self.verify(m)['model_valid'])
++
++    def test_copy_corruptions_refuse_even_with_rehashed_receipts(self):
++        for kind in ('crossrun', 'noack', 'circular', 'derivative-original', 'ca-transform', 'omit', 'stage1'):
++            with self.subTest(kind=kind):
++                m = self.model(); c = m['copy']
++                if kind == 'crossrun': c['receipt']['data']['run_id'] = 'another-attempt'
++                if kind == 'noack': c['receipt']['data']['acknowledged'] = False
++                if kind == 'circular': c['payload']['data']['files'][0]['path'] = 'receipt.json'
++                if kind == 'derivative-original': c['payload']['data']['files'][0].update(bytes=21, sha256=c['derivatives'][0]['sha256'])
++                if kind == 'ca-transform':
++                    c['payload']['data']['files'][0]['category'] = 'public_ca'
++                    c['derivatives'][0]['original'] = copy.deepcopy(c['payload']['data']['files'][0])
++                if kind == 'omit': c['derivatives'][0].update(sha256=None, bytes=None)
++                if kind == 'stage1': c['original_stage1_revalidation_from_this_copy'] = True
++                c['payload'] = sealed(c['payload']['data'])
++                c['receipt']['data']['payload'] = c['payload']['sha256']
++                c['receipt'] = sealed(c['receipt']['data'])
++                self.assertFalse(self.verify(m)['model_valid'])
++        m = self.model(); (self.root / 'raw/operation.txt').write_bytes(b'truncated')
++        self.assertFalse(self.verify(m)['model_valid'])
++
++    def test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite(self):
++        m = self.model(); m['stages'][1]['data']['exit'] = 17; self.reseal_stages(m)
++        m['resources']['data']['errors'] = ['cleanup failed']
++        m['resources'] = sealed(m['resources']['data'])
++        m['copy']['receipt']['data']['acknowledged'] = False
++        m['copy']['receipt'] = sealed(m['copy']['receipt']['data'])
++        r = self.verify(m)
++        self.assertIn(17, r['stage_exits'])
++        self.assertTrue(any('stages:' in x for x in r['refusals']))
++        self.assertTrue(any('resources:' in x for x in r['refusals']))
++        self.assertTrue(any('copy:' in x for x in r['refusals']))
++        path = self.root / 'result.json'; ceremony.write_report(path, r)
++        before = path.read_bytes()
++        with self.assertRaises(FileExistsError): ceremony.write_report(path, {'ceremony_complete': True})
++        self.assertEqual(path.read_bytes(), before)
++
++    def test_production_run_refuses_before_acquisition_and_verifier_cannot_promote(self):
++        tool = str(Path(ceremony.__file__))
++        output = self.root / 'refusal.json'
++        p = subprocess.run([sys.executable, tool, 'run', '--output', str(output)], capture_output=True, text=True)
++        self.assertEqual(p.returncode, 2, p.stderr)
++        r = json.loads(output.read_text())
++        self.assertEqual(r['attempted_stages'], [])
++        self.assertFalse(r['ceremony_complete'])
++        self.assertEqual(r['reason'], 'unsupported resource backend')
++        self.assertEqual(set(self.root.iterdir()), {self.root/'raw', self.root/'derivative', output})
++
++    def test_canonical_source_snapshot_counts_are_derived_and_residue_retained(self):
++        text = (ceremony.ROOT / 'exchange/CAPABILITY_LEDGER.md').read_text()
++        snap = ceremony.ledger_snapshot(text)
++        self.assertEqual(snap['source_text'], text)
++        self.assertGreater(len(snap['rows']), 100)
++        self.assertEqual(set(snap['rows'][0]) - {'line', 'selectors'},
++                         {'id', 'class', 'capability', 'mechanism', 'witness', 'floor', 'evidence', 'state'})
++
++    def test_path_unknown_and_truncated_records_fail_closed(self):
++        for path in ('../outside.txt', '/absolute.txt', 'a/../operation.txt', 'a//operation.txt'):
++            with self.subTest(path=path):
++                m = self.model(); c = m['copy']
++                c['payload']['data']['files'][0]['path'] = path
++                c['derivatives'][0]['path'] = path
++                c['derivatives'][0]['original'] = copy.deepcopy(c['payload']['data']['files'][0])
++                c['payload'] = sealed(c['payload']['data'])
++                c['receipt']['data']['payload'] = c['payload']['sha256']
++                c['receipt'] = sealed(c['receipt']['data'])
++                self.assertFalse(self.verify(m)['model_valid'])
++        for bad in (None, [], {}, {'schema': 1}):
++            with self.subTest(shape=bad):
++                r = self.verify(bad)
++                self.assertFalse(r['model_valid'])
++                self.assertFalse(r['ceremony_complete'])
++        m = self.model(); m['copy']['receipt']['data']['acknowledged'] = 1
++        m['copy']['receipt'] = sealed(m['copy']['receipt']['data'])
++        self.assertFalse(self.verify(m)['model_valid'])
++        target = self.root / 'raw/operation.txt'
++        target.unlink(); target.symlink_to(self.root / 'derivative/operation.txt')
++        self.assertFalse(self.verify(self.model())['model_valid'])
+diff --git a/tools/STRANGER_STAGE2.md b/tools/STRANGER_STAGE2.md
+new file mode 100644
+index 00000000..06c61680
+--- /dev/null
++++ b/tools/STRANGER_STAGE2.md
+@@ -0,0 +1,109 @@
++# Stage 2: finite synthetic groundwork
++
++This unit cannot run a stranger ceremony. No qualified resource backend exists.
++It acquires no repository, installs nothing, launches no measured stage, reserves
++no worker, observes no daemon, and archives no runtime evidence. Production `run`
++refuses **before** any of those actions. There is no fake backend, imported closure
++JSON, environment opt-in or assume-clean switch that can enable completion.
++
++```
++python3 tools/stranger_ceremony.py plan
++python3 tools/stranger_ceremony.py run --output /tmp/new-stage2-refusal.json
++```
++
++`plan` prints a non-executable finite plan (exit0 means that operation only).
++`run` exclusively creates an incomplete refusal report and exits2. An existing
++output is preserved and refuses; stdout is not an overwrite mechanism.
++The plan orders private local-object acquisition preserving Git metadata, private
++source-declared dependencies, tracked web tests/build and console lexicon/design,
++one unchanged full oracle with capture disabled and six shards, its qualified
++closure, one unchanged Stage1 replay, raw child validation, canonical ledger
++snapshot, and claim/copy/resource finalization. It does not call `land.sh`.
++The full oracle retains complete **outer** output; it does not expose complete
++inner child logs. Standing waivers stay visible. Prior GREEN cannot fill a slot.
++
++## Public report boundary
++
++`verify --report <json> --payload-root <fictional-fixture-root>` rechecks a model
++against this checkout's commit/tree, unchanged14-file Stage1 contract, exact
++canonical ledger and local payload bytes. It exits1 on malformed/inconsistent
++bookkeeping and2 even for a lawful simulated model. It **never** verifies a real
++ceremony as complete in this unit. The Python `verify_report` entry accepts
++independently supplied expected source and ledger for synthetic callers; it has
++the same completion refusal. Checksums prove consistency, not authentic history.
++No mutually rehashed bundle is thereby trusted as original execution evidence.
++
++Every ordered record binds its source, run, index, predecessor and exact finite
++plan. Missing/reordered/duplicated/changed stages, unknown/failed exits and changed
++summary claims refuse. The verifier keeps original stage exits and independently
++collects claim, resource and copy errors, so cleanup/copy failures cannot erase a
++measurement failure. An unfinalized/truncated/missing record remains incomplete.
++All actual measurement, resource-absence, normal-closure, ceremony and readiness
++fields stay false. A model's `claims_accounted_for` means truthful dispositions,
++not that any capability is reproduced. `model_valid` is only simulated bookkeeping.
++Stage1 `ceremony_complete=false` and `resource_cleanup=unmeasured` stay separate.
++
++The canonical ledger parser and witness grammar run in a separate Python child;
++no second Markdown parser or TestCase execution is substituted. All eight cells,
++IDs, source line locations and full source text/residues survive. Counts are
++derived. At the reviewed source the census is212 rows,168 selectors,5 story and163
++nonstory; those are source counts, not execution counts. The five story selectors
++come from Stage1's fixed selection; the sixth selector checks ledger structure.
++Nonstory witnesses stay unavailable even after aggregate oracle GREEN. A row with
++several witnesses keeps partial simulated observations without promotion. Source
++AMBER/RED/WAIT/scope/CLI qualifications remain. Development snapshot imports use
++existing host dependencies with Python environment overrides ignored; the parser
++imports the route guard and app. This is not private-install or hermetic evidence.
++
++## Frozen payload and later receipts
++
++The small copy model reads enumerated **fictional fixture** bytes from `raw/` and
++`derivative/`; it does not perform a copy/archive operation. A digest-bound frozen
++payload enumerates logical relative paths, categories, original byte lengths and
++hashes, run and source. A later separate receipt acknowledges that payload digest.
++Receipt/report/manifest entries cannot be claimed inside their own payload.
++Each derivative carries its original identity, own bytes/hash or explicit omission,
++transform version and category. Undeclared transformations, missing/truncated bytes,
++symlink/path escape, wrong-run receipts or absent acknowledgement refuse. Public
++export/CA/proof derivatives must remain identical; unexpected content must be
++quarantined by a future authorized workflow, not silently sanitized. Private TSA
++keys and whole TSA-directory copying have no permitted category. This categorical
++fixture model is not a secret-content detector or an authorized raw archive.
++
++A derivative always says `original_stage1_revalidation_from_this_copy=false`.
++Original raw validation, derivative integrity, later public-export verification and
++current accessibility are distinct claims. No later execution becomes an original
++CLI result. Real durable retention still needs an authorized location outside the
++public repository, exact byte verification and acknowledgement; none is established
++by the simulated receipt. Partial originals and copies must be retained. This is
++not self-contained public reproduction or immunity to arbitrary host loss.
++
++## What remains before a real ceremony
++
++The next independent unit must qualify an available unprivileged process-lifecycle
++or inherited-containment facility covering nested sessions and fast parent exit,
++plus endpoint-bound Docker event/volume identity reconciliation. Polling names or
++process tables alone, a top-level wait, known-object cleanup or free ports do not
++establish normal closure. Darwin constants do not establish a usable facility.
++Unknown identity/continuity, missed volume, foreign ownership or cleanup failure
++must remain incomplete; no generic kill, prune or daemon restart follows.
++
++That future unit also owes private source/dependency acquisition, tool/lock
++compatibility, tracked-tree/contamination checks, a cooperative exclusive lease
++separate from the unchanged shard lock, exact-name/port absence before starts,
++all owned process/container/volume closure, unchanged raw Stage1 revalidation and
++authorized durable retention. No production schema/profile is admitted here for
++those observations. The current modeled resource identities are deliberately
++fictional and are not OS process-start or daemon-event evidence.
++
++Safe focused checks (no DB lease):
++
++```
++PYTHONDONTWRITEBYTECODE=1 python3 -m unittest packages.spine.tests.test_stranger_ceremony packages.spine.tests.test_stranger packages.spine.tests.test_suite_integrity packages.spine.tests.test_tenancy_guard.CensusDetectionTest
++```
++
++Existing Stage1 code, source contract, verifier, old tests and source ledger stay
++unchanged. Ordinary nonbuilder review, separate bypass, instrument register/revert,
++combined gate, concrete backend qualification and a separately authorized real
++ceremony remain owed. This unit is not M5 completion, capability admission or
++readiness for real use.
+diff --git a/tools/stranger_ceremony.py b/tools/stranger_ceremony.py
+new file mode 100644
+index 00000000..620ae69f
+--- /dev/null
++++ b/tools/stranger_ceremony.py
+@@ -0,0 +1,309 @@
++#!/usr/bin/env python3
++"""Finite Stage2 bookkeeping models. Every real ceremony is unsupported.
++
++No acquisition, installer, measured stage, resource observer or archive backend
++is implemented here. Model integrity is not execution provenance/authenticity.
++"""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++from pathlib import Path, PurePosixPath
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.dont_write_bytecode = True
++if str(ROOT) not in sys.path:
++    sys.path.insert(0, str(ROOT))
++
++
++class Refused(ValueError):
++    pass
++
++
++def encoded(value):
++    return json.dumps(value, sort_keys=True, separators=(',', ':'),
++                      ensure_ascii=False).encode('utf-8')
++
++
++def digest(value):
++    return hashlib.sha256(encoded(value)).hexdigest()
++
++
++def command_plan():
++    """Declarative future sequence only; none of these commands is executed."""
++    return [
++        {'id': 'acquire', 'operation': 'private local-object transfer',
++         'original_metadata': True, 'alternates': False, 'filters': False,
++         'gitlinks': False, 'destination': 'new private repository'},
++        {'id': 'dependencies', 'operation': 'private source-declared install',
++         'python': 'packages/spine/pyproject.toml dependencies and test extra',
++         'node': ['npm', '--prefix', 'web', 'ci'], 'lock': 'web/package-lock.json',
++         'shared_dependencies': False},
++        {'id': 'web-test', 'argv': ['npm', '--prefix', 'web', 'test']},
++        {'id': 'web-build', 'argv': ['npm', '--prefix', 'web', 'run', 'build']},
++        {'id': 'console-guards', 'argv': ['python3', '-m', 'unittest',
++         'packages.spine.tests.test_console_lexicon', 'packages.spine.tests.test_console_design']},
++        {'id': 'oracle', 'argv': ['python3', 'evals/run_evals.py'], 'capture': 'disabled',
++         'shards': 6, 'shard_index': None, 'retention': 'complete outer output only'},
++        {'id': 'oracle-closure', 'operation': 'qualified continuous observation reconciliation'},
++        {'id': 'replay', 'argv': ['python3', 'tools/stranger.py', 'replay', '--output',
++         '<new-output>', '--reserved-worker', '<distinct-reserved-worker>']},
++        {'id': 'revalidate', 'operation': 'unchanged Stage1 raw child validation'},
++        {'id': 'ledger-snapshot', 'operation': 'canonical parser with full source residues'},
++        {'id': 'finalize', 'operation': 'claims, resources, frozen payload and separate acknowledgement'},
++    ]
++
++
++def ledger_snapshot(text):
++    """Use the exact canonical parser and witness grammar in a separate child.
++
++    The complete text retains source qualifications/residues. parse(), not the
++    structural TestCase or any database fixture, is invoked. The development
++    child ignores Python environment overrides but uses existing dependencies;
++    it is not evidence of a fresh private installation.
++    """
++    code = (
++        'import json,sys; sys.dont_write_bytecode=True; sys.path.insert(0,sys.argv[1]); '
++        'from packages.spine.tests import test_capability_ledger as c; '
++        'text=sys.stdin.read(); rows,errors=c.parse(text); '
++        'rows=[dict(r,selectors=[w for w in c._items(r["witness"]) if c.WITNESS.fullmatch(w)]) for r in rows]; '
++        'print(json.dumps({"rows":rows,"refusals":errors}))')
++    run = subprocess.run([sys.executable, '-E', '-c', code, str(ROOT)], input=text,
++                         capture_output=True, text=True, timeout=30)
++    if run.returncode:
++        raise Refused('canonical parser unavailable')
++    result = json.loads(run.stdout)
++    if result['refusals'] or not result['rows']:
++        raise Refused('canonical ledger parsing refused')
++    ids = [r['id'] for r in result['rows']]
++    if len(set(ids)) != len(ids):
++        raise Refused('duplicate canonical row identity')
++    return {'source_text': text, 'source_sha256': hashlib.sha256(text.encode()).hexdigest(),
++            'rows': result['rows']}
++
++
++def source_identity():
++    """Read this checkout's explicit identities, never acquire or modify it."""
++    from tools.stranger import check_source
++    contract = check_source(ROOT)
++    def git(*args):
++        return subprocess.check_output(['git', '-C', str(ROOT), *args], text=True).strip()
++    return {'commit': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
++            'bindings': contract['files']}
++
++
++def _data(record):
++    if set(record) != {'data', 'sha256'} or digest(record['data']) != record['sha256']:
++        raise Refused('record digest/shape differs')
++    return record['data']
++
++
++def _need(condition, reason):
++    if not condition:
++        raise Refused(reason)
++
++
++def _file(root, path):
++    _need(isinstance(path, str) and path and '\\' not in path, 'invalid payload path')
++    rel = PurePosixPath(path)
++    _need(not rel.is_absolute() and str(rel) == path and
++          all(p not in ('.', '..') for p in rel.parts), 'escaping payload path')
++    full = root / path
++    _need(not root.is_symlink() and all(not p.is_symlink() for p in [full, *full.parents]
++                                      if p == root or root in p.parents), 'symlink payload')
++    return full.read_bytes()
++
++
++def _check_bytes(root, item):
++    data = _file(root, item['path'])
++    _need(type(item['bytes']) is int and len(data) == item['bytes'] and
++          hashlib.sha256(data).hexdigest() == item['sha256'], 'payload bytes differ')
++
++
++def _stages(report):
++    records = report['stages']
++    plans = command_plan()
++    _need(len(records) == len(plans), 'missing or duplicated stage')
++    chain = digest(report['source'])
++    for i, (record, plan) in enumerate(zip(records, plans)):
++        r = _data(record)
++        _need(r == {'index': i, 'id': plan['id'], 'run_id': report['run_id'],
++                    'source': digest(report['source']), 'input': chain,
++                    'plan': plan, 'exit': 0, 'kind': 'simulated'} and type(r['exit']) is int,
++              'failed, unknown, reordered, changed or foreign stage')
++        chain = record['sha256']
++
++
++def _claims(report, snapshot):
++    _need(_data(report['ledger']) == snapshot, 'source ledger/residues changed')
++    claims = _data(report['claims'])
++    _need(len(claims) == len(snapshot['rows']), 'missing/extra claim')
++    stories = _story_selectors()
++    for claim, row in zip(claims, snapshot['rows']):
++        _need(set(claim) == {'row', 'witnesses', 'reproduced'} and claim['row'] == row
++              and claim['reproduced'] is False, 'claim identity/state/promotion')
++        wits = claim['witnesses']
++        _need([w['selector'] for w in wits] == row['selectors'], 'witness loss or duplication')
++        for w in wits:
++            allowed = {'unavailable_in_this_replay'}
++            if w['selector'] in stories:
++                allowed.add('simulated_story_observation')
++            _need(set(w) == {'selector', 'disposition'} and w['disposition'] in allowed,
++                  'aggregate or unsupported named observation')
++
++
++def _story_selectors():
++    from packages.spine.tests.stranger_capture import REQUIRED
++    return {'tests/' + name.rsplit('.', 2)[0].rsplit('.', 1)[1] + '.py::' +
++            '::'.join(name.rsplit('.', 2)[1:]) for name in REQUIRED[:-1]}
++
++
++def _resources(report):
++    r = _data(report['resources'])
++    _need(set(r) == {'kind', 'run_id', 'source', 'continuous', 'endpoint', 'objects', 'errors'},
++          'resource record shape')
++    _need(r['kind'] == 'simulated' and r['run_id'] == report['run_id'] and
++          r['source'] == digest(report['source']) and r['continuous'] is True and
++          isinstance(r['endpoint'], str) and bool(r['endpoint']) and r['errors'] == [],
++          'unknown/imported/lost observation or cleanup error')
++    ids = []
++    _need(bool(r['objects']), 'no modeled object observations')
++    for obj in r['objects']:
++        _need(set(obj) == {'id', 'kind', 'owned', 'absent'} and
++              isinstance(obj['id'], str) and bool(obj['id']) and
++              obj['kind'] in ('process', 'container', 'volume') and
++              obj['owned'] is True and obj['absent'] is True, 'unknown or unresolved object')
++        ids.append(obj['id'])
++    _need(len(ids) == len(set(ids)), 'duplicate/reused modeled identity')
++
++
++def _copies(report, root):
++    c = report['copy']; frozen = _data(c['payload']); receipt = _data(c['receipt'])
++    _need(set(c) == {'payload', 'receipt', 'derivatives', 'original_stage1_revalidation_from_this_copy'},
++          'copy shape')
++    _need(set(frozen) == {'run_id', 'source', 'files'} and frozen['run_id'] == report['run_id']
++          and frozen['source'] == digest(report['source']), 'foreign payload')
++    _need(receipt == {'run_id': report['run_id'], 'source': digest(report['source']),
++                     'payload': c['payload']['sha256'], 'acknowledged': True, 'kind': 'simulated'},
++          'missing or foreign acknowledgement')
++    _need(receipt['acknowledged'] is True, 'unknown acknowledgement')
++    files = frozen['files']; paths = [f['path'] for f in files]
++    _need(files and len(set(paths)) == len(paths), 'missing/duplicate frozen payload')
++    _need(all(p not in ('receipt.json', 'report.json', 'manifest.json') for p in paths),
++          'circular receipt/payload boundary')
++    for f in files:
++        _need(set(f) == {'path', 'category', 'bytes', 'sha256'} and
++              f['category'] in ('operational', 'public_export', 'public_ca', 'public_proof'),
++              'unadmitted payload category; never private keys/whole TSA directory')
++        _check_bytes(root / 'raw', f)
++    derived = c['derivatives']
++    _need([d['path'] for d in derived] == paths, 'missing/duplicate derivative accounting')
++    for original, d in zip(files, derived):
++        _need(set(d) == {'path', 'original', 'bytes', 'sha256', 'transform', 'omission_reason'}
++              and d['original'] == original, 'original/derivative identity changed')
++        if d['sha256'] is None:
++            _need(d['bytes'] is None and isinstance(d['omission_reason'], str) and
++                  bool(d['omission_reason']) and d['transform'] == 'omitted', 'undeclared omission')
++        else:
++            _need(d['omission_reason'] is None, 'conflicting omission')
++            _check_bytes(root / 'derivative', d)
++            if original['category'] != 'operational':
++                _need(d['transform'] == 'identity' and d['sha256'] == original['sha256'] and
++                      d['bytes'] == original['bytes'], 'export/CA/proof transformation')
++            else:
++                _need(d['transform'] in ('identity', 'redact-paths-v1'), 'unknown transform')
++                if d['transform'] == 'identity':
++                    _need(d['sha256'] == original['sha256'] and d['bytes'] == original['bytes'],
++                          'derivative relabelled original')
++    _need(c['original_stage1_revalidation_from_this_copy'] is False,
++          'derivative cannot carry original Stage1 validation')
++
++
++def verify_report(report, *, expected_source, ledger_text, payload_root):
++    """Public fail-closed boundary. Even a lawful model is never real completion.
++
++    Expected source and ledger are independently supplied, not extracted from
++    headline claims. Rehashing a record does not bypass semantic checks.
++    """
++    result = {'operation': 'simulated bookkeeping validation', 'model_valid': False,
++              'required_measurements_complete': False, 'claims_accounted_for': False,
++              'observed_resource_absence': False, 'normal_run_closure': False,
++              'ceremony_complete': False, 'readiness_claimed': False,
++              'production_refusals': ['unsupported resource backend'], 'refusals': [],
++              'stage_exits': [], 'source_counts': {}}
++    def check(name, fn):
++        try:
++            fn(); return True
++        except (Refused, KeyError, IndexError, AttributeError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
++            result['refusals'].append(name + ': ' + type(exc).__name__ + ': ' + str(exc))
++            return False
++    def identity():
++        _need(set(report) == {'schema', 'mode', 'run_id', 'source', 'finalized', 'stages',
++                              'ledger', 'claims', 'resources', 'copy', 'stage1',
++                              'ceremony_complete', 'readiness_claimed'}, 'report shape')
++        _need(type(report['schema']) is int and report['schema'] == 1 and report['mode'] == 'simulated' and
++              isinstance(report['run_id'], str) and bool(report['run_id']) and
++              report['source'] == expected_source and report['finalized'] is True and
++              report['ceremony_complete'] is False and report['readiness_claimed'] is False,
++              'source, mode, finalization or summary claim differs')
++        _need(report['stage1'] == {'ceremony_complete': False, 'resource_cleanup': 'unmeasured'},
++              'Stage1 scope promotion')
++    check('identity', identity)
++    def stages():
++        result['stage_exits'] = [r.get('data', {}).get('exit') for r in report['stages']]
++        _stages(report)
++    check('stages', stages)
++    def claims():
++        snapshot = ledger_snapshot(ledger_text)
++        _claims(report, snapshot)
++        selectors = {w for row in snapshot['rows'] for w in row['selectors']}
++        story = selectors & _story_selectors()
++        result['source_counts'] = {'rows': len(snapshot['rows']), 'selectors': len(selectors),
++                                   'story': len(story), 'nonstory': len(selectors - story)}
++    result['claims_accounted_for'] = check('claims', claims)
++    check('resources', lambda: _resources(report))
++    check('copy', lambda: _copies(report, Path(payload_root)))
++    result['model_valid'] = not result['refusals']
++    return result
++
++
++def write_report(path, report):
++    """Exclusive creation; a prior failed/partial attempt is never overwritten."""
++    with Path(path).open('xb') as handle:
++        handle.write(encoded(report) + b'\n')
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    sub = parser.add_subparsers(dest='command', required=True)
++    run = sub.add_parser('run'); run.add_argument('--output', type=Path, required=True)
++    verify = sub.add_parser('verify')
++    verify.add_argument('--report', type=Path, required=True)
++    verify.add_argument('--payload-root', type=Path, required=True)
++    sub.add_parser('plan')
++    args = parser.parse_args(argv)
++    try:
++        if args.command == 'run':
++            report = {'reason': 'unsupported resource backend', 'attempted_stages': [],
++                      'ceremony_complete': False, 'readiness_claimed': False}
++            write_report(args.output, report)
++            print(json.dumps(report)); return 2
++        if args.command == 'plan':
++            print(json.dumps({'executable': False, 'stages': command_plan()}, indent=2)); return 0
++        report = json.loads(args.report.read_bytes())
++        result = verify_report(report, expected_source=source_identity(),
++                               ledger_text=(ROOT / 'exchange/CAPABILITY_LEDGER.md').read_text(),
++                               payload_root=args.payload_root)
++        print(json.dumps(result, indent=2))
++        return 2 if result['model_valid'] else 1
++    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
++        print(json.dumps({'ceremony_complete': False, 'readiness_claimed': False,
++                          'refusal': type(exc).__name__ + ': ' + str(exc)}))
++        return 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())

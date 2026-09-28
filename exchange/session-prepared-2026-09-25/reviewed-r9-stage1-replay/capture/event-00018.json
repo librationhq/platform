@@ -1,0 +1,9 @@
+{
+  "data": {
+    "test_id": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT"
+  },
+  "kind": "addSuccess",
+  "run_id": "c6e5ddc49f0b4aa3ae972f995b69f79c",
+  "sequence": 18,
+  "stage": "named-replay-v1"
+}

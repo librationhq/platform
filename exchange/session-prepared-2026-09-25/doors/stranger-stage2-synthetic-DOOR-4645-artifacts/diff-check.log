@@ -1,0 +1,3 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{"argv": ["git", "-C", "~/.codex/worktrees/records-part14/Libration AI Platform", "diff", "--check", "77475881def7f3594806c7e94623d0ab50b100c8", "b0208d8bd7ca400d7a0b82512598effb931a0d4f"], "cwd": "~/.codex/worktrees/records-part14/Libration AI Platform", "source": "b0208d8bd7ca400d7a0b82512598effb931a0d4f", "worker": "unset", "scope": "synthetic/static only; no DB/Docker/TSA"}

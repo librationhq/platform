@@ -1,0 +1,37 @@
+{
+  "allowed": "source and pure models/static only",
+  "runtime_lease": "none; PhaseB requires explicit later parent release",
+  "executed_test_argv": [
+    [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_stranger_namespace"
+    ],
+    [
+      "python3",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_stranger_namespace",
+      "packages.spine.tests.test_suite_integrity",
+      "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+    ]
+  ],
+  "environment_override": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "not_executed": [
+    "whole tenancy runtime suite",
+    "actual supervise child launch",
+    "Docker or image probe",
+    "observer/test child tree",
+    "container/database/network/install/full oracle"
+  ],
+  "actual_host_guard": "in-process require_namespace_init / main supervise exercised only immediate host refusal before output/Popen",
+  "baseline": "6tests0.008s failures42 exit1",
+  "candidate": "6tests0.005s OK exit0",
+  "intermediate_static": "14tests28.442s OK exit0",
+  "final_static": "15tests28.820s OK exit0"
+}

@@ -1,0 +1,38 @@
+{
+  "path": "/usr/share/man/man1/eslogger.1",
+  "sha256": "b0378cec2f92ea0093a9ca7d42b0bd27ad9469018dd40c2c541eb97eebd72f3d",
+  "excerpts": [
+    {
+      "line": 23,
+      "text": "Like all \\fBEndpoint Security\\fR clients,\n.Nm\nmust be run as super-user and requires the responsible process to have TCC Full Disk Access authorization.\nSee \\fBTCC AUTHORIZATION\\fR below.\nTo avoid feedback loops when filtering output using shell pipelines,\n.Nm"
+    },
+    {
+      "line": 113,
+      "text": ".Sh TCC AUTHORIZATION\n.Nm\nrequires the responsible process to have been authorized for Full Disk Access.\nFor running\n.Nm\nin an SSH session, enable \"Allow full disk access for remote users\" in System Preferences > Sharing > Remote Login."
+    },
+    {
+      "line": 116,
+      "text": "For running\n.Nm\nin an SSH session, enable \"Allow full disk access for remote users\" in System Preferences > Sharing > Remote Login.\nRunning\n.Nm\nfrom an app, including \\fBTerminal.app\\fR or a third-party terminal emulator, requires the respective app to be authorized for Full Disk Access in"
+    },
+    {
+      "line": 119,
+      "text": "Running\n.Nm\nfrom an app, including \\fBTerminal.app\\fR or a third-party terminal emulator, requires the respective app to be authorized for Full Disk Access in\nSystem Preferences > Security & Privacy > Privacy > Full Disk Access.\nRunning\n.Nm"
+    },
+    {
+      "line": 120,
+      "text": ".Nm\nfrom an app, including \\fBTerminal.app\\fR or a third-party terminal emulator, requires the respective app to be authorized for Full Disk Access in\nSystem Preferences > Security & Privacy > Privacy > Full Disk Access.\nRunning\n.Nm\nas a launch daemon requires"
+    },
+    {
+      "line": 125,
+      "text": "as a launch daemon requires\n.Nm\nitself to be authorized for Full Disk Access in\nSystem Preferences > Security & Privacy > Privacy > Full Disk Access.\nMDM servers can grant Full Disk Access authorization using the Privacy Preferences Policy Control payload, identified by\npayload type \\fBcom.apple.TCC.configuration-profile-policy\\fR, and its service dictionary key \\fBSystemPolicyAllFiles\\fR."
+    },
+    {
+      "line": 126,
+      "text": ".Nm\nitself to be authorized for Full Disk Access in\nSystem Preferences > Security & Privacy > Privacy > Full Disk Access.\nMDM servers can grant Full Disk Access authorization using the Privacy Preferences Policy Control payload, identified by\npayload type \\fBcom.apple.TCC.configuration-profile-policy\\fR, and its service dictionary key \\fBSystemPolicyAllFiles\\fR.\n.Sh SEE ALSO"
+    },
+    {
+      "line": 127,
+      "text": "itself to be authorized for Full Disk Access in\nSystem Preferences > Security & Privacy > Privacy > Full Disk Access.\nMDM servers can grant Full Disk Access authorization using the Privacy Preferences Policy Control payload, identified by\npayload type \\fBcom.apple.TCC.configuration-profile-policy\\fR, and its service dictionary key \\fBSystemPolicyAllFiles\\fR.\n.Sh SEE ALSO\n.Xr log 1 ,"
+    }
+  ]
+}

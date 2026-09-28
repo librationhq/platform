@@ -1,0 +1,17 @@
+[
+  {
+    "name": "map",
+    "exit": 0,
+    "elapsed_seconds": 1.0463441250030883
+  },
+  {
+    "name": "all-five",
+    "exit": 0,
+    "elapsed_seconds": 4.3656148750160355
+  },
+  {
+    "name": "diff",
+    "exit": 0,
+    "elapsed_seconds": 0.021723665995523334
+  }
+]

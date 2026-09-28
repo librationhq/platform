@@ -1,0 +1,11 @@
+{
+  "original_sha256": "bddadab4cebb1f192e55c4488f245b39aa1498144344311808ead47a11e6cc99",
+  "new_sha256": "ad3f122b889a7d70bc6fb10cdf526991d5986182a312c5a65db00e8c2c45d563",
+  "changes": [
+    "PR54 decision label",
+    "r8 to r9 new artifact paths and release/oracle guards",
+    "exact source66325"
+  ],
+  "unchanged": "Actual unchanged Stage1 argv/worker7020/timeout1800/environment, observed-ID cleanup, clean-source/freeport and full-oracle-GREEN preconditions; no Stage2 descendant claim",
+  "executed": false
+}

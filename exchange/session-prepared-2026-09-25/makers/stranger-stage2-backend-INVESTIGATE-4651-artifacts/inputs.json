@@ -1,0 +1,19 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/stranger-stage2-backend-INVESTIGATE-4651.md",
+    "bytes": 4250,
+    "sha256": "e412c7c25dc4a85e62200ff1857974d47e9dd00cd9e676ba02a3ce966eba4fd3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-PLAN-4651.md",
+    "bytes": 25289,
+    "sha256": "51020a16d38ae464fdaf1e5d7e9a6e9dcc857fc8a923238a0c6252093087f73a"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-stage2-REVIEW-4645.md",
+    "bytes": 19177,
+    "sha256": "8f6ecc26122d786aec15562ca46e9f9ca9c12a6ab971e86b06976450bab7ca48"
+  }
+]

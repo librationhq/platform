@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+feat: add finite synthetic stranger ceremony groundwork
+
+PR53, T2 instrument near proof truth. Add a non-executable finite Stage2 plan and digest-bound simulated bookkeeping validation for ordered stages, canonical ledger dispositions, fictional resource observations and frozen payload/separate copy receipts. Production run refuses unsupported backend before acquisition, installation or measured stages. No model can assert real ceremony, resource closure or readiness.
+
+Work manifest: tools/stranger_ceremony.py, new test_stranger_ceremony.py, tools/STRANGER_STAGE2.md and generated architecture map only. Stage1 helper/driver/source contract, verifier, all old tests and source ledger remain exact. Fourteen774 bindings match; only prior PR51 capture binding differs from0ae. No backend, forwarding shell, DB/resource lease, network, install, raw archive or external act.
+
+Red: absent new module caused one loader error; no claim that individual semantic assertions ran red. First candidate8 setup errors exposed isolated Python missing existing app dependencies; separate canonical parser now uses existing development dependencies and is not private-install evidence. Final focused synthetic/static run51 tests62.351s OK. Independent ordinary/bypass review, instrument register/revert, combined gate and future concrete backend qualification remain owed.
+
+Landing-Basis: unattended · PR53 and ruling100 · bounded Stage2 synthetic groundwork; independent reviews pending
+Codex-Session: maker4650 · stranger-stage2-synthetic · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

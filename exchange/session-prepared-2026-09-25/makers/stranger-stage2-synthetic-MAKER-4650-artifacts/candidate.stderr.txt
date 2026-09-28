@@ -1,0 +1,103 @@
+*Landed copy: 16 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_canonical_source_snapshot_counts_are_derived_and_residue_retained (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_canonical_source_snapshot_counts_are_derived_and_residue_retained) ... ERROR
+test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite) ... ERROR
+test_copy_corruptions_refuse_even_with_rehashed_receipts (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_copy_corruptions_refuse_even_with_rehashed_receipts) ... ERROR
+test_lawful_model_accounts_partial_rows_but_cannot_complete (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_lawful_model_accounts_partial_rows_but_cannot_complete) ... ERROR
+test_production_run_refuses_before_acquisition_and_verifier_cannot_promote (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_production_run_refuses_before_acquisition_and_verifier_cannot_promote) ... ERROR
+test_rehashed_claim_losses_states_and_aggregate_promotion_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_rehashed_claim_losses_states_and_aggregate_promotion_refuse) ... ERROR
+test_rehashed_source_stage_and_summary_lies_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_rehashed_source_stage_and_summary_lies_refuse) ... ERROR
+test_unknown_resource_observation_and_imported_closure_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_unknown_resource_observation_and_imported_closure_refuse) ... ERROR
+
+======================================================================
+ERROR: test_canonical_source_snapshot_counts_are_derived_and_residue_retained (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_canonical_source_snapshot_counts_are_derived_and_residue_retained)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_copy_corruptions_refuse_even_with_rehashed_receipts (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_copy_corruptions_refuse_even_with_rehashed_receipts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_lawful_model_accounts_partial_rows_but_cannot_complete (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_lawful_model_accounts_partial_rows_but_cannot_complete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_production_run_refuses_before_acquisition_and_verifier_cannot_promote (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_production_run_refuses_before_acquisition_and_verifier_cannot_promote)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_rehashed_claim_losses_states_and_aggregate_promotion_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_rehashed_claim_losses_states_and_aggregate_promotion_refuse)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_rehashed_source_stage_and_summary_lies_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_rehashed_source_stage_and_summary_lies_refuse)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+======================================================================
+ERROR: test_unknown_resource_observation_and_imported_closure_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_unknown_resource_observation_and_imported_closure_refuse)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/packages/spine/tests/test_stranger_ceremony.py", line 45, in setUp
+    self.snapshot = ceremony.ledger_snapshot(LEDGER)
+                    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.codex/worktrees/percard-sort-door/Libration AI Platform/tools/stranger_ceremony.py", line 75, in ledger_snapshot
+    raise Refused('canonical parser unavailable')
+tools.stranger_ceremony.Refused: canonical parser unavailable
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.773s
+
+FAILED (errors=8)

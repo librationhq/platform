@@ -1,0 +1,224 @@
+{
+  "source": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+  "scope": "independent tiny fictional bookkeeping model; no maker test helper, DB, backend probe or original runtime evidence",
+  "observations": [
+    {
+      "case": "lawful_baseline",
+      "result": {
+        "operation": "simulated bookkeeping validation",
+        "model_valid": true,
+        "required_measurements_complete": false,
+        "claims_accounted_for": true,
+        "observed_resource_absence": false,
+        "normal_run_closure": false,
+        "ceremony_complete": false,
+        "readiness_claimed": false,
+        "production_refusals": [
+          "unsupported resource backend"
+        ],
+        "refusals": [],
+        "stage_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "source_counts": {
+          "rows": 1,
+          "selectors": 1,
+          "story": 0,
+          "nonstory": 1
+        }
+      }
+    },
+    {
+      "case": "payload_root_symlink",
+      "result": {
+        "operation": "simulated bookkeeping validation",
+        "model_valid": true,
+        "required_measurements_complete": false,
+        "claims_accounted_for": true,
+        "observed_resource_absence": false,
+        "normal_run_closure": false,
+        "ceremony_complete": false,
+        "readiness_claimed": false,
+        "production_refusals": [
+          "unsupported resource backend"
+        ],
+        "refusals": [],
+        "stage_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "source_counts": {
+          "rows": 1,
+          "selectors": 1,
+          "story": 0,
+          "nonstory": 1
+        }
+      }
+    },
+    {
+      "case": "boolean_stage_index",
+      "result": {
+        "operation": "simulated bookkeeping validation",
+        "model_valid": true,
+        "required_measurements_complete": false,
+        "claims_accounted_for": true,
+        "observed_resource_absence": false,
+        "normal_run_closure": false,
+        "ceremony_complete": false,
+        "readiness_claimed": false,
+        "production_refusals": [
+          "unsupported resource backend"
+        ],
+        "refusals": [],
+        "stage_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "source_counts": {
+          "rows": 1,
+          "selectors": 1,
+          "story": 0,
+          "nonstory": 1
+        }
+      }
+    },
+    {
+      "case": "numeric_stage1_false",
+      "result": {
+        "operation": "simulated bookkeeping validation",
+        "model_valid": true,
+        "required_measurements_complete": false,
+        "claims_accounted_for": true,
+        "observed_resource_absence": false,
+        "normal_run_closure": false,
+        "ceremony_complete": false,
+        "readiness_claimed": false,
+        "production_refusals": [
+          "unsupported resource backend"
+        ],
+        "refusals": [],
+        "stage_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "source_counts": {
+          "rows": 1,
+          "selectors": 1,
+          "story": 0,
+          "nonstory": 1
+        }
+      }
+    },
+    {
+      "case": "arbitrary_replacement_labelled_redaction",
+      "result": {
+        "operation": "simulated bookkeeping validation",
+        "model_valid": true,
+        "required_measurements_complete": false,
+        "claims_accounted_for": true,
+        "observed_resource_absence": false,
+        "normal_run_closure": false,
+        "ceremony_complete": false,
+        "readiness_claimed": false,
+        "production_refusals": [
+          "unsupported resource backend"
+        ],
+        "refusals": [],
+        "stage_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "source_counts": {
+          "rows": 1,
+          "selectors": 1,
+          "story": 0,
+          "nonstory": 1
+        }
+      }
+    },
+    {
+      "case": "direct_symlink_control",
+      "result": {
+        "operation": "simulated bookkeeping validation",
+        "model_valid": false,
+        "required_measurements_complete": false,
+        "claims_accounted_for": true,
+        "observed_resource_absence": false,
+        "normal_run_closure": false,
+        "ceremony_complete": false,
+        "readiness_claimed": false,
+        "production_refusals": [
+          "unsupported resource backend"
+        ],
+        "refusals": [
+          "copy: Refused: symlink payload"
+        ],
+        "stage_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "source_counts": {
+          "rows": 1,
+          "selectors": 1,
+          "story": 0,
+          "nonstory": 1
+        }
+      }
+    }
+  ]
+}

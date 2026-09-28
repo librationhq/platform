@@ -1,0 +1,36 @@
+[
+  {
+    "argv": [
+      "docker",
+      "version",
+      "--format",
+      "{{json .Client.Version}} {{json .Server.Version}} {{json .Server.Os}} {{json .Server.Arch}}"
+    ],
+    "exit": 0,
+    "stdout": "\"29.8.0\" \"29.8.0\" \"linux\" \"arm64\"\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "info",
+      "--format",
+      "{{json .OperatingSystem}} {{json .KernelVersion}} {{json .CgroupVersion}} {{json .SecurityOptions}}"
+    ],
+    "exit": 0,
+    "stdout": "\"Docker Desktop\" \"7.0.12-linuxkit\" \"2\" [\"name=seccomp,profile=builtin\",\"name=cgroupns\"]\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "image",
+      "ls",
+      "--format",
+      "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"
+    ],
+    "exit": 0,
+    "stdout": "python:3.12-slim 78387bc3881b 216MB\npgvector/pgvector:pg18 2ba9ca5f2e7d 650MB\npostgres:18-alpine d3e1620b530c 425MB\nalpine:3 28bd5fe8b56d 13.6MB\n",
+    "stderr": ""
+  }
+]

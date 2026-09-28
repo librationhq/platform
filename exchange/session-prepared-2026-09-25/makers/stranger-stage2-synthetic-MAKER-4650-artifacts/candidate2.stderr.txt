@@ -1,0 +1,13 @@
+test_canonical_source_snapshot_counts_are_derived_and_residue_retained (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_canonical_source_snapshot_counts_are_derived_and_residue_retained) ... ok
+test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_coexisting_failures_preserve_stage_exit_and_do_not_overwrite) ... ok
+test_copy_corruptions_refuse_even_with_rehashed_receipts (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_copy_corruptions_refuse_even_with_rehashed_receipts) ... ok
+test_lawful_model_accounts_partial_rows_but_cannot_complete (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_lawful_model_accounts_partial_rows_but_cannot_complete) ... ok
+test_production_run_refuses_before_acquisition_and_verifier_cannot_promote (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_production_run_refuses_before_acquisition_and_verifier_cannot_promote) ... ok
+test_rehashed_claim_losses_states_and_aggregate_promotion_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_rehashed_claim_losses_states_and_aggregate_promotion_refuse) ... ok
+test_rehashed_source_stage_and_summary_lies_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_rehashed_source_stage_and_summary_lies_refuse) ... ok
+test_unknown_resource_observation_and_imported_closure_refuse (packages.spine.tests.test_stranger_ceremony.CeremonyModels.test_unknown_resource_observation_and_imported_closure_refuse) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 24.206s
+
+OK

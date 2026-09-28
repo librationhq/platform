@@ -1,0 +1,1 @@
+Local checkpoint assertion stopped before staging or commit: pii.non_fictional_pii flagged phone in makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/facility-inventory.json. Independent exhaustive new-file scan found this sole match: OS KQ_NOTE_EXIT numeric bitmask. No actual person-data was found; unchanged actual artifacts retained.

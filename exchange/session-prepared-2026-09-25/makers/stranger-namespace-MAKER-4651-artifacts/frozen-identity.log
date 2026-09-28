@@ -1,0 +1,17 @@
+*Landed copy: 3 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 24438a0fbbb0a73fbee6b84e607e085f858b1b65
+Author:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+AuthorDate: Mon Sep 28 14:31:58 2026 +0530
+Commit:     Codex <[an address-shaped token the person-data guard refuses, redacted]>
+CommitDate: Mon Sep 28 14:31:58 2026 +0530
+
+    feat: prepare bounded PID namespace qualification candidate
+    
+    PR55 Phase A only, T2 near proof truth. Add a stdlib Linux PID1 toy supervisor, strict record-consistency validator, new pure semantic controls and a bounded future qualification plan. Normal records require closed launching, successful leader/reaped-child exits and terminal ECHILD; validation never claims runtime qualification or Stage2 ceremony completion. No Docker, child-tree experiment, dependency install, database, full backend or actual qualification was run.
+    
+    Work manifest: tools/stranger_namespace.py; tools/STRANGER_NAMESPACE.md; packages/spine/tests/test_stranger_namespace.py; unchanged-generated ARCHITECTURE_MAP.md. Incumbent source/tests conserved. Historical hash-only draft failed 42 refusal assertions. Independent ordinary/bypass review and Phase B release remain pending; source preparation is not admission or a landing.
+    
+    Landing-Basis: unattended · PR55 and ruling100 · source-only namespace qualification candidate; independent checks and runtime qualification pending
+    Codex-Session: maker4651 · stranger-namespace · 2026-09-28
+    Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

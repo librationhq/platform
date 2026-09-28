@@ -1,0 +1,38 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "77475881def7f3594806c7e94623d0ab50b100c8",
+      "--head",
+      "b0208d8bd7ca400d7a0b82512598effb931a0d4f"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "map",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "diff",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/percard-sort-door/Libration AI Platform",
+      "diff",
+      "--check",
+      "77475881def7f3594806c7e94623d0ab50b100c8",
+      "b0208d8bd7ca400d7a0b82512598effb931a0d4f"
+    ],
+    "exit": 0
+  }
+]

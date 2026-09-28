@@ -1,0 +1,433 @@
+*Landed copy: 42 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_actual_supervisor_refuses_this_host_before_any_output (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_actual_supervisor_refuses_this_host_before_any_output) ... ok
+test_independent_positive_is_consistency_not_runtime_qualification (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_independent_positive_is_consistency_not_runtime_qualification) ... ok
+test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) ... 
+  test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{"attempt": "fictional-attempt') ... FAIL
+  test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{"attempt": "fictional-attempt') ... FAIL
+  test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{"attempt": "fictional-attempt') ... FAIL
+test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) ... 
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'failed'}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 100, 'outcome': 'complete'}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 0, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'foreign', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': True, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete', 'extra': 1}) ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='container_id') ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='created') ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='image_id') ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='namespace') ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='source_sha256') ... FAIL
+  test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='extra') ... FAIL
+test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) ... 
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='supervisor') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='namespace') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='scenario') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=1, field='identity') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='identity') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='exit_code') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='exit_code') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='identity') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=5, field='basis') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=5, field='launching_closed') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=2, field='attempt') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='source_sha256') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='seq') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=6, field='synthetic') ... FAIL
+  test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='exit_code') ... FAIL
+test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) ... 
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-start') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-leader') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-launch-close') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-leader-reap') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='empty-before-reaps') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='complete-before-empty') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-complete') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='duplicate-reap') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='event-after-complete') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='foreign-kind') ... FAIL
+  test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='failure') ... FAIL
+
+======================================================================
+FAIL: test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{"attempt": "fictional-attempt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 122, in test_public_file_boundary_refuses_missing_truncated_and_duplicate_json
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{"attempt": "fictional-attempt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 122, in test_public_file_boundary_refuses_missing_truncated_and_duplicate_json
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) (raw=b'{"attempt": "fictional-attempt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 122, in test_public_file_boundary_refuses_missing_truncated_and_duplicate_json
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'failed'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 100, 'outcome': 'complete'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 0, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'foreign', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': True, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (receipt={'schema': 1, 'attempt': 'fictional-attempt', 'source_sha256': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'events_bytes': 1344, 'events_sha256': 'c46fd309e69e50ee4118624076ddb409357b21ee72564a54ad050f49c9b85012', 'record_count': 7, 'outcome': 'complete', 'extra': 1})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 101, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError): ns.validate_records(raw, bad, binding)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='container_id')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 106, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='created')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 106, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='image_id')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 106, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='namespace')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 106, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='source_sha256')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 106, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) (binding_field='extra')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 106, in test_receipt_and_outer_binding_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='supervisor')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='namespace')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=0, field='scenario')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=1, field='identity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='identity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='exit_code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='exit_code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='identity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=5, field='basis')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=5, field='launching_closed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=2, field='attempt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=4, field='source_sha256')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='seq')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=6, field='synthetic')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) (index=3, field='exit_code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 90, in test_rehashed_identity_status_and_terminal_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-start')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-leader')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-launch-close')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-leader-reap')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='empty-before-reaps')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='complete-before-empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='missing-complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='duplicate-reap')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='event-after-complete')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='foreign-kind')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) (name='failure')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/platform-landing/Libration AI Platform/packages/spine/tests/test_stranger_namespace.py", line 72, in test_rehashed_lifecycle_corruptions_are_refused
+    with self.assertRaises(ValueError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.008s
+
+FAILED (failures=42)

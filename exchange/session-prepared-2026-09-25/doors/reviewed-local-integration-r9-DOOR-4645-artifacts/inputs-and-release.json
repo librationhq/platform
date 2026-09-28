@@ -1,0 +1,65 @@
+{
+  "inputs": [
+    {
+      "path": "briefs/reviewed-local-integration-r9-DOOR-4645.md",
+      "bytes": 3560,
+      "sha256": "aea86981576290f69c28d2086cfc0856ecf014e2d40918da61ff15d0f3485db5"
+    },
+    {
+      "path": "prepare-reviewed-integration-r9.py",
+      "bytes": 6332,
+      "sha256": "662ce6e297f23e0201a119838784f1e61949988bc16d0532a3afad4a541f09a3"
+    },
+    {
+      "path": "local-integration-inventory-r9.json",
+      "bytes": 6574,
+      "sha256": "1cb07969da8a9cfc4882c22a6590b98f6d9321e5eefc301086120868c530671f"
+    },
+    {
+      "path": "local-integration-inventory-r8.json",
+      "bytes": 6234,
+      "sha256": "7cae44b56f94771f093b1ee6f8ac31b586cfe0f4918fc991c83f679f481b195d"
+    },
+    {
+      "path": "local-integration-r9-ancestry-proof.json",
+      "bytes": 2955,
+      "sha256": "ea6e4fb9f16568d41320c46faa742fa3c835e31febeff4e15f96d5f79645326c"
+    },
+    {
+      "path": "integration-r9-unit-review-release.json",
+      "bytes": 4162,
+      "sha256": "b66cdf675c14b37cee8718f35f165b56316173d190fb33c5fe89f23780f16841"
+    },
+    {
+      "path": "reviewed-local-integration-r9-pick.log",
+      "bytes": 258,
+      "sha256": "b70f7bb0f57c8327dcab3f3d690bd62bb0d16f1dd6216c5066a7c908dfae0053"
+    },
+    {
+      "path": "reviewed-local-integration-r9-map.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "reviewed-local-integration-r9-all-five.log",
+      "bytes": 5963,
+      "sha256": "9d6cf56e82efc2fd80e7ad9428b83643caba90083f82c9954db63269b5e70717"
+    },
+    {
+      "path": "reviewed-local-integration-r9-diff.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "release": {
+    "head": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+    "tree": "260bdbaf3c95e88029760b3592192b4e0f148806",
+    "branch": "codex/reviewed-local-integration-r9-door-4645",
+    "status": "",
+    "prior_PR51_branch": "77475881def7f3594806c7e94623d0ab50b100c8",
+    "prior_PR48_branch": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "preserved_R7_ancestor": "dedb9b2348e1ca6d21e257206b641fc69df990c0",
+    "runtime_lease_acquired": false,
+    "background_work": false
+  }
+}

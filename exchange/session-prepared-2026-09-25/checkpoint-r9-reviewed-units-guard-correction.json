@@ -1,0 +1,8 @@
+{
+  "failure": "Original checkpoint stopped after staging: complete raw R9 all-five output contains its own truncated-declaration trailing spaces and was outside the existing exact raw-output whitelist. No commit occurred.",
+  "source_unchanged": true,
+  "preserved_initial_diff_check": "checkpoint-r9-reviewed-units-initial-whitespace.log",
+  "raw_all_five_sha256": "9d6cf56e82efc2fd80e7ad9428b83643caba90083f82c9954db63269b5e70717",
+  "copied_raw_log_byte_equal": true,
+  "repair": "Retain initial script/failure. Add only the exact measured R9 all-five log path to raw-evidence whitespace allowance, preserve logs. Resume already-owned index only after every staged blob equals its working file; distinguish tracked modifications from staged additions. All scope/privacy/append-only/author guards retained. No product/sealed gate changed."
+}

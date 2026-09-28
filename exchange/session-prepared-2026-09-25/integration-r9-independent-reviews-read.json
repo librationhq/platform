@@ -1,0 +1,48 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "ordinary_bounded_safe": true,
+  "bypass_bounded_safe": true,
+  "composition_bounded_safe": true,
+  "all_leases_released": true,
+  "parent_accepted_complete_accounts": true,
+  "reports": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reviewed-local-integration-r9-DOOR-4645.md",
+      "bytes": 14898,
+      "sha256": "68ef73b292e3085b55f9217aca2da0afb99207939280353f21ace5541dbd0732"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-explain-verdict-CURE-4651.md",
+      "bytes": 9427,
+      "sha256": "13dfaf797a34936b2514808e720ff20bb996b3226a68622c43692d71724a1690"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-explain-verdict-DOOR-4645.md",
+      "bytes": 13198,
+      "sha256": "d9910fbdca8d92f67f933ce598ddd6a29eb03ae090c24812a9ee4c8bf246f2da"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/stranger-explain-BYPASS-root.md",
+      "bytes": 6111,
+      "sha256": "fb36369048e33657a4305f7ed4d105a5780bf0cc126459006e95cd84a03fbff2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/as-recorded-ledger-MAKER-4650.md",
+      "bytes": 12089,
+      "sha256": "b990ff718c736e07afdf6bd01f13ba4543be6a9b7a4d0d8160b8f7aa511b4a98"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-ledger-DOOR-4651.md",
+      "bytes": 12881,
+      "sha256": "05099ea5bd9e6173283564efe2191f3f277b190d1ac5077ea49fd18653890ded"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/as-recorded-ledger-BYPASS-root.md",
+      "bytes": 4406,
+      "sha256": "426845812077a6eee2e73295002cccfb7f52827ad4fc3f4db8e480a5b3fbe0ca"
+    }
+  ],
+  "limits": "Bounded source reviews only; actual R9 full oracle not yet run; no Stage2/ceremony/admission/external action."
+}

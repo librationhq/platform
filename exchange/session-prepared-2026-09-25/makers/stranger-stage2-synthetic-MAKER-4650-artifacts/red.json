@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_stranger_ceremony"
+  ],
+  "exit": 1,
+  "start_unix": 1790584201.219742,
+  "elapsed": 0.08400511741638184
+}

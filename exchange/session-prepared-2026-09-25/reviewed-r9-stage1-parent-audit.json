@@ -1,0 +1,627 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "run_id": "c6e5ddc49f0b4aa3ae972f995b69f79c",
+  "replay_exit": 0,
+  "ordinary_tests_run": 6,
+  "ordinary_test_output": "test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG (packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG) ... ok\ntest_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT (packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT) ... ok\ntest_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them (packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them) ... ok\ntest_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night (packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night) ... ok\ntest_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE (packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE) ... ok\ntest_the_LEDGER_tells_the_truth (packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 107.932s\n\nOK\n",
+  "ordinary_was_successful": true,
+  "tests_complete": true,
+  "evidence_complete": true,
+  "ceremony_complete": false,
+  "elapsed_seconds": 109.76812737499131,
+  "finished": "2026-09-28T09:01:48.948286+00:00",
+  "event_counts": {
+    "provenance": 1,
+    "startTestRun": 1,
+    "startTest": 6,
+    "original-response": 10,
+    "cli-start": 14,
+    "original-cli": 14,
+    "addSuccess": 6,
+    "stopTest": 6,
+    "addSubTest": 1,
+    "stopTestRun": 1,
+    "original-verified": 10
+  },
+  "complete_file_digests_verified": 89,
+  "controls": [
+    {
+      "sequence": 5,
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "mode": "ordinary",
+      "verdict": "GREEN: 7 anchored card(s); all 121 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "sequence": 8,
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [canonical]: event seq 1 \u2014 the canonical bytes do not reflect the event's own columns"
+    },
+    {
+      "sequence": 14,
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "mode": "ordinary",
+      "verdict": "GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "sequence": 17,
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [canonical]: event seq 23 \u2014 the canonical bytes do not reflect the event's own columns"
+    },
+    {
+      "sequence": 23,
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "mode": "ordinary",
+      "verdict": "GREEN: 1 anchored card(s); all 46 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "sequence": 26,
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [canonical]: event seq 26 \u2014 the canonical bytes do not reflect the event's own columns"
+    },
+    {
+      "sequence": 32,
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "mode": "ordinary",
+      "verdict": "GREEN: 6 anchored card(s); all 52 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "sequence": 35,
+      "label": "rewrite",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [canonical]: event seq 52 \u2014 the canonical bytes do not reflect the event's own columns"
+    },
+    {
+      "sequence": 41,
+      "label": "primary",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "mode": "ordinary",
+      "verdict": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "sequence": 44,
+      "label": "flipped.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [canonical]: event seq 44 \u2014 the canonical bytes do not reflect the event's own columns"
+    },
+    {
+      "sequence": 46,
+      "label": "rewritten.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [truncation]: the chain head is seq 44, the pinned seq, but its row_hash is not the pinned row_hash \u2014 the head, or an earlier event with the chain re-derived after it, was rewritten"
+    },
+    {
+      "sequence": 48,
+      "label": "rewritten-unpinned.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ordinary",
+      "verdict": "RED [merkle]: card 85cf16ef-67d4-4a97-b5e7-292fdd2f1fd3 \u2014 no checkpoint carries this card's recomputed Merkle root"
+    },
+    {
+      "sequence": 50,
+      "label": "honest-ess.json",
+      "returncode": 0,
+      "expected_returncode": 0,
+      "mode": "ESS-emulation",
+      "verdict": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)"
+    },
+    {
+      "sequence": 52,
+      "label": "planted.json",
+      "returncode": 1,
+      "expected_returncode": 1,
+      "mode": "ESS-emulation",
+      "verdict": "RED [timestamp]: card 85cf16ef-67d4-4a97-b5e7-292fdd2f1fd3 \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path"
+    }
+  ],
+  "exports": {
+    "additional_cli": 0,
+    "original_cli": 14,
+    "original_responses": 10,
+    "originals_verified": 10
+  },
+  "unchanged_stage1_raw_validator_passed": true,
+  "raw_unchanged_by_validation": true,
+  "observed_containers": 5,
+  "unique_volumes": 5,
+  "absence_checks": 10,
+  "all_observed_absent": true,
+  "ports_free": true,
+  "source_clean": true,
+  "descendant_closure": "unmeasured",
+  "raw_archive": "~/.codex/visualizations/2026/09/27/01a0e4cf-a8dd-7192-a269-3dc3f201f094/private-evidence/reviewed-r9-stage1-replay",
+  "raw_files": [
+    {
+      "path": "capture/blobs/012f107f447fb648b80332fdaa62f23a58d0e278e0d45ed0d378750784e51f96",
+      "bytes": 81239,
+      "sha256": "012f107f447fb648b80332fdaa62f23a58d0e278e0d45ed0d378750784e51f96"
+    },
+    {
+      "path": "capture/blobs/05d2b71baf10b275f37292ca940b86d6ddc7527668103d80f2d0d4fab2a39348",
+      "bytes": 1123,
+      "sha256": "05d2b71baf10b275f37292ca940b86d6ddc7527668103d80f2d0d4fab2a39348"
+    },
+    {
+      "path": "capture/blobs/0bafb1010b0ff6d4021fa9def3c35df04a4979375184788fb769ca83168dad92",
+      "bytes": 156515,
+      "sha256": "0bafb1010b0ff6d4021fa9def3c35df04a4979375184788fb769ca83168dad92"
+    },
+    {
+      "path": "capture/blobs/3e274d77b8e69d71bfbedcaeaad008c2eba07b7637899340f2c35231b39e7a5e",
+      "bytes": 153091,
+      "sha256": "3e274d77b8e69d71bfbedcaeaad008c2eba07b7637899340f2c35231b39e7a5e"
+    },
+    {
+      "path": "capture/blobs/3f6083ddbcc927872f43d2ba87208d88055602b17a92b0546e57cfc010ca8d2f",
+      "bytes": 1123,
+      "sha256": "3f6083ddbcc927872f43d2ba87208d88055602b17a92b0546e57cfc010ca8d2f"
+    },
+    {
+      "path": "capture/blobs/423fc57c2d9181ee3cfc5795f7e9bcc98b26d7900b203a006e38db5a91c0bf4a",
+      "bytes": 77220,
+      "sha256": "423fc57c2d9181ee3cfc5795f7e9bcc98b26d7900b203a006e38db5a91c0bf4a"
+    },
+    {
+      "path": "capture/blobs/561c97642de49f1863158297e5addef4983b16982525217735814f56f49fb028",
+      "bytes": 75455,
+      "sha256": "561c97642de49f1863158297e5addef4983b16982525217735814f56f49fb028"
+    },
+    {
+      "path": "capture/blobs/5d571615866d525b0ef202ca81852c79df22bfee3efa5a38a3416f3391c8abeb",
+      "bytes": 90477,
+      "sha256": "5d571615866d525b0ef202ca81852c79df22bfee3efa5a38a3416f3391c8abeb"
+    },
+    {
+      "path": "capture/blobs/666b1fbac82531918519fcfaf32a398a5a6ad588be9fb585c1e48614d083f946",
+      "bytes": 1123,
+      "sha256": "666b1fbac82531918519fcfaf32a398a5a6ad588be9fb585c1e48614d083f946"
+    },
+    {
+      "path": "capture/blobs/6ac674d46a0c179fbf8be9f31fbafd581236338824150c35085b901079f77432",
+      "bytes": 77220,
+      "sha256": "6ac674d46a0c179fbf8be9f31fbafd581236338824150c35085b901079f77432"
+    },
+    {
+      "path": "capture/blobs/7e66b3e375fe770c58d99efdda09fd1b844d0bd204f8fa7009cae48ab0b23f93",
+      "bytes": 220250,
+      "sha256": "7e66b3e375fe770c58d99efdda09fd1b844d0bd204f8fa7009cae48ab0b23f93"
+    },
+    {
+      "path": "capture/blobs/883a85678785cfdb8bb0d64d528e5d12a19b39bf87f914f29ac3061872ff8db5",
+      "bytes": 88317,
+      "sha256": "883a85678785cfdb8bb0d64d528e5d12a19b39bf87f914f29ac3061872ff8db5"
+    },
+    {
+      "path": "capture/blobs/8c04df9b1429ebb21cbcfca17b50bf939ba86430a9716a5fc02d4c19f18804f1",
+      "bytes": 225273,
+      "sha256": "8c04df9b1429ebb21cbcfca17b50bf939ba86430a9716a5fc02d4c19f18804f1"
+    },
+    {
+      "path": "capture/blobs/a8a1c9441918edb181d699cd4a29aee5e28c901fd5ff75783ccb24836903633a",
+      "bytes": 83114,
+      "sha256": "a8a1c9441918edb181d699cd4a29aee5e28c901fd5ff75783ccb24836903633a"
+    },
+    {
+      "path": "capture/blobs/aec96fd1a49ed2b9d3b2614a5e80e4facbdb90a96af3aaf6a42c4b77f923c137",
+      "bytes": 1123,
+      "sha256": "aec96fd1a49ed2b9d3b2614a5e80e4facbdb90a96af3aaf6a42c4b77f923c137"
+    },
+    {
+      "path": "capture/blobs/dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6",
+      "bytes": 137,
+      "sha256": "dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6"
+    },
+    {
+      "path": "capture/blobs/e10a56381938f67beea1fbb180630b3f22d0d7505882b6b402bbfaefbe7ab4a7",
+      "bytes": 77130,
+      "sha256": "e10a56381938f67beea1fbb180630b3f22d0d7505882b6b402bbfaefbe7ab4a7"
+    },
+    {
+      "path": "capture/blobs/f231fc1bd59f04bb184762080537b329c18987512a04759c0e375a4e25b6c6f9",
+      "bytes": 77440,
+      "sha256": "f231fc1bd59f04bb184762080537b329c18987512a04759c0e375a4e25b6c6f9"
+    },
+    {
+      "path": "capture/blobs/fb03883de94656c1133bf580344fa88dd06ad810c21b35d0145031e3fbf8970f",
+      "bytes": 1123,
+      "sha256": "fb03883de94656c1133bf580344fa88dd06ad810c21b35d0145031e3fbf8970f"
+    },
+    {
+      "path": "capture/event-00000.json",
+      "bytes": 3612,
+      "sha256": "1b9a7e527262d8cc6f9dc1940ec4dbc33f1cd564577a18938dfd4ca4f1f494da"
+    },
+    {
+      "path": "capture/event-00001.json",
+      "bytes": 138,
+      "sha256": "9f8f56f25b6e2e7785fa41306d2e37932f88ab29845ebb7ec7cd529f8182073b"
+    },
+    {
+      "path": "capture/event-00002.json",
+      "bytes": 273,
+      "sha256": "dd1dd68ee8718e2a33156eb5b77f978ebdb515fee3930f741ea37739699256c7"
+    },
+    {
+      "path": "capture/event-00003.json",
+      "bytes": 1430,
+      "sha256": "a2f77c94ad62fbd2c6cc2635db87ae45dea25aa13babc08421d1c0f4021fcb64"
+    },
+    {
+      "path": "capture/event-00004.json",
+      "bytes": 1402,
+      "sha256": "200a59b0f8a0489c0a77762f28f5ea9299d6e3f8d71a02ab181f7e1fc25011aa"
+    },
+    {
+      "path": "capture/event-00005.json",
+      "bytes": 2679,
+      "sha256": "82f19b274e2ccff36616974dd6ef5d8055b318272728d305c5408c65bd22e5f9"
+    },
+    {
+      "path": "capture/event-00006.json",
+      "bytes": 1432,
+      "sha256": "64e1193cf53e92e90b07b7ca2e16b1f2c18c4c5164f1e164deeb9be2be37bca2"
+    },
+    {
+      "path": "capture/event-00007.json",
+      "bytes": 1405,
+      "sha256": "a770b02a7f7618185b1230ff344db93d6941cdd17fc09cb3747733b9f9916ce6"
+    },
+    {
+      "path": "capture/event-00008.json",
+      "bytes": 1775,
+      "sha256": "c0f3f8a3c20b40253d14ec92566b9525368364c8c662c9970c7815693276f52c"
+    },
+    {
+      "path": "capture/event-00009.json",
+      "bytes": 274,
+      "sha256": "677f02c582fbef27f7768ee5f6cf3a15fc93d40232a5fe216e78f80e314a0833"
+    },
+    {
+      "path": "capture/event-00010.json",
+      "bytes": 273,
+      "sha256": "6054ba33d4abd3eefda6d4daa4a40cf7ad6713d75340e0b9512609ff578dbaf7"
+    },
+    {
+      "path": "capture/event-00011.json",
+      "bytes": 292,
+      "sha256": "293a15f45952babc5c96a671cbe2f53140d53580675816c0ca48c28aa7741a43"
+    },
+    {
+      "path": "capture/event-00012.json",
+      "bytes": 1446,
+      "sha256": "cf0cd55dff360f1da8fbfb24ddd19600a79ff84362085602a966bcfdb3a41053"
+    },
+    {
+      "path": "capture/event-00013.json",
+      "bytes": 1420,
+      "sha256": "16a8c93989796c8fbd925c1fd442cecd350966f2b8dead71d5d06246d9c4bf62"
+    },
+    {
+      "path": "capture/event-00014.json",
+      "bytes": 2314,
+      "sha256": "5efd52b9222016d6bfb4261bea37404831d133118f7121b688d8381db8e3e000"
+    },
+    {
+      "path": "capture/event-00015.json",
+      "bytes": 1448,
+      "sha256": "75ba79edb5d8936ec3aee34193d5f1640cb7202c452d89fc98a1cbbeb7bd99a4"
+    },
+    {
+      "path": "capture/event-00016.json",
+      "bytes": 1423,
+      "sha256": "47ab6097d2802caa7969cd8dac321a5b2e16ed8d3600fdf407badc908768f5dc"
+    },
+    {
+      "path": "capture/event-00017.json",
+      "bytes": 1793,
+      "sha256": "78d4c38a9a16afdff2ceffa582a3e9ecf14b917d3fd5a3d6b0b15f93a86f389d"
+    },
+    {
+      "path": "capture/event-00018.json",
+      "bytes": 293,
+      "sha256": "9dab50e89f843cce5f86de6d7254c21bb87405ac00b3acd5b671aee1974e4156"
+    },
+    {
+      "path": "capture/event-00019.json",
+      "bytes": 291,
+      "sha256": "9c76f248a666ec5ae4570dcfd89c50f5d6e4f71aeedab61f0d8cadd36d094b91"
+    },
+    {
+      "path": "capture/event-00020.json",
+      "bytes": 296,
+      "sha256": "851c3e6657c71946b98239fc461cc796e903af66e1a307e2c9cfb6bd3902bc2d"
+    },
+    {
+      "path": "capture/event-00021.json",
+      "bytes": 1449,
+      "sha256": "bcf3820e03d1008676a5878606936e4fbb3e6c80744ceffac0ca34f9b13a1035"
+    },
+    {
+      "path": "capture/event-00022.json",
+      "bytes": 1423,
+      "sha256": "e18b4bbf8bb30350dca1917c4cbc74cf385f3ca402bdaac203541414f2ee9cab"
+    },
+    {
+      "path": "capture/event-00023.json",
+      "bytes": 1936,
+      "sha256": "3f533c030a2ba66e5f8a88a4626a6faae32692ad8a89187ac99e718388a96099"
+    },
+    {
+      "path": "capture/event-00024.json",
+      "bytes": 1451,
+      "sha256": "060d7ba3d50b3c9e747afcec96426fed2cd773e27c044343874ccbfabb29e72b"
+    },
+    {
+      "path": "capture/event-00025.json",
+      "bytes": 1420,
+      "sha256": "5f03c6524d100a6934ae79d307a02a3544bcdc732fc5482dddc809be814fdd22"
+    },
+    {
+      "path": "capture/event-00026.json",
+      "bytes": 1790,
+      "sha256": "802557529e9d548ff66ad133b0f14bfc23a6cddbb2c8d383e672d496fa5990fe"
+    },
+    {
+      "path": "capture/event-00027.json",
+      "bytes": 297,
+      "sha256": "c738677b323d0a70ea3ff25c9e9e63e85247c161192bf25af1f2716e7b9e281e"
+    },
+    {
+      "path": "capture/event-00028.json",
+      "bytes": 295,
+      "sha256": "7ee4d94a88f48053879ec31f980e892ddb7de68a44aaa059b09659ebc76ceb54"
+    },
+    {
+      "path": "capture/event-00029.json",
+      "bytes": 311,
+      "sha256": "c6013652685829457c1abdc6bfd197d84a8885bfacef828ac84f788bf98565a5"
+    },
+    {
+      "path": "capture/event-00030.json",
+      "bytes": 1464,
+      "sha256": "aa378d7436d997e97b2213e810a74fa560315e3e6e2c1972770bc71c70e6ace4"
+    },
+    {
+      "path": "capture/event-00031.json",
+      "bytes": 1438,
+      "sha256": "479b31ee1c8c3fc768e917d933eb1abccfd1907d2ba08760a30c9b87cf9a3221"
+    },
+    {
+      "path": "capture/event-00032.json",
+      "bytes": 2586,
+      "sha256": "35dbbc8841f38c9e5ed8f7c0e1b2660f90cddef71a0e20bcaf977a215ef4df35"
+    },
+    {
+      "path": "capture/event-00033.json",
+      "bytes": 1466,
+      "sha256": "79189ffceddb377a710e8cae54ee5d4b4bbdb35e1e4928f165fefcea7c7b64b8"
+    },
+    {
+      "path": "capture/event-00034.json",
+      "bytes": 1347,
+      "sha256": "3ed7eb543532972e27c6ec547214865893cd6b96fa4f0651a95288bc9368799c"
+    },
+    {
+      "path": "capture/event-00035.json",
+      "bytes": 1652,
+      "sha256": "6a3cf5ed957c29155ad2f290b6e6ee876264260b895e030049ab624b61a2083d"
+    },
+    {
+      "path": "capture/event-00036.json",
+      "bytes": 312,
+      "sha256": "61a93a747ceec79a5a7bf6585931af1840a6d42a6c7349a6b21886d1440c7898"
+    },
+    {
+      "path": "capture/event-00037.json",
+      "bytes": 310,
+      "sha256": "91d5e7ba93af821641aecabd28df3155a41b7a75bbfdedb2e5b4093fc81f29fe"
+    },
+    {
+      "path": "capture/event-00038.json",
+      "bytes": 301,
+      "sha256": "ee2259e3da2d0c7c8c10c15ea35d1fd0f6d3707d48cc1c9b62d1ec40aa18286b"
+    },
+    {
+      "path": "capture/event-00039.json",
+      "bytes": 1454,
+      "sha256": "37e224424d7ded46800046a91f0af73428ddef2d839a0fb107e44c782a8679ce"
+    },
+    {
+      "path": "capture/event-00040.json",
+      "bytes": 1428,
+      "sha256": "6b1e131b553c9bdcfc4499a9779dc1613b168792901a512b092d389424846bee"
+    },
+    {
+      "path": "capture/event-00041.json",
+      "bytes": 1941,
+      "sha256": "0ede05802a4386b63e667810c6d53cc92c4c54220ca7115c3b1cc5ce4c411f8b"
+    },
+    {
+      "path": "capture/event-00042.json",
+      "bytes": 1456,
+      "sha256": "fbc93256ea390a544378b5f6f11476ddfaf858602bc749f3bab4e799a6180224"
+    },
+    {
+      "path": "capture/event-00043.json",
+      "bytes": 1423,
+      "sha256": "093fa7bdac3b12364860cb9d68e9a779106180d40ad99bba5ff422de07a1f127"
+    },
+    {
+      "path": "capture/event-00044.json",
+      "bytes": 1839,
+      "sha256": "d1c63cfedb9c7c4d352d161d77ce89bf97938a8e7ece22b03e129ae19e4c6de6"
+    },
+    {
+      "path": "capture/event-00045.json",
+      "bytes": 1427,
+      "sha256": "3c65bd684ff591522fa3cad05381d19420450fc655891a3a91211065ac10197f"
+    },
+    {
+      "path": "capture/event-00046.json",
+      "bytes": 1938,
+      "sha256": "08978f32354fc77197d6447fa8150cc34ec2ae903e2add4a7c0a2c2a6d536131"
+    },
+    {
+      "path": "capture/event-00047.json",
+      "bytes": 1352,
+      "sha256": "893b994ba771a7639b5f748cfe32ee4e0fb6de7bd0e6eda88869d651cd5a07e2"
+    },
+    {
+      "path": "capture/event-00048.json",
+      "bytes": 1727,
+      "sha256": "43f317ef66f266fdc3b2f470b3dc9f94faa7cec3554b9fe4b39633b5cf3ca808"
+    },
+    {
+      "path": "capture/event-00049.json",
+      "bytes": 1559,
+      "sha256": "780c9fcc659b5979f7e7a49a2e3e51c3f5c6f9c342257a072addc0422e3d4317"
+    },
+    {
+      "path": "capture/event-00050.json",
+      "bytes": 3099,
+      "sha256": "c40bc23e322228cef6b109d1596a1804fbe1ec95c1ef3123528aa1ec98218864"
+    },
+    {
+      "path": "capture/event-00051.json",
+      "bytes": 1553,
+      "sha256": "e6ba6b722f4a2e13d4d40e73a7f60a315b931a5ed97fba253832dfa6b290f3d2"
+    },
+    {
+      "path": "capture/event-00052.json",
+      "bytes": 3015,
+      "sha256": "c6bf49fd8e09ca917b21358414ba9db63e5bc3a7f6896371c0d70b2b599fa50d"
+    },
+    {
+      "path": "capture/event-00053.json",
+      "bytes": 302,
+      "sha256": "fb5dc22a61cc322d19388b67c6f5342c5ff8f57f899bdfc1c1f77c7dc4fad312"
+    },
+    {
+      "path": "capture/event-00054.json",
+      "bytes": 300,
+      "sha256": "3c6a63278159bbb2b59d4baf6e25e39844e0d851cb9372b83aea8cc70104ec72"
+    },
+    {
+      "path": "capture/event-00055.json",
+      "bytes": 249,
+      "sha256": "1fcabe849dc9f85e766ccbf75c774340ee084fd4b92f5a7b1d219a04f4727c6f"
+    },
+    {
+      "path": "capture/event-00056.json",
+      "bytes": 436,
+      "sha256": "d3ca0be9010141e19a99eb9c0d5cca45b68ed7f4fd7273bf227f234767907f74"
+    },
+    {
+      "path": "capture/event-00057.json",
+      "bytes": 250,
+      "sha256": "c2a83bcf8ab4796a2316a18e5b5712e8a45c3fe7d95a343de11b234cb15854fe"
+    },
+    {
+      "path": "capture/event-00058.json",
+      "bytes": 248,
+      "sha256": "2967b7adcaf16b3d45bedbcf30f51f6eeb58d302874dd66d95244d9bf0ee0504"
+    },
+    {
+      "path": "capture/event-00059.json",
+      "bytes": 138,
+      "sha256": "2cbdf47445fbadc2b356d7d235ea1579d117bf0f237b1c89174601e8433f539b"
+    },
+    {
+      "path": "capture/event-00060.json",
+      "bytes": 476,
+      "sha256": "20eb4463f6fa97f3ba6ac7a0d6863f8602978b7810ba30ef0818ca38cce211cc"
+    },
+    {
+      "path": "capture/event-00061.json",
+      "bytes": 478,
+      "sha256": "5edb103413387db09bd700bb935518ead87d14ad6ddc5a2af68c54f995d0d9d6"
+    },
+    {
+      "path": "capture/event-00062.json",
+      "bytes": 512,
+      "sha256": "50f68a514c7a24fe3df1b1f804b9ebe015b7a870a40989603fcb1a3a0e372fcd"
+    },
+    {
+      "path": "capture/event-00063.json",
+      "bytes": 514,
+      "sha256": "6a041fe1b5980af54aeb1d7f2133d149a56047288f299fe399707e2478b8791a"
+    },
+    {
+      "path": "capture/event-00064.json",
+      "bytes": 520,
+      "sha256": "6a112e806a20dc008d913b03cd7dccc3239affdc73521b7af09cf9bc7e3a202e"
+    },
+    {
+      "path": "capture/event-00065.json",
+      "bytes": 522,
+      "sha256": "cf9e1b41e4a797568c25a58c65d8986a94db454f52f9c9000fab157a376997a5"
+    },
+    {
+      "path": "capture/event-00066.json",
+      "bytes": 550,
+      "sha256": "c78a4ea3c8338cc5288506e1f465a6cfbfcfb34bf34373f1bb057caed522e5d9"
+    },
+    {
+      "path": "capture/event-00067.json",
+      "bytes": 552,
+      "sha256": "f8efc271f17744f5aaf0f441f48f63f58a3477cc4cf83db1560883314d1bf34d"
+    },
+    {
+      "path": "capture/event-00068.json",
+      "bytes": 530,
+      "sha256": "0015b73c6d1e0a8898af1924931175033dc0f51129e22487a05c0ac96b0051aa"
+    },
+    {
+      "path": "capture/event-00069.json",
+      "bytes": 532,
+      "sha256": "02c1eb0d0881d6f8b9a961810c8c7229fb76f7d86d58a53cee959510fbbf0af5"
+    },
+    {
+      "path": "result.json",
+      "bytes": 12687,
+      "sha256": "791a1b55ca3ac742d2d8f96a03bb999918669af093a1fd997d56f81c56fed5b6"
+    },
+    {
+      "path": "stderr.txt",
+      "bytes": 271,
+      "sha256": "343b0a9c2becdc600364e2fc4b9fdedb5dc2d56f93f643766031b1e82f534ab2"
+    },
+    {
+      "path": "stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "supervisor.json",
+      "bytes": 217,
+      "sha256": "d376d4bfbe7e4475c0918569b1a41f0714a666d09c08877f822c7dc33a19d694"
+    }
+  ],
+  "limits": "Local development replay, borrowed dependencies; 350ms exact-name observation, no universal descendant/missed-resource/host-loss guarantee. Private original archive is byte-identical outside public-cloud repository. Future repository derivatives are not raw originals and do not revalidate original provenance. No full M5 ceremony or capability promotion."
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "argv": [
+      "/usr/libexec/PlistBuddy",
+      "-c",
+      "Print :CFBundleShortVersionString",
+      "/Applications/Docker.app/Contents/Info.plist"
+    ],
+    "exit": 0,
+    "stdout": "4.91.0\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "man",
+      "-w",
+      "eslogger"
+    ],
+    "exit": 0,
+    "stdout": "/usr/share/man/man1/eslogger.1\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "man",
+      "-w",
+      "dtrace"
+    ],
+    "exit": 0,
+    "stdout": "/usr/share/man/man1/dtrace.1\n",
+    "stderr": ""
+  }
+]

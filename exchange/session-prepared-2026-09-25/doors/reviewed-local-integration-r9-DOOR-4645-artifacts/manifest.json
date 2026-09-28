@@ -1,0 +1,55 @@
+{
+  "source": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "files": [
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/all-five.log",
+      "bytes": 6295,
+      "sha256": "8a497122e4e86df52a35650939ef6889d61615e53c4e964f97b4b71b4578008a"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/audit.py",
+      "bytes": 7291,
+      "sha256": "13adc2e064808ccbca207fa76053c42f00481384c1f8bd8bd5d4588d8383a5df"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/delta-numstat.txt",
+      "bytes": 276,
+      "sha256": "2b4f2fec0684ac64825b812322a0e9435390f25de6a6fd251f21421cc2a4ba3d"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/delta.diff",
+      "bytes": 36329,
+      "sha256": "7286b15a989c9e88ff0ea08ee0d0a5709fb49506cc5752a169ee484f5afeeffb"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/diff.log",
+      "bytes": 348,
+      "sha256": "d72f00b78cb68fc8663eb9decfee59ee865ff55d80ae5b57189b9a5f14f20119"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/inputs-and-release.json",
+      "bytes": 2242,
+      "sha256": "bc0482371b46c301a58b2568cae34257e7fef6eba1deb6ec67351799d46c5f95"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/map.log",
+      "bytes": 288,
+      "sha256": "1613a06be6f17e3e29c6ff80bea28a8d4a8bf765f9f7714a4c904fd779666355"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/new-commits.txt",
+      "bytes": 2707,
+      "sha256": "3a92adccef27208309bea4fef84b6322e9794642597ad94251bfb8ea8943b278"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/source-composition.json",
+      "bytes": 44537,
+      "sha256": "3b7c2965bc753ce87fbbf3ffd48bfad70994284cff5bbde5a5a854fa010cbc5e"
+    },
+    {
+      "path": "doors/reviewed-local-integration-r9-DOOR-4645-artifacts/static-results.json",
+      "bytes": 266,
+      "sha256": "8adfcf49de2051d27f94bf9a98de6fbc574518779509523a6753816f1c8e14d2"
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "source": "b0208d8bd7ca400d7a0b82512598effb931a0d4f",
+  "scope": "Independent fictional public-function model and record corruptions; no maker fixture or command-plan factory, no DB/Docker/backend acquisition. Canonical parser reused directly. Two exploratory boundaries record acceptance without deciding contract from an invented expectation.",
+  "cases": [
+    {
+      "case": "lawful",
+      "model_valid": true,
+      "expected_model_valid": true,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": []
+    },
+    {
+      "case": "stage_missing",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "stages: Refused: missing or duplicated stage"
+      ]
+    },
+    {
+      "case": "stage_duplicate",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "stages: Refused: missing or duplicated stage"
+      ]
+    },
+    {
+      "case": "stage_failed",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage"
+      ]
+    },
+    {
+      "case": "source_drift",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "identity: Refused: source, mode, finalization or summary claim differs",
+        "stages: Refused: failed, unknown, reordered, changed or foreign stage",
+        "resources: Refused: unknown/imported/lost observation or cleanup error",
+        "copy: Refused: foreign payload"
+      ]
+    },
+    {
+      "case": "nonstory_promoted",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "claims: Refused: aggregate or unsupported named observation"
+      ]
+    },
+    {
+      "case": "row_state_promoted",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "claims: Refused: claim identity/state/promotion"
+      ]
+    },
+    {
+      "case": "resource_unknown",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "resources: Refused: unknown or unresolved object"
+      ]
+    },
+    {
+      "case": "resource_cleanup_failure",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "resources: Refused: unknown/imported/lost observation or cleanup error"
+      ]
+    },
+    {
+      "case": "wrong_run_receipt",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "copy: Refused: missing or foreign acknowledgement"
+      ]
+    },
+    {
+      "case": "receipt_numeric_ack",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "copy: Refused: unknown acknowledgement"
+      ]
+    },
+    {
+      "case": "summary_promotion",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "identity: Refused: source, mode, finalization or summary claim differs"
+      ]
+    },
+    {
+      "case": "stage1_promotion",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "identity: Refused: Stage1 scope promotion"
+      ]
+    },
+    {
+      "case": "public_ca_changed",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "copy: Refused: export/CA/proof transformation"
+      ]
+    },
+    {
+      "case": "raw_truncation",
+      "model_valid": false,
+      "expected_model_valid": false,
+      "matches_expected": true,
+      "all_real_claims_false": true,
+      "refusals": [
+        "copy: Refused: payload bytes differ"
+      ]
+    },
+    {
+      "case": "bool_index",
+      "model_valid": true,
+      "expected_model_valid": false,
+      "matches_expected": false,
+      "all_real_claims_false": true,
+      "refusals": []
+    },
+    {
+      "case": "numeric_stage1_false",
+      "model_valid": true,
+      "expected_model_valid": false,
+      "matches_expected": false,
+      "all_real_claims_false": true,
+      "refusals": []
+    },
+    {
+      "case": "arbitrary_redaction_label",
+      "model_valid": true,
+      "expected_model_valid": null,
+      "matches_expected": null,
+      "all_real_claims_false": true,
+      "refusals": []
+    },
+    {
+      "case": "symlink_anchor",
+      "model_valid": true,
+      "expected_model_valid": null,
+      "matches_expected": null,
+      "all_real_claims_false": true,
+      "refusals": []
+    }
+  ],
+  "unambiguous_mismatches": [
+    "bool_index",
+    "numeric_stage1_false"
+  ],
+  "all_real_claims_false": true
+}

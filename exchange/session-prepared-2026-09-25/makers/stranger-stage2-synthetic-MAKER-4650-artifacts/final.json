@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_stranger_ceremony",
+    "packages.spine.tests.test_stranger",
+    "packages.spine.tests.test_suite_integrity",
+    "packages.spine.tests.test_tenancy_guard.CensusDetectionTest"
+  ],
+  "exit": 0,
+  "start_unix": 1790584643.255064,
+  "elapsed": 62.699962854385376,
+  "scope": "synthetic and static only; no DB, Docker, acquisition or replay"
+}

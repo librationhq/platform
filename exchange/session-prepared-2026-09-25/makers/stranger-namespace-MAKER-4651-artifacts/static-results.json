@@ -1,0 +1,87 @@
+*Landed copy: 5 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "77475881def7f3594806c7e94623d0ab50b100c8",
+      "--head",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "map-check",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "diff-check",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--check",
+      "77475881def7f3594806c7e94623d0ab50b100c8",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "frozen-diff",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "77475881def7f3594806c7e94623d0ab50b100c8",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "frozen-numstat",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--numstat",
+      "77475881def7f3594806c7e94623d0ab50b100c8",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "frozen-identity",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "show",
+      "-s",
+      "--format=fuller",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "name": "frozen-status",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "status",
+      "--porcelain"
+    ],
+    "exit": 0
+  }
+]

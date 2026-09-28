@@ -1,0 +1,106 @@
+[
+  {
+    "path": "packages/spine/tests/db_util.py",
+    "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+    "excerpts": [
+      {
+        "start": 20,
+        "end": 31,
+        "text": "20: #: byte for byte**, so `python3 -m unittest discover -s packages/spine/tests`\n21: #: run by hand is unchanged: same container name, same 5501. The shard runner\n22: #: numbers its workers from 1 precisely so it can never collide with a\n23: #: hand-run legacy suite on the same machine.\n24: WORKER = int(os.environ.get(\"SPINE_TEST_WORKER\", \"0\"))\n25: CONTAINER = \"spine-intake-test-pg\" + (f\"-{WORKER}\" if WORKER else \"\")\n26: PORT = 5501 + WORKER\n27: DSN = f\"postgresql://postgres:test@127.0.0.1:{PORT}/postgres\"\n28: REPO = Path(__file__).resolve().parents[3]\n29: MIGRATIONS = sorted((REPO / \"db\" / \"migrations\").glob(\"[0-9]*.sql\"))\n30: \n31: TENANT = \"00000000-0000-4000-8000-000000000001\"  # Meridian Ridge (0001 seed)"
+      },
+      {
+        "start": 48,
+        "end": 72,
+        "text": "48: #: this file wanted that data to survive, and nothing anywhere reads it.\n49: _RM = (\"docker\", \"rm\", \"-f\", \"-v\")\n50: \n51: \n52: def start_db() -> None:\n53:     _run(*_RM, CONTAINER)\n54:     # timeout 600: a cold CI runner's first image pull rides this call\n55:     # (the pass-1 door's F6).\n56:     # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT\n57:     # create races on one correlation key, each on its own connection \u2014\n58:     # the default 100 cap (minus reserved slots) would make the witness\n59:     # flake on connect instead of measuring the lease.\n60:     r = _run(\"docker\", \"run\", \"-d\", \"--name\", CONTAINER,\n61:              \"-e\", \"POSTGRES_PASSWORD=test\", \"-p\", f\"{PORT}:5432\", IMAGE,\n62:              \"-c\", \"max_connections=150\",\n63:              timeout=600)\n64:     if r.returncode != 0:\n65:         raise RuntimeError(f\"container start failed: {r.stderr.decode()}\")\n66:     for _ in range(60):\n67:         if _run(\"docker\", \"exec\", CONTAINER, \"pg_isready\", \"-U\",\n68:                 \"postgres\").returncode == 0:\n69:             break\n70:         time.sleep(1)\n71:     else:\n72:         raise RuntimeError(\"postgres never became ready\")"
+      }
+    ]
+  },
+  {
+    "path": "db/apply_harness.py",
+    "sha256": "a0ec96bd54b8fa7f2e6ade1c7950372a666c6dc1e56d56ff75088f2d7d449875",
+    "excerpts": [
+      {
+        "start": 200,
+        "end": 225,
+        "text": "200: def main() -> int:\n201:     # \u2500\u2500 the Docker protocol (Live rule 2026-07-18), every step bounded \u2500\u2500\u2500\u2500\u2500\u2500\n202:     if run(\"docker\", \"info\", check=False, timeout=30).returncode != 0:\n203:         print(\"db-apply: \u2717 docker daemon unavailable \u2014 the LIVE apply did not run.\")\n204:         print(\"  Protocol: pgrep -x 'Docker Desktop' (must be empty) \u2192 open -a 'Docker Desktop'\")\n205:         print(\"  \u2192 re-run this harness once the daemon answers `docker info`.\")\n206:         return 1\n207:     # egress probe only when the image isn't already local (the stack-true\n208:     # spike image usually is; a needless pull is the slow path we just lived).\n209:     have = run(\"docker\", \"image\", \"inspect\", IMAGE, check=False, timeout=30)\n210:     if have.returncode != 0:\n211:         if run(\"docker\", \"pull\", \"alpine\", check=False, timeout=120).returncode != 0:\n212:             print(\"db-apply: \u2717 egress probe failed (daemon up, pulls dead \u2014 the half-dead state the Live rule names)\")\n213:             return 1\n214:         if run(\"docker\", \"pull\", IMAGE, check=False, timeout=600).returncode != 0:\n215:             print(f\"db-apply: \u2717 could not pull {IMAGE}\")\n216:             return 1\n217: \n218:     run(\"docker\", \"rm\", \"-f\", \"-v\", CONTAINER, check=False, timeout=30)\n219:     run(\"docker\", \"run\", \"-d\", \"--rm\", \"--name\", CONTAINER,\n220:         \"-e\", \"POSTGRES_PASSWORD=scratch\", \"-e\", \"POSTGRES_DB=spine\",\n221:         IMAGE, timeout=60)\n222:     try:\n223:         # **`pg_isready` IS A PROXY, AND IT ANSWERED YES TOO EARLY.**\n224:         # The gate failed with `database \"spine\" does not exist` on a\n225:         # loaded machine: the official entrypoint runs a TEMPORARY"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_process_export.py",
+    "sha256": "1464cb71942bf7e2abbaddb1dbd827cf8d96015b6f617387c835575516f480de",
+    "excerpts": [
+      {
+        "start": 42,
+        "end": 92,
+        "text": "42: \n43: class ProcessExport(unittest.TestCase):\n44:     def setUp(self):\n45:         # Kept on success AND failure: HTTP bodies, exact argv, child logs,\n46:         # public CA and export. Signing keys live in a separate cleaned dir.\n47:         self.artifacts = Path(tempfile.mkdtemp(prefix=\"libration-process-export-\"))\n48:         print(f\"process-export artifacts: {self.artifacts}\", flush=True)\n49:         self.env = {\"PATH\": os.environ[\"PATH\"],\n50:                     \"PYTHONDONTWRITEBYTECODE\": \"1\", \"PYTHONUNBUFFERED\": \"1\"}\n51:         self.docker_env = {**self.env, \"DOCKER_HOST\": \"unix:///var/run/docker.sock\"}\n52:         self.commands = []\n53:         self.addCleanup(self._record_commands)\n54:         # Register removal before start_db can acquire its container/volume.\n55:         self.addCleanup(self._stop_db)\n56:         with mock.patch.object(db_util, \"_run\", self._db_command):\n57:             db_util.start_db()\n58:         bound = self._db_command(\n59:             \"docker\", \"inspect\", \"--format\", \"{{json .HostConfig.PortBindings}}\",\n60:             db_util.CONTAINER)\n61:         self.assertEqual(bound.returncode, 0, bound.stderr.decode())\n62:         self.assertEqual(json.loads(bound.stdout)[\"5432/tcp\"],\n63:                          [{\"HostIp\": \"127.0.0.1\", \"HostPort\": str(db_util.PORT)}])\n64:         self.env.update(SPINE_DATABASE_URL=db_util.DSN,\n65:                         SPINE_TENANT_ID=db_util.TENANT,\n66:                         SPINE_SESSION_SECRET=\"fictional-process-session-secret\")\n67: \n68:     def _record_commands(self):\n69:         (self.artifacts / \"commands.json\").write_text(\n70:             json.dumps(self.commands, indent=2), encoding=\"utf-8\")\n71: \n72:     def _db_command(self, *args, stdin=None, timeout=120):\n73:         # The shared fixture publishes on every host interface. Narrow ONLY\n74:         # that exact Docker argument; never substitute a product operation.\n75:         args = list(args)\n76:         if args[:2] == [\"docker\", \"run\"]:\n77:             index = args.index(\"-p\") + 1\n78:             self.assertEqual(args[index], f\"{db_util.PORT}:5432\")\n79:             args[index] = f\"127.0.0.1:{db_util.PORT}:5432\"\n80:         result = subprocess.run(args, input=stdin, capture_output=True,\n81:                                 timeout=timeout, env=self.docker_env)\n82:         self.commands.append({\"argv\": args, \"exit\": result.returncode,\n83:                               \"stdout\": result.stdout.decode(errors=\"replace\"),\n84:                               \"stderr\": result.stderr.decode(errors=\"replace\")})\n85:         return result\n86: \n87:     def _stop_db(self):\n88:         with mock.patch.object(db_util, \"_run\", self._db_command):\n89:             db_util.stop_db()\n90:         gone = self._db_command(\"docker\", \"inspect\", db_util.CONTAINER)\n91:         self.assertNotEqual(gone.returncode, 0, \"owned database still exists\")\n92:         self.assertIn(\"no such\", gone.stderr.decode().lower())"
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/pyproject.toml",
+    "sha256": "54725f913ab12c9a29e0d4f8e5edf517eab737dbd30f641ba4a25c79133620c1",
+    "excerpts": [
+      {
+        "start": 1,
+        "end": 30,
+        "text": "1: # The spine's declared runtime dependencies (D-081.4 \u2014 deps enter by\n2: # declared install; the door's F5: PINNED at integration). The oracle and\n3: # CI install from this file; a missing dep FAILS the suite, never skips.\n4: [project]\n5: name = \"libration-spine\"\n6: version = \"0.1.0\"\n7: description = \"The Libration AI Platform spine \u2014 the proof-bearing state machine (D-003: Python; the store IS migration zero's DDL)\"\n8: requires-python = \">=3.12\"\n9: dependencies = [\n10:     \"psycopg[binary]==3.3.4\",\n11:     \"fastapi==0.141.1\",\n12:     \"uvicorn==0.52.0\",\n13:     \"procrastinate==3.9.0\",\n14: ]\n15: \n16: [project.optional-dependencies]\n17: test = [\n18:     \"httpx==0.28.1\",\n19: ]"
+      }
+    ]
+  },
+  {
+    "path": "web/package.json",
+    "sha256": "76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca",
+    "excerpts": [
+      {
+        "start": 1,
+        "end": 40,
+        "text": "1: {\n2:   \"name\": \"libration-member-web\",\n3:   \"private\": true,\n4:   \"version\": \"0.1.0\",\n5:   \"type\": \"module\",\n6:   \"scripts\": {\n7:     \"dev\": \"vite\",\n8:     \"build\": \"tsc -b && vite build\",\n9:     \"preview\": \"vite preview\",\n10:     \"test\": \"vitest run --reporter=verbose\"\n11:   },\n12:   \"dependencies\": {\n13:     \"@tanstack/react-router\": \"^1.132.0\",\n14:     \"react\": \"^19.2.0\",\n15:     \"react-dom\": \"^19.2.0\"\n16:   },\n17:   \"devDependencies\": {\n18:     \"@testing-library/dom\": \"10.4.1\",\n19:     \"@testing-library/react\": \"16.3.2\",\n20:     \"@types/react\": \"^19.2.0\",\n21:     \"@types/react-dom\": \"^19.2.0\",\n22:     \"@vitejs/plugin-react\": \"^5.1.0\",\n23:     \"axe-core\": \"4.12.1\",\n24:     \"jsdom\": \"30.0.1\",\n25:     \"typescript\": \"^5.9.0\",\n26:     \"vite\": \"^8.0.0\",\n27:     \"vitest\": \"4.1.10\"\n28:   }\n29: }"
+      }
+    ]
+  },
+  {
+    "path": "evals/statespec_shards.py",
+    "sha256": "581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89",
+    "excerpts": [
+      {
+        "start": 345,
+        "end": 368,
+        "text": "345: \n346: \n347: def run_shard(worker: int, modules: list[str]):\n348:     \"\"\"One worker: its own process, its own container, its own port \u2014 and\n349:     its own SESSION, so `killpg` reaches everything it spawned (unittest,\n350:     psql, the docker CLI) and not only its first child.\"\"\"\n351:     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))\n352:     started = time.monotonic()\n353:     proc = subprocess.Popen(\n354:         [sys.executable, \"-m\", \"unittest\", *(f\"{PKG}.{m}\" for m in modules)],\n355:         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,\n356:         text=True, start_new_session=True)\n357:     _STARTED.add(worker)\n358:     _CHILD_PIDS.add(proc.pid)          # session leader \u21d2 pgid == pid\n359:     try:\n360:         out, err = proc.communicate()\n361:     finally:\n362:         _CHILD_PIDS.discard(proc.pid)\n363:     done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)\n364:     return worker, modules, done, time.monotonic() - started\n365: \n366: \n367: def sweep() -> None:\n368:     \"\"\"Remove the containers THIS run's workers own."
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_gate_shards.py",
+    "sha256": "ecfe3addd9e77626fc6e98b27075336685643302c84d91dfb25c1c5497c186f1",
+    "excerpts": [
+      {
+        "start": 660,
+        "end": 738,
+        "text": "660:         cancelled run and orphaned processes holding ports and containers.\n661:         Nobody witnessed it, so deleting the handler passed green. Starts a\n662:         real child that BLOCKS, signals the runner, and proves the handler\n663:         fired, named the group it killed, and left no live child. Bounded\n664:         tightly: the child self-caps at 45s and every wait has a timeout.\n665:         \"\"\"\n666:         root = _scratch()\n667:         (root / \"packages\" / \"spine\" / \"tests\" / \"test_scratch.py\").write_text(\n668:             BLOCK_MODULE)\n669:         child_pid_file, release = root / \"childpid\", root / \"release\"\n670:         proc = subprocess.Popen(\n671:             [sys.executable, str(RUNNER)], cwd=root, text=True,\n672:             stdout=subprocess.PIPE, stderr=subprocess.PIPE,\n673:             start_new_session=True,\n674:             env=_child_env(root, SPINE_SHARD_LOCK=str(root / \"lock\"),\n675:                            CHILD_PID=str(child_pid_file),\n676:                            RELEASE=str(release)))\n677:         self.addCleanup(lambda: release.write_text(\"x\"))\n678:         self.addCleanup(lambda: _killpg_quietly(proc.pid))\n679:         try:\n680:             child_pid = int(_wait_for(child_pid_file, timeout=30))\n681:             proc.send_signal(signal.SIGINT)\n682:             out, err = proc.communicate(timeout=30)\n683:         except Exception:\n684:             proc.kill()\n685:             raise\n686:         self.assertNotEqual(proc.returncode, 0,\n687:                             \"the runner caught SIGINT and still exited 0 \u2014 the \"\n688:                             f\"handler did not fire:\\n{out}\\n{err}\")\n689:         self.assertIn(\"signal\", out + err)\n690:         self.assertIn(\"shard group\", out + err,\n691:                       f\"the handler did not report the kill:\\n{out}\\n{err}\")\n692:         self.assertTrue(\n693:             _wait_gone(child_pid, timeout=6),\n694:             f\"the shard child {child_pid} survived the signal \u2014 killpg did \"\n695:             \"not reach it, so a cancelled run orphans it\")\n696: \n697: \n698: class ConcurrencyLockTest(unittest.TestCase):\n699:     def _spawn_holder(self, root):\n700:         \"\"\"Start a REAL gate that TAKES the lock via `take_the_lock` and then\n701:         BLOCKS holding it (its scratch shard waits on a release file).\n702:         Returns once the lockfile actually carries the holder's OWN pid \u2014 so\n703:         a refusal we then provoke is answering a real acquirer, not a pid\n704:         this test wrote by hand. **That was the old witness's hole:** it\n705:         populated the lockfile itself, proving only that the refusal echoes\n706:         whatever the file says, never that a real second run puts it there.\n707:         \"\"\"\n708:         (root / \"packages\" / \"spine\" / \"tests\" / \"test_scratch.py\").write_text(\n709:             BLOCK_MODULE)\n710:         bin_dir, _log = _decoy_docker(root)\n711:         lock, release = root / \"lock\", root / \"release\"\n712:         # DEVNULL, not PIPE: the holder's output is asserted nowhere (only\n713:         # the lockfile and the SECOND run's output are), and an undrained\n714:         # PIPE would leak its fds until GC \u2014 a ResourceWarning in a spine\n715:         # witness. The holder still writes its pid to the LOCKFILE.\n716:         holder = subprocess.Popen(\n717:             [sys.executable, str(root / \"evals\" / RUNNER.name)], cwd=root,\n718:             text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,\n719:             start_new_session=True,\n720:             env=_child_env(root, SPINE_SHARD_LOCK=str(lock),\n721:                            PATH=str(bin_dir),\n722:                            CHILD_PID=str(root / \"childpid\"),\n723:                            RELEASE=str(release)))\n724:         self.addCleanup(lambda: release.write_text(\"x\"))\n725:         self.addCleanup(holder.wait)\n726:         self.addCleanup(lambda: _killpg_quietly(holder.pid))\n727:         deadline = time.monotonic() + 30\n728:         while time.monotonic() < deadline:\n729:             if lock.exists() and lock.read_text().strip() == str(holder.pid):\n730:                 return holder, lock, bin_dir\n731:             if holder.poll() is not None:\n732:                 self.fail(f\"the holder (pid {holder.pid}) exited \"\n733:                           f\"[{holder.returncode}] before holding the lock\")\n734:             time.sleep(0.02)\n735:         self.fail(\"the holder never wrote its pid into the lockfile\")\n736: \n737:     def test_a_REAL_holder_populates_the_lock_and_the_refusal_NAMES_its_pid(self):\n738:         \"\"\"**TWO SHARDED RUNS DESTROY EACH OTHER SILENTLY.** They share the"
+      }
+    ]
+  },
+  {
+    "path": "tools/stranger.py",
+    "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+    "excerpts": [
+      {
+        "start": 242,
+        "end": 276,
+        "text": "242: def supervise(argv, output, run_id, timeout, env=None):\n243:     \"\"\"Own only this child process group, never claim database/descendant closure.\"\"\"\n244:     output = Path(output)\n245:     output.mkdir(parents=True, exist_ok=False)\n246:     report = {'run_id': run_id, 'stage': capture.STAGE, 'evidence_complete': False,\n247:               'ceremony_complete': False, 'resource_cleanup': 'unmeasured',\n248:               'timed_out': False, 'child_exit': None}\n249:     process = None\n250:     with (output / 'stdout.txt').open('xb') as out, (output / 'stderr.txt').open('xb') as err:\n251:         try:\n252:             process = subprocess.Popen(argv, stdout=out, stderr=err, env=env,\n253:                                        start_new_session=True)\n254:             try:\n255:                 report['child_exit'] = process.wait(timeout=timeout)\n256:             except subprocess.TimeoutExpired:\n257:                 report['timed_out'] = True\n258:                 os.killpg(process.pid, signal.SIGKILL)\n259:                 report['child_exit'] = process.wait()\n260:             if report['child_exit'] == 0 and not report['timed_out']:\n261:                 validate_child(output, run_id)\n262:                 report['evidence_complete'] = True\n263:         except BaseException as exc:\n264:             report['error'] = type(exc).__name__ + ': ' + str(exc)\n265:         finally:\n266:             if process is not None and process.poll() is None:\n267:                 # Only the process group this invocation created. Docker and\n268:                 # escaped descendants remain explicitly unmeasured.\n269:                 try:\n270:                     os.killpg(process.pid, signal.SIGKILL)\n271:                 except ProcessLookupError:\n272:                     pass\n273:                 report['child_exit'] = process.wait()\n274:     write_json(output / 'supervisor.json', report)\n275:     return report\n276: "
+      }
+    ]
+  },
+  {
+    "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+    "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+    "excerpts": [
+      {
+        "start": 200,
+        "end": 220,
+        "text": "200:     _skeptic = loop.LivingLoop._skeptic\n201: \n202:     def _process(self, *args, **extra):\n203:         \"\"\"A real OS process, as a maintainer starts one: this interpreter,\n204:         the repository as its directory, and only the two variables it\n205:         cannot run without \u2014 no provider key, no authority, no wire \u2014 plus\n206:         `extra`. The database is the one the borrowed `setUpClass` built\n207:         (`start_db()`) and seated in the environment the API reads.\"\"\"\n208:         return subprocess.Popen(\n209:             [sys.executable, *args], cwd=REPO, text=True,\n210:             stdout=subprocess.PIPE, stderr=subprocess.PIPE,\n211:             env={\"PATH\": os.environ[\"PATH\"],\n212:                  \"SPINE_DATABASE_URL\": os.environ[\"SPINE_DATABASE_URL\"],\n213:                  \"SPINE_TENANT_ID\": loop.T1, **extra})\n214: \n215:     def _boot(self, **extra):\n216:         \"\"\"`python3 -m packages.spine.worker --once`: exit, stdout, stderr.\"\"\"\n217:         p = self._process(\"-m\", \"packages.spine.worker\", \"--once\", **extra)\n218:         out, err = p.communicate(timeout=300)\n219:         return p.returncode, out, err\n220: "
+      }
+    ]
+  }
+]

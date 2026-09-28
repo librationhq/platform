@@ -1,0 +1,9 @@
+{
+  "rows": 212,
+  "selectors": 168,
+  "story": 5,
+  "nonstory": 163,
+  "ledger_sha256": "65ffefbf260ff0d0a2c727a484fbcc431232f3c88d9bfac91c986dd18454a76e",
+  "canonical_parser_used": true,
+  "structural_TestCase_run": false
+}

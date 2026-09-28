@@ -1,0 +1,9 @@
+{
+  "ceremony_complete": false,
+  "child_exit": 0,
+  "evidence_complete": true,
+  "resource_cleanup": "unmeasured",
+  "run_id": "c6e5ddc49f0b4aa3ae972f995b69f79c",
+  "stage": "named-replay-v1",
+  "timed_out": false
+}

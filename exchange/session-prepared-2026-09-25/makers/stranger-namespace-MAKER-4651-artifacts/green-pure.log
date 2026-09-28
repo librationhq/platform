@@ -1,0 +1,11 @@
+test_actual_supervisor_refuses_this_host_before_any_output (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_actual_supervisor_refuses_this_host_before_any_output) ... ok
+test_independent_positive_is_consistency_not_runtime_qualification (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_independent_positive_is_consistency_not_runtime_qualification) ... ok
+test_public_file_boundary_refuses_missing_truncated_and_duplicate_json (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_public_file_boundary_refuses_missing_truncated_and_duplicate_json) ... ok
+test_receipt_and_outer_binding_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_receipt_and_outer_binding_corruptions_are_refused) ... ok
+test_rehashed_identity_status_and_terminal_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_identity_status_and_terminal_corruptions_are_refused) ... ok
+test_rehashed_lifecycle_corruptions_are_refused (packages.spine.tests.test_stranger_namespace.NamespaceRecordTest.test_rehashed_lifecycle_corruptions_are_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.005s
+
+OK

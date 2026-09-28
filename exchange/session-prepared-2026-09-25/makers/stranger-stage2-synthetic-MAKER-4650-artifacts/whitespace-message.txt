@@ -1,0 +1,9 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+chore: remove new test trailing blank line
+
+Preserve the73717c11 source and its measured51-test green. The subsequent whitespace check refused the final extra blank line in the new synthetic module; remove only that byte-level whitespace. No executable AST change, runtime repeat or scope change. Explicit Codex authorship and earlier evidence retained.
+
+Landing-Basis: unattended · PR53 and ruling100 · bounded Stage2 synthetic groundwork; independent reviews pending
+Codex-Session: maker4650 · stranger-stage2-synthetic · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

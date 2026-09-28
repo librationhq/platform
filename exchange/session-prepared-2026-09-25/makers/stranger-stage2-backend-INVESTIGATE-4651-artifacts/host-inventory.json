@@ -1,0 +1,122 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "argv": [
+      "uname",
+      "-srm"
+    ],
+    "exit": 0,
+    "stdout": "Darwin 25.6.0 arm64\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "sw_vers"
+    ],
+    "exit": 0,
+    "stdout": "ProductName:\t\tmacOS\nProductVersion:\t\t26.6.2\nBuildVersion:\t\t25G83\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "python3",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "Python 3.14.3\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "node",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "v26.0.0\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "npm",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "11.12.1\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "git",
+      "--version"
+    ],
+    "exit": 0,
+    "stdout": "git version 2.50.1 (Apple Git-155)\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "openssl",
+      "version"
+    ],
+    "exit": 0,
+    "stdout": "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "context",
+      "show"
+    ],
+    "exit": 0,
+    "stdout": "desktop-linux\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "context",
+      "inspect",
+      "--format",
+      "{{.Endpoints.docker.Host}}"
+    ],
+    "exit": 0,
+    "stdout": "unix://~/.docker/run/docker.sock\n",
+    "stderr": ""
+  },
+  {
+    "argv": [
+      "docker",
+      "version",
+      "--format",
+      "{{json .Client.Version}} {{json .Server.Version}} {{json .Server.Os}} {{json .Server.Arch}}"
+    ],
+    "exit": 1,
+    "stdout": "\"29.8.0\" \n",
+    "stderr": "permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "info",
+      "--format",
+      "{{json .OperatingSystem}} {{json .KernelVersion}} {{json .CgroupVersion}} {{json .SecurityOptions}}"
+    ],
+    "exit": 1,
+    "stdout": "\"\" \"\" \"\" null\n",
+    "stderr": "permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock\n"
+  },
+  {
+    "argv": [
+      "docker",
+      "image",
+      "ls",
+      "--format",
+      "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "permission denied while trying to connect to the docker API at unix://~/.docker/run/docker.sock\n"
+  }
+]

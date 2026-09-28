@@ -1,0 +1,11 @@
+{
+  "data": {
+    "error": null,
+    "subtest": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth (plant='rule 22 on this ledger: its first row deleted')",
+    "test_id": "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+  },
+  "kind": "addSubTest",
+  "run_id": "c6e5ddc49f0b4aa3ae972f995b69f79c",
+  "sequence": 56,
+  "stage": "named-replay-v1"
+}

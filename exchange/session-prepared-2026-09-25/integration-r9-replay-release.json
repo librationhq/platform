@@ -1,0 +1,11 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "66325fbbc8fe63315f4b5d1f0b1a435d8de3d5c1",
+  "allow_development_replay": true,
+  "door_path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/reviewed-local-integration-r9-DOOR-4645.md",
+  "door_sha256": "68ef73b292e3085b55f9217aca2da0afb99207939280353f21ace5541dbd0732",
+  "full_oracle_exit": 0,
+  "parent_closure_audit_sha256": "6d29116de58da72ae8a510bda5257e5c5d42c06684f90dc76c43144a07b0e399",
+  "limits": "PR54 bounded development measurement only; Stage2, complete ceremony, status admission and external actions remain unestablished."
+}

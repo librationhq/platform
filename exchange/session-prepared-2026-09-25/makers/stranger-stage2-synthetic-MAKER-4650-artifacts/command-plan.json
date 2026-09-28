@@ -1,0 +1,92 @@
+[
+  {
+    "id": "acquire",
+    "operation": "private local-object transfer",
+    "original_metadata": true,
+    "alternates": false,
+    "filters": false,
+    "gitlinks": false,
+    "destination": "new private repository"
+  },
+  {
+    "id": "dependencies",
+    "operation": "private source-declared install",
+    "python": "packages/spine/pyproject.toml dependencies and test extra",
+    "node": [
+      "npm",
+      "--prefix",
+      "web",
+      "ci"
+    ],
+    "lock": "web/package-lock.json",
+    "shared_dependencies": false
+  },
+  {
+    "id": "web-test",
+    "argv": [
+      "npm",
+      "--prefix",
+      "web",
+      "test"
+    ]
+  },
+  {
+    "id": "web-build",
+    "argv": [
+      "npm",
+      "--prefix",
+      "web",
+      "run",
+      "build"
+    ]
+  },
+  {
+    "id": "console-guards",
+    "argv": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_console_lexicon",
+      "packages.spine.tests.test_console_design"
+    ]
+  },
+  {
+    "id": "oracle",
+    "argv": [
+      "python3",
+      "evals/run_evals.py"
+    ],
+    "capture": "disabled",
+    "shards": 6,
+    "shard_index": null,
+    "retention": "complete outer output only"
+  },
+  {
+    "id": "oracle-closure",
+    "operation": "qualified continuous observation reconciliation"
+  },
+  {
+    "id": "replay",
+    "argv": [
+      "python3",
+      "tools/stranger.py",
+      "replay",
+      "--output",
+      "<new-output>",
+      "--reserved-worker",
+      "<distinct-reserved-worker>"
+    ]
+  },
+  {
+    "id": "revalidate",
+    "operation": "unchanged Stage1 raw child validation"
+  },
+  {
+    "id": "ledger-snapshot",
+    "operation": "canonical parser with full source residues"
+  },
+  {
+    "id": "finalize",
+    "operation": "claims, resources, frozen payload and separate acknowledgement"
+  }
+]

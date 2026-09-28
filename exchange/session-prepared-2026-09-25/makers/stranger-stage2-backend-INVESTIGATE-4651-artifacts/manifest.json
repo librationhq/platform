@@ -1,0 +1,69 @@
+*Landed copy: 13 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/docker-readonly-inventory.json",
+    "bytes": 953,
+    "sha256": "a1ea9516818322c8917a50427904cf3b96ffa2b669f8ba98bd43e0dc85d31eb2"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/dtrace.1.excerpts.json",
+    "bytes": 143,
+    "sha256": "d584e19c7ba6d6d82667d8d80db202d61875c0428afaf16fb3744301dd21cd9f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/eslogger.1.excerpts.json",
+    "bytes": 3044,
+    "sha256": "ab0889b75cde5c77a0cc0205561e3bf075a6dce5d9aabf6ff3fd9a8b8a854cb5"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/facility-inventory.json",
+    "bytes": 500,
+    "sha256": "8516bee6bce94b7d0a0f85b60431a8a4246b70adb18d9ca93e6004abdb7a9f9c"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/host-inventory.json",
+    "bytes": 2413,
+    "sha256": "23989a4c8d7a6bdc768202e93ee6ec446406e909df5ec4928dd55ad8729a7db1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/inputs.json",
+    "bytes": 780,
+    "sha256": "8c4a1d52fb777b17dd9ed28c7fe07eca1150c8d59f0e71cb02565125b80566b1"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/interrupted-settings-read.txt",
+    "bytes": 881,
+    "sha256": "b8197825196a4bdd7c344379a4b4a0044e1070d05194e097331207e15013248e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/local-facility-manuals.json",
+    "bytes": 3465,
+    "sha256": "b96b77e85de645fb99310ce41fab183598ed8c78d6999d9d811135451934066d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/more-tool-inventory.json",
+    "bytes": 536,
+    "sha256": "9b0257477465397fbb9d7288bea8e839b16902487ba1834986dbfca605d57918"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/node-engine-declarations.json",
+    "bytes": 306,
+    "sha256": "5d88cacd32dda76ee448d54477365383adfe87acf65421e48485fdaebeb2724f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/primary-sources.json",
+    "bytes": 2111,
+    "sha256": "d4cb259185e1db2029edc0c564e984e3b4b8a115f6372986e043a947ecde7209"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/source-excerpts.json",
+    "bytes": 19910,
+    "sha256": "e05357a3f63cbe255277641224fe5520572a3b1a8956ead693187571bd1d0428"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/source-release.json",
+    "bytes": 1096,
+    "sha256": "17f83523c25432955c0724d833b9255ec467c8cc1a5b1007c7013a200791fb81"
+  }
+]

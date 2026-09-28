@@ -1,0 +1,22 @@
+{
+  "select_symbols": {
+    "KQ_NOTE_CHILD": 4,
+    "KQ_NOTE_EXEC": 536870912,
+    "KQ_NOTE_EXIT": 2147483648,
+    "KQ_NOTE_FORK": 1073741824,
+    "KQ_NOTE_TRACK": 1,
+    "KQ_NOTE_TRACKERR": 2
+  },
+  "tool_paths": {
+    "dtrace": "/usr/sbin/dtrace",
+    "eslogger": "/usr/bin/eslogger",
+    "xcrun": "/usr/bin/xcrun",
+    "sandbox-exec": "/usr/bin/sandbox-exec",
+    "launchctl": "/bin/launchctl",
+    "bwrap": null,
+    "unshare": null,
+    "proctrack": null,
+    "socat": null
+  },
+  "euid": 501
+}

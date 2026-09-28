@@ -1,0 +1,15 @@
+{
+  "original_script_sha256": "b4f0231e7d655415bab2c84d3f0b754659a6a719fbe0fbca9939a3e28ada9bac",
+  "corrected_script_sha256": "74d1b89dba23feb678fcdce57fa015c2112927e973744b582caae37e8710df45",
+  "exact_evidence_path": "exchange/session-prepared-2026-09-25/makers/stranger-stage2-backend-INVESTIGATE-4651-artifacts/facility-inventory.json",
+  "exact_evidence_sha256": "8516bee6bce94b7d0a0f85b60431a8a4246b70adb18d9ca93e6004abdb7a9f9c",
+  "classification": "Known OS select bitmask KQ_NOTE_EXIT; not person-data",
+  "constant_hex": "0x80000000",
+  "checks": [
+    "exact file/digest",
+    "every recorded select symbol equals current actual OS constant",
+    "only PHONE match equals current KQ_NOTE_EXIT",
+    "all remaining bytes still pass unchanged PII classifier"
+  ],
+  "limits": "No artifact alteration, generalized allowlist or production guard change; formal records review remains owed."
+}
