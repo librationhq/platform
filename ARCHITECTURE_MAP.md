@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**93 modules · 442 public symbols**
+**93 modules · 445 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -90,6 +90,7 @@ The operator console's OWN read edge.
 - `def console_card_export` — The sealed bundle a skeptic verifies OFFLINE — §5.7's export, exposed.
 - `def console_card_holds` — **WHY THIS CARD WILL NOT CLOSE** — the four clauses of
 - `def console_card_ledger` — One card's sealed entries, and the condition of the chain beneath them
+- `def console_card_ledger_as_recorded` — Sealed entries whose stored timestamp is at or before the cutoff.
 - `def console_card_notices` — One card's notices — §5.6's case-room read: each notice's triad
 - `def console_close_work_order` — **A NAMED HUMAN CLOSES A WORK ORDER IN OUR OWN STORE, WITH A TYPED
 - `def console_discharge_audience` — **THE DISCHARGE LAW GETS ITS ONE ACT** — D-059's per-audience seal,
@@ -214,10 +215,12 @@ WHAT HOLDS THIS CARD OPEN — the four clauses of `terminals_unblocked`,
 
 The card's SEALED LEDGER — the record read, and its chain's condition.
 
+- `class AsRecordedLedger` — Stored timestamp selection, never a reconstruction of knowledge at T.
 - `class CardLedger` — —
 - `class ChainCondition` — §5.7's header, and every number in it carries its basis (DON'T 5).
 - `class LedgerEntry` — One sealed event, as the ledger renders it (§5.7).
 - `def read_ledger` — One card's sealed entries, and the condition of the chain under them.
+- `def read_ledger_as_recorded` — Read one SQL snapshot; inclusive stored time, presentation by sequence.
 
 ### `packages/spine/console/notice_read.py`
 
@@ -908,7 +911,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**149 files** (`*.py` directly under the directory; 141 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**150 files** (`*.py` directly under the directory; 142 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -983,6 +986,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_journey_4_maintainer_recovers.py`
 - `test_journey_5_verifier_establishes.py`
 - `test_landing_control.py`
+- `test_ledger_as_recorded.py`
 - `test_lifecycle.py`
 - `test_living_loop.py`
 - `test_member_surface_floor.py`
@@ -1243,7 +1247,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 *Read by `ast` over the route decorators — `@<receiver>.<verb>("<path>")` on any function in `packages/spine/` — never by importing the app: `api/app.py` imports psycopg and FastAPI and registers its SPA catch-all only when a console build exists on disk, so an import would make this list depend on the machine. A receiver bound once at module level to `APIRouter(prefix=…)` has its literal prefix prepended; a parameter annotated `FastAPI` is an app, with none; `include_router` is read as prefix-free. The shapes the header names as listed go under *Could not read*; a shape this reader does not recognise is not seen at all (the header says which are which). Sorted by path, then method.*
 
-**54 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 36 · `api/session.py::router` 5
+**55 routes** — `api/app.py::app` 12 · `api/app.py::target` (inside `mount_console`) 1 · `api/console_api.py::router` 37 · `api/session.py::router` 5
 
 | Method | Path | Router | Handler |
 |---|---|---|---|
@@ -1261,6 +1265,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 | GET | `/api/console/cards/{card_id}/holds` | `api/console_api.py::router` | `console_card_holds` |
 | GET | `/api/console/cards/{card_id}/late-disposition` | `api/console_api.py::router` | `console_late_disposition` |
 | GET | `/api/console/cards/{card_id}/ledger` | `api/console_api.py::router` | `console_card_ledger` |
+| GET | `/api/console/cards/{card_id}/ledger/as-recorded` | `api/console_api.py::router` | `console_card_ledger_as_recorded` |
 | POST | `/api/console/cards/{card_id}/not-campus` | `api/console_api.py::router` | `console_dispose_not_campus` |
 | GET | `/api/console/cards/{card_id}/notices` | `api/console_api.py::router` | `console_card_notices` |
 | POST | `/api/console/cards/{card_id}/ratify` | `api/console_api.py::router` | `console_ratify_card` |

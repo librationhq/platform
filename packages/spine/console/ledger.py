@@ -255,3 +255,85 @@ def read_ledger(conn, *, tenant_id: str, card_id: str) -> CardLedger:
             first_break=breaks[0] if breaks else None,
             at=datetime.now(timezone.utc),
             checked=list(CHECKED_LAYERS), unchecked=list(UNCHECKED_LAYERS)))
+
+
+class AsRecordedLedger(BaseModel):
+    """Stored timestamp selection, never a reconstruction of knowledge at T.
+
+    recorded_at is the fold transaction's timestamp, not its commit time;
+    the event's canonical bytes and public export do not bind that field.
+    The current tenant chain is checked independently of the selection.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    card_id: str
+    recorded_before: datetime
+    observed_at: datetime
+    basis: str
+    selection: str
+    entries: list[LedgerEntry]
+    chain_at_read: ChainCondition
+    chain_scope: str
+    not_established: list[str]
+
+
+_AS_RECORDED_EVENTS = """
+SELECT statement_timestamp() AS observed_at,
+       event_id, tenant_id, seq, card_id, literal, actor_type, actor_ref,
+       payload, canonical_bytes, prev_hash, row_hash, recorded_at
+FROM spine.events
+WHERE tenant_id = %(t)s
+ORDER BY seq
+"""
+
+
+def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
+                            recorded_before: datetime) -> AsRecordedLedger:
+    """Read one SQL snapshot; inclusive stored time, presentation by sequence.
+
+    A card with sealed events but none in the selection is readable and empty.
+    Missing/foreign/unsealed cards share LookupError. No current card, graph,
+    membership or pending-staging read supplies an invented historical answer.
+    Like the incumbent, this walks the whole tenant chain in memory; no
+    bounded-prefix or performance claim follows from the timestamp filter.
+    """
+    if (not isinstance(recorded_before, datetime)
+            or recorded_before.tzinfo is None
+            or recorded_before.utcoffset() is None):
+        raise ValueError("recorded_before requires a timezone-aware timestamp")
+    cutoff = recorded_before.astimezone(timezone.utc)
+    try:
+        wanted = uuid.UUID(str(card_id))
+    except (ValueError, AttributeError, TypeError):
+        raise LookupError(card_id) from None
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        # One SELECT supplies presence, selection, chain and observation clock.
+        # No second read can mix a newer committed tail into the same answer.
+        cur.execute(_AS_RECORDED_EVENTS, {"t": tenant_id})
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    mine = [r for r in rows if r["card_id"] == wanted]
+    if not mine:
+        raise LookupError(card_id)
+    observed = rows[0]["observed_at"].astimezone(timezone.utc)
+    selected = [r for r in mine if r["recorded_at"] <= cutoff]
+    walked, breaks = _walk(rows)
+    return AsRecordedLedger(
+        card_id=str(wanted), recorded_before=cutoff, observed_at=observed,
+        basis="stored sealed-event recorded_at",
+        selection="matching sealed entries" if selected else "no matching sealed entries",
+        entries=[LedgerEntry(
+            event_id=str(r["event_id"]), seq=r["seq"], literal=r["literal"],
+            actor_type=r["actor_type"], actor_ref=r["actor_ref"],
+            payload_keys=sorted(r["payload"]), recorded_at=r["recorded_at"])
+            for r in selected],
+        chain_at_read=ChainCondition(
+            entries=walked, breaks=len(breaks),
+            first_break=breaks[0] if breaks else None, at=observed,
+            checked=list(CHECKED_LAYERS), unchecked=list(UNCHECKED_LAYERS)),
+        chain_scope="tenant chain at read time; not a historical prefix proof",
+        not_established=[
+            "commit-time visibility", "pending or unsealed facts",
+            "graph or membership history", "past or current card state",
+            "externally authenticated event time"])
