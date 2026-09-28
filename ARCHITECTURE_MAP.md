@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**94 modules · 448 public symbols**
+**95 modules · 450 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -422,6 +422,13 @@ D6 — THE ACTS THAT LET A NOTICE END (Q-30, the founder's ruled order).
 - `def rest_holds` — What holds a card AT THE REST GATE — `(active, verified_resolved,
 - `def withdraw_from_approved_notice` — approved → withdrawn: a NAMED HUMAN ends an approved-but-undispatched
 - `def withdraw_notice` — draft/pending_approval → withdrawn: the drafter abandons
+
+### `packages/spine/notify/living_candidate.py`
+
+Ephemeral, fictional engineering acquisition of a living audience candidate.
+
+- `class CandidateUnavailable` — Fixed code and schema field only; source exception chains are discarded.
+- `def acquire_candidate` — Read once on an exclusively owned live idle autocommit connection.
 
 ### `packages/spine/notify/locking.py`
 
@@ -919,7 +926,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**158 files** (`*.py` directly under the directory; 149 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**159 files** (`*.py` directly under the directory; 150 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `beat_watch_receiver.py`
@@ -999,6 +1006,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_landing_control.py`
 - `test_ledger_as_recorded.py`
 - `test_lifecycle.py`
+- `test_living_candidate.py`
 - `test_living_loop.py`
 - `test_member_surface_floor.py`
 - `test_memberships.py`
