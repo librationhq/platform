@@ -132,6 +132,99 @@ class StoredTerminalHolds(unittest.TestCase):
                 self.assertEqual(error.sqlstate, "23514", observed)
         return observed
 
+    def _compatibility_attempt(self, c, label, operation, card, expected):
+        error = None
+        try:
+            with c.transaction():
+                operation()
+        except psycopg.Error as exc:
+            error = exc
+        # A new connection observes durable rows after success or rollback.
+        with psycopg.connect(db_util.DSN, autocommit=True) as fresh:
+            parent = fresh.execute("SELECT tenant_id::text,base FROM spine.cards "
+                                   "WHERE card_id=%s", (card,)).fetchall()
+            children = fresh.execute("SELECT tenant_id::text,status FROM spine.audiences "
+                                     "WHERE card_id=%s", (card,)).fetchall()
+        actual = (getattr(error, "sqlstate", None),
+                  getattr(getattr(error, "diag", None), "constraint_name", None))
+        observed = dict(case=label, committed=error is None, sqlstate=actual[0],
+                        constraint=actual[1], message=str(error) if error else None,
+                        durable_parent=parent, durable_children=children)
+        print("STORE_COMPATIBILITY " + json.dumps(observed), flush=True)
+        self.assertEqual(actual, expected, observed)
+        self.assertEqual(len(children), 1 if expected == (None, None) else 0, observed)
+        return observed
+
+    def test_missing_parent_uses_real_fk_in_owner_replica_and_app_origin(self):
+        ri = self.admin.execute(
+            "SELECT con.conname,t.tgname,t.tgenabled FROM pg_constraint con "
+            "JOIN pg_trigger t ON t.tgconstraint=con.oid "
+            "WHERE con.conname='audiences_tenant_card_fkey' ORDER BY t.tgname").fetchall()
+        self.assertEqual(len(ri), 4, ri)
+        self.assertTrue(all(row[2] == "A" for row in ri), ri)
+        counts = self.admin.execute(
+            "SELECT count(*) FILTER (WHERE NOT t.tgisinternal AND t.tgenabled='A') "
+            "FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='spine'").fetchone()[0]
+        rls = self.admin.execute(
+            "SELECT count(*),count(*) FILTER (WHERE c.relrowsecurity), "
+            "count(*) FILTER (WHERE c.relforcerowsecurity) FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='spine' AND c.relkind IN ('r','p')").fetchone()
+        print("STORE_COMPATIBILITY_CATALOGUE " + json.dumps(
+            dict(audience_fk_triggers=ri, spine_noninternal_always=counts,
+                 spine_tables=rls[0], spine_rls=rls[1], spine_force_rls=rls[2])), flush=True)
+        for role, mode in (("postgres", "origin"), ("postgres", "replica"),
+                           ("spine_app", "origin")):
+            c = self._conn(role)
+            if mode == "replica":
+                c.execute("SET session_replication_role=replica")
+            self.assertEqual(c.execute("SHOW session_replication_role").fetchone()[0], mode)
+            for shape in ("orphan", "foreign", "own"):
+                with self.subTest(role=role, mode=mode, shape=shape):
+                    card = str(uuid.uuid4())
+                    if shape == "foreign":
+                        self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (T2,))
+                        try:
+                            self._card(self.admin, tenant=T2, card=card)
+                        finally:
+                            self.admin.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+                    elif shape == "own":
+                        self._card(c, card=card)
+                    expected = ((None, None) if shape == "own" else
+                                ("23503", "audiences_tenant_card_fkey"))
+                    self._compatibility_attempt(c, role + "_" + mode + "_" + shape,
+                                                lambda: self._aud(c, card), card, expected)
+
+    def test_new_parent_after_old_snapshot_refuses_without_a_durable_hold(self):
+        for role, mode in (("postgres", "origin"), ("postgres", "replica"),
+                           ("spine_app", "origin")):
+            for isolation in ("READ COMMITTED", "REPEATABLE READ"):
+                with self.subTest(role=role, mode=mode, isolation=isolation):
+                    c = self._conn(role)
+                    if mode == "replica":
+                        c.execute("SET session_replication_role=replica")
+                    self.assertEqual(c.execute("SHOW session_replication_role").fetchone()[0], mode)
+                    c.execute("SET default_transaction_isolation='" + isolation + "'")
+                    card = str(uuid.uuid4())
+                    def insert_after_snapshot():
+                        self.assertEqual(c.execute("SELECT count(*) FROM spine.cards "
+                                                   "WHERE tenant_id=%s AND card_id=%s",
+                                                   (T1, card)).fetchone()[0], 0)
+                        # admin autocommit makes this a separate durable step.
+                        self._card(self.admin, "closed_not_campus", card=card)
+                        visible = c.execute("SELECT count(*) FROM spine.cards "
+                                            "WHERE tenant_id=%s AND card_id=%s",
+                                            (T1, card)).fetchone()[0]
+                        self.assertEqual(visible, 0 if isolation == "REPEATABLE READ" else 1)
+                        self._aud(c, card)
+                    expected = (("23503", "audiences_tenant_card_fkey")
+                                if isolation == "REPEATABLE READ" else ("23514", HOLD))
+                    observed = self._compatibility_attempt(
+                        c, role + "_" + mode + "_new_parent_" + isolation,
+                        insert_after_snapshot, card, expected)
+                    self.assertEqual(observed["durable_parent"], [(T1, "closed_not_campus")])
+
     def test_each_terminal_refuses_each_independent_hold_on_card_update(self):
         c = self._conn()
         for base in TERMINALS:

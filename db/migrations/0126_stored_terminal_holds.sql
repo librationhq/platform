@@ -74,28 +74,26 @@ END $$;
 CREATE FUNCTION spine.validate_card_holds(affected_tenant uuid, affected_card uuid)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER
 SET search_path = pg_catalog, spine AS $$
-DECLARE current_base text; current_protect text;
 BEGIN
-    -- Context is checked BEFORE any RLS-filtered read. With the existing
-    -- tenant-isolation policy, a matching context cannot hide this parent.
+    -- Context is checked BEFORE any RLS-filtered read. Parent absence is
+    -- left to the existing immediate FKs, including their ALWAYS RI triggers.
     PERFORM spine.assert_card_hold_context(affected_tenant);
-    SELECT base, protect INTO current_base, current_protect
-    FROM spine.cards WHERE tenant_id = affected_tenant AND card_id = affected_card;
-    IF NOT FOUND THEN
-        -- Existing immediate FKs forbid orphan children. An authorized owner
-        -- may have removed children and parent together; no DELETE is granted.
-        RETURN;
-    END IF;
-    IF ((current_protect = 'protect_complete'
-         OR current_base IN ('resolved','closed_unverified','closed_not_campus','merged'))
-        AND EXISTS (SELECT 1 FROM spine.audiences
-                    WHERE tenant_id = affected_tenant AND card_id = affected_card
-                      AND status = 'unserved'))
-       OR (current_base IN ('resolved','closed_unverified','closed_not_campus','merged',
-                           'resolved_pending_proof')
-           AND EXISTS (SELECT 1 FROM spine.notices
-                       WHERE tenant_id = affected_tenant AND card_id = affected_card
-                         AND state IN ('approved','dispatching','notice_active'))) THEN
+    -- An owner may remove children and parent together under matching context.
+    -- With no surviving parent this predicate is false; no DELETE is granted.
+    IF EXISTS (
+        SELECT 1 FROM spine.cards c
+        WHERE c.tenant_id = affected_tenant AND c.card_id = affected_card
+          AND (((c.protect = 'protect_complete'
+                 OR c.base IN ('resolved','closed_unverified','closed_not_campus','merged'))
+                AND EXISTS (SELECT 1 FROM spine.audiences a
+                            WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id
+                              AND a.status = 'unserved'))
+               OR (c.base IN ('resolved','closed_unverified','closed_not_campus','merged',
+                              'resolved_pending_proof')
+                   AND EXISTS (SELECT 1 FROM spine.notices n
+                               WHERE n.tenant_id = c.tenant_id AND n.card_id = c.card_id
+                                 AND n.state IN ('approved','dispatching','notice_active'))))
+    ) THEN
         RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_consistency',
             MESSAGE = 'stored card holds are inconsistent';
     END IF;
@@ -154,10 +152,8 @@ BEGIN
                 -- No counter or business-axis change; no equality WHEN filter.
                 UPDATE spine.cards SET protect = protect
                 WHERE tenant_id = affected.t AND card_id = affected.c;
-                IF NOT FOUND THEN
-                    RAISE EXCEPTION USING ERRCODE = '23514', CONSTRAINT = 'card_hold_context',
-                        MESSAGE = 'stored hold mutation requires a readable parent';
-                END IF;
+                -- A missing or snapshot-invisible parent is the existing
+                -- immediate composite FK's decision; retain its real refusal.
             ELSE
                 -- Essential even though the touch also queued a parent check:
                 -- in IMMEDIATE mode its nested statement precedes this child's
