@@ -1,0 +1,83 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "label": "pins",
+    "argv": [
+      "python3",
+      "-c",
+      "from pathlib import Path;import hashlib; p=Path('.');print(*[s for s in (p/'3_Engineering.md').read_text().splitlines() if 'CARD_SHA256' in s],sep='\\n');print(hashlib.sha256((p/'1_Vision.md').read_bytes()).hexdigest(),'1_Vision.md')"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "scope",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--name-status",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "diff-check",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "diff",
+      "--check",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "map",
+    "argv": [
+      "python3",
+      "tools/archmap.py",
+      "--check"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "all-five",
+    "argv": [
+      "python3",
+      "evals/check_landing.py",
+      "--base",
+      "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+      "--head",
+      "HEAD"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "narrow-tests",
+    "argv": [
+      "python3",
+      "-m",
+      "unittest",
+      "packages.spine.tests.test_console_panel_sentences",
+      "packages.spine.tests.test_readability_floor",
+      "packages.spine.tests.test_worker_seams.DatabaseFixtureCleanup"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "final-status",
+    "argv": [
+      "git",
+      "-C",
+      "~/.codex/worktrees/platform-landing/Libration AI Platform",
+      "status",
+      "--porcelain"
+    ],
+    "exit": 0
+  }
+]

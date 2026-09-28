@@ -1,0 +1,21 @@
+{
+  "raw_sha256": "c603c7db8393a87a15adfe96706f2d5240885634a0f1226e120279de0d29e03a",
+  "observations": 47,
+  "independent_parent_checks": "PASS",
+  "source": "ac26388c7d8173a6d0942dbbfb351a58ace913b3",
+  "real_worker_exit": 1,
+  "role": [
+    "spine_app",
+    "postgres",
+    false,
+    false
+  ],
+  "runtime_rule": "PASS",
+  "container_closure": 1,
+  "volume_closure": {
+    "exit": 1,
+    "name": "6c3c1b4e84c53731d378887e3191be57127b7759bfa79527a432fd33c39dfd04",
+    "stderr": "Error response from daemon: get 6c3c1b4e84c53731d378887e3191be57127b7759bfa79527a432fd33c39dfd04: no such volume"
+  },
+  "limits": "Raw evidence audit only; no independent rerun or cure. Original witness assertions use real source and ordinary app role."
+}

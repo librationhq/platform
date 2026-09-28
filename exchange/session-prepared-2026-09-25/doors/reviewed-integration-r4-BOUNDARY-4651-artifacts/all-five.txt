@@ -1,0 +1,50 @@
+check_landing: base ac26388c7d81  head HEAD  40 commit(s)  37 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 40 commit(s), parsed by `git interpret-trailers --parse`
+  · 72f6452 declares: unattended · rulings 64 89 99 100 · local integration after independen
+  · 06b1bcd declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 8f89999 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 99f0be8 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · d498b05 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · a90b970 declares: unattended · rulings 89 99 100 · PR-32 local source cure pending indep
+  · 807a128 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 81646d1 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · f09c0b6 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 7926d56 declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · 7c9745f declares: unattended · rulings 89 99 100 · PR-32 local source preparation pendin
+  · ead6fdb declares: unattended · rulings 64 89 100 112 · PR-35 local source preparation; i
+  · 5c1baa0 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 63b7a90 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · db7261f declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 6bea23b declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 48ec9b3 declares: unattended · rulings 89 99 100 110 · exchange/RULINGS_2026-09-25.md · 
+  · 649f643 declares: unattended · rulings 64 89 99 100 · PR-33 local instrument maintenance
+  · 353d8c2 declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 9c4a6f2 declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 1a3ff1d declares: unattended · rulings 89 99 100 · PR-31 · maker preparation; independen
+  · 42efc3f declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 43f247e declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · bcb359b declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 6b0ecbe declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 96671fc declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 7fdb743 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 462ed07 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · b5c8fb7 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 43eb034 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · ca7e583 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · bc7ffd3 declares: unattended · rulings 19 89 99 100 · source preparation; independent fo
+  · fea13b2 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 72c7b5f declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 3c0dcb2 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 62d7193 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 5c42497 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 9703399 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · a71c995 declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+  · beb64ab declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 4087 added line(s) in 37 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean

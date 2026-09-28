@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+console: assert tenant context directly in disposition reader
+
+Add the canonical guard immediately after repeatable read-only transaction setup. The unchanged derived tenancy sweep fails only on this reader before the edit and passes afterward; its delegated read_holds guard remains intact. No SQL literals, models, projection logic, tests, instruments or permissions change.
+
+Both unchanged relevant modules pass all 17 tests. Ordinary before/after checks under spine_app and the bypassing owner preserve valid projections and valid-card refusal messages. With both invalid context and malformed card, the tenant refusal now precedes card LookupError; the typed HTTP route validates card UUIDs before this reader. Architecture map and diff checks pass. Independent nonbuilder review and combined integration remain owed.
+
+Landing-Basis: unattended · PR-36 and ruling 100 · bounded direct reader guard under the door; independent review pending
+Codex-Session: maker4650 · preflight-tenant-guard · 2026-09-28
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>
+

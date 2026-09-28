@@ -1,0 +1,232 @@
+{
+  "postgres/valid/valid_card": {
+    "result": {
+      "card_id": "00000000-0000-4000-8000-000000004650",
+      "base": "active",
+      "applicable": true,
+      "holds": {
+        "card_id": "00000000-0000-4000-8000-000000004650",
+        "overlay": "none",
+        "live_overlays": [
+          "contact_attempted",
+          "engaged"
+        ],
+        "unserved": [],
+        "in_flight": [],
+        "open_tasks": [],
+        "correction_holds": [],
+        "rest_holds": []
+      },
+      "audiences": [],
+      "work_orders": [],
+      "last_inch": [],
+      "capabilities": {
+        "finalizer": "unavailable",
+        "reporter_return": "unavailable",
+        "appeal": "unavailable",
+        "acceptance_transfer": "unavailable",
+        "late_proof": "not_evaluated",
+        "same_human_evaluation": "not_evaluated"
+      }
+    },
+    "role": [
+      "postgres",
+      true,
+      true
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+      "SELECT spine.current_tenant()",
+      "SELECT overlay, base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+      "SELECT audience_idx, status FROM spine.audiences WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' ORDER BY audience_idx",
+      "SELECT notice_id, audience_idx, state FROM spine.notices WHERE tenant_id = %s AND card_id = %s AND state = ANY(%s) ORDER BY created_at, notice_id",
+      "SELECT task_id, kind, opened_at FROM spine.escalation_tasks WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL ORDER BY opened_at",
+      "SELECT spine.current_tenant()",
+      "SELECT n.notice_id::text, n.state FROM spine.notices n WHERE n.tenant_id = %s AND n.card_id = %s AND n.state = ANY(%s) AND EXISTS (SELECT 1 FROM spine.cards c   WHERE c.tenant_id = %s AND c.card_id = n.card_id     AND c.base = 'active' AND c.resolve = 'verified_resolved'     AND c.protect = 'protect_complete') AND NOT EXISTS (SELECT 1 FROM spine.audiences a   WHERE a.tenant_id = %s AND a.card_id = n.card_id     AND a.status = 'served') AND EXISTS (SELECT 1 FROM spine.outbox o   WHERE o.tenant_id = %s AND o.side_effect_type = 'notice.dispatch'     AND o.payload_ref->>'notice_id' = n.notice_id::text     AND o.state IN ('pending', 'claimed')) ORDER BY n.created_at, n.notice_id",
+      "SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s",
+      "SELECT n.notice_id,n.audience_idx,n.state,n.harm_correction FROM spine.notices n WHERE n.tenant_id=%s AND n.card_id=%s ORDER BY n.created_at,n.notice_id",
+      "SELECT d.notice_id,d.channel,d.state,count(*) FROM spine.delivery_projections d JOIN spine.notices n ON n.tenant_id=d.tenant_id AND n.notice_id=d.notice_id WHERE n.tenant_id=%s AND n.card_id=%s GROUP BY d.notice_id,d.channel,d.state ORDER BY d.notice_id,d.channel,d.state",
+      "SELECT audience_idx,status,discharged_by,discharge_reason IS NOT NULL FROM spine.audiences WHERE tenant_id=%s AND card_id=%s ORDER BY audience_idx",
+      "SELECT payload->>'wo_id',payload->>'cause' FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s AND literal='workorder.closed' UNION SELECT payload->>'wo_id',payload->>'cause' FROM spine.events WHERE tenant_id=%s AND card_id=%s AND literal='workorder.closed'",
+      "SELECT wo_id,state,created_at,abandoned FROM spine.work_orders WHERE tenant_id=%s AND card_id=%s ORDER BY created_at,wo_id",
+      "SELECT r.task_id,r.notice_id,r.high_need,r.opened_at,r.resolved_at,r.resolved_by FROM spine.restore_reach_tasks r JOIN spine.notices n ON n.tenant_id=r.tenant_id AND n.notice_id=r.notice_id WHERE n.tenant_id=%s AND n.card_id=%s ORDER BY r.opened_at,r.task_id"
+    ]
+  },
+  "postgres/valid/malformed_card": {
+    "type": "LookupError",
+    "message": "not-a-card",
+    "role": [
+      "postgres",
+      true,
+      true
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+    ]
+  },
+  "postgres/missing/valid_card": {
+    "type": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "role": [
+      "postgres",
+      true,
+      true
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+      "SELECT spine.current_tenant()"
+    ]
+  },
+  "postgres/missing/malformed_card": {
+    "type": "LookupError",
+    "message": "not-a-card",
+    "role": [
+      "postgres",
+      true,
+      true
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+    ]
+  },
+  "postgres/mismatched/valid_card": {
+    "type": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "role": [
+      "postgres",
+      true,
+      true
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+      "SELECT spine.current_tenant()"
+    ]
+  },
+  "postgres/mismatched/malformed_card": {
+    "type": "LookupError",
+    "message": "not-a-card",
+    "role": [
+      "postgres",
+      true,
+      true
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+    ]
+  },
+  "spine_app/valid/valid_card": {
+    "result": {
+      "card_id": "00000000-0000-4000-8000-000000004650",
+      "base": "active",
+      "applicable": true,
+      "holds": {
+        "card_id": "00000000-0000-4000-8000-000000004650",
+        "overlay": "none",
+        "live_overlays": [
+          "contact_attempted",
+          "engaged"
+        ],
+        "unserved": [],
+        "in_flight": [],
+        "open_tasks": [],
+        "correction_holds": [],
+        "rest_holds": []
+      },
+      "audiences": [],
+      "work_orders": [],
+      "last_inch": [],
+      "capabilities": {
+        "finalizer": "unavailable",
+        "reporter_return": "unavailable",
+        "appeal": "unavailable",
+        "acceptance_transfer": "unavailable",
+        "late_proof": "not_evaluated",
+        "same_human_evaluation": "not_evaluated"
+      }
+    },
+    "role": [
+      "spine_app",
+      false,
+      false
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+      "SELECT spine.current_tenant()",
+      "SELECT overlay, base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+      "SELECT audience_idx, status FROM spine.audiences WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' ORDER BY audience_idx",
+      "SELECT notice_id, audience_idx, state FROM spine.notices WHERE tenant_id = %s AND card_id = %s AND state = ANY(%s) ORDER BY created_at, notice_id",
+      "SELECT task_id, kind, opened_at FROM spine.escalation_tasks WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL ORDER BY opened_at",
+      "SELECT spine.current_tenant()",
+      "SELECT n.notice_id::text, n.state FROM spine.notices n WHERE n.tenant_id = %s AND n.card_id = %s AND n.state = ANY(%s) AND EXISTS (SELECT 1 FROM spine.cards c   WHERE c.tenant_id = %s AND c.card_id = n.card_id     AND c.base = 'active' AND c.resolve = 'verified_resolved'     AND c.protect = 'protect_complete') AND NOT EXISTS (SELECT 1 FROM spine.audiences a   WHERE a.tenant_id = %s AND a.card_id = n.card_id     AND a.status = 'served') AND EXISTS (SELECT 1 FROM spine.outbox o   WHERE o.tenant_id = %s AND o.side_effect_type = 'notice.dispatch'     AND o.payload_ref->>'notice_id' = n.notice_id::text     AND o.state IN ('pending', 'claimed')) ORDER BY n.created_at, n.notice_id",
+      "SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s",
+      "SELECT n.notice_id,n.audience_idx,n.state,n.harm_correction FROM spine.notices n WHERE n.tenant_id=%s AND n.card_id=%s ORDER BY n.created_at,n.notice_id",
+      "SELECT d.notice_id,d.channel,d.state,count(*) FROM spine.delivery_projections d JOIN spine.notices n ON n.tenant_id=d.tenant_id AND n.notice_id=d.notice_id WHERE n.tenant_id=%s AND n.card_id=%s GROUP BY d.notice_id,d.channel,d.state ORDER BY d.notice_id,d.channel,d.state",
+      "SELECT audience_idx,status,discharged_by,discharge_reason IS NOT NULL FROM spine.audiences WHERE tenant_id=%s AND card_id=%s ORDER BY audience_idx",
+      "SELECT payload->>'wo_id',payload->>'cause' FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s AND literal='workorder.closed' UNION SELECT payload->>'wo_id',payload->>'cause' FROM spine.events WHERE tenant_id=%s AND card_id=%s AND literal='workorder.closed'",
+      "SELECT wo_id,state,created_at,abandoned FROM spine.work_orders WHERE tenant_id=%s AND card_id=%s ORDER BY created_at,wo_id",
+      "SELECT r.task_id,r.notice_id,r.high_need,r.opened_at,r.resolved_at,r.resolved_by FROM spine.restore_reach_tasks r JOIN spine.notices n ON n.tenant_id=r.tenant_id AND n.notice_id=r.notice_id WHERE n.tenant_id=%s AND n.card_id=%s ORDER BY r.opened_at,r.task_id"
+    ]
+  },
+  "spine_app/valid/malformed_card": {
+    "type": "LookupError",
+    "message": "not-a-card",
+    "role": [
+      "spine_app",
+      false,
+      false
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+    ]
+  },
+  "spine_app/missing/valid_card": {
+    "type": "ValueError",
+    "message": "this session has no tenant context (`app.tenant_id` unset). WHERE ROW-LEVEL SECURITY BINDS, row-level security matches nothing and every tenant-scoped read returns EMPTY \u2014 which a set-computing caller reads as 'nobody is affected' or 'nothing is stale'. WHERE IT DOES NOT BIND there is no zero at all: a read carrying its own tenant predicate succeeds against whatever tenant it was handed, full and valid-looking, so this guard is the only belt. The `console.*` definer views bind either way \u2014 their own body filters on this same GUC",
+    "role": [
+      "spine_app",
+      false,
+      false
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+      "SELECT spine.current_tenant()"
+    ]
+  },
+  "spine_app/missing/malformed_card": {
+    "type": "LookupError",
+    "message": "not-a-card",
+    "role": [
+      "spine_app",
+      false,
+      false
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+    ]
+  },
+  "spine_app/mismatched/valid_card": {
+    "type": "ValueError",
+    "message": "the session's tenant is UUID('00000000-0000-4000-8000-000000000002') and this work is for '00000000-0000-4000-8000-000000000001': where row-level security binds it applies the SESSION's, so the answer would be about a different campus. Where it does not bind, a read carrying its own tenant predicate succeeds against whatever tenant it was handed \u2014 the campus this work names, read by a session with no authority over it. The `console.*` definer views bind either way and would answer about the SESSION's campus",
+    "role": [
+      "spine_app",
+      false,
+      false
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+      "SELECT spine.current_tenant()"
+    ]
+  },
+  "spine_app/mismatched/malformed_card": {
+    "type": "LookupError",
+    "message": "not-a-card",
+    "role": [
+      "spine_app",
+      false,
+      false
+    ],
+    "sql": [
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+    ]
+  }
+}
