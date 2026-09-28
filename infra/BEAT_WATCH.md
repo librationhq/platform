@@ -122,7 +122,11 @@ restarts may defer detection; this is a limit for independent supervision.
 Startup grace preserves configured `expected_since` and cumulative continuously
 observed NULL seconds across runs. A consistent source-clock pair can anchor
 elapsed grace against `expected_since`; otherwise only saved observed coverage
-counts. A future expectation does not spend startup grace. A return to NULL
+counts. A future expectation does not spend startup grace. A readable NULL
+interval that crosses `expected_since` contributes no observed grace: its earlier
+sample was not yet inside the expectation. This conservatively excludes the
+unproven partial interval; a consistent source-clock pair can still establish
+that the actual configured grace elapsed. A return to NULL
 after a known completion is a rebaseline/absent-mark condition, never a claim
 that no completion was ever recorded. That prior-completion fact survives
 restart within the configured epoch. Gaps do not create coverage. Configuration changes are recorded and
