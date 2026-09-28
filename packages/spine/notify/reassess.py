@@ -50,6 +50,15 @@ assessment seals independently before a later identity refusal; this is not a
 whole-call rollback. Existing send fences and the rides branch's separate
 concurrency ceiling are unchanged; no band-aware sending or full B-5 is claimed.
 
+**PR-67 — recording-order correction to the PR-66 limit above.**
+Every branch now holds the existing parent-first notice lock and revalidates
+its exact original approval through recording. Replacement/withdrawal before
+that lock refuses a stale rides claim; a later ending waits for the earlier
+record. Assessment stays outside this short lock. This does not add parent
+base/protect predicates, deduplicate repeated rides, alter the send fence or
+claim arbitrary isolation/lock-order guarantees. Caller-owned transactions
+still control the durability of nested assessment and recording work.
+
 **NOT BUILT (named, G-21-gated):** the `notice_active` → `corrected`
 REVISION branch. Nothing can reach `notice_active` until delivery exists,
 so building it now would be dead code no witness can reach through real
@@ -293,19 +302,20 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
 
     with conn.transaction():
         with conn.cursor() as cur:
+            # PR-67: every recorded result must still name its standing ceremony.
+            # PR-38: assessment remains outside the parent lock. Its
+            # baseline must still be this notice's current ceremony.
+            try:
+                locked = lock_notice_parent(cur, tenant_id=tenant_id,
+                                            notice_id=notice_id)
+            except LookupError as exc:
+                raise ValueError(str(exc)) from exc
+            if (locked.card_id != str(card_id) or locked.harm_correction
+                    or locked.audience_idx != bound[2]
+                    or locked.state != "approved"
+                    or str(locked.approval_id) != str(baseline_approval)):
+                raise ValueError(f"notice {notice_id!r} changed under this reassessment")
             if classification in ("invalidated", "retouch"):
-                # PR-38: assessment remains outside the parent lock. Its
-                # baseline must still be this notice's current ceremony.
-                try:
-                    locked = lock_notice_parent(cur, tenant_id=tenant_id,
-                                                notice_id=notice_id)
-                except LookupError as exc:
-                    raise ValueError(str(exc)) from exc
-                if (locked.card_id != str(card_id) or locked.harm_correction
-                        or locked.audience_idx != bound[2]
-                        or locked.state != "approved"
-                        or str(locked.approval_id) != str(baseline_approval)):
-                    raise ValueError(f"notice {notice_id!r} changed under this reassessment")
                 # THE CAS — the approval is re-seen, never silently kept.
                 # the CAS pins the APPROVAL, not just the state (door
                 # P3, live since F3 opened re-approval): a classification
