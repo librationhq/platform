@@ -12,7 +12,7 @@ from packages.spine.notify import reassess as product
 
 
 class ReassessIdentityVisible(unittest.TestCase):
-    TENANT = "00000000-0000-4000-8000-000000002001"
+    TENANT_UUID = "00000000-0000-4000-8000-000000002001"
     REFS = ("00000000-0000-4000-8000-000000002002",
             "00000000-0000-4000-8000-000000002003")
     INVISIBLE = ("\u200b", "\u200d", "\ufeff", "\ufeff\u200b\u200d\u3000",
@@ -31,7 +31,7 @@ class ReassessIdentityVisible(unittest.TestCase):
 
     def _approved(self, members):
         return product._approved_people(
-            self.Rows(list(zip(self.REFS, members))), tenant_id=self.TENANT,
+            self.Rows(list(zip(self.REFS, members))), tenant_id=self.TENANT_UUID,
             traces=[{"reason_refs": [ref], "reason_count": 1}
                     for ref in self.REFS[:len(members)]], count=len(members))
 
