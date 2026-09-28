@@ -236,6 +236,7 @@ def materialize(identity, events):
     runs, observations, episodes, messages, attempts = [], [], [], [], []
     by_episode, by_message, by_attempt = {}, {}, {}
     last_good = None
+    last_recorded = None
     for event in events:
         kind, data = event['kind'], dict(event['data'])
         if kind == 'run_start':
@@ -249,6 +250,8 @@ def materialize(identity, events):
             observations.append(data)
             if data['sample']['outcome'] == 'read':
                 last_good = data['sample']
+                if data['sample']['mark'] is not None:
+                    last_recorded = data['sample']
         elif kind == 'episode_open':
             data['state'] = 'open'
             data['reason_history'] = [data['reason']]
@@ -281,9 +284,18 @@ def materialize(identity, events):
             message['status'] = relevant[-1]['outcome']
         if message['kind'] == 'recovery' and by_message[message['payload']['opening_message_id']]['status'] != 'accepted':
             message['status'] = 'blocked_on_unaccepted_opening'
+    for episode in episodes:
+        episode['recovery_status'] = ('observed' if episode['state'] != 'open' else
+            'suspended_configuration_changed' if runs and episode['source_epoch'] != runs[-1]['source_epoch'] else
+            'administratively_disabled' if runs and not runs[-1]['config']['enabled'] else
+            'awaiting_credible_fresh_progress')
+    if runs:
+        for message in messages:
+            if message['status'] != 'accepted' and message['receiver_id'] != runs[-1]['config']['receiver_id']:
+                message['status'] = 'blocked_on_receiver_identity_change'
     return dict(schema_version=SCHEMA, artifact_kind='operational_observer_history', identity=identity,
                 runs=runs, observations=observations, episodes=episodes, messages=messages,
-                attempts=attempts, last_good_sample=last_good, events=events,
+                attempts=attempts, last_good_sample=last_good, last_recorded_sample=last_recorded, events=events,
                 source_condition=observations[-1]['decision']['condition'] if observations else 'not_observed',
                 alerting_state=('unconfigured' if not runs or runs[-1]['config']['mode'] == 'observation_only'
                                 else 'disabled' if not runs[-1]['config']['enabled'] else 'fictional_boundary_only'),
@@ -375,6 +387,7 @@ def evaluate(config, sample, timing, episode=None):
     now = timestamp(sample['db_time'])
     mark = timestamp(sample['mark']) if sample['mark'] is not None else None
     prev_mark = timestamp(previous['mark']) if previous and previous['mark'] else None
+    state['ever_recorded'] = timing.get('ever_recorded', False) or mark is not None
     future = mark is not None and mark > now
     regressed = previous is not None and prev_mark is not None and (mark is None or mark < prev_mark)
     consistent = False
@@ -404,14 +417,17 @@ def evaluate(config, sample, timing, episode=None):
         decision['condition'] = 'progress_observed'
     else:
         decision['condition'] = 'reacquiring' if not previous else 'no_progress_observed'
-    active = config.enabled and config.mode == 'fictional_local'
-    if mark is None and not regressed:
+    active = config.enabled and config.mode == 'fictional_local' and now >= timestamp(config.expected_since)
+    if mark is None and state['ever_recorded'] and not regressed:
+        decision['condition'] = 'completion_mark_absent_after_rebaseline'
+    if mark is None and not regressed and not state['ever_recorded']:
         if active and same:
             state['null_observed_seconds'] += max(0.0, sample['mono_start'] - previous['mono_end'])
         anchored = consistent and now >= timestamp(config.expected_since)
         grace_elapsed = ((anchored and now - timestamp(config.expected_since) >= p.startup_grace_seconds)
                          or state['null_observed_seconds'] >= p.startup_grace_seconds)
-        decision['startup_timing'] = 'source_clock_anchor' if anchored else 'observed_coverage_only'
+        decision['startup_timing'] = ('expectation_not_started' if now < timestamp(config.expected_since) else
+                                      'source_clock_anchor' if anchored else 'observed_coverage_only')
         if active and grace_elapsed and (previous is not None):
             decision['reason'] = 'no_first_completion_observed'
     if mark is not None and not regressed:
@@ -452,13 +468,14 @@ def record_observation(journal, config, run_id, sample, timing):
     events = [('observation', dict(run_id=run_id, config_fingerprint=config.fingerprint,
                                    source_epoch=config.source_epoch, sample=sample, decision=decision, timing=updated))]
     reason = decision['reason']
-    if episode and reason and episode['reason_history'][-1] != reason:
-        events.append(('reason_change', dict(episode_id=episode['episode_id'], reason=reason, run_id=run_id)))
+    if episode and episode['reason_history'][-1] != decision['condition']:
+        events.append(('reason_change', dict(episode_id=episode['episode_id'],
+                                             reason=decision['condition'], run_id=run_id)))
     if episode is None and reason:
         episode = dict(episode_id=str(uuid4()), source_epoch=config.source_epoch,
                        configured_generation=config.configured_generation,
                        opening_mark=(sample['mark'] if sample['outcome'] == 'read' else
-                                     (view['last_good_sample'] or {}).get('mark')),
+                                     (view['last_recorded_sample'] or {}).get('mark')),
                        reason=reason, opened_at=utc_now(), run_id=run_id)
         message = message_event(config, episode, 'opening', sample, reason)
         episode['opening_message_id'] = message[1]['message_id']
@@ -514,9 +531,12 @@ def run(config, *, samples=None, budget=None, dsn=None):
                                                       after=config.snapshot(), effect='rebaseline_not_recovery')))
             journal.append(events)
             null_seconds = 0.0
+            ever_recorded = False
             if prior['observations'] and prior['observations'][-1]['source_epoch'] == config.source_epoch:
                 null_seconds = prior['observations'][-1]['timing'].get('null_observed_seconds', 0.0)
-            timing = dict(previous=None, unchanged_since=None, null_observed_seconds=null_seconds)
+                ever_recorded = prior['observations'][-1]['timing'].get('ever_recorded', False)
+            timing = dict(previous=None, unchanged_since=None, null_observed_seconds=null_seconds,
+                          ever_recorded=ever_recorded)
             port = (FictionalLocalPort(config.socket_path, config.receiver_id, config.policy.io_timeout_seconds)
                     if config.mode == 'fictional_local' else None)
             # Restart never mints extra attempts or retries immediately in a loop.
@@ -537,8 +557,13 @@ def run(config, *, samples=None, budget=None, dsn=None):
             journal.close()
 
 
+class NonsecretParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise Refusal('invalid_invocation')
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Historical beat observations; fictional local acceptance only')
+    parser = NonsecretParser(description='Historical beat observations; fictional local acceptance only')
     parser.add_argument('command', choices=('init', 'run', 'status', 'export'))
     parser.add_argument('--config', required=True)
     parser.add_argument('--once', action='store_true')
