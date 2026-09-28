@@ -33,7 +33,7 @@ T1, WREN, NADIA = loop.T1, loop.WREN, loop.NADIA
 class WalkedReach(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Register before acquisition, including a partly failed borrowed setup.
+        # Register before acquisition, including a partly failed shared setup.
         env = mock.patch.dict(os.environ)
         cls.addClassCleanup(env.stop)
         env.start()
@@ -42,7 +42,8 @@ class WalkedReach(unittest.TestCase):
                             and cls.conn.close())
         cls.addClassCleanup(lambda: getattr(cls, "client", None)
                             and cls.client.close())
-        loop.LivingLoop.setUpClass.__func__(cls)
+        db_util.start_db()
+        loop.prepare_living_campus(cls)
         with cls.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s,%s)", (T1, loop.SEAT))
