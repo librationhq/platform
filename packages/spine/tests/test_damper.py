@@ -1845,6 +1845,10 @@ class DamperTest(unittest.TestCase):
         and never places a letter beside a lexicon term, so a green run
         of it says nothing about that leg. Its disclosure is above
         `_PATTERN` in `tripwire.py`.
+        2026-09-28 scope correction: v1.6 now removes only EXACT's leading
+        boundary under September 2 ruling 14. Historical boundary counts
+        remain prior-matcher measurements; this script-evidence witness
+        is unchanged. See the dated correction above `_PATTERN`.
 
         **WHAT IT DOES NOT DO.** It does not cure the divergence. Every
         shape that closes it moves verdicts on 16.0.0 — stripping `Cn`
