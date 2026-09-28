@@ -1,0 +1,11 @@
+EXACT_FIVE_PATH_SCOPE: ['packages/spine/intake/damper.py', 'packages/spine/intake/tripwire.py', 'packages/spine/tests/test_api.py', 'packages/spine/tests/test_damper.py', 'packages/spine/tests/test_intake.py']
+SOURCE_SHA256: 27ccc8febd7da386d3a5915c40009f9c81243988927bc394c6cd2f7de51f9a7a packages/spine/intake/damper.py
+SOURCE_SHA256: 6343f1e52ebc8e9929973ddd06a50111f3615b2be0357fa5c11640433e38eac8 packages/spine/intake/tripwire.py
+SOURCE_SHA256: a7ddb7ffe9532c47364804be86041ae74b8660cd0a74f2bdfdf440af6a785d9e packages/spine/tests/test_api.py
+SOURCE_SHA256: bae874a617ec57454c94454ba000c9fba996b238bdcd9eccf6848ff18235c83a packages/spine/tests/test_damper.py
+SOURCE_SHA256: 93afabe5e22d5dc9687c9d70e8e694e507515e836f2dd1bded8b995eaa4c8a84 packages/spine/tests/test_intake.py
+EXECUTABLE_AST_IDENTICAL: packages/spine/intake/damper.py
+EXECUTABLE_AST_IDENTICAL: packages/spine/tests/test_damper.py
+ALL_PREEXISTING_EXECUTABLE_AST_PRESERVED: packages/spine/tests/test_api.py new_methods: ['test_exact_leading_hit_reaches_priority_then_confirmed_deflection', 'test_exact_leading_hit_redirects_while_queued_without_a_card']
+ALL_PREEXISTING_EXECUTABLE_AST_PRESERVED: packages/spine/tests/test_intake.py new_methods: ['test_ruled_exact_leading_anchor_preserves_other_boundaries']
+PRODUCT_AST_EXACTLY_VERSION_INCREMENT_AND_EXACT_LEADING_BOUNDARY_REMOVAL

@@ -1,0 +1,28 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+HEAD is now at ac26388c records: part 13 of 2026-09-26 — the docket and register to the cut, records door 4625's report as evidence
+base ac26388c
+cherry-picked 2 commit(s): the count matches and every original is named once by its -x trailer; the sequence completed
+  blob ids identical for 5 of 5 compared files between the picked commits and the landing head; 0 file(s) differ only by main's own movement since the maker's base and 0 file(s) only because several picked commits from separate branches touch them, the picked hunk lines byte-identical to each maker's; 0 generated file(s) regenerated and checked instead
+  new: evidence/doors/tripwire-anchor-source-only-2026-09-28/MAKER-4647.md (account-name occurrences redacted: 3; co-founder-name occurrences redacted: 0; address-shaped tokens redacted: 0)
+  new: evidence/doors/tripwire-anchor-source-only-2026-09-28/DOOR-4636.md (account-name occurrences redacted: 15; co-founder-name occurrences redacted: 0; address-shaped tokens redacted: 0)
+check_landing: base origin/main  head HEAD  3 commit(s)  8 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 3 commit(s), parsed by `git interpret-trailers --parse`
+  · 6c05c58 declares: unattended · rulings 89 99 100 · September 2 ruling14 and PR-29 · inde
+  · bc56bd8 declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 561b69d declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+• digests: ✓ 5 claim(s) added, 5 checkable against the tree
+  · 6343f1e52ebc8e99  packages/spine/intake/tripwire.py ✓
+  · 27ccc8febd7da386  packages/spine/intake/damper.py ✓
+  · 93afabe5e22d5dc9  packages/spine/tests/test_intake.py ✓
+  · a7ddb7ffe9532c47  packages/spine/tests/test_api.py ✓
+  · bae874a617ec5745  packages/spine/tests/test_damper.py ✓
+• person-data: ✓ clean over 881 added line(s) in 8 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+NOPUSH: the landing is cut and checked at 6c05c589 on codex/land-tripwire-anchor-source-only-2026-09-28 (worktree ~/.codex/worktrees/tripwire-anchor/Libration AI Platform); nothing pushed — push with: git -C "~/.codex/worktrees/tripwire-anchor/Libration AI Platform" push -q -u origin codex/land-tripwire-anchor-source-only-2026-09-28
+Verified: capability ledger, doctrine admissions and checker register blobs unchanged from current main.

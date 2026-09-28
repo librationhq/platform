@@ -1,0 +1,10 @@
+{
+  "container": "spine-intake-test-pg-4636",
+  "container_absent": true,
+  "owned_volume_count": 7,
+  "remaining_owned_volumes": [],
+  "branch": "codex/tripwire-exact-anchor",
+  "head": "82dce495b6a2b238075d8cdc61611c46000b4da7",
+  "status": "",
+  "clock_utc": "2026-09-28T00:45:03.536638+00:00"
+}

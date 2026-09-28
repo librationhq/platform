@@ -1,0 +1,34 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+HEAD is now at ac26388c records: part 13 of 2026-09-26 — the docket and register to the cut, records door 4625's report as evidence
+base ac26388c
+cherry-picked 4 commit(s): the count matches and every original is named once by its -x trailer; the sequence completed
+  blob ids identical for 3 of 3 compared files between the picked commits and the landing head; 0 file(s) differ only by main's own movement since the maker's base and 0 file(s) only because several picked commits from separate branches touch them, the picked hunk lines byte-identical to each maker's; 1 generated file(s) regenerated and checked instead
+  new: evidence/doors/walked-reach-source-only-2026-09-28/MAKER-4643.md (account-name occurrences redacted: 0; co-founder-name occurrences redacted: 0; address-shaped tokens redacted: 0)
+  new: evidence/doors/walked-reach-source-only-2026-09-28/DOOR-4645.md (account-name occurrences redacted: 0; co-founder-name occurrences redacted: 0; address-shaped tokens redacted: 0)
+check_landing: base origin/main  head HEAD  5 commit(s)  7 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 5 commit(s), parsed by `git interpret-trailers --parse`
+  · dce1a1b declares: unattended · rulings 89 99 100 · independent source door4645 SAFE with
+  · c9517e0 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 1bb4247 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 0e13625 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · fb1fe87 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+• digests: ✓ 9 claim(s) added, 9 checkable against the tree
+  · 352543434b152dd2  packages/spine/notify/restore_reach.py ✓
+  · c6d20f5666604d44  packages/spine/tests/test_walked_reach.py ✓
+  · 021ea45e202ef375  packages/spine/tests/test_journey_3_recipient_guided.py ✓
+  · f84c94da57b1328e  ARCHITECTURE_MAP.md ✓
+  · 512407f882187748  1_Vision.md ✓
+  · 352543434b152dd2  packages/spine/notify/restore_reach.py ✓
+  · c6d20f5666604d44  packages/spine/tests/test_walked_reach.py ✓
+  · 021ea45e202ef375  packages/spine/tests/test_journey_3_recipient_guided.py ✓
+  · f84c94da57b1328e  ARCHITECTURE_MAP.md ✓
+• person-data: ✓ clean over 1491 added line(s) in 7 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+NOPUSH: the landing is cut and checked at dce1a1b6 on codex/land-walked-reach-source-only-2026-09-28 (worktree ~/.codex/worktrees/percard-sort-door/Libration AI Platform); nothing pushed — push with: git -C "~/.codex/worktrees/percard-sort-door/Libration AI Platform" push -q -u origin codex/land-walked-reach-source-only-2026-09-28
+Verified: capability ledger, doctrine admissions and checker register blobs unchanged from current main.

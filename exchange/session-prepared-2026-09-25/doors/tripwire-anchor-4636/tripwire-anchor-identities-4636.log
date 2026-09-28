@@ -1,0 +1,38 @@
+*Landed copy: 6 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+commit 82dce495b6a2b238075d8cdc61611c46000b4da7
+tree 3d9b2dbe654bc44a7306d79d415b75c921a53668
+parent df20d00c81b126c867439400466d26052e532167
+author Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>
+committer Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>
+author-date 2026-09-28T05:58:10+05:30
+committer-date 2026-09-28T05:58:10+05:30
+fix: apply the ruled exact-word leading tripwire boundary
+
+Remove only the leading boundary for EXACT and record matching version v1.6.
+Keep its trailing boundary, stems, vocabulary and normalization unchanged.
+Append dated scope corrections without replacing historical Unicode counts.
+Three committed-red witnesses now pass at matcher, admitted API and overflow
+boundaries. Existing executable tests are preserved. Independent door pending.
+
+Landing-Basis: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker preparation, independent door pending
+Codex-Session: 546409d0-03c1-4a0a-b71d-91c0cc884eb7/review_4647
+Co-Authored-By: GPT-6 Astra <[an address-shaped token the person-data guard refuses, redacted]>
+
+commit df20d00c81b126c867439400466d26052e532167
+tree 9e0662f14053f7487f2d86bb698cb4fdfecc6e73
+parent ac26388c7d8173a6d0942dbbfb351a58ace913b3
+author Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>
+committer Deepanker Seth <[an address-shaped token the person-data guard refuses, redacted]>
+author-date 2026-09-28T05:54:24+05:30
+committer-date 2026-09-28T05:54:24+05:30
+test: witness the ruled exact-leading tripwire at intake and deflection
+
+Add ordinary positive and boundary controls plus real API priority, payload,
+render acknowledgement and overflow witnesses before changing the matcher.
+Committed-red maker preparation; independent door and coordinated oracle pending.
+
+Landing-Basis: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker preparation, independent door pending
+Codex-Session: 546409d0-03c1-4a0a-b71d-91c0cc884eb7/review_4647
+Co-Authored-By: GPT-6 Astra <[an address-shaped token the person-data guard refuses, redacted]>
+

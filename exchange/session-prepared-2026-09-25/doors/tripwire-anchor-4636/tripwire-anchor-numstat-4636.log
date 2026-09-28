@@ -1,0 +1,5 @@
+3	0	packages/spine/intake/damper.py
+11	2	packages/spine/intake/tripwire.py
+70	0	packages/spine/tests/test_api.py
+4	0	packages/spine/tests/test_damper.py
+20	0	packages/spine/tests/test_intake.py

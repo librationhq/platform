@@ -1,0 +1,43 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+HEAD is now at ac26388c records: part 13 of 2026-09-26 — the docket and register to the cut, records door 4625's report as evidence
+base ac26388c
+cherry-picked 21 commit(s): the count matches and every original is named once by its -x trailer; the sequence completed
+  blob ids identical for 17 of 18 compared files between the picked commits and the landing head; 0 file(s) differ only by main's own movement since the maker's base and 1 file(s) only because several picked commits from separate branches touch them, the picked hunk lines byte-identical to each maker's; 1 generated file(s) regenerated and checked instead
+  architecture map regenerated (the unit changed what it maps)
+check_landing: base origin/main  head HEAD  22 commit(s)  20 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md +2 -0
+• trailers: ✓ 22 commit(s), parsed by `git interpret-trailers --parse`
+  · 13c9412 declares: unattended · rulings 89 99 100 · local integration testing of independ
+  · f629c0e declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · 1efbc5b declares: unattended · rulings 89/99/100, September 2 ruling 14 and PR-29; maker
+  · ef79571 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 7a9a1b8 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · 69e6d17 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · fb62422 declares: unattended · rulings 89 99 100 · PR-18 PR-19 · maker preparation; inde
+  · dc9001b declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · d774e57 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · f877324 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 1957b67 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 5d2236a declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 4edac55 declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · eefafd5 declares: unattended · rulings 19 89 99 100 · source preparation; independent fo
+  · b69c1e5 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 49730b8 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 59be093 declares: unattended · rulings 19 89 99 100 · maker preparation; independent rev
+  · 8cf0a1e declares: unattended · rulings 89 99 100 · maker preparation; independent review
+  · 861e5b6 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · 8038505 declares: unattended · rulings 89/99/100 and proposed PR-27 · maker 4646 prepara
+  · f511d84 declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+  · 9c9304f declares: unattended · rulings 89/99/100; maker preparation, checker and landing
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 1320 added line(s) in 20 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✓ all five checks clean
+NOPUSH: the landing is cut and checked at 13c94129 on codex/land-reviewed-local-integration-2026-09-28 (worktree ~/.codex/worktrees/tripwire-anchor/Libration AI Platform); nothing pushed — push with: git -C "~/.codex/worktrees/tripwire-anchor/Libration AI Platform" push -q -u origin codex/land-reviewed-local-integration-2026-09-28
+Integration HEAD 13c941292faa727de504ee7fa9b85c95543c9622
+Integration status ''
+Ledger, admissions and checker register unchanged; all original source/cut branches preserved.
