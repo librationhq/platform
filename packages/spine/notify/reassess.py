@@ -69,6 +69,7 @@ from datetime import datetime
 
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
 from packages.spine.notify.lifecycle import complete_protect
+from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -83,7 +84,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         # the notice↔card BINDING is verified, not trusted (door F5: a
         # caller pairing card X with card Y's notice CAS'd Y's notice and
         # recorded the event on X).
-        cur.execute("SELECT card_id, harm_correction FROM spine.notices "
+        cur.execute("SELECT card_id, harm_correction, audience_idx FROM spine.notices "
                     "WHERE tenant_id = %s AND notice_id = %s",
                     (tenant_id, notice_id))
         bound = cur.fetchone()
@@ -191,6 +192,18 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             if classification in ("invalidated", "retouch"):
+                # PR-38: assessment remains outside the parent lock. Its
+                # baseline must still be this notice's current ceremony.
+                try:
+                    locked = lock_notice_parent(cur, tenant_id=tenant_id,
+                                                notice_id=notice_id)
+                except LookupError as exc:
+                    raise ValueError(str(exc)) from exc
+                if (locked.card_id != str(card_id) or locked.harm_correction
+                        or locked.audience_idx != bound[2]
+                        or locked.state != "approved"
+                        or str(locked.approval_id) != str(baseline_approval)):
+                    raise ValueError(f"notice {notice_id!r} changed under this reassessment")
                 # THE CAS — the approval is re-seen, never silently kept.
                 # the CAS pins the APPROVAL, not just the state (door
                 # P3, live since F3 opened re-approval): a classification
@@ -212,7 +225,8 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 # flight, and every act that ends a flight evaluates the
                 # protect track (`_end_notice`'s law) — if it was the last
                 # in flight over ended obligations, the track completes.
-                # Lock order notice (the CAS above), then card, as the rest.
+                # Historical order was notice then card; PR-38 holds the
+                # parent before the CAS and through this nested evaluation.
                 complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
             else:
                 # RIDES: the rule-computed addition, recorded UNRATIFIED —
