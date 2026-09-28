@@ -1,0 +1,160 @@
+"""Facts-only late disposition read, through the witnessed console.
+Fixtures establish starting rows; subsequent discharge, endings and work orders
+use their real stores. No provider, terminal performer or AC-1 claim.
+"""
+import os
+import unittest
+import uuid
+
+import psycopg
+from fastapi.testclient import TestClient
+
+from packages.spine.api.app import app
+from packages.spine.tests import db_util
+from packages.spine.workorder.store import (OwnStore, close_work_order,
+                                            draft_work_order)
+
+T = db_util.TENANT
+
+
+class DispositionPreflight(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+        os.environ['SPINE_DATABASE_URL'] = db_util.DSN
+        os.environ['SPINE_TENANT_ID'] = T
+        cls.conn = psycopg.connect(db_util.DSN, autocommit=True)
+        cls.addClassCleanup(cls.conn.close)
+        cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
+        with cls.conn.cursor() as c:
+            c.execute("SELECT set_config('app.tenant_id',%s,false)", (T,))
+
+    def setUp(self):
+        self.client.cookies.clear()
+        r = self.client.post('/api/console/session/login', json={
+            'handle': 'dean-rivera', 'password': 'meridian-sandbox'})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def card(self, base='active'):
+        with self.conn.cursor() as c:
+            c.execute("INSERT INTO spine.cards (tenant_id,base) VALUES (%s,%s) RETURNING card_id", (T,base))
+            return str(c.fetchone()[0])
+
+    def audience(self, card, idx):
+        with self.conn.cursor() as c:
+            c.execute('INSERT INTO spine.audiences (tenant_id,card_id,audience_idx) VALUES (%s,%s,%s)', (T,card,idx))
+
+    def notice(self, card, idx, state='draft'):
+        with self.conn.cursor() as c:
+            c.execute("INSERT INTO spine.approvals (tenant_id,card_id,approver_ref,reason,rendering_hash,artifact) VALUES (%s,%s,'dean-rivera','fictional inspection','\\x00'::bytea,'{}') RETURNING approval_id", (T,card))
+            approval = c.fetchone()[0]
+            c.execute("INSERT INTO spine.notices (tenant_id,card_id,audience_idx,state,owner_ref,approval_id,expiry) VALUES (%s,%s,%s,%s,'facilities-day',%s,now()+interval '2 days') RETURNING notice_id", (T,card,idx,state,approval))
+            return str(c.fetchone()[0])
+
+    def read(self, card):
+        r = self.client.get(f'/api/console/cards/{card}/late-disposition')
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_disposed_drafts_leave_the_audience_owed(self):
+        card = self.card()
+        self.audience(card,0)
+        for ending in ('withdraw','reject'):
+            n = self.notice(card,0,'approved' if ending == 'withdraw' else 'pending_approval')
+            r = self.client.post(f'/api/console/notices/{n}/{ending}', json={'reason':'fictional draft ended'})
+            self.assertEqual(r.status_code,200,r.text)
+        facts = self.read(card)
+        self.assertEqual(facts['holds']['unserved'], [{'audience_idx':0,'status':'unserved'}])
+        self.assertEqual({n['state'] for n in facts['audiences'][0]['notices']}, {'withdrawn','rejected'})
+        self.assertEqual(facts['audiences'][0]['dispatch_class'],'no_dispatch_recorded')
+        self.assertEqual(facts['capabilities']['finalizer'],'unavailable')
+        r = self.client.post(f'/api/console/cards/{card}/not-campus',json={'reason':'fictional scope review'})
+        self.assertEqual(r.status_code,409,r.text)
+
+    def test_served_history_still_needs_a_final_update(self):
+        card = self.card()
+        self.audience(card,0)
+        n = self.notice(card,0,'notice_active')
+        # A fixture already in flight, then its real human ending. This does
+        # not claim this test drove a provider dispatch.
+        r = self.client.post(f'/api/console/notices/{n}/resolve',json={'reason':'old guidance ended'})
+        self.assertEqual(r.status_code,200,r.text)
+        newer = self.notice(card,0)
+        facts = self.read(card)['audiences'][0]
+        self.assertEqual(facts['status'],'served')
+        self.assertEqual(facts['dispatch_class'],'lifecycle_dispatched')
+        self.assertEqual(facts['final_update'],'unavailable')
+        self.assertEqual({x['notice_id'] for x in facts['notices']},{n,newer})
+
+    def test_named_discharge_and_all_work_order_generations(self):
+        card = self.card()
+        self.audience(card,0)
+        r = self.client.post(f'/api/console/cards/{card}/audiences/0/discharge',json={'reason':'fictional obligation released'})
+        self.assertEqual(r.status_code,200,r.text)
+        wo1,_ = draft_work_order(self.conn,tenant_id=T,card_id=card,port=OwnStore(self.conn,T))
+        close_work_order(self.conn,tenant_id=T,wo_id=wo1,cause='released',actor_ref='dean-rivera')
+        wo2,_ = draft_work_order(self.conn,tenant_id=T,card_id=card,port=OwnStore(self.conn,T))
+        facts = self.read(card)
+        a = facts['audiences'][0]
+        self.assertEqual(a['discharged_by'],'dean-rivera')
+        self.assertTrue(a['discharge_reason_recorded'])
+        self.assertEqual(facts['capabilities']['same_human_evaluation'],'not_evaluated')
+        self.assertEqual({w['wo_id'] for w in facts['work_orders']},{wo1,wo2})
+        self.assertEqual(facts['work_orders'][0]['local_close_causes'],['released'])
+        self.assertTrue(all(w['foreign_provenance']=='unknown' for w in facts['work_orders']))
+
+    def test_last_inch_claim_is_not_a_receipt_and_read_writes_nothing(self):
+        card=self.card()
+        self.audience(card,0)
+        n=self.notice(card,0)
+        with self.conn.cursor() as c:
+            ids=[]
+            for person in ('fictional-a','fictional-b'):
+                c.execute("INSERT INTO spine.restore_reach_tasks (tenant_id,notice_id,member_ref,reason,high_need) VALUES (%s,%s,%s,'unreached_timeout',true) RETURNING task_id",(T,n,person))
+                ids.append(str(c.fetchone()[0]))
+        r=self.client.post(f'/api/console/escalations/{ids[1]}/resolve',json={'reason':'fictional human walk'})
+        self.assertEqual(r.status_code,200,r.text)
+        before=self.snapshot()
+        facts=self.read(card)
+        self.assertEqual(facts,self.read(card))
+        self.assertEqual(before,self.snapshot())
+        self.assertEqual(len(facts['last_inch']),2)
+        self.assertTrue(all(t['high_need'] for t in facts['last_inch']))
+        resolved=[t for t in facts['last_inch'] if t['resolved_at']]
+        self.assertEqual(resolved[0]['resolved_by'],'dean-rivera')
+        self.assertEqual(resolved[0]['evidence'],'human_claim')
+        self.assertNotIn('fictional-a',str(facts))
+        self.assertNotIn('member_ref',str(facts))
+        self.assertEqual(facts['capabilities']['acceptance_transfer'],'unavailable')
+
+    def snapshot(self):
+        # Complete tenant rows across the relevant domains, including leases
+        # carried by work_orders/outbox, rather than counts alone.
+        out={}
+        with self.conn.cursor() as c:
+            for table in ('cards','audiences','notices','work_orders','event_staging','outbox','restore_reach_tasks','escalation_tasks','pages','delivery_projections'):
+                c.execute(f'SELECT row_to_json(t)::text FROM spine.{table} t WHERE tenant_id=%s ORDER BY row_to_json(t)::text',(T,))
+                out[table]=c.fetchall()
+        return out
+
+    def test_empty_and_nonactive_are_not_readiness_and_refusals_stay_flat(self):
+        for base in ('active','received','closed_not_campus'):
+            card=self.card(base)
+            facts=self.read(card)
+            self.assertEqual(facts['applicable'],base=='active')
+            self.assertEqual(facts['base'],base)
+            self.assertEqual(facts['capabilities']['finalizer'],'unavailable')
+            self.assertEqual(facts['capabilities']['reporter_return'],'unavailable')
+            self.assertEqual(facts['capabilities']['appeal'],'unavailable')
+            self.assertEqual(facts['capabilities']['late_proof'],'not_evaluated')
+            self.assertNotIn('ready',facts)
+        missing=self.client.get(f'/api/console/cards/{uuid.uuid4()}/late-disposition')
+        self.assertEqual(missing.status_code,404)
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get(f'/api/console/cards/{card}/late-disposition').status_code,401)
+
+
+if __name__=='__main__':
+    unittest.main()
