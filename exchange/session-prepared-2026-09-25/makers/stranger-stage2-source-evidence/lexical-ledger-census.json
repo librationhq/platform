@@ -1,0 +1,15 @@
+{
+  "scope": "static lexical count, not canonical parser or runtime validation",
+  "rows": 212,
+  "states": {
+    "GREEN": 59,
+    "AMBER": 59,
+    "RED": 64,
+    "WAITS-FOUNDER": 12,
+    "SUPERSEDED\u2192G-J1-b2": 1,
+    "SCOPE-PHASE-2": 12,
+    "SCOPE-PHASE-4": 2,
+    "SCOPE-PHASE-5": 3
+  },
+  "distinct_textual_selectors": 168
+}

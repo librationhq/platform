@@ -1,0 +1,965 @@
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:evals/run_evals.py
+SHA256 adb83571c3c7697d698f13c92eac6509acb750e383b12cc97d51ee69907d5d69 BYTES 19408
+180:         "round-trips a sealed proof through a file — the verifier half, carrying no "
+181:         "freshness clock — so naming it here would report a quarterly operational "
+182:         "drill as done by running a unit test. Lifts at the first environment; "
+183:         "Gate 4 is 'built to be left', and an undrilled exit is a lock-in.",
+184: }
+185: 
+186: # ── Layer 2: scored behavioral cases (optional; grow over time) ───────────────
+187: # Each case: (name, fn) where fn() returns True on pass. Keep them fast and hermetic.
+188: def _example_case() -> bool:
+189:     # Replace with a real check, e.g. call your function/endpoint and assert on output.
+190:     return True
+191: 
+192: CASES: list[tuple[str, "callable"]] = [
+193:     # ("response includes specific detail, not just a count", _example_case),
+194: ]
+195: PASS_THRESHOLD = 1.0  # fraction of CASES that must pass (1.0 = all)
+196: 
+197: # ── The canon: a FIXED path, read by both guards below ───────────────────────
+198: # NOT an environment override. `CANON_FILE` used to sit here and at the Card
+199: # guard, and it let the reference document be repointed at run time with no
+200: # logging — a bypass of the two guards that read it. REMOVED at all three sites
+201: # by the founder's written amendment of 2026-08-19: the two oracle sites under
+202: # FO-1 order 5, and `loop.sh` — which FO-1 expressly DEFERRED — ratified at
+203: # `1_Truth/decisions/2026-08-19-amendment-1-the-four-rulings-the-seal-act-needed.md`
+204: # (vault `f17bd89`). A hand that wants a different canon edits this line in the
+205: # embedded block and re-materializes, which the §22 seal then sees.
+206: CANON = "3_Engineering.md"
+207: 
+208: # ── Layer 0.5: the Card — covenant kernel, present and untampered ────────────
+209: # sha256 of the canon's Card block (between the CARD markers, exclusive).
+210: # Changes ONLY when 1_Truth/3_Engineering.md §0 changes via its amendment process.
+211: CARD_SHA256 = "e6859954cfd6defc38cb2a1768b70a55060fa63f6e8075175727b415ed23923a"
+212: _CB = "<!-- CARD:" + "BEGIN -->"
+213: _CE = "<!-- CARD:" + "END -->"
+214: 
+215: def run_card_guard() -> bool:
+216:     try:
+217:         text = open(CANON, encoding="utf-8").read()
+218:         block = text.split(_CB)[1].split(_CE)[0]
+219:     except (FileNotFoundError, IndexError):
+220:         print("• card:  ✗ Card block missing from the canon"); return False
+221:     h = hashlib.sha256(block.encode("utf-8")).hexdigest()
+222:     if h == CARD_SHA256:
+223:         print("• card:  ✓ intact"); return True
+224:     print("• card:  ✗ TAMPERED or out of date — restore verbatim from 1_Truth/3_Engineering.md §0;")
+225:     print("          the Card is amended only through the constitution's process, never here.")
+226:     return False
+227: 
+228: # ── Layer 0: drift guard — materialized files must match this canon ──────────
+229: _BEGIN = re.compile(r"^<!-- EXECUTABLE: (\S+) BEGIN -->$")
+230: _END = re.compile(r"^<!-- EXECUTABLE: \S+ END -->$")
+320:         [row for row in GATE_CHECKS if row[0] not in GATE_CHECK_WAIVERS],
+321:         "gate-check")
+322:     cases_ok = run_cases()
+323:     ok = drift_ok and card_ok and gates_ok and checks_ok and cases_ok
+324:     if executed == 0 and not CASES:
+325:         ok = False
+326:         print("✗ ORACLE UNWIRED: no gate executed and no scored cases exist.")
+327:         print("  Edit GATES in evals/run_evals.py — an empty oracle must never be green.")
+328:     print("== RESULT:", "GREEN ✅" if ok else "RED ❌", "==")
+329:     return 0 if ok else 1
+330: 
+331: if __name__ == "__main__":
+332:     sys.exit(main())
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:evals/statespec_shards.py
+SHA256 581bd90c2f29225025e832c6612473fafcabf1fb7e5a25d59890d5078a7b2a89 BYTES 29014
+300:         problems.append(f"discovered but assigned to NO shard: {missing}")
+301:     if dupes := sorted({m for m in assigned if assigned.count(m) > 1}):
+302:         problems.append(f"assigned to MORE THAN ONE shard: {dupes}")
+303:     if extra := sorted(set(assigned) - set(modules)):
+304:         problems.append(f"assigned but NOT discovered: {extra}")
+305:     return problems
+306: 
+307: 
+308: def take_the_lock() -> None:
+309:     """ONE sharded run at a time, or a REFUSAL that names the holder.
+310: 
+311:     Not a queue: the second run does not wait, it stops and says whose pid
+312:     to look for. Blocking would make a wrecked machine look like a slow one,
+313:     and the honest thing to tell a human is which process to go and find.
+314: 
+315:     **LOCK-PATH RESIDUALS, NAMED NOT FIXED — the threat model is a dev box
+316:     and a CI runner, not a shared multi-user host.** The default lives at a
+317:     FIXED /tmp path in a world-writable directory; `open(LOCK, "a+")`
+318:     FOLLOWS a symlink planted at that path; and a lockfile PRE-CREATED by a
+319:     FOREIGN OWNER is opened as-is (we would flock it and write our pid into
+320:     someone else's file, or fail on its permissions). Hardening — a per-user
+321:     runtime dir, `O_NOFOLLOW`, an owner check — is real but disproportionate
+322:     here, and SPINE_SHARD_LOCK already lets a caller move the lock somewhere
+323:     private if the host is actually hostile.
+324:     """
+325:     global _LOCK_FH
+326:     fh = open(LOCK, "a+")
+327:     try:
+328:         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+329:     except OSError:
+330:         fh.seek(0)
+331:         holder = fh.read().strip() or "unknown"
+332:         raise SystemExit(
+333:             f"statespec-shards: ✗ REFUSING TO RUN — another sharded run "
+334:             f"holds {LOCK} (pid {holder}). Both runs share the container "
+335:             "names and `start_db()` opens with `docker rm -f`, so the second "
+336:             "would destroy the first's databases mid-test and report it as "
+337:             "test failures. Wait for it to finish, or run a single worker by "
+338:             "hand with SPINE_TEST_WORKER=N — hand-runs stay outside this "
+339:             "lock by convention.")
+340:     fh.seek(0)
+341:     fh.truncate()
+342:     fh.write(f"{os.getpid()}\n")
+343:     fh.flush()
+344:     _LOCK_FH = fh
+345: 
+346: 
+347: def run_shard(worker: int, modules: list[str]):
+348:     """One worker: its own process, its own container, its own port — and
+349:     its own SESSION, so `killpg` reaches everything it spawned (unittest,
+350:     psql, the docker CLI) and not only its first child."""
+351:     env = dict(os.environ, SPINE_TEST_WORKER=str(worker))
+352:     started = time.monotonic()
+353:     proc = subprocess.Popen(
+354:         [sys.executable, "-m", "unittest", *(f"{PKG}.{m}" for m in modules)],
+355:         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+356:         text=True, start_new_session=True)
+357:     _STARTED.add(worker)
+358:     _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+359:     try:
+360:         out, err = proc.communicate()
+361:     finally:
+362:         _CHILD_PIDS.discard(proc.pid)
+363:     done = subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+364:     return worker, modules, done, time.monotonic() - started
+365: 
+470:     # most-hunted defect — a proof quietly about something other than what it
+471:     # claims — reintroduced BY the cure for it. So the scope is named in the
+472:     # verdict below, and the SUITE's green is the aggregating job's, never any
+473:     # single shard's.
+474:     only = os.environ.get("SPINE_SHARD_INDEX")
+475:     if only:
+476:         try:
+477:             k = int(only)
+478:         except ValueError:
+479:             raise SystemExit(
+480:                 f"statespec-shards: ✗ SPINE_SHARD_INDEX={only!r} is not an "
+481:                 "integer. It is a 1-based shard NUMBER, not a count — the "
+482:                 "count is SPINE_SHARDS.")
+483:         # An index outside the partition would run NOTHING and exit 0:
+484:         # silence that reads exactly like a pass, which is the one failure
+485:         # this runner refuses everywhere else too.
+486:         if not 1 <= k <= n:
+487:             raise SystemExit(
+488:                 f"statespec-shards: ✗ SPINE_SHARD_INDEX={k} is outside "
+489:                 f"1..{n}. A matrix job asking for a shard this partition does "
+490:                 "not have would run no tests and report success. Set "
+491:                 "SPINE_SHARDS to the matrix's own size.")
+492:         chosen = [(k, shards[k - 1])]
+493:     else:
+494:         chosen = list(enumerate(shards, 1))
+495: 
+496:     if REAL_SUITE:
+497:         take_the_lock()
+498: 
+499:     print(f"statespec-shards: {len(modules)} modules across {n} workers "
+500:           f"(containers spine-intake-test-pg-1..{n}, ports 5502..{5501 + n})")
+501:     if only:
+502:         print(f"statespec-shards: RUNNING SHARD {chosen[0][0]} OF {n} ONLY "
+503:               f"({len(chosen[0][1])} modules) — this process's verdict covers "
+504:               "its own slice and NOTHING ELSE; the suite's verdict is the "
+505:               "aggregating job's")
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/db_util.py
+SHA256 1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673 BYTES 3843
+1: # Test-side Docker protocol (the db-apply harness's Live-rule pattern,
+2: # duplicated minimally on purpose — the harness stays the gate, tests stay
+3: # tests; drift between them is caught by both running migration zero).
+4: # Deps (psycopg) are REQUIRED: absence FAILS the suite, never skips (D-081.4).
+5: import os
+6: import subprocess
+7: import time
+8: from pathlib import Path
+9: 
+10: IMAGE = "pgvector/pgvector:pg18"
+11: 
+12: #: **THE ONE-TEST-PROCESS LAW, KEPT BY GIVING EACH PROCESS ITS OWN DATABASE.**
+13: #: The law's intent is DB isolation per process — never a global lock on the
+14: #: number of processes. A worker index names a container and a port, so N
+15: #: worker processes are still exactly ONE process per database; nothing is
+16: #: shared and nothing races. `evals/statespec_shards.py` sets this per worker
+17: #: (the founder's ruled lever 2, 2026-08-11).
+18: #:
+19: #: **Worker 0 — the default, i.e. an UNSET env var — is the legacy identity
+20: #: byte for byte**, so `python3 -m unittest discover -s packages/spine/tests`
+21: #: run by hand is unchanged: same container name, same 5501. The shard runner
+22: #: numbers its workers from 1 precisely so it can never collide with a
+23: #: hand-run legacy suite on the same machine.
+24: WORKER = int(os.environ.get("SPINE_TEST_WORKER", "0"))
+25: CONTAINER = "spine-intake-test-pg" + (f"-{WORKER}" if WORKER else "")
+26: PORT = 5501 + WORKER
+27: DSN = f"postgresql://postgres:test@127.0.0.1:{PORT}/postgres"
+28: REPO = Path(__file__).resolve().parents[3]
+29: MIGRATIONS = sorted((REPO / "db" / "migrations").glob("[0-9]*.sql"))
+30: 
+31: TENANT = "00000000-0000-4000-8000-000000000001"  # Meridian Ridge (0001 seed)
+32: 
+33: 
+34: def _run(*args: str, stdin: bytes | None = None, timeout: int = 120):
+35:     return subprocess.run(args, input=stdin, capture_output=True,
+36:                           timeout=timeout)
+37: 
+38: 
+39: #: **`-v` — AND ITS ABSENCE WAS A REAL LEAK, MEASURED.** `docker rm -f`
+40: #: without it removes the container and ORPHANS its anonymous volume, and
+41: #: every one of these containers has one: the postgres image declares
+42: #: `/var/lib/postgresql/data` as a VOLUME, so each `docker run` mints an
+43: #: anonymous volume holding the whole PGDATA. Two call sites, ~64
+44: #: `start_db()` sites across the suite, six shards, every gate run — on
+45: #: 2026-08-15 this machine carried **3,649 orphaned volumes, 164.7 GB**,
+46: #: none of them reachable by any container. `-v` removes the volume with
+47: #: the container it belonged to, which is the whole fix: nothing else in
+48: #: this file wanted that data to survive, and nothing anywhere reads it.
+49: _RM = ("docker", "rm", "-f", "-v")
+50: 
+51: 
+52: def start_db() -> None:
+53:     _run(*_RM, CONTAINER)
+54:     # timeout 600: a cold CI runner's first image pull rides this call
+55:     # (the pass-1 door's F6).
+56:     # `-c max_connections=150`: AC-10's founder leg runs 100 CONCURRENT
+57:     # create races on one correlation key, each on its own connection —
+58:     # the default 100 cap (minus reserved slots) would make the witness
+59:     # flake on connect instead of measuring the lease.
+60:     r = _run("docker", "run", "-d", "--name", CONTAINER,
+61:              "-e", "POSTGRES_PASSWORD=test", "-p", f"{PORT}:5432", IMAGE,
+62:              "-c", "max_connections=150",
+63:              timeout=600)
+64:     if r.returncode != 0:
+65:         raise RuntimeError(f"container start failed: {r.stderr.decode()}")
+66:     for _ in range(60):
+67:         if _run("docker", "exec", CONTAINER, "pg_isready", "-U",
+68:                 "postgres").returncode == 0:
+69:             break
+70:         time.sleep(1)
+71:     else:
+72:         raise RuntimeError("postgres never became ready")
+73:     time.sleep(2)
+74:     for mig in MIGRATIONS:
+75:         r = _run("docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres",
+76:                  "-v", "ON_ERROR_STOP=1", "-q", stdin=mig.read_bytes())
+77:         if r.returncode != 0:
+78:             raise RuntimeError(f"{mig.name} failed: {r.stderr.decode()}")
+79: 
+80: 
+81: def stop_db() -> None:
+82:     _run(*_RM, CONTAINER)
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py
+SHA256 ecfe3addd9e77626fc6e98b27075336685643302c84d91dfb25c1c5497c186f1 BYTES 40789
+660:         cancelled run and orphaned processes holding ports and containers.
+661:         Nobody witnessed it, so deleting the handler passed green. Starts a
+662:         real child that BLOCKS, signals the runner, and proves the handler
+663:         fired, named the group it killed, and left no live child. Bounded
+664:         tightly: the child self-caps at 45s and every wait has a timeout.
+665:         """
+666:         root = _scratch()
+667:         (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+668:             BLOCK_MODULE)
+669:         child_pid_file, release = root / "childpid", root / "release"
+670:         proc = subprocess.Popen(
+671:             [sys.executable, str(RUNNER)], cwd=root, text=True,
+672:             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+673:             start_new_session=True,
+674:             env=_child_env(root, SPINE_SHARD_LOCK=str(root / "lock"),
+675:                            CHILD_PID=str(child_pid_file),
+676:                            RELEASE=str(release)))
+677:         self.addCleanup(lambda: release.write_text("x"))
+678:         self.addCleanup(lambda: _killpg_quietly(proc.pid))
+679:         try:
+680:             child_pid = int(_wait_for(child_pid_file, timeout=30))
+681:             proc.send_signal(signal.SIGINT)
+682:             out, err = proc.communicate(timeout=30)
+683:         except Exception:
+684:             proc.kill()
+685:             raise
+686:         self.assertNotEqual(proc.returncode, 0,
+687:                             "the runner caught SIGINT and still exited 0 — the "
+688:                             f"handler did not fire:\n{out}\n{err}")
+689:         self.assertIn("signal", out + err)
+690:         self.assertIn("shard group", out + err,
+691:                       f"the handler did not report the kill:\n{out}\n{err}")
+692:         self.assertTrue(
+693:             _wait_gone(child_pid, timeout=6),
+694:             f"the shard child {child_pid} survived the signal — killpg did "
+695:             "not reach it, so a cancelled run orphans it")
+696: 
+697: 
+698: class ConcurrencyLockTest(unittest.TestCase):
+699:     def _spawn_holder(self, root):
+700:         """Start a REAL gate that TAKES the lock via `take_the_lock` and then
+701:         BLOCKS holding it (its scratch shard waits on a release file).
+702:         Returns once the lockfile actually carries the holder's OWN pid — so
+703:         a refusal we then provoke is answering a real acquirer, not a pid
+704:         this test wrote by hand. **That was the old witness's hole:** it
+705:         populated the lockfile itself, proving only that the refusal echoes
+706:         whatever the file says, never that a real second run puts it there.
+707:         """
+708:         (root / "packages" / "spine" / "tests" / "test_scratch.py").write_text(
+709:             BLOCK_MODULE)
+710:         bin_dir, _log = _decoy_docker(root)
+711:         lock, release = root / "lock", root / "release"
+712:         # DEVNULL, not PIPE: the holder's output is asserted nowhere (only
+713:         # the lockfile and the SECOND run's output are), and an undrained
+714:         # PIPE would leak its fds until GC — a ResourceWarning in a spine
+715:         # witness. The holder still writes its pid to the LOCKFILE.
+716:         holder = subprocess.Popen(
+717:             [sys.executable, str(root / "evals" / RUNNER.name)], cwd=root,
+718:             text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+719:             start_new_session=True,
+720:             env=_child_env(root, SPINE_SHARD_LOCK=str(lock),
+721:                            PATH=str(bin_dir),
+722:                            CHILD_PID=str(root / "childpid"),
+723:                            RELEASE=str(release)))
+724:         self.addCleanup(lambda: release.write_text("x"))
+725:         self.addCleanup(holder.wait)
+726:         self.addCleanup(lambda: _killpg_quietly(holder.pid))
+727:         deadline = time.monotonic() + 30
+728:         while time.monotonic() < deadline:
+729:             if lock.exists() and lock.read_text().strip() == str(holder.pid):
+730:                 return holder, lock, bin_dir
+731:             if holder.poll() is not None:
+732:                 self.fail(f"the holder (pid {holder.pid}) exited "
+733:                           f"[{holder.returncode}] before holding the lock")
+734:             time.sleep(0.02)
+735:         self.fail("the holder never wrote its pid into the lockfile")
+736: 
+737:     def test_a_REAL_holder_populates_the_lock_and_the_refusal_NAMES_its_pid(self):
+738:         """**TWO SHARDED RUNS DESTROY EACH OTHER SILENTLY.** They share the
+739:         container names and `start_db()` opens with `docker rm -f`, so the
+740:         second deletes the first's databases mid-test — the wreckage arrives
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_journey_4_maintainer_recovers.py
+SHA256 0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618 BYTES 33006
+200:     _skeptic = loop.LivingLoop._skeptic
+201: 
+202:     def _process(self, *args, **extra):
+203:         """A real OS process, as a maintainer starts one: this interpreter,
+204:         the repository as its directory, and only the two variables it
+205:         cannot run without — no provider key, no authority, no wire — plus
+206:         `extra`. The database is the one the borrowed `setUpClass` built
+207:         (`start_db()`) and seated in the environment the API reads."""
+208:         return subprocess.Popen(
+209:             [sys.executable, *args], cwd=REPO, text=True,
+210:             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+211:             env={"PATH": os.environ["PATH"],
+212:                  "SPINE_DATABASE_URL": os.environ["SPINE_DATABASE_URL"],
+213:                  "SPINE_TENANT_ID": loop.T1, **extra})
+214: 
+215:     def _boot(self, **extra):
+216:         """`python3 -m packages.spine.worker --once`: exit, stdout, stderr."""
+217:         p = self._process("-m", "packages.spine.worker", "--once", **extra)
+218:         out, err = p.communicate(timeout=300)
+219:         return p.returncode, out, err
+220: 
+221:     def _health(self):
+222:         """The operator's honest read, `GET /api/console/health`."""
+223:         self._sign_in()
+224:         r = self.client.get("/api/console/health")
+225:         self.assertEqual(r.status_code, 200, r.text)
+226:         return r.json()
+227: 
+228:     def _outbox(self, notice_id):
+229:         with self.conn.cursor() as cur:
+230:             cur.execute("SELECT outbox_id, state FROM spine.outbox WHERE "
+231:                         "tenant_id = %s AND payload_ref->>'notice_id' = %s",
+232:                         (loop.T1, str(notice_id)))
+233:             return [(str(o), s) for o, s in cur.fetchall()]
+234: 
+235:     def test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night(  # noqa: E501
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_capability_ledger.py
+SHA256 ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31 BYTES 70890
+210: HEADER = "| id | class | capability | mechanism | witness | floor | evidence | state |"
+211: COLUMNS = ("id", "class", "capability", "mechanism", "witness", "floor",
+212:            "evidence", "state")
+213: CLASSES = ("loop", "ac", "journey", "integration", "refusal", "scope")
+214: STATES = ("GREEN", "AMBER", "RED", "WAITS-FOUNDER")
+215: ID = re.compile(r"^[A-Z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)*$")
+216: SCOPE = re.compile(r"^SCOPE-PHASE-(\d+)$")
+217: SUPERSEDED = re.compile(r"^SUPERSEDED→(\S+)$")
+218: WITNESS = re.compile(r"^tests/(test\w*)\.py::(?:(\w+)::)?(test\w*)$")
+219: FLOOR = re.compile(r"^(AC-\d{1,2}): (\S.*?) measured (\d{4}-\d{2}-\d{2}) "
+220:                    r"box=(\S+) record=(\S+)$")
+221: TAG = re.compile(r"^\[([^\]]+)\]")
+222: #: A tag that claims a real vendor behind the code; refused while the code's
+342: def parse(text: str) -> tuple[list[dict], list[str]]:
+343:     """`(rows, refusals)`: the one table, or the reasons it cannot be read.
+344: 
+345:     A table line is any line whose first non-blank character is `|`. Exactly
+346:     one must be the fixed header, the next the separator, and every table
+347:     line must sit in that one contiguous block — a row stranded after a blank
+348:     line would otherwise be silently dropped from every count."""
+349:     # CommonMark's lines (door 4536's B2, A24): a line ends only at `\r\n`,
+350:     # `\r` or `\n` — never at a form feed or U+2028, as `splitlines` would
+351:     lines = re.split(r"\r\n|\r|\n", text)
+352:     pipes = [i for i, line in enumerate(lines) if line.lstrip().startswith("|")]
+353:     heads = [i for i in pipes if lines[i].strip() == HEADER]
+354:     if len(heads) != 1:
+355:         return [], [f"table: {len(heads)} header line(s) `{HEADER}` — the "
+356:                     "ledger holds exactly one table with exactly these columns"]
+357:     start = heads[0]
+358:     sep = lines[start + 1].strip() if start + 1 < len(lines) else ""
+359:     if [c.strip() for c in sep.strip("|").split("|")] != ["---"] * len(COLUMNS):
+360:         return [], ["table: the line after the header is not the `|---|` "
+361:                     "separator of eight columns"]
+1245:             refusals = check(_render(_ROWS), blind, {"AC-1"})
+1246:             self.assertTrue(any("listed nothing" in r for r in refusals),
+1247:                             f"not refused — got {refusals}")
+1248: 
+1249:     def test_the_LEDGER_tells_the_truth(self):
+1250:         self.assertTrue(LEDGER.is_file(), f"{LEDGER} does not exist")
+1251:         text, ids = (LEDGER.read_text(encoding="utf-8"),
+1252:                      IDS.read_text(encoding="utf-8"))
+1253:         refusals = self._refusals(text, ids)
+1254:         with self.subTest(plant="rule 22 on this ledger: its first row deleted"):
+1255:             first = parse(text)[0][0]["id"]
+1256:             gone = "\n".join(ln for ln in text.split("\n")
+1257:                              if not ln.startswith(f"| {first} |"))
+1258:             self.assertTrue(any(r.startswith(f"{first}: a pinned id with no row")
+1259:                                 for r in self._refusals(gone, ids)))
+1260:         self.assertEqual(refusals, [], "the capability ledger lies:\n  "
+1261:                          + "\n  ".join(refusals))
+1262: 
+1263:     def _refusals(self, text: str, ids: str) -> list[str]:
+1264:         """Every refusal the real ledger earns: rules 1–21, then rule 22."""
+1265:         return check(text, self.tree) + _id_refusals(text, ids)
+1266: 
+1267: 
+1268: if __name__ == "__main__":
+1269:     # The Counts block, regenerated from the table: paste it under
+1270:     # `## Counts` after any row change.
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/stranger_capture.py
+SHA256 110d6ddd7b510bce9d4134955b7a4a6dea3334f8a31a928b8a72feff9dafcbe1 BYTES 27535
+177:         (self.root / 'blobs').mkdir()
+178:         self.run_id = run_id
+179:         self.events = []
+180:         self.files = {}
+181:         self.lifecycle = None
+182: 
+183:     def write(self, name, data):
+184:         with (self.root / name).open('xb') as handle:
+185:             handle.write(data)
+186:             handle.flush()
+187:         self.files[name] = digest(data)
+188: 
+189:     def blob(self, data):
+190:         if not isinstance(data, bytes):
+191:             raise Refused('artifact must be original bytes')
+192:         name = 'blobs/' + digest(data)
+193:         path = self.root / name
+194:         if path.exists():
+195:             if path.read_bytes() != data:
+196:                 raise Refused('blob collision or corruption')
+197:         else:
+198:             self.write(name, data)
+199:         return {'$blob': name, 'sha256': digest(data), 'bytes': len(data)}
+200: 
+201:     def emit(self, kind, data):
+202:         event = {'run_id': self.run_id, 'stage': STAGE,
+203:                  'sequence': len(self.events), 'kind': kind, 'data': data}
+204:         self.write(f'event-{len(self.events):05d}.json', encoded(event))
+205:         self.events.append(event)
+206:         if self.lifecycle is not None:
+207:             self.lifecycle.observe(event)
+208: 
+209:     def read_blob(self, ref):
+210:         if ref.get('$blob') != 'blobs/' + ref.get('sha256', ''):
+211:             raise Refused('invalid blob reference')
+212:         if not re.fullmatch(r'[0-9a-f]{64}', ref['sha256']):
+213:             raise Refused('invalid blob digest')
+214:         body = (self.root / ref['$blob']).read_bytes()
+215:         if digest(body) != ref['sha256'] or len(body) != ref['bytes']:
+216:             raise Refused('changed artifact bytes')
+217:         return body
+218: 
+219:     def audit(self):
+220:         actual = {p.relative_to(self.root).as_posix()
+221:                   for p in self.root.rglob('*') if p.is_file()}
+222:         if actual != set(self.files):
+223:             raise Refused('missing or unexpected artifact')
+224:         for name, sha in self.files.items():
+225:             path = self.root / name
+226:             if path.is_symlink() or digest(path.read_bytes()) != sha:
+227:                 raise Refused('changed artifact: ' + name)
+228:         for i, expected in enumerate(self.events):
+229:             event = json.loads((self.root / f'event-{i:05d}.json').read_bytes())
+230:             if event != expected or event['run_id'] != self.run_id or event['stage'] != STAGE:
+231:                 raise Refused('wrong-run or changed event')
+232:         return dict(self.files)
+252:         self.store = store
+253:         self.source = source
+254:         self.source_id = digest(encoded(source))
+255:         self.verifier = Path(verifier).resolve()
+256:         self.verifier_sha = digest(self.verifier.read_bytes())
+257:         self.openssl = Path(openssl).resolve()
+258:         self.toolchain = {
+259:             'python': sys.version, 'executable': sys.executable,
+260:             'python_sha256': digest(Path(sys.executable).resolve().read_bytes()),
+261:             'openssl_path': str(self.openssl),
+262:             'openssl_sha256': digest(self.openssl.read_bytes()),
+263:         }
+264:         self.responses = {}
+265:         self.calls = {}
+266:         self.started_calls = {}
+267:         self.closed = False
+268:         store.emit('provenance', {'source': source, 'source_id': self.source_id,
+269:                                  'verifier_sha256': self.verifier_sha,
+270:                                  'verifier_path': str(self.verifier),
+271:                                  'toolchain': self.toolchain})
+272: 
+273:     def check_story(self, test):
+274:         story = test.id()
+275:         if self.closed or story not in STORIES:
+309:     def start_call(self, test, label, argv):
+310:         story = self.check_story(test)
+311:         if label not in CONTROLS[story] or (story, label) in self.started_calls:
+312:             raise Refused('unexpected or repeated CLI start')
+313:         argv = list(argv)
+314:         if len(argv) < 5 or argv[0] != sys.executable or Path(argv[1]).resolve() != self.verifier:
+315:             raise Refused('wrong CLI source at start')
+316:         record = {'story': story, 'label': label, 'argv': argv,
+317:                   'body': self.store.blob(Path(argv[2]).read_bytes()),
+318:                   'ca': self.store.blob(Path(_option(argv, '--ca')).read_bytes()),
+319:                   'source_id': self.source_id, 'verifier_sha256': self.verifier_sha}
+320:         self.started_calls[story, label] = record
+321:         self.store.emit('cli-start', record)
+322: 
+323:     def retain_call(self, test, label, result):
+324:         story = self.check_story(test)
+325:         if label not in CONTROLS[story] or (story, label) in self.calls:
+326:             raise Refused('unexpected or duplicate original CLI invocation')
+327:         response_label, expected, pinned, mode = CONTROLS[story][label]
+328:         original = self.responses.get((story, response_label))
+329:         if original is None:
+330:             raise Refused('CLI has no retained original response')
+331:         argv = list(result.args)
+332:         if len(argv) < 5 or argv[0] != sys.executable or Path(argv[1]).resolve() != self.verifier:
+333:             raise Refused('wrong interpreter or verifier source')
+334:         if digest(self.verifier.read_bytes()) != self.verifier_sha:
+335:             raise Refused('verifier source changed')
+336:         ca = self.store.blob(Path(_option(argv, '--ca')).read_bytes())
+337:         head = _option(argv, '--head') if '--head' in argv else None
+338:         actual_mode = 'ESS-emulation' if '--openssl' in argv else 'ordinary'
+339:         if (ca != original['ca'] or bool(head) != pinned or
+340:                 (pinned and head != original['head']) or actual_mode != mode):
+341:             raise Refused('CLI trust/head/mode does not match reviewed control')
+342:         record = {'story': story, 'label': label, 'original': response_label,
+343:                   'source_id': self.source_id, 'argv': argv,
+344:                   'body': self.store.blob(Path(argv[2]).read_bytes()), 'ca': ca,
+345:                   'head': head, 'mode': mode, 'verifier_sha256': self.verifier_sha,
+346:                   'returncode': result.returncode,
+347:                   'stdout': result.stdout, 'stderr': result.stderr,
+348:                   'expected_returncode': expected,
+349:                   'head_origin': ('existing argv; J5 controls derive from earlier DB-pinned verified tail'
+350:                                   if story == STORIES[4] and label != 'primary'
+351:                                   else 'existing argv, unchanged')}
+352:         if mode == 'ESS-emulation':
+353:             record['shim'] = self.store.blob(Path(_option(argv, '--openssl')).read_bytes())
+354:             record['openssl_under_shim'] = self.toolchain
+355:         started = self.started_calls.get((story, label))
+356:         if started is None or any(started[k] != record[k] for k in
+357:                                   ('argv', 'body', 'ca', 'source_id', 'verifier_sha256')):
+358:             raise Refused('CLI completion differs from retained start')
+359:         self.calls[story, label] = record
+360:         self.store.emit('original-cli', record)
+415: def audit_exports(events, read_blob, source):
+416:     """Reconstruct coverage from retained events, not headline result counts."""
+417:     provenances = [e['data'] for e in events if e['kind'] == 'provenance']
+418:     if len(provenances) != 1 or provenances[0]['source'] != source:
+419:         raise Refused('missing or changed source provenance')
+420:     provenance = provenances[0]
+421:     source_id = digest(encoded(source))
+422:     if provenance['source_id'] != source_id:
+423:         raise Refused('wrong source identity')
+424:     responses, calls, extras, verified, starts = {}, {}, {}, {}, {}
+425:     for event in events:
+426:         kind, data = event['kind'], event['data']
+427:         if kind not in ('original-response', 'cli-start', 'original-cli', 'additional-cli', 'original-verified'):
+428:             continue
+429:         key = (data['story'], data['label'])
+430:         table = {'original-response': responses, 'original-cli': calls,
+431:                  'additional-cli': extras, 'original-verified': verified, 'cli-start': starts}[kind]
+432:         if key in table:
+433:             raise Refused('duplicate retained coverage record')
+434:         if kind == 'original-response':
+435:             if key[0] not in STORIES or key[1] not in ('primary', 'secondary'):
+436:                 raise Refused('unexpected original response')
+437:             if (data['source_id'] != source_id or data['mode'] != 'ordinary' or
+438:                     data['verifier_sha256'] != provenance['verifier_sha256'] or
+439:                     data['head'] != data['before_head'] or data['head'] != data['after_head']):
+440:                 raise Refused('original trust/source/head identity differs')
+441:             raw = read_blob(data['body'])
+442:             read_blob(data['ca'])
+443:             tail = max(json.loads(raw)['events'], key=lambda e: e['seq'])
+444:             if f"{tail['seq']}:{base64.b64decode(tail['row_hash'], validate=True).hex()}" != data['head']:
+445:                 raise Refused('retained original does not reach observed head')
+446:         elif kind == 'cli-start':
+447:             if key[0] not in CONTROLS or key[1] not in CONTROLS[key[0]]:
+448:                 raise Refused('unexpected CLI start')
+449:             read_blob(data['body']); read_blob(data['ca'])
+450:         elif kind == 'original-cli':
+451:             if key[0] not in CONTROLS or key[1] not in CONTROLS[key[0]]:
+452:                 raise Refused('unexpected original CLI')
+453:             started = starts.get(key)
+454:             if started is None or any(started[k] != data[k] for k in
+455:                                       ('argv', 'body', 'ca', 'source_id', 'verifier_sha256')):
+456:                 raise Refused('CLI completion lacks matching start')
+457:             label, expected, pinned, mode = CONTROLS[key[0]][key[1]]
+458:             original = responses.get((key[0], label))
+459:             if original is None:
+460:                 raise Refused('CLI precedes original')
+461:             if (data['original'] != label or data['expected_returncode'] != expected or
+462:                     data['returncode'] != expected or data['mode'] != mode or
+463:                     data['source_id'] != source_id or data['ca'] != original['ca'] or
+464:                     data['verifier_sha256'] != original['verifier_sha256'] or
+465:                     data['head'] != (original['head'] if pinned else None) or
+466:                     not data['stdout'].startswith('GREEN:' if expected == 0 else 'RED [')):
+467:                 raise Refused('retained CLI result/trust/control mismatch')
+468:             read_blob(data['body']); read_blob(data['ca'])
+469:             argv = data['argv']
+470:             if (argv[0] != provenance['toolchain']['executable'] or
+471:                     str(Path(argv[1]).resolve()) != provenance['verifier_path']):
+472:                 raise Refused('retained CLI source path mismatch')
+473:             expected_argv = argv[:3] + ['--ca', _option(argv, '--ca')]
+474:             if mode == 'ESS-emulation':
+475:                 read_blob(data['shim'])
+476:                 expected_argv += ['--openssl', _option(argv, '--openssl'), '--explain']
+477:                 if data['openssl_under_shim'] != provenance['toolchain']:
+478:                     raise Refused('ESS underlying toolchain differs')
+479:             if pinned:
+480:                 expected_argv += ['--head', original['head']]
+481:             if argv != expected_argv:
+482:                 raise Refused('retained argv differs from existing control')
+483:         elif kind == 'additional-cli':
+484:             original = responses.get(key)
+485:             if (original is None or data['original'] != original or data['mode'] != 'ordinary' or
+486:                     data['returncode'] != 0 or not data['stdout'].startswith('GREEN:') or
+487:                     'head pinned and reached' not in data['stdout'] or
+488:                     data['argv'] != [provenance['toolchain']['executable'], provenance['verifier_path'],
+489:                                      data['input_path'], '--ca', data['ca_path'], '--head', original['head']] or
+490:                     not data['input_path'].endswith('/' + original['body']['$blob']) or
+491:                     not data['ca_path'].endswith('/' + original['ca']['$blob'])):
+492:                 raise Refused('additional original verification is not successful')
+493:         else:
+494:             original = responses.get(key)
+495:             if original is None:
+496:                 raise Refused('verification has no original')
+497:             if 'existing_cli' in data:
+498:                 call = calls.get(tuple(data['existing_cli']))
+499:                 if call is None or call['returncode'] != 0 or not Capture.same_verification(original, call):
+500:                     raise Refused('reused invocation does not verify exact original')
+501:             elif data.get('additional_cli') is not True or key not in extras:
+502:                 raise Refused('original verification lacks a successful invocation')
+503:         table[key] = data
+504:     expected_responses = {(s, label) for s in STORIES for label in ('primary', 'secondary')}
+505:     expected_calls = {(s, label) for s in STORIES for label in CONTROLS[s]}
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:tools/stranger.py
+SHA256 e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5 BYTES 13678
+135:         raise capture.Refused('source contract has another selection')
+136:     sources = contract['files']
+137:     required_files = {name.rsplit('.', 2)[0].replace('.', '/') + '.py'
+138:                       for name in capture.REQUIRED}
+139:     required_files |= {'packages/spine/tests/test_living_loop.py',
+140:                       'packages/spine/tests/stranger_capture.py', 'tools/stranger.py',
+141:                       'packages/spine/tests/test_third_party_verifier.py',
+142:                       'packages/spine/tests/local_tsa.py',
+143:                       'packages/spine/tests/db_util.py', 'packages/spine/tests/__init__.py',
+144:                       'verifier/verify_libration_export.py'}
+145:     if set(sources) != required_files:
+146:         raise capture.Refused('source contract coverage changed')
+147:     for name, expected in sources.items():
+148:         if capture.digest((root / name).read_bytes()) != expected:
+149:             raise capture.Refused('source differs from reviewed contract: ' + name)
+150:     return contract
+151: 
+152: 
+153: def write_json(path, value):
+154:     with Path(path).open('xb') as handle:
+155:         handle.write(capture.encoded(value))
+156: 
+157: 
+194: def validate_child(output, run_id):
+195:     """Validate a completed report and its retained stream; exit zero is not proof."""
+196:     output = Path(output)
+197:     report = json.loads((output / 'result.json').read_bytes())
+198:     if (report.get('run_id') != run_id or report.get('stage') != capture.STAGE or
+199:             report.get('evidence_complete') is not True or
+200:             report.get('tests_complete') is not True or
+201:             report.get('ceremony_complete') is not False or
+202:             report.get('resource_cleanup') != 'unmeasured' or
+203:             report.get('required_ids') != list(capture.REQUIRED)):
+204:         raise capture.Refused('missing, partial or wrong-run child report')
+205:     files = report['files']
+206:     root = output / 'capture'
+207:     actual = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
+208:     if set(files) != actual:
+209:         raise capture.Refused('missing or extra child artifacts')
+210:     events = []
+211:     for name, sha in sorted(files.items()):
+212:         parts = Path(name).parts
+213:         if not parts or Path(name).is_absolute() or '..' in parts:
+214:             raise capture.Refused('invalid child artifact path')
+215:         path = root / name
+216:         if path.is_symlink() or capture.digest(path.read_bytes()) != sha:
+217:             raise capture.Refused('corrupt child artifact')
+218:         if name.startswith('event-'):
+219:             event = json.loads(path.read_bytes())
+220:             if (name != f'event-{len(events):05d}.json' or event['sequence'] != len(events) or
+221:                     event['stage'] != capture.STAGE or event['run_id'] != run_id):
+222:                 raise capture.Refused('incomplete or wrong-run event stream')
+223:             events.append(event)
+224:     capture.validate_lifecycle(events, list(capture.REQUIRED), report)
+225:     def read_blob(ref):
+226:         sha = ref['sha256']
+227:         if ref['$blob'] != 'blobs/' + sha or ref['$blob'] not in files:
+228:             raise capture.Refused('unretained blob reference')
+229:         data = (root / ref['$blob']).read_bytes()
+230:         if capture.digest(data) != sha or len(data) != ref['bytes']:
+231:             raise capture.Refused('retained blob identity differs')
+232:         return data
+233:     source = check_source()
+234:     provenance = [e['data'] for e in events if e['kind'] == 'provenance']
+235:     if (len(provenance) != 1 or provenance[0]['verifier_sha256'] !=
+236:             source['files']['verifier/verify_libration_export.py']):
+237:         raise capture.Refused('child verifier is not the bound published source')
+238:     capture.audit_exports(events, read_blob, source)
+239:     return report
+240: 
+241: 
+242: def supervise(argv, output, run_id, timeout, env=None):
+243:     """Own only this child process group, never claim database/descendant closure."""
+244:     output = Path(output)
+245:     output.mkdir(parents=True, exist_ok=False)
+246:     report = {'run_id': run_id, 'stage': capture.STAGE, 'evidence_complete': False,
+247:               'ceremony_complete': False, 'resource_cleanup': 'unmeasured',
+248:               'timed_out': False, 'child_exit': None}
+249:     process = None
+250:     with (output / 'stdout.txt').open('xb') as out, (output / 'stderr.txt').open('xb') as err:
+251:         try:
+252:             process = subprocess.Popen(argv, stdout=out, stderr=err, env=env,
+253:                                        start_new_session=True)
+254:             try:
+255:                 report['child_exit'] = process.wait(timeout=timeout)
+256:             except subprocess.TimeoutExpired:
+257:                 report['timed_out'] = True
+258:                 os.killpg(process.pid, signal.SIGKILL)
+259:                 report['child_exit'] = process.wait()
+260:             if report['child_exit'] == 0 and not report['timed_out']:
+261:                 validate_child(output, run_id)
+262:                 report['evidence_complete'] = True
+263:         except BaseException as exc:
+264:             report['error'] = type(exc).__name__ + ': ' + str(exc)
+265:         finally:
+266:             if process is not None and process.poll() is None:
+267:                 # Only the process group this invocation created. Docker and
+268:                 # escaped descendants remain explicitly unmeasured.
+269:                 try:
+270:                     os.killpg(process.pid, signal.SIGKILL)
+271:                 except ProcessLookupError:
+272:                     pass
+273:                 report['child_exit'] = process.wait()
+274:     write_json(output / 'supervisor.json', report)
+275:     return report
+276: 
+277: 
+278: def child_command(output, run_id, worker, environ):
+279:     """Explicit fixture worker, limited environment; no source or runtime action."""
+280:     env = {key: environ[key] for key in
+281:            ('PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG')
+282:            if key in environ}
+283:     env.update(PYTHONDONTWRITEBYTECODE='1', SPINE_TEST_WORKER=str(worker))
+284:     return ([sys.executable, str(Path(__file__).resolve()), '_child',
+285:              '--output', str(Path(output).resolve()), '--run-id', run_id,
+286:              '--reserved-worker', str(worker)], env)
+287: 
+288: 
+289: def main(argv=None):
+290:     parser = argparse.ArgumentParser(description=__doc__)
+291:     parser.add_argument('command', choices=('replay', '_child'))
+292:     parser.add_argument('--output', type=Path, required=True,
+293:                         help='new external directory; retained even on failure')
+294:     parser.add_argument('--reserved-worker', type=int, required=True,
+295:                         help='externally reserved db_util worker; this tool reserves nothing')
+296:     parser.add_argument('--run-id', help=argparse.SUPPRESS)
+297:     parser.add_argument('--timeout', type=float, default=3600)
+298:     args = parser.parse_args(argv)
+299:     if not 1 <= args.reserved_worker <= 60000 or args.timeout <= 0:
+300:         parser.error('positive bounded worker and timeout required')
+301:     if args.command == '_child':
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:scripts/land.sh
+SHA256 eac44f3f0ffe0a59a35e370713ee77117218a7f5a0472b443d8984d2387353c1 BYTES 32928
+520:   # `install` — is the command: it installs the LOCKED set and fails rather
+521:   # than silently resolving a newer one.
+522:   #
+523:   # UNCONDITIONAL WITHIN THE REAL GATE — this is the `else` of the LAND_VERIFY
+524:   # branch, so a run with LAND_VERIFY set installs nothing and runs that command
+525:   # instead, dying RED if it fails; the override disables every remote act and is
+526:   # disclosed loudly.
+527:   # Unconditional here, not `[ -d web/node_modules ] ||`, and the reason is this
+528:   # file's own subject. A warm `node_modules` that has drifted from the
+529:   # lockfile makes the thing verified and the thing committed two different
+530:   # states — the 2026-08-14 shape arriving through a dependency instead of
+531:   # through a staging filter. It costs one install against the whole gate.
+532:   npm --prefix web ci || die "land: ✗ RED — \`npm --prefix web ci\` failed; the web
+533:      dependencies are not installed, so nothing below this line was verified.
+534:      Nothing committed."
+535:   npm --prefix web test  || die "land: ✗ RED — web tests failed. Nothing committed."
+536:   npm --prefix web run build || die "land: ✗ RED — web build failed. Nothing committed."
+537:   python3 evals/run_evals.py  || die "land: ✗ RED — the oracle failed. Nothing committed."
+538: fi
+539: 
+540: TREE_AFTER="$(git write-tree)"
+541: [ "$TREE_BEFORE" = "$TREE_AFTER" ] || die \
+542: "land: ✗ REFUSED — THE INDEX MOVED WHILE THE VERIFICATION RAN.
+543:      before $TREE_BEFORE
+544:      after  $TREE_AFTER
+545:      The commit would record a tree the oracle never saw. Nothing committed."
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/pyproject.toml
+SHA256 54725f913ab12c9a29e0d4f8e5edf517eab737dbd30f641ba4a25c79133620c1 BYTES 622
+1: # The spine's declared runtime dependencies (D-081.4 — deps enter by
+2: # declared install; the door's F5: PINNED at integration). The oracle and
+3: # CI install from this file; a missing dep FAILS the suite, never skips.
+4: [project]
+5: name = "libration-spine"
+6: version = "0.1.0"
+7: description = "The Libration AI Platform spine — the proof-bearing state machine (D-003: Python; the store IS migration zero's DDL)"
+8: requires-python = ">=3.12"
+9: dependencies = [
+10:     "psycopg[binary]==3.3.4",
+11:     "fastapi==0.141.1",
+12:     "uvicorn==0.52.0",
+13:     "procrastinate==3.9.0",
+14: ]
+15: 
+16: [project.optional-dependencies]
+17: test = [
+18:     "httpx==0.28.1",
+19: ]
+OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:web/package.json
+SHA256 76a5b902b93edc8d79981a0d63c3bdd1825615fcf81a8c99b9605206dc5394ca BYTES 699
+1: {
+2:   "name": "libration-member-web",
+3:   "private": true,
+4:   "version": "0.1.0",
+5:   "type": "module",
+6:   "scripts": {
+7:     "dev": "vite",
+8:     "build": "tsc -b && vite build",
+9:     "preview": "vite preview",
+10:     "test": "vitest run --reporter=verbose"
+11:   },
+12:   "dependencies": {
+13:     "@tanstack/react-router": "^1.132.0",
+14:     "react": "^19.2.0",
+15:     "react-dom": "^19.2.0"
+16:   },
+17:   "devDependencies": {
+18:     "@testing-library/dom": "10.4.1",
+19:     "@testing-library/react": "16.3.2",
+20:     "@types/react": "^19.2.0",
+21:     "@types/react-dom": "^19.2.0",
+22:     "@vitejs/plugin-react": "^5.1.0",
+23:     "axe-core": "4.12.1",
+24:     "jsdom": "30.0.1",
+25:     "typescript": "^5.9.0",
+26:     "vite": "^8.0.0",
+27:     "vitest": "4.1.10"
+28:   }
+29: }
+
+ADDITIONAL OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/stranger_capture.py
+360:         self.store.emit('original-cli', record)
+361: 
+362:     @staticmethod
+363:     def same_verification(original, call):
+364:         return all(original[key] == call[key] for key in
+365:                    ('body', 'ca', 'head', 'source_id', 'verifier_sha256', 'mode'))
+366: 
+367:     def complete_exports(self, run):
+368:         validate_lifecycle(self.store.events, REQUIRED)
+369:         expected_responses = {(s, label) for s in STORIES for label in ('primary', 'secondary')}
+370:         expected_calls = {(s, label) for s in STORIES for label in CONTROLS[s]}
+371:         if set(self.responses) != expected_responses or set(self.calls) != expected_calls:
+372:             raise Refused('incomplete ten-response/fourteen-invocation coverage')
+373:         for call in self.calls.values():
+374:             prefix = 'GREEN:' if call['expected_returncode'] == 0 else 'RED ['
+375:             if call['returncode'] != call['expected_returncode'] or not call['stdout'].startswith(prefix):
+376:                 raise Refused('original CLI outcome does not match control')
+377:         # Primary inputs must be the raw route bytes, not only another successful control.
+378:         for story in STORIES:
+379:             if not self.same_verification(self.responses[story, 'primary'], self.calls[story, 'primary']):
+380:                 raise Refused('primary CLI did not verify exact original response')
+381:         self.store.audit()
+382:         if digest(self.verifier.read_bytes()) != self.verifier_sha:
+383:             raise Refused('verifier changed before additional verification')
+384:         additional = 0
+385:         for key, original in self.responses.items():
+386:             reused = next((c for c in self.calls.values()
+387:                            if c['returncode'] == 0 and self.same_verification(original, c)), None)
+388:             if reused:
+389:                 self.store.emit('original-verified', {'story': key[0], 'label': key[1],
+390:                                                      'existing_cli': [reused['story'], reused['label']]})
+391:                 continue
+392:             additional += 1
+393:             if additional > 5:
+394:                 raise Refused('unexpected extra verification scope')
+395:             argv = [sys.executable, str(self.verifier),
+396:                     str(self.store.root / original['body']['$blob']), '--ca',
+397:                     str(self.store.root / original['ca']['$blob']), '--head', original['head']]
+398:             result = run(argv, capture_output=True, text=True, timeout=600)
+399:             self.store.emit('additional-cli', {'story': key[0], 'label': key[1],
+400:                              'argv': argv, 'returncode': result.returncode,
+401:                              'stdout': result.stdout, 'stderr': result.stderr,
+402:                              'original': original, 'mode': 'ordinary',
+403:                              'input_path': argv[2], 'ca_path': argv[4]})
+404:             if result.returncode != 0 or not result.stdout.startswith('GREEN:') or 'head pinned and reached' not in result.stdout:
+405:                 raise Refused('additional original-export verification failed')
+406:             self.store.emit('original-verified', {'story': key[0], 'label': key[1],
+407:                                                  'additional_cli': True})
+408:         self.store.audit()
+409:         audit_exports(self.store.events, self.store.read_blob, self.source)
+410:         self.closed = True
+411:         return {'original_responses': 10, 'original_cli': 14,
+412:                 'additional_cli': additional, 'originals_verified': 10}
+413: 
+414: 
+415: def audit_exports(events, read_blob, source):
+
+ADDITIONAL OBJECT 0ae8471493caf1601b450aa4cb9a6fc67549a374:evals/run_evals.py
+262: def run_command_list(items: list[tuple[str, str]], kind: str) -> tuple[bool, int]:
+263:     ok, executed = True, 0
+264:     for label, cmd in items:
+265:         print(f"• {kind}: {label:<22} $ {cmd}")
+266:         try:
+267:             r = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=1800)
+268:         except FileNotFoundError:
+269:             # AMENDED 2026-08-19 by the founder's written amendment (v1.21).
+270:             # This branch used to `continue` WITHOUT touching `ok`: a gate whose
+271:             # command did not exist reported as not-a-failure, and all six
+272:             # GATE_CHECKS did exactly that for the whole campaign (the first
+273:             # office measured it against itself, `audits/2026-08-03_monthly.md`).
+274:             # E3.3: "An unwired oracle fails red. Absence of verification is
+275:             # failure, not pass." A missing gate is now a FAILURE.
+276:             ok = False
+277:             print(f"  ✗ command not found — a missing gate is a FAILURE, not a skip: {cmd}")
+278:             continue
+279:         except subprocess.TimeoutExpired:
+280:             print("  ✗ TIMEOUT"); ok = False; executed += 1; continue
+281:         executed += 1
+282:         if r.returncode == 0:
+283:             print("  ✓ pass")
+284:         else:
+285:             ok = False
+286:             print(f"  ✗ FAIL (exit {r.returncode})")
+287:             tail = (r.stdout + r.stderr).strip().splitlines()[-15:]
+288:             print("    " + "\n    ".join(tail))
+289:     return ok, executed
+290: 
+291: def run_cases() -> bool:
+292:     if not CASES:

@@ -1,0 +1,43 @@
+{
+  "inputs": [
+    {
+      "path": "briefs/stranger-stage2-REVIEW-4645.md",
+      "bytes": 2879,
+      "sha256": "fd7ba1f8043c6a6116ac888d757bc465f1cd955f4dd4b2b2e274ddc16c1399cb"
+    },
+    {
+      "path": "makers/stranger-stage2-PLAN-4651.md",
+      "bytes": 25289,
+      "sha256": "51020a16d38ae464fdaf1e5d7e9a6e9dcc857fc8a923238a0c6252093087f73a"
+    },
+    {
+      "path": "makers/stranger-stage2-source-evidence/manifest.json",
+      "bytes": 7758,
+      "sha256": "36874468d2cc7c284f1966b0509f36b94d08c96064f1e4ef1280eedde9e8a224"
+    },
+    {
+      "path": "doors/stranger-reproduction-REVIEW-4651.md",
+      "bytes": 41615,
+      "sha256": "4548e265abdbc8f67c46d4a99c064c90dfb862f0e18daadf2e2d0c9b82562aa9"
+    }
+  ],
+  "release": {
+    "head": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+    "branch": "codex/store-r7-integration-door-4645",
+    "status": "",
+    "lease_acquired": false,
+    "repository_runtime_executed": false,
+    "background_work": false
+  },
+  "parent_reported_update": {
+    "full_R8_oracle": "GREEN; not independently rerun in this task",
+    "Stage1_first_attempt": "RED after six tests passed in107.685s; complete_exports stdout prefix refusal for J5 explain output",
+    "retained_parent_counts": {
+      "responses": 10,
+      "controls": 14,
+      "events": 60,
+      "blobs": 19
+    },
+    "independent_limit": "Source prefix predicate read; raw attempt not read or rerun in this plan review."
+  }
+}

@@ -1,0 +1,19 @@
+# The spine's declared runtime dependencies (D-081.4 — deps enter by
+# declared install; the door's F5: PINNED at integration). The oracle and
+# CI install from this file; a missing dep FAILS the suite, never skips.
+[project]
+name = "libration-spine"
+version = "0.1.0"
+description = "The Libration AI Platform spine — the proof-bearing state machine (D-003: Python; the store IS migration zero's DDL)"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]==3.3.4",
+    "fastapi==0.141.1",
+    "uvicorn==0.52.0",
+    "procrastinate==3.9.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "httpx==0.28.1",
+]

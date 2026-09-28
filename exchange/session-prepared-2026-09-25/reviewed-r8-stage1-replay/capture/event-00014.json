@@ -1,0 +1,41 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-proof-in35ur3i/proof.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-z5wj9jq3/ca.crt",
+      "--head",
+      "84:5cdab3c7f1cda3e93cef3d610bea74f17ac8c25c4c2f34f809ed26187334038b"
+    ],
+    "body": {
+      "$blob": "blobs/fda541360346c205bc51821de1934c3bafdde2ba99d47c6ca44062c866681e5f",
+      "bytes": 153095,
+      "sha256": "fda541360346c205bc51821de1934c3bafdde2ba99d47c6ca44062c866681e5f"
+    },
+    "ca": {
+      "$blob": "blobs/43468d80059c42bb69f9b8628352619a3e6b5e2d5b7a0715e4c7f4d1cebb59b0",
+      "bytes": 1123,
+      "sha256": "43468d80059c42bb69f9b8628352619a3e6b5e2d5b7a0715e4c7f4d1cebb59b0"
+    },
+    "expected_returncode": 0,
+    "head": "84:5cdab3c7f1cda3e93cef3d610bea74f17ac8c25c4c2f34f809ed26187334038b",
+    "head_origin": "existing argv, unchanged",
+    "label": "primary",
+    "mode": "ordinary",
+    "original": "primary",
+    "returncode": 0,
+    "source_id": "22cca0ff3b2f29bee42954889f9cf18ca0f201608326cd208ce8a37ece3db6c3",
+    "stderr": "",
+    "stdout": "GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card e5541b68-244c-4347-ab11-d6486dc50375 at 2026-09-28T07:49:33Z (checkpoint 10d5ed83-1b9d-429b-9d55-fcce7f4c6b16)\nanchored: card 18ce1990-e211-4be7-a379-7fc87ae966da at 2026-09-28T07:49:32Z (checkpoint 2b1bcaf3-cd3f-457b-824b-367999c81df1)\nanchored: card 36b24b02-bb7e-44d0-bbf6-c4e5868ccbe4 at 2026-09-28T07:49:33Z (checkpoint 91fb28cb-4877-408e-bf56-62b98441bb30)\nanchored: card 4a7d91db-e126-4d5d-b9bd-07595b3f17fe at 2026-09-28T07:49:33Z (checkpoint 93b1bd66-56c2-4fd0-97fd-f96658b923fc)\n",
+    "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "17514131acae4634b69cacbccd851046",
+  "sequence": 14,
+  "stage": "named-replay-v1"
+}

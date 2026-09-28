@@ -1,0 +1,3 @@
+Exact development replay source 0ae8471493caf1601b450aa4cb9a6fc67549a374 ; reserved worker7020 and legacy0 detection boundary; oracle resources closed.
+{"ceremony_complete": false, "child_exit": 1, "evidence_complete": false, "resource_cleanup": "unmeasured", "run_id": "17514131acae4634b69cacbccd851046", "stage": "named-replay-v1", "timed_out": false}
+Observed resources 5 ; errors 0 ; source clean True

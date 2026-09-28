@@ -1,0 +1,539 @@
+"""Finite fictional worker → observer → independent receipt/readback witness.
+
+No production delivery, health verdict, host durability or E* admission. Real
+workers naturally finish --once; only ordinary local fixture resources exist.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+import psycopg
+from packages.spine.tests import db_util
+
+ROOT = Path(__file__).resolve().parents[3]
+ENTRY = 'packages.spine.operations.beat_watch'
+RECEIVER = 'packages.spine.tests.beat_watch_receiver'
+# Pure records use a fictional UUID, without borrowing a live DB lifecycle.
+FICTIONAL_TENANT = '00000000-0000-4000-8000-000000000001'
+UNAVAILABLE_LOCAL_DSN = 'postgresql://postgres:test@127.0.0.1:1/postgres'
+
+
+def fixture_config(state, socket_path):
+    return dict(observer_id='fictional-worker4650-watch', tenant_id=FICTIONAL_TENANT,
+                configured_generation='fictional-generation-1', enabled=True,
+                expected_since='2026-01-01T00:00:00+00:00',
+                mode='fictional_local', state_dir=str(state),
+                receiver_id='fictional-receiver4650', socket_path=str(socket_path),
+                policy=dict(policy_id='fictional-4650-v1', poll_seconds=0.15,
+                            stale_seconds=2.5, corroboration_seconds=0.4,
+                            startup_grace_seconds=3.0, clock_tolerance_seconds=0.3,
+                            connect_timeout_seconds=1, statement_timeout_seconds=1,
+                            io_timeout_seconds=0.4, retry_seconds=0.2,
+                            max_attempts=4, alert_unavailable=True))
+
+
+class ProcessFixture:
+    def setUp(self):
+        self.children = []
+        self.child_records = []
+        self.temp = None
+        self.addCleanup(lambda: self.temp.cleanup() if self.temp else None)
+        self.addCleanup(self.close_children)
+        # A short POSIX root fits AF_UNIX paths on Darwin and Linux.
+        self.temp = tempfile.TemporaryDirectory(prefix='bw4650-', dir='/tmp')
+        self.directory = Path(self.temp.name)
+        self.config = fixture_config(self.directory, self.directory / 'r.sock')
+        self.config_path = self.directory / 'config.json'
+        # Allowlist: no inherited real provider/TSA configuration is available.
+        self.env = {k: os.environ[k] for k in ('PATH', 'HOME', 'TMPDIR') if k in os.environ}
+        self.env.update(PYTHONDONTWRITEBYTECODE='1', SPINE_TEST_WORKER=str(db_util.WORKER),
+                        SPINE_DATABASE_URL=UNAVAILABLE_LOCAL_DSN, SPINE_TENANT_ID=FICTIONAL_TENANT,
+                        BEAT_WATCH_DSN=UNAVAILABLE_LOCAL_DSN)
+        self.save_config()
+
+    def save_config(self):
+        self.config_path.write_text(json.dumps(self.config))
+
+    def command(self, module, *args):
+        return [sys.executable, '-m', module, *map(str, args)]
+
+    def run_child(self, module, *args, expected=0):
+        cmd = self.command(module, *args)
+        p = subprocess.run(cmd, cwd=ROOT, env=self.env, capture_output=True, text=True, timeout=45)
+        self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=p.stdout, stderr=p.stderr))
+        self.assertEqual(p.returncode, expected, p.stderr)
+        return p
+
+    def spawn(self, module, *args):
+        # Cleanup registered in setUp before any child acquisition.
+        cmd = self.command(module, *args)
+        p = subprocess.Popen(cmd, cwd=ROOT, env=self.env, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True)
+        self.children.append((p, cmd))
+        return p
+
+    def close_children(self):
+        for p, cmd in self.children:
+            out, err = p.communicate(timeout=45)  # every child has a natural finite budget
+            self.child_records.append(dict(command=cmd, exit=p.returncode, stdout=out, stderr=err))
+        self.children.clear()
+
+    def observer(self, command, *args, expected=0):
+        return self.run_child(ENTRY, command, '--config', self.config_path, *args, expected=expected)
+
+    def exported(self):
+        return json.loads(self.observer('export').stdout)
+
+    def until(self, predicate, seconds=8):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            value = self.exported()
+            if predicate(value):
+                return value
+            time.sleep(0.1)
+        self.fail('finite observation budget elapsed: ' + json.dumps(value))
+
+    def receiver(self, seconds=22, refuse=0):
+        return self.spawn(RECEIVER, 'serve', '--state', self.directory / 'receiver.sqlite',
+                          '--socket', self.directory / 'r.sock', '--receiver-id', 'fictional-receiver4650',
+                          '--budget', seconds, '--refuse-first', refuse)
+
+    def receiver_read(self):
+        return json.loads(self.run_child(RECEIVER, 'export', '--state', self.directory / 'receiver.sqlite').stdout)
+
+    def save_evidence(self, name, **data):
+        target = os.environ.get('BEAT_WATCH_TEST_ARTIFACT_DIR')
+        if target:
+            path = Path(target)
+            path.mkdir(parents=True, exist_ok=True)
+            (path / (name + '.json')).write_text(json.dumps(dict(policy=self.config, children=self.child_records, **data), indent=2))
+
+
+class BeatWatchProcesses(ProcessFixture, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(db_util.stop_db)
+        db_util.start_db()
+
+    def setUp(self):
+        super().setUp()
+        self.env.update(SPINE_DATABASE_URL=db_util.DSN, BEAT_WATCH_DSN=db_util.DSN)
+
+    def sample(self):
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            row = conn.execute('SELECT tenant_id::text, last_beat_at, clock_timestamp() '
+                               'FROM spine.tenants WHERE tenant_id=%s', (db_util.TENANT,)).fetchone()
+        return dict(tenant_id=row[0], mark=row[1].isoformat() if row[1] else None,
+                    db_time=row[2].isoformat())
+
+    def test_real_stopped_worker_receipt_recovery_restart_second_episode(self):
+        # Explicit margin: the first finite run ends after recovery but before
+        # a second stale interval; the new episode must arise after restart.
+        self.config['policy']['stale_seconds'] = 3.5
+        self.save_config()
+        # This exact public-entry assertion is the initial committed red.
+        self.observer('init')
+        receiver = self.receiver(seconds=20, refuse=1)
+        self.run_child('packages.spine.worker', '--once')
+        first = self.sample()
+        self.assertIsNotNone(first['mark'])
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 6)
+        opened = self.until(lambda a: len(a['episodes']) == 1 and a['messages'][0]['status'] == 'accepted')
+        self.assertEqual(opened['episodes'][0]['opening_mark'], first['mark'])
+        self.assertGreaterEqual(len(opened['attempts']), 2)
+        self.assertEqual(opened['attempts'][0]['outcome'], 'refused')
+        opening_id = opened['messages'][0]['message_id']
+        self.run_child('packages.spine.worker', '--once')
+        fresh = self.sample()
+        self.assertGreater(fresh['mark'], first['mark'])
+        recovered = self.until(lambda a: any(m['kind'] == 'recovery' and m['status'] == 'accepted' for m in a['messages']))
+        self.assertEqual(recovered['episodes'][0]['episode_id'], opened['episodes'][0]['episode_id'])
+        self.assertEqual(recovered['messages'][1]['payload']['opening_message_id'], opening_id)
+        watcher.wait(timeout=12)
+        self.assertEqual(watcher.returncode, 0)
+        before = self.exported()
+        self.assertEqual(len(before['episodes']), 1)
+        self.assertEqual(before['episodes'][0]['state'], 'completion_resumed')
+        self.observer('run', '--samples', 22, '--run-budget', 4)
+        final = self.exported()
+        self.assertGreaterEqual(len(final['episodes']), 2)
+        self.assertNotEqual(final['episodes'][0]['episode_id'], final['episodes'][1]['episode_id'])
+        self.assertEqual(sum(m['message_id'] == opening_id for m in final['messages']), 1)
+        self.assertEqual(len(final['runs']), 2)
+        received = self.receiver_read()
+        accepted = [m for m in final['messages'] if m['status'] == 'accepted']
+        self.assertEqual({m['message_id'] for m in accepted}, {m['message_id'] for m in received['messages']})
+        for msg in accepted:
+            receipt = next(m for m in received['messages'] if m['message_id'] == msg['message_id'])
+            self.assertEqual(receipt['payload'], msg['payload'])
+            self.assertEqual(receipt['receipt'], msg['receipt'])
+        self.assertTrue(all(o['sample']['observed_tenant_id'] == db_util.TENANT for o in final['observations']))
+        self.close_children()
+        self.assertEqual(receiver.returncode, 0)
+        self.save_evidence('primary', first=first, fresh=fresh, before_restart=before,
+                           observer=final, receiver=received)
+
+    def test_continued_real_beats_do_not_open_stale_episode(self):
+        self.observer('init')
+        self.run_child('packages.spine.worker', '--once')
+        marks = [self.sample()]
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 5)
+        for _ in range(7):
+            self.run_child('packages.spine.worker', '--once')
+            marks.append(self.sample())
+            time.sleep(0.35)
+        watcher.wait(timeout=8)
+        self.assertEqual(watcher.returncode, 0)
+        artifact = self.exported()
+        self.assertEqual(artifact['episodes'], [])
+        self.assertTrue(all(a['mark'] < b['mark'] for a, b in zip(marks, marks[1:])))
+        self.assertTrue(any(o['decision']['progress'] for o in artifact['observations']))
+        self.close_children()
+        self.save_evidence('continued', samples=marks, observer=artifact)
+
+    def test_null_disabled_expected_startup_and_missing_tenant_are_distinct(self):
+        tenant = '00000000-0000-4000-8000-000000004650'
+        with psycopg.connect(db_util.DSN, autocommit=True) as conn:
+            conn.execute('INSERT INTO spine.tenants(tenant_id,slug,display_name,synthetic) VALUES (%s,%s,%s,true)',
+                         (tenant, 'fictional-watch4650', 'Fictional Watch Campus'))
+        self.config.update(tenant_id=tenant, mode='observation_only', receiver_id=None, socket_path=None)
+        self.save_config()
+        self.observer('init')
+        self.observer('run', '--samples', 3)
+        absent = self.exported()
+        self.assertEqual(absent['source_condition'], 'never_recorded')
+        self.assertEqual(absent['episodes'], [])
+        self.config.update(mode='fictional_local', receiver_id='fictional-receiver4650',
+                           socket_path=str(self.directory / 'r.sock'), enabled=False)
+        self.save_config()
+        self.observer('run', '--samples', 3)
+        self.assertEqual(self.exported()['episodes'], [])
+        self.config['enabled'] = True
+        self.save_config()
+        self.observer('run', '--samples', 3)
+        expected = self.exported()
+        self.assertEqual(expected['episodes'][0]['reason'], 'no_first_completion_observed')
+        self.assertEqual(expected['runs'][0]['config']['expected_since'], expected['runs'][-1]['config']['expected_since'])
+        self.observer('run', '--samples', 12)
+        capped = self.exported()
+        self.assertEqual(capped['messages'][0]['attempt_count'], self.config['policy']['max_attempts'])
+        self.assertEqual(capped['messages'][0]['status'], 'exhausted')
+        self.observer('run', '--once')
+        self.assertEqual(self.exported()['messages'][0]['attempt_count'], capped['messages'][0]['attempt_count'])
+        self.config['configured_generation'] = 'fictional-generation-2'
+        self.save_config()
+        self.observer('run', '--samples', 2)
+        changed = self.exported()
+        self.assertEqual(changed['episodes'][0]['episode_id'], expected['episodes'][0]['episode_id'])
+        self.assertEqual(changed['episodes'][0]['recovery_status'], 'suspended_configuration_changed')
+        self.assertTrue(any(e['kind'] == 'config_change' for e in changed['events']))
+        # A separate initialized observer identity for a nonexistent visible tenant.
+        state = self.directory / 'missing'
+        state.mkdir()
+        self.config.update(state_dir=str(state), tenant_id='00000000-0000-4000-8000-000000004651')
+        self.save_config()
+        self.observer('init')
+        self.observer('run', '--once')
+        missing = self.exported()
+        self.assertEqual(missing['observations'][0]['sample']['outcome'], 'tenant_not_readable')
+        self.assertIsNone(missing['last_good_sample'])
+        self.assertNotEqual(missing['source_condition'], 'never_recorded')
+
+
+class BeatWatchLocalProcesses(ProcessFixture, unittest.TestCase):
+    def test_unreadable_source_receiver_and_singleton_are_independent(self):
+        self.env['BEAT_WATCH_DSN'] = 'postgresql://postgres:test@127.0.0.1:1/postgres'
+        self.observer('init')
+        receiver = self.receiver(seconds=4)
+        watcher = self.spawn(ENTRY, 'run', '--config', self.config_path, '--run-budget', 2)
+        initial = self.until(lambda a: bool(a['observations']), seconds=2)
+        self.observer('run', '--once', expected=4)
+        watcher.wait(timeout=5)
+        final = self.exported()
+        self.assertEqual(final['observations'][0]['sample']['outcome'], 'source_unreadable')
+        self.assertEqual(final['episodes'][0]['reason'], 'source_observation_unavailable')
+        self.assertEqual(len(final['runs']), 1)
+        self.assertEqual(final['messages'][0]['status'], 'accepted')
+        self.assertIsNone(final['last_good_sample'])
+        received = self.receiver_read()
+        self.assertEqual(received['messages'][0]['message_id'], final['messages'][0]['message_id'])
+        self.close_children()
+        self.assertEqual(receiver.returncode, 0)
+        self.save_evidence('unreadable-singleton', observer=final, receiver=received)
+
+    def test_configuration_and_required_state_refuse_without_reinitializing(self):
+        self.observer('export', expected=3)
+        self.observer('run', '--once', expected=3)
+        self.assertFalse((self.directory / 'journal.sqlite').exists())
+        self.observer('init')
+        self.observer('init', expected=3)
+        self.config['observer_id'] = 'different-observer'
+        self.save_config()
+        self.observer('export', expected=3)
+        for bad in (float('nan'), float('inf'), -1, 0):
+            self.config['policy']['stale_seconds'] = bad
+            self.save_config()
+            result = self.observer('run', '--once', expected=2)
+            self.assertNotIn('postgres', result.stderr)
+        self.config = fixture_config(self.directory, 'https://example.edu/fictional')
+        self.save_config()
+        self.observer('run', '--once', expected=2)
+        del self.config['mode']
+        self.save_config()
+        self.observer('run', '--once', expected=2)
+
+
+class BeatWatchDecisions(unittest.TestCase):
+    def setUp(self):
+        from packages.spine.operations.beat_watch import Config, Policy
+        raw = fixture_config(Path('/tmp/fake4650'), Path('/tmp/fake4650/r.sock'))
+        raw['policy'].update(stale_seconds=10, corroboration_seconds=2, startup_grace_seconds=10)
+        raw['expected_since'] = '2026-01-01T00:00:00+00:00'
+        self.config = Config(**{**raw, 'policy': Policy(**raw['policy'])})
+        self.epoch = self.config.source_epoch
+
+    def stamp(self, offset):
+        from datetime import datetime, timezone
+        return datetime.fromtimestamp(1767225600 + offset, timezone.utc).isoformat()
+
+    def sample(self, mono, db, mark, outcome='read'):
+        return dict(outcome=outcome, observed_tenant_id=FICTIONAL_TENANT if outcome == 'read' else None,
+                    mark=None if mark is None else self.stamp(mark), db_time=self.stamp(db),
+                    mono_start=mono, mono_end=mono + 0.01, wall_started_at=self.stamp(db))
+
+    def episode(self, mark=0):
+        return dict(source_epoch=self.epoch, opening_mark=None if mark is None else self.stamp(mark))
+
+    def pair(self, first, second, episode=None, config=None):
+        from packages.spine.operations.beat_watch import evaluate
+        c = config or self.config
+        _, timing = evaluate(c, first, {}, episode)
+        return evaluate(c, second, timing, episode)
+
+    def test_stale_routes_require_corroboration_and_equality_is_stale(self):
+        from packages.spine.operations.beat_watch import evaluate
+        decision, _ = evaluate(self.config, self.sample(0, 100, 0), {})
+        self.assertIsNone(decision['reason'])
+        decision, _ = self.pair(self.sample(0, 8, 0), self.sample(2.1, 10.1, 0))
+        self.assertEqual(decision['reason'], 'no_completed_beat_recorded')
+        decision, _ = self.pair(self.sample(0, 100, 500), self.sample(10.1, 20, 500))
+        self.assertEqual(decision['reason'], 'unchanged_completion_with_clock_uncertainty')
+        self.assertFalse(decision['recover'])
+        decision, _ = self.pair(self.sample(0, 7.9, 0), self.sample(2.1, 10, 0))
+        self.assertEqual(decision['source_age_seconds'], 10)
+        self.assertEqual(decision['reason'], 'no_completed_beat_recorded')
+
+    def test_old_equal_future_regressed_and_epoch_change_never_recover(self):
+        from dataclasses import replace
+        cases = [(self.sample(0, 100, 0), self.sample(2.1, 102.1, 1)),
+                 (self.sample(0, 5, 0), self.sample(2.1, 7.1, 0)),
+                 (self.sample(0, 100, 0), self.sample(2.1, 102.1, 120)),
+                 (self.sample(0, 100, 100), self.sample(2.1, 102.1, 99)),
+                 (self.sample(0, 100, 0), self.sample(2.1, 200, 199))]
+        for first, second in cases:
+            with self.subTest(second=second):
+                decision, _ = self.pair(first, second, self.episode())
+                self.assertFalse(decision['recover'])
+        for changed in (replace(self.config, configured_generation='other'),
+                        replace(self.config, policy=replace(self.config.policy, policy_id='v2'))):
+            decision, _ = self.pair(self.sample(0, 100, 0), self.sample(2.1, 102.1, 102), self.episode(), changed)
+            self.assertFalse(decision['recover'])
+        fresh, _ = self.pair(self.sample(0, 100, 0), self.sample(2.1, 102.1, 102), self.episode())
+        self.assertTrue(fresh['recover'])
+
+    def test_reacquisition_can_confirm_same_fresh_mark_after_gap_or_clock_jump(self):
+        from packages.spine.operations.beat_watch import evaluate
+        for gap in (self.sample(1, 101, None, 'source_unreadable'), self.sample(1, 200, 0)):
+            _, timing = evaluate(self.config, self.sample(0, 100, 0), {}, self.episode())
+            decision, timing = evaluate(self.config, gap, timing, self.episode())
+            self.assertFalse(decision['recover'])
+            decision, timing = evaluate(self.config, self.sample(2, 102, 102), timing, self.episode())
+            self.assertFalse(decision['recover'])
+            decision, _ = evaluate(self.config, self.sample(3, 103, 102), timing, self.episode())
+            self.assertTrue(decision['recover'])
+
+    def test_unreadable_intervals_and_new_run_do_not_count_as_unchanged(self):
+        from packages.spine.operations.beat_watch import evaluate
+        _, timing = evaluate(self.config, self.sample(0, 100, 0), {})
+        _, timing = evaluate(self.config, self.sample(20, 120, None, 'source_unreadable'), timing)
+        decision, timing = evaluate(self.config, self.sample(30, 130, 0), timing)
+        self.assertEqual(decision['unchanged_seconds'], 0)
+        self.assertIsNone(decision['reason'])
+        restarted, _ = evaluate(self.config, self.sample(900, 200, 0), {'null_observed_seconds': 3})
+        self.assertEqual(restarted['unchanged_seconds'], 0)
+        self.assertIsNone(restarted['reason'])
+
+    def test_startup_observed_grace_survives_restart_without_renewal(self):
+        from dataclasses import replace
+        from packages.spine.operations.beat_watch import evaluate
+        # Clock disagreement forces the observed-coverage route.
+        _, timing = self.pair(self.sample(0, 2, None), self.sample(6, 1, None))
+        self.assertGreater(timing['null_observed_seconds'], 5)
+        preserved = {'null_observed_seconds': timing['null_observed_seconds']}
+        _, timing = evaluate(self.config, self.sample(100, 2, None), preserved)
+        decision, timing = evaluate(self.config, self.sample(106, 1, None), timing)
+        self.assertEqual(decision['reason'], 'no_first_completion_observed')
+        disabled = replace(self.config, enabled=False)
+        decision, _ = self.pair(self.sample(0, 100, None), self.sample(20, 120, None), config=disabled)
+        self.assertIsNone(decision['reason'])
+
+    def test_returned_null_after_completion_is_not_a_first_completion_alarm(self):
+        from packages.spine.operations.beat_watch import evaluate
+        _, timing = evaluate(self.config, self.sample(0, 100, 99), {})
+        _, timing = evaluate(self.config, self.sample(1, 101, None), timing)
+        decision, timing = evaluate(self.config, self.sample(2, 102, None), timing)
+        self.assertNotEqual(decision['reason'], 'no_first_completion_observed')
+        self.assertEqual(decision['condition'], 'completion_mark_absent_after_rebaseline')
+        # Persisted epoch facts survive a new monotonic epoch.
+        carried = {'ever_recorded': timing['ever_recorded'], 'null_observed_seconds': 0}
+        _, carried = evaluate(self.config, self.sample(20, 120, None), carried)
+        decision, _ = evaluate(self.config, self.sample(21, 121, None), carried)
+        self.assertNotEqual(decision['reason'], 'no_first_completion_observed')
+
+    def test_startup_straddle_excludes_pre_expectation_coverage_then_expires(self):
+        from dataclasses import replace
+        from packages.spine.operations.beat_watch import evaluate
+        config = replace(self.config, expected_since=self.stamp(500))
+        _, timing = evaluate(config, self.sample(0, 100, None), {})
+        decision, timing = evaluate(config, self.sample(401, 501, None), timing)
+        self.assertTrue(decision['clock_consistent'])
+        self.assertEqual(decision['startup_timing'], 'source_clock_anchor')
+        self.assertIsNone(decision['reason'])  # only one source second of grace
+        self.assertEqual(timing['null_observed_seconds'], 0)
+        # A credible source-clock pair reaches the actual ten-second bound.
+        expired, observed = evaluate(config, self.sample(410, 510, None), timing)
+        self.assertEqual(expired['reason'], 'no_first_completion_observed')
+        self.assertLess(observed['null_observed_seconds'], 10)
+        # The separate observed-coverage route still works after expectation.
+        elapsed, observed = evaluate(config, self.sample(412, 502, None), timing)
+        self.assertFalse(elapsed['clock_consistent'])
+        self.assertGreater(observed['null_observed_seconds'], 10)
+        self.assertEqual(elapsed['reason'], 'no_first_completion_observed')
+
+    def test_startup_crossing_cannot_count_unreadable_gap_or_new_run(self):
+        from dataclasses import replace
+        from packages.spine.operations.beat_watch import evaluate
+        config = replace(self.config, expected_since=self.stamp(500))
+        _, timing = evaluate(config, self.sample(0, 100, None), {})
+        _, timing = evaluate(config, self.sample(400, 500, None, 'source_unreadable'), timing)
+        decision, timing = evaluate(config, self.sample(401, 501, None), timing)
+        self.assertIsNone(decision['reason'])
+        self.assertEqual(timing['null_observed_seconds'], 0)
+        # A run epoch carries observed coverage, never another run's origins.
+        carry = {'null_observed_seconds': timing['null_observed_seconds']}
+        first, carry = evaluate(config, self.sample(900, 502, None), carry)
+        self.assertIsNone(first['reason'])
+        next_read, carry = evaluate(config, self.sample(901, 503, None), carry)
+        self.assertIsNone(next_read['reason'])
+        self.assertLess(carry['null_observed_seconds'], 1)
+
+    def test_expectation_in_future_does_not_spend_startup_grace(self):
+        from dataclasses import replace
+        from packages.spine.operations.beat_watch import evaluate
+        future = replace(self.config, expected_since=self.stamp(500))
+        decision, timing = self.pair(self.sample(0, 100, None), self.sample(20, 120, None), config=future)
+        self.assertIsNone(decision['reason'])
+        self.assertEqual(decision['startup_timing'], 'expectation_not_started')
+        self.assertEqual(timing['null_observed_seconds'], 0)
+
+
+
+class BeatWatchJournal(ProcessFixture, unittest.TestCase):
+    def test_unknown_attempt_ordering_exhaustion_and_same_id_receiver_acceptance(self):
+        from packages.spine.operations import beat_watch as bw
+        from packages.spine.operations.alert_port import FictionalLocalPort, Outcome
+        from datetime import datetime, timezone
+        self.observer('init')
+        config = bw.load_config(self.config_path)
+        journal = bw.Journal(config)
+        self.addCleanup(journal.close)
+        def sample(mono, db, mark):
+            stamp = lambda v: datetime.fromtimestamp(1767225600 + v, timezone.utc).isoformat()
+            return dict(outcome='read', observed_tenant_id=FICTIONAL_TENANT, mark=stamp(mark),
+                        db_time=stamp(db), mono_start=mono, mono_end=mono + .01)
+        timing = bw.record_observation(journal, config, 'fixture-run', sample(0, 100, 0), {})
+        bw.record_observation(journal, config, 'fixture-run', sample(1, 101, 0), timing)
+        mid = journal.export()['messages'][0]['message_id']
+        journal.append([('attempt_start', dict(attempt_id='ordinary-unfinished', message_id=mid, run_id='fixture-run'))])
+        exported = self.exported()
+        self.assertEqual(exported['attempts'][0]['outcome'], 'unknown')
+        episode = exported['episodes'][0]
+        msg = bw.message_event(config, episode, 'recovery', sample(2, 102, 102), 'fresh_completion_resumed')
+        journal.append([('episode_recovered', dict(episode_id=episode['episode_id'], sample=sample(2, 102, 102))), msg])
+        class UnknownPort:
+            def __init__(self):
+                self.seen = []
+            def submit(self, message):
+                self.seen.append(message['message_id'])
+                return Outcome('unknown', 'ordinary_typed_unknown')
+        unknown = UnknownPort()
+        bw.dispatch_pending(journal, config, 'fixture-run', unknown, {})
+        self.assertEqual(unknown.seen, [mid])
+        self.assertEqual(journal.export()['messages'][1]['status'], 'blocked_on_unaccepted_opening')
+        receiver = self.receiver(seconds=3)
+        deadline = time.monotonic() + 2
+        while not (self.directory / 'r.sock').exists() and time.monotonic() < deadline:
+            time.sleep(.02)
+        port = FictionalLocalPort(config.socket_path, config.receiver_id, 1)
+        bw.dispatch_pending(journal, config, 'fixture-run', port, {})
+        view = self.exported()
+        self.assertEqual([m['status'] for m in view['messages']], ['accepted', 'accepted'])
+        receipt = port.submit(view['messages'][0]['payload'])
+        self.assertEqual(receipt.receipt, view['messages'][0]['receipt'])
+        changed = {**view['messages'][0]['payload'], 'reason': 'different'}
+        self.assertEqual(port.submit(changed).kind, 'refused')
+        received = self.receiver_read()
+        self.assertEqual(len(received['messages']), 2)
+        self.assertEqual([m['message_id'] for m in received['messages']], [mid, msg[1]['message_id']])
+        # A distinct ordinary incident exhausts without minting a new logical ID.
+        episode2 = dict(episode_id='episode-two', opening_message_id=None)
+        opening2 = bw.message_event(config, episode2, 'opening', sample(4, 104, 0), 'no_completed_beat_recorded')
+        episode2['opening_message_id'] = opening2[1]['message_id']
+        recovery2 = bw.message_event(config, episode2, 'recovery', sample(5, 105, 105), 'fresh_completion_resumed')
+        journal.append([opening2, recovery2])
+        for _ in range(config.policy.max_attempts + 2):
+            bw.dispatch_pending(journal, config, 'fixture-run', unknown, {})
+        exhausted = self.exported()
+        self.assertEqual(exhausted['messages'][2]['status'], 'exhausted')
+        self.assertEqual(exhausted['messages'][2]['attempt_count'], config.policy.max_attempts)
+        self.assertEqual(exhausted['messages'][3]['status'], 'blocked_on_unaccepted_opening')
+        self.close_children()
+        self.assertEqual(receiver.returncode, 0)
+        self.save_evidence('unknown-order-exhaustion', observer=exhausted, receiver=received)
+
+    def test_unavailable_episode_retains_nonnull_baseline_after_null_rebaseline(self):
+        from packages.spine.operations import beat_watch as bw
+        self.observer('init')
+        config = bw.load_config(self.config_path)
+        journal = bw.Journal(config)
+        self.addCleanup(journal.close)
+        mark = '2026-01-01T00:00:00+00:00'
+        first = dict(outcome='read', observed_tenant_id=FICTIONAL_TENANT,
+                     mark=mark, db_time=mark, mono_start=0, mono_end=.01)
+        timing = bw.record_observation(journal, config, 'fixture', first, {})
+        null = {**first, 'mark': None, 'db_time': '2026-01-01T00:00:01+00:00',
+                'mono_start': 1, 'mono_end': 1.01}
+        timing = bw.record_observation(journal, config, 'fixture', null, timing)
+        unavailable = {**null, 'outcome': 'source_unreadable', 'observed_tenant_id': None,
+                       'db_time': None, 'mono_start': 2, 'mono_end': 2.01}
+        bw.record_observation(journal, config, 'fixture', unavailable, timing)
+        view = self.exported()
+        self.assertEqual(view['episodes'][0]['opening_mark'], mark)
+        self.assertIsNone(view['last_good_sample']['mark'])
+
+    def test_receipt_identity_validation_and_invalid_success_remain_unknown(self):
+        from packages.spine.operations.alert_port import BOUNDARY, payload_digest, validate_receipt
+        payload = dict(message_id='message', episode_id='episode', reason='fictional')
+        receipt = dict(receipt_id='receipt', receiver_id='receiver', boundary=BOUNDARY,
+                       message_id='message', episode_id='episode', payload_sha256=payload_digest(payload))
+        self.assertEqual(validate_receipt(dict(outcome='accepted', receipt=receipt), payload, 'receiver').kind, 'accepted')
+        for key in receipt:
+            with self.subTest(key=key):
+                changed = {**receipt, key: '' if key == 'receipt_id' else 'different'}
+                self.assertEqual(validate_receipt(dict(outcome='accepted', receipt=changed), payload, 'receiver').kind, 'unknown')
+        self.assertEqual(validate_receipt(dict(success=True), payload, 'receiver').kind, 'unknown')

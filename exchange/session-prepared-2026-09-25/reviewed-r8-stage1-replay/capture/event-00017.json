@@ -1,0 +1,41 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-journey-2-vojlltnu/re-attributed.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-z5wj9jq3/ca.crt",
+      "--head",
+      "84:5cdab3c7f1cda3e93cef3d610bea74f17ac8c25c4c2f34f809ed26187334038b"
+    ],
+    "body": {
+      "$blob": "blobs/f3f2da8d3097da5e4cf7db9413a0c4faf5ce5367ab2cd47c147eae626cfa66f4",
+      "bytes": 156519,
+      "sha256": "f3f2da8d3097da5e4cf7db9413a0c4faf5ce5367ab2cd47c147eae626cfa66f4"
+    },
+    "ca": {
+      "$blob": "blobs/43468d80059c42bb69f9b8628352619a3e6b5e2d5b7a0715e4c7f4d1cebb59b0",
+      "bytes": 1123,
+      "sha256": "43468d80059c42bb69f9b8628352619a3e6b5e2d5b7a0715e4c7f4d1cebb59b0"
+    },
+    "expected_returncode": 1,
+    "head": "84:5cdab3c7f1cda3e93cef3d610bea74f17ac8c25c4c2f34f809ed26187334038b",
+    "head_origin": "existing argv, unchanged",
+    "label": "rewrite",
+    "mode": "ordinary",
+    "original": "secondary",
+    "returncode": 1,
+    "source_id": "22cca0ff3b2f29bee42954889f9cf18ca0f201608326cd208ce8a37ece3db6c3",
+    "stderr": "",
+    "stdout": "RED [canonical]: event seq 23 \u2014 the canonical bytes do not reflect the event's own columns\n",
+    "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "17514131acae4634b69cacbccd851046",
+  "sequence": 17,
+  "stage": "named-replay-v1"
+}

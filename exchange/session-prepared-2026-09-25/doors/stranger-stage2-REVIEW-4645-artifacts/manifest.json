@@ -1,0 +1,21 @@
+{
+  "source": "0ae8471493caf1601b450aa4cb9a6fc67549a374",
+  "scope": "source-only plan review; no repository imports, runtime, daemon probes or lease",
+  "files": [
+    {
+      "path": "doors/stranger-stage2-REVIEW-4645-artifacts/inputs-and-release.json",
+      "bytes": 1442,
+      "sha256": "c8bb0d66c2e28a544006b2de26da629df2c5f9a08d357cb0e1bdc970dcd50f00"
+    },
+    {
+      "path": "doors/stranger-stage2-REVIEW-4645-artifacts/source-audit.json",
+      "bytes": 12868,
+      "sha256": "211645359cc7ef254737d051ace9cadd06007991acca43d10d990b681f97c65a"
+    },
+    {
+      "path": "doors/stranger-stage2-REVIEW-4645-artifacts/source-excerpts.txt",
+      "bytes": 55289,
+      "sha256": "0fa22d50289418a10f4fa5fd246179edaa97637691a876851def9d91bbf84dd8"
+    }
+  ]
+}

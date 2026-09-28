@@ -1,0 +1,41 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-proof-gjbgoen3/proof.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-xn_fw7jz/ca.crt",
+      "--head",
+      "121:7d9ddb2624f568613c80d5552f94f20d8f767c3dfca578daf3d3aff17fbeaf70"
+    ],
+    "body": {
+      "$blob": "blobs/46086c3fa92829e386ac01ab68e0924c24126095d28925f8225f2917b4f9c7de",
+      "bytes": 220266,
+      "sha256": "46086c3fa92829e386ac01ab68e0924c24126095d28925f8225f2917b4f9c7de"
+    },
+    "ca": {
+      "$blob": "blobs/e123632d20cec1c7d543e3678a5379af3c016837c592860bd65038968b8ac6ae",
+      "bytes": 1123,
+      "sha256": "e123632d20cec1c7d543e3678a5379af3c016837c592860bd65038968b8ac6ae"
+    },
+    "expected_returncode": 0,
+    "head": "121:7d9ddb2624f568613c80d5552f94f20d8f767c3dfca578daf3d3aff17fbeaf70",
+    "head_origin": "existing argv, unchanged",
+    "label": "primary",
+    "mode": "ordinary",
+    "original": "primary",
+    "returncode": 0,
+    "source_id": "22cca0ff3b2f29bee42954889f9cf18ca0f201608326cd208ce8a37ece3db6c3",
+    "stderr": "",
+    "stdout": "GREEN: 7 anchored card(s); all 121 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card bf174766-9af4-40a2-8780-019b5969fbdf at 2026-09-28T07:49:14Z (checkpoint c72ea337-cb78-4896-a352-e7b6e177966f)\nanchored: card 93c5607a-d3c1-41d4-85a3-b81b82690317 at 2026-09-28T07:49:14Z (checkpoint b0642c01-acf9-46ff-9ef9-04658d31e734)\nanchored: card 9becbf12-ee74-4ba5-b19c-bb71b585da3d at 2026-09-28T07:49:14Z (checkpoint dedc717d-1c24-4ec3-9991-b714231740fa)\nanchored: card de84aa98-4564-4c08-97ab-8bd246ee64b4 at 2026-09-28T07:49:14Z (checkpoint eb57eaef-bed3-4388-8ab0-10d98e5ad947)\nanchored: card 97122b92-8f3a-4940-96fa-47e657c64285 at 2026-09-28T07:49:14Z (checkpoint 935c02ed-acd0-4eb1-b55e-d55b19d2b17e)\nanchored: card 5e7a19d1-1a29-495e-918c-1a6bd8a2a284 at 2026-09-28T07:49:14Z (checkpoint aedb923b-c7b9-4910-a6da-d8ef5f651fe7)\nanchored: card d53c50c8-a165-485a-b851-8516ef146f7b at 2026-09-28T07:49:15Z (checkpoint 8cec4b88-00cc-42b7-bc7c-1fb323739ff9)\n",
+    "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "17514131acae4634b69cacbccd851046",
+  "sequence": 5,
+  "stage": "named-replay-v1"
+}

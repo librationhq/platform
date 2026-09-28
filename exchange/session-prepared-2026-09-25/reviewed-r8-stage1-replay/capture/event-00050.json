@@ -1,0 +1,56 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-j5-93fmir2l/honest-ess.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-hssvtpc8/ca.crt",
+      "--openssl",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-j5-93fmir2l/openssl-ess",
+      "--explain",
+      "--head",
+      "44:71eec54d7a7b113185d8ff8b6aa2d5313eebb3ab7923763f29403486e07af28a"
+    ],
+    "body": {
+      "$blob": "blobs/daa25d7341831f325a82842c2359764a1c7adb2c3e06220d85998509c4288c64",
+      "bytes": 77220,
+      "sha256": "daa25d7341831f325a82842c2359764a1c7adb2c3e06220d85998509c4288c64"
+    },
+    "ca": {
+      "$blob": "blobs/552d652732f4b0440681a978fd5bb42c1c91b7323eeecb49d0cc4c495d4f049f",
+      "bytes": 1123,
+      "sha256": "552d652732f4b0440681a978fd5bb42c1c91b7323eeecb49d0cc4c495d4f049f"
+    },
+    "expected_returncode": 0,
+    "head": "44:71eec54d7a7b113185d8ff8b6aa2d5313eebb3ab7923763f29403486e07af28a",
+    "head_origin": "existing argv; J5 controls derive from earlier DB-pinned verified tail",
+    "label": "honest-ess.json",
+    "mode": "ESS-emulation",
+    "openssl_under_shim": {
+      "executable": "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "openssl_path": "/opt/homebrew/Cellar/openssl@3/3.6.3/bin/openssl",
+      "openssl_sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3",
+      "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+      "python_sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+    },
+    "original": "secondary",
+    "returncode": 0,
+    "shim": {
+      "$blob": "blobs/dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6",
+      "bytes": 137,
+      "sha256": "dcf9ed90e9658554604c7338b35fdeedfff922d98681c811f07b3dd768b4aea6"
+    },
+    "source_id": "22cca0ff3b2f29bee42954889f9cf18ca0f201608326cd208ce8a37ece3db6c3",
+    "stderr": "",
+    "stdout": "  canonical: 44 events reflect their columns\n  chain: linked and genesis-rooted\n  head: reaches the pinned head\n    token: cms-verify + imprint-bytes OK (the ESS wrinkle path; CA /var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-hssvtpc8/ca.crt)\n  merkle+timestamp: 1 card(s) anchored\nGREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)\nanchored: card 18d3af87-e879-4a14-a1c1-26cb7782758c at 2026-09-28T07:50:42Z (checkpoint 1f9f6421-c0dc-42b4-b309-116ed4c54470)\n",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "original-cli",
+  "run_id": "17514131acae4634b69cacbccd851046",
+  "sequence": 50,
+  "stage": "named-replay-v1"
+}

@@ -1,0 +1,19 @@
+0ae8471493caf1601b450aa4cb9a6fc67549a374:evals/statespec_shards.py:353:    proc = subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:evals/statespec_shards.py:356:        text=True, start_new_session=True)
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_beat_watch.py:75:        p = subprocess.Popen(cmd, cwd=ROOT, env=self.env, stdout=subprocess.PIPE,
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:119:#: process-group id). `start_new_session=True` in run_shard makes the
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:574:    SPINE_SHARDS clamp, the `start_new_session` flag, and the signal
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:628:        """`run_shard` starts every child with `start_new_session=True`, so
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:652:            "start_new_session=True is gone and `_die`'s killpg would miss "
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:670:        proc = subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:673:            start_new_session=True,
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:716:        holder = subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_gate_shards.py:719:            start_new_session=True,
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_journey_4_maintainer_recovers.py:208:        return subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_migration_release.py:203:        proc = subprocess.Popen([self.bash, str(ROOT / 'infra/migrate.sh')], env=env,
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_process_export.py:112:        child = subprocess.Popen(argv, cwd=REPO, env=env or self.env,
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_worker_seams.py:579:        standing = subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_worker_seams.py:644:        standing = subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:packages/spine/tests/test_worker_seams.py:711:        standing = subprocess.Popen(
+0ae8471493caf1601b450aa4cb9a6fc67549a374:tools/stranger.py:252:            process = subprocess.Popen(argv, stdout=out, stderr=err, env=env,
+0ae8471493caf1601b450aa4cb9a6fc67549a374:tools/stranger.py:253:                                       start_new_session=True)

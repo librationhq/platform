@@ -1,0 +1,31 @@
+*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "data": {
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-j5-93fmir2l/rewritten-unpinned.json",
+      "--ca",
+      "/var/folders/m_/gyw4n2rx4dx5c8w0cb4690lm0000gn/T/libration-terminal-tsa-hssvtpc8/ca.crt"
+    ],
+    "body": {
+      "$blob": "blobs/f1e5c9356d7cba2749303e4f90d7e796f3ed5530be81413722d9a089bd449039",
+      "bytes": 77130,
+      "sha256": "f1e5c9356d7cba2749303e4f90d7e796f3ed5530be81413722d9a089bd449039"
+    },
+    "ca": {
+      "$blob": "blobs/552d652732f4b0440681a978fd5bb42c1c91b7323eeecb49d0cc4c495d4f049f",
+      "bytes": 1123,
+      "sha256": "552d652732f4b0440681a978fd5bb42c1c91b7323eeecb49d0cc4c495d4f049f"
+    },
+    "label": "rewritten-unpinned.json",
+    "source_id": "22cca0ff3b2f29bee42954889f9cf18ca0f201608326cd208ce8a37ece3db6c3",
+    "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "kind": "cli-start",
+  "run_id": "17514131acae4634b69cacbccd851046",
+  "sequence": 47,
+  "stage": "named-replay-v1"
+}
