@@ -150,6 +150,8 @@ import sys
 import tempfile
 import time
 import unittest
+
+from packages.spine.tests import stranger_capture as capture
 import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
@@ -524,7 +526,10 @@ class RecipientGuided(unittest.TestCase):
             cur.execute("SELECT head_seq, head_hash FROM spine.chain_state "
                         "WHERE tenant_id = %s", (T1,))
             head_seq, head_hash = cur.fetchone()
-        bundle = self.client.get(f"/api/console/cards/{card}/export").json()
+        capture_before = capture.before_response(self, T1)
+        captured_response = self.client.get(f"/api/console/cards/{card}/export")
+        capture.response(self, "secondary", captured_response, ca_path, capture_before)
+        bundle = captured_response.json()
         [dressed] = [e for e in bundle["events"] if e["card_id"] == card
                      and e["literal"] == "delivery.state_changed"
                      and e["payload"]["to"] == "failed"]
@@ -534,10 +539,12 @@ class RecipientGuided(unittest.TestCase):
         path = os.path.join(d, "dressed.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(bundle, f)
+        capture.before_invocation(self, "rewrite", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
         stranger = subprocess.run(
             [sys.executable, VERIFIER, path, "--ca", ca_path,
              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
             capture_output=True, text=True, timeout=600)
+        capture.invocation(self, "rewrite", stranger)
         self.assertEqual(stranger.returncode, 1,
                          stranger.stdout + stranger.stderr)
         self.assertTrue(stranger.stdout.startswith("RED [canonical]"),

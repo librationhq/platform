@@ -77,6 +77,8 @@ import sys
 import threading
 import time
 import unittest
+
+from packages.spine.tests import stranger_capture as capture
 from unittest import mock
 from datetime import datetime, timedelta, timezone
 
@@ -2600,17 +2602,21 @@ class LivingLoop(unittest.TestCase):
 
         # ── THE SKEPTIC: the route's bytes, a file, another process.
         self._sign_in()
+        capture_before = capture.before_response(self, T1)
         served = self.client.get(f"/api/console/cards/{card}/export")
         self.assertEqual(served.status_code, 200, served.text)
+        capture.response(self, "primary", served, ca_path, capture_before)
         d = tempfile.mkdtemp(prefix="libration-terminal-proof-")
         self.addCleanup(shutil.rmtree, d, True)
         path = os.path.join(d, "proof.json")
         with open(path, "wb") as f:
             f.write(served.content)
+        capture.before_invocation(self, "primary", [sys.executable, VERIFIER, path, '--ca', ca_path, '--head', f'{head_seq}:{bytes(head_hash).hex()}'])
         skeptic = subprocess.run(
             [sys.executable, VERIFIER, path, "--ca", ca_path,
              "--head", f"{head_seq}:{bytes(head_hash).hex()}"],
             capture_output=True, text=True, timeout=600)
+        capture.invocation(self, "primary", skeptic)
         self.assertEqual(skeptic.returncode, 0,
                          skeptic.stdout + skeptic.stderr)
         self.assertTrue(skeptic.stdout.startswith("GREEN:"), skeptic.stdout)

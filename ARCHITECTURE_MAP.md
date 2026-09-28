@@ -845,7 +845,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 
 ### The tests — `packages/spine/tests/`, by name only
 
-**137 files** (`*.py` directly under the directory; 131 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
+**139 files** (`*.py` directly under the directory; 132 match `test*.py`, the glob `evals/statespec_shards.py` sweeps into the `spine-statespec` shards)
 
 - `__init__.py`
 - `corpus_harness.py`
@@ -853,6 +853,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `local_tsa.py`
 - `oidc_expiry_rsa.py`
 - `sqltext.py`
+- `stranger_capture.py`
 - `test_access_matrix.py`
 - `test_adapter_sources.py`
 - `test_api.py`
@@ -967,6 +968,7 @@ The VENDOR adapter with the wire STUBBED — §6 Phase 1, verbatim:
 - `test_stale_clock.py`
 - `test_statespec.py`
 - `test_stop_during_hold.py`
+- `test_stranger.py`
 - `test_suite_integrity.py`
 - `test_taxonomy.py`
 - `test_tenancy_guard.py`
