@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import type { CardHolds } from './Holds'
 import { chan } from './CaseRoom'
 
+// This is display/read lifecycle context, not authorization. The GET still
+// requires the server's witnessed session cookie; the client names no actor.
+type ReadSession =
+  | { at: 'loading' | 'out' | 'error' }
+  | { at: 'in'; who: { tenant_id: string; operator_id: string; handle: string } }
+
 type NoticeFact = { notice_id: string; state: string; harm_correction: boolean;
   deliveries: { channel: string; state: string; count: number }[] }
 type AudienceFact = { audience_idx: number; status: string; discharged_by: string | null;
@@ -50,23 +56,35 @@ function valid(v: unknown, cardId: string): v is Facts {
 
 /** Facts only. A failed or incomplete read never becomes an empty inventory.
  * Existing Holds remains the place to perform its own admitted human acts. */
-export function LateDisposition({ cardId }: { cardId: string }) {
-  const [read, setRead] = useState<{ card: string; data?: Facts; error?: string } | null>(null)
+export function LateDisposition({ cardId, session }: { cardId: string; session: ReadSession }) {
+  const identity = session.at === 'in'
+    ? JSON.stringify([session.who.tenant_id, session.who.operator_id, session.who.handle])
+    : null
+  const [read, setRead] = useState<{ card: string; identity: string; data?: Facts; error?: string } | null>(null)
   useEffect(() => {
     let live = true
     setRead(null)
+    if (identity === null) return () => { live = false }
     fetch(`/api/console/cards/${cardId}/late-disposition`)
       .then(async r => {
         if (!r.ok) throw new Error(r.status === 401 ? 'Sign in to read this card.' : `Read unavailable (${r.status}).`)
         const data: unknown = await r.json()
         if (!valid(data, cardId)) throw new Error('The response was incomplete; obligations are unknown.')
-        if (live) setRead({ card: cardId, data })
+        if (live) setRead({ card: cardId, identity, data })
       }).catch((error: unknown) => {
-        if (live) setRead({ card: cardId, error: error instanceof Error ? error.message : 'Read unavailable. Obligations are unknown.' })
+        if (live) setRead({ card: cardId, identity, error: error instanceof Error ? error.message : 'Read unavailable. Obligations are unknown.' })
       })
     return () => { live = false }
-  }, [cardId])
-  if (!read || read.card !== cardId) return null
+  }, [cardId, identity])
+  // Match during render too: an effect cleanup alone would leave the old
+  // identity's facts visible until the next effect ran. Cleanup's live flag
+  // also prevents an earlier response from replacing the current result.
+  if (session.at === 'loading') return null
+  if (session.at !== 'in') return <section className="holds" aria-label="Late disposition facts">
+    <p className="escrefused" role="status"><b>Late disposition facts could not be read</b> — {session.at === 'out'
+      ? 'Sign in to read this card.' : 'The operator session could not be read; obligations are unknown.'}</p>
+  </section>
+  if (!read || read.card !== cardId || read.identity !== identity) return null
   const data = read.data
   return <section className="holds" aria-label="Late disposition facts">
     {read.error && <p className="escrefused" role="status"><b>Late disposition facts could not be read</b> — {read.error}</p>}
