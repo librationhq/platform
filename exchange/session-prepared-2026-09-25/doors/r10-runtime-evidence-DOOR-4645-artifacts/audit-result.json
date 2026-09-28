@@ -1,0 +1,897 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "tree": "15bb061cb1a7ac63765df02cffec658fdf252f5b",
+  "validator": "unchanged tools/stranger.py::validate_child(original_directory, run_id), called once",
+  "validator_seconds": 0.014901540998835117,
+  "validator_passed": true,
+  "bindings": [
+    {
+      "path": "packages/spine/tests/__init__.py",
+      "sha256": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+      "bytes": 3966
+    },
+    {
+      "path": "packages/spine/tests/db_util.py",
+      "sha256": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+      "bytes": 3843
+    },
+    {
+      "path": "packages/spine/tests/local_tsa.py",
+      "sha256": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+      "bytes": 2220
+    },
+    {
+      "path": "packages/spine/tests/stranger_capture.py",
+      "sha256": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+      "bytes": 28317
+    },
+    {
+      "path": "packages/spine/tests/test_capability_ledger.py",
+      "sha256": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+      "bytes": 70890
+    },
+    {
+      "path": "packages/spine/tests/test_journey_1_member_reports.py",
+      "sha256": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+      "bytes": 46691
+    },
+    {
+      "path": "packages/spine/tests/test_journey_2_operator_accepts.py",
+      "sha256": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+      "bytes": 50222
+    },
+    {
+      "path": "packages/spine/tests/test_journey_3_recipient_guided.py",
+      "sha256": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+      "bytes": 32110
+    },
+    {
+      "path": "packages/spine/tests/test_journey_4_maintainer_recovers.py",
+      "sha256": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+      "bytes": 33006
+    },
+    {
+      "path": "packages/spine/tests/test_journey_5_verifier_establishes.py",
+      "sha256": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+      "bytes": 20337
+    },
+    {
+      "path": "packages/spine/tests/test_living_loop.py",
+      "sha256": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+      "bytes": 160940
+    },
+    {
+      "path": "packages/spine/tests/test_third_party_verifier.py",
+      "sha256": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+      "bytes": 57387
+    },
+    {
+      "path": "tools/stranger.py",
+      "sha256": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+      "bytes": 13678
+    },
+    {
+      "path": "verifier/verify_libration_export.py",
+      "sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049",
+      "bytes": 34415
+    }
+  ],
+  "run_id": "bc4f5526b8df4358a38aa4441e3b7dd0",
+  "ordinary_tests_run": 6,
+  "ordinary_test_seconds": 105.654,
+  "wrapper_seconds": 107.46848537499318,
+  "event_counts": {
+    "provenance": 1,
+    "startTestRun": 1,
+    "startTest": 6,
+    "original-response": 10,
+    "cli-start": 14,
+    "original-cli": 14,
+    "addSuccess": 6,
+    "stopTest": 6,
+    "addSubTest": 1,
+    "stopTestRun": 1,
+    "original-verified": 10
+  },
+  "events": 70,
+  "blobs": 19,
+  "capture_files": 89,
+  "original_files": 93,
+  "original_bytes": 1580985,
+  "archive": "~/.codex/visualizations/2026/09/27/01a0e4cf-a8dd-7192-a269-3dc3f201f094/private-evidence/reviewed-r10-stage1-replay",
+  "private_archive_byte_equal": true,
+  "raw_unchanged_by_validation": true,
+  "exports": {
+    "additional_cli": 0,
+    "original_cli": 14,
+    "original_responses": 10,
+    "originals_verified": 10
+  },
+  "controls": [
+    {
+      "sequence": 5,
+      "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "label": "primary",
+      "returncode": 0,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "GREEN: 7 anchored card(s); all 121 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "explain": false
+    },
+    {
+      "sequence": 8,
+      "story": "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+      "label": "rewrite",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "RED [canonical]: event seq 1 \u2014 the canonical bytes do not reflect the event's own columns",
+      "explain": false
+    },
+    {
+      "sequence": 14,
+      "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+      "label": "primary",
+      "returncode": 0,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "GREEN: 4 anchored card(s); all 84 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "explain": false
+    },
+    {
+      "sequence": 17,
+      "story": "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+      "label": "rewrite",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "RED [canonical]: event seq 23 \u2014 the canonical bytes do not reflect the event's own columns",
+      "explain": false
+    },
+    {
+      "sequence": 23,
+      "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "label": "primary",
+      "returncode": 0,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "GREEN: 1 anchored card(s); all 46 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "explain": false
+    },
+    {
+      "sequence": 26,
+      "story": "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+      "label": "rewrite",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "RED [canonical]: event seq 26 \u2014 the canonical bytes do not reflect the event's own columns",
+      "explain": false
+    },
+    {
+      "sequence": 32,
+      "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+      "label": "primary",
+      "returncode": 0,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "GREEN: 6 anchored card(s); all 52 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "explain": false
+    },
+    {
+      "sequence": 35,
+      "story": "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+      "label": "rewrite",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": false,
+      "verdict": "RED [canonical]: event seq 52 \u2014 the canonical bytes do not reflect the event's own columns",
+      "explain": false
+    },
+    {
+      "sequence": 41,
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "primary",
+      "returncode": 0,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "explain": false
+    },
+    {
+      "sequence": 44,
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "flipped.json",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "RED [canonical]: event seq 44 \u2014 the canonical bytes do not reflect the event's own columns",
+      "explain": false
+    },
+    {
+      "sequence": 46,
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "rewritten.json",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": true,
+      "verdict": "RED [truncation]: the chain head is seq 44, the pinned seq, but its row_hash is not the pinned row_hash \u2014 the head, or an earlier event with the chain re-derived after it, was rewritten",
+      "explain": false
+    },
+    {
+      "sequence": 48,
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "rewritten-unpinned.json",
+      "returncode": 1,
+      "mode": "ordinary",
+      "head_pinned": false,
+      "verdict": "RED [merkle]: card f4227d5b-ffea-4e8f-949b-ef9facbfd398 \u2014 no checkpoint carries this card's recomputed Merkle root",
+      "explain": false
+    },
+    {
+      "sequence": 50,
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "honest-ess.json",
+      "returncode": 0,
+      "mode": "ESS-emulation",
+      "head_pinned": true,
+      "verdict": "GREEN: 1 anchored card(s); all 44 events covered and verified against your CA bundle(s) (head pinned and reached)",
+      "explain": true
+    },
+    {
+      "sequence": 52,
+      "story": "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+      "label": "planted.json",
+      "returncode": 1,
+      "mode": "ESS-emulation",
+      "head_pinned": true,
+      "verdict": "RED [timestamp]: card f4227d5b-ffea-4e8f-949b-ef9facbfd398 \u2014 the RFC-3161 token does not verify over the root+range digest against your CA bundle(s), by either path",
+      "explain": true
+    }
+  ],
+  "resource_records": {
+    "reviewed-local-integration-r10": {
+      "containers": 138,
+      "volumes": 137,
+      "absence_records": 275,
+      "journal_records": 140,
+      "observer_errors": 0,
+      "name_counts": {
+        "/spine-intake-test-pg-1": 22,
+        "/spine-intake-test-pg-2": 22,
+        "/spine-intake-test-pg-3": 20,
+        "/spine-intake-test-pg-4": 19,
+        "/spine-intake-test-pg-5": 24,
+        "/spine-intake-test-pg-6": 26,
+        "/spine-scratch-pg": 1,
+        "/spine-intake-test-pg-7000": 4
+      },
+      "reservation": {
+        "event": "reserved",
+        "time": "2026-09-28T11:21:17.241199+00:00",
+        "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+        "names": [
+          "spine-intake-test-pg",
+          "spine-intake-test-pg-1",
+          "spine-intake-test-pg-2",
+          "spine-intake-test-pg-3",
+          "spine-intake-test-pg-4",
+          "spine-intake-test-pg-5",
+          "spine-intake-test-pg-6",
+          "spine-intake-test-pg-7000",
+          "spine-scratch-pg"
+        ],
+        "ports": [
+          5501,
+          5502,
+          5503,
+          5504,
+          5505,
+          5506,
+          5507,
+          12501
+        ],
+        "docker_context": "desktop-linux",
+        "limits": "cooperative root reservation; exact-name external 350ms observations, no universal descendant/host-loss guarantee"
+      },
+      "finished": "2026-09-28T11:34:54.201237+00:00",
+      "ids": [
+        "59661cbe23161b75c81942f5caceb70f5bdecbb0f15f9192e2be8b6bfa982166",
+        "a91826684848c21d4aa8afff00943f36a81ce14099e853362115a06a2232be4c",
+        "2eb465c724a91f451da8264761fe7dddcb68d3a000cd41a964d5597b01123f66",
+        "f305777fc2c19ebf7ebff2e6e27cde0549b328f14b12025fd7374b55371e1218",
+        "258cb4252f99ba317ab9466bdd1a63e8ebc0ebfdef0aae6ce57664c2c9cdedda",
+        "8b6ef204da7b4f9b9bcc42298753fecaa3b921162c915f143688e3986dc95529",
+        "2905b5ee9dee74bfd395d04951f1b4225f596aac20ade9a26593466625632afe",
+        "3fc662056ee9f3bb0abb69f042dadeebd757a9876f3ee28ec04952cca5c6a36f",
+        "5caddcd9d0f34fbe0d25ef598ba309a2338d1d5796be245bf8c3fa8e6c42a2c8",
+        "10fdca4f307f588bbd4a3b6b4d46fc0b861668fc6aed99cbc0ac186211b79cf8",
+        "beeea3e8bc085fbfea2f45c5e12497dd5e96af0429d74a2704043b0f39fde12a",
+        "f858a91527658e8ff1bbc420b971722832a44e6664bbb4e6df3b3a523c19fd62",
+        "68490004f4c68215c0ea0719538556669b67669f26fe79a8bb59ce2ff21e90ae",
+        "55747b6c0a35fe3940e93e267cdae52f28c3ded9a5fc0c5faf7c8359f3ea9abe",
+        "eb9968ec4cf182641515187c3d5c8a52b63f5e9d579b453fa392272ff822b395",
+        "3451cdad661594120423158466a0bb8b37080b58c71d5d8cd76b27ba1733df01",
+        "ecbb6e9f8e43f95c678262ac1ae7116765292b72887ba924c90abe9e99da66ae",
+        "80f846108e3d64ade872c021a37f0ca3f74c5120b79e5f0811e283b142bdf6c0",
+        "555c9e27ef8137dff79a141b426370f0dad0bfaea5ab2902ad7f69ba66465843",
+        "07a2fd6e1899a95500a8096760b684f33794b5de13e9c75f2ccfc5220586f798",
+        "c7858bf6b9806a5f5d3f48f2f33da1eca3ff9f93b24b80b7944e797319e43721",
+        "d502029b33845f373d0b116928113d009b83698b13fd7afe742edbb087a7e03c",
+        "95bd0d67fc6252c1f77c14827f1d1ae40d70c35b4c1fe611420f168c83a42093",
+        "4defb07eb0190f21fba9956b6dcc0a4c8aeb7b9d4ad9390a24fc7ce669cf3602",
+        "b0f81f5d13e0fb3fcb853fa3c86a3140a0bbb65bb1f3d38e78aafd1e77f48397",
+        "f7fe72fc1b90e8f47d34adea911a82ae233408c815a65706f2b58dc47c9522e0",
+        "a44aa96584d3c20a818ca24b9574845af73687936595203a3bf588a70ad07ec7",
+        "15987508d83bc6c4fa73e25dc30282dca6956b1af030fa25a19753388229c402",
+        "4bb26648c7e29fa6c77b893323d9b00b0910e403cc4d5c87204d4e4fddd137b7",
+        "1aef41cfe98f8a0927b53695644fe1317805707f0c605ba1f1d5faedc7adc876",
+        "46e90a95b2e2a9aced171729205bb05f8579260fdcd6b0d36d9036ad1899138c",
+        "cbbc89e1dd3aabf2cb716808aa522439224a95a915f850514cc51a02910822b9",
+        "2d223f4db5cf7dc9ed7560cdcbe524bca1753961792d93bfbd5d366f68c0ba59",
+        "83576e7f547ba13593a2a0f8ee0ce3d69c6239704575d0645276e1214dcea802",
+        "bc7531909bba721ee26c41ab5c6e707e1765689c1f160260cd478a9da695a8ee",
+        "8fa50200121092a17a33931db62857ae372c056438d25fb56ae96a30e7724234",
+        "92bcd4a25aacfa4a45622eb87d3fc3539276b33a7dbee1079cdca999feb8b522",
+        "00ba600f2f2be0b59e6467a884e820b38c146c679f9224cea2a97aad052e20c7",
+        "c56df0f723159082e74524dc6a2289c14d2d6d009a13ab487964f4e135681bb4",
+        "19c0385dcc7fdfb6a46b45b5612a71503e623a6131af647c6a3f29fa2e172293",
+        "994348fe00a1c201f6659bea447c87b7ca46d9550f79797ae39208690a337194",
+        "35cd0313592a4f09b9208cb1e1e23d3d34749e90a2ebd695b9c8f3cd1699845a",
+        "0956e4f3be1c393a4a50b215bd84b8b65b80138b7f8dfbfc65fce68682bc511a",
+        "3e16849f7e1945cc000d8f0705104fe2d7f42b87905d82f1b01363bca97632d0",
+        "df6779ecc477147e7df8eb0f26deb05f0c731ffbeb5f356ffd572d915ecd60a5",
+        "a84ddccbc768b6ba1630cfdb513c251ea876ea7880cd08500866896e74b9829f",
+        "222a6dac3e7a27d0eeb4631340edef61f71f59594589172cef0cf42b8a6d772c",
+        "f934837fb1bc9c3f267b697901eff90860cae136beff4f6a2bc1789ce23e8966",
+        "b51686863caf25f4338c06ca3af141c43c08aca04a8ed84e26a4b9ce94c2268d",
+        "8b0b907f983aa5cb2c77ee42aa379f24992a49b3f0173af96346e5fd6abda947",
+        "4d0a6f4b05c35df29fc54fa90780ff92717d6d750897a34032db8bc2e724374d",
+        "927daeface05c8cacdcb5915d02dee760f86724d887d812fe05132f8e3952da0",
+        "21b591f4f4203ea8518908b3261bf29d39c6103a8244b1f9142392a57c7b901e",
+        "780c6c9a18f76ac8cc2b113fb05ee31da80ca5f1b7390fbc4942707fc2ed80cd",
+        "1dfc71ffa20b53627e3ac962108040faa9e4c41923857871f0d8c2698f021d75",
+        "8e93463008df4d0999d7d08857e627ad1437858b4af43292ee17b6526367151c",
+        "62536ae45192a57f11c389948054c9b5e11d11c2dbce427b05dd68a4e36176b7",
+        "cebb6367d7e18779c1a124624dd76ff1896540381237c02ab10d6ab8a33d2804",
+        "d2827eb670ccd8fb9c71aeb62545bf820c1b2623c90c9a001095322bf30501fb",
+        "dc16953f1ba39b762932ea4656329929279e1a8f99154884e91daf82bfb25a98",
+        "e765ae96c9f769b917e82516c25a9b03c8b36f68bf56f3ff0c528be457fb704b",
+        "4f6b76f1be340a86c03e5f8f0efeae6b9725885260d83135abe01d71e2fbdcf4",
+        "b7620558d6f4d9f560e0a665845472066f638626ceafdde7ee29f58e250bd06c",
+        "345970d2a5fbe9d43514b2e1ba951f38973853a32a0818bc698a83b0ad462aad",
+        "b7fa76433ba13996c2b2cf0fc5a917cb0295ea49811bef1e42d35b108fe4440e",
+        "7aefc1f1599394b80072d365a9e759f00cdc32e0d2de2c49dbb2db0c3acb2ff9",
+        "eb22bfaede94959c40a72e356043e381ebaf922c73da7c849ff8eba32092d07b",
+        "17a7b8db9b0b78c0c18b1cf742d3a97627d1788f12f6b203cec7aa23d7960e2c",
+        "d322531dbef32d3040befe6fa3aa73d9908d582e5b3b7529a304bc95d755bcf6",
+        "d09b6b6fe496f48ad3aeba323c9ca6ec5c082b79f247525796ab64a51fe6ac40",
+        "40048dc7e3f2cc7b8643450de2f221ae5f8b5d83b05deee31cb80681c638be30",
+        "bb099bb11603f5307c7f7bbf048ff564211b226cd9cd64de97a37071e7c09aee",
+        "885e2cf7d7cec0146b57669cdbdfead9a74232a5946dcce1e6fef1b7270c3124",
+        "d7c9ef360bdd8f65287e0cf6838180a3eff92b823bd82621265e8d94d5a9e6c6",
+        "89c0414a1e0e6a28c7e02b507b764ed9b510cacac20fe34e6d4f961bbcb6cae6",
+        "3357e6e6e511456ce31e07884f002189773d40ec571e385fafb3a2661efa76eb",
+        "3aeea95ed0e6b83bb5d0e59899a180ec7666b322eb797c001763407e2c446ef0",
+        "37caed284faf16e62ef668d7e6ba6d176431778fe44976c890fd7a9b9da2de06",
+        "ad029ae543a1a53fbb968cbe0594eed17714ef8e95b59752daecc5856a6ea5a4",
+        "6d39b475598d1e9cb5efc88e6e4f05b26b1aa443ba729078f5899c9f4695436c",
+        "998b218228447d08f0644554f61326ebddb1d7243ad6fbd58345d2b9cfffac4b",
+        "9826183d7861dd2ee82017fdf3a7e936f18f8c36bb428880b04745aab0225655",
+        "e08ffe682d3992cbb9ba25304f22bc6ad2a0be5c44e609eb6eeaa39bc60b1ab3",
+        "e65c4374c3b0049fa31ead04602c7926303442d67edf0ab8b276afb251332cf4",
+        "8b71cc27e542b46fe031d07f12eca54c4e21555b1f9a5b151c775551a97a77fd",
+        "d7da81b92428ec140c3bf837d1bea44974b35b9548492c41905085e36a639b73",
+        "a64a93336f83390318b3ed9b950907760b5e7d308b04f46b359346c685763526",
+        "30328013d57a73f55d4b0342ca17dbd2b06df83d66b847ebac93fb13fe235eef",
+        "01d646ff72ccad9f6168016ff61192db5ee1dd2cecc8bc4acb03f5dc7cc8cee7",
+        "bb0f311b1dbb016fcec359765cb1fb0b1d2d8944eddfd982efb54534fc5b162d",
+        "29b99f6e1595deb889d7f7eab8083fef3c1ad81a534cbc8fb7c2d38ca336be2a",
+        "89befb5abfca917eeda015a39e70280e601a4eee7e4e6c664355995362a63a16",
+        "f23f11451cc987de2bfbcd9e779e2fbff1ad46ee8964684875c7c04df463e104",
+        "6a22cc9b3eecd95e7723cc0747d79d8d6a4f0757180a1320557eb660189b9a39",
+        "f7b9f21c596a686f85b74524ac24ee9bf8cc5c7be917af653e20d2b814a3efc6",
+        "aa524c52f4d5bd698d0600d27073769534c6f9bc448d6902964f3d1677c4d7c9",
+        "401d02e58de387344bf2d0f365c2736377792a36d1c2b2db49fd3233c336891f",
+        "bc28ba52323bc8d0f82451a9d682c1857dce327924c7fe3a49301a983b46137a",
+        "ad5e8fa9e15180c342f4d1221b7bfd821c0291c2ebdbacc5d1bef1086b52edf0",
+        "4a0697671af639f834a85fc56f69f539b94b0d712ff20b1a511e0ad733ab00b8",
+        "e78011499e6fee0afa7c7e4fb768793246a49723a6bfecd1dcc87d12a345e2f5",
+        "19347cbb37de8c66d0e2de5c3e84f5b737e63bc899018315a2bf9d91532283fb",
+        "10af96b1fdce098632837cab72c800ef3282a8e77a6f07fb06d5b62038c97508",
+        "0317b08221d1f894c6343496a52209da9fe825ae81c4716a8afb8bcc4230f5a2",
+        "f30468de6047f6bd75a76a72e54b1fc6ec916dc4cbfeebb5bcf4a674178a97ce",
+        "589693d81c7319ef3b0b37b87d96821d3ebfb20c8dfb51179e8c3399c7771d01",
+        "b1bd017f775814bcd97c99ebb172acba3bbb3103454b82cc6da6da5f0e1e1b19",
+        "1befdb94bbaa26820388a7396c6839da9deab093f1b3f8938ace49e32bdc976c",
+        "74ad5d1e1b3f5db2866b0e2db85490761c8bf96ba3118a0c050c934a05885aa7",
+        "7f65ba5c6aef2db5d49a369e61a68f6aa528c95d6bba9e720d7f988a4df57b86",
+        "9ebf88ef56cc96a7f24bdef233a61838bf0077cb63d79789bb15eaf483c93a9e",
+        "9c86de2a128b33da9d5d139edf4a082aa88ce18f0d82240ccf1a31384fb799fb",
+        "4ed3ce3461d2b062e1ca9f8017704ca4568a1967d50d97d120c5a2873d53294c",
+        "0880ac5eae8dd5ab43fc336973f40d5694b9143e07acca78c9862ba8ca69bcaf",
+        "7524fece9e6c3c570e01ecb8d190c5add39fd5e8d538bdce918d277b4434490b",
+        "d0fc7831bf75bf2b0449044f6238447ece608f59c72d3498f569b1712923e654",
+        "f4fc0d8586511aeba98920b1273044c42479087001684aa9462cd564916a1d8c",
+        "43e0ead9428fb12bc72f0e1b51aa1b638b30719868743d8219fdae6d95c8b79a",
+        "02173b8f55a90dbb9d0f3791ab5789dabfd02764b63b525c6c3cc9e925213978",
+        "ece20279b3d243de3daabe8a05fd1ab712d76950d6b08af710bc5ca9082f1d19",
+        "cf8de5911b02301bd14cb37a386f19085c4b1f12f5ef77f7d4239096c6ccd8eb",
+        "8ee3ff57bdf54511471e96995526a56f4843d7a1b7c5471fae082eb5c866a492",
+        "4e27f825470b40b3af4b0ffa73cb13c24d9bf592741c6ce8632204931870d01b",
+        "dfee9a39b1ef36c7f0e9083e2354c8d37b7c1efb6b094e547041754b6b80344b",
+        "5329ab93a1cd3b8b073cb23128d024b3e4d69f43e89f0661bb166c07e884e187",
+        "6438a6df64619e5b124c7570ddc0bb4daa651023db6b9fdde5eed1f6fc6376fe",
+        "2c930e0622696b3e1adc30a9bddfd329007581d56bc1b6f5876c2677c73019ea",
+        "69ef21cf4ef7ea41c1ef274ba8f3424080b93b29424700cc2b779df9b0b4f79d",
+        "c05210b704a0879a6236e59d402dc6454c765494d59cd5ebdd57452acc50ccda",
+        "8a4d384b89052db08f515fe4c276acced970c0ce526aaf7d4927ec1629b4aadf",
+        "d57cb08f8e75212e3e0d2792bd70dac99b382a3e0ceebe1eddfa14b79b9be06a",
+        "0c2c20c5d45f87339caeeea75456d04b0091c2aafa5ed54ffd4beeacb1fcb927",
+        "f5969b5ce71f001099f1f49ec453b0f6bafb2abbfd724585eca2588eee38a357",
+        "c877485551a2d6bd1d07d59f464095cf0495fe86626aa9414327a2c1ac6775bc",
+        "6df1db038432ba78bf745a5249a22371874af0f48d7b7e73a0e15854e105d5a8",
+        "0b930552efd01019f136c8ce03c79d2aa53dc353cc143f97f6b2ea3fe0d4031c",
+        "37042c17a4049ed55c188087094dd0dcad77862a09e427bcf025c46a5e7a11c5",
+        "a475fa28ac58716795d6af8914071747bf07d6a9ab6b2e5690c9c241ec56f8b5"
+      ],
+      "volumes_ids": [
+        "d1335c53b478e4a7a7cb771b8a101dd2d26f20a11098e0983c8c6f2a0e5ed9f0",
+        "423dffc726d79cafaee066e2eef04dff058b68c419a25e83b97051e8d7294e10",
+        "a5d64cb815d14a2022f615bce1ee1dde445330549c070068c06e6c5f993d13a6",
+        "ed58db88de83afa85b8d258931e20a2047dec20a38e06631dbd29974e7139a40",
+        "fa064ba61f84de9cc88c5af35bbc23f2d047208de11a314e0812b3b97964cf48",
+        "363ef36d6d4ec84622df7b340d1c1118004aa1e203a9e91a093afa28965cb2d8",
+        "f2baba71838eb67d5d942674c8e20d51790c02a99a80cb7a8242819b819847f3",
+        "aafe6bbff001d14763f838abc20d897dce8982fb85568e5485dbc3314fd04ae2",
+        "92e3825283da5ac858cffc9b98863e9d18c8c7999d5b57e4f91e2decc1b47d97",
+        "364b3492dc522a06aee9aeba4c9f62bbc8945556f74c2dcf8615ca0038bdeaa3",
+        "0b39a74c31e3af5bf57836905d099b22ec3af0a0e6f44b7469fc2019ef2950a7",
+        "af7d28ef75004da0f779a324f08a93a8e4c7dc6e08b4f5f7b5922bbcbc30f076",
+        "4a72605896867827e679c7de627743011d9be19a591dd984d218b3d2e88d5b17",
+        "b913bbacf7ccfcbed4d737e2af72b4dcd80828fb761ed36f74c8caa4a64351ae",
+        "2abaf2e63ccd31387512a6ae5f286f1f48286560b351e74e8ed5f997e075c23f",
+        "14530bbd5d53d4f922aca2928730bbd64cc635f58d8fef408865c7c307022ca7",
+        "532448e24422739d9bd1f9f3761d65934e849191a910a439c0e313345dd329d3",
+        "8b2bf16f075d3a24cd7c6c1ac380e5081294654231fd1a3860892636b9e117b0",
+        "9fcd779adab1330a406a6ec6638e12bac7f6ebc9d9d6f706d7f1cffba8f7ccfe",
+        "830337fe42d31f9bada61b7100863c3098620daef8d2c34c77b6a118d8e9df81",
+        "fa680f77f9fa020f90b74aadc6e253042aa7197fd38d979e9012b14976bf2a2a",
+        "2a39151080816a5195010ad71bcc4452722c743ca374a5b0659fd8d663deb899",
+        "b327f2fb6dcbc6add4c11175de302f4df3dd3b9612f12b5fbe46058bb98ab261",
+        "7f935db6807bf38b1f62d2723119aef7b451874366183b5ecf996607331115d2",
+        "2f5dc153ecf10f8f1310a072ef6bd70d4bb95a2d66f7944f0b7f23fd27a8b55b",
+        "187716c6310534d8781cfb101152a1e1c2d5e333bf1fcf3791debd3f14c40c5e",
+        "c98be94f2a6f47d91fd403b8156f8fda3fea8a1ae3566d6f0306fbabd6563153",
+        "68650fd0b1af41d9e4eef70e28333ce40b955d8384c91e80f1ef184f63f5fe38",
+        "c3fcce8c2f08dfd985bfbddd3917afec818a367d8adc950955c4666ec7e645ba",
+        "2c1ae0bf4d8bbcce3076393844a12c50e2c3b261804f79f28bb25a292e2a5d80",
+        "8c44893c2cb60c8b1790877573180db9ee8c894c99b8bf6444bcd7694e817fa9",
+        "b5a86e26df600c6e1d7bd52a5e74f549aefff777e6c2271332e66bf36948d17e",
+        "c1ab8129176ed71962b981fb3c16a221b29a65152ef3db1427557c807962b2a6",
+        "34f983887d0acc09b7b553e254d023dc8c1e98b084119895a4d30d826986ed92",
+        "06fca853db41540075d742df80c5c61f07f9a11e76082b30043a1f932b053ec7",
+        "d710a0cc3631b85294b8ac827f34494294daed37904995146dc9134664e15786",
+        "b5fe7d56ec703d7aa98ef50e68d1b341422acc42fbca5a346e1fe5647c809e25",
+        "228252737a2a94f37916d8227941424e2229680decd94b2052db2588930a540e",
+        "64fe5d07561e29a1ac5a5f341f3506955a5c318612394cb0fbd7ac9a87243b30",
+        "dd70c52c85bdbacdc81eb9036f3458e36255a3bd6824879b3751959a10993dd7",
+        "9e95e26da5bb954ba0218ef9a4409486e4c421a65d2c1dc6a1558a7adb4d57b1",
+        "2b180cbdb258f470b1322c8f2bddb312fdfd9d7f59f601019ff2e1dd2f4183b7",
+        "bc75f9588c398c52b10243233df22de647c3574127a190d19f0fd194abec019b",
+        "ee08e2d5db3b29fe3aed7b82b5e7de3675990a62657e82b9f3d7c8edd0ef612b",
+        "62f73541760f50996543d5cc5689712225d372fcd67a7b9478946aa0978d0e82",
+        "1a6cbda93dfd0cf6cbdd91db32bd1eb1e0c61d80bd706e933f6e088de7c0d8bb",
+        "bdd64ffbbcc5030e608c519f36b2d59246b62cbe41e90376bf41d3582df006bb",
+        "5f88c7428141cb1d6d02b09382cfed63a2bb1736fef06a8c49652cd7c76354ba",
+        "82c193af2b52ae53416599fa8b7aa602a15714cfc34b8a8e6c3ab110bd9f1a3d",
+        "0b039e56a7fdab891a5bb7eb42b74a9ff6e8ba4a68feff4c19a9e21b96a6d4c4",
+        "080192435bf48b526d38b225083743282f4611dca2553f9072507f1ba3992224",
+        "0c91b73c6247bccd937cf9cf675716c7ae16d0a55660a73729746264eef57fd7",
+        "a1c9970433accb276b8ab94c7c28576657cc0da8826b87645b989322eb942f58",
+        "aa40bea0b7703fc392e94501626dbed24b388f0c61d32cff5137197d757330f5",
+        "5926212a03d5df607bafaa3d5475525055ba72d00d4365b1e0cba948e16ef970",
+        "7ce239f64e2ce1ab089dc9014aed8e5cefb38f24a15f075679c07bf91b8fb5a5",
+        "10f20af34e3b4d6bdc826dbdfef20ab722335b1bd598f2c9cf3e8b82e9e8aaae",
+        "86f3ffcb60091db858317e4e0ddf086215a06503fd5aadb3311520da5a2bb817",
+        "ab535e94e2abeb40cdae427c0790570d59de97e0d01885715e1779ee453b0104",
+        "a44fa76525ac8e36614dc3725aa69c3e7581fe4ae5390f4c40ce2e909b1160ea",
+        "1a3496b0ffb01b73031318a85de64676cf279fc24bda9886615f15f5b2a80500",
+        "63180edb302e1a766fbc9a9d51b5928970662d8c8d015fa118283bb233aafe9b",
+        "758d638c6040e23f5d871cc874d52052fa78f0af62601675ea2fe828b6b2a1ca",
+        "7db6dca45e74dd03ddfff81fed55bb50ba84f3267e5ec2a10e90bedd737e43dc",
+        "e3e8b1d15c841bc4de22bcf52904f1a259d6be1bdf9c4f731a4745fa0705d677",
+        "5d44d8c33388ac11e30eb4de435e398aa5d9e8d584754046d260064e0161f761",
+        "54a4f6602f0501528a9c26f2eccf5d1e962df8a4ee00e8fbace61bc03bee780e",
+        "c36330c723e48e80aa2f408703c551d17a963e41e0f80da79f43760d7578e7a3",
+        "a7598240397a44ac8218678d87194ba113b342c693390750ea472c4ebe675a99",
+        "1897abb47274b435f6898ac4e8336734a9098744df8fe8cbe0c875af4316d6e8",
+        "cdecd2c06bc4513eea4e1b406ae9a8a736496f31f5a688d3043471e95338ada5",
+        "3115edf1a906ddd2cdb1b76f5792341da8466d60fffab221f603c10168e38374",
+        "8e3f206e1d49099f813d8b1b3c847192989401f0f637e78d7fe148f4776a6bc0",
+        "e489ecab2a593d00de53952c4b1b0549781a02fd9375de1e7fd39e5c5c852ed4",
+        "009c87d17aa229e92d2a0cef571e886ea134d8668c0b7d526259afc928c5ac7c",
+        "9573f0b615dfa1b87ec11e6a545b793b21c589a4bacf8a527283a160d1a640b2",
+        "cf74daa1e9f16d371972b9f11849783e2e5f2f6a1f043bacdf2e080b476182d3",
+        "d999a9712e2f5ada2e1f8e9ffbeeab1c7ece3ead4ddb941a1839e43eed15882e",
+        "4fa492b48d7560cb51dcb61f96ada45064c232f2e48bcb7b8d5ad792988f8412",
+        "3e6233c1a2c66b796cfd2210f09ef450b5abbe940418766b4c0af6b01edfd729",
+        "3480ad4cfbcbe8f60e39e4213a9d35c0c00c9047357cbd03d2e06218d2c93b4b",
+        "d9221f6c740dbf66c8d4c472e711ca6a819d5ceb7cf58f10b10246664e1e2c61",
+        "01f6d52883fd4a8616321e3cd079beb6b567bb1336c5566610c7cc517ad22f0b",
+        "1e86e933ba864e43b7c2b0d0e47b5aa66c318261a44e75bf890f780d79c09918",
+        "ce9a795e7e93ba561d3de00c7a401dffe869a344d6020237bd83920582fa2eb0",
+        "d4305fda8cc6391afdad7fc598a1c2bc6f701b20e760d1def6a6da7ac4b3b797",
+        "283181702b1fee84d8acb7bf6ebd88714b97d28e3e4d02711a20eef4514fc9fb",
+        "cf74a10b5ab1e56d24489c07b7a2e887b7e0c1e75eace99e84ddd003a94d4a91",
+        "7acd7bb88c9b4d327635d822bb506448c8840b82dd89375f358794fd6c9aaf1f",
+        "61705bb5f45d4d67ccc4e353afcd556f1031356770a370751877f688f6383d62",
+        "49b7eab3fb2a229d1c3e8cf30ba56bf911ac024fbf2a0910d9c2f39948ddb75e",
+        "a42e460f8817d95f20a70abf3246681064f32ded37d58e09d01c92b1fffabc13",
+        "28bdd05238d7c6c0ddfa0a2faa3257fe68a54619595ae7c037712f0712c2e599",
+        "44ca42bb078215e77b95c28c207398f44a15f9a688f901a8201dfb6ede30565a",
+        "e4077fbbc6893dbd5a0e14e4064b6c53c16059ab7a2d11b257781afbdf5ad1b4",
+        "2bdb2488ef1118381a85d9a187ace64afd06f163015d8e76ea21427e7defbd20",
+        "52169ac164673e1d5f7e1dc57edc902ada7fb6332e5a55340d0f36a02f294c77",
+        "629d33fc4e96dbe9d4be51b887d36f6221ccd68c71c673fc4f78edbaac35820e",
+        "0fb6ef62a6f28e61a91f8c1e96a4b37c130882ed99f39d4657363997cbb2a320",
+        "2dfc8c281b996f5de0466ef1f181251e58de2eaa4b3e053d14791d60c1a6e66c",
+        "f4f334008e3c82f24ef5e7676e4cfff0bf0d3081b3114015e907af4f57c32053",
+        "cecb2159b6c2c9f1e7d57f1416537e6180a71fdc6215884ea343c9a895bff0a0",
+        "5de7783b051c5e4b2895751a80a69d201741e4b1c1c0cae07870892e028ebea5",
+        "edc2e603cb6a4ddb4a83df2dd7521b9dfd24f7f5ab682e8590c68bfcca4581d1",
+        "013255af88e9b3b8487ab7934b6958ddb11bd3a366690e8a285eb5ae5c3a48aa",
+        "f265103c1006071acbc597a5e0c8a0e732646334498543c808094e3e42e9ff47",
+        "43efedf36fdd8a7e1a34696fa43367863fcf1c5bd9e8257804fe01a309b7b06b",
+        "843f70f64a63a93d21b8bacd22023e966a8aa191b708fa40403cbb3ee22da45f",
+        "10951d48fe208666b56947d66b803f7e336c2e9d394103118243fc73638a3fdd",
+        "767e907cbf4c6fd30402eb58ad5c29797e2d61c35f420087356036ffdd4f1cdb",
+        "5222adada42edde7b712e9ad0d6f918644fc5ea25bd4b850b2a415e42e332a44",
+        "f292503d56e97546f28d8d5018c045caf2ba0c298de04291c1f80a9e4f1b2302",
+        "1ff2e3d9131b5a6685dcec95ecdc41a6170106e0a1b62b933176c81ba6475806",
+        "2667abd0998ffd57c4d8265fe1ce2a00f93e7dfdc8b332e595a6f324cdd436ef",
+        "51fa44c75958d991b6fd70fc2eef6ad07df8b80cbbfbeabc4c9a6ea589a9ad6b",
+        "ca70d2b99a0fde9ce20e72b9207381c823dfce99be1bc8616075dd11b4505616",
+        "95adac9247abc4f9e01c77ac7b7bc48021c7f954d64e0e3bdaa54b4fc0e36f45",
+        "05d46efcb8c895b559c80b43c848e81a3e6df0144fdcee32f2850165b79c1fb5",
+        "fb9b3e98036df6ff71707163726d2a3920f0759ab1d17e308195af36f02c9070",
+        "1f40c523633a8ccae6fced097f51e98e5bad44bc678c39c26cff4c4008b4d12d",
+        "a76f5bb1d75e0650e7a69aef50e8ba71dd9d57632a57bd7c4dae0d13409b5c8f",
+        "4abaf5a71553970ff4a0e81cff42adc7762b741a3c4c2e41bb4e441e7bd3d80f",
+        "574b4f5e3db9fb8a5f5d82baf612edf011a1b4c9b2912c647597729e2a8ca237",
+        "5eeb0e0d89337502ca8a1ce6b128f0d03719138987588a6bd305976c2e1be73c",
+        "7a6973cae93fa28adcc05db3d990eb7ae19705cc551a38877110b84184d3bbb7",
+        "53d17891a5ad1c642c725fc1835eb5cca4d3eb17766dd5850872b8abdd33c9fd",
+        "ecc981f2de7f853252c7ebdc66b19d61af81195ca227d87958b6349d22bc32f1",
+        "c877ce7291d0e6448502d3354428454e5452c8709a3f8ccdf6fcca623527cd02",
+        "3d846291dfe1197394269ba52aaf4fa6479901079131bb2014dfcbdc7c61972f",
+        "846a5c5626f8d1a7a4192ec6857f4d95f1a5cb4a4bd4b5a496f093eb63513bdf",
+        "f46551f839cba18a25f54587420ec410fea103a5eae136edbb228bcef9121e68",
+        "e7b84ea5988052cae9b3cc6347705d07803850dc26d46c3d53ad190e307d577c",
+        "0efc56d72aeb5075b73cd357db1c74bc4dfc4d0f689ea2a9fbe49f398bf8aece",
+        "08dc9adce4735119e022ca3dfcf85c9d49d1c2b0817812c3b08cbb4d2649cba9",
+        "3482fa48d8982a07fcf2bb283de75110002c5198f8a5be85551b13a86477bf0f",
+        "ec9d04e446556eaa967192451cb38df5b5053426ec904a2e6075974c3d12aaac",
+        "2a472af6f634c6ea88d2e18b96f907a31cdc6aa322018417942efc5d06530ba6"
+      ],
+      "zero_volume_resources": [
+        {
+          "event": "acquired",
+          "id": "d322531dbef32d3040befe6fa3aa73d9908d582e5b3b7529a304bc95d755bcf6",
+          "name": "/spine-intake-test-pg-2",
+          "created": "2026-09-28T11:26:09.880785509Z",
+          "volumes": []
+        }
+      ]
+    },
+    "reviewed-r10-stage1-replay": {
+      "containers": 5,
+      "volumes": 5,
+      "absence_records": 10,
+      "journal_records": 7,
+      "observer_errors": 0,
+      "name_counts": {
+        "/spine-intake-test-pg-7020": 5
+      },
+      "reservation": {
+        "event": "reserved",
+        "time": "2026-09-28T11:36:47.270515+00:00",
+        "source": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+        "names": [
+          "spine-intake-test-pg-7020",
+          "spine-intake-test-pg"
+        ],
+        "ports": [
+          12521,
+          5501
+        ],
+        "docker_context": "desktop-linux",
+        "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+        "limits": "cooperative reservation and exact-name external 350ms polling; no universal descendant, missed-resource or host-loss guarantee"
+      },
+      "finished": "2026-09-28T11:38:34.785560+00:00",
+      "ids": [
+        "e56681f385225fb92b3a7920aaeda4c601a6c6a5149d5c806233b01365028945",
+        "cea9907d97adccfdf9c96f3f1b6acd307767321ced7b06e0308ddbd13d25ea17",
+        "c5be1387bc0faa2aba16cca5fa6d4196f61e98d311502c2ab1ae334f677ca3fd",
+        "3196c93370de779858ea97b375baef46c57e270c9c68f83e308a1ca2d908f817",
+        "c9f7668cdd9e4e81e9372a0d973e52c6dd8f2453974fad27ee30eb35093c541a"
+      ],
+      "volumes_ids": [
+        "2716caa2b7fa8bb6780e4e74c961abd60024ebf525a4db33203d17ae7d685658",
+        "ea7a37857d7fae2b224b0ac92a4818a9b325a4dd36ab8bb5a3a4699b76be2c18",
+        "560c46dfd4df314e995aeef03e75390d3c799648b55a7c6543b48c81f1fab5ca",
+        "e85799bb87f059a2aa4e200856c1c2a09a52849b013ee79a4376d6ca76bbe8ac",
+        "8f9dd89f40b1f0f9dde7b0dab5192de5dd148989622ce86bc3cce9f34d5c3cbf"
+      ],
+      "zero_volume_resources": []
+    }
+  },
+  "derivative_files": 93,
+  "changed_derivatives": [
+    {
+      "path": "capture/event-00000.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "51a1e002ee1ce89add9b0c34c3fa38b82871c911221b13b0092cbf521afea426",
+      "derivative_sha256": "0c064039496ebc6d28343cb901fe3e666df0cd5e15d2ef8c7f26027d439acbf3"
+    },
+    {
+      "path": "capture/event-00004.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "1b8287b9ae0e2ec3d45adec4f22b33ab30f25cdef7e1fe83c6bf571667813a98",
+      "derivative_sha256": "3ee6e76f538c9936b4f2ea58baa1839463997ed3f2bae300f41bc595b9d3b458"
+    },
+    {
+      "path": "capture/event-00005.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "8d54ce174d44be18ce4800742fe384c318175c4764c4558aaf350ae98c1f4610",
+      "derivative_sha256": "4e732ea5f341dd5866e6a9859ec42097ff5198aef73924c0e7f69c4dae089e1b"
+    },
+    {
+      "path": "capture/event-00007.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "d3f89bc3b30eeff7143b525641e35260d8e62285ab0a8def89a79a83a097e418",
+      "derivative_sha256": "e2acf2f366a6712a9c620adc4e749feb779797af0d914310941aea8ee5df0240"
+    },
+    {
+      "path": "capture/event-00008.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "a2c6affdeb22d651677dc263312a2cae0d6317ed89bfdf08025e353e9516a358",
+      "derivative_sha256": "8e2da98c1d27e619828d60523a2d81aff5b60ec055e244a739c38030d9e8f807"
+    },
+    {
+      "path": "capture/event-00013.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "e6c99fc129b03ec58bd5d2aa05ea19f4096cabed328fe834b4317988101efe2b",
+      "derivative_sha256": "3971f4c66bffcdb5693dff7a628977d53feb64618e2ca9702b9a71771c32c1e3"
+    },
+    {
+      "path": "capture/event-00014.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "34e8967776c924cc28a5741767bccf34c6f0cb8d4b17c01c61b1a01c374b6274",
+      "derivative_sha256": "b3f99388a139f2010ac81fe5635effc7d937c479bd6eb984051aad771bbe0832"
+    },
+    {
+      "path": "capture/event-00016.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "dd12ce25bee517bd90bd0d7920a44052ad6ad3fdd8d9f9afb9785986e28e0fde",
+      "derivative_sha256": "653e9e05cd284b312e9ec3e9bd9b8c69b50e12685a6a3658319cc3d6969dd6fc"
+    },
+    {
+      "path": "capture/event-00017.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "146b42fb2ef478a6ae786f7e2d191450ea3498a3802b4c6ce154b04ef805cbc8",
+      "derivative_sha256": "69d05459fe285887ec9df456a82afedb21ed4275e88ffa8d38da29736f5872fd"
+    },
+    {
+      "path": "capture/event-00022.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "af9ef05d597a42045e5be8af86f5bc85dda89d71c008ec31b475555958bfa6ce",
+      "derivative_sha256": "ef5e20005a3bfd6247697fac8d6cbf9962fa99205a052717df863bbc8f9f5455"
+    },
+    {
+      "path": "capture/event-00023.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "de840243e75a69aa927f3b0de618af3ddde20eb97a66b7baf626203c433063ef",
+      "derivative_sha256": "f0dc4d4d079ea6f2641aaa460152f9e8796d9d77a1ff5b4c2812346f42f758f4"
+    },
+    {
+      "path": "capture/event-00025.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "b1b5240e649966fecca000bebb249f911a44aadc81c150357804dea2cfec4583",
+      "derivative_sha256": "67382ec9a52b3d2bf46acf414759ae86ab1cb1e87039bb50f5274e27fe3b291a"
+    },
+    {
+      "path": "capture/event-00026.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "a20b4d1a8a946f704b2e1667c8489386ef22827736da72936fe68c669b1f1866",
+      "derivative_sha256": "0b739bd05276589edde4e24e8bc5543d1b677fb50030e26534b4d75b3c0b4402"
+    },
+    {
+      "path": "capture/event-00031.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "51d7f313de9ce6c73b7e64bb0a40601999c55b7006dcfb5d8b191acaa293e706",
+      "derivative_sha256": "118e423fe292a5bddd9c7b03f5ce35d7f88334ee894deb6d5c9e23681c5d1475"
+    },
+    {
+      "path": "capture/event-00032.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "6419aabda22b7273b25f533092f0771ca430f04bf9eb25d04a21e0d983a7549e",
+      "derivative_sha256": "48e57a80cfcc10af20edcc4a70697278858ce494a91aa9fa4661db36e12dd0ae"
+    },
+    {
+      "path": "capture/event-00034.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "c21fe54c0d9035921e6088a5a97a24ba737e6a33221a8ab496b1b6634a3a35b0",
+      "derivative_sha256": "f52e45ecd97891c9e007773be9b28c86a48481eafbefc97009b355b8a8af5fff"
+    },
+    {
+      "path": "capture/event-00035.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "9f05ce228c5d83c1313f0c1d41a2cf8214c9792c73550d7a334a9e94c2516f74",
+      "derivative_sha256": "7f3d48ef6c919839b2580aaf05c2ec7ce383cde960664628e06c2c4fb18c4de2"
+    },
+    {
+      "path": "capture/event-00040.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "27e3e5c0e8aeddfc88aa402b432fd01b601628e32f80cf4060b4601778cb09d4",
+      "derivative_sha256": "4c8561d18c32cff8953148ca510e42a3227722541e0d49f22c49a8172508c7a3"
+    },
+    {
+      "path": "capture/event-00041.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "00342857b04d59f370ff4a6a141c7a01192a1fc93e3816c90d53dea3f4aa7617",
+      "derivative_sha256": "7f5f54d7d9bb60b4f8b440dc701e5b9b92fdb81728b4e2b2afcd1098e3ec0035"
+    },
+    {
+      "path": "capture/event-00043.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "f9a6da2d7ebfcc540078be6703b1b2666f157a906fdd80979e1f19e83b6082ff",
+      "derivative_sha256": "3d4ce758ebc0e3c17e26d8407a4929fa4cc6c5eb504e6746d768c3d1aa3f0433"
+    },
+    {
+      "path": "capture/event-00044.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "e50101b2ccfc9e9eadb1ea655dca522c8b6931421c3b01480ca3943c5c2ece70",
+      "derivative_sha256": "31291ae20f020aeda24c53906d08c18a103bec0ecf49d77ee61fc5a7e331624e"
+    },
+    {
+      "path": "capture/event-00045.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "d4c78bc446dd7d462b78c036d0e47a9b2066d6745e6f3f59794c343bc13e9b67",
+      "derivative_sha256": "cc15f89756d78b0bc963a83b25952211e1993b70f1cd8ad0931dbd222ac51c2b"
+    },
+    {
+      "path": "capture/event-00046.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "f9348736dee841e516dbf555d1ea548fbeea8d121f5641f74c0c121edd5ab628",
+      "derivative_sha256": "749ee6e6faa772ceb9b6e9e4f033a16b77a70c0dc64d0b15b3979ab9f7fdbf93"
+    },
+    {
+      "path": "capture/event-00047.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "c9c4b21c17eb1501c53432dfc0eaf8113116ccf07b4ddd718f09b2f671ad71d9",
+      "derivative_sha256": "8ad0f75232e59318238d1f45dae74ccace8bc79852d4fa55c0060b62e40e6b3c"
+    },
+    {
+      "path": "capture/event-00048.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "73dcbf19468c453dcfec9cbd6396a7d3277568c25ff279a54651011842db886d",
+      "derivative_sha256": "79e959f3ebd0d58101f4da2fbc8cc416fd39c4578f7a98375a9dd80a288c4a1a"
+    },
+    {
+      "path": "capture/event-00049.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "91833d524a8f14aa18d12f08568b5335a804d49120a806e4203c779a95dfe854",
+      "derivative_sha256": "a631a87c85913a95cdcb962c896deb25cd38e0138d1ba116f8b49a5b62d5d94a"
+    },
+    {
+      "path": "capture/event-00050.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "c7d09971e92d892c654bd4d6b2f00ac44216aa3872d5acdf3f88a67ea0ae7b41",
+      "derivative_sha256": "6a8ec97f7a0594a223894af404fb0b23e790cfc447b99b42cec8a6e8c5215a89"
+    },
+    {
+      "path": "capture/event-00051.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "1ce680dcf9ef0e3a7075dc11fa57fc02ffa855a7c905987c13c7613f3fa3a014",
+      "derivative_sha256": "9b1380c24fbe0185ded043055001718c59e278fb296594ee06f08f4b737afd15"
+    },
+    {
+      "path": "capture/event-00052.json",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "8961ce702dbf753fc72fd438a5734b3cf0f88afe1c643a87291720725ddd89cb",
+      "derivative_sha256": "5db07ad1cc4deb4916dcbdd2737b36ccd09f467e6d77f52133621b11ac151fac"
+    },
+    {
+      "path": "stderr.txt",
+      "disclosure": "*Landed copy: 1 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*",
+      "original_sha256": "343b0a9c2becdc600364e2fc4b9fdedb5dc2d56f93f643766031b1e82f534ab2",
+      "derivative_sha256": "f2bf766aa9d90a2317401d663f48ff73fe714333c3b3810eb10d0c4065e7b7ec"
+    }
+  ],
+  "provenance": {
+    "source": {
+      "files": {
+        "packages/spine/tests/__init__.py": "ad311f83b4c98a853cddc637e45f5d6829f63ad687bfeaa342a65e8578e08ee4",
+        "packages/spine/tests/db_util.py": "1fdd84c38d3f3dd06b4dbe7dc2e88a8fea40dc52b571e25ff3851365b50c7673",
+        "packages/spine/tests/local_tsa.py": "cbcedbba1bcb196a74acf5358ecf7bc3f34a17cdb1011fad6aaa3186db01b457",
+        "packages/spine/tests/stranger_capture.py": "d1fc9c4d31d0e7c44cd83ace1a497d89f47e6f3103e3a2b94f18925191a51f14",
+        "packages/spine/tests/test_capability_ledger.py": "ae3e9fed63a07074aecd993f67c5ad3b84592e87a700b8fe684d1a3f5f44fe31",
+        "packages/spine/tests/test_journey_1_member_reports.py": "ee9e7606f33f947bbddfd7fb3f449553671c526c502436868bcde0fa94910847",
+        "packages/spine/tests/test_journey_2_operator_accepts.py": "d9a7c75e87c6287c6db87180834c1ffcb448ee3c184b90107fdfe4cc6c1e393f",
+        "packages/spine/tests/test_journey_3_recipient_guided.py": "6a16e7bf691cbac6b291f421f005abd085a5b1a404a487c6865d25d49f2285e5",
+        "packages/spine/tests/test_journey_4_maintainer_recovers.py": "0856af7b33f126748034faedc25d8a3c5ceef50caec8fb3aba4dbb4ef5ba6618",
+        "packages/spine/tests/test_journey_5_verifier_establishes.py": "f81a6049022ac2bb856fdc4463b5b7fabb2b137530fbce0ec67f9f977a96057c",
+        "packages/spine/tests/test_living_loop.py": "04402b919bd61dd5366ad8851dae90f681f1f6e592a8d7820e5176baa0578ecf",
+        "packages/spine/tests/test_third_party_verifier.py": "823143676d9b60593d9012948f98d7e8912676b9a8b1fb76faf46a8c05ca8e4a",
+        "tools/stranger.py": "e5bb2bbf80e15a9193f4da662a3b4f19de5abe3da1cf65395f581f2460cebae5",
+        "verifier/verify_libration_export.py": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+      },
+      "required_ids": [
+        "packages.spine.tests.test_journey_1_member_reports.JourneyOne.test_A_MEMBER_REPORTS_and_a_STRANGER_VERIFIES_EVERY_LEG",
+        "packages.spine.tests.test_journey_2_operator_accepts.OperatorAccepts.test_an_OPERATOR_ACCEPTS_RESPONSIBILITY_and_a_STRANGER_VERIFIES_IT",
+        "packages.spine.tests.test_journey_3_recipient_guided.RecipientGuided.test_the_RECIPIENT_is_GUIDED_and_a_STRANGER_VERIFIES_what_REACHED_them",
+        "packages.spine.tests.test_journey_4_maintainer_recovers.MaintainerRecovers.test_a_MAINTAINER_brings_a_FAILED_campus_back_and_a_STRANGER_verifies_the_night",
+        "packages.spine.tests.test_journey_5_verifier_establishes.VerifierEstablishes.test_a_STRANGER_ESTABLISHES_WHAT_HAPPENED_and_REFUSES_every_REWRITE",
+        "packages.spine.tests.test_capability_ledger.CapabilityLedger.test_the_LEDGER_tells_the_truth"
+      ],
+      "reviewed_base": "ac26388c7d8173a6d0942dbbfb351a58ace913b3"
+    },
+    "source_id": "360ae7ea262444f1556f563b11c048f1da4bb6fde625e27360e9e6801e273544",
+    "toolchain": {
+      "executable": "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "openssl_path": "/opt/homebrew/Cellar/openssl@3/3.6.3/bin/openssl",
+      "openssl_sha256": "25f77fa08a8eeae132018418cde8b2a36f87dccf2e196a91fb235d51503a65e3",
+      "python": "3.14.3 (main, Feb  3 2026, 15:32:20) [Clang 17.0.0 (clang-1700.6.3.2)]",
+      "python_sha256": "cbf84109626aa1013bbe408fbb9590bd0f1c1548f038b2221c6b8b87de26ca43"
+    },
+    "verifier_path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform/verifier/verify_libration_export.py",
+    "verifier_sha256": "8efda8b728381e0602aee9b0dbe945efe72a585383ced30d453ef57af5d5f049"
+  },
+  "stderr": "~/Library/Python/3.14/lib/python/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa\n",
+  "initial": {
+    "at": "2026-09-28T11:43:10.749932+00:00",
+    "workspaces": [
+      {
+        "path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+        "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+        "branch": "codex/reviewed-local-integration-r10",
+        "status": ""
+      },
+      {
+        "path": "~/.codex/worktrees/records-part14/Libration AI Platform",
+        "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+        "branch": "codex/delivery-receipt-recovery-door-4645",
+        "status": ""
+      }
+    ],
+    "owned_dependency_link_absent": true,
+    "borrowed_target_remains_real_directory": true,
+    "dependency_manifests_equal": true
+  },
+  "final": {
+    "at": "2026-09-28T11:43:11.221022+00:00",
+    "workspaces": [
+      {
+        "path": "~/.codex/worktrees/tripwire-anchor/Libration AI Platform",
+        "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+        "branch": "codex/reviewed-local-integration-r10",
+        "status": ""
+      },
+      {
+        "path": "~/.codex/worktrees/records-part14/Libration AI Platform",
+        "head": "2e140b58cd1e5432bf1260c780740799262f2356",
+        "branch": "codex/delivery-receipt-recovery-door-4645",
+        "status": ""
+      }
+    ],
+    "owned_dependency_link_absent": true,
+    "borrowed_target_remains_real_directory": true,
+    "dependency_manifests_equal": true
+  },
+  "no_runtime_lease_or_resources": true,
+  "limits": "Existing recorded resource closure only; no fresh Docker, socket, daemon, replay or oracle call. No generic process probe. Full ceremony remains false; Stage1 resource_cleanup and descendant closure unmeasured."
+}

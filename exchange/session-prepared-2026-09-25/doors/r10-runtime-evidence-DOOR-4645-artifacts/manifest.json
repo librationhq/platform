@@ -1,0 +1,39 @@
+*Landed copy: 7 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645.md",
+    "bytes": 17376,
+    "sha256": "a89df64d0206c176e4f2eb7f2a89636eece63bbf374569008e5b97483b10290f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645-artifacts/audit-result.json",
+    "bytes": 56722,
+    "sha256": "6ea97e5bf5e46dd3ee0a1a470db2e722b01ade759c3244502c915d574080a389"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645-artifacts/audit.py",
+    "bytes": 9973,
+    "sha256": "0358691a3b9ed1ee8d202eca4ce15e3d23f966e46f6dbc59277b756db7b4a601"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645-artifacts/derivative-comparison.json",
+    "bytes": 1188,
+    "sha256": "491066cbe887838707fbb07a0e97d3f9aea3e198be686a737924391a0b737e1f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645-artifacts/input-receipts.json",
+    "bytes": 6971,
+    "sha256": "8eb80c23100ebda66a1ff41b942ba281c9573ab822e4fc39ab2d8730758fec8e"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645-artifacts/original-census.json",
+    "bytes": 13701,
+    "sha256": "48ec6227f02784cbf6de0ea064b429442e930fe4bc4fab839eb4d5aa47ad6e6d"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/r10-runtime-evidence-DOOR-4645-artifacts/release.json",
+    "bytes": 876,
+    "sha256": "11553c89019988b4cb83ccc17102c81c8248e6e492281063778a1988ad644beb"
+  }
+]

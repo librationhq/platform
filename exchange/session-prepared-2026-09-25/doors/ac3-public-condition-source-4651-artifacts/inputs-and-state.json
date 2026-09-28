@@ -1,0 +1,25 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "read_inputs": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/ac3-public-condition-source-4651.md",
+      "bytes": 3245,
+      "sha256": "1f4eb61633a37feac3b2848dde32ee66de036bfdcc12fb617280a3fb9c3cc805"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650.md",
+      "bytes": 28293,
+      "sha256": "19d9d8819102640f83bc327d059238a91c8ffeba412d28c42952739718352aea"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/delivery-matrix-INVESTIGATE-4650-artifacts/condition-search.json",
+      "bytes": 9774,
+      "sha256": "d97391154eb777cf051f33dad470e34aebe12fdd3d8901585e1f8fb32e96f6a4"
+    }
+  ],
+  "head": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "W2_head": "452bc9c79443b44a71e70373ec014683884e6b08",
+  "W2_porcelain": "",
+  "runtime_resources_acquired": false
+}

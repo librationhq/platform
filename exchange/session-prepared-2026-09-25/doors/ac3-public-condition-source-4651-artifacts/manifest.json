@@ -1,0 +1,46 @@
+*Landed copy: 8 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "entries": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651.md",
+      "bytes": 7666,
+      "sha256": "4d88468f64479fcdf01f1b5d62260e5bc3acd3fb45ec065dbf095409171285f8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/authority-excerpts.txt",
+      "bytes": 15129,
+      "sha256": "82e35bd7f91d2f6cc8d42e04abd7c9d73329dbc163af9880f2b07a6b59caba49"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/candidate-inventory.json",
+      "bytes": 194738,
+      "sha256": "37ecf1b1c9f2da4d0d7b2d7e91d0722c2bf2b08622207f0c1586c26e5fa39553"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/inputs-and-state.json",
+      "bytes": 1038,
+      "sha256": "04e81ebd35403ffc52099a6e50d2266c6dea30b9f7491272e4d41c7c2229a261"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/search-results.json",
+      "bytes": 43951,
+      "sha256": "6cb329fa954c95f5df7c70531b4cefc2052cf0b23ea9a19643737f1965177842"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/search.py",
+      "bytes": 3905,
+      "sha256": "d5ebbd96abd135d5b0d149b6c50f81534105ebfc8d98bb7da1d4c900fd4d2e0a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/source-identities.json",
+      "bytes": 91309,
+      "sha256": "79fff9419f79d6a7263173c2a4f9913831127c3c09abb6098c1d92840cc9e668"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/ac3-public-condition-source-4651-artifacts/supplemental-search.json",
+      "bytes": 38493,
+      "sha256": "7934697ded98b99fe47e88b478266812566aafff635fbf748762500da1a583d3"
+    }
+  ]
+}

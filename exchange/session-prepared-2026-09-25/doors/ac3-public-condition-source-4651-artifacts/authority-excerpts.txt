@@ -1,0 +1,211 @@
+
+DECISIONS.md
+3000: pattern: a missing capability behind a gate, never a setting.
+3001: 
+3002: **18c — The witnessed checkpoint log: RATIFIED** as a Phase-3
+3003: activation constraint — descended into §5.7 (the X-5 binding-claim text
+3004: now reads RATIFIED; mechanism selection + cost land as an ordinary build
+3005: decision inside the constraint).
+3006: 
+3007: **19 — THE AC FLOORS: RATIFIED.** `exchange/MERGED_FLOORS_PROPOSAL.md`
+3008: is the floor of record. All five ★ ruled at first recommendation:
+3009: AC-6 = **824 golden cases** (sealed per-U-step allocation) graded under
+3010: the founder lane's law (100% invariant classes · ≥95% macro · no stratum
+3011: <90% · Wilson intervals · ≥25% adversarial · language floors) ·
+3012: AC-7 = **full manual depth** (50-row WCAG matrix · 72 journey runs ·
+3013: 4 AT pairs · 6 degraded profiles) + CDC ≥90 + the one-bar profile ·
+3014: AC-11 = **two-tier** (2,000/property CI · 20,000/property signoff ·
+3015: 24-axis generator + covering arrays + 20 edge examples each) ·
+3016: AC-12 = **the crisis bar + contention** (hot tenant 2,000 ev/s × 60 min
+3017: on pinned 2vCPU/8GiB + burst while three tenants hold rate + tamper
+3018: families 11/17 at 100 fixtures each) ·
+
+exchange/MERGED_FLOORS_PROPOSAL.md
+1: # MERGED FLOORS — the two-basis ratification artifact for §7b item 19
+2: 
+3: **Status: RATIFIED BY THE FOUNDER 2026-07-28 (D-058) — the floor of
+4: record. All five ★ ruled at first recommendation: AC-6 = 824 + the
+5: grading law · AC-7 = full manual depth + CDC ≥90 · AC-11 = two-tier
+6: 2k/20k · AC-12 = crisis bar + contention · AC-14 = 12 lanes + the
+7: operational legs.** · **Bases:** two
+8: independent external proposals from the same foreign model family under
+9: OPPOSITE information sets — `sealed-lane/DIRECTED_FLOORS.md` (vault-free,
+10: package-only) and `founder-lane/DIRECTED_FLOORS.md` (maximal knowledge) ·
+11: **Merger:** the accountable hand, per the founder's 2026-07-28 ruling 3
+12: (D-056) · **Date:** 2026-07-28
+
+exchange/MERGED_FLOORS_PROPOSAL.md
+20: appearing here; on ratification the merged floor becomes the build-oracle
+21: floor of record, and the lane files remain the unedited evidence.
+22: 
+23: **The shared measurement law (both lanes converge; union of the two):**
+24: 
+25: 1. Zero tolerance in the gate for structural harms — an unapproved send,
+26:    wrong recipient, shield leak, false proof, dropped obligation, or
+27:    fabricated record answer is never a percentage (founder-lane law 1,
+28:    sealed "no mean hides a zero in a safety stratum").
+29: 2. Every run records code SHA, schema/release IDs, model + serving
+30:    metadata, dependency versions, seeds, UTC bounds, environment, raw
+31:    counts, failures, retries, latency histogram, artifact hashes. A summary
+32:    without raw denominators is not evidence (founder-lane law 2; sealed
+33:    seed/fault/verdict retention).
+34: 3. A "case" is a semantically independent fixture — paraphrases and reseeds
+35:    of the same semantic condition do not count (sealed); generated tests
+36:    report SATISFYING cases only, and every discovered failure becomes a
+37:    permanent fixture (both).
+38: 4. Timed/load tests: separate load generator, production-shaped staging,
+39:    warm-up, preloaded data at scale, three runs with the worst complete run
+40:    graded (founder-lane law 4; sealed §4 environment pinning).
+41: 5. The `3/n` binomial approximation sizes samples; it never converts a
+42:    finite test into a safety guarantee (founder-lane law 5; sealed uses the
+43:    same arithmetic honestly).
+44: 6. Fictional institutions and people only (both; D-018).
+45: 7. Floors are minima, not targets: exceeding needs no ceremony; lowering
+46:    one requires a founder-recorded amendment with the evidence that made
+47:    the lower number safer (sealed ruling; founder-lane concurs in FW-1).
+
+exchange/MERGED_FLOORS_PROPOSAL.md
+52: |---|---|---|---|
+53: | **AC-1** | 8 distinct end-to-end golden scenarios varying phrasing, location, dependency, shield direction, verification response | 30/30 consecutive clean-seed runs from a fresh fictional tenant, separate-process verifier, no manual edits, zero flakes | **Both dimensions: 8 distinct scenarios (variation) × clean-seed repetition to ≥30 total runs, zero flakes; fresh-tenant seeding; verifier invoked as a separate process over only the export + public material. PLUS the D-057 negative leg: reject/withdraw every draft on a card with a ratified audience — completion is red (FX-1) — and the D-059 extension leg: a late `closed_not_campus` disposition ending a ratified audience with neither final update nor discharge seal is red.** The lanes attack different gaming paths (special-casing one fixture vs flaky nondeterminism); the merged floor closes both. |
+54: | **AC-2** | 18 negatives = 6 governed send classes × 3 locks, attacked lock genuinely bypassed | 54 negatives = 9 authorization mutations × 3 locks × 2 channels + 200 worker-race trials per channel (invalidate between claim and wire) | **The union: the 9-mutation × 3-lock × 2-channel matrix (54) AND the 6-send-class × 3-lock matrix (18, deduped where cells coincide) + 200×2 race trials binding to the AUTHORIZATION EPOCH (D-057). Zero provider calls, zero dispatch records, on every one.** The mutation axis and the send-class axis are orthogonal; each lane saw one. |
+55: | **AC-3** | 24 traces = 12 per channel, enumerated conditions (replay, out-of-order, forged higher state, demotion, honesty ceiling) | 100% of the ordered state-pair matrix per channel + 1,000 randomized valid event sequences per channel; zero upward coercions; every state and guard visited | **Founder-lane shape (exhaustive pair matrix + 1,000 sequences/channel — the state sets are small, so exhaustive is cheap) with the sealed lane's 12 named per-channel conditions asserted as mandatory members of the generated coverage.** |
+56: | **AC-4** | 12 named state-machine obligations (tripwire, affirmative control, subtle U1-only, dependency-danger, no-ack retry, ladder, manual exhaustion, merge hold transfer, premature terminalization, duplicate receipt, desk failure, confirmation) | 32 traces = 8 nonterminal base phases × 4 handoff outcomes; all seal deflection, preserve base work, block terminals until `handoff_confirmed`, page on overdue | **The product matrix (32) PLUS the sealed obligations that fall outside it (merge hold transfer · duplicate handoff receipt · manual-path exhaustion · premature terminalization · safety-desk failure) PLUS the D-057 paired leg: fires within seed clock AND seals a valid standing-artifact reference (FX-2).** ≈40 traces, all mandatory. |
+
+exchange/RULINGS_2026-09-24.md
+390: ## 71 · AC-1'S TWO PHASE-1 CHANNELS ARE SMS AND EMAIL, AS PIVOTED AND AS BUILT — RULED 2026-09-24
+391: 
+392: **Asked:** "D-7 · AC-1's floor reads "at least one approved notice dispatched on both Phase-1
+393: channels with delivery states present in the export". GROUNDWORK §6 (append-only, unedited)
+394: names the in-app inbox plus SES email and makes "no SMS/push" a non-goal. Your channel pivot
+395: of 2026-08-07 (fix_plan.md:9284-9330; cited in intake.py and migration 0078) says "SMS/MMS IS
+396: THE PRIMARY CHANNEL … EMAIL IS THE FALLBACK … IN-APP is demand-driven", and the code follows
+397: the pivot (SMS and email seams exist; no in-app path). Which pair does the floor read?"
+398: 
+399: **Selected:** "A — SMS + email, as pivoted and built (Recommended)" — "Phase 1 demonstrates
+400: both on the ruled fake wires (an SMS row reaching gateway_accepted, an email row dispatched:
+401: honest states of a fake, present in the export). Real reach waits on your items: a Twilio
+402: account with toll-free verification and the SES test-mail domain. The in-app inbox joins
+403: when a pilot demands it. Cost: one sentence; nothing is re-built."
+404: 
+405: **Not selected:**
+406: - "B — in-app inbox + SES email, as §6 is written" — "Builds the in-app channel the pivot
+407:   made demand-driven; SMS, the pivot's primary, then carries no Phase-1 delivery evidence at
+408:   all."
+409: - "C — email only in Phase 1" — "A floor amendment by your hand, with evidence, narrowing
+410:   AC-1 to one channel."
+411: 
+412: **Amends or narrows:** AC-1's floor phrase "both Phase-1 channels" is read as SMS and email.
+413: `GROUNDWORK.md` §6's channel sentence (the in-app inbox plus SES email; "no SMS/push" as a
+414: non-goal) is superseded on that point by his channel pivot of 2026-08-07 for Phase 1; §6 is
+415: append-only and is not edited — this ruling is its reading. Phase 1 demonstrates on the
+416: ruled fake wires with their states disclosed as a fake's states in the export; the Twilio
+417: account with toll-free verification and the SES test-mail domain remain his items, and no
+418: real wire is connected without his word (ruling 20; the never-line). The in-app inbox is
+419: demand-driven, as the pivot says. Closes F-2 of
+
+GROUNDWORK_VERIFICATION.md
+118:       FORKS.md (F-001 through the fork ledger's tail — the F-axis made
+119:       generative per W9A-4, the same class fix) — nothing ambiguous
+120: - [x] **AC quantitative floors — RATIFIED (D-058, §7b item 19):** the
+121:       external basis item 13 demanded arrived TWICE (two independent
+122:       foreign-lineage proposals, opposite information sets), was merged
+123:       (`exchange/MERGED_FLOORS_PROPOSAL.md`), and the founder ruled all
+124:       five divergences by hand — every AC now carries a founder-ratified
+125:       floor a dishonest-but-green build cannot pass
+126: - [x] §18 stubs seeded: threat model (§7.4's rows — count made generative per
+127:       W9A-4) · SLO proposals (§8.1) · golden-set plan (D-018)
+128: - [x] Pre-crucible adversarial sweep run and survived (§8) — six fresh-eyes
+129:       rounds, 59 findings, all cured; then the founder reopened the verdict
+130:       with THE CRUCIBLE (§9), which is where "survived" is now re-earned
+131: - [x] Closing report in work-manifest discipline, ending with the fork ledger
+132:       *(the honest per-turn checkpoints are the record; a session-artifact box
+133:       pointing outside the six files was removed — BP charter-audit)*
+
+evidence/maps/skeleton-critical-path-2026-09-24.md
+176: not a `dispatch()` signature (`ARCHITECTURE.md:537-553` AS BUILT note; `notify/
+177: token.py:11-17` states the bypass ceiling) — reconciling is the founder's, per the note.
+178: 
+179: **AC-3** · criterion `:271`: *"delivery states never coerce upward (bite tests per
+180: channel)"* · floor `:55`: *"exhaustive pair matrix + 1,000 sequences/channel … with the
+181: sealed lane's 12 named per-channel conditions asserted as mandatory members"* · map
+182: `:963` **partially met** — J3 `:530-538` (schema trigger `spine.delivery_moves_are_
+183: lawful()` last redefined in 0089 plus the 0006 honesty ceiling; *"no test … uses
+184: `product(` or any pair enumeration"*).
+185: 
+186: **AC-4** · criterion `:272-273`: *"the emergency-like path redirects, seals the
+187: deflection, and holds the card open until confirmed handoff (synthetic)"* · floor `:56`:
+188: *"The product matrix (32) PLUS the sealed obligations that fall outside it (merge hold
+189: transfer · duplicate handoff receipt · manual-path exhaustion · premature
+190: terminalization · safety-desk failure) PLUS the D-057 paired leg: fires within seed
+
+evidence/maps/journeys-2026-09-24.md
+530: - **AC-3 — partially met.**
+531:   - Enforced at the schema: the edge-list trigger `spine.delivery_moves_are_lawful()`
+532:     (0070; last redefined in 0089, where `outcome_ambiguous` has no outbound edge) and the
+533:     per-channel honesty ceiling (`confirmed_read` only for `in_app`/`push`/`voice`, 0006).
+534:     Witnessed by targeted tests (`test_send_worker.py` ceiling legs;
+535:     `test_cascade_cancel.py` demotion) and `db/apply_harness.py` probes.
+536:   - The floor (the exhaustive ordered state-pair matrix plus 1,000 randomized sequences
+537:     per channel, with 12 named conditions each) is absent: no test in `packages/spine/tests`
+538:     or `db/` uses `product(` or any pair enumeration.
+539: - **AC-10 — not met.** See Journey 4. The ambiguity leg is structurally impossible today,
+540:   given the schema-terminal `outcome_ambiguous`, the missing reconcile worker and the
+541:   missing reaper.
+542: - **AC-1 ("both channels dispatched with delivery states") — not met.**
+
+packages/spine/tests/delivery_receipt_model.py
+1: """Independent public receipt contract; no production imports or edge census.
+2: 
+3: PR59 retains the PR58 public model; receipt replay is not full AC3.
+4: Carrier-delivered replay also retries the existing queued-sibling consequence;
+5: that separate side effect is asserted at the real-store boundary. Ruling71 (2026-09-24)
+6: selects SMS/email fake wires and their accept states. Email MX evidence,
+7: bounce demotion, and consent-first complaints retain the existing public
+8: contract. The older ARCHITECTURE SMS label history is not renamed here.
+9: The eight states below are admissible store origins, not eight organic
+10: provider histories. The ratified twelve conditions are not enumerated here.
+11: """
+12: from dataclasses import dataclass
+13: 
+14: CHANNELS = ("sms", "email")
+15: STATES = ("queued", "sending", "dispatched", "gateway_accepted",
+16:           "carrier_delivered", "outcome_ambiguous", "endpoint_suppressed",
+17:           "failed")
+18: EVENTS = ("delivered", "failed", "complaint", "unknown_receipt_word")
+19: 
+20: 
+21: @dataclass(frozen=True)
+22: class Answer:
+23:     admitted: bool
+24:     state: str
+25:     suppress: bool = False
+26: 
+27: 
+28: def expected(channel, state, event):
+29:     """Decide from the meaning of evidence, independently of the mover.
+30: 
+31:     A repeated SAME fact does not change history. A contradictory or
+32:     premature fact refuses. A recognized email complaint honors consent
+33:     before deciding whether its delivery state can move; refusal need not
+34:     roll back that separately durable suppression.
+35:     """
+
+packages/spine/tests/test_delivery_receipt_matrix.py
+1: """PR59: real-store receipt replay and queued-sibling recovery, not full AC3.
+2: 
+3: 64 producer cells are eight lawful store origins x two Phase1 channels x
+4: four event words. They are not the ordered state-pair floor, 1000 seeded
+5: sequences/channel, or the unavailable twelve mandatory conditions. New
+6: expectations live in a plain independent model, never in _DLR_MOVE.
+7: Organic fake sends witness the two red replays separately from seeded
+8: store-origin cells. Positive retry witnesses replace the refused PR58 non-repair requirement.
+9: That original remains on its preserved branch and in raw history. This unit
+10: claims recovery only upon an explicit delivered-receipt retry, not whole-call
+11: atomicity, automatic recovery, or the full crash matrix.
+12: """
+13: import itertools
+14: import json
+15: import pathlib
+16: import sys
+17: import threading
+18: import unittest
