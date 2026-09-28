@@ -205,6 +205,8 @@ from packages.spine.console.dispatch_read import OpenDispatch, open_dispatch
 from packages.spine.console.escalation_read import (
     OpenEscalations, read_escalations)
 from packages.spine.console.holds import CardHolds, read_holds
+from packages.spine.console.disposition_read import (
+    DispositionFacts, read_disposition_facts)
 from packages.spine.console.ledger import CardLedger, read_ledger
 from packages.spine.console.notice_read import CardNotices, read_notices
 from packages.spine.console.posture import SendPosture, read_send_posture
@@ -1317,6 +1319,20 @@ class DischargeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
     _plain = field_validator("reason")(_a_reason_is_one_plain_line)
+
+
+@router.get("/cards/{card_id}/late-disposition", response_model=DispositionFacts)
+def console_late_disposition(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(require_operator),
+) -> DispositionFacts:
+    """Gated historical facts only; no preparation or terminal authorization."""
+    with _conn() as conn:
+        try:
+            return read_disposition_facts(
+                conn, tenant_id=os.environ["SPINE_TENANT_ID"], card_id=str(card_id))
+        except LookupError:
+            raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
 
 
 @router.get("/cards/{card_id}/holds", response_model=CardHolds)

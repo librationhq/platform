@@ -82,11 +82,18 @@ class DispositionPreflight(unittest.TestCase):
         r = self.client.post(f'/api/console/notices/{n}/resolve',json={'reason':'old guidance ended'})
         self.assertEqual(r.status_code,200,r.text)
         newer = self.notice(card,0)
+        with self.conn.cursor() as c:
+            for state in ('dispatched','outcome_ambiguous','endpoint_suppressed'):
+                c.execute("INSERT INTO spine.delivery_projections (tenant_id,notice_id,recipient_ref,channel,state) VALUES (%s,%s,%s,'email',%s)",(T,n,'fictional-'+state,state))
         facts = self.read(card)['audiences'][0]
         self.assertEqual(facts['status'],'served')
         self.assertEqual(facts['dispatch_class'],'lifecycle_dispatched')
         self.assertEqual(facts['final_update'],'unavailable')
         self.assertEqual({x['notice_id'] for x in facts['notices']},{n,newer})
+        old=next(x for x in facts['notices'] if x['notice_id']==n)
+        self.assertEqual({d['state'] for d in old['deliveries']},{'dispatched','outcome_ambiguous','endpoint_suppressed'})
+        self.assertTrue(all(d['count']==1 for d in old['deliveries']))
+        self.assertNotIn('recipient_ref',str(facts))
 
     def test_named_discharge_and_all_work_order_generations(self):
         card = self.card()
@@ -96,6 +103,13 @@ class DispositionPreflight(unittest.TestCase):
         wo1,_ = draft_work_order(self.conn,tenant_id=T,card_id=card,port=OwnStore(self.conn,T))
         close_work_order(self.conn,tenant_id=T,wo_id=wo1,cause='released',actor_ref='dean-rivera')
         wo2,_ = draft_work_order(self.conn,tenant_id=T,card_id=card,port=OwnStore(self.conn,T))
+        # A different witnessed human reads the existing discharge. Nothing
+        # adopts or rewrites the first operator's act.
+        with self.conn.cursor() as c:
+            c.execute("INSERT INTO spine.operators (tenant_id,handle,display_name,password_hash) VALUES (%s,'reviewer-two','Reviewer Two',crypt('meridian-sandbox',gen_salt('bf')))",(T,))
+        self.client.cookies.clear()
+        r=self.client.post('/api/console/session/login',json={'handle':'reviewer-two','password':'meridian-sandbox'})
+        self.assertEqual(r.status_code,200,r.text)
         facts = self.read(card)
         a = facts['audiences'][0]
         self.assertEqual(a['discharged_by'],'dean-rivera')
@@ -128,6 +142,26 @@ class DispositionPreflight(unittest.TestCase):
         self.assertNotIn('fictional-a',str(facts))
         self.assertNotIn('member_ref',str(facts))
         self.assertEqual(facts['capabilities']['acceptance_transfer'],'unavailable')
+
+    def test_reporter_read_keeps_its_existing_triage_only_scope(self):
+        # Ordinary intake, then a starting fixture representing the existing
+        # verdict-error return. This is a reader regression, not proof of the
+        # return performer or a new reporter-telling mechanism.
+        r=self.client.post('/api/reports',json={'content_text':'The fictional path light is out.'})
+        self.assertEqual(r.status_code,200,r.text)
+        card=r.json()['card_id']
+        report=r.json()['report_id']
+        with self.conn.cursor() as c:
+            c.execute("UPDATE spine.cards SET base='triaged' WHERE card_id=%s",(card,))
+            c.execute("INSERT INTO spine.event_staging (tenant_id,card_id,literal,payload) VALUES (%s,%s,'card.reterminalized',%s)",(T,card,'{"verdict_error":true}'))
+        self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,200)
+        self.read(card)
+        self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,200)
+        for base in ('active','closed_not_campus'):
+            with self.conn.cursor() as c:
+                c.execute('UPDATE spine.cards SET base=%s WHERE card_id=%s',(base,card))
+            self.read(card)
+            self.assertEqual(self.client.get(f'/api/reports/{report}').status_code,404)
 
     def snapshot(self):
         # Complete tenant rows across the relevant domains, including leases
