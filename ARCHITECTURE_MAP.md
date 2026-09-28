@@ -12,7 +12,7 @@
 
 *A module is a `*.py` file under `packages/spine/` outside `packages/spine/tests/`. A public symbol is a top-level `def`, `async def` or `class` whose name does not start with `_`, sorted by name. The text after a module or a symbol is its docstring's first non-blank line (`—` when it has none). Read by `ast.parse`; nothing here is imported.*
 
-**95 modules · 450 public symbols**
+**96 modules · 455 public symbols**
 
 ### `packages/spine/__init__.py`
 
@@ -719,6 +719,16 @@ One guard for the silent-zero a forgotten tenant context produces.
 ### `packages/spine/triage/__init__.py`
 
 —
+
+### `packages/spine/triage/handoff_fake.py`
+
+A fixture-owned, independently durable fictional handoff receipt store.
+
+- `class GovernedHandoffFake` — Only a specific preinitialized fixture; no implicit creation or egress.
+- `class Lookup` — —
+- `def canonical_entry` — —
+- `def canonical_request` — —
+- `def initialize_fake_store` — Explicit fixture setup only, before any worker exists; never overwrite.
 
 ### `packages/spine/triage/order.py`
 
@@ -1431,10 +1441,11 @@ already refused to default, and the refusals are not mine:
 
 *Every class in a module of §1 that declares or assigns an attribute named `wire`, as its source reads. A seam without one is refused before any row moves (`notify/send.py::_declared_wires`).*
 
-**2 declarations**
+**3 declarations**
 
 - `packages/spine/notify/email.py::EmailAdapter` — `wire: str`
 - `packages/spine/notify/sms.py::SmsAdapter` — `wire: str`
+- `packages/spine/triage/handoff_fake.py::GovernedHandoffFake` — `wire = 'governed_handoff_fake'`
 
 ### Modules whose docstring's first line names a seam, an adapter or a stub
 
