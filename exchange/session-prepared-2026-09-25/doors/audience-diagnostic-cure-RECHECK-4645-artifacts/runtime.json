@@ -1,0 +1,63 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "module",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_audience_delta"
+    ],
+    "pid": 58418,
+    "exit": 0,
+    "wall_seconds": 0.4000975000089966,
+    "timed_out": false,
+    "direct_child_reaped": true,
+    "finished_utc": "2026-09-28T13:58:52.889538+00:00"
+  },
+  {
+    "name": "original-18",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/probes.py"
+    ],
+    "pid": 58419,
+    "exit": 0,
+    "wall_seconds": 0.06036216698703356,
+    "timed_out": false,
+    "direct_child_reaped": true,
+    "finished_utc": "2026-09-28T13:58:52.951127+00:00"
+  },
+  {
+    "name": "original-deletion",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/deletion-probes.py"
+    ],
+    "pid": 58420,
+    "exit": 0,
+    "wall_seconds": 0.039760292012942955,
+    "timed_out": false,
+    "direct_child_reaped": true,
+    "finished_utc": "2026-09-28T13:58:52.990908+00:00"
+  },
+  {
+    "name": "bindings",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-cure-RECHECK-4645-artifacts/binding-probes.py"
+    ],
+    "pid": 58421,
+    "exit": 0,
+    "wall_seconds": 0.04254095899523236,
+    "timed_out": false,
+    "direct_child_reaped": true,
+    "finished_utc": "2026-09-28T13:58:53.033493+00:00"
+  }
+]

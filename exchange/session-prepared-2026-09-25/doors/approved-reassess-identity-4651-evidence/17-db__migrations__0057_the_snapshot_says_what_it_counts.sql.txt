@@ -1,0 +1,56 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0057_the_snapshot_says_what_it_counts.sql
+Whole-source bytes: 2690
+Whole-source SHA256: 9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: -- 0057_the_snapshot_says_what_it_counts.sql — G-19 step 6's precondition.
+2: --
+3: -- `0006` created `spine.impact_snapshots` with `recipient_count integer
+4: -- NOT NULL` and **no comment saying what it counts**. §5.5's
+5: -- magnitude-anomaly guard parks a delta *"> 5% of the audience or > 25
+6: -- MEMBERS"* — **members, i.e. PEOPLE** — and the criteria engine
+7: -- produces two different numbers that could fill this column:
+8: -- `len(recipients)`, which is one row per REASON, and
+9: -- `len(people)`, which is one entry per PERSON after §5.5 step 5's
+10: -- dedupe. A door had already pinned that the same member reached by a
+11: -- membership AND by their own declaration was two recipients.
+12: --
+13: -- **The column is sealed IMMUTABLE** (`0006`'s `impact_snapshots_
+14: -- insert_only`, `BEFORE UPDATE OR DELETE OR TRUNCATE`, `ENABLE
+15: -- ALWAYS`), so a wrong count is not correctable — it is the number an
+16: -- operator is asked to ratify, forever. The comment lands in the
+17: -- migration that starts WRITING the column, which is this slice.
+18: 
+19: BEGIN;
+20: 
+21: COMMENT ON COLUMN spine.impact_snapshots.recipient_count IS
+22:     'PEOPLE, not rows. §5.5''s magnitude-anomaly guard parks a delta '
+23:     '">5% of the audience or >25 MEMBERS", so this is the count AFTER '
+24:     'step 5''s dedupe — one entry per person, however many reasons '
+25:     'reached them. The same member reached by a membership AND by their '
+26:     'own declaration is ONE. Sealed immutable, so a wrong count is not '
+27:     'correctable.';
+28: 
+29: COMMENT ON COLUMN spine.impact_snapshots.memberships_digest IS
+30:     'A commitment to the MEMBERSHIP evidence this assessment used — '
+31:     '§5.5''s "memberships-as-of". Digests the membership-sourced '
+32:     'reasons only, which is what the column name says. **Declared '
+33:     'dependencies are deliberately NOT in it**: they live in another '
+34:     'table whose history 0055 makes whole (revoked never deleted, the '
+35:     'declaration itself not rewritable), so they are reproducible by '
+36:     'IMMUTABILITY rather than by digest. The residual, stated: this '
+37:     'digest cannot DETECT a declaration change — 0055 prevents one '
+38:     'instead.';
+39: 
+40: COMMENT ON COLUMN spine.impact_snapshots.criteria_version IS
+41:     'The criteria ruleset this assessment ran under. **No ratified '
+42:     'criteria-version registry exists anywhere in this repo** '
+43:     '(measured), so the caller supplies it and the engine validates its '
+44:     'shape — the same posture as the doubt relations and the freshness '
+45:     'threshold. Inventing a versioning scheme here would be a '
+46:     'vocabulary nobody ratified.';
+47: 
+48: INSERT INTO spine.schema_migrations (version, file_sha256)
+49: VALUES ('0057', '(computed by the apply harness at apply time)');
+50: 
+51: COMMIT;

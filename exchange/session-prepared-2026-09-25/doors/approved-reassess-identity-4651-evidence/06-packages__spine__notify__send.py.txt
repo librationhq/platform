@@ -1,0 +1,84 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/notify/send.py
+Whole-source bytes: 100466
+Whole-source SHA256: 02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+410:     return out
+411: 
+412: 
+413: def _signed_audience(cur, *, tenant_id, traces):
+414:     """THE SIGNED AUDIENCE, RESOLVED THROUGH THE SHIELD — asked at the
+415:     mint and, since arc 5b (arc 5's door, F-1), asked again at the
+416:     drive. Returns `(signed_people, members, withdrawn)`: every person
+417:     the human signed for; those still in the LIVE set; and the
+418:     difference — the members whose own revocation removed them.
+419: 
+420:     THE SEALED TRACES CARRY NO PERSON — BY DESIGN (the minimization
+421:     shield: "row references and the shape of the reasoning, and no
+422:     person and no place"). Who the human signed for is resolved by
+423:     JOINING THROUGH THE GUARDED MIRROR: reason_refs → memberships →
+424:     member_ref. The reference survives, the person-content shreds, and
+425:     this worker walks the join the shield intends.
+426: 
+427:     BOTH HALVES OF THE SHIELD (the D1 door's F1): a membership reason
+428:     lives in spine.memberships; a DECLARATION reason (step 4 — the
+429:     high_need class, §5.5's most-at-risk) lives in
+430:     spine.declared_dependencies. The first cut walked only the first
+431:     half and SILENTLY DROPPED declaration-only people on the happy path.
+432: 
+433:     **THE ASYMMETRY IS PRINCIPLED, AND IT IS THE MEMBER'S SIDE THAT
+434:     MOVES (the re-door's F7).** Two ratified laws meet here:
+435:       * A SUPERSEDED MEMBERSHIP still resolves — the INSTITUTION's
+436:         belief changed after the human signed, and a signed audience
+437:         is not re-derived by a mirror update.
+438:       * A REVOKED DECLARATION DOES NOT NOTIFY — `criteria/people.py`
+439:         states it in bold under E10.6, and `0054` makes revocation
+440:         something the system cannot undo precisely because it "would
+441:         put a person back into an audience they removed themselves
+442:         from". That is the MEMBER'S OWN ACT, and a revocation that
+443:         only bound future assessments would be a lie to the person
+444:         who performed it.
+445:     So the signed set resolves BOTH halves unfiltered (the belt's
+446:     subject), and the LIVE set filters revoked declarations. A person
+447:     the withdrawal removes is WITHHELD — recorded per person with its
+448:     reason, never silently dropped.
+449: 
+450:     **WHY THE DRIVE ASKS AGAIN (arc 5b).** These two reads stood inline
+451:     in `run_send` (the paragraphs above stood beside them), so
+452:     `revoked_at` was read at the mint and nowhere else: a member who
+453:     revoked while their row was HELD was driven at release, and the
+454:     sentence above about a revocation that only bound future
+455:     assessments was, for that member, exactly the lie it names. The
+456:     drive now derives the same set from the same sealed traces and
+457:     hands it to `_consent_why`, which answers `declaration_revoked`
+458:     before any class is consulted — at the drive exactly as at the
+459:     mint; `restore_reach.py::_OBLIGATION_ENDED` holds that word, so no
+460:     last-inch task chases a person who removed themselves. The count
+461:     belt (signed = sealed) stays the MINT's refusal: the drive's rows
+462:     were minted under it."""
+463:     reason_refs = sorted({ref for t in traces
+464:                           for ref in t.get("reason_refs", ())})
+465:     if not reason_refs and traces:
+466:         raise ValueError("sealed traces carry no reason_refs — "
+467:                          "refusing to guess who the approver signed for")
+468:     cur.execute(
+469:         "SELECT DISTINCT member_ref FROM spine.memberships "
+470:         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+471:         "UNION "
+472:         "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+473:         "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+474:         "ORDER BY member_ref",
+475:         (tenant_id, reason_refs, tenant_id, reason_refs))
+476:     signed_people = [m for (m,) in cur.fetchall()]
+477:     cur.execute(
+478:         "SELECT DISTINCT member_ref FROM spine.memberships "
+479:         "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+480:         "UNION "
+481:         "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+482:         "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[]) "
+483:         "  AND revoked_at IS NULL "
+484:         "ORDER BY member_ref",
+485:         (tenant_id, reason_refs, tenant_id, reason_refs))
+486:     members = [m for (m,) in cur.fetchall()]
+487:     withdrawn = [m for m in signed_people if m not in set(members)]
+488:     return signed_people, members, withdrawn

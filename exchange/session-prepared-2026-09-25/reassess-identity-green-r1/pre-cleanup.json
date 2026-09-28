@@ -1,0 +1,13 @@
+{
+  "at": "2026-09-28T14:22:29.453688+00:00",
+  "pid": 59884,
+  "returncode": 1,
+  "reaped": true,
+  "started": "2026-09-28T14:22:13.304187+00:00",
+  "elapsed_seconds": 16.148621041007573,
+  "owned_containers": {
+    "92d75cd3a1140ee353c325cf2db85b9417737d63bd40353cae1a581461c44f57": [
+      "628d33879fbd526e1465a410eb3992222f673d7c8a5aab2997cae9fac7ae1bb8"
+    ]
+  }
+}

@@ -1,0 +1,263 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/notify/reassess.py
+Whole-source bytes: 14666
+Whole-source SHA256: d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: """Q-19, RULED — the SECOND assessment ("it depends on what changed").
+2: 
+3: `reassess_notice` is the lawful second look at a card whose notice a named
+4: human already APPROVED. It re-runs §5.5 (the SAME `_assess` core the first
+5: look used — never a second copy), seals a fresh snapshot, stages the
+6: ratified `impact.reassessed` literal so the second look is IN the record
+7: whatever it concluded, and then does what the founder ruled:
+8: 
+9:   (a) a CRITERIA change → **INVALIDATES**: the notice returns to
+10:       `pending_approval` under a compare-and-swap (the `route/apply`
+11:       lesson: on an autocommit connection a read-then-write races), the
+12:       stale `approval_id` is cleared, and the dispatch fence
+13:       (`current_epoch`: `state != 'approved'` → EpochStale) refuses the
+14:       old authorization from that moment. A domain event the approver
+15:       must re-see — never a silent rewrite. (The ruling's CONTENT half is
+16:       NOT discharged here or anywhere: the snapshot digest binds
+17:       MEMBERSHIP evidence only — `compose.py`'s own header names content
+18:       as the missing piece its hash can never break. It stays named,
+19:       not claimed.)
+20:   (b) a WITHIN-BAND, growth-only membership delta under UNCHANGED
+21:       criteria → **RIDES** the standing approval (§5.6/B-5, §7d row 7:
+22:       within +10% OR +20 members): recorded as an UNRATIFIED
+23:       `impact_deltas` row — `kind='reassessed'`, `direction='addition'` —
+24:       per 0007's own constraint law: *only rule-computed additions ride
+25:       the standing approval unratified* (`kind='expanded'` is an
+26:       operator-RATIFIED beyond-the-rules claim, not this).
+27:   (c) OUT-OF-BAND growth — or ANY shrink, which 0007 forbids riding
+28:       unratified — → **RE-TOUCHES** the approver: the same CAS back to
+29:       `pending_approval`, a fresh gate.
+30: 
+31: **THE DELTA IS COUNT-BASED (ceiling, named — and NOT conservative under
+32: churn, Q-19 door F4):** classification compares sealed recipient COUNTS,
+33: so replacements netting within band ride as "addition" — 3-for-3 churn
+34: records `+0 within band` while three removals really happened; only a NET
+35: shrink re-touches. The truth stays recoverable from the sealed snapshots,
+36: and today's fence refuses every post-reassess send anyway (F1), so nobody
+37: unseen is reachable — but any future band-aware fence MUST NOT trust
+38: these rows without the set-diff upgrade (over the sealed people lists);
+39: that trust would be a P0.
+40: 
+41: **NOT BUILT (named, G-21-gated):** the `notice_active` → `corrected`
+42: REVISION branch. Nothing can reach `notice_active` until delivery exists,
+43: so building it now would be dead code no witness can reach through real
+44: producers; this function REFUSES that state by name and the branch lands
+45: with G-21.
+46: 
+47: **AND A CONFESSION IS NOT REASSESSABLE AT ALL (0086's lineage; the C1b
+48: cure-3 door's F1) — APPENDED, because this file's law grew one lineage
+49: after it was written.** `notify/confession.py` has said in words since
+50: C1b that *"a confession notice must never be fed to `reassess.py`"* and
+51: said in the same bullet that *"no caller does it and no guard stops it"*.
+52: A door then drove the whole path: an approved confession fed here
+53: re-runs the §5.5 GRAPH WALK over CURRENT memberships and diffs that
+54: answer against a HUMAN's NAMING of who was harmed — two different acts'
+55: audiences, so the delta is meaningless in either direction. On `retouch`
+56: or `invalidated` the CAS below moves the notice out of `approved` and
+57: clears `approval_id` under the MACHINE actor this module stages
+58: (`system_job` / `notify.reassess`) — an edge NO statespec Action carries
+59: — and the re-approval that follows binds the newest of the CONFESSION
+60: lineage, which is a SIBLING confession's snapshot. The record then says
+61: a named human confessed to a set of people they never named. So the
+62: FIRST thing this function does is refuse that class by name; the law was
+63: already written, and this is where it became a guard.
+64: """
+65: from __future__ import annotations
+66: 
+67: import json
+68: from datetime import datetime
+69: 
+70: from packages.spine.notify.draft import CRITERIA_VERSION, _assess
+71: from packages.spine.notify.lifecycle import complete_protect
+72: from packages.spine.notify.locking import lock_notice_parent
+73: from packages.spine.tenancy import assert_session_tenant
+74: 
+75: 
+76: def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
+77:                     entities: list[str], now: datetime,
+78:                     criteria_version: str = CRITERIA_VERSION) -> dict:
+79:     """The ruled second assessment. Returns `{classification, snapshot_id,
+80:     recipient_count, previous_count}` where classification ∈
+81:     `rides | retouch | invalidated`."""
+82:     with conn.cursor() as cur:
+83:         assert_session_tenant(cur, tenant_id)
+84:         # the notice↔card BINDING is verified, not trusted (door F5: a
+85:         # caller pairing card X with card Y's notice CAS'd Y's notice and
+86:         # recorded the event on X).
+87:         cur.execute("SELECT card_id, harm_correction, audience_idx FROM spine.notices "
+88:                     "WHERE tenant_id = %s AND notice_id = %s",
+89:                     (tenant_id, notice_id))
+90:         bound = cur.fetchone()
+91:         if bound is None:
+92:             raise ValueError(f"no notice {notice_id!r} in this tenant")
+93:         if str(bound[0]) != str(card_id):
+94:             raise ValueError(
+95:                 f"notice {notice_id!r} belongs to card {bound[0]!r}, not "
+96:                 f"{card_id!r} — refusing a cross-card reassessment")
+97:         if bound[1]:
+98:             # THE LINEAGE REFUSAL (see the header's own chapter). It reads
+99:             # off the SAME row the binding check just read — one statement,
+100:             # both facts — and it lands BEFORE `_assess` runs, so a
+101:             # confession's "second look" computes nothing, seals nothing
+102:             # and stages nothing. A refusal after the graph walk would
+103:             # leave a sealed ordinary snapshot on the card as the record of
+104:             # a computation that should never have been made.
+105:             raise ValueError(
+106:                 f"notice {notice_id!r} is a CONFESSION (harm_correction), "
+107:                 "and a confession is not reassessable: its audience is the "
+108:                 "people a named human NAMED as harmed, sealed at mint "
+109:                 "against the guidance that harmed them. Re-running the "
+110:                 "§5.5 graph walk against today's memberships answers a "
+111:                 "DIFFERENT question — 'who is affected now?' — so the "
+112:                 "delta would diff a graph answer against a human's naming, "
+113:                 "and a re-touch would strip the confession's approval "
+114:                 "under a machine actor and re-bind it to whichever "
+115:                 "confession sealed last. `notify/confession.py` states "
+116:                 "this law in its own docstring; this is where it is "
+117:                 "enforced. A confession that needs a different audience is "
+118:                 "a NEW confession through C1a + C1b. A wrong APPROVED "
+119:                 "confession currently has NO exit at all short of "
+120:                 "dispatch: this refusal closes the machine exit by law, "
+121:                 "and no human act moves any notice out of 'approved' "
+122:                 "today (withdraw/reject/resolve/expire all refuse that "
+123:                 "state) — whether a named human may withdraw one is the "
+124:                 "founder's open fork, recorded in fix_plan, not a remedy "
+125:                 "this guard may promise")
+126:         cur.execute(
+127:             "SELECT n.state, n.approval_id, s.criteria_version, "
+128:             "s.recipient_count "
+129:             "FROM spine.notices n "
+130:             "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+131:             "JOIN spine.impact_snapshots s "
+132:             # census R5: the approvals join above is held by a composite
+133:             # FK (0006); this one was not — the tenant leg is the belt
+134:             # that FK would be.
+135:             "  ON s.tenant_id = n.tenant_id "
+136:             "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+137:             "WHERE n.tenant_id = %s AND n.notice_id = %s",
+138:             (tenant_id, notice_id))
+139:         row = cur.fetchone()
+140:     if row is None:
+141:         # the notice exists (bound above) but joins no approval: a
+142:         # draft/pending notice has no approved baseline, and reassessment
+143:         # is ABOUT an approval.
+144:         with conn.cursor() as cur:
+145:             cur.execute("SELECT state FROM spine.notices WHERE "
+146:                         "tenant_id = %s AND notice_id = %s",
+147:                         (tenant_id, notice_id))
+148:             state = cur.fetchone()[0]
+149:         raise ValueError(
+150:             f"notice {notice_id!r} is {state!r} with no approved baseline — "
+151:             "reassessment diffs against an APPROVAL; run assess_and_draft "
+152:             "for a first look")
+153:     state, baseline_approval, approved_criteria, previous_count = row
+154:     if state == "notice_active":
+155:         raise ValueError(
+156:             "the notice is ACTIVE: its second look is the corrected-REVISION "
+157:             "branch (a new revision with a fresh gate, never a silent "
+158:             "rewrite), which lands with delivery (G-21) — nothing can reach "
+159:             "notice_active until then")
+160:     if state != "approved":
+161:         raise ValueError(
+162:             f"notice {notice_id!r} is {state!r} — only a standing APPROVED "
+163:             "notice is reassessed; a terminal or in-dispatch notice is not "
+164:             "this function's to move")
+165: 
+166:     # §5.5 again, the same core as the first look; the fresh snapshot and
+167:     # its `impact.assessed` seal are the record of the second computation.
+168:     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
+169:                        entities=entities, now=now,
+170:                        criteria_version=criteria_version)
+171:     new_count = assessed["recipient_count"]
+172:     delta = new_count - previous_count
+173: 
+174:     if criteria_version != approved_criteria:
+175:         classification = "invalidated"
+176:         cause = (f"criteria changed {approved_criteria!r} → "
+177:                  f"{criteria_version!r}")
+178:     elif delta < 0:
+179:         # 0007: a removal cannot ride unratified — the approver re-sees.
+180:         classification = "retouch"
+181:         cause = f"audience shrank by {-delta} (removals never ride)"
+182:     elif delta <= max(int(previous_count * 0.10), 20):
+183:         # §7d row 7's band: within +10% OR +20 members. int() floors:
+184:         # banker's round() admitted a 1-member overrun past BOTH prongs
+185:         # at half-boundaries (door P3).
+186:         classification = "rides"
+187:         cause = f"+{delta} within band (max(10%, 20) of {previous_count})"
+188:     else:
+189:         classification = "retouch"
+190:         cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
+191: 
+192:     with conn.transaction():
+193:         with conn.cursor() as cur:
+194:             if classification in ("invalidated", "retouch"):
+195:                 # PR-38: assessment remains outside the parent lock. Its
+196:                 # baseline must still be this notice's current ceremony.
+197:                 try:
+198:                     locked = lock_notice_parent(cur, tenant_id=tenant_id,
+199:                                                 notice_id=notice_id)
+200:                 except LookupError as exc:
+201:                     raise ValueError(str(exc)) from exc
+202:                 if (locked.card_id != str(card_id) or locked.harm_correction
+203:                         or locked.audience_idx != bound[2]
+204:                         or locked.state != "approved"
+205:                         or str(locked.approval_id) != str(baseline_approval)):
+206:                     raise ValueError(f"notice {notice_id!r} changed under this reassessment")
+207:                 # THE CAS — the approval is re-seen, never silently kept.
+208:                 # the CAS pins the APPROVAL, not just the state (door
+209:                 # P3, live since F3 opened re-approval): a classification
+210:                 # diffed against approval A must not move a notice that
+211:                 # has since been re-approved as B — refuse and let the
+212:                 # caller re-diff against the approval that now stands.
+213:                 cur.execute(
+214:                     "UPDATE spine.notices SET state = 'pending_approval', "
+215:                     "approval_id = NULL WHERE tenant_id = %s AND "
+216:                     "notice_id = %s AND state = 'approved' "
+217:                     "AND approval_id = %s",
+218:                     (tenant_id, notice_id, baseline_approval))
+219:                 if cur.rowcount != 1:
+220:                     raise ValueError(
+221:                         f"notice {notice_id!r} moved out of 'approved' "
+222:                         "under this reassessment — refusing to write over "
+223:                         "whatever moved it")
+224:                 # AND THE LAW (U11g, door 4463 A6): the notice just left
+225:                 # flight, and every act that ends a flight evaluates the
+226:                 # protect track (`_end_notice`'s law) — if it was the last
+227:                 # in flight over ended obligations, the track completes.
+228:                 # Historical order was notice then card; PR-38 holds the
+229:                 # parent before the CAS and through this nested evaluation.
+230:                 complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
+231:             else:
+232:                 # RIDES: the rule-computed addition, recorded UNRATIFIED —
+233:                 # exactly the one shape 0007 admits without a human.
+234:                 cur.execute(
+235:                     "INSERT INTO spine.impact_deltas (tenant_id, card_id, "
+236:                     "kind, direction, delta, cause) VALUES "
+237:                     "(%s,%s,'reassessed','addition',%s,%s)",
+238:                     (tenant_id, card_id,
+239:                      json.dumps({"previous": previous_count,
+240:                                  "current": new_count,
+241:                                  "snapshot_id": assessed["snapshot_id"]}),
+242:                      cause))
+243:             # the second look is IN the record whatever it concluded.
+244:             cur.execute(
+245:                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
+246:                 "literal, payload) VALUES (%s,%s,'impact.reassessed',%s)",
+247:                 (tenant_id, card_id, json.dumps({
+248:                     "notice_id": str(notice_id),
+249:                     "classification": classification, "cause": cause,
+250:                     "previous_count": previous_count,
+251:                     "recipient_count": new_count,
+252:                     "snapshot_id": assessed["snapshot_id"],
+253:                     "_actor": {"type": "system_job",
+254:                                "ref": "notify.reassess"}})))
+255: 
+256:     return {"classification": classification,
+257:             "snapshot_id": assessed["snapshot_id"],
+258:             "recipient_count": new_count, "previous_count": previous_count}

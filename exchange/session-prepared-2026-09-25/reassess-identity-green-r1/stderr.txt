@@ -1,0 +1,37 @@
+*Landed copy: 2 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_ambiguous_missing_and_inconsistent_history_cannot_be_a_known_set (packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary.test_ambiguous_missing_and_inconsistent_history_cannot_be_a_known_set) ... ok
+test_candidate_unknown_duplicates_and_wrong_counts_refuse (packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary.test_candidate_unknown_duplicates_and_wrong_counts_refuse) ... ok
+test_known_empty_repeated_reasons_and_exact_case_keep_their_meanings (packages.spine.tests.test_reassess_identity.IdentityEvidenceBoundary.test_known_empty_repeated_reasons_and_exact_case_keep_their_meanings) ... ok
+test_another_cards_approval_is_not_this_notices_baseline (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_another_cards_approval_is_not_this_notices_baseline) ... ERROR
+test_criteria_invalidation_precedes_even_unresolvable_identity (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_criteria_invalidation_precedes_even_unresolvable_identity) ... ok
+test_declaration_swap_recovers_the_revoked_approved_reference (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_declaration_swap_recovers_the_revoked_approved_reference) ... ok
+test_equal_count_swap_requires_a_new_approval (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_equal_count_swap_requires_a_new_approval) ... ok
+test_genuine_addition_rides_but_the_existing_send_fence_refuses (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_genuine_addition_rides_but_the_existing_send_fence_refuses) ... ok
+test_known_empty_approval_keeps_the_existing_zero_baseline_band (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_known_empty_approval_keeps_the_existing_zero_baseline_band) ... ok
+test_mixed_reasons_for_one_person_are_not_two_people (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_mixed_reasons_for_one_person_are_not_two_people) ... ok
+test_net_positive_swap_requires_a_new_approval (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_net_positive_swap_requires_a_new_approval) ... ok
+test_pure_removal_retouches_and_real_reapproval_reopens_wire_boundary (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_pure_removal_retouches_and_real_reapproval_reopens_wire_boundary) ... ok
+test_same_person_new_reason_and_multiple_reasons_do_not_churn (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_same_person_new_reason_and_multiple_reasons_do_not_churn) ... ok
+test_unresolvable_approved_identity_refuses_without_a_success_fact (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_unresolvable_approved_identity_refuses_without_a_success_fact) ... ok
+
+======================================================================
+ERROR: test_another_cards_approval_is_not_this_notices_baseline (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_another_cards_approval_is_not_this_notices_baseline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py", line 291, in test_another_cards_approval_is_not_this_notices_baseline
+    self.conn.execute("UPDATE spine.notices SET approval_id=%s WHERE "
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      "tenant_id=%s AND notice_id=%s",
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                      (other["approval"], T1, case["notice"]))
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Library/Python/3.14/lib/python/site-packages/psycopg/connection.py", line 300, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.RaiseException: a signed notice cannot be re-pointed at another approval (§5.6, D-086 clause 2): notice 8083810c-081e-4810-9282-a3237123e9a9 is approved, and swapping its approval_id would put a different approval's words and audience under this notice's identity — a forged seal made of two real ones. Clearing to NULL (the invalidation) is the one lawful move; a fresh signature lands from pending_approval.
+CONTEXT:  PL/pgSQL function spine.forbid_notice_content_change_after_approval() line 31 at RAISE
+
+----------------------------------------------------------------------
+Ran 14 tests in 15.759s
+
+FAILED (errors=1)

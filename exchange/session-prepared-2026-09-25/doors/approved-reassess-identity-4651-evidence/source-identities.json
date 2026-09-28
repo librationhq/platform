@@ -1,0 +1,402 @@
+*Landed copy: 24 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+  "head": "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+  "status_porcelain": "",
+  "diff_names_R10_HEAD": "M\tARCHITECTURE_MAP.md\nA\tpackages/spine/notify/audience_delta.py\nA\tpackages/spine/tests/test_audience_delta.py\n",
+  "sources": [
+    {
+      "path": "packages/spine/notify/reassess.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "56635f38318c140a0d6a97fdf7d7db36016b6699",
+      "bytes": 14666,
+      "sha256": "d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt",
+      "ranges": "whole",
+      "receipt_sha256": "5ffffb244095cca8fde06a6db55b44f8b6f3b471cce1f82bce06a69a8474b51d"
+    },
+    {
+      "path": "packages/spine/tests/test_reassess.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "24ca10b8017c6b5494b7b40c403d6f3419c7ee3f",
+      "bytes": 12047,
+      "sha256": "9ee8629e88c04f9ca1f7a3cc5873eea9dc8b87ecf536d0c67dedf3806c22116b",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt",
+      "ranges": "whole",
+      "receipt_sha256": "aca69be36c0ccf8f47d66b733aa9f4d770ea34d6fa5eb264350ec8f347f59b07"
+    },
+    {
+      "path": "packages/spine/criteria/people.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "0315e371865c118d27314115d2eecb1bf4b089b6",
+      "bytes": 68081,
+      "sha256": "2e243784c103a2cf73da08e6c7a6bdd15a6a7ac320c4cf8adaee13938a461808",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt",
+      "ranges": [
+        [
+          49,
+          110
+        ],
+        [
+          337,
+          411
+        ],
+        [
+          476,
+          610
+        ],
+        [
+          630,
+          725
+        ],
+        [
+          950,
+          1260
+        ]
+      ],
+      "receipt_sha256": "2151473cc5977556f1404cc478fed8d35fd526506d6aad1843ce57265e20fca9"
+    },
+    {
+      "path": "packages/spine/notify/draft.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "3e6e51925861d1680e8eacedbc520013353ae469",
+      "bytes": 17207,
+      "sha256": "1414913a3e0b7c754ca476a5be6f4fc038cd8358fee0d4567b6cbd2a04ea4ff1",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt",
+      "ranges": [
+        [
+          213,
+          301
+        ]
+      ],
+      "receipt_sha256": "98b3ae5855fbdd7a84dd1113db6970eff0b16a7f4d8674350f64a503092f73e5"
+    },
+    {
+      "path": "packages/spine/notify/compose.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "1ad1beeb49632ef307a484192f0b8c205e8ed4a8",
+      "bytes": 53354,
+      "sha256": "ddec23b8b4692840b36ee30fa03a5110fed5a8d409702ea34176da5e47dc9452",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt",
+      "ranges": [
+        [
+          100,
+          115
+        ],
+        [
+          139,
+          165
+        ],
+        [
+          270,
+          315
+        ],
+        [
+          665,
+          825
+        ]
+      ],
+      "receipt_sha256": "dd4b6c20847d5ef39927967448041b16b496740912b1a3920e7ff7de8a45cde2"
+    },
+    {
+      "path": "packages/spine/notify/send.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "1b8860d44421945c5b21c270ebb4fed91cc6cf99",
+      "bytes": 100466,
+      "sha256": "02b3b637afced7202cd0695abfa5a2b95429893c85129cdb56e9324e658a73ec",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt",
+      "ranges": [
+        [
+          410,
+          488
+        ]
+      ],
+      "receipt_sha256": "ec74afe9dec65a39e005374fbc117667e6ce77332800139298268316f54f32ae"
+    },
+    {
+      "path": "packages/spine/notify/token.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "685cd1752eb94dabcd817278bb70c582f5af6039",
+      "bytes": 25480,
+      "sha256": "cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/07-packages__spine__notify__token.py.txt",
+      "ranges": [
+        [
+          429,
+          456
+        ]
+      ],
+      "receipt_sha256": "77cbc29546fc753c1b4b096b8d2acb76249e85ed527d957b6d7a769b1b807b5a"
+    },
+    {
+      "path": "packages/spine/notify/locking.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "ae3aefc99ac5755425cb60da39c81060df98a50f",
+      "bytes": 1901,
+      "sha256": "47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt",
+      "ranges": "whole",
+      "receipt_sha256": "9e8a9e1f0063b936b55ed9d536899b42aa0dbc923c4317b23721e70a1a9dde8c"
+    },
+    {
+      "path": "packages/spine/tests/test_writer_order.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "95235eafee6562cfc0150be1102c9954e937344e",
+      "bytes": 25193,
+      "sha256": "5c83804285cd74bbf3280ce90941447628b5efbc89be9d2954a5befb01aef2b8",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt",
+      "ranges": [
+        [
+          230,
+          320
+        ],
+        [
+          350,
+          447
+        ],
+        [
+          483,
+          511
+        ]
+      ],
+      "receipt_sha256": "f4b0c41df2d8f6bf73d424729db5bafbe8f2a882195cd280a4e7b7ab6f44b00c"
+    },
+    {
+      "path": "packages/spine/tests/test_memberships.py",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "87f3923d3cc41658f3d3990bb0a516d26b49a44c",
+      "bytes": 22052,
+      "sha256": "d96a951ca25c20e3da25bc36bd36923532385a9e115ec33fc5fe9828dacc4413",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/10-packages__spine__tests__test_memberships.py.txt",
+      "ranges": [
+        [
+          345,
+          388
+        ]
+      ],
+      "receipt_sha256": "729796a70556d1c1eb2ca018c03967e541d5c1588a6a4b1f37561e312f01fe29"
+    },
+    {
+      "path": "db/migrations/0006_approvals_and_projections.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "408a29936f3ac83ef54bbf7a165facf11635f1db",
+      "bytes": 10667,
+      "sha256": "cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt",
+      "ranges": [
+        [
+          1,
+          45
+        ],
+        [
+          125,
+          155
+        ],
+        [
+          183,
+          200
+        ]
+      ],
+      "receipt_sha256": "7ec12c89697b4da73ac2abe922fe6b5bd187d9f9b96d895cee1a1a7a241a7d9c"
+    },
+    {
+      "path": "db/migrations/0007_retention_and_residue.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "a6a5c13ac031beb6647b255a7f725e5e55b02c65",
+      "bytes": 11927,
+      "sha256": "3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt",
+      "ranges": [
+        [
+          1,
+          180
+        ]
+      ],
+      "receipt_sha256": "242f6b36ad491a6d3b0968828316b677fa3f79c219e95aef683260a3444e7cf4"
+    },
+    {
+      "path": "db/migrations/0050_the_memberships_mirror.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "f0fa5ede66b86f63daf19b5df887d8c7375e2486",
+      "bytes": 8782,
+      "sha256": "63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt",
+      "ranges": [
+        [
+          70,
+          140
+        ]
+      ],
+      "receipt_sha256": "79d450ad27edbb412ae4c1af51096ce9cca1793e5a1b62ddef61e825ed1ce009"
+    },
+    {
+      "path": "db/migrations/0051_the_map_assembled_across_relations.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "f40fc083bf3c79fd7ce111fdad2a81c08a08175f",
+      "bytes": 9075,
+      "sha256": "e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt",
+      "ranges": [
+        [
+          60,
+          145
+        ]
+      ],
+      "receipt_sha256": "dbe879b0103c940800da83f0e0b9d6fca4e624c484460fc59f5501f3dc9600c2"
+    },
+    {
+      "path": "db/migrations/0054_a_declaration_is_the_members_own.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "0c11b9cf372e9e6bb25da6f97c158eb5ae115e70",
+      "bytes": 5546,
+      "sha256": "c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt",
+      "ranges": "whole",
+      "receipt_sha256": "f800b1f6a2d935d4f405b5b341c0ef3e7d6e0e2078a80acfff24c84fa0e2a5e5"
+    },
+    {
+      "path": "db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "f75f4c9123c91c5e5874d89127272cf875d6e7b5",
+      "bytes": 5097,
+      "sha256": "40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt",
+      "ranges": "whole",
+      "receipt_sha256": "498dbca1a061f65f981afdd3bd61d53130e1cadb978f0b75085b1910d9e5ec61"
+    },
+    {
+      "path": "db/migrations/0057_the_snapshot_says_what_it_counts.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "db6d4187d01eaca320584f27bfd973ee90d77ee3",
+      "bytes": 2690,
+      "sha256": "9e0c07cff6ee617ff33a2233d866cebc30647511b8e2cce43bda6d855768a218",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt",
+      "ranges": "whole",
+      "receipt_sha256": "f8bc16ab487f4a471a8dfd0a86241d71b7a642c60165270dfcb7df1f3abe19be"
+    },
+    {
+      "path": "db/migrations/0058_the_digest_binds_the_recipient_set.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "e23411fabadfd786eb1d26baeffbd713edef0c0f",
+      "bytes": 2454,
+      "sha256": "2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/18-db__migrations__0058_the_digest_binds_the_recipient_set.sql.txt",
+      "ranges": "whole",
+      "receipt_sha256": "de322ae2287292d3e56b7507f69cd0cd5d58b78cedb00c541a21812b92348c41"
+    },
+    {
+      "path": "db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "ddce7e6b5fcf26f5ae10260127129ecba7da9c14",
+      "bytes": 4954,
+      "sha256": "05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/19-db__migrations__0086_the_lineage_split_a_confession_is_not_an_assessment.sql.txt",
+      "ranges": [
+        [
+          45,
+          78
+        ]
+      ],
+      "receipt_sha256": "5d04b1ae2a390676c37488fa452483cb94165429f6276e4adf55c5204e5797da"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "d1c4664de37d9c952a8d4ba751980e77230ff38d",
+      "bytes": 155474,
+      "sha256": "8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/20-ARCHITECTURE.md.txt",
+      "ranges": [
+        [
+          437,
+          480
+        ],
+        [
+          582,
+          601
+        ],
+        [
+          630,
+          664
+        ],
+        [
+          691,
+          705
+        ]
+      ],
+      "receipt_sha256": "8b649a66796fda2326e9b9611390b00960335aea4a1092fd5beb051789f6f8aa"
+    },
+    {
+      "path": "DECISIONS.md",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "a8cd2704536e655268dc7f36c1129cdc7ac027d5",
+      "bytes": 295869,
+      "sha256": "c019219bf6b2ff93295db27222681da1a250f307137f3aea8e793705512be0ec",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/21-DECISIONS.md.txt",
+      "ranges": [
+        [
+          993,
+          1012
+        ],
+        [
+          1038,
+          1051
+        ]
+      ],
+      "receipt_sha256": "23fd0d9cad3d9a67545f998f1f3136e113f0878dc51c3d9e30412bc56501889a"
+    },
+    {
+      "path": "fix_plan.md",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "6d5b52bfacbefef8b67d3063da0a15cf332dea78",
+      "bytes": 1532809,
+      "sha256": "711a0a2ff12e4e698c2e266274e2f971efa677edb8228d4530833ea438f10b15",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/22-fix_plan.md.txt",
+      "ranges": [
+        [
+          10225,
+          10267
+        ],
+        [
+          18390,
+          18417
+        ]
+      ],
+      "receipt_sha256": "72df9e1ed09434ac8b2bc72c8d3e7fa621bac3b28c29be77eb539edce9c437d7"
+    },
+    {
+      "path": "tools/stranger_sources.json",
+      "ref": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+      "git_blob": "1441a68bbb1c00bc1d365f7b16ca0997407083cd",
+      "bytes": 2603,
+      "sha256": "4c27bd33c6fe8c9ded0fe9ca0164d392e3b4a3091ddf5c0fcb968a2242aac2ac",
+      "w2_bytes_equal": true,
+      "receipt": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/23-tools__stranger_sources.json.txt",
+      "ranges": "whole",
+      "receipt_sha256": "e708cb9f02aff95f3f38edec3a76575460b0db3ecfc7b6c84ebff8d86e0caace"
+    }
+  ]
+}

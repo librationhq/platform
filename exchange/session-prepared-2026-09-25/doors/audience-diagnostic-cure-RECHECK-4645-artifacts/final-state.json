@@ -1,0 +1,14 @@
+{
+  "head": "9c875128be99377346803c818cdd4c4a1a7d999d",
+  "tree": "c563e33b898e069e6e25b937297bb4e74b9fbc2c",
+  "status": "",
+  "completed_utc": "2026-09-28T14:02:37.882491+00:00",
+  "verdict": "SAFE-unused-pure-diagnostic-only",
+  "direct_product_children_reaped": [
+    58418,
+    58419,
+    58420,
+    58421
+  ],
+  "other_resources_acquired": false
+}

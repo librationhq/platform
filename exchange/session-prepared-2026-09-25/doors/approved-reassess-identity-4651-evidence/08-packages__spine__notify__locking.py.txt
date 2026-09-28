@@ -1,0 +1,48 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/notify/locking.py
+Whole-source bytes: 1901
+Whole-source SHA256: 47a1788d72d95f03f6d11b0c8384c834009e17f76dfe0aaf3c9dd1698aa42133
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: """Parent-first notice locking inside the caller's existing short transaction."""
+2: from typing import NamedTuple
+3: 
+4: from packages.spine.tenancy import assert_session_tenant
+5: 
+6: 
+7: class LockedNotice(NamedTuple):
+8:     card_id: str
+9:     audience_idx: int
+10:     harm_correction: bool
+11:     state: str
+12:     approval_id: object
+13:     base: str
+14:     protect: str
+15: 
+16: 
+17: def lock_notice_parent(cur, *, tenant_id: str, notice_id: str) -> LockedNotice:
+18:     """Locate, lock the readable parent, then lock and validate its child.
+19: 
+20:     The caller owns the transaction and retains both locks through its CAS
+21:     and seals. The unlocked locator authorizes nothing. A moved identity
+22:     refuses instead of retrying a human act against another parent.
+23:     """
+24:     assert_session_tenant(cur, tenant_id)
+25:     cur.execute("SELECT card_id, audience_idx, harm_correction FROM spine.notices "
+26:                 "WHERE tenant_id = %s AND notice_id = %s", (tenant_id, notice_id))
+27:     locator = cur.fetchone()
+28:     if locator is None:
+29:         raise LookupError(f"no notice {notice_id!r} is readable in this tenant")
+30:     cur.execute("SELECT base, protect FROM spine.cards WHERE tenant_id = %s "
+31:                 "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, locator[0]))
+32:     parent = cur.fetchone()
+33:     if parent is None:
+34:         raise LookupError(f"no parent for notice {notice_id!r} is readable in this tenant")
+35:     cur.execute("SELECT card_id, audience_idx, harm_correction, state, approval_id "
+36:                 "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s "
+37:                 "FOR NO KEY UPDATE", (tenant_id, notice_id))
+38:     child = cur.fetchone()
+39:     if child is None:
+40:         raise LookupError(f"no notice {notice_id!r} is readable in this tenant")
+41:     if child[:3] != locator:
+42:         raise ValueError(f"notice {notice_id!r} changed identity while acquiring its parent")
+43:     return LockedNotice(str(child[0]), *child[1:], *parent)

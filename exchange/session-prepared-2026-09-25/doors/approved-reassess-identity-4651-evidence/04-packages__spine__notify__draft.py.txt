@@ -1,0 +1,94 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/notify/draft.py
+Whole-source bytes: 17207
+Whole-source SHA256: 1414913a3e0b7c754ca476a5be6f4fc038cd8358fee0d4567b6cbd2a04ea4ff1
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+213: def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
+214:             now: datetime, criteria_version: str = CRITERIA_VERSION) -> dict:
+215:     """§5.5 steps 1-6, ONCE, for both orchestrators — `assess_and_draft`
+216:     (the first look) and `reassess.py::reassess_notice` (Q-19's second
+217:     look). Extracted rather than copied: a second copy of this
+218:     orchestration is a second thing to keep true, and the one that moves
+219:     real audiences wins when they disagree (`route/apply.py`'s lesson).
+220:     Returns `{snapshot_id, audience, margin_expanded, recipient_count}`.
+221:     """
+222:     with conn.cursor() as cur:
+223:         assert_session_tenant(cur, tenant_id)
+224:         # The release in force is the criteria engine's context too —
+225:         # the same graph the routing walked, so the audience and the
+226:         # owner are assessed against one world.
+227:         release_id, ontology_release = _release_in_force(cur, tenant_id)
+228: 
+229:         # ── §5.5 step 1: expand across the ratified typed edges ──
+230:         expansion = expand(cur, tenant_id=tenant_id, release_id=release_id,
+231:                             ontology_release=ontology_release,
+232:                             seeds=entities, max_depth=DEPTH_BOUND)
+233: 
+234:         # ── §5.5 step 2 (doubt-margin expansion): NOT RUN — a DISCLOSED
+235:         #    narrowing, not a silent floor. `expand` was called
+236:         #    `doubt=False`, computing the CERTAIN-EDGE closure only.
+237:         #    Running the margin needs step 2's decision machinery — which
+238:         #    doubt-relations a given issue class opens (§5.5's "water
+239:         #    intrusion: include floor below"), bounded by §7d row 9's
+240:         #    population ceiling — and that machinery is unbuilt
+241:         #    (`NO_DOUBT_EXPANSION_CEILING`, `expand.py`). So this
+242:         #    orchestrator neither expands nor pretends it did: the
+243:         #    certain-edge scope rides out on the result as
+244:         #    `margin_expanded`, and the seal records
+245:         #    `doubt_expansion:{doubt:false}` (bound by `snapshot_commitment`,
+246:         #    so the approver's signature covers it). A door refused the
+247:         #    first commit here for calling this "the six §5.5 steps". ──
+248: 
+249:         # ── step 3: entities → people, valid in the impact window ──
+250:         # The window brackets NOW: an access outage affects who is in the
+251:         # place around now. **The ±1d/+7d magnitude is a T0 default that
+252:         # assumes a generic campus** — §5.5 makes the window an INPUT, and
+253:         # a multi-week closure under-includes members whose validity
+254:         # begins past +7d. The operator-supplied window is front-seam /
+255:         # console work (1b). It also reaches no seal (§5.6 makes
+256:         # digest-verification the durable property, not window replay), so
+257:         # it is stated here rather than pretended sealed.
+258:         window_start = now - timedelta(days=1)
+259:         window_end = now + timedelta(days=7)
+260:         audience = resolve_people(
+261:             cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
+262:             window_start=window_start, window_end=window_end, now=now,
+263:             freshness_threshold=FRESHNESS_THRESHOLD)
+264: 
+265:         # ── step 4: union declared dependencies (their holders are
+266:         #    flagged high_need) ──
+267:         audience = union_declared_dependencies(
+268:             cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
+269:             audience=audience, ontology_release=ontology_release)
+270: 
+271:     # ── step 5: dedupe to a person set with inclusion-reason traces ──
+272:     audience = dedupe(audience)
+273: 
+274:     # ── step 6: seal into impact.assessed (the only irreversible act) ──
+275:     snapshot_id = seal_assessment(
+276:         conn, audience=audience, criteria_version=criteria_version,
+277:         registry_thresholds={
+278:             # This computation consumes neither, and says so rather than
+279:             # inventing a value — the `not_consumed()` discipline.
+280:             "magnitude_seeds": NO_MAGNITUDE_SEEDS,
+281:             "doubt_expansion_ceiling": NO_DOUBT_EXPANSION_CEILING})
+282: 
+283:     # **THE DISCLOSED SCOPE (F1): certain-edge-only.** This return and
+284:     # the seal derive from ONE source — `expansion.thresholds`, which
+285:     # `resolve_people` copies into `audience.thresholds` and
+286:     # `seal_assessment` seals — so they are consistent by construction.
+287:     # The covenant rests on the narrower, stronger fact: the value the
+288:     # APPROVER signs is the SEALED one (`snapshot_commitment` over
+289:     # `threshold_versions`), which does not read this return at all, so
+290:     # even a wrong `margin_expanded` here cannot corrupt the signature.
+291:     # A verification door noted the witness only checks this at
+292:     # `doubt=False` — a consistency check, not a divergence proof, since
+293:     # the orchestrator produces no other value until step 2's machinery
+294:     # exists — so it is named as that, not overclaimed.
+295:     margin_expanded = bool(
+296:         expansion.thresholds.get("doubt_expansion", {}).get("doubt", False))
+297: 
+298:     people = audience.people or ()
+299:     return {"snapshot_id": snapshot_id, "audience": audience,
+300:             "margin_expanded": margin_expanded,
+301:             "recipient_count": len(people)}

@@ -1,0 +1,50 @@
+{
+  "base": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+  "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+  "branch": "codex/approved-reassess-identity-root-r2",
+  "commits": [
+    {
+      "source": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48",
+      "head": "e804439a0ecf54643f2ad3a5eb998b1b8c9ea053",
+      "numstat": "382\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+      "at": "2026-09-28T14:26:53.436804+00:00"
+    },
+    {
+      "source": "cf4dba29c69fe3d992cfe2e4717dd3deabde0ea9",
+      "head": "32a6a0c358982494b8316b4d558a8528207c2086",
+      "numstat": "13\t3\tpackages/spine/tests/test_reassess_identity.py\n",
+      "at": "2026-09-28T14:26:53.582437+00:00"
+    },
+    {
+      "source": "0f93cebe0385f16432175b3de9afd8d4a8546c19",
+      "head": "425afb52904cb20c3d80e78440d21ded4b5e44f3",
+      "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n",
+      "at": "2026-09-28T14:26:53.727503+00:00"
+    }
+  ],
+  "checks": [
+    {
+      "name": "map",
+      "exit": 0,
+      "elapsed_seconds": 1.0295633749919944
+    },
+    {
+      "name": "all-five",
+      "exit": 0,
+      "elapsed_seconds": 0.5629512919986155
+    },
+    {
+      "name": "diff",
+      "exit": 0,
+      "elapsed_seconds": 0.01848212501499802
+    }
+  ],
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n392\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+  "shortstat": "3 files changed, 533 insertions(+), 38 deletions(-)",
+  "old_paths_unchanged": 1473,
+  "old_test_paths_unchanged": 168,
+  "migrations_unchanged": 126,
+  "clean": true,
+  "completed": "2026-09-28T14:26:55.483111+00:00"
+}

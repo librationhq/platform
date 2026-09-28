@@ -1,0 +1,39 @@
+{
+  "started": "2026-09-28T14:22:13.304187+00:00",
+  "completed": "2026-09-28T14:22:29.558194+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_reassess_identity"
+  ],
+  "pid": 59884,
+  "returncode": 1,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 16.148621041007573,
+  "owned_containers": {
+    "92d75cd3a1140ee353c325cf2db85b9417737d63bd40353cae1a581461c44f57": [
+      "628d33879fbd526e1465a410eb3992222f673d7c8a5aab2997cae9fac7ae1bb8"
+    ]
+  },
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "92d75cd3a1140ee353c325cf2db85b9417737d63bd40353cae1a581461c44f57",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "628d33879fbd526e1465a410eb3992222f673d7c8a5aab2997cae9fac7ae1bb8",
+      "absent": true
+    }
+  ],
+  "monitor_errors": [],
+  "port_free_after": true,
+  "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+  "test_sha256": "f29345c5fdc22d7441e94536dd77a59fc09ed4509647795ac7332189aa83d95f",
+  "head": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48"
+}

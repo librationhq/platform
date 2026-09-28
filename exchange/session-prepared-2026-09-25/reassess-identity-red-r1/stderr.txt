@@ -1,0 +1,41 @@
+*Landed copy: 4 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+test_equal_count_swap_requires_a_new_approval (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_equal_count_swap_requires_a_new_approval) ... FAIL
+test_net_positive_swap_requires_a_new_approval (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_net_positive_swap_requires_a_new_approval) ... FAIL
+
+======================================================================
+FAIL: test_equal_count_swap_requires_a_new_approval (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_equal_count_swap_requires_a_new_approval)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py", line 159, in test_equal_count_swap_requires_a_new_approval
+    self._assert_outcome(case, out, {"member-a", "member-b", "member-d"})
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py", line 122, in _assert_outcome
+    self.assertEqual(out["classification"], classification)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'rides' != 'retouch'
+- rides
++ retouch
+
+
+======================================================================
+FAIL: test_net_positive_swap_requires_a_new_approval (packages.spine.tests.test_reassess_identity.ReassessIdentity.test_net_positive_swap_requires_a_new_approval)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py", line 166, in test_net_positive_swap_requires_a_new_approval
+    self._assert_outcome(case, self._reassess(case),
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         {"member-a", "member-b", "member-d", "member-e"})
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.codex/worktrees/records-part14/Libration AI Platform/packages/spine/tests/test_reassess_identity.py", line 122, in _assert_outcome
+    self.assertEqual(out["classification"], classification)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'rides' != 'retouch'
+- rides
++ retouch
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 15.489s
+
+FAILED (failures=2)

@@ -1,0 +1,223 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/tests/test_writer_order.py
+Whole-source bytes: 25193
+Whole-source SHA256: 5c83804285cd74bbf3280ce90941447628b5efbc89be9d2954a5befb01aef2b8
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+230:     def test_a_terminal_wins_before_initial_seating(self):
+231:         self._seat_loses(False)
+232: 
+233:     def test_completed_protect_wins_before_initial_seating(self):
+234:         self._seat_loses(True)
+235: 
+236:     def _notice_race(self, waiting_act, role="postgres"):
+237:         draft, card, _ = self._drafted("res", routed=True)
+238:         if waiting_act == "reassess":
+239:             record_approval(self.conn, tenant_id=T1, notice_id=draft,
+240:                             approver_ref="dean-rivera", reason="the hall is dark")
+241:         first, second = self._conn(role), self._conn(role)
+242:         ready, go = threading.Event(), threading.Event()
+243:         self.releases.append(go)
+244: 
+245:         def approve(c):
+246:             return record_approval(c, tenant_id=T1, notice_id=draft,
+247:                                    approver_ref="dean-rivera",
+248:                                    reason="the hall is dark")
+249: 
+250:         def reject(c):
+251:             return reject_notice(c, tenant_id=T1, notice_id=draft,
+252:                                  actor_ref="ops-lead", reason="the draft is wrong")
+253: 
+254:         def withdraw(c):
+255:             return withdraw_from_approved_notice(
+256:                 c, tenant_id=T1, notice_id=draft, actor_ref="ops-lead",
+257:                 reason="the signed draft must not fly")
+258: 
+259:         def parent_first():
+260:             # The existing completion engine documents retaining its card
+261:             # lock on a refused evaluation inside the caller's transaction.
+262:             # Evaluate, then perform the named notice act in that same short
+263:             # transaction: no invented state, event or mocked lock.
+264:             with first.transaction(), first.cursor() as cur:
+265:                 self.assertFalse(complete_protect(cur, tenant_id=T1,
+266:                                                   card_id=card))
+267:                 ready.set()
+268:                 self.assertTrue(go.wait(10))
+269:                 return (approve(first) if waiting_act == "end" else
+270:                         withdraw(first) if waiting_act == "reassess" else
+271:                         reject(first))
+272: 
+273:         calls = {"approve": lambda: approve(second),
+274:                  "end": lambda: reject(second),
+275:                  "reassess": lambda: reassess_notice(
+276:                      second, tenant_id=T1, card_id=card, notice_id=draft,
+277:                      entities=["space-d6-res"], now=NOW,
+278:                      criteria_version="criteria/writer-order")}
+279:         a, oa = self._start(parent_first)
+280:         self.assertTrue(ready.wait(8))
+281:         b, ob = self._start(calls[waiting_act])
+282:         progress = self._wait_or_done(second, first, ob)
+283:         go.set()
+284:         self._join(a, b)
+285:         got = self._record("parent_then_" + waiting_act + "_" + role,
+286:                            progress, {"first": oa, "second": ob}, card)
+287:         self.assertEqual(progress, "blocked_by_first")
+288:         self.assertNotIn("error", oa)
+289:         self.assertIsInstance(ob.get("error"), ValueError)
+290:         self.assertEqual(got["audiences"], [(0, "unserved")])
+291:         self.assertEqual(got["state"][1], "guiding")
+292:         if waiting_act == "approve":
+293:             self.assertEqual(got["approvals"], 0)
+294:             self.assertEqual(got["seals"].get("notice.approved", 0), 0)
+295:             self.assertEqual(got["notices"], [("rejected", None)])
+296:         elif waiting_act == "end":
+297:             self.assertEqual(got["approvals"], 1)
+298:             self.assertEqual(got["seals"].get("notice.rejected", 0), 0)
+299:             self.assertEqual(got["notices"][0][0], "approved")
+300:         else:
+301:             self.assertEqual(got["approvals"], 1)
+302:             self.assertEqual(got["notices"], [("withdrawn", None)])
+303:             self.assertEqual(got["seals"].get("impact.reassessed", 0), 0)
+304:             self.assertEqual(got["snapshots"], 2)
+305: 
+306:     def test_parent_then_approval_has_no_lock_cycle_or_orphan(self):
+307:         self._notice_race("approve")
+308: 
+309:     def test_parent_then_ending_has_no_lock_cycle_or_orphan(self):
+310:         self._notice_race("end")
+311: 
+312:     def test_parent_then_reassessment_has_no_lock_cycle_or_orphan(self):
+313:         self._notice_race("reassess")
+314: 
+315:     def test_the_same_notice_acts_under_the_ordinary_app_role(self):
+316:         for act in ("approve", "end", "reassess"):
+317:             with self.subTest(act=act):
+318:                 self._notice_race(act, role="spine_app")
+319: 
+320: 
+350:     def test_notice_writers_acquire_first_and_parent_evaluation_waits(self):
+351:         for act in ("approve", "end", "reassess"):
+352:             with self.subTest(act=act):
+353:                 notice, card, _ = self._drafted("res", routed=True)
+354:                 if act == "reassess":
+355:                     record_approval(self.conn, tenant_id=T1, notice_id=notice,
+356:                                     approver_ref="ops-lead", reason="the hall is dark")
+357:                 writer, evaluator = self._conn(), self._conn()
+358:                 reached, release = self._pause(
+359:                     writer, "SELECT base, protect FROM spine.cards", when="after_sql")
+360: 
+361:                 def write():
+362:                     if act == "approve":
+363:                         return record_approval(writer, tenant_id=T1, notice_id=notice,
+364:                                                approver_ref="ops-lead", reason="the hall is dark")
+365:                     if act == "end":
+366:                         return reject_notice(writer, tenant_id=T1, notice_id=notice,
+367:                                              actor_ref="ops-lead", reason="wrong draft")
+368:                     return reassess_notice(writer, tenant_id=T1, card_id=card,
+369:                                            notice_id=notice, entities=["space-d6-res"],
+370:                                            now=NOW, criteria_version="criteria/reverse-order")
+371: 
+372:                 def evaluate():
+373:                     with evaluator.transaction(), evaluator.cursor() as cur:
+374:                         return complete_protect(cur, tenant_id=T1, card_id=card)
+375: 
+376:                 a, oa = self._start(write)
+377:                 self.assertTrue(reached.wait(8))
+378:                 b, ob = self._start(evaluate)
+379:                 progress = self._wait_or_done(evaluator, writer, ob)
+380:                 release.set()
+381:                 self._join(a, b)
+382:                 got = self._record("writer_first_" + act, progress,
+383:                                    {"writer": oa, "evaluation": ob}, card)
+384:                 self.assertEqual(progress, "blocked_by_first")
+385:                 self.assertNotIn("error", oa)
+386:                 self.assertNotIn("error", ob)
+387:                 self.assertFalse(ob["value"])
+388:                 self.assertEqual(got["state"], ("active", "guiding"))
+389:                 self.assertEqual(got["audiences"], [(0, "unserved")])
+390:                 self.assertEqual(got["notices"][0][0], {
+391:                     "approve": "approved", "end": "rejected",
+392:                     "reassess": "pending_approval"}[act])
+393:                 self.assertEqual(got["approvals"], 0 if act == "end" else 1)
+394:                 self.assertEqual(got["seals"].get("impact.reassessed", 0),
+395:                                  int(act == "reassess"))
+396: 
+397:     def test_changed_parent_after_locator_refuses_without_a_new_seal(self):
+398:         for act in ("approve", "end", "reassess"):
+399:             with self.subTest(act=act):
+400:                 notice, old_card, _ = self._drafted("res", routed=True)
+401:                 _, new_card, _ = self._drafted("res", routed=True)
+402:                 if act == "reassess":
+403:                     record_approval(self.conn, tenant_id=T1, notice_id=notice,
+404:                                     approver_ref="ops-lead", reason="the hall is dark")
+405:                 writer = self._conn()
+406:                 reached, release = self._pause(
+407:                     writer, "SELECT card_id, audience_idx, harm_correction FROM spine.notices",
+408:                     when="after_sql")
+409:                 old_before, new_before = self._readback(old_card), self._readback(new_card)
+410: 
+411:                 def write():
+412:                     if act == "approve":
+413:                         return record_approval(writer, tenant_id=T1, notice_id=notice,
+414:                                                approver_ref="ops-lead", reason="the hall is dark")
+415:                     if act == "reassess":
+416:                         return reassess_notice(writer, tenant_id=T1, card_id=old_card,
+417:                                                notice_id=notice, entities=["space-d6-res"],
+418:                                                now=NOW, criteria_version="criteria/moved-parent")
+419:                     return reject_notice(writer, tenant_id=T1, notice_id=notice,
+420:                                          actor_ref="ops-lead", reason="wrong draft")
+421: 
+422:                 a, oa = self._start(write)
+423:                 self.assertTrue(reached.wait(8))
+424:                 # Reassessment has now committed its independent assessment.
+425:                 old_before, new_before = self._readback(old_card), self._readback(new_card)
+426:                 # Ordinary existing privilege/constraints, no disabled trigger:
+427:                 # a draft can be reparented while an unlocked locator is stale.
+428:                 self.conn.execute("UPDATE spine.notices SET card_id=%s WHERE "
+429:                                   "tenant_id=%s AND notice_id=%s", (new_card, T1, notice))
+430:                 release.set()
+431:                 self._join(a)
+432:                 self._record("changed_parent_" + act, "locator_read_then_moved",
+433:                              {"writer": oa}, old_card)
+434:                 self._record("changed_parent_destination_" + act, "same_act",
+435:                              {"writer": oa}, new_card)
+436:                 self.assertIsInstance(oa.get("error"), ValueError)
+437:                 self.assertIn("changed identity", str(oa["error"]))
+438:                 for card, before in ((old_card, old_before), (new_card, new_before)):
+439:                     after = self._readback(card)
+440:                     self.assertEqual(after["approvals"], before["approvals"])
+441:                     self.assertEqual(after["seals"], before["seals"])
+442:                     self.assertEqual(after["audiences"], before["audiences"])
+443:                 self.assertEqual(self.conn.execute("SELECT state FROM spine.notices "
+444:                                                   "WHERE notice_id=%s", (notice,)).fetchone()[0],
+445:                                  "approved" if act == "reassess" else "draft")
+446: 
+447:     def test_seat_and_protect_move_roll_back_as_one_act(self):
+483:     def test_reassessment_cannot_replace_a_newer_baseline_approval(self):
+484:         notice, card, _ = self._drafted("res", routed=True)
+485:         original = record_approval(self.conn, tenant_id=T1, notice_id=notice,
+486:                                    approver_ref="ops-lead", reason="the hall is dark")
+487:         writer = self._conn()
+488:         reached, release = self._pause(
+489:             writer, "SELECT card_id, audience_idx, harm_correction FROM spine.notices")
+490:         a, oa = self._start(lambda: reassess_notice(
+491:             writer, tenant_id=T1, card_id=card, notice_id=notice,
+492:             entities=["space-d6-res"], now=NOW, criteria_version="criteria/first-relook"))
+493:         self.assertTrue(reached.wait(8))
+494:         reassess_notice(self.conn, tenant_id=T1, card_id=card, notice_id=notice,
+495:                         entities=["space-d6-res"], now=NOW,
+496:                         criteria_version="criteria/newer-relook")
+497:         newer = record_approval(self.conn, tenant_id=T1, notice_id=notice,
+498:                                 approver_ref="ops-lead", reason="the new audience was reviewed")
+499:         self.assertNotEqual(original, newer)
+500:         before = self._readback(card)
+501:         release.set()
+502:         self._join(a)
+503:         got = self._record("newer_baseline", "assessment_then_new_ceremony",
+504:                            {"older_reassessment": oa}, card)
+505:         self.assertIsInstance(oa.get("error"), ValueError)
+506:         self.assertEqual(got, before)
+507:         self.assertEqual(got["notices"], [("approved", newer)])
+508:         self.assertEqual(got["approvals"], 2)
+509:         self.assertEqual(got["snapshots"], 3)
+510:         self.assertEqual(got["seals"].get("impact.reassessed"), 1)
+511: 

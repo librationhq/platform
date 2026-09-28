@@ -1,0 +1,39 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:DECISIONS.md
+Whole-source bytes: 295869
+Whole-source SHA256: c019219bf6b2ff93295db27222681da1a250f307137f3aea8e793705512be0ec
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+993: **B-2 — the living-audience recompute was an unguarded automated narrower.**
+994: §5.5's own law forbids "narrowing without an operator act, in every form,"
+995: and §5.5's own S3-5 cure had departures silently drop from an active safety
+996: audience on a batch delta — the harm class reintroduced one mechanism over.
+997: **Decision (ARCHITECTURE §5.5):** asymmetric autonomy — additions ride the
+998: standing approval; **removals from an active notice never auto-apply**
+999: (proposed narrowing → operator ratification → floor-1 scrutiny; `ratified_by`
+1000: mandatory on the sealed delta). A magnitude anomaly guard parks any delta
+1001: > 5% or > 25 members (Registry seeds) for a human; `sync_degraded`/freshness
+1002: anomalies freeze removals entirely. Additions remain automatic — the living
+1003: audience still catches the day-4 arrival; only the dangerous direction gains
+1004: the human gate the covenant already required.
+1005: 
+1006: **Gate check.** Gate 1 (a narrowing is a verdict — now human-gated); Gate 6
+1007: (targeted help reaches the affected even under model-down); floor 1 (no silent
+1008: suffering) restored at both holes. **Prime Directive trace.** The two holes
+1009: were the two places the machine could fail a person at 2:14 AM without anyone
+1010: choosing it; both now require the model to be absent-safe and the human to
+1011: own every subtraction. **Confidence.** High on both floors; the anomaly
+1012: thresholds are founder-ratifiable Registry seeds.
+1038: **Notify/criteria mechanics:** the approval seals an **approved audience
+1039: envelope** (count + criteria); growth beyond a tolerance band re-shows the
+1040: approver and parks the delta, and doubt-expansion has a population ceiling —
+1041: no send to a materially larger population than a human blessed, no campus-wide
+1042: reach by rule composition (B-5). Active-notice invalidation is a **correction
+1043: cycle**, never a silent rewrite of a notice people have seen (B-4 companion).
+1044: Cross-card **guidance-coherence check** at dispatch — two honest notices never
+1045: hand one person contradictory safety guidance (B-17). Corrections under a
+1046: send-freeze require **two-person approval** — the crown jewel doesn't un-freeze
+1047: on one key (B-12). Escalation **clustering** damps the DLR-brownout storm
+1048: (B-13). Ambiguous-outcome **precedence + reconciliation window** defined (B-14).
+1049: The living recompute's graph-release is **pinned**; mid-incident additions are
+1050: operator-proposed; an empty newly-added class emits `coverage_gap`, never a
+1051: silent zero (B-6). Depth-bound truncation seals a visible marker (P3);

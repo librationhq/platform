@@ -1,0 +1,79 @@
+*Landed copy: 15 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645.md",
+    "bytes": 17618,
+    "sha256": "b6ab766ee73d9e1b5c9a5fcc38c0f692ea00a5516f4317307a9538819d03fef0"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/audit.json",
+    "bytes": 26897,
+    "sha256": "e3c3d13087943fc33e5b3899fd9700c309fab55f8fb6e87c610689849b51940f"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/audit.py",
+    "bytes": 5559,
+    "sha256": "f893b96652106d4d35a849a4cac86603ef073de18d3663591154c90e8f8a92cc"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/deletion-probes.py",
+    "bytes": 1128,
+    "sha256": "eb53e08ab9101f868e7ac094e7f33845fd775d8e6541a577857fc03cae5fa1ba"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/deletion-probes.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/deletion-probes.stdout",
+    "bytes": 581,
+    "sha256": "a96ba9bdffbb21a630bfc4e0bdf8a90cd3f637a0933d85908f89359f0c8fafe3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/deletion-runtime.json",
+    "bytes": 429,
+    "sha256": "95373a2ae8ba2c655e83155b1c6b8a6d08b02b254c47a364ff3aa4efcc9b4171"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/final-state.json",
+    "bytes": 435,
+    "sha256": "2656536379a431108cd45cc9f11655836fb3bc82a8f2dc2a01e910f4a3ff88a3"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/literal-probes.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/literal-probes.stdout",
+    "bytes": 225277,
+    "sha256": "6bda33488affbe745c4b68a203faa0e89d208f4b008950363922ee420390c522"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/new-module.stderr",
+    "bytes": 2521,
+    "sha256": "461ac78e9e5afc74e0f00e2364a82d828fa699a7ee67b2167073214dd41696a4"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/new-module.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/probes.py",
+    "bytes": 7521,
+    "sha256": "8f0a0188dada6b8a845b9d036d7f5bf0c9de4c30d17ad1a5f7e6161accf6cae2"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/run.py",
+    "bytes": 1180,
+    "sha256": "0c8c811904ac7edd7e72bf60feda8df1521839c2169945a9df11402280dc4e08"
+  },
+  {
+    "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/runtime-results.json",
+    "bytes": 1071,
+    "sha256": "47a2d99a2ea967b3848d4e0c8b500dd4e5a1ee1d1c7e8bbf03ba13e12d088be2"
+  }
+]

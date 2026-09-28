@@ -1,0 +1,112 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0054_a_declaration_is_the_members_own.sql
+Whole-source bytes: 5546
+Whole-source SHA256: c4cc579ded444d2b7cbbdbba2ef38544e401f3653e7e4a0ef98f43ceab224431
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: -- 0054_a_declaration_is_the_members_own.sql — G-19 step 4's precondition.
+2: --
+3: -- **THE DECISION DOCKETED SINCE PIECE 1, MADE.** A door found that
+4: -- `spine.declared_dependencies` (`0006`) carries **the same person↔place
+5: -- pair as the memberships mirror** — `member_ref` + `target_ref` — with
+6: -- **no guard at all**, while `0051` forbids any relation anywhere from
+7: -- depending on the mirror. Measured before deciding: the table has no
+8: -- reader, no writer, no view, no grant, and **not one CHECK** — only its
+9: -- RLS policy.
+10: --
+11: -- **THE SAME LAW APPLIES, AND FOR A GRAVER REASON.** `0006`'s own
+12: -- comment states D-047: *"the dependency, NEVER the diagnosis — no
+13: -- reason/condition/diagnosis column exists by design"*. That restraint
+14: -- is real, and it is exactly why the PAIR matters more here than in the
+15: -- mirror: a declaration that a person depends on a particular elevator
+16: -- is a disability signal by implication, held minimally on purpose. A
+17: -- pair the system refuses to explain is not a pair it may leave lying
+18: -- around. The relation-dependency and no-role laws are witnessed in
+19: -- `test_criteria_declared.py`, exactly as `0051`'s are.
+20: --
+21: -- **AND THE PROMISE `0006` MADE WITH NOTHING ENFORCING IT.** Its comment
+22: -- says *"member-visible and revocable (E10.6) via `revoked_at`"* — and
+23: -- nothing stopped a revocation being silently undone, or the
+24: -- declaration itself being rewritten under the member. E10.6 makes this
+25: -- the MEMBER'S OWN; a promise that only a comment keeps is the defect
+26: -- class this campaign has paid for more than any other.
+27: --
+28: -- **`relation` GETS NO SHAPE LAW AT ALL, AND THE FIRST DRAFT OF THIS
+29: -- MIGRATION PROVED WHY.** I gave it the identifier alphabet
+30: -- `[!-~]{1,64}` — and it immediately REFUSED D-047's own example,
+31: -- *"I depend on this elevator"*, because that sentence contains SPACES.
+32: -- **A member's declaration is their own words, not an identifier.**
+33: -- `0050`'s header already draws this line: *"Labels, notes and content
+34: -- are not affected — they are text meant for people and carry no shape
+35: -- law."* I drew it on the wrong side of the field, and the fixture that
+36: -- caught it was a phrase the architecture itself supplies.
+37: --
+38: -- Nor is the set CLOSED: **no ratified relation vocabulary for
+39: -- declarations exists anywhere in this repo** (measured). Closing it
+40: -- would invent a vocabulary the founder never ratified and would
+41: -- silently refuse a member's true declaration — a guard that indicts a
+42: -- lawful design is a guard that gets loosened, and this one would have
+43: -- indicted the person it exists to protect.
+44: 
+45: BEGIN;
+46: 
+47: ALTER TABLE spine.declared_dependencies
+48:     ADD CONSTRAINT declared_member_ref_is_a_name
+49:         CHECK (member_ref ~ '^[!-~]{1,64}$'),
+50:     ADD CONSTRAINT declared_target_ref_is_a_name
+51:         CHECK (target_ref ~ '^[!-~]{1,64}$'),
+52:     ADD CONSTRAINT declared_placed_at_is_a_real_world_clock
+53:         CHECK (placed_at >= '2000-01-01Z' AND placed_at < '2100-01-01Z'),
+54:     ADD CONSTRAINT declared_revoked_at_is_a_real_world_clock
+55:         CHECK (revoked_at IS NULL
+56:                OR (revoked_at >= '2000-01-01Z'
+57:                    AND revoked_at < '2100-01-01Z')),
+58:     ADD CONSTRAINT declared_revocation_follows_the_placing
+59:         CHECK (revoked_at IS NULL OR revoked_at >= placed_at);
+60: 
+61: CREATE FUNCTION spine.a_declaration_is_the_members_own()
+62: RETURNS trigger LANGUAGE plpgsql AS $$
+63: BEGIN
+64:     IF TG_OP = 'DELETE' THEN
+65:         RAISE EXCEPTION 'a declared dependency is a MEMBER''S OWN '
+66:             'statement and is revoked, never deleted: deleting it '
+67:             'destroys the record that they ever told us, which is the '
+68:             'half an audit needs when someone was not warned';
+69:     END IF;
+70:     IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS NULL THEN
+71:         RAISE EXCEPTION 'a revocation is the member''s own act (E10.6) '
+72:             'and cannot be undone by the system: un-revoking would put '
+73:             'a person back into an audience they removed themselves '
+74:             'from';
+75:     END IF;
+76:     IF (NEW.dep_id, NEW.tenant_id, NEW.member_ref, NEW.target_ref,
+77:         NEW.relation, NEW.placed_at)
+78:        IS DISTINCT FROM
+79:        (OLD.dep_id, OLD.tenant_id, OLD.member_ref, OLD.target_ref,
+80:         OLD.relation, OLD.placed_at) THEN
+81:         RAISE EXCEPTION 'what a member DECLARED is not rewritable — only '
+82:             'their own revocation may change. Rewriting it leaves a row '
+83:             'saying they asked for something they never asked for';
+84:     END IF;
+85:     RETURN NEW;
+86: END $$;
+87: 
+88: CREATE TRIGGER declared_dependencies_are_the_members_own
+89:     BEFORE UPDATE OR DELETE ON spine.declared_dependencies
+90:     FOR EACH ROW EXECUTE FUNCTION spine.a_declaration_is_the_members_own();
+91: ALTER TABLE spine.declared_dependencies
+92:     ENABLE ALWAYS TRIGGER declared_dependencies_are_the_members_own;
+93: 
+94: COMMENT ON TABLE spine.declared_dependencies IS
+95:     'D-047 / Goal §4.6: a member''s OWN standing declaration that they '
+96:     'depend on something — held minimally, THE DEPENDENCY AND NEVER THE '
+97:     'DIAGNOSIS, no reason column by design. **It carries the same '
+98:     'person↔place pair as the memberships mirror and is governed the '
+99:     'same way**: no relation anywhere may depend on it, and no '
+100:     'deployment role holds its person columns (witnessed in '
+101:     'test_criteria_declared.py). Revoked, never deleted; a revocation '
+102:     'is the member''s act and the system cannot undo it (E10.6).';
+103: 
+104: INSERT INTO spine.schema_migrations (version, file_sha256)
+105: VALUES ('0054', '(computed by the apply harness at apply time)');
+106: 
+107: COMMIT;

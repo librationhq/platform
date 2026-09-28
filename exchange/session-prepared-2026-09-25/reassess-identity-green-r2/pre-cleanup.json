@@ -1,0 +1,19 @@
+{
+  "at": "2026-09-28T14:24:17.067285+00:00",
+  "pid": 60122,
+  "returncode": 0,
+  "reaped": true,
+  "started": "2026-09-28T14:23:28.360862+00:00",
+  "elapsed_seconds": 48.705184083024506,
+  "owned_containers": {
+    "5dca4d453484dc763206796df1ae76194c4c949b3ddfeccbcecc116b0f7efbfa": [
+      "bcc737cbd705fa38c699ba947dc6a0dba064292fb52a760499e73f77f7cdee43"
+    ],
+    "ed263909c8ec55b7e56266c37b6c7b2dab7aff0895e3061f7ff8b2a4478bc145": [
+      "3b39e33d4d95dccb832a0627860896ef8f6c5a7440ed45da19b0f636ee8b3c89"
+    ],
+    "55381ad7a457cf78939a9cdedef55d26b8be774f17d04612d247125e8e9063ef": [
+      "bbb21d17a46b673deef3a83fd48b68d3703b88496534debc88131c997cbdb7b7"
+    ]
+  }
+}

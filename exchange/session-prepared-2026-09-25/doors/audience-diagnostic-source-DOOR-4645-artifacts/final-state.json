@@ -1,0 +1,18 @@
+{
+  "head": "52e3e4b2e1e2c3e7d5cf1ffd87927e1b02299a1a",
+  "tree": "5b3b01f0520f8f8c430cfc34b6f9fc81c74aa55a",
+  "status_porcelain": "",
+  "completed_utc": "2026-09-28T13:51:12.825009+00:00",
+  "owned_product_children_reaped": [
+    57583,
+    57584,
+    57939
+  ],
+  "no_db_docker_service_port_network_resources_acquired": true,
+  "no_source_ref_changes": true,
+  "verdict": "REFUSED",
+  "findings": [
+    "AD64-1",
+    "AD64-2"
+  ]
+}

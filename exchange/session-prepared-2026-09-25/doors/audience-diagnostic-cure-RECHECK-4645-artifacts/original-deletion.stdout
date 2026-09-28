@@ -1,0 +1,20 @@
+[
+  {
+    "type": "Diagnostic",
+    "before_length": 15,
+    "deletion": "TypeError",
+    "after": {
+      "length": 15
+    },
+    "immutable_contract_preserved": true
+  },
+  {
+    "type": "_OpaqueSequence",
+    "before_length": 1,
+    "deletion": "TypeError",
+    "after": {
+      "length": 1
+    },
+    "immutable_contract_preserved": true
+  }
+]

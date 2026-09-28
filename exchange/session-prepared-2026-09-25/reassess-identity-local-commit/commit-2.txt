@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: retain signed-notice guard in malformed-binding witness
+
+The first full new-module run had 13 passing methods and one fixture error: the existing guard forbids repointing a signed notice. Preserve that protection as an assertion, and separately construct the malformed association on a mutable draft using another real producer approval. No immutable row or guard is changed. This setup correction follows product authoring; only the original two swap methods claim actual red-before-cure.
+
+Work manifest (git numstat):
+13	3	packages/spine/tests/test_reassess_identity.py
+
+Landing-Basis: unattended · ruling100 and PR66 · root ordinary identity correction; independent review owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

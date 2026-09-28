@@ -1,0 +1,49 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/tests/test_memberships.py
+Whole-source bytes: 22052
+Whole-source SHA256: d96a951ca25c20e3da25bc36bd36923532385a9e115ec33fc5fe9828dacc4413
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+345:         witnesses". Enforcing a law and witnessing it are two acts."""
+346:         for field in ("member", "entity", "source"):
+347:             for bad in ("has a space", "x" * 65, "", "tab\there"):
+348:                 with self.subTest(field=field, value=bad[:12]):
+349:                     with self.assertRaises(psycopg.errors.CheckViolation):
+350:                         self._mirror(**{field: bad})
+351: 
+352:     def test_A_RE_RUN_BATCH_DOES_NOT_DOUBLE_COUNT_A_PERSON(self):
+353:         """§5.5's magnitude-anomaly bands (>5% / >25 members) are counted
+354:         against this data, and **a re-run batch is the ORDINARY case for
+355:         an SIS mirror** — a door found nothing at rest preventing the
+356:         same membership from landing twice and inflating an audience."""
+357:         self._mirror(member="member-2201", entity="space-aspen-hall-3f")
+358:         with self.assertRaises(psycopg.errors.UniqueViolation):
+359:             self._mirror(member="member-2201", entity="space-aspen-hall-3f")
+360:         # …a DIFFERENT source asserting the same fact is a distinct
+361:         # belief, not a duplicate, and must still land.
+362:         self._mirror(member="member-2201", entity="space-aspen-hall-3f",
+363:                      source="sis.registrar")
+364: 
+365:     def test_A_BELIEF_IS_SUPERSEDED_NEVER_REWRITTEN_OR_DELETED(self):
+366:         """`impact_snapshots.memberships_digest` is sealed IMMUTABLE
+367:         (`0006`), so an audience must stay reproducible against what we
+368:         BELIEVED. A door found rows freely UPDATE-able and DELETE-able,
+369:         under a comment saying BITEMPORAL — which promises exactly the
+370:         belief history an overwrite destroys."""
+371:         mid = self._mirror(member="member-3301")
+372:         with self.conn.cursor() as cur:
+373:             with self.assertRaises(psycopg.errors.RaiseException):
+374:                 cur.execute(f"UPDATE {TABLE} SET entity_ref = 'space-elsewhere' "
+375:                             "WHERE membership_id = %s", (mid,))
+376:         with self.conn.cursor() as cur:
+377:             with self.assertRaises(psycopg.errors.RaiseException):
+378:                 cur.execute(f"DELETE FROM {TABLE} WHERE membership_id = %s",
+379:                             (mid,))
+380:         # the lawful correction: supersede, then mirror the new belief.
+381:         with self.conn.cursor() as cur:
+382:             cur.execute(f"UPDATE {TABLE} SET superseded_at = %s WHERE "
+383:                         "membership_id = %s", (NOW, mid))
+384:             self.assertEqual(cur.rowcount, 1)
+385:         self._mirror(member="member-3301", entity="space-elsewhere")
+386: 
+387:     def test_A_SOURCE_CANNOT_CLAIM_FRESHNESS_FROM_THE_FUTURE_FOR_REAL(self):
+388:         """`0050` wrote `CHECK (as_of <= mirrored_at)` and a header

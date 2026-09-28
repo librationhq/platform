@@ -1,0 +1,18 @@
+{
+  "started": "2026-09-28T13:56:13.185724+00:00",
+  "finished": "2026-09-28T13:56:13.589236+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_audience_delta"
+  ],
+  "pid": 58272,
+  "exit": 0,
+  "direct_child_reaped": true,
+  "timed_out": false,
+  "elapsed_seconds": 0.40353566699195653,
+  "expected_green": true
+}

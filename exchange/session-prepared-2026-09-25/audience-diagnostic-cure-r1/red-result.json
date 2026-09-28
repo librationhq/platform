@@ -1,0 +1,22 @@
+{
+  "started": "2026-09-28T13:54:48.970471+00:00",
+  "finished": "2026-09-28T13:54:49.057462+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_partial_accounting_never_claims_complete_history_binding",
+    "packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_normal_attribute_deletion_is_refused_and_results_stay_usable"
+  ],
+  "pid": 58237,
+  "exit": 1,
+  "direct_child_reaped": true,
+  "timed_out": false,
+  "elapsed_seconds": 0.08675341701018624,
+  "source_sha256": "96f1ceb0b3757d2b1ea8eeb86710677669be2cbaf4b9f36a99ff3af66bcc6465",
+  "test_sha256": "185c1191938761d2e18d8092aafe4d1820ab221b4259a726086dd8609ea4dc09",
+  "expected_red": true,
+  "scope": "two new failure methods on unchanged refused source; no DB/E*/integration"
+}

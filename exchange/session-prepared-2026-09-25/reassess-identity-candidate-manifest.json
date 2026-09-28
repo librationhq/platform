@@ -1,0 +1,267 @@
+*Landed copy: 52 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "kind": "raw-original-identities",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/makers/approved-reassess-identity-root-MAKER.md",
+      "bytes": 7075,
+      "sha256": "1c8368b250c2cb925ac51f633eeb319ab28eb202306c9a5b5ba8c81237d0e679"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/briefs/approved-reassess-identity-source-4645.md",
+      "bytes": 3059,
+      "sha256": "721a2b66d5575fced81d416b7b153d0c780868f1209f14cf9ec2efe896a9b9bb"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-bound-source/baseline-source.py",
+      "bytes": 14666,
+      "sha256": "d8eba844439a0f892d25b521e782ac5bf188fbc2a2ae78233c6e7c6d6e0e533d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-bound-source/final-source.py",
+      "bytes": 19706,
+      "sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-bound-source/final-tests.py",
+      "bytes": 21056,
+      "sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-bound-source/initial-test-commit.py",
+      "bytes": 20378,
+      "sha256": "f29345c5fdc22d7441e94536dd77a59fc09ed4509647795ac7332189aa83d95f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-bound-source/red-tests-reconstructed-by-exact-hash.py",
+      "bytes": 15432,
+      "sha256": "2a4e21c346003cd359e317a0338f0942365440b9853c5c6dfb746f03fbf60346"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/root-usage-identity.json",
+      "bytes": 1201,
+      "sha256": "c7b372d0e4f404a1b63e8525cfafc2256f360b01b294160288938fbb375c97a8"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/record-pr65-review-pr66-release.py",
+      "bytes": 6985,
+      "sha256": "152ac60268f09225acb89f7b11b5dacd41fe63e0b39f465c512a37219dbed154"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/author-reassess-identity-witness.py",
+      "bytes": 16378,
+      "sha256": "50eeb1aecbf67d6d34e9193f5bc5ccf01897e474d1c54c04e0eb943406753015"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/extend-reassess-identity-witness.py",
+      "bytes": 5411,
+      "sha256": "fb837bdc29b3ef953d33024d366188ff7708b6ddc79900ee4476f4073eb17e82"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reassess-identity-owned.py",
+      "bytes": 4050,
+      "sha256": "dde053709d599170c4b46d1669c710b16393d4323aef6f1706ea05b236ff5ebf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/run-reassess-identity-owned-r2.py",
+      "bytes": 4395,
+      "sha256": "d35bfac07b2ecf530da362bd7a4800d61a1fe3728b4bebd7e4561ab687ac88ca"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/cure-reassess-identity.py",
+      "bytes": 8710,
+      "sha256": "16829bf0bd93b494aed7ee678e6bedb63f875f817055ab0a37659b86d909a2de"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/correct-reassess-binding-fixture.py",
+      "bytes": 1609,
+      "sha256": "4072ea1474ec3cde3f59cd3848976cab6442afad0baf0c6057275eb708bcda51"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/freeze-reassess-identity.py",
+      "bytes": 4158,
+      "sha256": "d62dbcf3f92b67d5b09338cf39d511321ad935df8a57e4083186277915ce9400"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/recut-reassess-identity.py",
+      "bytes": 3488,
+      "sha256": "5f11806be332d3cea91cfce293e1510dc80aeee334665a9b68b546431fc0a4e0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/preserve-reassess-identity-candidate.py",
+      "bytes": 15381,
+      "sha256": "87cd494d740549387f83a341d1369d01d18127deebb4bde65ae67e397da879b0"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "492e49e9762b0a7d32ddfa59e29557dd30f00d44b4366f6bc817c7a0469475ad"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r1/stderr.txt",
+      "bytes": 2587,
+      "sha256": "5d7f662461c8ac46c4da7bc578341853a8377648bae99c61f6a15af206beb4da"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r1/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r2/observations.json",
+      "bytes": 9163,
+      "sha256": "23fc32ee8edd14bb14d516e59b4b18ddc863f670454e8bcd91de0328cfdcdb61"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r2/pre-cleanup.json",
+      "bytes": 372,
+      "sha256": "29da0cb40807bfb1f024bec2372ca3fb84e6adf1e7d61720263cb111eff2c220"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r2/preflight.json",
+      "bytes": 230,
+      "sha256": "2e6f89279e8e0698382e97accf8ba64a5cf746167f3b02a98158126223650480"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r2/result.json",
+      "bytes": 1281,
+      "sha256": "06ebd1f7ef00e52079d62e2ef6686a278fbae3c3e6108df9da48e3e55c282653"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r2/stderr.txt",
+      "bytes": 2587,
+      "sha256": "76ea82f80f0b7fc0505acd6ed534472faa2151d0a32f571c7f16752589e746a3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-red-r2/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r1/observations.json",
+      "bytes": 9163,
+      "sha256": "21a54606a7eb2f2a2d3ecd5c4ad970134bd956162b8ec57122a166ea797e5d94"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r1/pre-cleanup.json",
+      "bytes": 372,
+      "sha256": "d3e9b756af60937636362a1c33abd7de5118e18bcc114a4ec8b1b8a05ffa04df"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r1/preflight.json",
+      "bytes": 230,
+      "sha256": "0d794cea0bb171a251df4cb13944d924bcce5c611048fc461dda5f8da33a9be1"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r1/result.json",
+      "bytes": 1103,
+      "sha256": "076aad76370b6d6c17b89fd82b14ce4717a06f9efe317a9e2670724db4ea2762"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r1/stderr.txt",
+      "bytes": 4446,
+      "sha256": "acbeb133df52b8957b5f9a3abc9b0c590531b298bea76bde84d14984196f5295"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r1/stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r2/observations.json",
+      "bytes": 28170,
+      "sha256": "04b3071e4e7ee321f9c25d89ed120a3524ab613727e9e1625ab27ee38c329dc3"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r2/pre-cleanup.json",
+      "bytes": 680,
+      "sha256": "8ae0bb44f07b84e1a53ae97580cb055634b24def1b97286833419b77963d06cf"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r2/preflight.json",
+      "bytes": 230,
+      "sha256": "8c291d572249de99ad79622beb8fce694b95a15aac37f7df15ba13aa66859d0e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r2/result.json",
+      "bytes": 2057,
+      "sha256": "e0d97d9b395bd87f06cce7c5d6ed6a5c2bd624401c99a00ee4eaebc3f9810c2a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r2/stderr.txt",
+      "bytes": 5683,
+      "sha256": "1b3d5364a209f74ea99d3aa7f8c5fe3231d4615693cc20bc21fe0ce478730f8d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-green-r2/stdout.txt",
+      "bytes": 11701,
+      "sha256": "42a1d403355d51511ba5ceb45e35e3bd5fe6cb9bc957c17e6a3cfb1b4ade3a23"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/all-five.log",
+      "bytes": 964,
+      "sha256": "6ab863cf0ceb67903ee87f488da297e63d84d79512b0a7dd06ae082575e0b075"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/commit-2.txt",
+      "bytes": 800,
+      "sha256": "6d7937c8ead42c781b86659150ed2b2c883251f1f045c56d241ce8176150be72"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/commit-3.txt",
+      "bytes": 1023,
+      "sha256": "02792217222634e7e826ebc6522835870608f4ed52a149311d7890400fd4c557"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/diff.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/map.log",
+      "bytes": 59,
+      "sha256": "8403e2bca76fd7e5f0e13213902a528b7d9d64cd5707b577232c9971bd30190a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/original-all-five.log",
+      "bytes": 1289,
+      "sha256": "77d2e8e37a2b5557134293ca45079b0931c0d5bdae861706486196f0f0bbb519"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/original-result.json",
+      "bytes": 1502,
+      "sha256": "b23a4ec98f1e1a4eff27791099748cc77833aadbb3077e4aae3d16fd811c921e"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/progress.json",
+      "bytes": 719,
+      "sha256": "6ce81c8b7b9c07dd66435e41d82659341a36c9dda9eb2f79de46d3cfde021034"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/recut-commit-1.txt",
+      "bytes": 638,
+      "sha256": "d5503a2e15247308f5955c0dfae610bad42f6774d0cc4ecd83005d5873b19e91"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/recut-commit-2.txt",
+      "bytes": 634,
+      "sha256": "8b9fabe4fabfed4b74fbf90f32462549b96ac474b2202b66b01a361b6229b133"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/recut-commit-3.txt",
+      "bytes": 647,
+      "sha256": "9ffc019bc129178f2e43556193c4e0c4fa9d74bb6baef2d36e0d92a817bf2891"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/recut-progress.json",
+      "bytes": 746,
+      "sha256": "abec3f9c92d0b21a63511f42cc3ec4986b6ede2dd92f126f4506de0f98efe52f"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/reassess-identity-local-commit/result.json",
+      "bytes": 1708,
+      "sha256": "fc641abd3285c22d8dee9c7233342f5db169bd375ff453fbc730786effcba1a4"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+fix: require new approval for any reassessed audience removal
+
+Recover complete approved identities from the current approval artifact and its bound ordinary snapshot. Tenant-scoped historical reason resolution retains duplicate source cardinality and refuses incomplete or ambiguous evidence. Compare against the actual fresh assessment; any removal re-touches even with net growth. Criteria invalidation remains first after valid binding, and genuine additions retain the existing band and send fence. New and unchanged reassessment/writer-order modules: 30 methods pass. Separate rides concurrency and full living-audience law remain outside this correction. No source admission or real use is claimed.
+
+Work manifest (git numstat):
+2	1	ARCHITECTURE_MAP.md
+139	37	packages/spine/notify/reassess.py
+
+Landing-Basis: unattended · ruling100 and PR66 · root ordinary identity correction; independent review owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

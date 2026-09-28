@@ -1,0 +1,22 @@
+[
+  {
+    "type": "Diagnostic",
+    "before_length": 15,
+    "deletion": "accepted",
+    "after": {
+      "error_type": "AttributeError",
+      "error_message": "'reviewed_audience_delta.Diagnostic' object has no attribute '_data'"
+    },
+    "immutable_contract_preserved": false
+  },
+  {
+    "type": "_OpaqueSequence",
+    "before_length": 1,
+    "deletion": "accepted",
+    "after": {
+      "error_type": "AttributeError",
+      "error_message": "'reviewed_audience_delta._OpaqueSequence' object has no attribute '_items'"
+    },
+    "immutable_contract_preserved": false
+  }
+]

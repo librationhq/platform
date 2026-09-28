@@ -1,0 +1,20 @@
+check_landing: base 25b48aef2bdf  head 0f93cebe0385  3 commit(s)  3 path(s)
+• sealed set: ✓ none of the 12 sealed paths touched, no never-open lane touched
+• append-only: ✓ 2 path(s) checked; 2 standing, 0 declared by this landing's landing-append-only trailer
+  · fix_plan.md untouched
+  · session/HANDOFF_LOG.md untouched
+• trailers: ✗ REFUSED 3 commit(s), parsed by `git interpret-trailers --parse`
+  · 0f93ceb declares: unattended · ruling100 and PR66 · root ordinary identity correction; i
+  · cf4dba2 declares: unattended · ruling100 and PR66 · root ordinary identity correction; i
+  ✗ 18917ea:
+      no landing-basis trailer — git parsed 0 trailer(s): none
+      no <hand>-Session trailer (§4.9)
+      no co-authored-by trailer (§4.9)
+  A TRAILER IS A KEY IN THE COMMIT MESSAGE'S LAST PARAGRAPH.
+  A blank line above a key puts it OUTSIDE the trailer block and
+  git does not parse it. Keep the declaration, the session and
+  the attribution CONTIGUOUS, with no blank line between them.
+• digests: ✓ 0 claim(s) added, 0 checkable against the tree
+• person-data: ✓ clean over 533 added line(s) in 3 file(s) (packages/spine/pii.py; exemptions: 1 row(s) from packages/spine/tests/test_fictional_register.py)
+
+check_landing: ✗ REFUSED — check(s) 3

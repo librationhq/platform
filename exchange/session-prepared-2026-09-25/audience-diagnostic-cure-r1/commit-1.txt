@@ -1,0 +1,12 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: witness partial history and normal deletion failures
+
+Add two methods from the independent source refusal. Against unchanged52e3 product they produced four actual assertion failures, zero errors: partial nonempty/empty accounting falsely known, and both returned types permit ordinary slot deletion. Preserve all prior assertions, complete-accounting controls, raw declarations, and post-refusal result usability. Product correction has not yet been written in this history.
+
+Work manifest (git numstat):
+32	0	packages/spine/tests/test_audience_delta.py
+
+Landing-Basis: unattended · PR65 and ruling100 · root correction of AD64-1/2; independent recheck owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

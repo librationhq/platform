@@ -1,0 +1,200 @@
+[
+  {
+    "case": "partial-nonempty",
+    "checks": {
+      "input_unchanged": true,
+      "raw_H_binding_preserved": true,
+      "raw_history_preserved": true,
+      "exact_history_reason": true,
+      "b5_not_evaluated": true,
+      "delta_known": true
+    },
+    "passed": true,
+    "history_binding": {
+      "status": "not_evaluated",
+      "reasons": [
+        "incomplete-accounting-history"
+      ]
+    },
+    "H_binding": {
+      "completeness": "partial",
+      "context": {
+        "tenant_id": "example.edu",
+        "card_id": "fictional-card",
+        "notice_id": "fictional-notice",
+        "audience_idx": 0,
+        "lineage": "ordinary"
+      },
+      "generation": "H-gen"
+    },
+    "raw_history": {
+      "kind": "known",
+      "value": {
+        "mode": "complete-distinct-identities-unchanged-epoch-v1",
+        "completeness": "complete",
+        "approval_epoch": {
+          "kind": "known",
+          "value": {
+            "approval_id": "approval-one",
+            "epoch_id": "epoch-one"
+          }
+        },
+        "h_generation": {
+          "kind": "known",
+          "value": "H-gen"
+        },
+        "prior_generation": {
+          "kind": "known",
+          "value": "prior-gen"
+        },
+        "history_basis_ref": {
+          "kind": "known",
+          "value": "history-one"
+        }
+      }
+    }
+  },
+  {
+    "case": "partial-empty",
+    "checks": {
+      "input_unchanged": true,
+      "raw_H_binding_preserved": true,
+      "raw_history_preserved": true,
+      "exact_history_reason": true,
+      "b5_not_evaluated": true,
+      "delta_known": true
+    },
+    "passed": true,
+    "history_binding": {
+      "status": "not_evaluated",
+      "reasons": [
+        "incomplete-accounting-history"
+      ]
+    },
+    "H_binding": {
+      "completeness": "partial",
+      "context": {
+        "tenant_id": "example.edu",
+        "card_id": "fictional-card",
+        "notice_id": "fictional-notice",
+        "audience_idx": 0,
+        "lineage": "ordinary"
+      },
+      "generation": "H-gen"
+    },
+    "raw_history": {
+      "kind": "known",
+      "value": {
+        "mode": "complete-distinct-identities-unchanged-epoch-v1",
+        "completeness": "complete",
+        "approval_epoch": {
+          "kind": "known",
+          "value": {
+            "approval_id": "approval-one",
+            "epoch_id": "epoch-one"
+          }
+        },
+        "h_generation": {
+          "kind": "known",
+          "value": "H-gen"
+        },
+        "prior_generation": {
+          "kind": "known",
+          "value": "prior-gen"
+        },
+        "history_basis_ref": {
+          "kind": "known",
+          "value": "history-one"
+        }
+      }
+    }
+  },
+  {
+    "case": "unknown-H",
+    "checks": {
+      "input_unchanged": true,
+      "raw_H_binding_preserved": true,
+      "raw_history_preserved": true,
+      "exact_history_reason": true,
+      "b5_not_evaluated": true,
+      "delta_known": true
+    },
+    "passed": true,
+    "history_binding": {
+      "status": "not_evaluated",
+      "reasons": [
+        "unknown-accounting-generation"
+      ]
+    },
+    "H_binding": {
+      "completeness": "unknown",
+      "context": {
+        "tenant_id": "example.edu",
+        "card_id": "fictional-card",
+        "notice_id": "fictional-notice",
+        "audience_idx": 0,
+        "lineage": "ordinary"
+      },
+      "reason": "unavailable"
+    },
+    "raw_history": {
+      "kind": "known",
+      "value": {
+        "mode": "complete-distinct-identities-unchanged-epoch-v1",
+        "completeness": "complete",
+        "approval_epoch": {
+          "kind": "known",
+          "value": {
+            "approval_id": "approval-one",
+            "epoch_id": "epoch-one"
+          }
+        },
+        "h_generation": {
+          "kind": "known",
+          "value": "H-gen"
+        },
+        "prior_generation": {
+          "kind": "known",
+          "value": "prior-gen"
+        },
+        "history_basis_ref": {
+          "kind": "known",
+          "value": "history-one"
+        }
+      }
+    }
+  },
+  {
+    "case": "unknown-history",
+    "checks": {
+      "input_unchanged": true,
+      "raw_H_binding_preserved": true,
+      "raw_history_preserved": true,
+      "exact_history_reason": true,
+      "b5_not_evaluated": true,
+      "delta_known": true
+    },
+    "passed": true,
+    "history_binding": {
+      "status": "not_evaluated",
+      "reasons": [
+        "unknown-history"
+      ]
+    },
+    "H_binding": {
+      "completeness": "complete",
+      "context": {
+        "tenant_id": "example.edu",
+        "card_id": "fictional-card",
+        "notice_id": "fictional-notice",
+        "audience_idx": 0,
+        "lineage": "ordinary"
+      },
+      "generation": "H-gen"
+    },
+    "raw_history": {
+      "kind": "unknown",
+      "reason": "unsupported_history"
+    }
+  }
+]

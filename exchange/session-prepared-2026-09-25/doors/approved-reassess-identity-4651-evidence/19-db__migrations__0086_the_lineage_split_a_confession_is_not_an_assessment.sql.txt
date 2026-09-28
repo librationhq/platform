@@ -1,0 +1,39 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0086_the_lineage_split_a_confession_is_not_an_assessment.sql
+Whole-source bytes: 4954
+Whole-source SHA256: 05e3b60c5b3ed66428a44188c9afbed1137c19b463e7daffcfce110364875020
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+45: -- `spine.impact_snapshots` is INSERT-only under an `ENABLE ALWAYS`
+46: -- trigger (0006) covering UPDATE, DELETE and TRUNCATE. DDL is lawful
+47: -- here — that guard binds DML, and the apply harness re-witnesses the
+48: -- rewrite refusal on a REAL row after this migration lands. Every
+49: -- existing snapshot and every existing notice reads `false`, which is
+50: -- exactly what it was: an ordinary assessment, an ordinary notice. No
+51: -- behaviour changes for anything that existed before this line.
+52: --
+53: -- **THAT LAST SENTENCE IS TRUE ONLY BECAUSE OF WHERE WE ARE, AND THE
+54: -- CONDITION BELONGS WITH IT.** It holds because NO PERSISTENT PRE-0086
+55: -- STORE EXISTS — T0, ephemeral containers, every database in this repo
+56: -- built from migration zero on each run. Where a pre-0086 row DID
+57: -- survive, the backfill would not be free: a confession sealed before
+58: -- this line has no marker to carry, so `DEFAULT false` would silently
+59: -- re-class it as an ORDINARY assessment — and it would then be eligible
+60: -- to be bound by an ordinary approval, which is P1-1 above, restored by
+61: -- the very column that closes it. Nothing to backfill today; the day
+62: -- there is, this column is a migration with a WHERE clause, not a
+63: -- default.
+64: 
+65: BEGIN;
+66: 
+67: ALTER TABLE spine.impact_snapshots
+68:     ADD COLUMN harm_correction boolean NOT NULL DEFAULT false;
+69: 
+70: COMMENT ON COLUMN spine.impact_snapshots.harm_correction IS
+71:     'The LINEAGE this sealed audience belongs to. false = an ordinary '
+72:     '§5.5 assessment (who is affected?); true = a confession''s audience '
+73:     '(who did we harm?), minted by notify/confession.py from a human''s '
+74:     'naming. Every "the card''s newest snapshot" read filters on it, so '
+75:     'an assessment can never bind a confession''s audience and a '
+76:     'confession is never stranded by an assessment sealing beside it.';
+77: 
+78: ALTER TABLE spine.notices

@@ -1,0 +1,99 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0006_approvals_and_projections.sql
+Whole-source bytes: 10667
+Whole-source SHA256: cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: -- 0006_approvals_and_projections.sql — the named-human approval machinery
+2: -- (§5.6's three locks, schema leg) + the projection tables (G-5 slice 6).
+3: --
+4: -- Laws carried: the approval row IS lock 2 (approver identity + recorded
+5: -- reason + timestamp + the canonical rendering artifact's hash, the artifact
+6: -- itself k-thresholded refs — never inline names, D-022/B-11); the triad
+7: -- completes — notices.approval_id gains its tenant-coherent FK leg
+8: -- (G5S3-2's second half, the 0006 docket); X-3's tagged union as token
+9: -- rows (case binds the exact set; addition_policy binds the envelope);
+10: -- the per-card CREATE LEASE is a primary key (one writer per card, ever —
+11: -- B-15); delivery projections carry 5.6a's HONESTY CEILING as a CHECK
+12: -- (email/SMS can never claim confirmed_read — the table refuses the lie);
+13: -- impact snapshots pin their release + digests (SEC-3/B-6);
+14: -- declared dependencies carry the dependency, NEVER the diagnosis.
+15: 
+16: BEGIN;
+17: 
+18: CREATE TABLE spine.approvals (
+19:     approval_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+20:     tenant_id      uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+21:     card_id        uuid NOT NULL,
+22:     approver_ref   text NOT NULL,
+23:     reason         text NOT NULL,
+24:     approved_at    timestamptz NOT NULL DEFAULT now(),
+25:     rendering_hash bytea NOT NULL,
+26:     -- count + criteria trace + k-thresholded sample BY REFERENCE only:
+27:     artifact       jsonb NOT NULL,
+28:     snapshot_digest bytea,
+29:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id)
+30: );
+31: 
+32: ALTER TABLE spine.approvals ENABLE ROW LEVEL SECURITY;
+33: ALTER TABLE spine.approvals FORCE ROW LEVEL SECURITY;
+34: CREATE POLICY tenant_isolation ON spine.approvals
+35:     USING (tenant_id = spine.current_tenant());
+36: 
+37: ALTER TABLE spine.approvals ADD CONSTRAINT approvals_tenant_approval_unique
+38:     UNIQUE (tenant_id, approval_id);
+39: 
+40: -- the triad's FK leg (tenant-coherent; NULL for drafts — the row-local
+41: -- approval_before_flight CHECK from 0004 already refuses in-flight NULLs):
+42: ALTER TABLE spine.notices ADD CONSTRAINT notices_tenant_approval_fkey
+43:     FOREIGN KEY (tenant_id, approval_id)
+44:     REFERENCES spine.approvals (tenant_id, approval_id);
+45: 
+125:         state <> 'confirmed_read' OR channel IN ('in_app','push','voice'))
+126: );
+127: 
+128: ALTER TABLE spine.delivery_projections ENABLE ROW LEVEL SECURITY;
+129: ALTER TABLE spine.delivery_projections FORCE ROW LEVEL SECURITY;
+130: CREATE POLICY tenant_isolation ON spine.delivery_projections
+131:     USING (tenant_id = spine.current_tenant());
+132: 
+133: CREATE TABLE spine.impact_snapshots (
+134:     snapshot_id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+135:     tenant_id          uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+136:     card_id            uuid NOT NULL,
+137:     criteria_version   text NOT NULL,
+138:     graph_release_ref  text NOT NULL REFERENCES spine.releases (release_id),
+139:     memberships_digest bytea NOT NULL,
+140:     threshold_versions jsonb NOT NULL,
+141:     recipient_count    integer NOT NULL,
+142:     inclusion_traces   jsonb NOT NULL DEFAULT '[]',
+143:     created_at         timestamptz NOT NULL DEFAULT now(),
+144:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id)
+145: );
+146: 
+147: ALTER TABLE spine.impact_snapshots ENABLE ROW LEVEL SECURITY;
+148: ALTER TABLE spine.impact_snapshots FORCE ROW LEVEL SECURITY;
+149: CREATE POLICY tenant_isolation ON spine.impact_snapshots
+150:     USING (tenant_id = spine.current_tenant());
+151: 
+152: -- Goal §4.6 descended (D-047): the dependency, NEVER the diagnosis — no
+153: -- reason/condition/diagnosis column exists by design; member-visible and
+154: -- revocable (E10.6) via revoked_at.
+155: CREATE TABLE spine.declared_dependencies (
+183: --    an approval is never edited (invalidation opens a FRESH gate); a
+184: --    sealed snapshot's digests never move; the closed literal vocabulary,
+185: --    issued checkpoints, and supersession records are versioned-append
+186: --    surfaces. DECIDED MUTABLE, with the mutating columns named: reports
+187: --    (shield_level re-evaluates at route — §5.0/B-16) and report_media
+188: --    (scan_state advances pending→cleared|quarantined); their record-grade
+189: --    truth rides the proof events, not row history. ──────────────────────
+190: CREATE TRIGGER approvals_insert_only
+191:     BEFORE UPDATE OR DELETE OR TRUNCATE ON spine.approvals
+192:     FOR EACH STATEMENT EXECUTE FUNCTION spine.forbid_release_mutation();
+193: ALTER TABLE spine.approvals ENABLE ALWAYS TRIGGER approvals_insert_only;
+194: CREATE TRIGGER impact_snapshots_insert_only
+195:     BEFORE UPDATE OR DELETE OR TRUNCATE ON spine.impact_snapshots
+196:     FOR EACH STATEMENT EXECUTE FUNCTION spine.forbid_release_mutation();
+197: ALTER TABLE spine.impact_snapshots ENABLE ALWAYS TRIGGER impact_snapshots_insert_only;
+198: CREATE TRIGGER event_literals_insert_only
+199:     BEFORE UPDATE OR DELETE OR TRUNCATE ON spine.event_literals
+200:     FOR EACH STATEMENT EXECUTE FUNCTION spine.forbid_release_mutation();

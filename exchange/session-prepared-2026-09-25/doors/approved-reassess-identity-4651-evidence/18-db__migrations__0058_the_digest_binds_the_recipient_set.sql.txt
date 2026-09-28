@@ -1,0 +1,51 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0058_the_digest_binds_the_recipient_set.sql
+Whole-source bytes: 2454
+Whole-source SHA256: 2a688b0dff1ea1fa630b9bc9276f9609a5abda2a284d84cb9583bca77e943e8e
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: -- 0058_the_digest_binds_the_recipient_set.sql
+2: --
+3: -- A door refused `0057`'s comment on `memberships_digest`, and it was
+4: -- right. `0057` said the column *"digests the membership-sourced
+5: -- reasons only… declared dependencies are deliberately NOT in it"* —
+6: -- and measured, that made a **one-identity swap under constant count
+7: -- produce a BYTE-IDENTICAL digest** when the swapped person was a
+8: -- declaration holder.
+9: --
+10: -- §5.6 names that exact case as a negative acceptance criterion: *"a
+11: -- one-identity swap under constant count and sample must FAIL approval
+12: -- verification"*, and *"the approval binds the recipient SET, not a
+13: -- summary"*. So the failure landed on the `high_need` class — §5.5's
+14: -- *"people most at risk"* — which is the worst possible place for it.
+15: --
+16: -- **THE COLUMN'S NAME IS NARROWER THAN ITS DUTY.** `0057` reasoned from
+17: -- the name; the duty comes from §5.6. The digest commits to EVERY
+18: -- reason now, membership and declaration alike, and each entry records
+19: -- which kind it was so the two cannot be swapped for one another.
+20: --
+21: -- **AND THE DIGEST IS NORMALIZED TO UTC.** `as_of` is `timestamptz`,
+22: -- which psycopg renders in the SESSION's timezone — so the same
+23: -- evidence digested three different ways under UTC, America/New_York
+24: -- and Asia/Kolkata (measured). Nothing in this repo pins `TimeZone` and
+25: -- the snapshot recorded none, so a verifier on a differently-configured
+26: -- session would have concluded a truthful audience was tampered with.
+27: 
+28: BEGIN;
+29: 
+30: COMMENT ON COLUMN spine.impact_snapshots.memberships_digest IS
+31:     'A commitment to EVERY reason this assessment used — membership and '
+32:     'DECLARED alike, each tagged with which kind it was. The column '
+33:     'name is narrower than its duty: §5.6 says "the approval binds the '
+34:     'recipient SET, not a summary", and its negative AC is that "a '
+35:     'one-identity swap under constant count and sample must fail '
+36:     'approval verification". 0057 scoped this to memberships by '
+37:     'reasoning from the NAME, and a door then swapped one declaration '
+38:     'holder for another under constant count and got a byte-identical '
+39:     'digest — on the high_need class. Timestamps are normalized to UTC '
+40:     'before hashing, because `timestamptz` renders in the SESSION''s '
+41:     'timezone and nothing here pins one.';
+42: 
+43: INSERT INTO spine.schema_migrations (version, file_sha256)
+44: VALUES ('0058', '(computed by the apply harness at apply time)');
+45: 
+46: COMMIT;

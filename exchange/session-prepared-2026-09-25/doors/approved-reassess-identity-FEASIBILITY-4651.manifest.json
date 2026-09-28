@@ -1,0 +1,143 @@
+*Landed copy: 27 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+{
+  "author": "Codex checker4651",
+  "purpose": "Read-only feasibility and exact public source receipts; not execution evidence",
+  "artifacts": [
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-FEASIBILITY-4651.md",
+      "bytes": 16993,
+      "sha256": "67f719b4b6935976be025bf5f7650aede0aaf44ce27fdb7150b5b36698766b16"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/01-packages__spine__notify__reassess.py.txt",
+      "bytes": 16130,
+      "sha256": "5ffffb244095cca8fde06a6db55b44f8b6f3b471cce1f82bce06a69a8474b51d"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/02-packages__spine__tests__test_reassess.py.txt",
+      "bytes": 13360,
+      "sha256": "aca69be36c0ccf8f47d66b733aa9f4d770ea34d6fa5eb264350ec8f347f59b07"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/03-packages__spine__criteria__people.py.txt",
+      "bytes": 40894,
+      "sha256": "2151473cc5977556f1404cc478fed8d35fd526506d6aad1843ce57265e20fca9"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/04-packages__spine__notify__draft.py.txt",
+      "bytes": 5895,
+      "sha256": "98b3ae5855fbdd7a84dd1113db6970eff0b16a7f4d8674350f64a503092f73e5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/05-packages__spine__notify__compose.py.txt",
+      "bytes": 16919,
+      "sha256": "dd4b6c20847d5ef39927967448041b16b496740912b1a3920e7ff7de8a45cde2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/06-packages__spine__notify__send.py.txt",
+      "bytes": 4949,
+      "sha256": "ec74afe9dec65a39e005374fbc117667e6ce77332800139298268316f54f32ae"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/07-packages__spine__notify__token.py.txt",
+      "bytes": 1914,
+      "sha256": "77cbc29546fc753c1b4b096b8d2acb76249e85ed527d957b6d7a769b1b807b5a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/08-packages__spine__notify__locking.py.txt",
+      "bytes": 2344,
+      "sha256": "9e8a9e1f0063b936b55ed9d536899b42aa0dbc923c4317b23721e70a1a9dde8c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/09-packages__spine__tests__test_writer_order.py.txt",
+      "bytes": 13312,
+      "sha256": "f4b0c41df2d8f6bf73d424729db5bafbe8f2a882195cd280a4e7b7ab6f44b00c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/10-packages__spine__tests__test_memberships.py.txt",
+      "bytes": 3141,
+      "sha256": "729796a70556d1c1eb2ca018c03967e541d5c1588a6a4b1f37561e312f01fe29"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/11-db__migrations__0006_approvals_and_projections.sql.txt",
+      "bytes": 5574,
+      "sha256": "7ec12c89697b4da73ac2abe922fe6b5bd187d9f9b96d895cee1a1a7a241a7d9c"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/12-db__migrations__0007_retention_and_residue.sql.txt",
+      "bytes": 9748,
+      "sha256": "242f6b36ad491a6d3b0968828316b677fa3f79c219e95aef683260a3444e7cf4"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/13-db__migrations__0050_the_memberships_mirror.sql.txt",
+      "bytes": 3829,
+      "sha256": "79d450ad27edbb412ae4c1af51096ce9cca1793e5a1b62ddef61e825ed1ce009"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/14-db__migrations__0051_the_map_assembled_across_relations.sql.txt",
+      "bytes": 4834,
+      "sha256": "dbe879b0103c940800da83f0e0b9d6fca4e624c484460fc59f5501f3dc9600c2"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/15-db__migrations__0054_a_declaration_is_the_members_own.sql.txt",
+      "bytes": 6276,
+      "sha256": "f800b1f6a2d935d4f405b5b341c0ef3e7d6e0e2078a80acfff24c84fa0e2a5e5"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/16-db__migrations__0055_a_revocation_can_be_made_but_not_moved.sql.txt",
+      "bytes": 5828,
+      "sha256": "498dbca1a061f65f981afdd3bd61d53130e1cadb978f0b75085b1910d9e5ec61"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/17-db__migrations__0057_the_snapshot_says_what_it_counts.sql.txt",
+      "bytes": 3188,
+      "sha256": "f8bc16ab487f4a471a8dfd0a86241d71b7a642c60165270dfcb7df1f3abe19be"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/18-db__migrations__0058_the_digest_binds_the_recipient_set.sql.txt",
+      "bytes": 2934,
+      "sha256": "de322ae2287292d3e56b7507f69cd0cd5d58b78cedb00c541a21812b92348c41"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/19-db__migrations__0086_the_lineage_split_a_confession_is_not_an_assessment.sql.txt",
+      "bytes": 2298,
+      "sha256": "5d04b1ae2a390676c37488fa452483cb94165429f6276e4adf55c5204e5797da"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/20-ARCHITECTURE.md.txt",
+      "bytes": 9078,
+      "sha256": "8b649a66796fda2326e9b9611390b00960335aea4a1092fd5beb051789f6f8aa"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/21-DECISIONS.md.txt",
+      "bytes": 2941,
+      "sha256": "23fd0d9cad3d9a67545f998f1f3136e113f0878dc51c3d9e30412bc56501889a"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/22-fix_plan.md.txt",
+      "bytes": 5473,
+      "sha256": "72df9e1ed09434ac8b2bc72c8d3e7fa621bac3b28c29be77eb539edce9c437d7"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/23-tools__stranger_sources.json.txt",
+      "bytes": 2977,
+      "sha256": "e708cb9f02aff95f3f38edec3a76575460b0db3ecfc7b6c84ebff8d86e0caace"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/brief-original.md",
+      "bytes": 3798,
+      "sha256": "3dcfe8b1bd35b18fea57ead4f71d0459b17083c8ce564b344105fd1a05284591"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/release.json",
+      "bytes": 179,
+      "sha256": "7eb36b6f323d507ead0f2794a7e9d5203eb4f0e02c26fc4dc662dd28cd3c8a37"
+    },
+    {
+      "path": "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/approved-reassess-identity-4651-evidence/source-identities.json",
+      "bytes": 16854,
+      "sha256": "2ce00a1668932e13d883e870cfc3c793d839d4da773014099ee59e1a74586c4a"
+    }
+  ]
+}

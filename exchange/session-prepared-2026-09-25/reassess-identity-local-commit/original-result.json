@@ -1,0 +1,36 @@
+{
+  "base": "25b48aef2bdf9ff39e5f97ef9dab211c354ff136",
+  "head": "0f93cebe0385f16432175b3de9afd8d4a8546c19",
+  "tree": "5ad86502f6ebd325a9faca77f497d3349ab66177",
+  "commits": [
+    {
+      "head": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48",
+      "kind": "original tests-only commit missing required trailers; retained, not admissible"
+    },
+    {
+      "head": "cf4dba29c69fe3d992cfe2e4717dd3deabde0ea9",
+      "paths": [
+        "packages/spine/tests/test_reassess_identity.py"
+      ],
+      "numstat": "13\t3\tpackages/spine/tests/test_reassess_identity.py\n",
+      "time": "2026-09-28T14:25:40.181186+00:00"
+    },
+    {
+      "head": "0f93cebe0385f16432175b3de9afd8d4a8546c19",
+      "paths": [
+        "packages/spine/notify/reassess.py",
+        "ARCHITECTURE_MAP.md"
+      ],
+      "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n",
+      "time": "2026-09-28T14:25:41.436344+00:00"
+    }
+  ],
+  "all_five_exit": 1,
+  "numstat": "2\t1\tARCHITECTURE_MAP.md\n139\t37\tpackages/spine/notify/reassess.py\n392\t0\tpackages/spine/tests/test_reassess_identity.py\n",
+  "shortstat": "3 files changed, 533 insertions(+), 38 deletions(-)",
+  "clean": true,
+  "source_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+  "test_sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48",
+  "map_sha256": "6293b37e7546e5eb3f2f032651e705ac40bb70816bf06932209153dae0922cf7",
+  "completed": "2026-09-28T14:25:42.150920+00:00"
+}

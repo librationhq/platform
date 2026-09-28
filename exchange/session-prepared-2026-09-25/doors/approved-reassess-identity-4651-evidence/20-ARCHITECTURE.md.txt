@@ -1,0 +1,119 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:ARCHITECTURE.md
+Whole-source bytes: 155474
+Whole-source SHA256: 8791e968cc94a11060ee9a6936bf87c3e5e2d5ec17c0bd2f690d58eee507c0d9
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+437: **The living audience (cures S3-5; guarded per D-026, curing B-2):** while a
+438: notice is `notice_active`, the recipient set is **recomputed on membership
+439: delta and on a standing cadence** — with asymmetric autonomy: **additions**
+440: (the wheelchair user assigned to the affected dorm on day 4) ride the
+441: standing approval and receive the current notice; **removals NEVER
+442: auto-apply to an active notice** — a departure is a *proposed narrowing*,
+443: queued for operator ratification under the same floor-1 scrutiny as any
+444: narrowing, because a truncated batch file must never silently drop residents
+445: from a live safety audience. A **magnitude anomaly guard** parks any single
+446: delta > 5% of the audience or > 25 members (Registry seeds) in either
+447: direction for a human; adapter `sync_degraded` or freshness anomalies freeze
+448: removals entirely. **The guard is calendar-aware (cures BS-28 — move-in,
+449: add/drop, and end-of-semester churn exceed the bands BY CONSTRUCTION):**
+450: the tenant's ratified academic calendar declares expected-churn windows;
+451: inside one, the anomaly bands widen to the window's ratified values (or
+452: deltas route to a scheduled batch-review lane) so the registrar's normal
+453: tides don't bury the operator in false parks — while OUTSIDE a declared
+454: window the tight bands hold, and a mid-semester 30% swing is still exactly
+455: the anomaly the guard exists to park. **What the window does NOT widen
+456: (W7-P3b — the guards that make this safe are named as unwidened):** SEC-7's
+457: addition-provenance checks and identity-diff re-touch, B-5's approved-
+458: audience envelope band (§5.6, calendar-blind by design), and the
+459: removals-freeze on `sync_degraded` all hold at full strength inside a churn
+460: window — the window relaxes the false-park nuisance, never the approval or
+461: provenance physics; the residual alarm load that shifts onto SEC-7's
+462: re-touch during move-in is a named, accepted cost. **THE
+463: ENDPOINT-INVALIDATION LAW (cures FX-6 — the founder lane found the
+464: never-auto-remove rule guarding the wrong thing in one case: a REASSIGNED
+465: or closed reach handle held active pending ratification is not protected
+466: coverage, it is disclosure to the wrong receiver):** the D-026 rule governs
+467: the **obligation** (who is owed reach), never the **endpoint** (where reach
+468: currently lands). A handle invalidated by identity lifecycle — reassigned,
+469: closed, confirmed-departed, channel-opt-out — is **suppressed immediately
+470: and audibly** (`delivery.endpoint_suppressed{reason}`, no ratification
+471: wait); the audience obligation **survives suppression untouched** and opens
+472: a restore-reach waiting task on the W3-2 clock class (valid handle,
+473: alternate channel, or coordinator relay — the person is still owed the
+474: notice). Only narrowing the obligation itself takes the ratification path
+475: above. Negative AC: a reassigned fictional handle receives zero further
+476: protected sends while its member remains in the obligation set with an
+477: open restore-reach task.** Each delta seals as `impact.reassessed{delta, cause,
+478: ratified_by?}` — `ratified_by` mandatory on every removal — and inherits the
+479: standing approval only within these guards; any criteria or content change
+480: still invalidates per §5.6. The proof
+582:    read surface is **purpose-bound and access-logged** exactly as the §5.6
+583:    audience views are — a sealed snapshot is not a back-door person-locator
+584:    (the §5.5 anti-locating guard extends to snapshot reads); the snapshot
+585:    *decision record* rides the proof-log schedule, its referenced
+586:    person-content rides the membership class clock (D-023.1) and shreds on it.
+587:    Any
+588:    change to content or criteria after approval **invalidates it** — with a
+589:    lifecycle-aware semantics (cures B-4 companion): on a `draft`/`approved`
+590:    notice not yet dispatched, invalidation returns it to `pending_approval`;
+591:    on an **already-active notice** (recipients reached), a criteria/content
+592:    change is a **correction cycle** — it opens a `corrected` notice revision
+593:    whose approval is a fresh gate and whose dispatch re-notifies the affected
+594:    recipients through the delivery machinery, never a silent rewrite of a
+595:    notice people have already seen. Membership-delta recomputation under
+596:    unchanged criteria rides the standing approval within the §5.6 cap band
+597:    (B-5); removals are operator-gated (§5.5, B-2).
+598:    > **AS BUILT (2026-08-21, Book II §8.4 D-4):** the column is **nullable**
+599:    > (`db/migrations/0003_cards_and_tuple.sql:121`), the foreign key is
+600:    > **composite and tenant-coherent** — `FOREIGN KEY (tenant_id,
+601:    > approval_id) REFERENCES spine.approvals (tenant_id, approval_id)`
+630: digest, or byte-reproducibility is a fiction) — from which the enumerated
+631: recipient set is byte-reproducible — not merely "content + count + sample."
+632: (Byte-reproduction *from source rows* is time-bounded by D-023's mirror-row
+633: aging; **digest verification against the sealed snapshot persists beyond
+634: it** — the durable proof property is the verification, and the sentence says
+635: which is which — cures W4-P3c.) Two different
+636: audiences of equal size and matching sample can no longer collide to the same
+637: approval; "a named human approved *these specific people*" becomes a *proven*
+638: property, not an asserted one (negative AC: a one-identity swap under constant
+639: count and sample must fail approval verification). **Audience additions carry
+640: provenance, not just magnitude (cures SEC-7):** the B-2 magnitude guard checks
+641: size; additions to a live notice additionally carry the **same freshness +
+642: provenance checks as the criteria engine's initial computation**, and net
+643: identity-diff growth past a small threshold re-touches the approver even below
+644: the magnitude band — a poisoned SIS feed cannot inject attacker-chosen
+645: recipients into an approved, institution-trusted send. **AND THE AUTHORIZATION
+646: IS A TAGGED UNION (cures X-3, the foreign lineage's P0 — one token cannot
+647: bind both a frozen exact set and a changed set — converged with its H-2
+648: seam):** the **CaseApprovalToken** binds the exact set (the SEC-3 snapshot
+649: digest, the render-hash recheck, the one-identity-swap negative test — all
+650: intact and unchanged for the set as approved); at approval the named human
+651: ALSO signs an explicit **AdditionPolicyToken** — criteria version + tolerance
+652: bands + template + expiry + revocation + the approver's identity — and every
+653: living-audience ADDITION validates against the POLICY token's hash (never
+654: the case token's frozen digest), sealing
+655: `notice.addition_dispatched{policy_ref, member_ref}` per person. Two
+656: authorization semantics, two objects, one fail-closed validator on the send
+657: worker; a swap still fails the case token; an addition outside the policy's
+658: bands parks for a fresh case approval. The policy rung's broader use
+659: (H-2's `notice-within-policy`) remains a later, evidence-earned trust-ladder
+660: rung — v1 scope is the addition envelope only.**
+661: 
+662: **The approval is per-assertion ratification (cures X-4, the foreign
+663: lineage's P0 — the truth-before-action law had no mechanical transition on
+664: the happy path):** the canonical rendering artifact ENUMERATES the notice's
+691: **Cap × living-recompute × standing approval (cures B-5):** the approval seals
+692: an **approved audience envelope** — the count and the criteria as approved,
+693: not just a sample. The send worker checks *cumulative* audience against the
+694: blast-radius cap AND against the approved count + a tolerance band (Registry
+695: seed: +10% or +20 members). Growth within the band rides the standing approval;
+696: growth **beyond** it (recompute, doubt-expansion cascade, or a graph-release
+697: addition) **parks the delta and re-shows the approver the current audience** —
+698: no send to a materially larger population than a human actually blessed, and
+699: the approver's sealed artifact can never diverge arbitrarily from reality.
+700: **This band is calendar-blind by design (W7A-7):** §5.5's churn windows widen
+701: only the impact lane's anomaly bands; the approval envelope re-parks at its
+702: fixed tolerance even during move-in — approval integrity over operator
+703: convenience, and the extra churn-window re-shows are a named cost, absorbed
+704: where possible by the scheduled batch-review lane upstream.
+705: **Doubt-expansion has a ceiling:** any expansion whose resolved set exceeds a

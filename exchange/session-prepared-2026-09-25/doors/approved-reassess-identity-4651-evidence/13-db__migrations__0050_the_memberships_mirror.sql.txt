@@ -1,0 +1,76 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0050_the_memberships_mirror.sql
+Whole-source bytes: 8782
+Whole-source SHA256: 63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+70: -- the allowance belongs HERE as a ratified value, not as a constant I
+71: -- picked.
+72: 
+73: BEGIN;
+74: 
+75: CREATE TABLE spine.memberships (
+76:     membership_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+77:     tenant_id     uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+78: 
+79:     -- THE PAIR THAT IS THE MAP. Neither locates anyone alone.
+80:     member_ref    text NOT NULL,
+81:     -- A plain ref, NOT a foreign key into `spine.graph_nodes` — the
+82:     -- sibling `spine.declared_dependencies.target_ref` (0006) is the
+83:     -- incumbent idiom and it is right: graph nodes are RELEASE-scoped,
+84:     -- so an FK would orphan every membership the day a release is
+85:     -- ratified. The engine resolves refs against the PINNED release at
+86:     -- assessment time, which is what §5.5's B-6 cure already records in
+87:     -- `spine.impact_snapshots.graph_release_ref`.
+88:     entity_ref    text NOT NULL,
+89: 
+90:     relation      text NOT NULL,
+91:     valid_from    timestamptz NOT NULL,
+92:     valid_to      timestamptz,                     -- NULL = still true
+93:     source        text NOT NULL,
+94:     as_of         timestamptz NOT NULL,
+95:     mirrored_at   timestamptz NOT NULL DEFAULT now(),
+96: 
+97:     -- §5.5 names the SIS relations. `meeting` is absent BY DECISION;
+98:     -- see the header.
+99:     CONSTRAINT memberships_relation_is_a_named_sis_relation
+100:         CHECK (relation IN ('residence', 'registration', 'role')),
+101: 
+102:     CONSTRAINT memberships_member_ref_is_a_name
+103:         CHECK (member_ref ~ '^[!-~]{1,64}$'),
+104:     CONSTRAINT memberships_entity_ref_is_a_name
+105:         CHECK (entity_ref ~ '^[!-~]{1,64}$'),
+106:     CONSTRAINT memberships_source_is_a_name
+107:         CHECK (source ~ '^[!-~]{1,64}$'),
+108: 
+109:     -- A closed window runs forward. An open one is the common case.
+110:     CONSTRAINT memberships_validity_runs_forward
+111:         CHECK (valid_to IS NULL OR valid_to > valid_from),
+112: 
+113:     -- ③ above: freshness cannot be claimed from the future.
+114:     CONSTRAINT memberships_as_of_precedes_the_mirroring
+115:         CHECK (as_of <= mirrored_at),
+116: 
+117:     CONSTRAINT memberships_valid_from_is_a_real_world_clock
+118:         CHECK (valid_from >= '2000-01-01Z' AND valid_from < '2100-01-01Z'),
+119:     CONSTRAINT memberships_valid_to_is_a_real_world_clock
+120:         CHECK (valid_to IS NULL
+121:                OR (valid_to >= '2000-01-01Z' AND valid_to < '2100-01-01Z')),
+122:     CONSTRAINT memberships_as_of_is_a_real_world_clock
+123:         CHECK (as_of >= '2000-01-01Z' AND as_of < '2100-01-01Z'),
+124:     CONSTRAINT memberships_mirrored_at_is_a_real_world_clock
+125:         CHECK (mirrored_at >= '2000-01-01Z' AND mirrored_at < '2100-01-01Z')
+126: );
+127: 
+128: ALTER TABLE spine.memberships ENABLE ROW LEVEL SECURITY;
+129: ALTER TABLE spine.memberships FORCE ROW LEVEL SECURITY;
+130: CREATE POLICY tenant_isolation ON spine.memberships
+131:     USING (tenant_id = spine.current_tenant());
+132: 
+133: -- **NO GRANT.** Deliberate and load-bearing: there is no console
+134: -- projection of this table and no reader role, because §5.5 says the
+135: -- only lawful path is the criteria engine's typed joins. The absence is
+136: -- the mechanism, and `test_memberships` proves it over every role the
+137: -- cluster has rather than over a list.
+138: 
+139: -- The engine's own access shape: resolve a card's entities to people,
+140: -- as-valid-in-the-window. Indexed for the join the engine actually

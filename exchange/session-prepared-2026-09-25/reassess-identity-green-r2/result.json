@@ -1,0 +1,67 @@
+{
+  "started": "2026-09-28T14:23:28.360862+00:00",
+  "completed": "2026-09-28T14:24:17.332955+00:00",
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "packages.spine.tests.test_reassess_identity",
+    "packages.spine.tests.test_reassess",
+    "packages.spine.tests.test_writer_order"
+  ],
+  "pid": 60122,
+  "returncode": 0,
+  "reaped": true,
+  "timeout": false,
+  "elapsed_seconds": 48.705184083024506,
+  "owned_containers": {
+    "5dca4d453484dc763206796df1ae76194c4c949b3ddfeccbcecc116b0f7efbfa": [
+      "bcc737cbd705fa38c699ba947dc6a0dba064292fb52a760499e73f77f7cdee43"
+    ],
+    "ed263909c8ec55b7e56266c37b6c7b2dab7aff0895e3061f7ff8b2a4478bc145": [
+      "3b39e33d4d95dccb832a0627860896ef8f6c5a7440ed45da19b0f636ee8b3c89"
+    ],
+    "55381ad7a457cf78939a9cdedef55d26b8be774f17d04612d247125e8e9063ef": [
+      "bbb21d17a46b673deef3a83fd48b68d3703b88496534debc88131c997cbdb7b7"
+    ]
+  },
+  "cleanup": [
+    {
+      "kind": "container",
+      "id": "5dca4d453484dc763206796df1ae76194c4c949b3ddfeccbcecc116b0f7efbfa",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "bcc737cbd705fa38c699ba947dc6a0dba064292fb52a760499e73f77f7cdee43",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "ed263909c8ec55b7e56266c37b6c7b2dab7aff0895e3061f7ff8b2a4478bc145",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "3b39e33d4d95dccb832a0627860896ef8f6c5a7440ed45da19b0f636ee8b3c89",
+      "absent": true
+    },
+    {
+      "kind": "container",
+      "id": "55381ad7a457cf78939a9cdedef55d26b8be774f17d04612d247125e8e9063ef",
+      "absent": true
+    },
+    {
+      "kind": "volume",
+      "id": "bbb21d17a46b673deef3a83fd48b68d3703b88496534debc88131c997cbdb7b7",
+      "absent": true
+    }
+  ],
+  "monitor_errors": [],
+  "port_free_after": true,
+  "product_sha256": "6a986ec6e05bcacff7744ed944cb3a40484eedec705c976124a649ed8c49cad3",
+  "test_sha256": "7fe2e133c5c18e755bf34cd44f0261b8444bf3ad231af53f75114a99c1a4ad48",
+  "head": "18917ea8b5c2bb7f0a9c11cb6cdb7f2f8175ce48"
+}

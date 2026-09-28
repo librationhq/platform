@@ -1,0 +1,46 @@
+{
+  "timestamp": "2026-09-28T14:23:29.206Z",
+  "ordinal": 15585,
+  "type": "event_msg",
+  "payload": {
+    "type": "token_count",
+    "info": {
+      "total_token_usage": {
+        "input_tokens": 255729165,
+        "cached_input_tokens": 249665792,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1213767,
+        "reasoning_output_tokens": 406261,
+        "total_tokens": 256942932
+      },
+      "last_token_usage": {
+        "input_tokens": 127162,
+        "cached_input_tokens": 123264,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1015,
+        "reasoning_output_tokens": 327,
+        "total_tokens": 128177
+      },
+      "model_context_window": 258400
+    },
+    "rate_limits": {
+      "limit_id": "base_model_inference",
+      "limit_name": "gpt-reserve",
+      "primary": {
+        "used_percent": 0.0,
+        "window_minutes": 10080,
+        "resets_at": 1791210153
+      },
+      "secondary": null,
+      "credits": {
+        "has_credits": false,
+        "unlimited": false,
+        "balance": "0"
+      },
+      "individual_limit": null,
+      "spend_control_reached": null,
+      "plan_type": "pro",
+      "rate_limit_reached_type": null
+    }
+  }
+}

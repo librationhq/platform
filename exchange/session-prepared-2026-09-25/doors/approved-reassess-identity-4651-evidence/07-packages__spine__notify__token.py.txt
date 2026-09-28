@@ -1,0 +1,33 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:packages/spine/notify/token.py
+Whole-source bytes: 25480
+Whole-source SHA256: cdeefa6c2cd7cdaca35c34760d4a1cd2caebe65a7e74ac4d7115c8b0c19665ac
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+429:     with conn.cursor() as cur:
+430:         assert_session_tenant(cur, tenant_id)
+431:         cur.execute(
+432:             # **`::text`, NOT THE PARSED VALUE — a door demonstrated a
+433:             # COLLISION.** psycopg loads `jsonb` numerics through
+434:             # `json.loads` into float64, so `{"magnitude_seed": 0.05}`
+435:             # and `{"magnitude_seed": 0.05000000000000000001}` — which
+436:             # Postgres itself calls UNEQUAL — collapsed to the same
+437:             # Python value and committed identically, measured. §5.6
+438:             # says a retuned threshold "must break the digest, or
+439:             # byte-reproducibility is a fiction". Postgres has already
+440:             # canonicalized this column; re-encoding a lossy parse of it
+441:             # threw that away. Asking for the text keeps the
+442:             # canonicalization that exists — and deletes the `sort_keys`
+443:             # question entirely, along with the sabotage that survived it.
+444:             "SELECT criteria_version, graph_release_ref, memberships_digest, "
+445:             "threshold_versions::text FROM spine.impact_snapshots WHERE "
+446:             "tenant_id = %s AND snapshot_id = %s", (tenant_id, snapshot_id))
+447:         row = cur.fetchone()
+448:     if row is None:
+449:         raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
+450:     version, release, memberships, thresholds = row
+451:     return commit_fields((
+452:         version.encode(),
+453:         release.encode(),
+454:         bytes(memberships),
+455:         thresholds.encode(),
+456:     ))

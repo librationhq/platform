@@ -1,0 +1,14 @@
+*Landed copy: 1 address-shaped token(s) the person-data guard refuses (a vendor no-reply address, or a quoted decorator the guard reads as an address; never a person) are written as [an address-shaped token the person-data guard refuses, redacted]; fictional addresses at the registered example domains stay in this copy; nothing else differs from the report the agent wrote.*
+
+test: retain signed-notice guard in malformed-binding witness
+
+New local cut with required declarations. The original branch and its metadata refusal are retained unchanged. This preserves the original patch; it does not repeat or move the historical test run.
+
+(cherry picked from commit cf4dba29c69fe3d992cfe2e4717dd3deabde0ea9)
+
+Work manifest (git numstat):
+13	3	packages/spine/tests/test_reassess_identity.py
+
+Landing-Basis: unattended · ruling100 and PR66 · root ordinary identity correction; nonbuilder review owed
+Codex-Session: codex://threads/01a0e4cf-a8dd-7192-a269-3dc3f201f094
+Co-Authored-By: Codex <[an address-shaped token the person-data guard refuses, redacted]>

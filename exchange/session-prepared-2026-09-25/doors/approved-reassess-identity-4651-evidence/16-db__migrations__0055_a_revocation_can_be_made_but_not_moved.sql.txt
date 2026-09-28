@@ -1,0 +1,111 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0055_a_revocation_can_be_made_but_not_moved.sql
+Whole-source bytes: 5097
+Whole-source SHA256: 40bf93faf65127abb7f508d99fb2925e2f8d1a4b369e8810581fc8d308a3676b
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: -- 0055_a_revocation_can_be_made_but_not_moved.sql
+2: --
+3: -- A door refused `0054` on two counts, and both are about a member's
+4: -- own record.
+5: --
+6: -- ── ① `target_kind` WAS NOT IN THE IMMUTABILITY TUPLE ───────────────
+7: --
+8: -- `0054`'s trigger lists `(dep_id, tenant_id, member_ref, target_ref,
+9: -- relation, placed_at)` and **omits `target_kind`** — which `0006` calls
+10: -- *"D-047's descended type domain"*, i.e. HALF of the member's target.
+11: -- Measured: `UPDATE … SET target_kind = 'space'` landed.
+12: --
+13: -- **AND THE COMMIT THAT SHIPPED IT CONFESSED THE EXACT LESSON IT WAS
+14: -- BREAKING**: *"I MISSED AN INCUMBENT AGAIN — an ALTER in the same
+15: -- migration. GREP FOR THE INCUMBENT MEANS THE ALTERs TOO."* I found the
+16: -- column for the column-list witness and did not carry it four lines
+17: -- into the trigger. The trigger's own message — *"rewriting it leaves a
+18: -- row saying they asked for something they never asked for"* — is
+19: -- precisely what that UPDATE produces.
+20: --
+21: -- ── ② A REVOCATION COULD NOT BE UNDONE, BUT IT COULD BE MOVED ───────
+22: --
+23: -- `0054` refused only `NOT NULL → NULL`. Measured: a revocation moved
+24: -- BACKWARD in time; moved to 2099; stamped 2099 at INSERT; and
+25: -- re-stamped freely on an already-revoked row. `0051` closes a
+26: -- superseded belief outright; `0054` copied the constraint idiom and
+27: -- not that cure.
+28: --
+29: -- **BOTH DIRECTIONS ARE HARMS, AND THE BACKWARD ONE IS THE GRAVER.**
+30: -- `0054`'s DELETE branch exists because the record is *"the half an
+31: -- audit needs when someone was not warned"* — and moving a revocation
+32: -- BACKWARD manufactures exactly the alibi it was protecting against:
+33: -- the row now says the member had already withdrawn before the incident
+34: -- where nobody warned them. Forward is the mirror harm: the reader
+35: -- filters `revoked_at IS NULL`, so **a revocation dated 2099 removes a
+36: -- person from TODAY's audience** — a narrowing with nobody deciding to,
+37: -- which §5.5 forbids in every form.
+38: --
+39: -- So: a revocation may be MADE and never MOVED, it may not be dated in
+40: -- the future, and once made the declaration is CLOSED.
+41: --
+42: -- ── ③ AND TRUNCATE ERASED EVERY DECLARATION WITHOUT A WORD ──────────
+43: --
+44: -- `0054`'s trigger is `FOR EACH ROW`, which TRUNCATE does not fire.
+45: -- `0006` already guards its immutable class with a STATEMENT-level
+46: -- `OR TRUNCATE` companion; `0054` claimed "revoked, never deleted" with
+47: -- that half missing. Measured: 6 rows → 0.
+48: 
+49: BEGIN;
+50: 
+51: CREATE OR REPLACE FUNCTION spine.a_declaration_is_the_members_own()
+52: RETURNS trigger LANGUAGE plpgsql AS $$
+53: BEGIN
+54:     IF TG_OP = 'DELETE' THEN
+55:         RAISE EXCEPTION 'a declared dependency is a MEMBER''S OWN '
+56:             'statement and is revoked, never deleted: deleting it '
+57:             'destroys the record that they ever told us, which is the '
+58:             'half an audit needs when someone was not warned';
+59:     END IF;
+60:     IF OLD.revoked_at IS NOT NULL THEN
+61:         RAISE EXCEPTION 'this declaration was already revoked and is '
+62:             'CLOSED. A revocation may be MADE and never MOVED: moving '
+63:             'it backward manufactures the alibi that the member had '
+64:             'already withdrawn before an incident they were not warned '
+65:             'about, and moving it forward removes them from today''s '
+66:             'audience with nobody deciding to';
+67:     END IF;
+68:     IF NEW.revoked_at IS NOT NULL AND NEW.revoked_at > now() THEN
+69:         RAISE EXCEPTION 'a revocation is an act, not a schedule: a '
+70:             'future-dated one (%) would drop this member from TODAY''s '
+71:             'audience, which is a narrowing §5.5 forbids in every form',
+72:             NEW.revoked_at;
+73:     END IF;
+74:     -- `target_kind` IS in the tuple now: it is half of D-047's target.
+75:     IF (NEW.dep_id, NEW.tenant_id, NEW.member_ref, NEW.target_ref,
+76:         NEW.target_kind, NEW.relation, NEW.placed_at)
+77:        IS DISTINCT FROM
+78:        (OLD.dep_id, OLD.tenant_id, OLD.member_ref, OLD.target_ref,
+79:         OLD.target_kind, OLD.relation, OLD.placed_at) THEN
+80:         RAISE EXCEPTION 'what a member DECLARED is not rewritable — only '
+81:             'their own revocation may change. Rewriting it leaves a row '
+82:             'saying they asked for something they never asked for';
+83:     END IF;
+84:     RETURN NEW;
+85: END $$;
+86: 
+87: -- ③ the statement-level half `0006` already knew to write.
+88: CREATE FUNCTION spine.declarations_are_not_truncated()
+89: RETURNS trigger LANGUAGE plpgsql AS $$
+90: BEGIN
+91:     RAISE EXCEPTION 'declared dependencies are revoked, never erased: '
+92:         'TRUNCATE would remove every member''s standing request with no '
+93:         'record that they ever made one';
+94: END $$;
+95: 
+96: CREATE TRIGGER declared_dependencies_are_never_truncated
+97:     BEFORE TRUNCATE ON spine.declared_dependencies
+98:     FOR EACH STATEMENT
+99:     EXECUTE FUNCTION spine.declarations_are_not_truncated();
+100: ALTER TABLE spine.declared_dependencies
+101:     ENABLE ALWAYS TRIGGER declared_dependencies_are_never_truncated;
+102: 
+103: INSERT INTO spine.schema_migrations (version, file_sha256)
+104: VALUES ('0055', '(computed by the apply harness at apply time)');
+105: 
+106: COMMIT;

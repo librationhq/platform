@@ -1,0 +1,91 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0051_the_map_assembled_across_relations.sql
+Whole-source bytes: 9075
+Whole-source SHA256: e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+60: -- data, and a re-run batch is the ordinary case for an SIS mirror.
+61: -- No supersession: "the SIS changed its mind" had no representation, so
+62: -- a correction could only overwrite or delete — destroying the belief
+63: -- history the word BITEMPORAL promises and making
+64: -- `spine.impact_snapshots.memberships_digest` (sealed immutable at
+65: -- `0006`) unreproducible after any correction.
+66: 
+67: BEGIN;
+68: 
+69: -- ④ the natural key. A mirror re-run is the ordinary case; it must be
+70: -- idempotent, not additive.
+71: ALTER TABLE spine.memberships
+72:     ADD CONSTRAINT memberships_one_assertion_per_source_and_window
+73:         UNIQUE (tenant_id, member_ref, entity_ref, relation, valid_from,
+74:                 source);
+75: 
+76: -- ④ belief history: a correction SUPERSEDES, it does not overwrite.
+77: ALTER TABLE spine.memberships
+78:     ADD COLUMN superseded_at timestamptz;
+79: 
+80: ALTER TABLE spine.memberships
+81:     ADD CONSTRAINT memberships_superseded_at_is_a_real_world_clock
+82:         CHECK (superseded_at IS NULL
+83:                OR (superseded_at >= '2000-01-01Z'
+84:                    AND superseded_at < '2100-01-01Z')),
+85:     ADD CONSTRAINT memberships_supersession_follows_the_mirroring
+86:         CHECK (superseded_at IS NULL OR superseded_at >= mirrored_at);
+87: 
+88: CREATE FUNCTION spine.a_mirrored_belief_is_not_rewritten()
+89: RETURNS trigger LANGUAGE plpgsql AS $$
+90: BEGIN
+91:     IF TG_OP = 'DELETE' THEN
+92:         RAISE EXCEPTION 'a mirrored membership is a recorded BELIEF and '
+93:             'is not deletable: `impact_snapshots.memberships_digest` is '
+94:             'sealed immutable, so deleting the rows it digested makes a '
+95:             'sealed audience unreproducible. Supersede it instead';
+96:     END IF;
+97:     -- ② the source's own clock, checked against OURS.
+98:     IF TG_OP = 'INSERT' AND NEW.as_of > now() THEN
+99:         RAISE EXCEPTION 'a source cannot claim freshness from the '
+100:             'future: as_of % is later than now(). Freshness is '
+101:             '`now - as_of`, so this would make stale data look '
+102:             'infinitely fresh and switch §5.5''s doubt-expansion OFF — '
+103:             'the one direction that narrows an audience with nobody '
+104:             'deciding to', NEW.as_of;
+105:     END IF;
+106:     IF TG_OP = 'UPDATE' THEN
+107:         IF OLD.superseded_at IS NOT NULL THEN
+108:             RAISE EXCEPTION 'this belief was already superseded and is '
+109:                 'closed';
+110:         END IF;
+111:         IF (NEW.membership_id, NEW.tenant_id, NEW.member_ref,
+112:             NEW.entity_ref, NEW.relation, NEW.valid_from, NEW.valid_to,
+113:             NEW.source, NEW.as_of, NEW.mirrored_at)
+114:            IS DISTINCT FROM
+115:            (OLD.membership_id, OLD.tenant_id, OLD.member_ref,
+116:             OLD.entity_ref, OLD.relation, OLD.valid_from, OLD.valid_to,
+117:             OLD.source, OLD.as_of, OLD.mirrored_at) THEN
+118:             RAISE EXCEPTION 'a mirrored membership records WHAT A SOURCE '
+119:                 'SAID AND WHEN. Rewriting it in place destroys the '
+120:                 'belief history that makes a sealed audience '
+121:                 'reproducible — supersede it and mirror the correction '
+122:                 'as a new row';
+123:         END IF;
+124:     END IF;
+125:     RETURN NEW;
+126: END $$;
+127: 
+128: CREATE TRIGGER memberships_are_beliefs_not_scratch
+129:     BEFORE INSERT OR UPDATE OR DELETE ON spine.memberships
+130:     FOR EACH ROW EXECUTE FUNCTION spine.a_mirrored_belief_is_not_rewritten();
+131: ALTER TABLE spine.memberships
+132:     ENABLE ALWAYS TRIGGER memberships_are_beliefs_not_scratch;
+133: 
+134: COMMENT ON COLUMN spine.memberships.superseded_at IS
+135:     'When a later mirroring replaced this belief. A correction is a NEW '
+136:     'row plus a supersession stamp — never an in-place rewrite — because '
+137:     '`impact_snapshots.memberships_digest` is sealed immutable and an '
+138:     'audience must stay reproducible against what we BELIEVED at the '
+139:     'time. §5.5''s doubt machinery (sync_degraded, freshness anomalies, '
+140:     'the removals-freeze) is meaningless without that history.';
+141: 
+142: -- ② the migration's own claim, corrected where a DBA reads it.
+143: COMMENT ON COLUMN spine.memberships.as_of IS
+144:     'The SOURCE''s own currency stamp. Freshness is `now - as_of`, and '
+145:     '§5.5 turns staleness into inclusion-bias, so a FUTURE as_of would '

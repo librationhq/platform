@@ -1,0 +1,37 @@
+*Landed copy: 3 occurrence(s) of the build machine's account name (in home-directory or scratchpad paths) are written as `~` / `<user>` (records door 4537, B4: the account name in such a path is person-data by shape) in this copy; nothing else differs from the report the agent wrote.*
+
+[
+  {
+    "name": "new-module",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "packages.spine.tests.test_audience_delta"
+    ],
+    "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "pid": 57583,
+    "returncode": 0,
+    "timed_out": false,
+    "wall_seconds": 0.3895001249911729,
+    "direct_child_reaped": true,
+    "finished_utc": "2026-09-28T13:44:48.629363+00:00"
+  },
+  {
+    "name": "literal-probes",
+    "argv": [
+      "/opt/homebrew/opt/python@3.14/bin/python3.14",
+      "-B",
+      "/private/tmp/claude-501/-Users-<user>/546409d0-03c1-4a0a-b71d-91c0cc884eb7/scratchpad/doors/audience-diagnostic-source-DOOR-4645-artifacts/probes.py"
+    ],
+    "cwd": "~/.codex/worktrees/platform-landing/Libration AI Platform",
+    "pid": 57584,
+    "returncode": 0,
+    "timed_out": false,
+    "wall_seconds": 0.06541595899034292,
+    "direct_child_reaped": true,
+    "finished_utc": "2026-09-28T13:44:48.695267+00:00"
+  }
+]

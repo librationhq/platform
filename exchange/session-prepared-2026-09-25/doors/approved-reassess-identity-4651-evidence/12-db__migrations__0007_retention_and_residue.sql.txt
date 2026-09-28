@@ -1,0 +1,185 @@
+Exact Git source: 25b48aef2bdf9ff39e5f97ef9dab211c354ff136:db/migrations/0007_retention_and_residue.sql
+Whole-source bytes: 11927
+Whole-source SHA256: 3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92
+Receipt contains numbered selected lines, not a byte-identical source copy.
+
+1: -- 0007_retention_and_residue.sql — migration zero CLOSES (G-5 slice 7).
+2: -- The 0006-line residue tables + the retention/DEK machinery (D-022) + the
+3: -- door residues R1/R4 decided.
+4: --
+5: -- N-1 (slice-2 door, carried in-file as the docket demands): under
+6: -- session_replication_role=replica a superuser INSERT bypasses FK
+7: -- constraint-triggers — the closed vocabulary and tenant FKs are
+8: -- INSERT-bypassable by that actor class. The cure is NOT schema-local:
+9: -- it is the D-014 chain VERIFIER slice (row hashes over JCS bytes, chain
+10: -- recomputation, Merkle proofs) — detection physics, which that actor
+11: -- cannot forge without breaking the chain the witness recomputes.
+12: --
+13: -- R4 DECIDED: ai_runs · routing_records · card_merkle · pipeline_claims
+14: -- join the immutable-at-rest class (proof-envelope shapes; a re-route is a
+15: -- new record; epistemic upgrades ride assertion_ratifications + events,
+16: -- never row edits). R1: the shared trigger message goes class-generic.
+17: 
+18: BEGIN;
+19: 
+20: -- ── R1: one honest message for the whole immutable-at-rest class ────────────
+21: CREATE OR REPLACE FUNCTION spine.forbid_release_mutation() RETURNS trigger
+22: LANGUAGE plpgsql AS $$
+23: BEGIN
+24:     RAISE EXCEPTION 'INSERT-only at rest (the immutable-at-rest class: corrections and changes are new rows — releases, events, seals — never edits)';
+25: END
+26: $$;
+27: 
+28: -- ── the §5.4 assignment sub-machine (inside resolve's ack→in_progress) ─────
+29: CREATE TABLE spine.assignment_states (
+30:     assignment_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+31:     tenant_id     uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+32:     card_id       uuid NOT NULL,
+33:     state         text NOT NULL DEFAULT 'unassigned' CHECK (state IN
+34:                   ('unassigned','assigned','assignee_acknowledged')),
+35:     assignee_ref  text,
+36:     ack_deadline  timestamptz,
+37:     mirrored_from_cmms boolean NOT NULL DEFAULT false,
+38:     updated_at    timestamptz NOT NULL DEFAULT now(),
+39:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id)
+40: );
+41: 
+42: ALTER TABLE spine.assignment_states ENABLE ROW LEVEL SECURITY;
+43: ALTER TABLE spine.assignment_states FORCE ROW LEVEL SECURITY;
+44: CREATE POLICY tenant_isolation ON spine.assignment_states
+45:     USING (tenant_id = spine.current_tenant());
+46: 
+47: -- ── the living audience's deltas (§5.5: additions ride, removals ratify) ───
+48: CREATE TABLE spine.impact_deltas (
+49:     delta_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+50:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+51:     card_id     uuid NOT NULL,
+52:     kind        text NOT NULL CHECK (kind IN ('reassessed','expanded')),
+53:     direction   text NOT NULL CHECK (direction IN ('addition','removal')),
+54:     delta       jsonb NOT NULL,
+55:     cause       text NOT NULL,
+56:     ratified_by text,
+57:     created_at  timestamptz NOT NULL DEFAULT now(),
+58:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id),
+59:     -- "ratified_by mandatory on every removal" (B-2/D-026) — and S7-3:
+60:     -- an EXPANSION beyond the rules is equally a claim the operator
+61:     -- ratifies (impact.expanded{by, reason}, §5.5/W6-6); only rule-computed
+62:     -- additions ride the standing approval unratified.
+63:     CONSTRAINT removal_is_ratified CHECK (
+64:         (direction <> 'removal' AND kind <> 'expanded')
+65:         OR ratified_by IS NOT NULL)
+66: );
+67: 
+68: ALTER TABLE spine.impact_deltas ENABLE ROW LEVEL SECURITY;
+69: ALTER TABLE spine.impact_deltas FORCE ROW LEVEL SECURITY;
+70: CREATE POLICY tenant_isolation ON spine.impact_deltas
+71:     USING (tenant_id = spine.current_tenant());
+72: 
+73: -- ── FX-6: the endpoint-invalidation law's objects ───────────────────────────
+74: CREATE TABLE spine.endpoint_suppressions (
+75:     suppression_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+76:     tenant_id      uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+77:     member_ref     text NOT NULL,
+78:     handle_ref     text NOT NULL,
+79:     reason         text NOT NULL CHECK (reason IN
+80:                    ('reassigned','closed','confirmed_departed','channel_opt_out')),
+81:     suppressed_at  timestamptz NOT NULL DEFAULT now()
+82: );
+83: 
+84: ALTER TABLE spine.endpoint_suppressions ENABLE ROW LEVEL SECURITY;
+85: ALTER TABLE spine.endpoint_suppressions FORCE ROW LEVEL SECURITY;
+86: CREATE POLICY tenant_isolation ON spine.endpoint_suppressions
+87:     USING (tenant_id = spine.current_tenant());
+88: 
+89: CREATE TABLE spine.restore_reach_tasks (
+90:     task_id     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+91:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+92:     member_ref  text NOT NULL,
+93:     opened_at   timestamptz NOT NULL DEFAULT now(),
+94:     resolved_at timestamptz
+95: );
+96: 
+97: ALTER TABLE spine.restore_reach_tasks ENABLE ROW LEVEL SECURITY;
+98: ALTER TABLE spine.restore_reach_tasks FORCE ROW LEVEL SECURITY;
+99: CREATE POLICY tenant_isolation ON spine.restore_reach_tasks
+100:     USING (tenant_id = spine.current_tenant());
+101: 
+102: -- ── X-4: per-assertion ratification (claim.ratified's rows) ────────────────
+103: CREATE TABLE spine.assertion_ratifications (
+104:     ratification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+105:     tenant_id       uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+106:     approval_id     uuid NOT NULL,
+107:     assertion_refs  jsonb NOT NULL,
+108:     ratified_by     text NOT NULL,
+109:     sealed_at       timestamptz NOT NULL DEFAULT now(),
+110:     FOREIGN KEY (tenant_id, approval_id)
+111:         REFERENCES spine.approvals (tenant_id, approval_id)
+112: );
+113: 
+114: ALTER TABLE spine.assertion_ratifications ENABLE ROW LEVEL SECURITY;
+115: ALTER TABLE spine.assertion_ratifications FORCE ROW LEVEL SECURITY;
+116: CREATE POLICY tenant_isolation ON spine.assertion_ratifications
+117:     USING (tenant_id = spine.current_tenant());
+118: 
+119: -- ── B-17/W14-1 + B-12/W4-1: coherence holds + the witness's sealed ack ─────
+120: CREATE TABLE spine.coherence_tasks (
+121:     task_id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+122:     tenant_id                uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+123:     recipient_ref            text NOT NULL,
+124:     conflicting_notice_refs  jsonb NOT NULL,
+125:     involves_harm_correction boolean NOT NULL DEFAULT false,
+126:     opened_at                timestamptz NOT NULL DEFAULT now(),
+127:     resolved_at              timestamptz
+128: );
+129: 
+130: ALTER TABLE spine.coherence_tasks ENABLE ROW LEVEL SECURITY;
+131: ALTER TABLE spine.coherence_tasks FORCE ROW LEVEL SECURITY;
+132: CREATE POLICY tenant_isolation ON spine.coherence_tasks
+133:     USING (tenant_id = spine.current_tenant());
+134: 
+135: CREATE TABLE spine.witness_acks (
+136:     ack_id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+137:     tenant_id      uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+138:     correction_ref text NOT NULL,
+139:     witness_ref    text NOT NULL,
+140:     summary_hash   bytea NOT NULL,
+141:     channel_ref    text NOT NULL,
+142:     acked_at       timestamptz NOT NULL DEFAULT now()
+143: );
+144: 
+145: ALTER TABLE spine.witness_acks ENABLE ROW LEVEL SECURITY;
+146: ALTER TABLE spine.witness_acks FORCE ROW LEVEL SECURITY;
+147: CREATE POLICY tenant_isolation ON spine.witness_acks
+148:     USING (tenant_id = spine.current_tenant());
+149: 
+150: -- ── D-022: the DEK envelope registry (per person × class × card) ───────────
+151: CREATE TABLE spine.dek_registry (
+152:     dek_id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+153:     tenant_id          uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+154:     person_ref         text NOT NULL,
+155:     data_class         text NOT NULL,
+156:     card_id            uuid,
+157:     wrapped_dek        bytea NOT NULL,
+158:     salt_commitment    bytea NOT NULL,
+159:     hold_scoped_rewrap boolean NOT NULL DEFAULT false,
+160:     created_at         timestamptz NOT NULL DEFAULT now(),
+161:     shredded_at        timestamptz,
+162:     FOREIGN KEY (tenant_id, card_id) REFERENCES spine.cards (tenant_id, card_id),
+163:     -- S7-1: NULLS NOT DISTINCT — card-less content (un-anchored appeals) is
+164:     -- architecture-real, and two live envelopes for one person×class×NULL
+165:     -- slice would make crypto-shred provability ambiguous (D-022.3).
+166:     CONSTRAINT dek_envelope_unique
+167:         UNIQUE NULLS NOT DISTINCT (tenant_id, person_ref, data_class, card_id)
+168: );
+169: 
+170: ALTER TABLE spine.dek_registry ENABLE ROW LEVEL SECURITY;
+171: ALTER TABLE spine.dek_registry FORCE ROW LEVEL SECURITY;
+172: CREATE POLICY tenant_isolation ON spine.dek_registry
+173:     USING (tenant_id = spine.current_tenant());
+174: 
+175: -- ── retention clocks + the pause/hold primitive (W7-1/W4-2/W8-1) ───────────
+176: CREATE TABLE spine.retention_clocks (
+177:     clock_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+178:     tenant_id   uuid NOT NULL REFERENCES spine.tenants (tenant_id),
+179:     subject_ref text NOT NULL,
+180:     data_class  text NOT NULL,

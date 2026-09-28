@@ -40,3 +40,16 @@ The original logs, one-hunk patches, mutants, controller and raw manifest are pr
 ## Static validation and next boundary
 
 Map regeneration is byte-equal, all five unchanged check_landing checks pass for both commits against R10, and diff whitespace check passes. Local worktree clean at the reported head. This is not a fresh remote cut, source admission, functional completion, adversarial readiness, or authorization for real use. No ledger/register/status change and no external action. Independent source review precedes any integration. A new full oracle on the changed candidate requires its own bounded resource release and cannot borrow R10 green.
+
+## PR65 additive correction of independent AD64-1 and AD64-2 — 2026-09-28 19:31:20 IST
+
+Original52e3 remains REFUSED. Root added two failure methods and ran them against unchanged96f1 product at2026-09-28T13:54:48.970471+00:00:2methods/4assertion failures/0errors,exit1,0.08675341701018624seconds. Tests-only commita7c9fb0459c94dd180d309213f3d2ad7daab0820 preceded source edit. Final source commit9c875128be99377346803c818cdd4c4a1a7d999d,treec563e33b898e069e6e25b937297bb4e74b9fbc2c; actual diff:
+
+```
+8	0	packages/spine/notify/audience_delta.py
+32	0	packages/spine/tests/test_audience_delta.py
+```
+
+Partial H now returns unevaluated complete-history binding without replacing caller declarations; unknown accounting generation retains its prior reason. Both opaque returned types reject normal deletion and stay usable. All14 methods passed at2026-09-28T13:56:13.185724+00:00,0.312s unittest time,0.40353566699195653seconds child wall. Both red/green direct owned children reaped; pure lease released. No DB/E*/fulloracle or global descendant claim. Map unchanged/check passes, all-five for the two correction commits and whitespace pass. Clean at completion2026-09-28T13:56:15.427124+00:00. Source SHA2561e1b96d009bede2e51541c91f0ff1f5d39ec3018487113e0d300fd348de06172; witness SHA256185c1191938761d2e18d8092aafe4d1820ab221b4259a726086dd8609ea4dc09.
+
+Root does not sign the cure; different-hand recheck was dispatched. Original12 methods remain unchanged; no old platform source, caller, migration or binding changed. No integration, SIGNAL admission, G-A14-a completion or external authority follows.

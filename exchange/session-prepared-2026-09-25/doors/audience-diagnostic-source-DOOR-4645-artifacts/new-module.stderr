@@ -1,0 +1,17 @@
+test_calendar_selection_never_erases_hypothetical_or_cumulative_results (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_calendar_selection_never_erases_hypothetical_or_cumulative_results) ... ok
+test_empty_partial_unknown_and_coverage_are_distinct (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_empty_partial_unknown_and_coverage_are_distinct) ... ok
+test_exact_types_known_seed_conflicts_and_structural_refusals (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_exact_types_known_seed_conflicts_and_structural_refusals) ... ok
+test_identity_swaps_and_provenance_have_different_meanings (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_identity_swaps_and_provenance_have_different_meanings) ... ok
+test_known_mismatch_survives_unrelated_unknown_and_future_versions (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_known_mismatch_survives_unrelated_unknown_and_future_versions) ... ok
+test_normal_errors_representations_and_serialization_do_not_dump_inputs (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_normal_errors_representations_and_serialization_do_not_dump_inputs) ... ok
+test_owned_results_are_independent_immutable_and_order_independent (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_owned_results_are_independent_immutable_and_order_independent) ... ok
+test_set_reason_history_and_epoch_bindings_are_checked (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_set_reason_history_and_epoch_bindings_are_checked) ... ok
+test_strict_directional_and_inclusive_cumulative_boundaries (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_strict_directional_and_inclusive_cumulative_boundaries) ... ok
+test_unknown_operand_cannot_hide_a_known_subset_contradiction (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_unknown_operand_cannot_hide_a_known_subset_contradiction) ... ok
+test_withdrawal_and_narrower_live_set_cannot_replenish_history (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_withdrawal_and_narrower_live_set_cannot_replenish_history) ... ok
+test_zero_denominators_retain_known_absolute_information (packages.spine.tests.test_audience_delta.AudienceDiagnosticContract.test_zero_denominators_retain_known_absolute_information) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.305s
+
+OK
