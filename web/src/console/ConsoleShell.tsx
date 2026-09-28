@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import './console-tokens.css'
 import './console-shell.css'
@@ -61,6 +61,23 @@ type SeatState =
   | { at: 'in'; who: WhoAmI }
   | { at: 'out' }
   | { at: 'error' }
+
+// 2026-09-28 · PR-34: the five gated sibling reads must follow the seat
+// already observed by this shell. Retire only their own read/action context,
+// never the whole room or its open reads. Existing effect cleanup ignores
+// replies from the retired context. Equal identity fields preserve drafts;
+// loading/error unmount old facts, so a later return starts a fresh read.
+// Signed out still gets each route's existing refusal. This key conveys no
+// authority: the server resolves the cookie on every request.
+export function SessionRead({ session, cardId, children }: {
+  session: SeatState; cardId?: string; children: ReactNode
+}) {
+  if (session.at === 'loading' || session.at === 'error') return null
+  const identity = session.at === 'in'
+    ? [session.who.tenant_id, session.who.operator_id, session.who.handle]
+    : null
+  return <Fragment key={JSON.stringify([identity, cardId])}>{children}</Fragment>
+}
 
 // The masthead label for each state. LOADING renders nothing (§7.2 / §11-A5b:
 // materialize when it lands, never a spinner). SIGNED OUT says so plainly — a
@@ -799,7 +816,9 @@ export function ConsoleShell() {
               from this prop. (This read is itself gated (R3), so a signed-out
               browser meets the amber admission rather than a row; the prop
               still travels because the seat can go while the page is open.) */}
-          <Escalations seat={seat.at === 'in' ? seat.who : null} />
+          <SessionRead session={seat}>
+            <Escalations seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>
           {/* WHAT THE MACHINE DESTROYED stands SECOND, and the order is a
               decision rather than a layout accident. Founder ruling C5-8 (the
               fifth council, 2026-08-14) put the quarantine here — *"§11-A42:
@@ -821,7 +840,9 @@ export function ConsoleShell() {
               overrules the machine, and a row offers no ceremony at all when
               nobody is signed in (DON'T 11). It is only a LABEL — the
               operator the server records comes from the signed cookie. */}
-          <Quarantine seat={seat.at === 'in' ? seat.who : null} />
+          <SessionRead session={seat}>
+            <Quarantine seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>
           {/* SCREEN 2 · STORM — the operator queue, drawn whole (LOCKED by
               the founder 2026-08-11 "build it"; landed R-4, 2026-08-28:
               GET /api/console/queue, §10's read, BUILT server-side since
@@ -866,7 +887,9 @@ export function ConsoleShell() {
               offers no ceremony at all when nobody is signed in (DON'T 11).
               It is only a LABEL — the name the server records comes from
               the signed cookie, never from this prop. */}
-          <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+          <SessionRead session={seat}>
+            <Dispatch seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>
           {seat.at === 'out' && <SignIn onSignedIn={refresh} />}
           {/* THE SEAT TRAVELS INTO THE CASE-ROOM, because the act there names
               a human: the panel shows WHO will sign, and shows no signature
@@ -887,6 +910,10 @@ export function ConsoleShell() {
               the refusal under the proof's own filename — so the ledger
               withholds the link and says why. The READ above it stands
               regardless: the entries and the chain header are open. */}
+          {/* 2026-09-28 · PR-34 clarification: the preceding Ledger read
+              comment is historical. The current ledger GET requires an
+              operator (2026-08-27); its read now follows SessionRead too.
+              Queue, notice and send-posture GETs remain open. */}
           {/* THE HOLDS stand BETWEEN the case-room and the ledger, and the
               placement is a decision rather than a layout accident (THE
               LAST MILE · arc 1, his "close the loop before deploying it",
@@ -907,8 +934,12 @@ export function ConsoleShell() {
               prop. (This read is itself gated, born beside its two new
               acts, so a signed-out browser meets the amber admission
               rather than a row.) */}
-          {card && <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
-          {card && <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />}
+          {card && <SessionRead session={seat} cardId={card}>
+            <Holds cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>}
+          {card && <SessionRead session={seat} cardId={card}>
+            <Ledger cardId={card} seat={seat.at === 'in' ? seat.who : null} />
+          </SessionRead>}
           {/* THE SEAT TRAVELS INTO THE RAIL SINCE R2, for the case-room's own
               reason: the `Sends` row now carries the FREEZE SWITCH, the act
               names the human who throws it, and a rail offers no ceremony at
